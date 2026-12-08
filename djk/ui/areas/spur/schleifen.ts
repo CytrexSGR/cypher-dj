@@ -1,5 +1,5 @@
 // Loop (schleife) supervision of a track run: watcher, bar ticks, passes, hand-grip handling (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import { oeffnetKanal, beatZuMono, wirtRuf } from '../../track.ts';
 import { planeDurchlauf, type Spur } from '../../track.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';

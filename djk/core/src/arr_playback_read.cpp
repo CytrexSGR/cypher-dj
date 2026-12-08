@@ -445,12 +445,8 @@ void lese_rack(const json& o, const std::string& wo, const ArrKette& k, ArrRack&
   rack_belegt[sl - 1] = true;
   const json& zl = feld(rj, "ziele", wr);
   if (!zl.is_array()) format(wr + "ziele ist keine Liste");
-#ifdef CYPHERDJ_MUTATION_MAKRO_LIMIT_17
-  const size_t grenze = zl.size() > static_cast<size_t>(ARR_MAKRO_ZIELE) ? static_cast<size_t>(ARR_MAKRO_ZIELE) : zl.size();   // error case: the 17th and later targets are silently cut
-#else
   if (zl.size() > static_cast<size_t>(ARR_MAKRO_ZIELE)) format(wr + "ziele: makro_voll (more than " + std::to_string(ARR_MAKRO_ZIELE) + " targets)");
   const size_t grenze = zl.size();
-#endif
   bool belegt[ARR_KETTE][INS_PARAM_MAX] = {};
   r.slot = static_cast<int8_t>(sl - 1);
   r.n = 0;

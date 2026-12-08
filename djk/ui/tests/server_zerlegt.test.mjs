@@ -9,6 +9,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as S from '../server.ts';
+import * as DK from '../areas/live/deck.ts';
+import * as RG from '../areas/live/controls.ts';
+import * as ST from '../areas/bibliothek/browse.ts';
+import * as LB from '../areas/server/lebenslauf.ts';
 import { K, TEST_INSTANZ, belegeTestInstanz } from './support/instance.mjs';
 import { pinText } from './support/pins.mjs';
 
@@ -196,6 +200,15 @@ test('Oberflaeche.prototype has every method name of the old class', () => {
   const fehlt = [...METHODEN, ...METHODEN_NEU].filter((m) => typeof S.Oberflaeche.prototype[m] !== 'function');
   assert.deepEqual(fehlt, []);
   assert.deepEqual(STATISCH.filter((m) => typeof S.Oberflaeche[m] !== 'function'), []);
+});
+
+test('the area functions sit on the prototype itself, installed from the method table, as methods (not enumerable)', () => {
+  for (const [modul, name] of [[DK, 'deckAb'], [RG, 'regler'], [ST, 'stoebern']]) {
+    assert.equal(S.Oberflaeche.prototype[name], modul[name], name);
+    assert.equal(Object.getOwnPropertyDescriptor(S.Oberflaeche.prototype, name).enumerable, false, name);
+  }
+  // starte and stoppe stay class methods: they do more than the area function (they run the link first)
+  for (const name of ['starte', 'stoppe']) assert.notEqual(S.Oberflaeche.prototype[name], LB[name], name);
 });
 
 test('the route table is unchanged, in order', () => {

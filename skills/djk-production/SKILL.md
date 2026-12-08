@@ -60,6 +60,7 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 2. `proj_kits` lists the drum kits, `graphen {art: "instrument", text: "bass"}` the modular instruments, `klaenge`
    finds one-shots and loops in the library. Kit, RB-338 and Baukasten tracks render offline as they are; a Surge track
    (`geraet: {art: "wirt", name: "surge", slot: 1}`) needs its production host: `instrumente {produktion: [1]}`.
+   Clip envelopes on a Surge track: `huellkurve_setzen` with `ziel` `geraet.cc<c>` (a row of the Surge CC table, e.g. `geraet.cc103` = drive; value 0..1 absolute, a 7-bit CC sent one quantum before each note). A CC is sticky and the last writer wins; the end value of the envelope stays in Surge after the clip, nothing is restored. A parameter with such an envelope is not set from the track's parameter map any more, and an envelope on a frozen track drops the freeze.
 3. `proj_aendern` with the tempo and the tracks:
 
 ```json

@@ -1,5 +1,5 @@
 // Browse, media library, collection view, prepare and load routes of the page server (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import fs from 'node:fs';
 import http from 'node:http';
 import { Router } from '../../http/router.ts';
@@ -302,6 +302,7 @@ export async function sammlungRoute(this: Oberflaeche, q: http.IncomingMessage, 
     if (q.method === 'POST' && was === '/umbenennen') { const d = await this.koerper(q); await this.wiederhole(() => this.sammlungen.benenne(slug, String(d.name ?? ''))); return this.json(a, 200, { ok: true }); }
     if (q.method === 'POST' && was === '/vorbereiten') {
       const ansicht = await this.sammlungAnsicht(slug) as { posten: { art: string; material_id: string; status: string }[] };
+      this.auftrag.fuerSet(slug);   // library plan task 11: the whole set also goes into the preparation queue (priority set), without waiting for it
       return this.json(a, 202, { eingereiht: this.reihe(ansicht.posten.filter((p) => p.art === 'track' && p.status === 'prepare').map((p) => p.material_id)) });
     }
     if (q.method === 'POST' && was === '/loeschen') { this.sammlungen.loesche(slug); return this.json(a, 200, { ok: true }); }

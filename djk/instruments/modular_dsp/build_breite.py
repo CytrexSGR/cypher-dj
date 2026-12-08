@@ -4,11 +4,7 @@
 Run after changing the tables:  python3 build_breite.py   (writes demos/ and paneele/, deterministic).
 The block has no wet mix: Pan 0 with Width 1 (both knobs at 0.5) passes the input bit-exactly, so the graph is the block plus two knobs.
 """
-import pathlib
-
-from build_modulation import graph, knob, panel, regler, schreibe
-
-HIER = pathlib.Path(__file__).parent
+from build_modulation import graph, knob, main_aus, panel, regler
 
 
 def breite():
@@ -32,11 +28,7 @@ GERAETE = {"fx-breite": breite}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@
 //   out = in · gain, the same gain on both channels (stereo link).
 //
 // Latency: 0 samples (no look-ahead). Real time: verarbeite(), setze() and all getters do not allocate, lock,
-// throw or do I/O. Fixed buffers for kMaxFrames: create the object on the heap.
+// throw or do I/O.
 #pragma once
 
 #include <cypherdj/dsp/values.h>
@@ -58,8 +58,6 @@ public:
     // Current linear gain and the same in dB (kStummDb when 0); for a gain-reduction meter.
     float gain() const { return static_cast<float>(g_); }
     float gain_db() const;
-    // Linear gain per sample from the last verarbeite() call.
-    const float* gain_verlauf() const { return verlauf_; }
 
 private:
     void neu_rechnen();
@@ -74,7 +72,6 @@ private:
     double e_ = 0.0, g_ = 0.0;
     long hold_rest_ = 0;
     bool offen_ = false;
-    float verlauf_[kMaxFrames] = {};
 };
 
 }  // namespace cypherdj::dsp

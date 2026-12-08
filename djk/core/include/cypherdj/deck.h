@@ -80,9 +80,7 @@ constexpr int DECK_PLAN_BLENDE_MAX = 1024;  // Puffer der Blende in DeckBand::ba
 // Am Ziel darf das angeforderte Frame um so viel vom geplanten abweichen (Rundung: s_t = round(sample_at(ab_beat)) liegt bis 0,5
 // Samples neben dem Beat, das Frame bis 0,67 Frames; nach einer Rampe zwischen Planung und Ziel kann llround ein Frame anders liegen)
 constexpr int64_t DECK_PLAN_TOL_F = 1;
-#ifndef CYPHERDJ_MUTATION_KEYLOCK_EINSCHWING_768  // dieser Fehlerfall verkürzt STRECK_EINSCHWING
 static_assert(DECK_START_VORLAUF == 6272, "Detailschnitt 6a 3.8: Mindestvorlauf 6272 Frames (130,7 ms)");
-#endif
 
 // Loop-Drift (Plan 2026-10-06 „Offen aus 5b“, Andreas 08.10.: „Ja, reparieren“): Naht j (j ≥ 0) eines Loops der exakten
 // Länge lx = L_beats · fpb Frames liegt R(j) = round(j · lx) Frames hinter dem Loop-Anfang (ungewickelt gezählt); Durchlauf j
@@ -90,11 +88,7 @@ static_assert(DECK_START_VORLAUF == 6272, "Detailschnitt 6a 3.8: Mindestvorlauf 
 // Durchlauf aufzusummieren (vorher feste Länge round(lx): Basis 125,3, 4 Beats −22,1 Frames nach 64 Durchläufen,
 // test_deck_keylock Test 33). Ist lx ganzzahlig (Basis 128 ab 1/4 Beat), ist R(j) = j · lx wie vorher (bitgleich, Test 34).
 inline int64_t loop_naht_r(double lx, int64_t j) noexcept {
-#ifdef CYPHERDJ_MUTATION_LOOP_RUNDUNG_FEST
-  return j * std::llround(lx);  // Fehlerfall (Stand vor dem Fix): jeder Durchlauf die gerundete Länge
-#else
   return std::llround(static_cast<double>(j) * lx);
-#endif
 }
 
 // Das Band eines Materials für den Dehner (DehnerQuelle, Vertrag 9): die Summe der Stems mit den Gewichten des Decks
@@ -151,7 +145,6 @@ class DeckBand final : public DehnerQuelle {
     loop2_lx = o.loop2_lx;
     return *this;
   }
-  double loop_lx_wirk() const noexcept { return loop_lx > 0.0 ? loop_lx : static_cast<double>(loop_l); }
   void band(int64_t ab, int n, float* l, float* r) const noexcept override;
   double basis_bpm() const noexcept override { return m ? m->basis_bpm : 128.0; }
 };
@@ -181,8 +174,6 @@ class Deck {
   void start(int64_t s, int64_t f, bool loop_halten = false, uint64_t plan = 0, double plan_b = NAN) noexcept;
   // Ab Sample s die 10-ms-Rampe; der Lesekopf läuft in ihr weiter. Rückgabe: Sample, ab dem das Deck steht.
   int64_t stopp(int64_t s, bool loop_halten = false) noexcept;
-  // Neustart (§6.3): Zustand ohne Blende setzen.
-  void setze_lauf(int64_t anker_s, int64_t anker_f) noexcept;
   // Welle 3 (ADR 028): Karte der Kern-Uhr (lebt im Tempoplan des Kerns, Adresse fest). Mit Karte folgt der Lesekopf dem
   // Beat: kopf(s) = anker_f + (beat_at(s) − anker_b) · fpb, ein Quell-Beat bleibt ein Master-Beat (Varispeed,
   // phasenstarr). Steht das Tempo über den ganzen Block auf der Basis, liest das Deck ganzzahlig wie bis Welle 2
@@ -269,11 +260,7 @@ class Deck {
   }
   // Vertrag 4 (Prüfung m4): hat die Rückgabeliste Platz für einen Materialwechsel (Laden, Tausch, Entladen)? Ist sie voll,
   // wartet der Wechsel, bis der Dehner quittiert hat (der Kern fragt vorher). voll_verloren: trotzdem nicht aufgenommen.
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_RUECK_OHNE_WARTEN
-  bool rueck_frei() const noexcept { return true; }  // Fehlerfall (Stand Task 2): nie warten, volle Liste lässt liegen
-#else
   bool rueck_frei() const noexcept { return n_rueck_ + 2 <= RUECK; }
-#endif
   uint64_t rueck_voll_verloren() const noexcept { return rueck_verloren_; }
   uint64_t keylock_kein_platz() const noexcept { return kl_kein_platz_; }  // Leihe voll: Ansatz als Leer-Epoche
   int keylock_verliehen() const noexcept { return kl_leihe_.belegt(); }    // Bänder, die der Dehner noch lesen kann
@@ -290,7 +277,6 @@ class Deck {
   // (7c.2), dann Leer-Epoche.
   void kl_plan_verwerfen(int64_t s) noexcept;
   bool keylock_plan_aktiv() const noexcept { return kl_plan_.aktiv; }
-  uint64_t keylock_plan_schluessel() const noexcept { return kl_plan_.aktiv ? kl_plan_.schluessel : 0; }
   bool keylock_vorlage() const noexcept { return kl_vor_; }  // der Ring klingt schon vor dem Einsatz
   uint64_t keylock_geplant_ok() const noexcept { return kl_geplant_ok_; }          // Starts ohne neuen Ansatz
   uint64_t keylock_geplant_verworfen() const noexcept { return kl_geplant_verw_; }  // Pläne, die nicht trugen oder fielen
@@ -316,9 +302,7 @@ class Deck {
   };
   bool kl_plane(int64_t n0, const KlAktion& a) noexcept;  // true: der Plan steht (neu oder derselbe)
   bool keylock_wplan_aktiv() const noexcept { return kl_wplan_.aktiv; }
-  uint64_t keylock_wplan_id() const noexcept { return kl_wplan_.aktiv ? kl_wplan_.id : 0; }
   uint32_t keylock_wplan_wnr() const noexcept { return kl_wplan_.wnr; }  // Nummer des letzten Wechsels auf ein PlanBand
-  bool keylock_gegen_offen() const noexcept { return kl_gegen_.aktiv; }  // ein Gegenwechsel wartet auf die Entscheidung des Threads
   const DeckBand* keylock_band() const noexcept { return kl_band_; }   // Diagnose: Band der Epoche
   // Zähler 3.7: Abbruch nach der Planung. zurueck: Gegenwechsel angenommen (Zone 1/2, ohne Brücke); bruecke: Zone 3, der Sprung lag
   // im R3, neuer Ansatz (Brücke, der Preis von Q); gespielt: zu nah am Ziel, der Sprung klingt; frei: der Wechsel war nie
@@ -382,11 +366,7 @@ class Deck {
   // voraus) bzw. mischte in [a0, A) einen fremden Kopf ein; das Deck spielt dort das Material bis zur ersten Naht. Ein Kopf
   // im Loop (f ≥ A) behält seinen Durchlauf (Band und Deck zählen dieselbe Naht). Test 35 loop_ansatz_band.
   void loop_kopf_gesetzt(int64_t f) noexcept {
-#ifndef CYPHERDJ_MUTATION_LOOP_KOPF_OHNE_DURCHLAUF
     if (loop_l_ > 0 && f < loop_a_) loop_durchlauf_setzen(0);
-#else
-    (void)f;  // Fehlerfall (Stand 8ca44597): der Durchlauf bleibt, Test 35 rot
-#endif
   }
   // Blende: alter Lesekopf (auch eines abgelösten Materials) klingt 128 Frames lang aus
   // Hörbares Ziehen: Zustand. Alles feste Felder, gerechnet nur im Audio-Faden.
@@ -432,17 +412,9 @@ class Deck {
   bool kl_band_passt(const DeckBand* b) const noexcept;  // Material und Loop des Bandes gleich denen des Decks, kein PlanBand
   // 6b (3.6): die Zahl, mit der der zweite Freigabeweg der Leihe frei gibt: wechsel_bestaetigt() (Entscheid der Hauptinstanz)
   uint32_t kl_wechsel_frei_nr() const noexcept {
-#ifdef CYPHERDJ_MUTATION_PLAN_LEIHE_FRUEH_FREI
-    return kl_ ? kl_->wechsel_gelesen() : 0;  // Fehlerfall (Entwurf): frei mit der Annahme, ohne Bestätigung und ohne den Leser
-#else
     return kl_ ? kl_->wechsel_bestaetigt() : 0;
-#endif
   }
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_LOOP_LEER
-  bool kl_loop_ok() const noexcept { return loop_l_ == 0; }  // Fehlerfall (Stand vor Task 5): im Loop die Leer-Epoche
-#else
   bool kl_loop_ok() const noexcept { return true; }  // Task 5: auch im Loop klingt der Ring
-#endif
   void kl_anfordern(int64_t s, bool mit_band) noexcept;
   void kl_ereignis(int64_t s) noexcept;  // nach einem Ereignis: Ansatz oder Leer-Epoche
   bool kl_einfrieren(int64_t s, int max_n = STRECK_BLENDE, bool sprung_grenze = false) noexcept;  // Vertrag 8, Prüfung M1: was klingt, blendet aus; true: nicht aus dem Material

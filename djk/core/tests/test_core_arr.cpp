@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "arr_run.h"
+#include "measure.h"
 
 bool g_waechter = false;
 
@@ -21,11 +22,7 @@ static int enden(const arr35::Lauf& x, int64_t id) {
   return n;
 }
 
-static float spitze(const std::vector<float>& x, int64_t von, int64_t bis) {
-  float m = 0.0f;
-  for (int64_t i = von; i < bis && i < static_cast<int64_t>(x.size()); ++i) m = std::max(m, std::fabs(x[i]));
-  return m;
-}
+static float spitze(const std::vector<float>& x, int64_t von, int64_t bis) { return messen::spitze_f_geklammert_x(x, von, bis); }
 
 int main() {
   {  // E3 S1: Pegelname spur/<n> mehrstellig (heute "spur/:" bei Index 9)

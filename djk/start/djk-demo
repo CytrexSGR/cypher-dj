@@ -24,6 +24,10 @@ I=${CYPHERDJ_INSTANZ:-}
 if [ "${1:-}" = "--instanz" ]; then I=$2; shift 2; fi
 case "$I" in ""|[a-i]) ;; *) echo "djk-demo: instance must be empty or a..i" >&2; exit 2;; esac
 SFX=${I:+-$I}
+# The production studio runs in its own user slice cypherdj.slice, beside app.slice (Andreas 2026-12-08): the machine holds app.slice and
+# background.slice (browser, terminals, agents, tests) on the CPUs off the kern, so the studio must not sit in app.slice. A test instance
+# stays in app.slice with them.
+SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
 SHM=/dev/shm/cypherdj$SFX
 KERN=cypherdj-kern$SFX
 BAU=$DJK/core/build
@@ -41,7 +45,7 @@ stimme() {
   [ -x "$BAU/cypherdj-stimme" ] || { echo "djk-demo: $BAU/cypherdj-stimme missing (build the target cypherdj-stimme)" >&2; exit 1; }
   if aktiv "cypherdj-stimme$SFX"; then echo "voice player already runs (cypherdj-stimme$SFX)"; return; fi
   aktiv "$KERN" || { echo "djk-demo: kern $KERN does not run" >&2; exit 1; }
-  systemd-run --user --quiet --unit="cypherdj-stimme$SFX" --setenv=CYPHERDJ_INSTANZ="$I" -p Nice=-5 \
+  systemd-run --user --quiet "${SLICE[@]}" --unit="cypherdj-stimme$SFX" --setenv=CYPHERDJ_INSTANZ="$I" -p Nice=-5 \
     pw-jack "$BAU/cypherdj-stimme" --eingang "$k"
   for _ in $(seq 50); do
     if journalctl --user -u "cypherdj-stimme$SFX" --since "-10s" -o cat 2>/dev/null | grep -q "cypherdj-stimme: ready"; then
@@ -69,7 +73,7 @@ start() {
   aktiv "$KERN" || { echo "djk-demo: kern $KERN does not run" >&2; exit 1; }
   local d; d="$WURZEL/$(date +%Y-%m-%d-%H%M)-$name"
   mkdir -p "$d"
-  systemd-run --user --quiet --unit="cypherdj-setmitschnitt$SFX" --setenv=CYPHERDJ_INSTANZ="$I" -p Nice=5 \
+  systemd-run --user --quiet "${SLICE[@]}" --unit="cypherdj-setmitschnitt$SFX" --setenv=CYPHERDJ_INSTANZ="$I" -p Nice=5 \
     "$BAU/cypherdj-setmitschnitt" --aus "$d/master.wav" --stopp "$d/stopp"
   local wav_ns; wav_ns=$(jetzt_ns)
   sleep 0.5

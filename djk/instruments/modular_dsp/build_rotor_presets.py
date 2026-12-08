@@ -9,9 +9,9 @@ import math
 import pathlib
 
 from build_multitap_presets import DATUM
+from presets_basis import AUS
 
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 GERAET = "fx-rotor"
 
 # knob names of the graph; Mod Source as index / 8: Sine 0, Triangle 1, Peak 2, Random 3, Ramp 4, Square 5, S&H 6, Envelope 7, ADSR 8

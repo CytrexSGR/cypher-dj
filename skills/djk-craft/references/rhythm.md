@@ -613,3 +613,312 @@ changes the hits: `.struct("<[~ ~ x ~ ~ ~ ~ ~ ~ ~ x ~ ~ ~ ~ ~]!7 [~ ~ x ~ ~ ~ ~ 
 four bars. Listen for gaps: if two notes still run into each other, the clip is too long.
 
 **Pitfall:** Raising or lowering `gain` to make a note feel shorter. The tail is the same, only quieter; shorten the note.
+
+## R20: A groove is a triple: timing, velocity, length per step
+
+**When:** the groove has swing but still sounds like a machine, or a part is "stiff" with the right notes.
+
+**Play:** one voice, one cycle of 16 steps, three patterns of the same period. The late steps are the soft and short ones,
+the early steps are the loud and short ones.
+
+```strudel
+// kit
+// bars: 1
+s("hh*16").late("[0 0.006]*8").velocity("[0.95 0.45]*8").clip("[0.8 0.35]*8")
+```
+
+`late` counts in bars: milliseconds = x * 240000 / BPM (0.006 bar is 11 ms at 130 BPM). In a SEQ deck: `werte vel` and `werte len`
+lanes per step; timing through `noten_aendern setze versatz` on a clip or the track's MIDI stage `groove`.
+
+**Why it works:** a groove can change three things for each rhythmic subdivision: the timing, the velocity and the length of
+the event. Writing the three as one figure makes each step lean one way. Source: Pejrolo 2011, groove parameters.
+
+**Vary:** a second, offset figure on the open hat; a 4-step figure repeated over the 16.
+
+**Check:** `proj_noten` or `jam {}` events: the late steps are softer and shorter than the early ones. R6, R13 and R19 treat the
+axes one by one; R18 is one case of this triple.
+
+**Pitfall:** the same late value on every voice. One voice leans (R23).
+
+## R21: Quantise with strength, then swing
+
+**When:** a take or an imported MIDI clip is loose in a bad way, but a hard grid kills the feel; or a straight loop needs swing.
+
+**Play:** `proj_aendern noten_quantisieren {clip_id, raster: "1/16", staerke: 0.6}` on a clip from `proj_aufnahme` or
+`proj_midi_import`; the iterative way is repeated calls with `staerke` 0.3. With swing:
+
+```
+noten_quantisieren {clip_id, raster: "1/16", staerke: 0.7, swing: 58, noten_ids: [kick ids]}
+```
+
+On break-chop clips from `sampler bk_spur` (one note per slice) quantise the kick slices only and leave the ghost slices loose.
+`swing` (50 to 75) works with the straight grids 1/32, 1/16, 1/8 and 1/4 only; a triplet grid is refused.
+
+**Why it works:** a strength of 50 to 80 percent keeps the smoothness of the part and corrects the big mistakes; swing can be
+set before conforming. Source: Pejrolo 2011, quantise strength and swing.
+
+**Vary:** 0.5 for a loose hat, 0.8 for a kick; swing 54 for a verse, 62 for a break.
+
+**Check:** `proj_noten` read-back: new beat = old beat + (nearest grid position - old beat) x strength.
+
+**Pitfall:** Strudel clips are on the grid already; skip them. Call `noten_quantisieren` once per attempt.
+
+## R22: Swing as a dial: about 10 percent between sections
+
+**When:** a groove with the same swing for four minutes goes flat.
+
+**Play:** change the swing per section, by about 10 percent, the same on all parts inside the section (R6, R12).
+
+```
+clip swing                      51 to 80
+track MIDI stage                midi_stufe_setzen {spur_id, midi: {groove: {swing: 56, raster: "1/16"}}}
+groove machine                  maschine_aendern {swing}
+live Strudel                    .late("[0 x]*8"), x changed per phrase
+verse 56    drop 54    break 60      (judge by ear)
+```
+
+**Why it works:** swing is a continuous dial; varying it a little from section to section adds life and keeps parts together
+inside one section. Source: Pejrolo 2011, swing variation.
+
+**Vary:** a swing lift only in the last four bars of a phrase.
+
+**Check:** `proj_lage` midi `groove.swing` shows the value per track; the human hears the section change in the feel.
+
+**Pitfall:** a different swing per part inside one section; that clashes with R6.
+
+## R23: Microtiming and intensity of one drum voice, over time
+
+**When:** the drums are right but static for minutes.
+
+**Play:** move one voice at a time, and let its offset change over the phrase:
+
+```strudel
+// kit
+// bars: 4
+stack(s("bd*4"), s("~ cp ~ cp").late("<0.002 0.004 0.006 0.008>"), s("hh*8").velocity("<0.5 0.6 0.7 0.8>"))
+```
+
+or hats `.early("<0 0.001 0.002 0.003>")`. In a project: a SEQ `werte vel` lane per voice track, or an `auto_neu` fader or send lane over
+16 to 32 bars.
+
+**Why it works:** timing, intensity and dynamics of every piece of the kit can be adjusted separately and then moved over
+time. Source: Pejrolo 2011, drum parts and control over time.
+
+**Vary:** the clap leans late for 8 bars, then the hats; never both together.
+
+**Check:** `jam {}` events: the offsets of that voice grow bar by bar, the others stay.
+
+**Pitfall:** several voices leaning at once (R6). R6's microtiming is static; this one travels.
+
+## R24: Never paste: seeded humanise per copy
+
+**When:** a clip is copied for verse 2 or the chorus and sounds like a repeat.
+
+**Play:** `proj_aendern noten_humanisieren {clip_id, saat, zeit: 5..15, vel: 6..12, noten_ids}` with a different `saat` per copy.
+Non-destructive: `midi_stufe_setzen groove {swing: 50, raster: "1/16", humanise: 4..10}` (milliseconds, late only). Leave kick and snare
+on the grid; humanise hats, percussion and pads.
+
+**Why it works:** small changes in velocity, duration and position of notes add realism to a sequenced part. Source: Pejrolo
+2011, avoiding copy and paste.
+
+**Vary:** the length too (`verschiebe laenge`); `saat` 7 for the chorus, 11 for the bridge.
+
+**Check:** `proj_noten`: starts differ from the original by no more than `zeit`.
+
+**Pitfall:** the same call twice moves twice; one call per attempt, or undo. Skip cells that are meant to be exact, as
+minimal and phasing music (pairings.md).
+
+## R25: Choke pair: closed and open hat never together
+
+**When:** the hats sound thick or hissy on the offbeat, and the pattern stacks a 16th hat under an open hat.
+
+**Play:** write the steps so no step holds both: closed hats on every step except where the open hat sits.
+
+```strudel
+// kit
+// bars: 1
+stack(s("bd*4"), s("hh hh oh hh hh hh oh hh"))
+```
+
+**Why it works:** the closed and the open hat are one player's foot; in a drum editor they sit in one group and never play
+together. Source: Pejrolo 2011, grouped drum tracks.
+
+**Vary:** the open hat moves to the "and" of another beat in the second bar; mask a `hh*16` with `.mask("1 1 0 1 ...")`.
+
+**Check:** `jam {}` events: no step has both. No stock kit has a choke group (no kit.json carries a `choke` field), so an open hat rings on through a closed hit unless you set one:
+give `hh` and `oh` the same group with `kits {aktion: "klang_einstellen", name: "<kit>", pad: "<pad>", choke: <n>}` (0 to 255); the core then fades the other voices of the same stream
+and group out in 5 ms (code). In Strudel `.cut(1)` on both patterns does the same, and writing the steps so they never coincide needs neither.
+
+**Pitfall:** a stacked `hh*16` with `[~ oh]*4` on top (rhythm cards before this one) double-hits those steps; mask them.
+
+## R26: Narrow the velocities, or fix them
+
+**When:** a part is uneven and not in a good way, or the human wants a flat machine feel.
+
+**Play:** offline on a clip, a limit at 100:
+
+```
+noten_aendern {clip_id, wahl: {vel_von: 101}, setze: {vel: 100}}
+noten_aendern {clip_id, wahl: {alle: true}, verschiebe: {vel: -8}}
+```
+
+Live and non-destructive: `midi_stufe_setzen velocity {kurve -1..1, zufall 0..64, fest 1..127}`; `fest` makes every note the same value.
+In Strudel, a narrow written range (`rand.range` does not repeat, so it gives the clip no period):
+
+```strudel
+// kit
+// bars: 1
+s("hh*16").velocity("[0.75 0.8 0.7 0.85 0.78 0.72 0.82 0.76]*2")
+```
+
+The MIDI stage has no compressor, so compress and expand are done offline with chosen ranges.
+
+**Why it works:** limiting the dynamic range gives a more cohesive MIDI performance; a fixed value is the drum-machine effect.
+Source: Pejrolo 2011, velocity limit, compress, expand and set.
+
+**Vary:** `fest 100` for acid or minimal steps; `zufall 8` for a human touch around it.
+
+**Check:** `proj_noten`: the highest velocity of the clip is the limit.
+
+**Pitfall:** velocity can change the colour of a patch; listen after the narrowing, not only to the numbers.
+
+## R27: Break the loop: voices from different grooves
+
+**When:** a groove feels like a loop, and one change per 8 bars is not enough.
+
+**Play:** take the hat from one genre card and kick and snare from another, then replace one voice every 8 or 16 bars with
+the others exact (M1, M5):
+
+```strudel
+// kit
+// bars: 2
+stack(s("[hh hh] hh [hh hh] hh*2"), s("<[bd ~ ~ bd ~ ~ bd ~] [bd ~ ~ bd ~ bd ~ ~]>"), s("~ ~ ~ ~ sd ~ ~ ~"))
+```
+
+Here the hat is a hip hop figure over a funk-like kick and snare. With loop decks or `proj_stems`, mute the hat stem and play a
+pattern hat instead.
+
+**Why it works:** mixing parts from different grooves (the hat of a hip hop groove with the kick and snare of a funk rhythm)
+gives a new feel from known parts. Source: Pejrolo 2011, mixing grooves.
+
+**Vary:** swap the kick part in the second 8 bars; keep the hat.
+
+**Check:** the kick and bass steps stay separate (R12, B16).
+
+**Pitfall:** replacing two voices at once; that is a new groove, not a variation.
+
+## R28: Slices on beats: tempo moves them, it does not smear them
+
+**When:** a chopped break must follow a tempo change without turning to mush.
+
+**Play:** `sampler bk_spur {id}`: the break becomes a MIDI clip with one note per slice (a note + 63 plays that slice
+reversed). Vary it with `noten_aendern` (repeat, drop, reverse single slices), `noten_quantisieren` with `staerke` and `swing`, and a
+per-slice velocity lane. `tempo_punkt` then moves the hits.
+
+**Why it works:** slices anchored to beats follow a tempo change by moving closer together or further apart, not through a
+time-stretch algorithm. Source: Pejrolo 2011, beat-sliced loops.
+
+**Vary:** one reversed slice before each downbeat (A6); a dropped slice every fourth bar.
+
+**Check:** listen at two or three tempi. A break cut at another tempo fits the project tempo with the sampler device speed knob k2 (0.25 to 4, log): `bk_spur`
+sets it, and the fit is null when the ratio is out of that range (tool text and code).
+
+**Pitfall:** busy breaks over a large tempo range degrade; keep the range small.
+
+## R29: A dotted-quarter echo against a syncopated pluck
+
+**When:** a pluck ostinato is square against the grid and a dotted-eighth echo (K12) is already taken.
+
+**Play:** an ostinato that avoids the quarters, with a delay at a dotted quarter:
+
+```strudel
+// key: D:minor
+// bars: 1
+n("0 ~ ~ 3 ~ 5 ~ ~ 2 ~ 7 ~ ~ ~ 3 ~").scale("D3:minor").clip(0.3)
+```
+
+Delay time: a dotted quarter is 1.5 beats = 90000 / BPM ms (750 ms at 120 BPM, 703 ms at 128). `fx-echo` k1 Time at 0.5 is the dotted quarter (measured at 120 BPM: echo peaks at 770, 1530
+and 2270 ms), k7 Ping-pong for the stereo spread, as a send; keep the feedback low. The book's quarter-note triplet (2/3 beat = 40000 / BPM ms, 312.5 ms at 128 BPM) is not reachable by tool:
+no shipped delay is set to it, the delay `takt` is not a modulation target and no tool edits node values. Write the triplet echoes as quiet notes in the pattern instead.
+
+**Why it works:** the echoes land between the hits of the pattern and cross the grid. Ping-pong widens them in stereo.
+
+**Vary:** a pedal bass note under an arpeggio is the second shape in the book.
+
+**Check:** `oszilloskop`: echo peaks at about 750 ms spacing at 120 BPM (90000 / BPM ms), between the pattern's own hits.
+
+**Pitfall:** feedback above 0.5, the echoes pile into one smear.
+
+Source: Pejrolo/Metcalfe 2017, rhythmic delay and polyrhythm.
+
+## R30: Polyrhythm as whole layers: 3 and 6 over 4, then 5 over 4
+
+**When:** the groove is solid but flat, and a shifted copy of the same hat pattern (R8, R27) is not different enough.
+
+**Play:** the book's trance dance: the women keep 4/4 on shakers and claps, the shaman adds rattles that play 3 or 6 beats against their 4, and later changes to other ratios of the harmonic series such as 5 against 4.
+In the studio each ratio is a layer of its own: a different division of the same bar on its own track, in its own pitch, and quiet.
+
+```strudel
+// kit
+// bars: 1
+s("hh*4")
+```
+
+```strudel
+// kit
+// bars: 1
+s("rim*3").velocity(0.45)
+```
+
+```strudel
+// kit
+// bars: 1
+s("rd*5").velocity(0.35)
+```
+
+Play the first with the second, then bring the third in at the build and take the second out. `rim*6` is the same layer doubled.
+
+**Why it works:** polyrhythm is the harmonic series written as rhythm: parts with 1, 2, 3, 4, 5 beats in the same span. Every layer lines up with the bar line again, so the whole stays one bar long; between the lines the hits meet at different places each beat. A whole layer reads as another voice, a shifted copy only as a flam.
+
+**Vary:** one layer per section: 3 over 4 in the first half, 5 over 4 in the build, back to 4 at the drop. Different timbre per layer (closed rim, ride bell, shaker sample) and a different pan (X22).
+
+**Check:** `periode_takte: 1` on each track; the kick and the bar line stay audible in the sum. `pegel`: the extra layers stay 10 to 14 dB under the kick (my starting value, not from the book and not measured; trust `pegel` and the ear).
+
+**Pitfall:** every layer at full level; then 3, 4 and 5 are one smear. One loud anchor (the kick or the 4), the rest quiet. `sequences.md` S6 is the three-over-four idea inside a single pitched figure; this card is the same ratio as percussion layers.
+
+Source: van Heerden 2016, African polyrhythm and trance dance.
+
+## R31: Harmonic bpm: set the tempo from the bass root
+
+**When:** the bass key is already set and the tempo is free (a new piece, or a long set where the next tune may change both), or tempo-synced effects and fast retriggers "never sit in tune" with the bass.
+
+**Play:** Hz x 60 = bpm, halved or doubled until it lies in 60 to 200. The book: then straight note values are octaves of the root frequency and triplets are octaves of its perfect fifth.
+
+| Root | f | bpm (octave inside 60 to 200) |
+|---|---|---|
+| C2 | 65.41 Hz | 122.636 |
+| D2 | 73.42 Hz | 137.655 |
+| E1 | 41.20 Hz | 154.511 |
+| F1 | 43.65 Hz | 163.703 |
+| G1 | 49.00 Hz | 91.873 or 183.746 |
+| A1 | 55.00 Hz | 103.125 |
+
+At 122.636 BPM a quarter is 2.044 Hz, a 1/16 is 8.176 Hz and a 1/64 note is 32.70 Hz, which is C1: a drum played at that rate is a tone, and it is C. The book's example is the same: C in 440 Hz equal temperament is 122.636 BPM.
+
+```strudel
+// key: C:minor
+// bars: 1
+n("0 ~ 0 0 ~ 0 ~ 0 0 ~ 0 ~ 3 ~ 2 ~").scale("C2:minor").clip(0.8)
+```
+
+Set the tempo with the tool `tempo {bpm: 122.64}`. The input is a number between 60 and 200; the clock keeps two decimals (the tempo is rounded to 0.01 BPM, so 122.636 runs as 122.64, about 0.06 cent off, inaudible), so enter the table value rounded to two decimals. It ramps over 4 beats from the next bar and is refused with `tempo_karte` while a tempo map plays (`proj_transport tempo_karte_aus` first).
+
+**Why it works:** the same 440 Hz tuning that tunes the bass fixes the pulse, so every synced LFO, gate and delay is an exact subdivision of a frequency that belongs to the key. The book says this is audible at quantise values of 1/32 and finer, where the rate becomes a pitch.
+
+**Vary:** the bass first and the tempo after, or the other way: if you like the tempo but not the note, use the fifth of the root; then the triplet values are octaves of the bass. The book names equal temperament's fifth as slightly off the perfect fifth, close enough to work.
+
+**Check:** `inhalt` or `analyse_live` reports the tempo the studio actually runs; `spektrum` shows the bass peak at the Hz of the table (A1 at 55 Hz). The tone effect itself is only audible with a modulation or retrigger rate of 30 Hz or more.
+
+**Pitfall:** treating it as a rule for every track. It fits a piece that stays in one key; a set that changes key and tempo (`arrangement.md` A19, A20) gets a new number per key or none. A synced LFO (`takt`, 0 to 256 beats in the engine; the Ausbau synths offer 1/4 to 8 beats, 8 Hz at the fastest at 120 BPM) is too slow to turn into a tone; for a tone use a free LFO (`rate` up to 200 Hz, also the target `lfo.rate` of `modulation`) set to an octave of the root. No tool writes a `takt` or `rate` value into a graph node; only a `modulation` slot on `lfo.rate` or a graph with that knob does.
+
+Source: van Heerden 2016, harmonic bpm.

@@ -34,11 +34,7 @@ class EingangsBank {
       int ruhe = ruhe_[k];
       for (int i = 0; i < m; ++i) {
         const float x = std::fabs(a[i]);
-#ifdef CYPHERDJ_MUTATION_EIN_SPITZE_NUR_L
-        const float y = x;  // Fehlerfall: der rechte Kanal zählt nicht
-#else
         const float y = std::fmax(x, std::fabs(b[i]));
-#endif
         sp = std::fmax(sp, std::isfinite(y) ? y : 8.0f);
         if (x >= EIN_FLANKE_SCHWELLE) {
           if (ruhe >= EIN_FLANKE_RUHE) flanke_[k] = s0 + i;

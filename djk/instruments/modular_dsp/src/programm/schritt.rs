@@ -335,6 +335,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { f, .. } => f.spitze_nehmen(),
             Schritt::Multitap { m, .. } => m.spitze_nehmen(),
             Schritt::Feder { f, .. } => f.spitze_nehmen(),
+            Schritt::Hall { h, .. } => h.spitze_nehmen(),
             // instrument mode (ruhe.rs `STIMMGEBUNDEN`): voice state that the output does not show
             Schritt::Fm { spitze, .. } | Schritt::Phoenix { spitze, .. } => spitze.nehmen(),
             Schritt::Trommeln { t, .. } => t.spitze.nehmen(),
@@ -355,6 +356,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { .. } => "rueckwaerts",
             Schritt::Multitap { .. } => "multitap",
             Schritt::Feder { .. } => "feder",
+            Schritt::Hall { .. } => "hall",
             // no audio memory, but voice state the output does not show (instrument mode): reported the same way
             Schritt::Fm { .. } => "fm",
             Schritt::Phoenix { .. } => "phoenix",
@@ -376,6 +378,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { f, .. } => f.spitze_zaehle(ja),
             Schritt::Multitap { m, .. } => m.spitze_zaehle(ja),
             Schritt::Feder { f, .. } => f.spitze_zaehle(ja),
+            Schritt::Hall { h, .. } => h.spitze_zaehle(ja),
             Schritt::Fm { spitze, .. } | Schritt::Phoenix { spitze, .. } => spitze.zaehle(ja),
             Schritt::Trommeln { t, .. } => t.spitze.zaehle(ja),
             _ => {}
@@ -395,6 +398,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rueckwaerts { f, .. } => f.spitze_schalte(an),
             Schritt::Multitap { m, .. } => m.spitze_schalte(an),
             Schritt::Feder { f, .. } => f.spitze_schalte(an),
+            Schritt::Hall { h, .. } => h.spitze_schalte(an),
             Schritt::Fm { spitze, .. } | Schritt::Phoenix { spitze, .. } => spitze.schalte(an),
             Schritt::Trommeln { t, .. } => t.spitze.schalte(an),
             _ => {}
@@ -425,6 +429,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Komp { k, .. } => k.nach_stille(n),
             Schritt::Kennlinie { k, .. } => k.nach_stille(n),
             Schritt::Feder { f, .. } => f.nach_schlaf(),
+            Schritt::Hall { h, .. } => h.nach_schlaf(n),
             Schritt::Wahl { v, .. } => v.iter_mut().for_each(|x| x.springen()),
             Schritt::WahlVor { v, .. } => v.iter_mut().for_each(|x| x.springen()),
             // instrument mode: the voices are at rest, the bus smoothers take their targets (adsr, mseg, fm, phoenix need nothing at rest)

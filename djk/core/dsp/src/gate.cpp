@@ -110,7 +110,6 @@ void Gate::verarbeite(const float* in_l, const float* in_r, float* out_l, float*
         else if (g_ > ziel) g_ = std::max(ziel, g_ - schritt_ab_);
 #endif
         const float gf = static_cast<float>(g_);
-        verlauf_[i] = gf;
         out_l[i] = in_l[i] * gf;
         out_r[i] = in_r[i] * gf;
     }

@@ -10,6 +10,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { MUSTER_REF } from './collection.ts';
+import { schreibeAtomar } from './atomar.ts';
 
 export type Rolle = 'drums' | 'bass' | 'melodie';
 export interface MusterEintrag { id: string; quelle: 'eigen' | 'track' | 'dirigent' | 'starter'; name: string; rolle: Rolle | null; bpm: number | null; takte: number | null; text: string; ladbar: boolean; strom?: number; gespeichert?: string }
@@ -92,7 +93,7 @@ export class MusterBibliothek {
       try { fs.closeSync(fs.openSync(js, 'wx')); } catch (e) { if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new MusterFehler(409, 'name_vergeben'); throw e; }
     }
     for (const [ziel, inhalt] of [[`${js.slice(0, -3)}.json`, JSON.stringify({ rolle: o.rolle, strom: o.strom, von: o.von, gespeichert: new Date().toISOString() }, null, 1) + '\n'], [js, `${text}\n`]]) {
-      const tmp = `${ziel}.${process.pid}.neu`; fs.writeFileSync(tmp, inhalt); fs.renameSync(tmp, ziel);
+      schreibeAtomar(ziel, inhalt, { endung: 'neu', mkdir: false });
     }
     return { name: o.name };
   }

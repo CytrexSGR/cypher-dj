@@ -41,7 +41,7 @@ export function slotListe(geraet, werk) {
 }
 
 const SPANNE_QUELLE = (kat, id) => {
-  if (id === 'note.hz') return [-1, 1];
+  if (id === 'note.hz' || String(id).startsWith('takt:')) return [-1, 1];   // takt:<beats> is a bar-locked LFO, -1..1; it is not in kat.quellen
   return kat?.quellen?.find((q) => q.id === id)?.bipolar ? [-1, 1] : [0, 1];
 };
 /** Offset in the target's unit applied by `rel` (-1..1 of the depth range) to the plain value `w`, then clamped (the engine's ZielDef rules, modmatrix.rs). */

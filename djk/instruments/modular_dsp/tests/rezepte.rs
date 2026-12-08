@@ -16,6 +16,8 @@ use baukasten_dsp::{lautheit, uebersetze_mit_wurzel, Programm, MAX_STIMMEN, REGL
 use realfft::RealFftPlanner;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+mod signals;
+use signals::parallel;
 
 const SR: f32 = 48_000.0;
 fn verzeichnis() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("demos/recipes") }
@@ -613,16 +615,6 @@ const MUTATIONEN: &[(&str, &str, &[Mut])] = &[
     ("fx.noise", "swell depth 0", &[Mut::Knopf("swell_am_halb", 0.0), Mut::Knopf("swell_am_rest", 1.0)]),
     ("fx.texture", "random depth 0", &[Mut::Knopf("k_random_depth", 0.0)]),
 ];
-
-/// run `f` over `items` on all cores, results in order
-fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(items.len().max(1));
-    let teile: Vec<&[T]> = items.chunks(items.len().div_ceil(n).max(1)).collect();
-    std::thread::scope(|s| {
-        let h: Vec<_> = teile.iter().map(|t| s.spawn(|| t.iter().map(&f).collect::<Vec<R>>())).collect();
-        h.into_iter().flat_map(|h| h.join().unwrap()).collect()
-    })
-}
 
 // ---------------------------------------------------------------------------------------------------- tests
 

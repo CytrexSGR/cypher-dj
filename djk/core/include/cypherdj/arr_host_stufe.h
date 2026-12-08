@@ -61,7 +61,6 @@ class ArrHostStufe {
   }
   bool gesund(int h) const noexcept { return h >= 1 && h <= ARR_INS_HOST && h_[h - 1].quellen.load(std::memory_order_acquire) == 3; }
   bool kante_ok(int h) const noexcept { return h >= 1 && h <= ARR_INS_HOST && (h_[h - 1].quellen.load(std::memory_order_acquire) & 1) != 0; }
-  bool server_ok(int h) const noexcept { return h >= 1 && h <= ARR_INS_HOST && (h_[h - 1].quellen.load(std::memory_order_acquire) & 2) != 0; }
   // The round-trip measurement of host h runs (ArrHostMessung): the stage plays the dry path meanwhile. Any thread.
   void setze_messung(int h, bool an) noexcept {
     if (h >= 1 && h <= ARR_INS_HOST) h_[h - 1].messung.store(an, std::memory_order_release);
@@ -83,11 +82,7 @@ class ArrHostStufe {
   void leere(int h) noexcept;
   void trocken_leere(int h, int latenz = -1) noexcept;   // latenz >= 0: the latency of the entering stage (the length of the warm-up of its entry blend)
   // The entry/exit blend has run out: no weight on the return and c back at 0 (a tail may end).
-#ifdef CYPHERDJ_MUTATION_HOST_OHNE_EIN_AUSBLENDUNG
-  bool ruhig(int h) const noexcept { return h >= 1 && h <= ARR_INS_HOST && h_[h - 1].pos == 0; }   // error case: a tail ends when the return weight is gone, c is not waited for
-#else
   bool ruhig(int h) const noexcept { return h >= 1 && h <= ARR_INS_HOST && h_[h - 1].c == 0 && h_[h - 1].pos == 0; }
-#endif
   int mischung(int h) const noexcept { return h >= 1 && h <= ARR_INS_HOST ? h_[h - 1].c : 0; }   // test seam: c, 0..HOST_BLENDE
 
   // Counts of frames in which the return guard acted (non-finite or clamped), all hosts / host h.
@@ -117,9 +112,6 @@ class ArrHostStufe {
     int c = HOST_BLENDE; // entry/exit blend: weight of the stage output against the undelayed input
     int vor = 0;         // samples of the warm-up left (c held at 0) of an entering stage
     int lat = 0;         // the latency of the last block / of the entering stage
-#ifdef CYPHERDJ_MUTATION_HOST_STILLSTAND_REGEL
-    int still_n = 0;
-#endif
     float* aus_l = nullptr;
     float* aus_r = nullptr;
     const float* rueck_l = nullptr;

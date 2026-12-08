@@ -33,11 +33,7 @@ void Arrangement::metronom_segment(const Karte& k, int64_t a, int64_t b, int64_t
   float pegel[8];
   int n = 0;
   if (status_ == ArrStatus::spielt && metro_an_ && !metronom_gesperrt_) {
-#ifdef CYPHERDJ_MUTATION_METRONOM_PDC_FEHLT
-    const int64_t v = 0;   // error case: the click ignores the latency of the production
-#else
     const int64_t v = pdc_latenz();
-#endif
     const double nd = takt_nd();
     const double p_lo = projekt_beat(k, static_cast<double>(a - v) - 0.5);
     const double p_hi = projekt_beat(k, static_cast<double>(b - v) - 0.5);
@@ -46,27 +42,14 @@ void Arrangement::metronom_segment(const Karte& k, int64_t a, int64_t b, int64_t
       const int64_t s = sample_von_p(k, p, ursprung_);
       if (s < a - v || s >= b - v) continue;
       einsatz[n] = s + v;
-#ifdef CYPHERDJ_MUTATION_ARR_METRONOM_KERN_TAKT
-      const double kt = k.beat_at(static_cast<double>(s));   // Fehlerfall: Betonung nach dem Kern-Takt wie der Prüfklick
-      pegel[n++] = std::fabs(kt - nd * std::round(kt / nd)) < 1e-6 ? metro_g_ : 0.5f * metro_g_;
-#else
       pegel[n++] = std::fabs(p - nd * std::floor(p / nd + EPS)) < 1e-6 ? metro_g_ : 0.5f * metro_g_;
-#endif
     }
   }
   // 1.8 S4a.2 (D7): the count-in. While the start waits, the clicks sit on the CORE beats kb .. kb + V - 1 (kb: the first quant point), the first of each bar accented.
   // They do not depend on the switch (metro_an_), only on the lock (render, probe). After the entry the switch decides as before.
-#ifdef CYPHERDJ_MUTATION_VORZAEHLER_NUR_MIT_SCHALTER
-  if (status_ == ArrStatus::wartet && vorzaehl_n_ > 0 && metro_an_ && !metronom_gesperrt_) {   // mutation: the count-in follows the switch
-#else
   if (status_ == ArrStatus::wartet && vorzaehl_n_ > 0 && !metronom_gesperrt_) {
-#endif
     // 1.8 T0: like the running click, the count-in sits late by the largest path latency (the audio that follows it is heard that much later): window [a - v, b - v), click at s + v.
-#ifdef CYPHERDJ_MUTATION_METRONOM_PDC_FEHLT
-    const int64_t v = 0;   // error case: the count-in ignores the latency of the production
-#else
     const int64_t v = pdc_latenz();
-#endif
     const double c_lo = k.beat_at(static_cast<double>(a - v) - 0.5) - vorzaehl_kb_;
     for (int i = std::max(0, static_cast<int>(std::ceil(c_lo - EPS))); i < vorzaehl_n_ && n < 8; ++i) {
       const int64_t s = std::llround(k.sample_at(vorzaehl_kb_ + i));

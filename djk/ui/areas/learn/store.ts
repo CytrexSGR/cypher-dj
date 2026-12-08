@@ -8,7 +8,7 @@
 // overwritten; entries the server did not write survive every change unchanged.
 import fs from 'node:fs';
 import path from 'node:path';
-import { schreibeAtomar } from '../devices/edges.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 
 export class LernFehler extends Error {
   readonly grund: string;

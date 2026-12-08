@@ -144,15 +144,11 @@ class StreckLeihe {
   // verbürgt die anderen beiden Seiten der Drei-Seiten-Regel: wnr ist ANGENOMMEN (nicht nur gelesen, nicht verfehlt), der Leser
   // hält q nicht mehr, und kein Auftrag in Flug nennt q. Der Epochenweg (abgeben) bleibt daneben gültig: wer zuerst trägt, gibt frei.
   void abgeben_wechsel(const Q* q, uint32_t wnr) noexcept {
-#ifdef CYPHERDJ_MUTATION_PLAN_LEIHE_ALT_BLEIBT
-    (void)q, (void)wnr;  // Fehlerfall: das abgelöste Band wird erst mit der nächsten Epoche frei (P13 rot)
-#else
     for (Platz& p : p_)
       if (p.belegt && &p.q == q && !p.w_ab) {
         p.w_ab = true;
         p.w_nr = wnr;
       }
-#endif
   }
   // Je Block: Antwort und Quittung des Threads auswerten, freie Plätze zurücknehmen. bestaetigt: wechsel_bestaetigt() des Dehners
   // (0: keiner; die Box und die alten Aufrufer übergeben nichts, für sie gilt nur der Epochenweg).
@@ -228,11 +224,7 @@ constexpr int STRECK_BLENDE = 960;  // Brücke <-> Ring, Ring <-> Varispeed-Weg,
 //    noch bei d = 1280 (0,72); ab d = 1408 überall >= 0,985. 768 reichte am Klick also nicht.
 // Entscheid der Hauptinstanz 07.10. (Task 2c): 1408, 13 ms mehr Brücke sind unhörbar gegen einen gestörten ersten Klick.
 // Test 14 wird rot, wenn die Konstante unter dem gemessenen Wert liegt.
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_EINSCHWING_768
-constexpr int STRECK_EINSCHWING = 768;  // Fehlerfall: der Wert vor der Messung am Klick (Test 14 rot)
-#else
 constexpr int STRECK_EINSCHWING = 1408;
-#endif
 constexpr int STRECK_VERPASST = 8;          // Vertrag 5: so oft wandert s_h, dann aufgegeben
 constexpr int64_t STRECK_RASTER = 1024;     // Vertrag 5: s_h wandert auf das nächste Vielfache davon
 constexpr int STRECK_MAX_BLOCK = 1024;      // größter Block (MIX_BLOCK)
@@ -299,11 +291,7 @@ class StreckLeser {
   // −3,8 dB ein. Ein stehender Sinus in Gegenphase bleibt eine Grenze (ADR 029). Je Block von der Quelle gesetzt.
   void basis(bool b) noexcept { basis_ = b; }
   bool basis_halten() const noexcept {
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_BASIS_WECHSEL
-    return false;  // Fehlerfall (Stand Task 7): auf der Basis blendet der Ring linear in den Direktweg
-#else
     return ring_beteiligt();
-#endif
   }
   // leistung (Task 7, 7a 3.5 Punkt 3): die Blende ALT -> neuer Varispeed-Weg gleich laut (fade.h gleich_laut) statt
   // linear; für zwei verschiedene Quellen (Loop-Wechsel in einer klingenden Box, F13). Vorgabe linear wie bisher.
@@ -312,13 +300,6 @@ class StreckLeser {
                   int max_n = STRECK_BLENDE) noexcept {
     if (!bereit() || !ring_beteiligt()) return false;
     leistung_neu_ = leistung;
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_BLENDE_HART
-    if (rest_ > 0) {  // Fehlerfall (Task 2 vor der Prüfung): Ereignis in der Blende bricht sie hart ab
-      rest_ = 0;
-      ring_ = false;
-      return false;
-    }
-#endif
     const bool ok = frieren(s, e, gs0, vl, vr, nv, -1, max_n);
     leistung_neu_ = false;
     return ok;
@@ -365,12 +346,8 @@ class StreckLeser {
       q_bis_ = o + k;
     }
     if (!ring_beteiligt()) return false;
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_UNTERLAUF_HART
-    return false;  // Fehlerfall (Task 2 vor der Prüfung): kein Blick voraus, der Ring reißt hart
-#else
     const int64_t voraus = q_bis_ == n ? ring.verfuegbar(s + n) : 0;
     return q_ab_ > 0 || q_bis_ < n || voraus < STRECK_KNAPP;
-#endif
   }
   // Nach dem Einfrieren bei drohendem Unterlauf (Vertrag 2): zählen, neuer Ansatz mit demselben Anker.
   void unterlauf(int64_t s) noexcept {
@@ -405,13 +382,9 @@ class StreckLeser {
         ring_ = true;  // Start aus Stille: der Ring klingt ab diesem Sample, ohne Blende
       } else if (!ring_ && w_ring) {
         if (ok_ && q_da) {
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_OHNE_BRUECKE
-          ring_ = true;  // Fehlerfall: der Ring klingt sofort, ohne Blende aus der Brücke
-#else
           a_ = Q::VARI;
           b_ = Q::RING;
           rest_ = len_ = STRECK_BLENDE;
-#endif
         } else if (verpasst_ < STRECK_VERPASST) {  // Vertrag 5: Frist verpasst, s_h wandert
           ++verpasst_;
           ++verpasst_n_;
@@ -462,9 +435,6 @@ class StreckLeser {
   // zaehlen = false: ein „gespielter“ Abbruch (3.7), er zählt nur beim Deck als gespielt (Fix-Runde W3 S3)
   void plan_uebernehmen(const DehnerQuelle* q, bool zaehlen = true) noexcept {
     quelle_ = q;
-#ifdef CYPHERDJ_MUTATION_PLAN_ANKER_ALT
-    anker_.f += 1920.0;  // Fehlerfall: ein anderer Anker als der der Epoche (ein Neuansatz nach dem Plan landet 40 ms daneben)
-#endif
     if (zaehlen) ++geplant_ok_n_;
   }
   void plan_verworfen() noexcept { ++geplant_verworfen_n_; }  // Zähler: ein Plan trug am Ziel nicht oder fiel
@@ -482,9 +452,6 @@ class StreckLeser {
   bool blendet() const noexcept { return rest_ > 0; }
   bool ist_leer() const noexcept { return leer_; }
   int64_t s_h() const noexcept { return sh_; }
-  // Task 7 (7a 3.5 Punkt 4): Ring-Frames ab Sample si nach l, r (erst was dieser Block schon gelesen hat, dann weiter aus
-  // dem Ring); Rückgabe: so viele lückenlos ab si. Für den Ausklang der Loop-Box (/k/set/neu). Verbraucht den Ring.
-  int ring_lesen(int64_t si, int n, float* l, float* r) noexcept { return bereit() ? ring_ab(si, n, l, r) : 0; }
   uint32_t anfrage() const noexcept { return nr_; }
   uint32_t epoche() const noexcept { return ok_ ? e_ : EPOCHE_KEINE; }
   const DehnerAnker& anker() const noexcept { return anker_; }
@@ -549,14 +516,12 @@ class StreckLeser {
       ++hart_n_;
       return false;
     }
-#ifndef CYPHERDJ_MUTATION_KEYLOCK_ALT_OHNE_MIN
     if (n < STRECK_ALT_MIN) {  // Vertrag 8: zu wenig für eine Blende, die Quelle blendet aus dem Material (Spec MINOR C)
       rest_ = 0;
       ring_ = false;
       ++kurz_n_;
       return false;
     }
-#endif
     const float e_neu = e > 0.0f ? e : 1.0f;
     auto komp = [&](Q q, int j, int c) -> float {
       if (q == Q::VARI) return (c ? vr : vl)[j];
@@ -584,11 +549,7 @@ class StreckLeser {
     alt_i_ = 0;
     alt_e_ = e_neu;
     alt_gs0_ = gs0 > 0.0f ? gs0 : 1.0f;
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_BASIS_LINEAR
-    leistung_ = leistung_neu_;  // Fehlerfall (Stand 7b): auch auf der Basis linear
-#else
     leistung_ = leistung_neu_ || basis_;
-#endif
     leistung_neu_ = false;
     a_ = Q::ALT;
     b_ = Q::VARI;
@@ -605,14 +566,8 @@ class StreckLeser {
       y = qb;
     } else {
       const int j = alt_i_ < alt_n_ ? alt_i_ : alt_n_ - 1;
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_ALT_OHNE_STOPP
-      (void)gs;
-      (void)gs_an;
-      const float g = alt_e_;  // Fehlerfall (Task 2 vor der Prüfung): das Eingefrorene ohne Stopp-Rampe
-#else
       // Prüfung m3, Nachprüfung N1: die Stopp-Rampe wirkt weiter auf das Eingefrorene, vom Stand beim Ereignis aus
       const float g = alt_e_ * (gs_an ? gs / alt_gs0_ : 1.0f);
-#endif
       x = alt_[0][j] * g;
       y = alt_[1][j] * g;
     }

@@ -28,6 +28,9 @@ import { WERKZEUGE_UEBERBLICK } from './hand_ueberblick.ts';
 import { WERKZEUGE_GEWISSEN } from './hand_gewissen.ts';
 import { WERKZEUGE_SCHRITTE } from './hand_schritte.ts';
 import { WERKZEUGE_SPEKTRUM } from './hand_spectrum.ts';
+import { WERKZEUGE_SENDUNG } from './hand_sendung.ts';
+import { WERKZEUGE_CDJ } from './hand_cdj.ts';
+import { WERKZEUGE_VORBEREITUNG } from './hand_vorbereitung.ts';
 
 let aufrufZaehler = 0;
 const W: Werkzeug[] = [
@@ -45,6 +48,9 @@ const W: Werkzeug[] = [
   ...WERKZEUGE_GEWISSEN,
   ...WERKZEUGE_SCHRITTE,
   ...WERKZEUGE_SPEKTRUM,
+  ...WERKZEUGE_SENDUNG,
+  ...WERKZEUGE_CDJ,
+  ...WERKZEUGE_VORBEREITUNG,
 ];
 
 // Ergebnis → MCP: HTTP ≥ 400 oder eine Quittung mit Fehlerstatus ist ein Werkzeugfehler mit Grund

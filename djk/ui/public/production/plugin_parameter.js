@@ -2,10 +2,10 @@
 // list is one string of rows (no per-row listeners: one delegated handler), a filter field narrows it, and slider moves are collected and sent every 30 ms (throttle, not a pause wait) as
 // ONE POST /proj/insert/<id>/param {werte: {<index>: <0..1>}}. The server owns the values; the project never holds them (a host stage has `werte: {}`).
 import { merkePluginParameter, MAX_PLUGIN_LANEN } from './lanes.js';
+import { esc as html } from '../util.js';
 export const PARAM_ENTPRELLEN_MS = 30;
 export const LANE_VOLL_TEXT = '16 lanes per plugin';   // = MAX_PLUGIN_LANEN in lanes.js
 
-const html = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // the value as the plugin shows it: the real range when it has one, else the position in percent
 export function paramWertText(q, wert) {

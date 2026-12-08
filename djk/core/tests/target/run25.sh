@@ -8,7 +8,7 @@
 # Echtzeit-Schloss für den ganzen Lauf (ROADMAP §8.5), Fremdlast vorher und nachher in fremdlast.txt.
 #
 # Aufruf: run25.sh --lauf NAME [--kern PROGRAMM] [--klick KANAL] [--sekunden S] FOLGE.jsonl
-#   --kern      anderes Kern-Programm (Fehlerfall: build/cypherdj-kern-mutation-hand; Vorher: Kern aus Scheibe 18)
+#   --kern      another kern program (e.g. the kern of slice 18 for the before run)
 #   --klick     /test/klick an für diesen Kanal vor der Folge (ROADMAP Z1)
 #   --sekunden  Länge der Aufnahme am Ziel (Vorgabe 55)
 #   --laeufer   anderer Folgen-Läufer mit denselben Aufrufparametern (Scheibe 31: run31.py, mit Decks)

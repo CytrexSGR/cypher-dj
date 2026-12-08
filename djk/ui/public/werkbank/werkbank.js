@@ -28,6 +28,7 @@ import { bindeKlangRunde } from './sound_runde.js';
 import { bindeMixRunde } from './mix_runde.js';
 import { bindeJam } from './jam.js';
 import { fokus } from '../controller_fokus.js';
+import { neueHolen } from '../util.js';
 
 export const WERKBANK_TEXT = {
   keinModul: 'No module is open.',
@@ -73,14 +74,7 @@ export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank
     const m = $('meldung'); m.textContent = text; m.classList.toggle('fehler', fehler);
     clearTimeout(meldeUhr); meldeUhr = setTimeout(() => { m.textContent = ''; }, 6000); meldeUhr?.unref?.();
   }
-  async function holeJson(weg, koerper) {
-    try { const r = await post(weg, koerper); let j = null; try { j = await r.json(); } catch { /* empty */ } return { status: r.status, j }; }
-    catch (e) { return { status: 0, j: { fehler: 'netz', text: e.message } }; }
-  }
-  async function holeGet(weg) {
-    try { const r = await fetch(weg); let j = null; try { j = await r.json(); } catch { /* empty */ } return { status: r.status, j }; }
-    catch (e) { return { status: 0, j: { fehler: 'netz', text: e.message } }; }
-  }
+  const { holeJson, holeGet } = neueHolen({ post });
   const kopf = new Kopf();
   let arrZeit = null;
   const ctx = {

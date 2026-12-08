@@ -276,7 +276,7 @@ void MultibandKompressor::verarbeite(const float* in_l, const float* in_r, float
     if (mit_key) ks_laeuft_ = true;
     for (int i = 0; i < n; ++i) {
         double band[kBaender][2];
-        double kband[kBaender][2];
+        [[maybe_unused]] double kband[kBaender][2];
         const float xin[2] = {in_l[i], in_r[i]};
         for (int c = 0; c < 2; ++c) {
             const double x = std::isfinite(xin[c]) ? static_cast<double>(xin[c]) : 0.0;

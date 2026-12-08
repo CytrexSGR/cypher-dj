@@ -61,11 +61,7 @@ int main() {
     r.abgriff = cdj::RenderAbgriff::produktion;
     return cdj::rendere(r);
   };
-#ifndef CYPHERDJ_MUTATION_RENDER_OHNE_INS_ZEILEN
   const cdj::RenderErgebnis voll = render(alle);
-#else
-  const cdj::RenderErgebnis voll = render(ohne("ins/"));   // error case: the export is built without the insert rows
-#endif
   const cdj::RenderErgebnis trocken = render(ohne("ins/"));
   const cdj::RenderErgebnis kein_pm = render(ohne("ins/komp/4/"));
   PRUEF(voll.fehler.empty() && trocken.fehler.empty() && kein_pm.fehler.empty());

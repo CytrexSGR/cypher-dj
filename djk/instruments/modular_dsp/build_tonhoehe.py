@@ -6,11 +6,7 @@
 Run after changing the tables:  python3 build_tonhoehe.py   (writes demos/ and paneele/, deterministic).
 Knob ranges: the pitch knobs are in semitones (the block's unit); -12..+12 st is the ratio range 0.5..2.0 of the harmonizer.
 """
-import pathlib
-
-from build_modulation import graph, knob, mischung, panel, regler, schreibe
-
-HIER = pathlib.Path(__file__).parent
+from build_modulation import graph, knob, main_aus, mischung, panel, regler
 
 
 def st_knob(cid, label, k, **w):
@@ -112,11 +108,7 @@ GERAETE = {"fx-micropitch": micropitch, "fx-harmonizer": harmonizer, "fx-shimmer
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

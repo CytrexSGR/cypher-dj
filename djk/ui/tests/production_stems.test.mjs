@@ -2,7 +2,7 @@
 // Balken am Clip, und die Nachladeregel für Stems-Meldungen (Review: Fortschritts-Ticks lösen kein Nachladen aus).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stemsBereich, stemsPunkte, stemsBalken, nachladenNoetig, stemsEndeMeldung, stemsFuerProjekt, stemsEreignis, stemsAktion,
+import { stemsLageHolen, stemsBereich, stemsPunkte, stemsBalken, nachladenNoetig, stemsEndeMeldung, stemsFuerProjekt, stemsEreignis, stemsAktion,
   stemsBalkenListe, stummDecke } from '../public/production/stems.js';
 import { arrBild } from '../public/production/timeline_operation.js';
 import { neueAnsicht } from '../public/production/timeline.js';
@@ -166,4 +166,41 @@ test('S6 F4: stems.js importiert nichts (kein Zyklus mit production.js)', async 
   const fs = await import('node:fs');
   const q = fs.readFileSync(new URL('../public/production/stems.js', import.meta.url), 'utf8');
   assert.equal(/^\s*import\b/m.test(q), false);
+});
+
+// 2026-12-08: without a GPU the separation runs on the CPU: the menu item says so and carries the measured duration; after gpu_belegt the CPU
+// is offered as an explicit second item (the way out of a busy GPU, never automatic)
+const CPU_LAGE = { geraet: 'cpu', cuda: false, modell: 'htdemucs', stems: 4, s_je_minute: 20, text: 'CPU, slow: about 20 s per minute of audio, four stems (Drums, Bass, Other, Vocals)' };
+const GPU_LAGE = { geraet: 'gpu', cuda: true, modell: 'bs-roformer-sw', stems: 6, s_je_minute: null, text: 'GPU: BS-RoFormer, up to six stems' };
+
+test('S6 Seite (CPU): without a GPU the item says CPU, slow, and its hint holds the measured duration; the body stays the same', () => {
+  const p = projekt(null);
+  const punkte = stemsPunkte(p, clip, null, CPU_LAGE);
+  assert.deepEqual(punkte.map((x) => [x.id, x.text, !!x.aus]), [['stems', 'Separate Stems on the CPU, slow (beats 8–24)', false]]);
+  assert.equal(punkte[0].grund, CPU_LAGE.text);
+  assert.deepEqual(punkte[0].koerper, { clip_id: 'c1', von_beat: 8, bis_beat: 24 });
+  assert.deepEqual(stemsPunkte(p, clip, null, GPU_LAGE).map((x) => x.text), ['Separate Stems (beats 8–24)']);       // with a GPU nothing changes
+  assert.deepEqual(stemsPunkte(p, clip, null, { geraet: 'unbekannt' }).map((x) => x.text), ['Separate Stems (beats 8–24)']);
+  const laeuft = { auftrag_id: 3, clip_id: 'c1', zustand: 'laeuft', prozent: 40 };
+  assert.deepEqual(stemsPunkte(p, clip, laeuft, CPU_LAGE).map((x) => x.text), ['Cancel Stems (40 %)']);
+});
+
+test('S6 Seite (CPU): after gpu_belegt on this clip the CPU is offered explicitly with geraet cpu; other clips and other reasons do not get it', () => {
+  const p = projekt(null);
+  const belegt = { slug: 'p1', auftrag_id: 3, clip_id: 'c1', zustand: 'fehler', grund: 'gpu_belegt' };
+  const punkte = stemsPunkte(p, clip, belegt, GPU_LAGE);
+  assert.deepEqual(punkte.map((x) => x.id), ['stems', 'stems_cpu']);
+  assert.equal(punkte[1].text, 'Separate Stems on the CPU, slow (GPU busy; beats 8–24)');
+  assert.deepEqual(punkte[1].koerper, { clip_id: 'c1', von_beat: 8, bis_beat: 24, geraet: 'cpu' });
+  assert.deepEqual(stemsPunkte(p, { ...clip, id: 'c2' }, belegt, GPU_LAGE).map((x) => x.id), ['stems']);
+  assert.deepEqual(stemsPunkte(p, clip, { ...belegt, grund: 'stems_fehler' }, GPU_LAGE).map((x) => x.id), ['stems']);
+  assert.deepEqual(stemsPunkte(p, clip, belegt, CPU_LAGE).map((x) => x.id), ['stems'], 'the CPU item is the normal one already');
+});
+
+test('S6 Seite (CPU): the end message names the CPU run; the lage is fetched without throwing', async () => {
+  assert.equal(stemsEndeMeldung({ zustand: 'fertig', geraet: 'cpu' }).text, 'Stems ready: four tracks under the clip (CPU)');
+  assert.equal(stemsEndeMeldung({ zustand: 'fertig', geraet: 'gpu' }).text, 'Stems ready: four tracks under the clip');
+  assert.deepEqual(await stemsLageHolen(async () => ({ status: 200, j: CPU_LAGE })), CPU_LAGE);
+  assert.equal(await stemsLageHolen(async () => ({ status: 500, j: {} })), null);
+  assert.equal(await stemsLageHolen(async () => { throw new Error('offline'); }), null);
 });

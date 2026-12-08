@@ -26,8 +26,8 @@ Six steps. Each one ends with a measurement.
 | 5 | **Wire them in** | the target file is provably fetched by the player |
 | 6 | **Listen** | level measured against a real zero point, or the human |
 
-In cypher-dj: the agent starts step 1 with `proj_stems` (one audio clip of the open project; GPU only, there is no CPU
-path; `proj_stems_abbrechen` stops a run), the workshop script `djk/workshop/werkstatt/stems.py` does the separation
+In cypher-dj: the agent starts step 1 with `proj_stems` (one audio clip of the open project; on the GPU, or slowly on the CPU with four stems when
+there is no GPU; `proj_stems_abbrechen` stops a run), the workshop script `djk/workshop/werkstatt/stems.py` does the separation
 (also reachable as Separate Stems in the PRODUCTION view), `kick_meter.py` finds where the kick of each expected beat starts, `phase.py` measures the grid's phase against
 the hits. `analyse_referenz {aktion: groove, gruppe_id}` measures the groove of the Drums and Bass stems of a stems group per bar (`takt1_beat` is the project beat of bar 1), and `analyse_referenz {aktion: kicks, referenz, ordner}` ranks kick files by how well they fit that reference. `sampler` cuts
 the loops and slices (step 4).

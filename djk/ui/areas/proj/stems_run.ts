@@ -1,5 +1,5 @@
-// Package 1.13 slice 6 (D2): ONE stem run as a child process (nice 19, ionice -c3; GPU only since 2026-11-06,
-// plan stems-roformer-gpu D2). Liest @@fortschritt (stderr, media_library.ts:497) und die eine
+// Package 1.13 slice 6 (D2): ONE stem run as a child process (nice 19, ionice -c3; BS-RoFormer on the GPU since 2026-11-06,
+// plan stems-roformer-gpu D2; htdemucs on the CPU when there is no GPU or on request, 2026-12-08). Liest @@fortschritt (stderr, media_library.ts:497) und die eine
 // Ergebniszeile (stdout). abbrechen(): SIGTERM, nach killMs SIGKILL. Den Temp-Ordner räumt der Bereich (er weiß, wann).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { cpuTicksBaum, liesFortschrittsZeichen } from '../../media_library.ts';
@@ -17,8 +17,33 @@ export const STEMS_CPUS = process.env.CYPHERDJ_STEMS_CPUS || '';
 export function stemsBefehl(cpus: string, rest: string[]): { cmd: string; args: string[] } {
   return cpus.trim() ? { cmd: 'taskset', args: ['-c', cpus.trim(), ...rest] } : { cmd: rest[0], args: rest.slice(1) };
 }
+// Threads of a CPU run. Default STEMS_THREADS (AK26): the server only starts a run with the core reporting, and 4 demucs threads broke the core
+// even pinned to other cores (+572 us at limit +200); the 8 threads of the speed measurement (11 s per minute) were never measured against the core.
+// CYPHERDJ_STEMS_CPU_THREADS is the explicit switch for more: a whole number from 1, or `max` (the child takes the cores of its mask, up to 8).
+export function stemsCpuThreads(umgebung: NodeJS.ProcessEnv): number {
+  const w = (umgebung.CYPHERDJ_STEMS_CPU_THREADS ?? '').trim();
+  if (w === 'max') return 0;
+  return /^[1-9][0-9]*$/.test(w) ? Number(w) : STEMS_THREADS;
+}
+// The command line and the environment of one child by device. auto and gpu: the AK26 threads and the one GPU (the child picks the model: auto takes
+// the CPU path itself when CUDA is missing). cpu: no GPU visible, the AK26 threads unless stemsCpuThreads says otherwise (0 = the child's mask).
+export function stemsKommando(o: StemsLaufOptionen, a: StemsAuftrag, cpus: string, umgebung: NodeJS.ProcessEnv = process.env):
+  { cmd: string; args: string[]; env: NodeJS.ProcessEnv } {
+  const geraet = a.geraet ?? 'auto';
+  const cpu = geraet === 'cpu';
+  const threads = cpu ? stemsCpuThreads(umgebung) : STEMS_THREADS;
+  const befehl = ['nice', '-n', '19', 'ionice', '-c3', o.python, '-m', o.modul ?? 'werkstatt.stems',
+    '--quelle', a.quelle, '--f0', String(a.f0), '--f1', String(a.f1), '--aus', a.aus, '--geraet', geraet,
+    '--threads', String(threads),
+    ...(o.gewichte ? ['--gewichte', o.gewichte] : []), ...(o.zusatzArgs ?? [])];
+  const { cmd, args } = stemsBefehl(cpus, befehl);
+  const env: NodeJS.ProcessEnv = { ...umgebung, CUDA_VISIBLE_DEVICES: cpu ? '' : '0' };
+  if (threads > 0) env.OMP_NUM_THREADS = String(threads); else delete env.OMP_NUM_THREADS;
+  return { cmd, args, env };
+}
 export interface StemsLaufOptionen { python: string; cwd: string; modul?: string; gewichte?: string; zusatzArgs?: string[]; killMs?: number }
-export interface StemsAuftrag { quelle: string; f0: number; f1: number; aus: string }
+export type StemsGeraet = 'auto' | 'gpu' | 'cpu';
+export interface StemsAuftrag { quelle: string; f0: number; f1: number; aus: string; geraet?: StemsGeraet }
 export interface StemsErgebnis { rc: number | null; signal: string | null; zeile: Record<string, unknown> | null; fehl: string }
 
 export class StemsLauf {
@@ -26,13 +51,9 @@ export class StemsLauf {
   private killUhr: NodeJS.Timeout | null = null;
   readonly fertig: Promise<StemsErgebnis>;
   constructor(o: StemsLaufOptionen, a: StemsAuftrag, melde: (stufe: string, prozent: number | null) => void) {
-    const befehl = ['nice', '-n', '19', 'ionice', '-c3', o.python, '-m', o.modul ?? 'werkstatt.stems',
-      '--quelle', a.quelle, '--f0', String(a.f0), '--f1', String(a.f1), '--aus', a.aus, '--threads', String(STEMS_THREADS),
-      ...(o.gewichte ? ['--gewichte', o.gewichte] : []), ...(o.zusatzArgs ?? [])];
-    const { cmd, args } = stemsBefehl(STEMS_CPUS, befehl);
-    // the run sees the one GPU; its CPU side stays on the stems mask from djk-start because the job feeds the GPU from it (detached: own process group)
-    this.kind = spawn(cmd, args, { cwd: o.cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true,
-      env: { ...process.env, CUDA_VISIBLE_DEVICES: '0', OMP_NUM_THREADS: String(STEMS_THREADS) } });
+    const k = stemsKommando(o, a, STEMS_CPUS);
+    // the GPU run sees the one GPU; its CPU side stays on the stems mask from djk-start because the job feeds the GPU from it (detached: own process group)
+    this.kind = spawn(k.cmd, k.args, { cwd: o.cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: k.env });
     let aus = '', fehl = '', rest = '';
     this.kind.stdout!.on('data', (d: Buffer) => { aus += d; if (aus.length > 65536) aus = aus.slice(-32768); });
     this.kind.stderr!.on('data', (d: Buffer) => {

@@ -6,10 +6,10 @@ Usage:  python3 build_phaser_presets.py   then   node ui/presets/tool.ts bauen  
 import json
 import pathlib
 
-from build_multitap_presets import DATUM, knopf_von
+from build_multitap_presets import DATUM
+from presets_basis import AUS, knopf_von
 
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 GERAET = "fx-phaser-klassik"
 
 # knob names of the graph; selectors are given as their knob position: Source 0 / 0.5 / 1 = Manual / Oscillator / Envelope,

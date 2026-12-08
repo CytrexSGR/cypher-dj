@@ -1,8 +1,8 @@
 // Device faces: the shared display helper. Axes, SVG paths, a meter and a drag helper for the drawn surface of a device (compressor curve, EQ response,
 // Hall decay). Pure geometry first (achse, pfadVon), then thin DOM builders. Every face uses these; nothing is copied per device.
+import { klemme } from '../util.js';
 const SVG = 'http://www.w3.org/2000/svg';
 const endlich = (x) => typeof x === 'number' && Number.isFinite(x);
-const klemme = (x, a, b) => Math.min(b, Math.max(a, x));
 
 /** An axis between the values `min` and `max` laid on `laenge` units. pos(w): value -> position, wert(p): position -> value; both clamp and are inverse to
  *  each other. `log` spaces the values logarithmically (min > 0), `umgekehrt` lets the axis run from `laenge` back to 0 (a vertical axis: larger is higher). */

@@ -87,9 +87,6 @@ bool ins_zeile(const sw::ReglerDef& d, int* slot, int* param) {
   // "<gruppe><m>/<name>", m = 1..anzahl
   if (rest[0] != b->gruppe || rest[1] < '1' || rest[1] > '0' + b->anzahl || rest[2] != '/') return false;
   int m = rest[1] - '1';
-#ifdef CYPHERDJ_MUTATION_INS_EQ_BAND_VERTAUSCHT
-  if (b->art == ArrInsArt::eq && b->gruppe == 'b') m = rest[1] - '0';   // error case: the band index of the binding is off by one (b8 falls off the end)
-#endif
   *param = b->basis + m * b->schritt + b->glied;
   return true;
 }
@@ -211,10 +208,8 @@ void Arrangement::regler_binden(const sw::ReglerTabelle& tab) {
       spur_regler_[streifen][feld] = static_cast<int16_t>(r);   // 1.12 S3: only spur/1..128/{fader,pan,mute,solo} can be grabbed (D1)
     if (d.rolle == sw::Rolle::ret_fader && streifen >= ARR_RET0 && streifen < ARR_RET0 + ARR_RETURNS && feld == ARR_AUTO_FADER)
       spur_regler_[streifen_auto_slot(streifen)][ARR_AUTO_FADER] = static_cast<int16_t>(r);   // the hand overrides a return fader lane like a track fader lane
-#ifndef CYPHERDJ_MUTATION_ARR_RET_PAN_OHNE_GRIFF   // error case: ret/<r>/pan is not bound, a hand step on it never overrides the return pan lane
     if (d.rolle == sw::Rolle::ret_pan && streifen >= ARR_RET0 && streifen < ARR_RET0 + ARR_RETURNS && feld == ARR_AUTO_PAN)
       spur_regler_[streifen_auto_slot(streifen)][ARR_AUTO_PAN] = static_cast<int16_t>(r);   // and a return pan lane (8E-6)
-#endif
     if (d.rolle == sw::Rolle::grp_fader && streifen >= ARR_SPUREN && streifen < ARR_PM && feld == ARR_AUTO_FADER)
       spur_regler_[streifen_auto_slot(streifen)][ARR_AUTO_FADER] = static_cast<int16_t>(r);   // and a group fader lane (slot ARR_AUTO_GRP0 + g)
     w_[streifen][feld].w = d.vorgabe;

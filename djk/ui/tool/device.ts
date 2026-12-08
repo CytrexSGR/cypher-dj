@@ -3,6 +3,7 @@
 // one line per problem. --wurzel points both at another repo root (tests use a temp copy). See docs/devices/VORLAGE.md.
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from '../atomar.ts';
 import { fileURLToPath } from 'node:url';
 import { GRAPH_NAME, findeGraph, listeGraphen, pruefePanel, normalisierePanel, reglerBereiche, pruefeKategorien, KATEGORIE_TEXT_MAX } from '../graphs.ts';
 import { FAMILIEN, autoPanel, parameterTabelle, pfadeVon, pruefeGeraete, ladeRegister, ladeRegisterStreng, type Geraet, type RegisterEintrag } from '../devices_parameter.ts';
@@ -51,9 +52,7 @@ TODO: factory presets in \`djk/ui/presets/factory/modular\` (graph \`${name}\`),
 
 /** Write through a temp file in the same folder and rename it, so a reader never sees half a file and a failed write leaves the old file. */
 function schreibe(datei: string, text: string) {
-  fs.mkdirSync(path.dirname(datei), { recursive: true });
-  const tmp = `${datei}.tmp-${process.pid}`;
-  try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, datei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  schreibeAtomar(datei, text, { endung: 'tmp', schema: 'endung-pid', aufraeumen: true });
 }
 const registerText = (r: RegisterEintrag[]) => `[\n${r.map((e) => `  ${JSON.stringify(e).replace(/":/g, '": ').replace(/,"/g, ', "')}`).join(',\n')}\n]\n`;
 

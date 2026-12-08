@@ -17,12 +17,9 @@ Modulation: a 0.7 Hz sine moves the block's tension input by +- 0.08 * Modulatio
 Tremolo: sine, gain 1 - Depth (down) .. 1; Speed is a free rate (0.1 .. 12 Hz) or, with Tempo Sync on, picks one of seven note lengths of the host beat.
 Ranges that the document leaves open (Mix, Decay, Tension, Low and High Damp, Resonance, Depth, Speed, Modulation) are chosen, not measured.
 """
-import pathlib
-
 from build_reverb_schimmer import konst, zweiweg
-from build_modulation import graph, knob, panel, ratenteil, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, ratenteil, regler, wahl_steuerung
 
-HIER = pathlib.Path(__file__).parent
 NASS = 2.6                  # wet make-up gain of the block, as in the Federtank device
 RES_DB = 14.0               # bell gain at Resonance 1
 HUB_MOD = 0.08              # tension swing at Modulation 1
@@ -119,11 +116,7 @@ GERAETE = {"fx-feder-physik": feder_physik}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

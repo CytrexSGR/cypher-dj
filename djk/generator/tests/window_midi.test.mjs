@@ -55,7 +55,8 @@ test('clip that is zero, negative or not a number leaves the length alone; the o
 test('fields_bekannt.mjs: the rule of the deaf fields has no imports (the page server reads it) and names what each kind carries', async () => {
   const fs = await import('node:fs');
   const quelle = fs.readFileSync(new URL('../src/fields_bekannt.mjs', import.meta.url), 'utf8');
-  assert.equal(/^\s*import\s/m.test(quelle), false, 'no import: the page server must not load Strudel');
+  // the only import is the pure field table (JSON data, no Strudel): the page server must not load Strudel
+  assert.deepEqual(quelle.match(/^\s*import\s.*$/gm).map((l) => /from '([^']+)'/.exec(l)[1]), ['./fields_table.mjs']);
   const { taubeFelder, BEKANNT_MIDI, BEKANNT_KIT } = await import('../src/fields_bekannt.mjs');
   assert.ok(BEKANNT_MIDI.has('clip') && BEKANNT_MIDI.has('legato') && BEKANNT_KIT.has('clip'));
   assert.deepEqual(taubeFelder(['room', 'clip', 'lpf', 'room', '_slices', 's'], true), ['lpf', 'room']);

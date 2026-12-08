@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { KlangRunde } from '../areas/proj/sound_runde.ts';
 import { AusgabeFehler } from '../areas/proj/output.ts';
 import { fuehreListeAus } from '../project/commands.ts';
-import { stammbaumNachWahl } from '../project/sound_runde.ts';
+import { stammbaumNachWahl, knopfBindungen, stufenWerte, kandidaten } from '../project/sound_runde.ts';
 import { pruefeStammbaum, SKALA, MERKMALE, ZIELE, MAX_MESSUNGEN, MAX_MESSUNGEN_LEER, UEBERSCHUSS } from '../project/sound_runde_contract.ts';
 import { wirkung } from '../project/sound_runde.ts';
 import { aufbau } from './support/output_setup.mjs';
@@ -19,8 +19,8 @@ const tabelle = (n) => Array.from({ length: n }, (_, i) => ({ name: `k${i + 1}`,
 const FEATURES = MERKMALE.filter((m) => m !== 'pegel');
 
 // W[k] = effect units per 1.0 of knob travel per feature (effect of a move = travel * W); features follow from the variant
-function aufbauRunde(t, { knoepfe = 4, W = {}, parameter = { k1: 0.4 }, stamm, still = false, auto = [], huell = [], render, fader, linear = false, skala = ZIELE.normal } = {}) {
-  const projekt = { rev: 1, loop: { an: true, von_beat: 0, bis_beat: 8 }, spuren: [{ id: 's1', nr: 1, name: 'Bass', clips: [{ huellkurven: huell }],
+function aufbauRunde(t, { mod, knoepfe = 4, W = {}, parameter = { k1: 0.4 }, stamm, still = false, auto = [], huell = [], render, fader, linear = false, skala = ZIELE.normal } = {}) {
+  const projekt = { ...(mod ? { modulatoren: mod } : {}), rev: 1, loop: { an: true, von_beat: 0, bis_beat: 8 }, spuren: [{ id: 's1', nr: 1, name: 'Bass', clips: [{ huellkurven: huell }],
     automation: auto, ...(fader === undefined ? {} : { fader_db: fader }), geraet: { art: 'intern', name: 'bk', graph: 'g', parameter: { ...parameter } }, ...(stamm ? { stammbaum: stamm } : {}) }] };
   const log = { render: [], kern: [], zeit: [], timer: [], warten: 0 };
   let schliess = null;
@@ -737,4 +737,47 @@ test('the level match is not a reason to drop a place when the track has no fade
   const { r } = aufbauRunde(t, { knoepfe: 3, W, parameter: { k1: 0.4 } });
   r.starte({ spur_id: 's1' }); await r.warteFertig();
   assert.equal(r.lage().plaetze.find((p) => p.param === 'k1')?.wert, 0.75);
+});
+
+// --- project modulators (card t_dc71af12) ---------------------------------------------------------------------------------------------------------
+const LFO = (extra = {}, ziel = {}) => ({ id: 'm1', nr: 1, art: 'lfo', form: 'sinus', takt: 2, ziele: [{ strang_id: 's1', ziel: 'geraet.k1', tiefe: 0.55, ...ziel }], ...extra });
+
+test('knopfBindungen: lanes, envelopes and modulators of this track only; a switched-off modulator and another track do not count', () => {
+  const s = { id: 's1', automation: [{ ziel: 'geraet.k2' }], clips: [{ huellkurven: [{ ziel: 'geraet.k3' }] }] };
+  const b = knopfBindungen({ modulatoren: [LFO(), LFO({ id: 'm2', an: false }, { ziel: 'geraet.k4' }), LFO({ id: 'm3' }, { strang_id: 's2', ziel: 'geraet.k5' }),
+    LFO({ id: 'm4', art: 'folger' }, { ziel: 'geraet.k1', tiefe: -0.25 }), LFO({ id: 'm5' }, { ziel: 'mix.fader' })] }, s);
+  assert.deepEqual([...b.gesperrt].sort(), ['k2', 'k3']);
+  assert.deepEqual([...b.gruende], [['k2', 'lane'], ['k3', 'huellkurve']]);
+  assert.deepEqual([...b.moduliert], [['k1', 0.8]], 'depths of one knob add up (absolute)');
+  assert.deepEqual(knopfBindungen({}, { id: 's1', clips: [] }).moduliert.size, 0);
+});
+
+test('a modulated knob stays a candidate; its ladder starts above the swing, the range end stays', () => {
+  assert.deepEqual(stufenWerte(0.5, 1, 0.55).map((x) => x.wert), [1], 'only the range end is left (0.5 < 0.55)');
+  assert.deepEqual(stufenWerte(0.2, 1, 0.55).map((x) => x.wert), [0.8, 1], 'rungs of 0.18 and 0.35 move less than the swing');
+  assert.deepEqual(stufenWerte(0.2, 1, 0).map((x) => x.wert), [0.38, 0.55, 0.8, 1], 'no modulator: unchanged');
+  const k = kandidaten({ tabelle: [{ name: 'k1', vorgabe: 0.2 }], werte: { k1: 0.2 }, schwelle: 2.9, gesperrt: new Set(), nicht: new Set(), vorwissen: new Map(), versatz: 0,
+    moduliert: new Map([['k1', 0.55]]) });
+  assert.equal(k[0].wert, 0.8); assert.equal(k[0].hub, 0.55);
+});
+
+test('an LFO on k1 and nothing audible: the hint names k1, its label and the LFO; the knob is still measured', async (t) => {
+  const { r, log } = aufbauRunde(t, { knoepfe: 2, W: { k1: { hell: 0 }, k2: { sub: 0 } }, mod: [LFO()] });
+  r.starte({ spur_id: 's1' });
+  await r.warteFertig();
+  const l = r.lage();
+  assert.equal(l.zustand, 'fertig');
+  assert.match(l.hinweis, /^no knob of this sound makes an audible difference/);
+  assert.match(l.hinweis, /k1 \(Cutoff\) is moved by a project LFO \(depth 0\.55\)/);
+  assert.match(l.hinweis, /damped/);
+  assert.ok(alleVarianten(log).some((v) => 'k1' in v), 'a modulated knob is measured');
+});
+
+test('a lane knob and a modulated knob are both named; with nothing bound the general text stays', async (t) => {
+  const a = aufbauRunde(t, { knoepfe: 2, W: {}, mod: [LFO({}, { ziel: 'geraet.k2' })], auto: [{ id: 'l1', ziel: 'geraet.k1', punkte: [] }] });
+  a.r.starte({ spur_id: 's1' }); await a.r.warteFertig();
+  assert.match(a.r.lage().hinweis, /k1 \(Cutoff\) is driven by an automation lane.*k2 \(Res\) is moved by a project LFO/);
+  const b = aufbauRunde(t, { knoepfe: 2, W: {}, mod: [LFO({}, { strang_id: 's9' })] });
+  b.r.starte({ spur_id: 's1' }); await b.r.warteFertig();
+  assert.equal(b.r.lage().hinweis, 'no knob of this sound makes an audible difference on this pattern');
 });

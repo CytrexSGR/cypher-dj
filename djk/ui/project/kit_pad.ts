@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from '../atomar.ts';
 import { KIT_NAME } from './model.ts';
 import { KitFehler, braucheFreienPlatz, kitBenutzer, kitsOrdnerVon, kopiereKit, type VerwaltungsOpt } from './kit_storage.ts';
 import { leseKit } from '../areas/proj/kits.ts';
@@ -104,9 +105,8 @@ export async function bearbeitePad(d: PadEdit, o: VerwaltungsOpt): Promise<PadEr
     const alt = kl.datei;
     kl.datei = datei; kl.frames = neu.length >> 1;
     klemmeFenster(kl as unknown as Record<string, unknown>, Math.min(roh.length >> 1, Math.round((start ?? 0) * ms)), kl.frames);
-    const jtmp = `${jDatei}.${crypto.randomBytes(5).toString('hex')}.tmp`;
-    try { fs.writeFileSync(jtmp, JSON.stringify(j, null, 1)); fs.renameSync(jtmp, jDatei); }
-    catch (e) { fs.rmSync(jtmp, { force: true }); fs.rmSync(path.join(ziel.ordner, datei), { force: true }); throw e; }
+    try { schreibeAtomar(jDatei, JSON.stringify(j, null, 1), { endung: 'tmp', schema: 'zufall', mkdir: false, aufraeumen: true }); }
+    catch (e) { fs.rmSync(path.join(ziel.ordner, datei), { force: true }); throw e; }
     const korb = path.join(ziel.wurzel, '.papierkorb', `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
     fs.mkdirSync(korb, { recursive: true });
     fs.renameSync(path.join(ziel.ordner, alt), path.join(korb, alt));

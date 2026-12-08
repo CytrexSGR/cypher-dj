@@ -66,21 +66,28 @@ this repository.
 | Carla | GPL-2.0-or-later | plugin host for instruments |
 | Surge XT (LV2) | GPL-3.0-or-later | synthesizer |
 | PipeWire | MIT | audio server |
+| ffmpeg | LGPL-2.1-or-later or GPL-2.0-or-later, depending on the build | live encoder of the stream to Icecast and Shoutcast servers (MP3, AAC, Ogg Opus); called as a program, not linked, not shipped |
+| Icecast 2 | GPL-2.0 | loopback test server of the streaming feature, fetched into a test cache only; never a dependency of the product and not shipped |
+| OBS Studio and obs-websocket (protocol v5) | GPL-2.0-or-later | external application that is remote-controlled for picture platforms; not shipped, the protocol is implemented from its public document |
 
-## Stem separation (PRODUCTION, optional, GPU only)
+libshout (LGPL-2.0) is read as a reference for the Shoutcast v1 source handshake only; no code of it is copied or linked.
+
+## Stem separation (PRODUCTION, optional; GPU, or CPU without one)
 
 | Component | License | Note |
 |---|---|---|
 | BS-RoFormer-SW weights (`BS-Rofo-SW-Fixed.ckpt`) | **not stated** | splits an audio clip into drums, bass, other and vocals, which are always placed, and guitar and piano, which are placed only when they are audible (otherwise their signal stays in other). The weights (about 700 MB) are not in this repository: `python -m werkstatt.weights_stems` fetches them from the Hugging Face repository `enerjazzer/BS-ROFO-SW-Fixed` and checks their sha256. That repository does not state a license for them. Check their terms before any commercial use |
 | rotary-embedding-torch 0.9.1, einops 0.8.2, beartype 0.23.1 | MIT | runtime packages of the model, installed into the workshop's virtual environment |
 | PyTorch, torchaudio | BSD-3-Clause | runtime for the model |
+| Demucs 4.0.1 (htdemucs) | MIT (code) | the CPU path without a GPU: splits an audio clip into drums, bass, other and vocals. The pretrained weights (`htdemucs-955717e8.th`, 84 MB) are not in this repository: `python -m werkstatt.weights_stems_cpu` fetches them from the Demucs release and checks their sha256. Check their terms before commercial use |
+| dora-search 0.1.13, julius 0.2.8, openunmix 1.3.0, omegaconf 2.4.0, retrying 1.4.2, submitit 1.5.4, treetable 0.2.6, cloudpickle 3.1.2, antlr4-python3-runtime 4.13.2 | see each package | runtime packages of Demucs (`anforderungen-stems-cpu.txt`), installed into the workshop's virtual environment |
 
 ## Optional analysis tools (not required to play)
 
 | Component | Code license | Note |
 |---|---|---|
 | all-in-one (allin1) | MIT | structure analysis experiment. Pulls in madmom, whose bundled model files are licensed CC BY-NC-SA 4.0 (non-commercial) |
-| Demucs 4.0.1 | MIT | no longer used for stems; only a test load profile (`djk/testbench/load/demucs_load.py`) uses it as a generic CPU load |
+| Demucs 4.0.1 | MIT | the CPU path of stem separation (see above); a test load profile (`djk/testbench/load/demucs_load.py`) also uses it as a generic CPU load |
 
 ## Not included, on purpose
 

@@ -10,7 +10,7 @@ import { Oberflaeche } from '../server.ts';
 import { serverQuelle } from './support/server_source.mjs';
 import { schreibeLeerenRing } from './support/ring.mjs';
 import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
-import { Kopplung, LINK_MS, COOKIE, GERAET_MAX_MS, heimAdresse, istPrivat, tabletVerboten, TABLET_VERBOTEN, TABLET_POST_ERLAUBT } from '../http/coupling.ts';
+import { Kopplung, LINK_MS, COOKIE, GERAET_MAX_MS, heimAdresse, istPrivat, tabletVerboten, tabletVerbotenGrund, TABLET_VERBOTEN, TABLET_POST_ERLAUBT } from '../http/coupling.ts';
 // The private 192 prefix and a CGNAT address are assembled from parts so that the public export sieve, which flags every such literal, stays strict.
 const P192 = ['192', '168'].join('.');
 const CGNAT = ['100', '64', '0', '9'].join('.');
@@ -135,7 +135,7 @@ test('deny list: every golden POST route is classified, every entry names someth
   }
   for (const v of TABLET_VERBOTEN) {
     if (v.pfad === '/kopplung') continue;   // not a golden route, tested below
-    assert.ok(pfade.some((p) => p === v.pfad || p.startsWith(`${v.pfad}/`)) || GOLDEN.some((e) => e.p.split('?')[0].startsWith(v.pfad)) || ['/proj', '/analyse', '/plugins', '/presets', '/kollektionen', '/ansage', '/import', '/dateisystem', '/bibliothek/bauen', '/bibliothek/quellen', '/bibliothek/midi', '/plugins/pfade', '/kits/export', '/kits/import', '/kits/umbenennen', '/kits/kopie', '/kits/loeschen', '/kits/aus_ordner', '/kits/aus_dateien', '/analyse/referenz/kicks', '/kits/pad_bearbeiten', '/kits/klang_einstellen', '/kits/stimmen', '/sampler', '/vox', '/kits/vorhoeren', '/proj/export_zip', '/proj/import_zip', '/mitschnitt'].includes(v.pfad), `deny entry ${v.pfad} matches a known route`);
+    assert.ok(pfade.some((p) => p === v.pfad || p.startsWith(`${v.pfad}/`)) || GOLDEN.some((e) => e.p.split('?')[0].startsWith(v.pfad)) || ['/proj', '/analyse', '/plugins', '/presets', '/kollektionen', '/ansage', '/import', '/dateisystem', '/bibliothek/bauen', '/bibliothek/quellen', '/bibliothek/midi', '/plugins/pfade', '/kits/export', '/kits/import', '/kits/umbenennen', '/kits/kopie', '/kits/loeschen', '/kits/aus_ordner', '/kits/aus_dateien', '/analyse/referenz/kicks', '/kits/pad_bearbeiten', '/kits/klang_einstellen', '/kits/stimmen', '/sampler', '/vox', '/kits/vorhoeren', '/proj/export_zip', '/proj/import_zip', '/mitschnitt', '/cdj'].includes(v.pfad), `deny entry ${v.pfad} matches a known route`);
   }
   for (const e of GOLDEN.filter((x) => x.m === 'GET' && !x.p.startsWith('/kopplung') && !x.p.startsWith('/quellen') && !x.p.startsWith('/hand'))) assert.equal(tabletVerboten('GET', e.p.split('?')[0]), false, `GET ${e.p}`);
   for (const m of ['GET', 'POST']) for (const p of ['/kopplung', '/kopplung/loeschen']) assert.equal(tabletVerboten(m, p), true);
@@ -144,6 +144,17 @@ test('deny list: every golden POST route is classified, every entry names someth
   assert.equal(tabletVerboten('POST', '/regler'), false);
   assert.equal(tabletVerboten('PUT', '/regler'), true);
   assert.equal(tabletVerboten('DELETE', '/lage'), true);
+});
+
+test('deny list: the CDJ stick area is closed to the tablet for reads and writes, with a reason; the modules of its page too', () => {
+  const pfade = ['/cdj', '/cdj/sticks', '/cdj/stick/abc', '/cdj/stick/abc/export', '/cdj/stick/abc/leeren', '/cdj/plan',
+    '/cdj/bericht/0123456789abcdef', '/cdj/cdj.js'];
+  for (const m of ['GET', 'POST']) for (const p of pfade) {
+    assert.equal(tabletVerboten(m, p), true, `${m} ${p}`);
+  }
+  assert.match(tabletVerbotenGrund('/cdj/sticks') ?? '', /stick/);
+  assert.equal(tabletVerbotenGrund('/cdj/stick/abc/export'), tabletVerbotenGrund('/cdj'));
+  assert.equal(tabletVerboten('GET', '/cdjx'), false, 'only the area itself, not a longer name');
 });
 
 // ---------- the second listener, in-process ----------

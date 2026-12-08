@@ -1,7 +1,7 @@
 // I08: Konfiguration ~/.config/cypherdj[-<i>]/geraete.json. Gerätekonfiguration, kein Projektinhalt. Strikt geprüft; eine defekte Datei wird gemeldet,
 // nie überschrieben. Schreiben: Temp-Datei + rename.
 import fs from 'node:fs';
-import path from 'node:path';
+import { schreibeAtomar } from '../../atomar.ts';
 import { profil } from './profile.ts';
 
 export const FORMAT = 'cypherdj-geraete/1';
@@ -118,9 +118,6 @@ export class GeraeteSpeicher {
   existiert(): boolean { return fs.existsSync(this.pfad); }
   schreibe(k: Konfig): void {
     pruefeKonfig(k);
-    fs.mkdirSync(path.dirname(this.pfad), { recursive: true });
-    const tmp = `${this.pfad}.${process.pid}.teil`;
-    fs.writeFileSync(tmp, JSON.stringify(k, null, 1) + '\n');
-    fs.renameSync(tmp, this.pfad);
+    schreibeAtomar(this.pfad, JSON.stringify(k, null, 1) + '\n');
   }
 }

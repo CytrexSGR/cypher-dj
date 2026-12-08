@@ -15,12 +15,9 @@ Flex: held on it doubles the interval of both voices (a 30 ms ramp).
 Run after changing the tables:  python3 build_feinpitch.py   (writes demos/ and paneele/, deterministic).
 Ranges are chosen, not measured, except Pitch (0..50 cent) and Delay (0..2000 ms).
 """
-import pathlib
-
-from build_modulation import graph, knob, mischung, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, mischung, panel, regler, wahl_steuerung
 from build_pitch_roh import konst
 
-HIER = pathlib.Path(__file__).parent
 FENSTER = 50              # ms, the window of the shifters (a half window of 25 ms holds whole cycles of 440 Hz and its multiples of 40 Hz)
 NOTEN = [("1/16", 0.25), ("1/8", 0.5), ("1/8 dotted", 0.75), ("1/4", 1.0), ("1/4 dotted", 1.5), ("1/2", 2.0)]   # (name, beats)
 SYNC_MAX = 3000           # ms, buffer of the beat synced delays (1/2 note down to 40 BPM)
@@ -102,11 +99,7 @@ GERAETE = {"fx-feinpitch": feinpitch}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

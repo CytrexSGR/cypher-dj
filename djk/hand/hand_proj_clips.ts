@@ -175,22 +175,23 @@ export const WERKZEUGE_PROJ_CLIPS: Werkzeug[] = [
     lauf: async (p) => (p.aktion !== 'lage' && p.aktion !== 'merken' && p.aktion !== 'laden' ? { code: 400, j: { fehler: 'aktion_unbekannt', text: 'aktion must be lage, merken or laden' } }
       : p.aktion === 'lage' ? http('GET', '/proj/bk') : http('POST', p.aktion === 'merken' ? '/proj/bk/merken?antwort=kurz' : '/proj/bk/laden', p.kanaele ? { kanaele: p.kanaele } : {})) },
   // Paket 1.13 Slice 6 (D1, D14, D15): Stems trennen; die Antwort des Servers ist {auftrag_id, frames}, das Ende liest projStems aus /proj/aktuell
-  { name: 'proj_stems', description: 'Separate one audio clip of the open project into stems on the GPU (BS-RoFormer; drums, bass, other, vocals always, '
-    + 'guitar and piano only when they are not empty, otherwise they are in other): the whole clip or '
-    + 'von_beat..bis_beat inside it (at most 600 s of source; about 45 s for 8 min). GPU only: less than 4.5 GB free ends with fehler gpu_belegt, '
-    + 'no GPU with keine_gpu, the project unchanged. The end is one project change with one undo step: the original part is muted, four to six new '
+  { name: 'proj_stems', description: 'Separate one audio clip of the open project into stems. With a GPU (BS-RoFormer; drums, bass, other, vocals always, '
+    + 'guitar and piano only when they are not empty, otherwise they are in other; about 45 s for 8 min); without a GPU on the CPU (htdemucs: drums, bass, other, vocals only, '
+    + 'slow, about 30 s per minute of audio and about 1.6 GB of free memory plus 0.2 GB per minute, so a long track takes a while). The whole clip or '
+    + 'von_beat..bis_beat inside it (at most 600 s of source). geraet auto (the default) takes the GPU when there is one, otherwise the CPU; gpu never falls back: '
+    + 'less than 4.5 GB free ends with fehler gpu_belegt, no GPU with keine_gpu, the project unchanged; cpu is the explicit switch, also with a GPU, for example after gpu_belegt; a CPU range that does not fit the free memory ends with fehler zu_wenig_speicher. The end is one project change with one undo step: the original part is muted, four to six new '
     + 'tracks with the stems lie under it in a group "Stems: <name>", warped like the original. The call waits until the end (fertig, abgebrochen, veraltet, '
     + `fehler with grund) or up to ${FRIST_VORGABE_MS.proj_stems / 60_000} min (DJK_HAND_FRIST_PROJ_STEMS_MS), `
     + 'then answers laeuft with auftrag_id; the run goes on. '
     + 'If the project was changed or closed meanwhile, the run is cancelled and the answer is unbekannt (the result is not visible here: check proj_lage); '
     + 'a failed status query also answers unbekannt with detail. Only one run at a time (stems_laeuft). Refused on a track of the human (nur_andreas_spur), with Stop Cypher (ki_gestoppt), with a looped clip (stems_loop), with more or less than '
     + 'one audio clip in the range (mehrere_clips), when six free tracks are missing (zu_viele_spuren), before the core has reported (kein_kernstand), '
-    + 'with a range over 600 s of source (stems_zu_gross). Runs on the GPU only, geraet cpu is refused with stems_nur_gpu (BS-RoFormer, about 45 s per 8-minute track, about 3 GB video memory); without a free GPU it is refused (keine_gpu, gpu_belegt).' + FLUECHTIG_SATZ,
+    + 'with a range over 600 s of source (stems_zu_gross). The answer of the finished run names geraet and modell in the state stems; the CPU run keeps the machine busy at a low priority, so give it time.' + FLUECHTIG_SATZ,
     inputSchema: { type: 'object', properties: {
       clip_id: { type: 'string', description: 'audio clip id from proj_lage, e.g. c3 (or spur_id)' },
       spur_id: { type: 'string', description: 'track id; exactly one audio clip must lie in the range' },
       von_beat: zahl('first project beat (default: clip start)', { minimum: 0 }), bis_beat: zahl('end beat (default: clip end)', { minimum: 0 }),
-      geraet: { type: 'string', enum: ['cpu', 'gpu'], description: 'only gpu works (the default); cpu is refused with stems_nur_gpu, there is no CPU fallback' } } },
+      geraet: { type: 'string', enum: ['auto', 'gpu', 'cpu'], description: 'auto (default): the GPU when there is one, otherwise the CPU; gpu: GPU only, never falls back (keine_gpu, gpu_belegt); cpu: htdemucs on the CPU, slow, four stems' } } },
     lauf: (p) => projStems(p) },
   { name: 'proj_stems_abbrechen',
     description: 'Cancel the running stem separation (auftrag_id from proj_stems): the run ends with abgebrochen, nothing changes. Unknown id or a run that has already ended: kein_auftrag; zu_spaet only while the result is being saved.',

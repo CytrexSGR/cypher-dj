@@ -17,9 +17,10 @@ def liste():
 def test_suite_set_is_unchanged():
     # the order moved; no suite may get lost or appear twice
     erwartet = set("""core ui-seriell-a ui-seriell-b ui-seriell-c ui-seriell-d ui-seriell-e ui-seriell-f ui-seriell-g ui-seriell-h ui-seriell-j ui-seriell-k ui-seriell-l ui-seriell-m instruments ui-seite py-tools
-        py-workshop hand core-hand py-contract mock_core py-carla generator conductor py-bibliothek py-sound cues py-starter start-sh py-key_energy py-start loops
-        py-generator py-structure_suggestion py-testbench player_cli py-ablage py-inhalt py-hand_bruecke py-loops py-quellen py-third_party tools-node core-ruhig
-        ui-ruhig generator-ruhig""".split())
+        py-workshop hand core-hand core-dsp link previewer fallback
+        py-contract mock_core py-carla generator conductor py-bibliothek py-sound cues py-starter start-sh py-key_energy py-start loops
+        py-generator py-structure_suggestion py-testbench player_cli py-ablage py-inhalt py-hand_bruecke py-loops py-quellen py-vorbereitung py-third_party tools-node core-ruhig
+        ui-ruhig generator-ruhig cdj sendung""".split())
     l = liste()
     assert len(l) == len(set(l))
     assert {re.sub(r"^(mock_core|py-contract|py-tools|hand)-\d$", r"\1", x) for x in l} == erwartet   # the long suites are listed as parts (alles_parts.py)
@@ -28,13 +29,14 @@ def test_suite_set_is_unchanged():
 # measured seconds of CI 254 (all suites beside each other; parts of py-tools, hand and mock_core as the table of teile_zeiten.txt predicts), short suites rounded
 SEKUNDEN = {"instruments": 525, "py-workshop": 510, "py-contract-1": 484, "core": 479, "hand-1": 462, "hand-2": 462, "ui-seite": 465, "py-tools-1": 295, "py-tools-2": 295,
             "py-tools-3": 295, "py-key_energy": 122, "py-contract-2": 108, "py-sound": 91, "start-sh": 91, "generator": 82, "conductor": 78, "py-carla": 75, "mock_core-1": 67,
-            "mock_core-2": 67, "mock_core-3": 67, "py-starter": 64, "cues": 52, "core-hand": 32, "py-bibliothek": 31, "py-generator": 31, "tools-node": 29, "py-start": 16}
+            "mock_core-2": 67, "mock_core-3": 67, "py-starter": 64, "cues": 52, "core-hand": 32,
+            "core-dsp": 70, "link": 30, "previewer": 2, "fallback": 2, "py-bibliothek": 31, "py-generator": 31, "tools-node": 29, "py-start": 16}
 
 
 def _pool(reihenfolge, sekunden, jobs=32):
     """The strict in-order pool of alles.sh (a suite starts when its weight fits; a shard weighs 0): -> (start per suite, end of the pool)."""
     import heapq
-    gew = {"core": 8, "instruments": 8, "ui-seite": 8}
+    gew = {"core": 8, "instruments": 8, "ui-seite": 8, "core-dsp": 4}
     t, belegt, lauf, start = 0, 0, [], {}
     for s in reihenfolge:
         w = 0 if s.startswith("ui-seriell-") else gew.get(s, 1)
@@ -60,21 +62,35 @@ def test_long_suites_start_at_once_and_the_pool_ends_with_the_longest_suite():
     assert liste()[-3:] == ["core-ruhig", "ui-ruhig", "generator-ruhig"]   # the quiet stage keeps its order
 
 
+def test_the_sendung_suite_runs_letterless_beside_cues_and_loops():
+    # decision 13 of the streaming plan: its container tests write into mkdtemp folders and bind port 0, so the suite takes no test-instance letter
+    zeile = re.search(r"^\s*cues\|loops\|cdj\|sendung\) echo \"node\|(.*)\" ;;$", QUELLE, re.M)
+    assert zeile, "the letterless case must list sendung"
+    assert "CYPHERDJ_TEST_INSTANZ" not in zeile.group(1)
+    assert "sendung" in liste()
+
+
 def test_weights_follow_the_load():
     m = re.search(r"gewicht\(\) \{(.*?)\n\}", QUELLE, re.S).group(1)
     assert 'core|core-langsam|core-ruhig) echo "$CORE_W"' in m and 'ui-seite) echo "$UI_W"' in m and "instruments) echo 8" in m and "*) echo 1" in m
     assert "CORE_W=${CORE_W:-$CORE_J}" in QUELLE and "UI_W=${UI_W:-$TEST_J}" in QUELLE   # lighter weights slowed the pool (CI 5178)
 
 
-def _gewichte(jobs_flag=""):
+def _gewichte(jobs_flag="", suiten="core instruments ui-seite ui-seriell-a ui-seriell-m py-tools-1 hand-1"):
     """Run the real gewicht() of alles.sh with the defaults of its variables (and SHARD_W as --jobs would set it); -> {suite: weight}."""
     funktion = re.search(r"^gewicht\(\) \{.*?^\}", QUELLE, re.S | re.M).group(0)
     skript = f"""CORE_W=8; UI_W=8; SHARD_W=${{SHARD_W:-0}}; {jobs_flag}
 {funktion}
-for s in core instruments ui-seite ui-seriell-a ui-seriell-m py-tools-1 hand-1; do echo "$s $(gewicht $s)"; done
+for s in {suiten}; do echo "$s $(gewicht $s)"; done
 """
     out = subprocess.run(["bash", "-c", skript], capture_output=True, text=True, check=True).stdout.split()
     return {out[i]: int(out[i + 1]) for i in range(0, len(out), 2)}
+
+
+def test_core_dsp_weighs_its_ctest_slots_and_the_small_programs_one():
+    g = _gewichte(suiten="core-dsp link previewer fallback")
+    # ctest -j4 of the DSP tests; link, previewer and fallback run a handful of tests one at a time
+    assert g == {"core-dsp": 4, "link": 1, "previewer": 1, "fallback": 1}
 
 
 def test_a_page_shard_weighs_nothing_in_the_pool_unless_a_job_limit_is_given():
@@ -254,3 +270,66 @@ def test_auch_with_a_stale_file_runs_the_whole_suite(tmp_path):
     r, ziel = _alles_auch(tmp_path, "hand\ttests/gibt_es_nicht.test.mjs\n", "hand")
     assert r.returncode == 0, r.stdout + r.stderr
     assert _teile_log(ziel, "hand").count(".test.mjs") > 5 and len(list(ziel.glob("hand-[0-9].log"))) == 2 and "AUCHDATEIEN" not in (ziel / "betroffen.txt").read_text()
+
+
+def _standalone(wo, suite, ninja_rc=0, ctest_rc=0):
+    """Run the real command of a standalone CMake suite (alles.sh --intern) with stand-ins for cmake, ninja, ctest and the gate's python; -> (calls, meta)."""
+    bin_, pybin, spur = wo / "bin", wo / "pybin", wo / "spur.txt"
+    bin_.mkdir(parents=True)
+    pybin.mkdir()
+    for name, rc in (("cmake", 0), ("ninja", ninja_rc), ("ctest", ctest_rc)):
+        extra = f"echo \"python3=$(command -v python3)\" >> '{spur}'\n" if name == "ctest" else ""
+        (bin_ / name).write_text(f"#!/bin/bash\necho \"{name} $*\" >> '{spur}'\n{extra}exit {rc}\n")
+        (bin_ / name).chmod(0o755)
+    for name in ("python", "python3"):
+        (pybin / name).write_text("#!/bin/bash\nexit 0\n")
+        (pybin / name).chmod(0o755)
+    env = {**{k: v for k, v in os.environ.items() if k not in ("BETR", "ZIEL", "REPO", "PW_SCHLOSS")}, "PATH": f"{bin_}:{os.environ['PATH']}",
+           "CYPHERDJ_PYTHON": str(pybin / "python")}
+    r = subprocess.run(["bash", str(SKRIPT), "--intern", suite, "--ziel", str(wo / "ziel")], capture_output=True, text=True, env=env, timeout=120)
+    assert r.returncode == 0, r.stderr
+    return spur.read_text().splitlines(), (wo / "ziel" / f"{suite}.meta").read_text()
+
+
+def _aufruf(spur, programm):
+    return next(z for z in spur if z.startswith(programm + " "))
+
+
+@pytest.mark.parametrize("suite,quelle", [("core-dsp", "core/dsp"), ("link", "link"), ("previewer", "previewer"), ("fallback", "fallback")])
+def test_a_standalone_cmake_suite_builds_in_a_temporary_folder_and_runs_ctest_there(tmp_path, suite, quelle):
+    spur, meta = _standalone(tmp_path, suite)
+    cmake = _aufruf(spur, "cmake")
+    assert f"-S {SKRIPT.parents[1]}/{quelle} " in cmake
+    ordner = cmake.split("-B ")[1].split()[0]
+    assert "-k 0" in _aufruf(spur, "ninja") and f"-C {ordner}" in _aufruf(spur, "ninja")
+    assert f"--test-dir {ordner}" in _aufruf(spur, "ctest")
+    assert not Path(ordner).exists()                       # removed afterwards
+    assert "kind=ctest" in meta and "exit=0" in meta
+    assert ("-j4" in _aufruf(spur, "ctest")) == (suite == "core-dsp")
+
+
+def test_link_runs_its_kanal_test_with_the_gate_interpreter_first_on_path(tmp_path):
+    spur, _ = _standalone(tmp_path / "a", "link")
+    assert f"python3={tmp_path}/a/pybin/python3" in spur
+    spur, _ = _standalone(tmp_path / "b", "previewer")
+    assert f"python3={tmp_path}/b/pybin/python3" not in spur     # only link has a python test
+
+
+def test_a_broken_build_is_red_even_when_the_tests_that_built_pass_and_a_red_test_is_red(tmp_path):
+    spur, meta = _standalone(tmp_path / "a", "core-dsp", ninja_rc=1)
+    assert any(z.startswith("ctest ") for z in spur)       # the tests that built still ran (ninja -k 0)
+    assert "exit=1" in meta
+    _, meta = _standalone(tmp_path / "b", "core-dsp", ctest_rc=8)
+    assert "exit=8" in meta
+
+
+def test_rerun_leaves_the_ctest_units_of_the_standalone_suites_alone(tmp_path):
+    # their build folder is gone after the run; looking the name up in the core build could hit a core test of the same name and call a red test flaky
+    f = re.search(r"^lauf_nochmal\(\) \{.*?^\}", QUELLE, re.S | re.M).group(0)
+    (tmp_path / "rerun").mkdir()
+    skript = f"set -u\nZIEL='{tmp_path}'; RERUN='{tmp_path}/rerun'; D=/x; PW_SCHLOSS=/x/l\nnice() {{ echo RAN; }}\n{f}\n"
+    for n in ("core-dsp", "link", "previewer", "fallback"):
+        (tmp_path / "rerun" / f"{n}.einheiten").write_text("einbindung\n")
+        skript += f"lauf_nochmal {n} ctest\n"
+    r = subprocess.run(["bash", "-c", skript], capture_output=True, text=True, timeout=30)
+    assert "RAN" not in r.stdout and not list((tmp_path / "rerun").glob("*.meta"))

@@ -33,13 +33,17 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$I" in
-  "") SFX=""; V=0;;
-  [a-i]) SFX="-$I"; V=$(( 1000 * ($(printf '%d' "'$I") - 96) ));;
+  "") SFX="";;
+  [a-i]) SFX="-$I";;
   *) echo "djk-stroeme: instance '$I' invalid, use a..i or empty" >&2; exit 2;;
 esac
+# The production studio runs in its own user slice cypherdj.slice, beside app.slice (Andreas 2026-12-08): the machine holds app.slice and
+# background.slice (browser, terminals, agents, tests) on the CPUs off the kern, so the studio must not sit in app.slice. A test instance
+# stays in app.slice with them.
+SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
 STROEME=(5 6 7 9 10)   # = BK_STROEME of djk/contract/streams.ts
-P_KERN=${KERN_PORT:-$(( 47100 + V ))}
-P=$(( 47160 + V + 5 ))   # P_ERZ + 5: the studio's erzeuger use P_ERZ .. P_ERZ + 2, 47170 is taken by tests/test_start.sh
+P_KERN=${KERN_PORT:-$(orte_port kern "$I")}
+P=$(( $(orte_port erzeuger "$I") + 5 ))   # P_ERZ + 5: the studio's erzeuger use P_ERZ .. P_ERZ + 2, 47170 is taken by tests/test_start.sh
 U=cypherdj-erzeuger-bk$SFX
 BASIS=/dev/shm/cypherdj$SFX/erzeuger
 STRUDEL_ORDNER=$(orte_strudel) || exit 2
@@ -48,7 +52,7 @@ NODE=$(orte_node)
 PAKETE_ENV=(--setenv=STRUDEL_PAKETE="${STRUDEL_PAKETE:-$STRUDEL_ORDNER/packages}")
 FS=()
 for s in "${STROEME[@]}"; do FS+=("--allow-fs-read=$BASIS$s" "--allow-fs-write=$BASIS$s"); done
-CMD=(systemd-run --user --quiet --collect --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I}
+CMD=(systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I}
      -p Restart=always -p RestartSec=1 -p RestartPreventExitStatus=2 -p PartOf=cypherdj.target
      "${PAKETE_ENV[@]}"
      "$NODE" --permission --allow-fs-read="$DJK" --allow-fs-read="$STRUDEL_ORDNER" "${FS[@]}"

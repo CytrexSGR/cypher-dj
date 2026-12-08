@@ -88,89 +88,89 @@ export class ProjSitzung {
   readonly lage = new KernLage();
   readonly arbeitsordner: string;
   readonly masterAbMarke: MasterAbMarke;   // a running master A/B: the rows it touched, read by the restart path of a project open
-  private readonly transientenLager: TransientenLager;     // Slice 4: Transienten je Quelle (Quellsekunden), für BEATS und proj_warp
-  private readonly transienten = (sha: string): number[] | null => this.transientenLager.fuer(sha);
-  private readonly ctx: BereichKontext;
-  private readonly kern: KernWeg;
+  readonly transientenLager: TransientenLager;     // Slice 4: Transienten je Quelle (Quellsekunden), für BEATS und proj_warp
+  readonly transienten = (sha: string): number[] | null => this.transientenLager.fuer(sha);
+  readonly ctx: BereichKontext;
+  readonly kern: KernWeg;
   // Container core M5: what this session last told the core feeds container A..D (null = not told since this server or the core started)
-  private containerGesendet: (0 | 1 | 2 | null)[] = [null, null, null, null];
-  private readonly bk: ProjBk;   // S17
-  private readonly projekte: Projekte;
-  private readonly cache: DekodierCache;
-  private readonly zaehler: WiedergabeZaehler;
-  private readonly katalog: Katalog | null;
-  private readonly einsammler: Einsammler | null;
-  private readonly analyse: string | null;
-  private readonly mediathekPfad: string | null;
-  private readonly bestand: string | null;
-  private readonly analysen: AnalyseListe | null;
-  private readonly analyseWarteMs: number;
-  private readonly analyseGescheitert = new Set<string>();   // D1: shas, deren Analyse scheiterte oder keine Karte brachte (bis zum Neustart)
-  private readonly arrFristMs: number;
-  private readonly rampeWarteMs: number;
-  private readonly uhrStillMs: number;
-  private offen: Offen | null = null;
+  containerGesendet: (0 | 1 | 2 | null)[] = [null, null, null, null];
+  readonly bk: ProjBk;   // S17
+  readonly projekte: Projekte;
+  readonly cache: DekodierCache;
+  readonly zaehler: WiedergabeZaehler;
+  readonly katalog: Katalog | null;
+  readonly einsammler: Einsammler | null;
+  readonly analyse: string | null;
+  readonly mediathekPfad: string | null;
+  readonly bestand: string | null;
+  readonly analysen: AnalyseListe | null;
+  readonly analyseWarteMs: number;
+  readonly analyseGescheitert = new Set<string>();   // D1: shas, deren Analyse scheiterte oder keine Karte brachte (bis zum Neustart)
+  readonly arrFristMs: number;
+  readonly rampeWarteMs: number;
+  readonly uhrStillMs: number;
+  offen: Offen | null = null;
   // machine offline render (R1): what the machine of the open module runs in the Studio; set by the server wiring (areas/server/areas.ts), null = pattern 1
   maschinenLauf: (() => StartLauf | null) | null = null;
-  private readonly geraet: SitzungGeraet;
-  private readonly quellen: SitzungQuellen;
-  private readonly vorhoeren: SitzungVorhoeren;
-  private readonly auto: SitzungAuto;
-  private transportQuelle: Quelle | null = null;     // wer den laufenden Transport gestartet hat (Spec 2.12)
+  readonly geraet: SitzungGeraet;
+  readonly quellen: SitzungQuellen;
+  readonly vorhoeren: SitzungVorhoeren;
+  readonly auto: SitzungAuto;
+  transportQuelle: Quelle | null = null;     // wer den laufenden Transport gestartet hat (Spec 2.12)
   // 1.12 slice 3 (task 4, D8): the fields the hand overrides, by track id then field name; fed only from /e/auto, never written into the project.
   // /e/auto carries the track number `nr`, which stays with a track over moves (spur_verschieben changes only the position), so it maps to the id
   // at the moment the event arrives. Cleared on a new core generation and on open or new.
   // Each entry remembers its track number: the core reports the end of an override of a deleted track (zustand 0 at the snapshot swap) only AFTER
   // the server removed the track, and the entry must still clear then (else an undo of the delete would show a stale mark).
-  private readonly uebersteuert = new Map<string, { nr: number; ziele: Set<string> }>();
-  private kette: Promise<unknown> = Promise.resolve();
+  readonly uebersteuert = new Map<string, { nr: number; ziele: Set<string> }>();
+  kette: Promise<unknown> = Promise.resolve();
   // F1: the base value after a take that the core refused because the hand still holds the regulator (regler_beim_menschen, stellwerk hand.cpp
   // mensch_bei: the holder stays `mensch` up to 32 beats without a grip). It waits here by regulator path and is sent when the holder is released.
-  private readonly basisWartend = new Map<string, { spurId: string; ziel: AufnahmeZiel }>();
+  readonly basisWartend = new Map<string, { spurId: string; ziel: AufnahmeZiel }>();
   readonly aufAuto: AutoAufnahme;   // 1.12 slice 3 (task 8): arm state and the take collector
   // Rückweg: letzter Wert je Pfad und wer ihn bewegt hat, noch nicht gespeichert
-  private readonly rueckwegWartend = new Map<string, { wert: number; quelle: Quelle }>();
+  readonly rueckwegWartend = new Map<string, { wert: number; quelle: Quelle }>();
   // strom rows of the open project that a part of Cypher holds (path -> slug); the first echo of a part is the stale start value, see ereignis()
-  private readonly stromTeil = new Map<string, string | null>();
-  private rueckwegTimer: ReturnType<typeof setTimeout> | null = null;
-  private wirtWache: ReturnType<typeof setInterval> | null = null;   // audit U07: asks for a Surge sync when a host got a new pid
-  private readonly wirtWacheMs: number;
-  private rueckwegGespeichertMs = -Infinity;                         // Zeit der letzten Speicherung des Rückwegs
-  private geste: { nr: number; letzteMs: number; labels: string[]; offen: Offen | null } = { nr: 0, letzteMs: -Infinity, labels: [], offen: null };
-  private sperren = 0;          // P4 (Spec 6.23): offene sperreLaden()-Freigaben
-  private sperrenAufnahme = 0;   // 1.8: davon die Sperre der Aufnahme (höchstens eine; sie darf den eigenen Transport-Start)
-  private aufnahmeLauf: unknown = null;   // 1.8: laufende Aufnahme (sperrt Tempo-Änderungen)
-  private oeffnet = 0;          // Spec 6.32: laufende /proj/oeffnen und /proj/neu (in der Kette); solange > 0 lehnt sperreLaden() ab
-  private stemsStand: Record<string, unknown> | null = null;   // Slice 6 (P6): letzter Stems-Stand, GET /proj/aktuell stems
-  private notenRender: NotenRenderQuelle | null = null;   // note editor (slice 1, B4): the render service; a clip with note targets plays its render
-  private notenStand: Record<string, unknown> | null = null;   // note editor (slice 1, B2): last state of the note detection, GET /proj/aktuell noten
-  private ausgabeLauf: AusgabeLauf | null = null;   // Spec 6.34: laufender Freeze oder Export (Paket S3), GET /proj/aktuell ausgabe_lauf
+  readonly stromTeil = new Map<string, string | null>();
+  rueckwegTimer: ReturnType<typeof setTimeout> | null = null;
+  wirtWache: ReturnType<typeof setInterval> | null = null;   // audit U07: asks for a Surge sync when a host got a new pid
+  readonly wirtWacheMs: number;
+  rueckwegGespeichertMs = -Infinity;                         // Zeit der letzten Speicherung des Rückwegs
+  geste: { nr: number; letzteMs: number; labels: string[]; offen: Offen | null } = { nr: 0, letzteMs: -Infinity, labels: [], offen: null };
+  sperren = 0;          // P4 (Spec 6.23): offene sperreLaden()-Freigaben
+  sperrenAufnahme = 0;   // 1.8: davon die Sperre der Aufnahme (höchstens eine; sie darf den eigenen Transport-Start)
+  aufnahmeLauf: unknown = null;   // 1.8: laufende Aufnahme (sperrt Tempo-Änderungen)
+  oeffnet = 0;          // Spec 6.32: laufende /proj/oeffnen und /proj/neu (in der Kette); solange > 0 lehnt sperreLaden() ab
+  stemsStand: Record<string, unknown> | null = null;   // Slice 6 (P6): letzter Stems-Stand, GET /proj/aktuell stems
+  notenRender: NotenRenderQuelle | null = null;   // note editor (slice 1, B4): the render service; a clip with note targets plays its render
+  notenStand: Record<string, unknown> | null = null;   // note editor (slice 1, B2): last state of the note detection, GET /proj/aktuell noten
+  ausgabeLauf: AusgabeLauf | null = null;   // Spec 6.34: laufender Freeze oder Export (Paket S3), GET /proj/aktuell ausgabe_lauf
 
-  private readonly presetLies: ProjOptionen['presetLies'];   // 1.9 (O28)
-  private readonly surge: SurgeSpiegel;                        // 1.9 U5: the Surge parameter map of the project mirrored into the hosts
-  private readonly pluginIndex: ProjOptionen['pluginIndex'];
-  private readonly kanalHaken: ProjOptionen['kanalOffen'];
+  readonly presetLies: ProjOptionen['presetLies'];   // 1.9 (O28)
+  readonly surge: SurgeSpiegel;                        // 1.9 U5: the Surge parameter map of the project mirrored into the hosts
+  readonly pluginIndex: ProjOptionen['pluginIndex'];
+  readonly kanalHaken: ProjOptionen['kanalOffen'];
   readonly inhaltPlatziert: ProjOptionen['inhaltPlatziert'];   // content model slice 1 (task 9): the page server's trigger of the analysis job
-  private liveFaderKette: Promise<unknown> = Promise.resolve();   // the module fader migrations run one after the other
-  private readonly liveFaderWartend = new Set<string>();   // module groups at -200 that wait for a closed channel and a stopped live playback
-  private readonly liveFaderGemeldet = new Set<string>();   // groups whose refused raise was logged (one entry each)
+  liveFaderKette: Promise<unknown> = Promise.resolve();   // the module fader migrations run one after the other
+  readonly liveFaderWartend = new Set<string>();   // module groups at -200 that wait for a closed channel and a stopped live playback
+  readonly liveFaderGemeldet = new Set<string>();   // groups whose refused raise was logged (one entry each)
   // the run that the last open of the live project started (fader migration, then the machines)
-  private liveFaderLauf: Promise<{ angehoben: string[]; gemeldet: string[]; maschinen?: boolean }> | null = null;
+  liveFaderLauf: Promise<{ angehoben: string[]; gemeldet: string[]; maschinen?: boolean }> | null = null;
   readonly instrumente: InstrumentWirte;                         // plan 1.11 task 17: the foreign instrument hosts (plugin tracks)
-  private readonly laneSpieler: PluginLanenSpieler;               // plan strand 2 slice 1: plugin parameter lanes to the hosts
-  private readonly reglerWeiter: ReglerWeiterleitung;             // plan strand 2 slice 2: knob rows plug/<h>/k<m> to the plugin parameters
+  readonly laneSpieler: PluginLanenSpieler;               // plan strand 2 slice 1: plugin parameter lanes to the hosts
+  readonly reglerWeiter: ReglerWeiterleitung;             // plan strand 2 slice 2: knob rows plug/<h>/k<m> to the plugin parameters
   readonly hosts: HostVerwaltung;                                // plan 1.11 task 7: the foreign effect hosts
   // a host slot never changes strips inside one playback load (kern contract, task 4): what the last written playback holds per slot, when a slot was
   // released, and what the next load has to do first (key: the number of the playback file)
-  private hostBelegt = new Map<number, string>();
-  private readonly hostFreiMs = new Map<number, number>();
-  private readonly hostFreiLatenz = new Map<number, number>();   // samples of the stage that last left a slot
+  hostBelegt = new Map<number, string>();
+  readonly hostFreiMs = new Map<number, number>();
+  readonly hostFreiLatenz = new Map<number, number>();   // samples of the stage that last left a slot
   // kern warnings of the last load per track number (modulation_abgelehnt: the kern played the graph file without the track's list);
   // GET /proj/aktuell `warnung`
-  private ladeWarnungen = new Map<number, { grund: string; text: string }>();
+  ladeWarnungen = new Map<number, { grund: string; text: string }>();
   /** E5: the last playback the core refused (receipt 6), null after a load it accepted; the revision is the project's wiedergabe_rev */
   ladeAblehnung: LadeAblehnung | null = null;
-  private readonly hostVorab = new Map<number, { zwischen: number | null; konflikt: number[]; eintritt: number[]; geraeumt: number[];
+  readonly hostVorab = new Map<number, { zwischen: number | null; konflikt: number[]; eintritt: number[]; geraeumt: number[];
     span: Map<number, number> }>();
 
   readonly jam: JamLauf;   // studio jam (areas/proj/jam.ts): the pending changes of a module and its routes
@@ -298,7 +298,7 @@ export class ProjSitzung {
 
   // A jam preview is a playback file the core loads only at its bar (/k/arr/laden_ab), not through ladeNr: the host bookkeeping of the real loads
   // (the slot map and the record of the number) stays as it was, so repeated planning leaves nothing behind
-  private schreibeVorschau(p: Projekt): number | Record<string, unknown> {
+  schreibeVorschau(p: Projekt): number | Record<string, unknown> {
     const belegt = this.hostBelegt, stifte = this.offen?.merk.stifte;
     const r = this.schreibeNeueWiedergabe(p);
     this.hostBelegt = belegt;
@@ -310,7 +310,7 @@ export class ProjSitzung {
   // The base value of the project for fields of armed tracks (D10/D13a), through the same queue as every regulator write of the page (aendern, uebernimm):
   // two /k/teil of one regulator at one moment would overlap in the core. The value is read from the project when its turn comes. A refusal is logged;
   // one because of the hand is kept until the holder is released (see basisWartend).
-  private basisSenden(felder: { spurId: string; ziel: AufnahmeZiel }[]): Promise<void> {
+  basisSenden(felder: { spurId: string; ziel: AufnahmeZiel }[]): Promise<void> {
     return this.seriell(async () => {
       const p = this.offen?.projekt, soll: Soll[] = [], von = new Map<string, { spurId: string; ziel: AufnahmeZiel }>();
       for (const f of felder) {
@@ -330,25 +330,25 @@ export class ProjSitzung {
   }
 
   // Ein schreibender Weg zur Zeit; ein Fehler bricht die Kette nicht.
-  private seriell<T>(f: () => Promise<T>): Promise<T> {
+  seriell<T>(f: () => Promise<T>): Promise<T> {
     const p = this.kette.then(f, f);
     this.kette = p.catch(() => undefined);
     return p;
   }
-  private brauchOffen(): Offen {
+  brauchOffen(): Offen {
     if (!this.offen) throw new ProjFehler(409, 'kein_projekt');
     return this.offen;
   }
   // Stop Cypher was set (areas/live/instrument_host.ts nachKiWechsel): what Cypher left waiting for its bar is dropped at once
   beiKiStopp(): void { this.jam.beiKiStopp(); }
   // Spec 3.5 / 2.12: bei KI-Stopp schreibt Cypher nichts
-  private riegel(quelle: Quelle): void {
+  riegel(quelle: Quelle): void {
     if (quelle === 'cypher' && this.ctx.kiGestoppt()) throw new ProjFehler(409, 'ki_gestoppt');
   }
-  private haken(o: Offen): Haken {
+  haken(o: Offen): Haken {
     return { speichere: (p) => this.projekte.speichere(o.slug, p), dekodiert: (sha) => this.zustandVon(sha) };
   }
-  private speichereStand(o: Offen): void {
+  speichereStand(o: Offen): void {
     try { this.projekte.speichere(o.slug, o.projekt); } catch (e) {
       this.ctx.log({ typ: 'proj_speichern_fehler', slug: o.slug, fehler: (e as Error).message });
     }
@@ -449,51 +449,51 @@ export class ProjSitzung {
   liveOeffnen(quelle: Quelle, bestaetigt = false, nurWennLeer = false): Promise<Antwort> {
     return liveOeffnen.call(this, quelle, bestaetigt, nurWennLeer);
   }
-  private liveFaderErgebnis(): Promise<{ angehoben: string[]; gemeldet: string[]; maschinen?: boolean }> { return liveFaderErgebnis.call(this); }
-  private kanalOffenGesehen(kanal: string): boolean { return kanalOffenGesehen.call(this, kanal); }
-  private kanalBelegtGesehen(kanal: string): boolean { return kanalBelegtGesehen.call(this, kanal); }
-  private liveModulFader(modus: 'oeffnen' | 'wartend' = 'wartend'): Promise<{ angehoben: string[]; gemeldet: string[] }> {
+  liveFaderErgebnis(): Promise<{ angehoben: string[]; gemeldet: string[]; maschinen?: boolean }> { return liveFaderErgebnis.call(this); }
+  kanalOffenGesehen(kanal: string): boolean { return kanalOffenGesehen.call(this, kanal); }
+  kanalBelegtGesehen(kanal: string): boolean { return kanalBelegtGesehen.call(this, kanal); }
+  liveModulFader(modus: 'oeffnen' | 'wartend' = 'wartend'): Promise<{ angehoben: string[]; gemeldet: string[] }> {
     return liveModulFader.call(this, modus);
   }
-  private liveSpielt(): boolean { const a = this.lage.arr; return !!a && (a.status === 1 || a.status === 2); }
-  private slotGruppe(p: Projekt, slot: Slot): Projekt['gruppen'][number] | undefined { return slotGruppe.call(this, p, slot); }
-  private kanalZuUndBekannt(slot: Slot): boolean { return kanalZuUndBekannt.call(this, slot); }
-  private liveFaderFaellig(): boolean { return liveFaderFaellig.call(this); }
-  private liveModulFaderLauf(modus: 'oeffnen' | 'wartend'): Promise<{ angehoben: string[]; gemeldet: string[] }> {
+  liveSpielt(): boolean { const a = this.lage.arr; return !!a && (a.status === 1 || a.status === 2); }
+  slotGruppe(p: Projekt, slot: Slot): Projekt['gruppen'][number] | undefined { return slotGruppe.call(this, p, slot); }
+  kanalZuUndBekannt(slot: Slot): boolean { return kanalZuUndBekannt.call(this, slot); }
+  liveFaderFaellig(): boolean { return liveFaderFaellig.call(this); }
+  liveModulFaderLauf(modus: 'oeffnen' | 'wartend'): Promise<{ angehoben: string[]; gemeldet: string[] }> {
     return liveModulFaderLauf.call(this, modus);
   }
-  private liveTempo(quelle: Quelle): Promise<void> { return liveTempo.call(this, quelle); }
-  private liveOeffnenOhneTempo(quelle: Quelle, bestaetigt = false, nurWennLeer = false): Promise<Antwort> {
+  liveTempo(quelle: Quelle): Promise<void> { return liveTempo.call(this, quelle); }
+  liveOeffnenOhneTempo(quelle: Quelle, bestaetigt = false, nurWennLeer = false): Promise<Antwort> {
     return liveOeffnenOhneTempo.call(this, quelle, bestaetigt, nurWennLeer);
   }
-  private sperreLiveLaeuft(quelle: Quelle, bestaetigt: boolean): void { return sperreLiveLaeuft.call(this, quelle, bestaetigt); }
-  private sperreOeffnen(): void { return sperreOeffnen.call(this); }
-  private sperreFremderTransport(quelle: Quelle): void { return sperreFremderTransport.call(this, quelle); }
-  private fremderLauf(quelle: Quelle): boolean { return fremderLauf.call(this, quelle); }
-  private oeffnetGerade(f: () => Promise<Antwort>): Promise<Antwort> { return oeffnetGerade.call(this, f); }
-  private oeffneIntern(slug: string, quelle: Quelle): Promise<Antwort> { return oeffneIntern.call(this, slug, quelle); }
-  private schliesseOffen(quelle: Quelle): Promise<void> { return schliesseOffen.call(this, quelle); }
+  sperreLiveLaeuft(quelle: Quelle, bestaetigt: boolean): void { return sperreLiveLaeuft.call(this, quelle, bestaetigt); }
+  sperreOeffnen(): void { return sperreOeffnen.call(this); }
+  sperreFremderTransport(quelle: Quelle): void { return sperreFremderTransport.call(this, quelle); }
+  fremderLauf(quelle: Quelle): boolean { return fremderLauf.call(this, quelle); }
+  oeffnetGerade(f: () => Promise<Antwort>): Promise<Antwort> { return oeffnetGerade.call(this, f); }
+  oeffneIntern(slug: string, quelle: Quelle): Promise<Antwort> { return oeffneIntern.call(this, slug, quelle); }
+  schliesseOffen(quelle: Quelle): Promise<void> { return schliesseOffen.call(this, quelle); }
   // Beim Beenden des Servers: ausstehenden Mixer-Eintrag schreiben, Sperre freigeben
   // plan 1.11 D8: the server ends: the plugin states are written first (at most 3 s), then schliesse()
   async beende(): Promise<void> { await Promise.all([this.hosts.beende(), this.instrumente.beende()]); }
   schliesse(): void { return schliesse.call(this); }
 
-  private synchronisiere(quelle: Quelle, wiederanlauf = false): Promise<Record<string, unknown>> {
+  synchronisiere(quelle: Quelle, wiederanlauf = false): Promise<Record<string, unknown>> {
     return synchronisiere.call(this, quelle, wiederanlauf);
   }
 
-  private istWiederanlauf(p: Projekt): Promise<boolean> { return istWiederanlauf.call(this, p); }
-  private unbekannteSpurRegler(p: Projekt): Soll[] { return unbekannteSpurRegler.call(this, p); }
-  private stelleMasterAbHer(p: Projekt, pfade: ReadonlySet<string>, quelle: Quelle): Promise<void> {
+  istWiederanlauf(p: Projekt): Promise<boolean> { return istWiederanlauf.call(this, p); }
+  unbekannteSpurRegler(p: Projekt): Soll[] { return unbekannteSpurRegler.call(this, p); }
+  stelleMasterAbHer(p: Projekt, pfade: ReadonlySet<string>, quelle: Quelle): Promise<void> {
     return stelleMasterAbHer.call(this, p, pfade, quelle);
   }
-  private uebernimmMixer(o: Offen, ausnahmen?: ReadonlySet<string>): number { return uebernimmMixer.call(this, o, ausnahmen); }
+  uebernimmMixer(o: Offen, ausnahmen?: ReadonlySet<string>): number { return uebernimmMixer.call(this, o, ausnahmen); }
 
   // Container core M5: /k/container/quelle for every container whose source differs from what the core was last told (`alle`: all four, the replay after a
   // core restart). Order (F5): a container that gets a module (art 2) is told AFTER the playback swap (the module exists), every other one BEFORE it (the
   // group is dropped last), so `welche` picks the half. A receipt of status 6 is a refusal and is returned; no receipt (no core) is not told, so the
   // next call sends it again. Production projects have no places: nothing is sent.
-  private async sendeContainer(p: Projekt, welche: 'vor' | 'nach' | 'beide', quelle: Quelle,
+  async sendeContainer(p: Projekt, welche: 'vor' | 'nach' | 'beide', quelle: Quelle,
     alle = false): Promise<{ container: number; art: number; status: number; grund: string }[]> {
     const soll = containerQuellen(p);
     if (!soll) return [];
@@ -507,48 +507,48 @@ export class ProjSitzung {
     }
     return abgelehnt;
   }
-  private ladeWiedergabe(quelle: Quelle, vorhoeren?: ReadonlyMap<string, string>): Promise<Record<string, unknown>> {
+  ladeWiedergabe(quelle: Quelle, vorhoeren?: ReadonlyMap<string, string>): Promise<Record<string, unknown>> {
     return ladeWiedergabe.call(this, quelle, vorhoeren);
   }
-  private schreibeVorhoerWiedergabe(p: Projekt, vorhoeren: ReadonlyMap<string, string>, streng = false): number | null {
+  schreibeVorhoerWiedergabe(p: Projekt, vorhoeren: ReadonlyMap<string, string>, streng = false): number | null {
     return schreibeVorhoerWiedergabe.call(this, p, vorhoeren, streng);
   }
-  private uebersetzeFuer(p: Projekt, nr: number, vorhoeren?: ReadonlyMap<string, string>, live = true, ohneHost?: ReadonlySet<number>): Wiedergabe {
+  uebersetzeFuer(p: Projekt, nr: number, vorhoeren?: ReadonlyMap<string, string>, live = true, ohneHost?: ReadonlySet<number>): Wiedergabe {
     return uebersetzeFuer.call(this, p, nr, vorhoeren, live, ohneHost);
   }
-  private hostNeuLaden(): void { return hostNeuLaden.call(this); }
-  private hostBelegung(p: Projekt): Map<number, string> { return hostBelegung.call(this, p); }
-  private ladeNr(ladeNr: number, quelle: Quelle, schluessel: number = ladeNr): Promise<Quittung> { return ladeNrF.call(this, ladeNr, quelle, schluessel); }
-  private schreibeNeueWiedergabe(p: Projekt): number | Record<string, unknown> { return schreibeNeueWiedergabe.call(this, p); }
-  private bereiteWiedergabe(o: Offen, p: Projekt, vorhoeren: ReadonlyMap<string, string>): Record<string, unknown> {
+  hostNeuLaden(): void { return hostNeuLaden.call(this); }
+  hostBelegung(p: Projekt): Map<number, string> { return hostBelegung.call(this, p); }
+  ladeNr(ladeNr: number, quelle: Quelle, schluessel: number = ladeNr): Promise<Quittung> { return ladeNrF.call(this, ladeNr, quelle, schluessel); }
+  schreibeNeueWiedergabe(p: Projekt): number | Record<string, unknown> { return schreibeNeueWiedergabe.call(this, p); }
+  bereiteWiedergabe(o: Offen, p: Projekt, vorhoeren: ReadonlyMap<string, string>): Record<string, unknown> {
     return bereiteWiedergabe.call(this, o, p, vorhoeren);
   }
-  private leereKiMaske(): Promise<Record<string, unknown>> { return leereKiMaske.call(this); }
+  leereKiMaske(): Promise<Record<string, unknown>> { return leereKiMaske.call(this); }
 
   offeneShas(): Set<string> { return offeneShas.call(this); }
-  private readonly deckelGemeldet = new Set<string>();
-  private readonly deckelSperre = { bis: 0 };
-  private deckelDekodiert(frisch: string | null): void { return deckelDekodiert.call(this, frisch); }
+  readonly deckelGemeldet = new Set<string>();
+  readonly deckelSperre = { bis: 0 };
+  deckelDekodiert(frisch: string | null): void { return deckelDekodiert.call(this, frisch); }
 
   // --- Dekodier-Cache (Spec 2.8) ----------------------------------------------------------------------------------------
-  private zustandVon(sha: string): DekodiertZustand { return this.cache.zustand(sha); }
-  private quellPfad(sha: string, hinweis: string, slug: string | null = this.offen?.slug ?? null): string | null {
+  zustandVon(sha: string): DekodiertZustand { return this.cache.zustand(sha); }
+  quellPfad(sha: string, hinweis: string, slug: string | null = this.offen?.slug ?? null): string | null {
     return quellPfad.call(this, sha, hinweis, slug);
   }
   katalogQuelle(sha: string): { pfad: string; name?: string } | null { return katalogQuelle.call(this, sha); }
   /** The resolver for the collector and the collect route (the same as the session's own). */
   quellePfadVon(sha: string, hinweis: string): string | null { return this.quellPfad(sha, hinweis); }
-  private meldeEinsammeln(o: Offen): void { return meldeEinsammeln.call(this, o); }
+  meldeEinsammeln(o: Offen): void { return meldeEinsammeln.call(this, o); }
   projektQuellPfad(sha: string): string | null { return projektQuellPfad.call(this, sha); }
-  private gleicheDekodiertAb(p: Projekt, fehlerNeu: boolean, slug: string | null = this.offen?.slug ?? null): Set<string> {
+  gleicheDekodiertAb(p: Projekt, fehlerNeu: boolean, slug: string | null = this.offen?.slug ?? null): Set<string> {
     return gleicheDekodiertAb.call(this, p, fehlerNeu, slug);
   }
-  private betrifftWiedergabe(p: Projekt, geaenderteShas: Iterable<string>): boolean { return betrifftWiedergabe.call(this, p, geaenderteShas); }
-  private readonly zellZustand = new Map<string, DekodiertZustand>();
-  private dekodiertEreignis(e: DekodierEreignis): void { return dekodiertEreignis.call(this, e); }
+  betrifftWiedergabe(p: Projekt, geaenderteShas: Iterable<string>): boolean { return betrifftWiedergabe.call(this, p, geaenderteShas); }
+  readonly zellZustand = new Map<string, DekodiertZustand>();
+  dekodiertEreignis(e: DekodierEreignis): void { return dekodiertEreignis.call(this, e); }
 
-  private tempoQuelleFuer(z: Zeile, sha: string): TempoQuelle { return tempoQuelleFuer.call(this, z, sha); }
-  private loeseQuellenAuf(befehle: unknown[], projekt: Projekt):
+  tempoQuelleFuer(z: Zeile, sha: string): TempoQuelle { return tempoQuelleFuer.call(this, z, sha); }
+  loeseQuellenAuf(befehle: unknown[], projekt: Projekt):
     { befehle: unknown[]; quellen: Map<string, string>; hinweise: Hinweis[]; wuensche: Anforderung[] } {
     return this.quellen.loeseQuellenAuf(befehle, projekt);
   }
@@ -556,7 +556,7 @@ export class ProjSitzung {
   // yet (one read per slot), and whether filter 1 is on in the patch of each host a filter word goes to (one state read per slot; a word that hangs only
   // on filter 1 does nothing with filter 1 off, richtung_wirkungslos). undefined: nothing to read. A host that does not answer leaves the values out;
   // the command then refuses wirt_wert_unbekannt (a filter state that is not known never blocks).
-  private async surgeIstFuer(p: Projekt, befehle: unknown[]):
+  async surgeIstFuer(p: Projekt, befehle: unknown[]):
     Promise<{ ist: (slot: number, name: string) => number | null; filter1An: (slot: number) => boolean | null } | undefined> {
     const noetig = new Map<number, Set<string>>();
     const filterSlots = new Set<number>();
@@ -581,57 +581,57 @@ export class ProjSitzung {
     }
     return { ist: (slot, name) => gelesen.get(`${slot}:${name}`) ?? null, filter1An: (slot) => filter.get(slot) ?? null };
   }
-  private pruefeRev(o: Offen, rev: unknown): void { return pruefeRev.call(this, o, rev); }
+  pruefeRev(o: Offen, rev: unknown): void { return pruefeRev.call(this, o, rev); }
 
   aendern(d: Koerper, quelle: Quelle, erwartet?: Offen): Promise<Antwort> { return aendern.call(this, d, quelle, erwartet); }
-  private musterVorlauf(befehle: unknown[], projekt: Projekt): Promise<void> { return musterVorlauf.call(this, befehle, projekt); }
-  private einsRueckweg(o: Offen, roh: unknown[], quelle: Quelle): Hinweis[] { return einsRueckweg.call(this, o, roh, quelle); }
-  private stromKompLiveAus(alt: Projekt, neu: Projekt): Promise<Hinweis[]> { return stromKompLiveAus.call(this, alt, neu); }
-  private starteAnalysen(o: Offen, quelle: Quelle, wuensche: Anforderung[], alt: Projekt): void {
+  musterVorlauf(befehle: unknown[], projekt: Projekt): Promise<void> { return musterVorlauf.call(this, befehle, projekt); }
+  einsRueckweg(o: Offen, roh: unknown[], quelle: Quelle): Hinweis[] { return einsRueckweg.call(this, o, roh, quelle); }
+  stromKompLiveAus(alt: Projekt, neu: Projekt): Promise<Hinweis[]> { return stromKompLiveAus.call(this, alt, neu); }
+  starteAnalysen(o: Offen, quelle: Quelle, wuensche: Anforderung[], alt: Projekt): void {
     return starteAnalysen.call(this, o, quelle, wuensche, alt);
   }
-  private analyseEnde(sha: string, ei: AnalyseEintrag, ende: AnalyseEnde): void { return analyseEnde.call(this, sha, ei, ende); }
-  private ankunft(sha: string, w: Wunsch): Promise<string> { return ankunft.call(this, sha, w); }
+  analyseEnde(sha: string, ei: AnalyseEintrag, ende: AnalyseEnde): void { return analyseEnde.call(this, sha, ei, ende); }
+  ankunft(sha: string, w: Wunsch): Promise<string> { return ankunft.call(this, sha, w); }
 
   umkehr(art: 'undo' | 'redo', d: Koerper, quelle: Quelle): Promise<Antwort> { return umkehr.call(this, art, d, quelle); }
-  private umkehrVollzug(o: Offen, art: 'undo' | 'redo', quelle: Quelle): Promise<Antwort> { return umkehrVollzug.call(this, o, art, quelle); }
+  umkehrVollzug(o: Offen, art: 'undo' | 'redo', quelle: Quelle): Promise<Antwort> { return umkehrVollzug.call(this, o, art, quelle); }
 
-  private vollziehe(o: Offen, quelle: Quelle, regler: Soll[], schreibe: (h: Haken) => Wirkung, quellen: Map<string, string>,
+  vollziehe(o: Offen, quelle: Quelle, regler: Soll[], schreibe: (h: Haken) => Wirkung, quellen: Map<string, string>,
     betrifftWiedergabe: boolean, stifte: StiftAenderung[] = [], ziel?: Projekt): Promise<Antwort> {
     return vollziehe.call(this, o, quelle, regler, schreibe, quellen, betrifftWiedergabe, stifte, ziel);
   }
-  private stifteZurueck(stand: Projekt, liste: readonly StiftAenderung[], quittungen: readonly Quittung[], quelle: Quelle): Promise<void> {
+  stifteZurueck(stand: Projekt, liste: readonly StiftAenderung[], quittungen: readonly Quittung[], quelle: Quelle): Promise<void> {
     return stifteZurueck.call(this, stand, liste, quittungen, quelle);
   }
-  private reglerZurueck(alt: Projekt, ergebnis: ReglerErgebnis[], quelle: Quelle): Promise<void> {
+  reglerZurueck(alt: Projekt, ergebnis: ReglerErgebnis[], quelle: Quelle): Promise<void> {
     return reglerZurueck.call(this, alt, ergebnis, quelle);
   }
 
   transport(d: Koerper, quelle: Quelle): Promise<Antwort> { return transport.call(this, d, quelle); }
-  private sperreFremderStart(quelle: Quelle): void { return sperreFremderStart.call(this, quelle); }
-  private sperreTransport(): void { return sperreTransport.call(this); }
+  sperreFremderStart(quelle: Quelle): void { return sperreFremderStart.call(this, quelle); }
+  sperreTransport(): void { return sperreTransport.call(this); }
   // Spec 6.32: für POST /tempo des Seiten-Servers (Studio-Route und Werkzeug tempo): läuft gerade eine Freeze-Sperre?
   ladenGesperrt(): boolean { return this.sperren > 0; }
-  private tempoVorStart(ziel: number, quelle: Quelle): Promise<Record<string, unknown>> { return tempoVorStart.call(this, ziel, quelle); }
+  tempoVorStart(ziel: number, quelle: Quelle): Promise<Record<string, unknown>> { return tempoVorStart.call(this, ziel, quelle); }
 
   sperreLaden(fuer?: 'aufnahme'): () => void { return sperreLaden.call(this, fuer); }
-  private holeNach(o: Offen): Promise<void> { return holeNach.call(this, o); }
-  private pruefeMarkerInQuelle(alt: Projekt, neu: Projekt): void { return pruefeMarkerInQuelle.call(this, alt, neu); }
-  private pruefeAufnahmeSpuren(p: Projekt, befehle: readonly unknown[]): void { return pruefeAufnahmeSpuren.call(this, p, befehle); }
-  private pruefeSperre(alt: Projekt, neu: Projekt, betrifftWiedergabe: boolean): void { return pruefeSperre.call(this, alt, neu, betrifftWiedergabe); }
+  holeNach(o: Offen): Promise<void> { return holeNach.call(this, o); }
+  pruefeMarkerInQuelle(alt: Projekt, neu: Projekt): void { return pruefeMarkerInQuelle.call(this, alt, neu); }
+  pruefeAufnahmeSpuren(p: Projekt, befehle: readonly unknown[]): void { return pruefeAufnahmeSpuren.call(this, p, befehle); }
+  pruefeSperre(alt: Projekt, neu: Projekt, betrifftWiedergabe: boolean): void { return pruefeSperre.call(this, alt, neu, betrifftWiedergabe); }
   // Laden, außer während der Sperre: dann merken und bei der letzten Freigabe nachholen
-  private async ladeOderMerke(quelle: Quelle): Promise<Record<string, unknown>> {
+  async ladeOderMerke(quelle: Quelle): Promise<Record<string, unknown>> {
     if (this.sperren > 0) { this.brauchOffen().merk.laden = true; return { nr: null, aufgeschoben: true }; }
     return this.ladeWiedergabe(quelle);
   }
   // pre-listen of takes: see session_prelisten.ts
-  private leereVorhoeren(o: Offen): boolean {
+  leereVorhoeren(o: Offen): boolean {
     return this.vorhoeren.leereVorhoeren(o);
   }
-  private gueltigeVorhoeren(o: Offen, p: Projekt): Map<string, string> {
+  gueltigeVorhoeren(o: Offen, p: Projekt): Map<string, string> {
     return this.vorhoeren.gueltigeVorhoeren(o, p);
   }
-  private setzeVorhoeren(o: Offen, neu: ReadonlyMap<string, string>): void {
+  setzeVorhoeren(o: Offen, neu: ReadonlyMap<string, string>): void {
     this.vorhoeren.setzeVorhoeren(o, neu);
   }
   vorhoerenLage(): Antwort { return this.vorhoeren.vorhoerenLage(); }
@@ -639,7 +639,7 @@ export class ProjSitzung {
   beendeVorhoeren(): Promise<void> { return this.vorhoeren.beendeVorhoeren(); }
 
   // Loop ebenso (Spec 6.31, 6.32): während der Sperre gemerkt, nach der Freigabe mit dem Stand von dann gesendet
-  private async loopOderMerke(o: Offen, quelle: Quelle): Promise<unknown> {
+  async loopOderMerke(o: Offen, quelle: Quelle): Promise<unknown> {
     if (this.sperren > 0) { o.merk.loop = true; return { aufgeschoben: true }; }
     return this.kern.loop(o.projekt, quelle);
   }
@@ -680,18 +680,18 @@ export class ProjSitzung {
   notenBereit(fristMs: number): Promise<boolean> { return this.notenRender?.bereit?.(fristMs) ?? Promise.resolve(true); }
   notenExakt(): boolean { return this.notenRender?.exakt?.() ?? true; }            // the last export translation gave every clip with targets its exact render
   notenFehlerGrund(): string | null { return this.notenRender?.fehlerGrund?.() ?? null; }
-  private readonly schliessHaken: ((slug: string) => void)[] = [];   // Slice 6 (T7): Läufe, die zum offenen Projekt gehören
+  readonly schliessHaken: ((slug: string) => void)[] = [];   // Slice 6 (T7): Läufe, die zum offenen Projekt gehören
   beiSchliessen(f: (slug: string) => void): void { this.schliessHaken.push(f); }
   // The page server remembers the open project across its own restart: f(slug) after every successful open, f(null) after a close on purpose
-  private readonly offenHaken: ((slug: string | null) => void)[] = [];
+  readonly offenHaken: ((slug: string | null) => void)[] = [];
   beiOffen(f: (slug: string | null) => void): void { this.offenHaken.push(f); }
   // 1.8 S3 (D13): listeners that follow the open project (the recording area keeps the core in sync with arm, input, mode and monitor)
-  private readonly standHaken: ((p: Projekt) => void)[] = [];
+  readonly standHaken: ((p: Projekt) => void)[] = [];
   beiStand(f: (p: Projekt) => void): void { this.standHaken.push(f); }
   // f() at the start of every core restart handling (nachNeustart), before any row is sent: the core is fresh and holds the project's values
-  private readonly neustartHaken: (() => void)[] = [];
+  readonly neustartHaken: (() => void)[] = [];
   beiNeustart(f: () => void): void { this.neustartHaken.push(f); }
-  private meldeStand(o: Offen): void { return meldeStand.call(this, o); }
+  meldeStand(o: Offen): void { return meldeStand.call(this, o); }
   setzeAusgabeLauf(l: AusgabeLauf | null): void {
     this.ausgabeLauf = l === null ? null : l.art === 'freeze' ? { art: 'freeze', spur_id: l.spur_id }
       : l.art === 'export' && l.echtzeit ? { art: 'export', echtzeit: true, start_ms: l.start_ms, dauer_s: l.dauer_s }
@@ -702,9 +702,9 @@ export class ProjSitzung {
   naechsteNummer(): number { return this.zaehler.naechste(); }
   schreibeWiedergabeFuer(p: Projekt): { nr: number; datei: string } { return schreibeWiedergabeFuer.call(this, p); }
   uebernimm(w: Wirkung, meta: Meta): Promise<void> { return uebernimm.call(this, w, meta); }
-  private meldeRegler(o: Offen, regler: ReglerErgebnis[]): void { return meldeRegler.call(this, o, regler); }
-  private wacheStart(): void { return wacheStart.call(this); }
-  private wacheStopp(): void { if (this.wirtWache) { clearInterval(this.wirtWache); this.wirtWache = null; } }
+  meldeRegler(o: Offen, regler: ReglerErgebnis[]): void { return meldeRegler.call(this, o, regler); }
+  wacheStart(): void { return wacheStart.call(this); }
+  wacheStopp(): void { if (this.wirtWache) { clearInterval(this.wirtWache); this.wirtWache = null; } }
   // 1.9 U5: brings the hosts to the open project's Surge map and resolves when they answered (the freeze path waits for it). A missing host or an
   // error answer is logged, never thrown, and the entries stay pending; the errors come back as text so the freeze can refuse a sound that would not
   // match the map. Without an open project it only waits for the jobs already queued.
@@ -726,7 +726,7 @@ export class ProjSitzung {
   // --- 1.12 slice 3 (task 4): overridden lanes ---------------------------------------------------------------------------
   // AK34: the release of every override; a refusal, no core or an error is logged, never thrown (open must not fail because of it)
   // The regulator groups ("spur/", "grp/", ...) the writes touch, as prefixes for /k/hand/frei; source andreas like the rest of the housekeeping
-  private async handFreiMitLog(soll: readonly Soll[], quelle: Quelle): Promise<void> {
+  async handFreiMitLog(soll: readonly Soll[], quelle: Quelle): Promise<void> {
     // Exactly what the switch writes: spur/, grp/, ret/ as prefixes, one erz channel (erz/4/, never erz/ whole: instruments and pads stay), else the path
     const teil = (p: string): string => {
       const s = p.split('/');
@@ -741,27 +741,27 @@ export class ProjSitzung {
       else if (quittungAbgelehnt(q)) this.ctx.log({ typ: 'proj_hand_frei_fehler', quittung: q });
     } catch (e) { this.ctx.log({ typ: 'proj_hand_frei_fehler', fehler: (e as Error).message }); }
   }
-  private async autoFreiMitLog(): Promise<void> {
+  async autoFreiMitLog(): Promise<void> {
     try {
       const q = await this.kern.autoFrei();
       if (q === null || quittungAbgelehnt(q)) this.ctx.log({ typ: 'proj_auto_frei_fehler', quittung: q });
     } catch (e) { this.ctx.log({ typ: 'proj_auto_frei_fehler', fehler: (e as Error).message }); }
   }
   // automation mirror and arm calls: see session_auto.ts
-  private istUebersteuert(spurId: string, ziel: string): boolean { return this.auto.istUebersteuert(spurId, ziel); }
-  private uebersteuertListe(p: Projekt): { spur_id: string; ziel: string }[] {
+  istUebersteuert(spurId: string, ziel: string): boolean { return this.auto.istUebersteuert(spurId, ziel); }
+  uebersteuertListe(p: Projekt): { spur_id: string; ziel: string }[] {
     return this.auto.uebersteuertListe(p);
   }
-  private raeumeNummern(p: Projekt | undefined): void {
+  raeumeNummern(p: Projekt | undefined): void {
     this.auto.raeumeNummern(p);
   }
-  private nimmAuto(f: Record<string, unknown>): void {
+  nimmAuto(f: Record<string, unknown>): void {
     this.auto.nimmAuto(f);
   }
-  private async armFreiMitLog(): Promise<void> {
+  async armFreiMitLog(): Promise<void> {
     await this.auto.armFreiMitLog();
   }
-  private async schreibeTake(label: string, befehle: Record<string, unknown>[], kennung: Offen): Promise<void> {
+  async schreibeTake(label: string, befehle: Record<string, unknown>[], kennung: Offen): Promise<void> {
     await this.auto.schreibeTake(label, befehle, kennung);
   }
   autoUebersteuern(d: Koerper, quelle: Quelle): Promise<Antwort> { return this.auto.autoUebersteuern(d, quelle); }
@@ -770,10 +770,10 @@ export class ProjSitzung {
   autoGeste(d: Koerper, quelle: Quelle): Antwort { return this.auto.autoGeste(d, quelle); }
 
   ereignis(adresse: string, f: Record<string, unknown>): void { ereignis.call(this, adresse, f); this.jam.ereignis(adresse, f); }
-  private rueckweg(pfad: string, wert: number, quelle: Quelle = 'andreas'): void { return rueckweg.call(this, pfad, wert, quelle); }
-  private rueckwegSpeichern(): void { return rueckwegSpeichern.call(this); }
+  rueckweg(pfad: string, wert: number, quelle: Quelle = 'andreas'): void { return rueckweg.call(this, pfad, wert, quelle); }
+  rueckwegSpeichern(): void { return rueckwegSpeichern.call(this); }
 
-  private nachNeustart(): void { return nachNeustart.call(this); }
+  nachNeustart(): void { return nachNeustart.call(this); }
 }
 // for the classes split out of ProjSitzung (session_device.ts, session_sources.ts)
 export type { Hinweis, Koerper, Offen };

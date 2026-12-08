@@ -12,11 +12,7 @@ namespace {
 // Fix L6: der Kern schreibt den Block [w, w + n) vor dem Veröffentlichen von w + n; dabei überschreibt er die Plätze der
 // Frames [w − CAP, w − CAP + n). Frames ab w_ sind darum nur sicher, solange w − w_ ≤ CAP − n (n höchstens MAX_BLOCK).
 bool ueberholt(uint64_t w, uint64_t w_) {
-#ifdef CYPHERDJ_MUTATION_RING_OHNE_MARGE
-  return w - w_ > CDJ_RING_CAP;   // Fehlerfall: ohne den Block im Flug
-#else
   return w - w_ > CDJ_RING_CAP - RING_BLOCK_MARGE;
-#endif
 }
 
 }  // namespace

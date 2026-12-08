@@ -6,11 +6,7 @@ length, spread, taper, feedback and mix move while playing (the block glides the
 The node's own `mix` input is the dry/wet mix: out = dry + Mix * wet, with the wet signal at unity power for any tap count.
 Run after changing the tables:  python3 build_multitap.py   (writes demos/ and paneele/, deterministic).
 """
-import pathlib
-
-from build_modulation import graph, knob, panel, regler, schreibe
-
-HIER = pathlib.Path(__file__).parent
+from build_modulation import graph, knob, main_aus, panel, regler
 
 
 def multitap():
@@ -39,11 +35,7 @@ GERAETE = {"fx-multitap": multitap}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

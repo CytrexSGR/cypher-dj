@@ -57,6 +57,11 @@ import { voxBereich } from '../sampler/vox_routes.ts';
 import { portabelBereich } from '../proj/portabel_routes.ts';
 import { kitsBereich } from '../kits/area.ts';
 import { mitschnittBereich, mitschnittLaeuft } from '../mitschnitt/area.ts';
+import { cdjBereich } from '../cdj/area.ts';
+import { cdjQuellenFabrik } from '../cdj/sources.ts';
+import { registerOrdner as cdjRegisterOrdner } from '../../../cdj/assignment.ts';
+import { sendungBereich } from '../sendung/area.ts';
+import { konfigOrdner, shmSendung } from '../../../sendung/paths_sendung.ts';
 import { liveBereich } from '../live/export.ts';
 import { loopdeckBereich } from '../live/loopdeck.ts';
 import { maschinenBereich } from '../live/machine.ts';
@@ -79,6 +84,8 @@ import { quellenBereich } from '../quellen/area.ts';
 import { importeBereich } from '../importe/area.ts';
 import { bibliothekBereich as katalogBereich } from '../bibliothek/area.ts';
 import { KatalogJob, katalogNachImport } from '../../catalog_job.ts';
+import { OrdnerEinlesen, auftragPerCli, fremdBauFuer } from '../../ordner_einlesen.ts';
+import { festerPfad } from '../../paths.ts';
 import { ImportDienst, erlaubteWurzeln } from '../../importe.ts';
 import { Einsammler } from '../../project/einsammeln.ts';
 import { baueNachExport } from '../../project/exporte.ts';
@@ -97,7 +104,8 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   // Prüfinstanz (a..i) hat keine Vorgabe und liest/schreibt die Ablage nur mit ausdrücklichem --analyse (sie berührt nie die echte).
   // A5: removable sources are collected into the project in the background, never while the transport runs or a deck plays
   this.quellen = new Quellen({ python, cwd: path.join(REPO, 'djk'), erreichbar: this.erreichbar, env: opt.samplerOrdner ? { CYPHERDJ_SAMPLER: opt.samplerOrdner } : undefined });
-  this.router.melde(quellenBereich(this.bereichKontext(), this.quellen));   // A4: /quellen
+  let ordnerEinlesen: OrdnerEinlesen | undefined;   // library plan task 3: made below, once the katalog job exists
+  this.router.melde(quellenBereich(this.bereichKontext(), this.quellen, () => ordnerEinlesen));   // A4: /quellen
   // browser plan 1: raw file import into the storage kind importe (or the open project's audio folder)
   // plan 7 task 12: the tags hook runs after the last good build, on the catalogue the tags area serves; a test instance only on its own /dev/shm catalogue
   const hookKatalog = opt.katalog ?? katalogVorgabe(opt.mediathek ?? mediathekVorgabe());
@@ -109,10 +117,14 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   // The live catalogue is built by cypher-mediathek (`mediathek-katalog.timer`), which the bibliothek builder refuses as foreign: an import then scans the
   // importe root with that project (its venv) instead. Only the studio itself (never a test instance) and only when the checkout is there.
   const mediathekProjekt = (process.env.CYPHERDJ_MEDIATHEK_PROJEKT ?? '') || path.join(os.homedir(), 'projects', 'cypher-mediathek');
-  const fremdBau = inst === '' && fs.existsSync(path.join(mediathekProjekt, '.venv', 'bin', 'python'))
-    ? { python: path.join(mediathekProjekt, '.venv', 'bin', 'python'), cwd: mediathekProjekt, db: opt.mediathek ?? mediathekVorgabe(), wurzel: () => importeOrdnerVorgabe() } : undefined;
+  // A test instance builds too when its library file lies in its own /dev/shm folder (library plan task 2: the scan after adding a folder).
+  const fremdBau = fremdBauFuer({ inst, projekt: mediathekProjekt, db: opt.mediathek ?? mediathekVorgabe(),
+    wurzel: () => importeOrdnerVorgabe(), quellen: () => festerPfad('quellen') });
   this.katalogJob = new KatalogJob({ python, cwd: path.join(REPO, 'djk'), env: katalogEnv, importeOrdner: () => importeOrdnerVorgabe(), ...(nachLetztemBau ? { nachLetztemBau } : {}),
     ...(fremdBau ? { fremdBau } : {}), log: (z) => opt.log?.(z) });
+  ordnerEinlesen = new OrdnerEinlesen({ quellen: this.quellen, job: this.katalogJob, db: () => opt.mediathek ?? mediathekVorgabe(),
+    auftrag: auftragPerCli({ python, cwd: path.join(REPO, 'djk'), env: { CYPHERDJ_INSTANZ: inst }, db: () => opt.mediathek ?? mediathekVorgabe(),
+      quellen: () => festerPfad('quellen') }), log: (z) => opt.log?.(z) });   // /quellen/einlesen
   this.importDienst = new ImportDienst({ python, importeOrdner: () => importeOrdnerVorgabe(), projektAudioOrdner: () => { const o = this.proj.zugang.offen(); return o ? path.join(o.ordner, 'audio') : null; },
     nachImport: katalogNachImport(this.katalogJob, () => importeOrdnerVorgabe()) });   // an accepted import registers the importe folder once and asks for one build
   this.router.melde(importeBereich(this.bereichKontext(), this.importDienst, { port: () => this.opt.port }));   // /import/datei
@@ -263,6 +275,25 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   // journey tours task 2: /mitschnitt (REC MIX): the recorder runs in its own user unit and only reads the core's ring
   this.router.melde(mitschnittBereich(this.bereichKontext(), { ordner: () => mitschnittOrdnerVorgabe(instanz()), zustandsDatei: path.join(shmOrdner(instanz()), 'mitschnitt.json'),
     programm: setmitschnittProgramm, instanz: instanz(), kernDa: () => this.kern.zustand === 'verbunden' }));
+  // CDJ stick export (areas/cdj): sticks, assignments, plan and run; the plan and the run are node children in capped user units
+  const cdjRegister = cdjRegisterOrdner();
+  this.router.melde(cdjBereich(this.bereichKontext(), { register: cdjRegister, musikLaeuft: () => this.musikLaeuft(),
+    quellen: cdjQuellenFabrik({ katalog: this.katalog, sammlungen: this.sammlungen, inhaltZugang: this.inhaltZugang }, cdjRegister) }));
+  // live streaming (areas/sendung): targets and secrets; the sender runs in its own user unit and only reads the core's master ring
+  this.router.melde(sendungBereich(this.bereichKontext(), {
+    konfig: () => konfigOrdner(instanz()), shm: () => shmSendung(instanz()), instanz: instanz(),
+    kernDa: () => this.kern.zustand === 'verbunden', port: () => this.opt.port,
+    // now playing (spec 4.6): references to state the server holds, no I/O; the catalog is the server's own (same file as `this.katalog`)
+    spielstand: () => ({ decks: this.stand.decks, regler: this.stand.regler, containerArt: this.proj.sitzung.lage.container }),
+    katalogTitel: (mid) => { try { return this.katalog.eintragMid(mid)?.titel ?? null; } catch { return null; } },
+    katalogStand: () => {
+      try {
+        const st = fs.statSync(opt.katalog ?? katalogVorgabe(opt.mediathek ?? mediathekVorgabe()));
+        return `${st.ino}:${st.size}:${st.mtimeMs}`;
+      } catch { return null; }
+    },
+    projekt: () => this.proj.zugang.offen()?.projekt.name ?? null,
+  }));
   // browser plan 5: /proj/export_zip and /proj/import_zip (a project as one zip)
   this.router.melde(portabelBereich(this.bereichKontext(), this.proj.zugang, { projekteWurzel: () => this.opt.proj?.wurzel ?? projektWurzelVorgabe(instanz()),
     quellPfad: (sha, hinweis) => this.proj.sitzung.quellePfadVon(sha, hinweis), kitsOrdner: opt.kits ?? kitsOrdnerVorgabe(), port: () => this.opt.port }));

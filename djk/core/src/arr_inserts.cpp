@@ -92,9 +92,6 @@ void ArrInserts::setze_sofort(int slot, int param, float w) {
   if (slot < 0 || slot >= ARR_INS_ALLE || param < 0 || param >= n_param(slot)) return;
   p_[slot][param].w = w;
   p_[slot][param].vl = nullptr;
-#ifdef CYPHERDJ_MUTATION_MAKRO_ROW_GEWINNT
-  p_[slot][param].geschrieben = true;
-#endif
 }
 void ArrInserts::verlauf(int slot, int param, const float* werte) {
   if (slot < 0 || slot >= ARR_INS_ALLE || param < 0 || param >= n_param(slot) || !werte) return;
@@ -148,12 +145,10 @@ float ArrInserts::makro_wert(int rack, int nr, int m) const noexcept {
 // Once per block, before any parameter is read: every mapping of every strip with a rack turns its macro (the value at the end of the block, like every parameter) into
 // `von + m * (bis - von)` for the parameter of the stage. A strip without a rack costs nothing; entries of the block before are cleared once when nothing maps any more.
 void ArrInserts::makros_planen(const ArrKette* ketten, const ArrRack* racks, int m) {
-#ifndef CYPHERDJ_MUTATION_MAKRO_BLEIBT
   if (ueber_aktiv_) {   // error case (mutation): the entries of a rack that has gone stay
     std::memset(ueber_, 0, sizeof ueber_);
     ueber_aktiv_ = false;
   }
-#endif
   if (!ketten || !racks) return;
   for (int st = 0; st < ARR_KETTEN; ++st) {
     const ArrRack& r = racks[st];
@@ -167,15 +162,8 @@ void ArrInserts::makros_planen(const ArrKette* ketten, const ArrRack* racks, int
       const Wert& w = mk_[r.slot][z.makro];
       float mv = lane_mk_[r.slot][z.makro] ? lane_mkw_[r.slot][z.makro] : (w.vl ? w.vl[m - 1] : w.w);   // 1.12 slice 6: a lane on the macro replaces the macro row
       if (mod_aktiv_) mv += mod_mkw_[r.slot][z.makro];   // strand 6 task 4.1: the modulator delta after lane or row, clamped below (D3)
-#ifdef CYPHERDJ_MUTATION_MAKRO_SPAET
-      { const float jetzt = mv; mv = mk_alt_[r.slot][z.makro]; mk_alt_[r.slot][z.makro] = jetzt; }   // error case: the move acts one block late (the value of the block before)
-#endif
       mv = mv > 0.0f ? (mv < 1.0f ? mv : 1.0f) : 0.0f;   // a NaN reads as 0
-#ifdef CYPHERDJ_MUTATION_MAKRO_VERTAUSCHT
-      ueber_w_[g][z.param] = z.bis + mv * (z.von - z.bis);   // error case: von and bis swapped
-#else
       ueber_w_[g][z.param] = z.von + mv * (z.bis - z.von);
-#endif
       ueber_[g][z.param] = true;
       ueber_aktiv_ = true;
     }
@@ -212,17 +200,13 @@ void ArrInserts::schluessel_planen(int m) {
     sc_[k] = 0;
     strukt_[k] = false;
     if (besitzer_[s] < 0) continue;
-#ifndef CYPHERDJ_MUTATION_SC_STRUKTUR_IGNORIERT   // error case: a structural key is ignored, the row path (sc = 0: the stage's own signal) is used
     if (struktureller_schluessel(skey_[k])) {
       strukt_[k] = true;   // a structural key wins over the row sc (plan E8: a stage carries at most one of the two; the server keeps the row at 0)
       ++strukt_n_;
-#ifndef CYPHERDJ_MUTATION_SC_KEIN_NULLEN   // error case: the buffer keeps the samples of the block before when the capture point does not run
       std::memset(&key_l_[static_cast<size_t>(k) * INS_BLOCK], 0, sizeof(float) * static_cast<size_t>(m));
       std::memset(&key_r_[static_cast<size_t>(k) * INS_BLOCK], 0, sizeof(float) * static_cast<size_t>(m));
-#endif
       continue;
     }
-#endif
     if (!ins_hat_sc_zeile(k)) continue;   // the row key (sc) is komp, eq (strand 5 slice 4) and mb (strand 13 slice 4), not host
     const long n = std::lround(eff(s, ins_sc_param(s), m));
     if (n >= 1 && n <= ARR_SPUREN) {
@@ -235,7 +219,6 @@ void ArrInserts::schluessel_sichern(int spur, const float* l, const float* r, in
   if (spur < 0 || spur >= ARR_SPUREN || m > INS_BLOCK) return;
   std::memcpy(&schl_l_[static_cast<size_t>(spur) * INS_BLOCK], l, sizeof(float) * static_cast<size_t>(m));
   std::memcpy(&schl_r_[static_cast<size_t>(spur) * INS_BLOCK], r, sizeof(float) * static_cast<size_t>(m));
-#ifndef CYPHERDJ_MUTATION_INS_SC_NAN_DURCHLASS
   // A non-finite key sample would poison the detector high-pass state (schp > 0) for good; the stage output guard does not see it.
   // The key is silenced at those samples and the block is counted like a NaN block of a stage output.
   bool unrein = false;
@@ -246,7 +229,6 @@ void ArrInserts::schluessel_sichern(int spur, const float* l, const float* r, in
     if (!std::isfinite(kr[t])) { kr[t] = 0.0f; unrein = true; }
   }
   if (unrein) ++nan_;
-#endif
 }
 
 int ArrInserts::ziele(uint8_t quelle, uint8_t punkt, int nr, float** l, float** r) {
@@ -298,9 +280,6 @@ void ArrInserts::ring_leere(int s) {   // s: global slot
 void ArrInserts::schluessel_ausrichten(int k, int verz, const float* kl, const float* kr, int m, const float** l, const float** r) {
   *l = kl;
   *r = kr;
-#ifdef CYPHERDJ_MUTATION_SC_KEIN_VERSATZ
-  verz = 0;   // error case: no key ring, the key meets the stage input as the capture point left it
-#endif
   if (verz <= 0) return;
   // slice 5 U2b (E9): the key is earlier than the stage input; it goes through the ring of the slot and comes out `verz` samples later
   const size_t ro = static_cast<size_t>(k) * ARR_SCHL_VERZ_MAX;
@@ -448,10 +427,8 @@ void ArrInserts::tausche(const ArrKette* ketten) {
   // plan 1.11 (fix round 3): ONE host process serves one strip at a time. A host slot whose owner strip is another one in the new snapshot, while the slot is still active or in its tail, is a removal
   // only: the old owner leaves with its normal exit tail, the new owner's stage is not taken over (it stays out, the strip plays its undelayed input) until a later load claims the slot again after the
   // tail has ended. A move must therefore be a removal in one load and an entry in a later load at least latenz + HOST_BLENDE samples apart (contract rule for the server, T7; INTERFACES 4.11).
-#ifndef CYPHERDJ_MUTATION_HOST_VERSCHIEBUNG_HART   // error case: the slot moves strips inside one swap, the tail of the old owner is cut (a click)
   for (int s = INS_G_HOST0; s < ARR_INS_ALLE; ++s)
     if (anspruch[s] >= 0 && besitzer_[s] >= 0 && besitzer_[s] != anspruch[s]) anspruch[s] = -1;
-#endif
   // strand 13 slice 5: the engines of the linear EQ stages. A stage that stays linear keeps its engine (and its state). A stage that is no longer linear gives it back at once and starts as a
   // normal EQ (state cleared, the first block gives it its rows). A stage that becomes linear takes a free engine, else the engine of a tail that has left the chain (the tail is cut); the loader
   // refuses more than ARR_LIN_MOTOREN linear stages, so a stage that finds none is a project this class was not given: it stays out like a host stage that cannot move.
@@ -535,9 +512,6 @@ void ArrInserts::tausche(const ArrKette* ketten) {
         pos_[s] = s >= INS_G_HOST0 ? INS_BLENDE : 0;   // a host stage has no outer blend: its own entry/exit blend (ArrHostStufe) keeps the strip playing; pos_ > 0 keeps it a tail when it leaves
         besitzer_[s] = anspruch[s];
       }
-#ifdef CYPHERDJ_MUTATION_INS_TAUSCH_LEERT
-      else leere(s);   // error case: the state is cleared on every swap
-#endif
       in_kette_[s] = true;
       maske_.setze(anspruch[s]);
     } else {
@@ -607,14 +581,12 @@ void ArrInserts::rechne(int s, float* l, float* r, int m, bool ziel_an, float* t
       kr = &key_r_[o];
       verz = verz_s_[s];
     }
-#ifndef CYPHERDJ_MUTATION_INS_SC_IGNORIERT
     else if (sc_[s] > 0) {   // the detector listens to the key track's input (copied before the chains ran)
       const size_t o = static_cast<size_t>(sc_[s] - 1) * INS_BLOCK;
       kl = &schl_l_[o];
       kr = &schl_r_[o];
       verz = verz_z_[s];
     }
-#endif
     if (!kl) {
       ring_leere(s);   // the stage runs on its own signal: no key history
       komp_[s]->block(l, r, m);
@@ -640,14 +612,12 @@ void ArrInserts::rechne(int s, float* l, float* r, int m, bool ziel_an, float* t
       kr = &key_r_[o];
       verz = verz_s_[s];
     }
-#ifndef CYPHERDJ_MUTATION_INS_EQ_SC_IGNORIERT   // error case: the row key of an eq stage is ignored, its bands detect on the stage input
     else if (sc_[s] > 0) {
       const size_t o = static_cast<size_t>(sc_[s] - 1) * INS_BLOCK;
       kl = &schl_l_[o];
       kr = &schl_r_[o];
       verz = verz_z_[s];
     }
-#endif
     EqNativ& q = *eq_[s - ARR_INS_KOMP];
     if (!kl) {
       ring_leere(s);   // the stage runs on its own signal: no key history
@@ -686,14 +656,12 @@ void ArrInserts::rechne(int s, float* l, float* r, int m, bool ziel_an, float* t
       kr = &key_r_[o];
       verz = verz_s_[k];
     }
-#ifndef CYPHERDJ_MUTATION_INS_MB_SC_IGNORIERT   // error case: the row key of an mb stage is ignored, its bands detect on the stage input
     else if (sc_[k] > 0) {
       const size_t o = static_cast<size_t>(sc_[k] - 1) * INS_BLOCK;
       kl = &schl_l_[o];
       kr = &schl_r_[o];
       verz = verz_z_[k];
     }
-#endif
     if (!kl) ring_leere(s);   // the stage runs on its own signal: no key history
     else schluessel_ausrichten(k, verz, kl, kr, m, &kl, &kr);
     rechne_mb(s - INS_G_MB0, l, r, m, a, kl, kr);
@@ -715,19 +683,13 @@ void ArrInserts::spiegel_neu() {
 
 // One stage over m samples in place. ziel_an: the stage should run (project flag and row an). Scratch and NaN count come from the lane `a`.
 void ArrInserts::stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit& a) {
-#ifdef CYPHERDJ_MUTATION_SPUR_DRY_GEMEINSAM
-  float* const dry_l = arbeit0_->dry_l;   // error case: the dry scratch ignores the lane, every lane blends against the lane-0 buffer
-  float* const dry_r = arbeit0_->dry_r;
-#else
   float* const dry_l = a.dry_l;
   float* const dry_r = a.dry_r;
-#endif
   const int ziel = ziel_an ? INS_BLENDE : 0;
   const bool host = s >= INS_G_HOST0;   // plan 1.11: the host stage keeps its own dry ring (ArrHostStufe) and gives the delayed dry signal back; tl_/tr_ are for the native kinds
   const bool lat = lat_[s] > 0 && !host;
   if (host) {   // plan 1.11 (fix round 2): the host stage does everything itself in one pass: return against delayed dry (an, health), and the entry/exit blend against the undelayed input
     rechne(s, l, r, m, ziel_an, nullptr, nullptr);
-#ifndef CYPHERDJ_MUTATION_INS_NAN_DURCHLASS
     bool endlich = true;
     for (int t = 0; t < m; ++t) endlich = endlich && std::isfinite(l[t]) && std::isfinite(r[t]);
     if (!endlich) {   // NaN or Inf: this block of the strip is silent, the stage is cleared, counted
@@ -739,14 +701,12 @@ void ArrInserts::stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit
       ++a.nan_zaehler;
       return;
     }
-#endif
     lief_[s] = true;
     gr_[s] = 0.0f;
     if (!in_kette_[s] && host_.ruhig(s - INS_G_HOST0 + 1)) pos_[s] = 0;   // a tail ends when the blends have run out
     return;
   }
   if (pos_[s] == 0 && ziel == 0) {   // fully off: not computed, state cleared; the signal still passes the latency of the stage
-#ifndef CYPHERDJ_MUTATION_INS_LIN_BYPASS_KALT   // error case: a bypassed linear stage does not convolve, its history is cold at the switch-on
     if (const int mo = s >= INS_G_EQ0 && s < INS_G_SAETT0 ? lin_motor_[s - INS_G_EQ0] : -1; mo >= 0) {
       // strand 13 slice 5: a linear-phase stage keeps convolving while it is off. Its history is 2048 samples long; a cold engine would answer a switch-on with silence and then a step at the
       // sine's phase. The result is dropped, the dry path (the ring of the engine) carries the delay, so the latency never moves (D10). The kernel follows the rows while off, too.
@@ -757,7 +717,6 @@ void ArrInserts::stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit
       trocken_speise(s, l, r, m, l, r);
       return;
     }
-#endif
     if (lief_[s]) leere(s);
     if (s >= INS_G_BK0 && s < INS_G_GATE0) {   // audit U34: an instance swap while the stage is off has nothing to crossfade (rechne_bk, which clears `alt`, does not run): let the old one go now
       BkSlot& b = bk_[s - INS_G_BK0];
@@ -767,15 +726,10 @@ void ArrInserts::stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit
         b.blende.store(nullptr, std::memory_order_release);
       }
     }
-#ifndef CYPHERDJ_MUTATION_INS_BYPASS_OHNE_LATENZ
     if (lat) trocken_speise(s, l, r, m, l, r);
-#endif
     return;
   }
   setze_dsp(s, m);
-#ifdef CYPHERDJ_MUTATION_INS_BYPASS_SPRUNG
-  if (in_kette_[s]) pos_[s] = ziel;   // error case: no blend on the bypass of a stage in the chain, the weight jumps (the tail of a removed stage still fades)
-#endif
   const bool fest = pos_[s] == INS_BLENDE && ziel == INS_BLENDE;
   const bool pegelt = s < ARR_INS_KOMP || (s >= INS_G_LIM0 && s < INS_G_UTIL0) || (s >= INS_G_GATE0 && s < INS_G_TRANS0);   // T9: the kinds with a level reading, komp, lim, gate and mb
   if (pegelt) pk_ein_[s] = spitze_stereo(pk_ein_[s], l, r, m);   // the input of the stage, before it computes
@@ -801,34 +755,21 @@ void ArrInserts::stufe(int s, bool ziel_an, float* l, float* r, int m, ArrArbeit
     }
     pos_[s] = pos;
   }
-#ifndef CYPHERDJ_MUTATION_INS_NAN_DURCHLASS
   bool endlich = true;
   for (int t = 0; t < m; ++t) endlich = endlich && std::isfinite(l[t]) && std::isfinite(r[t]);
   if (!endlich) {   // NaN or Inf: this block of the strip is silent, the stage is cleared, counted (pattern of ArrReturns)
-#ifdef CYPHERDJ_MUTATION_INS_NAN_NUR_PROBEN
-    for (int t = 0; t < m; ++t) {   // error case: only the non-finite samples are zeroed, the rest of the block plays
-      if (!std::isfinite(l[t])) l[t] = 0.0f;
-      if (!std::isfinite(r[t])) r[t] = 0.0f;
-    }
-#else
     std::memset(l, 0, sizeof(float) * static_cast<size_t>(m));
     std::memset(r, 0, sizeof(float) * static_cast<size_t>(m));
-#endif
     leere(s);
     trocken_leere(s);
     lief_[s] = true;
     ++a.nan_zaehler;
     return;
   }
-#endif
   lief_[s] = true;
   if (pegelt) pk_aus_[s] = spitze_stereo(pk_aus_[s], l, r, m);   // the output after the bypass blend, as the next stage hears it
   if (s < ARR_INS_KOMP) {
-#ifdef CYPHERDJ_MUTATION_INS_MIX0_GR_STEHT
-    gr_[s] = komp_[s]->gr_db();   // error case: Komp returns early at mix 0, its last reduction stays on the display
-#else
     gr_[s] = angewandt_[s][7] <= 0.0f ? 0.0f : komp_[s]->gr_db();   // mix 0: the Komp does not compute (lib.rs Komp::block), nothing is applied, so nothing is shown
-#endif
   } else if (s < INS_G_SAETT0) {
     // strand 5 slice 2: the deepest dynamic change of the block over the bands (read and reset), signed so that a cut reads positive like a compressor and a boost negative; 0 without a dynamic band
     const float d = eq_[s - ARR_INS_KOMP]->dyn_max_db();
@@ -875,9 +816,6 @@ void ArrInserts::schweige_bahn(int streifen, ArrArbeit& a) {
     if (!in_kette_[s]) {   // a tail has nothing left to fade
       eigen.loesche(s);
       a.slot_frei.setze(s);
-#ifdef CYPHERDJ_MUTATION_SPUR_BESITZER_GEMEINSAM
-      besitzer_[s] = -1;   // error case: the shared owner table is written during the fork
-#endif
     } else {
       noch = true;
     }
@@ -892,13 +830,7 @@ void ArrInserts::kette(int streifen, const ArrKette* k, float* l, float* r, int 
 }
 
 void ArrInserts::kette_bahn(int streifen, const ArrKette* k, float* l, float* r, int m, ArrArbeit& a) {
-#ifdef CYPHERDJ_MUTATION_SPUR_BESITZER_GELESEN
-  ArrSlotMaske eigen;   // error case: the lane form reads the shared owner table instead of its own mirror entry
-  for (int s = 0; s < ARR_INS_ALLE; ++s)
-    if (besitzer_[s] == streifen) eigen.setze(s);
-#else
   ArrSlotMaske eigen = slot_eigen_[streifen];
-#endif
   if (k)
     for (int j = 0; j < k->n && j < ARR_KETTE; ++j) {
       const ArrStufe& x = k->st[j];
@@ -915,9 +847,6 @@ void ArrInserts::kette_bahn(int streifen, const ArrKette* k, float* l, float* r,
         if (lief_[s]) leere(s);
         eigen.loesche(s);   // own mirror bit now; the shared owner entry is cleared by nach_join
         a.slot_frei.setze(s);
-#ifdef CYPHERDJ_MUTATION_SPUR_BESITZER_GEMEINSAM
-        besitzer_[s] = -1;   // error case: the shared owner table is written during the fork
-#endif
         return;
       }
     }

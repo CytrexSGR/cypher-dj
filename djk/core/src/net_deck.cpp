@@ -7,25 +7,14 @@
 
 #include "cypherdj/rendition.h"
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 
 namespace cdj {
 
 namespace v = cypherdj::osc;
 
-namespace {
-
-void kopiere(char* ziel, const char* quelle, size_t n) {
-  std::strncpy(ziel, quelle, n - 1);
-  ziel[n - 1] = '\0';
-}
-
-bool quelle_ok(const char* q) {  // §1.4: die sechs Quellen
-  for (const auto& n : v::werte::quelle)
-    if (n == q) return true;
-  return false;
-}
-
-}  // namespace
+using netz_hilfe::kopiere;
+using netz_hilfe::quelle_ok;
 
 bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
   // Audit 2026-10-01 F02: alle Deck-Adressen beginnen mit ,hs. Eine andere Vertragsadresse ohne eigenen Zweig (/erz/cc

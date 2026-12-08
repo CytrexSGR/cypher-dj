@@ -1,11 +1,6 @@
 // D1 K1 Slice 4: Transport des Moduls Arrangement (Spec D1 2.2). Start-Regel (jetzt + Vorhalt + 1 Zyklus; der Vorhalt ist hier ein explizites Argument von start(), 537 wie früher der Kern-Wert 2n + 25, der Kern rechnet seit 2026-11-10 2n),
 // Quantisierung (sofort, Beat, Takt mit (Kern-Beat − start_beat) ≡ 0 mod 4), Stopp mit Quant, Loop-Klammer mit Wrap am
 // Sample der Naht, Neustart eines laufenden Transports, KI-Stopp. 128 BPM: 22 500 Samples je Beat, Blöcke zu 256.
-// Mutationen: CYPHERDJ_MUTATION_ARR_START_OHNE_VORHALT (Fall 1 rot), CYPHERDJ_MUTATION_ARR_NAHT_BLOCKANFANG (Fall 5 rot),
-// CYPHERDJ_MUTATION_ARR_KLAMMER_OHNE_START (Fall 10 rot: Start auf oder hinter bis springt in die Klammer),
-// CYPHERDJ_MUTATION_ARR_KLAMMER_HINTER_KOPF (Fall 11 rot: eine Klammer hinter dem Kopf greift, die Naht liegt in der
-// Vergangenheit), CYPHERDJ_MUTATION_ARR_KLAMMER_NAHT_ZYKLUS (Fall 11c rot: die gleiche Klammer, im Naht-Zyklus erneut
-// gesetzt, schaltet über p < bis ab und der Transport läuft linear).
 #include <algorithm>
 #include <cstdio>
 #include <string>

@@ -47,6 +47,10 @@ CMD=${POS[0]:-}; H=${POS[1]-}; SPEC=${POS[2]:-}
 case "$CMD" in start|stop|status|link) ;; *) echo "djk-insert: usage: djk-insert start|stop|status|link <h> ... (see --help)" >&2; exit 2;; esac
 case "$H" in [1-8]) ;; *) echo "djk-insert: host_grenze: host '$H' outside 1..8" >&2; exit 3;; esac
 case "$I" in "") SFX="";; [a-i]) SFX="-$I";; *) echo "djk-insert: instance '$I' invalid, use a..i or empty" >&2; exit 2;; esac
+# The production studio runs in its own user slice cypherdj.slice, beside app.slice (Andreas 2026-12-08): the machine holds app.slice and
+# background.slice (browser, terminals, agents, tests) on the CPUs off the kern, so the studio must not sit in app.slice. A test instance
+# stays in app.slice with them.
+SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
 U="cypherdj-ins$H$SFX"; KERN="cypherdj-kern$SFX"
 RT="/dev/shm/cypherdj$SFX"; ST="$RT/ins-$H.json"; SPECDATEI="$RT/ins-$H.spec"; SOCK="$RT/ins-$H.sock"; KANTEN="$RT/kanten"
 aktiv() { [ "$(systemctl --user is-active "$1.service" 2>/dev/null)" = active ]; }
@@ -213,7 +217,7 @@ else
     [ -n "$w" ] || w=$(systemctl --user show-environment 2>/dev/null | sed -n "s/^$v=//p" | head -1)
     [ -n "$w" ] && ENVS+=("--setenv=$v=$w")
   done
-  systemd-run --user --quiet --collect --unit="$U" -p Restart=always -p RestartSec=2 -p RestartPreventExitStatus=2 \
+  systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" -p Restart=always -p RestartSec=2 -p RestartPreventExitStatus=2 \
     -p PartOf=cypherdj.target "${ENVS[@]}" \
     --setenv=PIPEWIRE_PROPS="{ node.async = true node.group = cypherdj$SFX node.lock-quantum = true }" \
     /usr/bin/pw-jack -p 256 /usr/bin/python3 "$DJK/hosts/carla/instrument_host.py" --name "$U" --effekt "$SPEC" "${KEYARG[@]}" --sock "$SOCK" --status "$ST" \

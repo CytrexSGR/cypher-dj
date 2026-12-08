@@ -9,10 +9,8 @@
 // Spec 6.27 (Fall 7, K1-Fix 4): der gemeinsame Fall djk/contract/cases/arr_ki_stopp.json, den auch die Attrappe fährt
 // (ai.test.mjs): laden, start, loop, metronom und (Paket K3) freeze von cypher abgelehnt (ki_gestoppt), stopp von cypher
 // erlaubt.
-// Mutation CYPHERDJ_MUTATION_ARR_KI_NUR_LADEN_START (nur laden und start geprüft, wie vor 6.27) macht Fall 7 rot.
 // K1-Fix-2 Punkt 2 (§4.7: der KI-Stopp zuerst, vor jeder Bereichsprüfung): ungültige cypher-Befehle im KI-Stopp enden
 // mit ki_gestoppt, nicht ausserhalb_bereich; Fall 7 im Kern allein, Fall 8 durch Netz und Kern wie im Betrieb.
-// Mutation CYPHERDJ_MUTATION_ARR_KI_NACH_BEREICH (das Netz prüft den Bereich zuerst, wie vorher) macht Fall 8 rot.
 #include <cstdio>
 #include <cstring>
 #include <fstream>

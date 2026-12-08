@@ -17,13 +17,12 @@
 set -uo pipefail
 HIER=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 ROOT=$(cd "$HIER/../.." && pwd)
-PORT=47300
-URL="http://127.0.0.1:$PORT/"
-
 # node, Strudel and VST3 places resolve from the code's location (djk/start/orte.sh, package spec D4 to D6)
 DJK="$ROOT/djk"
 # shellcheck source=orte.sh
 . "$HIER/orte.sh"
+PORT=$(orte_port seite)   # the production page; the port rule is ports.sh
+URL="http://127.0.0.1:$PORT/"
 
 hilfe() {
   cat <<'EOF'

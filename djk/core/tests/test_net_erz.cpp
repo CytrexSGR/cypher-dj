@@ -450,6 +450,47 @@ int main() {
         delete fe;
       }
     }
+    // 14c. instrument controls (tail codes 16..79 knob 1..64, 128..255 CC 0..127): value clamped to 0..1, at most 4 per event
+    //      (a fifth is ignored), NaN a format error, other codes skipped
+    {
+      const auto sende = [&](int32_t evid, std::initializer_list<std::pair<int, float>> paare) {
+        std::string typen = "iiiiddf";
+        for (size_t i = 0; i < paare.size(); ++i) typen += "if";
+        cdj::osc::Schreiber c("/erz/ev", typen.c_str());
+        c.i(1).i(3).i(evid).i(0).d(8.0).d(0.25).f(1.0f);
+        for (const auto& pr : paare) c.i(pr.first).f(pr.second);
+        const auto paket_c = bundle({&f, &c});
+        netz.paket(paket_c.data(), paket_c.size());
+      };
+      sende(20, {{16, 0.25f}, {79, 1.5f}, {128, 0.5f}, {255, -2.0f}, {17, 0.7f}});   // the fifth (knob 2) is ignored
+      b = cdj::Befehl{};
+      PRUEF(bef->hole(b) && b.art == cdj::Befehl::ERZ_FENSTER && b.zeiger);
+      if (b.zeiger) {
+        const auto* fe = static_cast<const cdj::ErzFenster*>(b.zeiger);
+        PRUEF(fe->n == 1 && fe->ev[0].n_ctl == 4);
+        if (fe->n == 1 && fe->ev[0].n_ctl == 4) {
+          const cdj::ErzEv& e = fe->ev[0];
+          PRUEF(e.ctl[0].art == cdj::ERZ_CTL_REGLER && e.ctl[0].nr == 1 && e.ctl[0].wert == 0.25f);
+          PRUEF(e.ctl[1].art == cdj::ERZ_CTL_REGLER && e.ctl[1].nr == 64 && e.ctl[1].wert == 1.0f);   // clamped
+          PRUEF(e.ctl[2].art == cdj::ERZ_CTL_CC && e.ctl[2].nr == 0 && e.ctl[2].wert == 0.5f);
+          PRUEF(e.ctl[3].art == cdj::ERZ_CTL_CC && e.ctl[3].nr == 127 && e.ctl[3].wert == 0.0f);      // clamped
+        }
+        delete fe;
+      }
+      sende(21, {{15, 0.5f}, {80, 0.5f}, {127, 0.5f}, {256, 0.5f}});   // unknown codes: skipped, the event stays valid, no control
+      b = cdj::Befehl{};
+      PRUEF(bef->hole(b) && b.art == cdj::Befehl::ERZ_FENSTER && b.zeiger);
+      if (b.zeiger) {
+        const auto* fe = static_cast<const cdj::ErzFenster*>(b.zeiger);
+        PRUEF(fe->n == 1 && fe->ev[0].n_ctl == 0);
+        delete fe;
+      }
+      for (int code : {16, 79, 128, 255}) {   // NaN on a known control code is a format error like the kit codes
+        sende(22, {{code, std::nanf("")}});
+        PRUEF(g.warte("/e/protokollfehler", 200) && !std::strcmp(g.s(1), "protokoll"));
+        PRUEF(!bef->hole(b));
+      }
+    }
     // 15. F08 (Glanz 2.4.2): Noten bis 255 (Zusatz-Kit auf 128 + note), 256 ist ein Formfehler
     {
       cdj::osc::Schreiber hoch(v::erz_ev);

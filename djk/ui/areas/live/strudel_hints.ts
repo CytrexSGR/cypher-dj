@@ -47,6 +47,17 @@ export function taubHinweise(felder: readonly string[]): string[] {
   return aus;
 }
 
+/** One finding of `pruefeFelder` (generator/src/fields_table.mjs): the field, why it does not reach a knob, the ready sentence, the closest names and what the instrument has. */
+export type FeldBefund = { feld: string; grund: 'kein_knopf' | 'wirkt_nicht' | 'ueberzaehlig' | 'nur_kit' | 'nur_instrument'; text: string; naechste: string[]; hat: unknown[] };
+
+/**
+ * Spec regler-ueberall §6, write time: one hint per finding of pruefeFelder, in its order. The sentence names the missing role, the roles the instrument has and the
+ * closest name (kein_knopf), or says that the knob exists but was measured inaudible (wirkt_nicht: a hint, the field still goes out). Nothing for no finding.
+ */
+export function felderHinweise(befunde: readonly FeldBefund[]): string[] {
+  return befunde.map((b) => b.text);
+}
+
 /** The hints of one write: [] when the stream can sound the pattern, when the pattern has no events (silence) or when the facts are unknown. */
 export function stromHinweise(strom: number, f: MusterFakten | null, z: StromZustand): string[] {
   if (!f || f.ereignisse === 0) return [];

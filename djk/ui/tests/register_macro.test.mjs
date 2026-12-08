@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { baueMakros, makroAnsicht, makroKacheln, makroKoerper, makroZiele, speichereMakro, loescheMakro, zielGueltig } from '../public/register_macro.js';
+import { registerElement as el, mitDokumentAsync as mitDom } from './support/dom_mock.mjs';
 import { modulVon, baueKacheln, naechsteFreie, kachelZaehler } from '../public/register_view.js';
 
 const lern = {
@@ -74,15 +75,6 @@ test('modulVon: steuermakro/<n> is the controller macro module', () => {
 });
 
 // ---- DOM
-function el(tag) {
-  const e = { tag, kinder: [], klassen: new Set(), attr: {}, ev: {}, textContent: '', value: '',
-    classList: { add: (c) => e.klassen.add(c), toggle: (c, an) => { if (an) e.klassen.add(c); else e.klassen.delete(c); } },
-    append(...k) { e.kinder.push(...k); }, replaceChildren(...k) { e.kinder = k; }, setAttribute(n, v) { e.attr[n] = String(v); },
-    addEventListener(n, f) { (e.ev[n] ??= []).push(f); },
-    alle(aus = []) { aus.push(e); for (const k of e.kinder) k.alle?.(aus); return aus; } };
-  return e;
-}
-const mitDom = async (f) => { const dok = globalThis.document; globalThis.document = { createElement: el }; try { return await f(); } finally { globalThis.document = dok; } };
 const knopf = (w, t) => w.alle().find((x) => x.tag === 'button' && x.textContent === t);
 
 test('baueMakros: a card per macro plus a new one; SAVE of a draft with equal values does not post, an edited one does; DELETE posts the path', () => mitDom(async () => {

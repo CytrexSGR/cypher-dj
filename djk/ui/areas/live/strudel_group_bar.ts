@@ -1,6 +1,6 @@
 // Pure rules of POST /strudel/gruppe (plan strudel-common-bar, task 3; spec "Server: POST /strudel/gruppe"): the beat the stream
 // processes see now, the bound of the group, the landing beat and the outcome of a stream read from its status file.
-import type { Uhrstand } from '../../conductor/src/time.ts';
+import type { Uhrstand } from '../../../conductor/src/time.ts';
 
 /** The stream processes: 1, 2, 3 run one each, 5..10 share one (its streams are read one after the other). */
 export const PROZESSE: number[][] = [[1], [2], [3], [5, 6, 7, 9, 10]];

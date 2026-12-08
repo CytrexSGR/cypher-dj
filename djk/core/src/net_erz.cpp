@@ -17,25 +17,18 @@
 #include "cypherdj/kit.h"
 #include "cypherdj/mixer.h"
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 
 namespace cdj {
 
 namespace v = cypherdj::osc;
 
+using netz_hilfe::kopiere;
+using netz_hilfe::quelle_ok;
+
 static_assert(v::bereich::erz_ev::note_max + 1 == KIT_KLAENGE, "Vertrag (osc.json erz/ev note) und Kit (kit.h) laufen auseinander");
 
 namespace {
-
-void kopiere(char* ziel, const char* quelle, size_t n) {
-  std::strncpy(ziel, quelle, n - 1);
-  ziel[n - 1] = '\0';
-}
-
-bool quelle_ok(const char* q) {
-  for (const auto& n : v::werte::quelle)
-    if (n == q) return true;
-  return false;
-}
 
 bool kit_name_ok(const char* s) {  // [a-z0-9_-]{1,32}
   const size_t n = std::strlen(s);
@@ -57,16 +50,8 @@ CypherBk* lade_bk(const std::string& ordner, const char* name, char* fehler, siz
   }
   std::stringstream text;
   text << f.rdbuf();
-#if defined(CYPHERDJ_MUTATION_BK_SAMPLER_OHNE_WURZEL)
-  return cypher_bk_neu(text.str().c_str(), 48000.0, fehler, n);  // Fehlerfall: die Wurzel wird nicht übergeben
-#else
-#if defined(CYPHERDJ_MUTATION_BK_SAMPLER_WURZEL_OHNE_SAMPLES)
-  const std::string wurzel = ordner;  // Fehlerfall: Wurzel ohne /samples
-#else
   const std::string wurzel = ordner + "/samples";
-#endif
   return cypher_bk_neu_wurzel(text.str().c_str(), 48000.0, wurzel.c_str(), fehler, n);
-#endif
 }
 
 int32_t be32(const char* p) {
@@ -93,9 +78,6 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
     const char* name = m.werte[f::name].s;
     bool kanal_ok = false;
     for (const auto& k : v::werte::graph_kanal) kanal_ok = kanal_ok || k == m.werte[f::kanal].s;
-#ifdef CYPHERDJ_MUTATION_KANAL_GRAPH_NETZ_BEREICH_OFFEN
-    kanal_ok = true;
-#endif
     if (!quelle_ok(b.quelle) || !kanal_ok || (name[0] && !kit_name_ok(name))) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return true;
@@ -107,19 +89,15 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
       const char* grund = nullptr;
       if (!g) {
         grund = "pruefung";
-#ifndef CYPHERDJ_MUTATION_KANAL_GRAPH_NETZ_EINGANG_OFFEN
       } else if (!cypher_bk_hat_eingang(g)) {  // D5: ein Instrument als Insert ersetzte das Deck durch einen Synth
         grund = "kein_eingang";
         std::snprintf(fehler, sizeof fehler, "kein eingang");
-#endif
-#ifndef CYPHERDJ_MUTATION_KANAL_GRAPH_NETZ_LATENZ_OFFEN
       } else if (cypher_bk_latenz(g) > (std::strcmp(b.pfad, "master") == 0 ? 0u : LATENZ_KANAL_INSERT_MAX)) {
         // D6, relaxed 2026-12-05: still no latency account (nothing is compensated), but a strip or send insert takes a small
         // fixed latency; master stays at 0 so the sum stays sample exact.
         grund = "latenz";
         std::snprintf(fehler, sizeof fehler, "Latenz %u Samples (erlaubt: %u)", cypher_bk_latenz(g),
                       std::strcmp(b.pfad, "master") == 0 ? 0u : LATENZ_KANAL_INSERT_MAX);
-#endif
       }
       if (grund) {
         std::fprintf(stderr, "/k/kanal/graph: %s: %s\n", name, fehler);
@@ -149,18 +127,6 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
     ziel_eff = erz_vorher_ziel_[b.nr - 1];  // replay through the normal kit/midi path with the incoming id and quelle
     wiederholt = true;
   }
-#ifdef CYPHERDJ_MUTATION_BK_LEER_OHNE_VORHER_ERFOLG
-  else if (bk_leer && quelle_ok(b.quelle) && b.nr >= 1 && b.nr <= ERZ_STROEME) {
-    ziel_eff = "midi:1:1";  // fault case: nothing stored, still "success"
-    wiederholt = true;
-  }
-#endif
-#ifdef CYPHERDJ_MUTATION_BK_LEER_OHNE_REPLAY
-  if (wiederholt) {  // fault case: the replay is not done, `bk:` falls into the graph branch
-    ziel_eff = "bk:";
-    wiederholt = false;
-  }
-#endif
   const char* ziel = ziel_eff.c_str();
   // remember an accepted kit/midi target (not a graph) for `bk:` (S12); called only after the command is in the ring
   auto merke = [&]() {
@@ -170,12 +136,10 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
   // listen input, 11..16 have no consumer yet. The check replaces the former channel range.
   const bool kanal_ok = b.nr == 1 || b.nr == 2 || b.nr == 3 || (b.nr >= 5 && b.nr <= 7) || b.nr == 9 || b.nr == 10;
   const std::string strom_slot = "strom/" + std::to_string(b.nr);  // mirror slot of /e/graph
-#ifndef CYPHERDJ_MUTATION_ARR_ERZ4_FREI
   if (b.nr == 4) {  // D1 K1 (Spec 2.3): stream 4 (the former erz/4) belongs to the production
     quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "reserviert");
     return true;
   }
-#endif
   if (std::strncmp(ziel, "bk:", 3) == 0) {  // Baukasten S3a: bk:<name>, Graph <bk_ordner>/<name>.json, hier übersetzt
     const char* name = ziel + 3;
     if (!quelle_ok(b.quelle) || b.nr < 1 || b.nr > ERZ_STROEME || !kanal_ok || !kit_name_ok(name)) {
@@ -196,9 +160,6 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
       cypher_bk_frei(g);  // nicht angenommen: wir besitzen ihn noch
     } else {
       graph_vormerken(b.id, b.quelle, strom_slot.c_str(), name, b.nr);  // S16
-#ifdef CYPHERDJ_MUTATION_BK_LEER_VORHER_UEBERSCHRIEBEN
-      merke();  // fault case: a graph target overwrites the stored one
-#endif
     }
     return true;
   }
@@ -318,6 +279,7 @@ void Netz::erz_bundle(const char* p, size_t n) {
       e.halten = -1;
       e.attack = e.release = -1.0f;
       e.laenge_beats = 0.0f;
+      e.n_ctl = 0;
       bool param_ok = true;
       for (int k = (int)v::erz_ev.felder; k + 1 < m.anzahl; k += 2) {  // Scheibe 3: Schwanz (nr, wert), §4.8
         const float w = m.werte[k + 1].f;
@@ -334,7 +296,22 @@ void Netz::erz_bundle(const char* p, size_t n) {
           case (int32_t)v::werte::ErzParameter::release: e.release = std::clamp(w, 0.0f, 10.0f); param_ok = param_ok && !std::isnan(w); break;
           case (int32_t)v::werte::ErzParameter::halten: e.halten = (int8_t)(w != 0.0f ? 1 : 0); param_ok = param_ok && !std::isnan(w); break;
           case (int32_t)v::werte::ErzParameter::laenge_beats: e.laenge_beats = std::clamp(w, 0.0f, 10000.0f); param_ok = param_ok && !std::isnan(w); break;
-          default: break;  // unbekannte nr: überlesen (ein neuerer Erzeuger bleibt spielbar)
+          default: {
+            // Instrument controls: 16..79 knob 1..64, 128..255 CC 0..127; value clamped to 0..1, NaN a format error; a fifth is ignored.
+            const int32_t code = m.werte[k].i;
+            const int32_t kn = (int32_t)v::werte::ErzParameter::regler, cc = (int32_t)v::werte::ErzParameter::cc;
+            const bool ist_kn = code >= kn && code < kn + 64, ist_cc = code >= cc && code < cc + 128;
+            if (!ist_kn && !ist_cc) break;
+            param_ok = param_ok && !std::isnan(w);
+            if (e.n_ctl < ERZ_CTL_MAX) {
+              ErzCtl& c = e.ctl[e.n_ctl++];
+              c.art = ist_kn ? ERZ_CTL_REGLER : ERZ_CTL_CC;
+              c.nr = (uint8_t)(ist_kn ? code - kn + 1 : code - cc);
+              c.wert = std::isnan(w) ? 0.0f : std::clamp(w, 0.0f, 1.0f);
+            }
+            break;
+          }
+          // an unknown code is skipped with its value (a newer generator stays playable)
         }
       }
       const bool ok = param_ok && std::isfinite(e.dauer) && e.dauer >= 0.0 && m.werte[f::strom].i == fe->strom && e.note >= 0 && e.note <= v::bereich::erz_ev::note_max && e.velocity >= 0.0f &&

@@ -1,7 +1,7 @@
 // A click on a track card (host.wahl.setze -> ctx.waehleSpur in PRODUCTION) must not collapse a multi selection of tracks made for Ctrl+G.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { element } from './support/dom_mock.mjs';
+import { element, installiereDomMitStil } from './support/dom_mock.mjs';
 import { karteKlickAendert, bindeSpuren } from '../public/production/track_heads.js';
 import { vornKlick } from '../public/dock/karten.js';
 import { fokus } from '../public/controller_fokus.js';
@@ -14,7 +14,7 @@ test('karteKlickAendert: only a track that is not in the selection changes it', 
 });
 
 test('ctx.waehleSpur keeps a multi selection on a click on one of its cards and replaces it on a click on another card', () => {
-  globalThis.document = { createElement: (t) => Object.assign(element(t), { style: { setProperty() {} }, value: '', querySelector: () => Object.assign(element(), { style: { setProperty() {} }, value: '' }), querySelectorAll: () => [] }) };
+  installiereDomMitStil();
   try {
     const els = { koepfe: Object.assign(element(), { children: [], insertBefore(el) { this.children.push(el); } }) }; const $ = (k) => (els[k] ??= element());
     const ctx = { st: {}, $, aendere() {}, aendereAus() {}, beimProjekt: [], beimBild: [], beimEreignis: [], beiWahl: [] };

@@ -12,11 +12,9 @@ which follows that curve within 1 percent.
 Run after changing the tables:  python3 build_eq_para.py   (writes demos/ and paneele/, deterministic).
 """
 import math
-import pathlib
 
-from build_modulation import graph, knob, panel, regler, schreibe
+from build_modulation import graph, knob, main_aus, panel, regler
 
-HIER = pathlib.Path(__file__).parent
 NAME = "fx-eq-para"
 ENG = round(1 / (2 * math.sinh(math.log(2) / 2 * 0.25)), 4)    # Q of a bell a quarter octave wide
 BREIT = round(1 / (2 * math.sinh(math.log(2) / 2 * 2.0)), 4)   # Q of a bell two octaves wide
@@ -109,11 +107,7 @@ GERAETE = {NAME: eq_para}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

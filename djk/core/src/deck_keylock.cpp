@@ -19,34 +19,26 @@ void Deck::setze_keylock(DehnerBasis* d, StreckPost* post) noexcept {
   // schon (Varispeed seit dem Start oder dem Neustart), setzt es am nächsten Blockanfang an
   // Beim Neustart hängen die Dehner immer erst nach decks_nachladen an: diese Zeile trägt den Ansatz nach dem Neustart
   // darum mit (neben setze_anker oben); die Mutation NEUSTART_OHNE_ANSATZ nimmt beide Träger weg.
-#if !defined(CYPHERDJ_MUTATION_KEYLOCK_SPAET_OHNE_ANSATZ) && !defined(CYPHERDJ_MUTATION_KEYLOCK_NEUSTART_OHNE_ANSATZ)
   if (d && laeuft_ && kl_offen_ == KlOffen::NICHTS) kl_offen_ = KlOffen::ANSATZ;
-#endif
 }
 
 void Deck::keylock(int64_t s, bool an) noexcept {
   if (an == kl_an_) return;
   // Keylock 7c.4 (a, Entscheidung der Hauptinstanz 08.10.): Knopf aus auf der Basis bei hörbarem Ring: der Ring bleibt
   // hörbar bis zum nächsten Ereignis bzw. bis das Tempo die Basis verlässt (dann normal in den Varispeed-Weg)
-#ifndef CYPHERDJ_MUTATION_KEYLOCK_AUS_BASIS_EINFRIEREN
   if (!an && kl_bereit() && direkt_ && kl_les_.ring_hoerbar() && !kl_les_.blendet()) {
     kl_an_ = false;
     kl_halten_ = true;
     return;
   }
-#endif
   if (an && kl_halten_) {  // wieder an: der gehaltene Ring läuft weiter
     kl_an_ = true;
     kl_halten_ = false;
     return;
   }
-#ifdef CYPHERDJ_MUTATION_PLAN_KNOPF_VOLL
-  if (!an) kl_einfrieren(s);  // Fehlerfall (Stand e0968ef9): auch in der Vorlage 960 Frames, der Keylock-Einsatz klingt neben dem Varispeed
-#else
   // Fix-Runde 2 Doppel-1: in der Vorlage eines geplanten Starts nur die kurze Ausblende; der Einsatz kommt danach im Varispeed, der
   // eingefrorene Keylock-Einsatz klänge sonst rund 20 ms daneben (60 BPM 416 Hz 0,271 neben 195 Hz 0,179)
   if (!an) kl_einfrieren(s, kl_vor_ ? DECK_VORLAGE_AUS : STRECK_BLENDE);
-#endif
   kl_an_ = an;
   kl_ereignis(s);
 }
@@ -106,18 +98,10 @@ void Deck::kl_anfordern(int64_t s, bool mit_band) noexcept {
   }
   uint32_t nr;
   if (mit_band) {
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_ANKER_DANEBEN
-    const double fehl = 1920.0;  // Fehlerfall der Prüfung: Anker 40 ms daneben (ganze Perioden eines 1-kHz-Sinus)
-#else
     const double fehl = 0.0;
-#endif
     // Loop-Drift: der Anker ist die UNGEWICKELTE Quellposition (Kopf + R(j), j Nähte seit loop_an), in der das Band seine
     // Nähte zählt (DeckBand::band); so wickelt der Ring auch nach einem Ansatz im Durchlauf j dieselben Längen wie das Deck
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_ANKER_OHNE_WICKEL
-    const double wickel = 0.0;  // Fehlerfall der Prüfung (F4): gewickelter Anker, Test 35 loop_ansatz_band rot
-#else
     const double wickel = loop_l_ > 0 ? static_cast<double>(loop_naht_r(loop_lx_, loop_j_)) : 0.0;
-#endif
     kl_band_->still_bis.store(INT64_MIN, std::memory_order_relaxed);  // 6a: ein gewöhnlicher Ansatz ist nie still
     nr = kl_les_.ansetzen(s, kl_band_, DehnerAnker{k_->beat_at(static_cast<double>(s)), kopf_bei(s) + wickel + fehl});
     kl_les_merke(kl_band_);
@@ -132,22 +116,10 @@ void Deck::kl_anfordern(int64_t s, bool mit_band) noexcept {
 // ------------------------------------------------------------------------------------------------ Keylock 6a
 // Start aus dem Stand, geplant (Plan Task 6, Detailschnitt 3.8; Muster der früheren LoopBoxen::kl_ansetzen mit Vorlauf, 7b.2, 7c.1 bis 7c.3).
 bool Deck::kl_plane_start(int64_t n0, int64_t s_t, double b_t, int64_t f, uint64_t schluessel) noexcept {
-#ifdef CYPHERDJ_MUTATION_PLAN_START_AUS
-  (void)n0, (void)s_t, (void)b_t, (void)f, (void)schluessel;
-  return false;  // Fehlerfall: Stand vor 6a (kein Plan, jeder Start über die Brücke)
-#else
   // 2.3: nur ein stehendes Deck ohne Loop im Keylock, Ziel außerhalb der Basis (dort klingt der Direktweg), Ziel nicht vorbei
-#ifdef CYPHERDJ_MUTATION_PLAN_BASIS_PLANEN
-  const bool basis = false;  // Fehlerfall: der Planer ignoriert die Basis (geplant_negativ a rot)
-#else
   const bool basis = direkt_ueber(s_t, 1);
-#endif
-#ifdef CYPHERDJ_MUTATION_PLAN_OHNE_F_MIN
-  const bool langsam = false;  // Fehlerfall (Stand 9f78da53): jeder Faktor wird geplant
-#else
   // Fix-Runde 1 F4: unter DECK_START_F_MIN ist die Vorlage nicht gemessen (rohes R3 liegt dort schon vor E − 768)
   const bool langsam = k_ && m_ && k_->bpm_at(static_cast<double>(s_t)) / m_->basis_bpm < DECK_START_F_MIN - 1e-9;
-#endif
   const bool moeglich =
       kl_bereit() && kl_an_ && m_ && !laeuft_ && loop_l_ == 0 && schluessel != 0 && s_t >= n0 && !basis && !langsam;
   if (!moeglich) {
@@ -159,11 +131,7 @@ bool Deck::kl_plane_start(int64_t n0, int64_t s_t, double b_t, int64_t f, uint64
     kl_plan_.s_t = s_t;  // derselbe Plan; eine Rampe verschiebt nur das Einsatz-Sample (der Anker hängt am Beat)
     return true;
   }
-#ifdef CYPHERDJ_MUTATION_PLAN_OHNE_FRUEHANSATZ
-  const int64_t v_min = DECK_START_VORLAUF;  // Fehlerfall (Stand 9f78da53): unter dem vollen Vorlauf kein Plan, volle Brücke
-#else
   const int64_t v_min = ANSATZ_FRIST + 1;  // F3: der frühe Ansatz muss vor s_t liegen (s_h = n0 + ANSATZ_FRIST < s_t)
-#endif
   if (s_t - n0 < v_min) {  // zu kurz: kein Plan (ein Neuanker so spät nimmt den alten zurück)
     if (kl_plan_.aktiv) kl_plan_verwerfen(n0);
     if (kl_kurz_schluessel_ != schluessel) {
@@ -174,12 +142,6 @@ bool Deck::kl_plane_start(int64_t n0, int64_t s_t, double b_t, int64_t f, uint64
   }
   if (kl_vor_) kl_vorlage_aus(n0);  // 7c.2: Neuanker, während der Ring der Vorlage klingt: er blendet erst aus
   DeckBand* alt = nullptr;
-#ifdef CYPHERDJ_MUTATION_PLAN_RASTER_NEUER_PLATZ
-  if (kl_band_ && kl_plan_.aktiv) {  // Fehlerfall (Box Stand 7b): ein Neuanker im wartenden Deck nimmt einen neuen Platz
-    alt = kl_band_;
-    kl_band_ = nullptr;
-  }
-#endif
   if (kl_band_ && !kl_band_passt(kl_band_)) {
     alt = kl_band_;
     kl_band_ = nullptr;
@@ -198,28 +160,16 @@ bool Deck::kl_plane_start(int64_t n0, int64_t s_t, double b_t, int64_t f, uint64
     kl_band_->loop_l = 0;
     kl_band_->loop_lx = 0.0;
   }
-#ifdef CYPHERDJ_MUTATION_PLAN_START_OHNE_VORLAGE
-  // Fehlerfall: Ansatz wie bei jedem Ereignis (s_h = n0 + ANSATZ_FRIST), kein Start aus Stille, keine Vorlage
-  const int64_t s_h = n0 + ANSATZ_FRIST;
-  const bool still = false;
-#else
   const int64_t s_h = std::max<int64_t>(n0 + ANSATZ_FRIST, s_t - STRECK_EINSCHWING - DECK_VORLAGE);
-#ifdef CYPHERDJ_MUTATION_PLAN_STILL_KURZE_VORLAGE
-  const bool still = s_h + STRECK_EINSCHWING <= s_t;  // Fehlerfall (Stand e0968ef9, wie die Box): still auch mit verkürzter Vorlage
-#else
   // Fix-Runde 2 F3-R1 (Entscheid der Hauptinstanz): Start aus Stille nur mit voller Vorlage (V ≥ DECK_START_VORLAUF). Mit verkürzter
   // Vorlage (V 5504 bis 6271) setzte der Ring nach dem Beginn des R3-Vorlaufs hart ein (80 BPM Klick bis 0,4889).
   const bool still = s_h == s_t - STRECK_EINSCHWING - DECK_VORLAGE;
-#endif
-#endif
   // Quellframe des Einsatzes (kopf(s_t) im Dehner, ohne Loop ungewickelt = f); davor liefert das Band Stille. Gleiches Band
   // bei einem Neuanker: der Wert wird atomar nachgezogen (7c.3), eine alte, noch rechnende Epoche ist im Stand nicht hörbar.
   kl_band_->still_bis.store(still ? f : INT64_MIN, std::memory_order_relaxed);
-#ifndef CYPHERDJ_MUTATION_PLAN_LEER_NIMMT_PLAN
   // Fix-Runde 1 F1/Q1: ein offener Auftrag des stehenden Decks (Leer-Epoche nach dem Ende der Stopp-Rampe, setze_position) ist mit
   // diesem Ansatz erledigt; Deck::block nähme sonst am selben Blockanfang den eben gebauten Plan zurück (Brücke trotz Vorlauf).
   kl_offen_ = KlOffen::NICHTS;
-#endif
   const uint32_t nr = kl_les_.ansetzen_ab(n0, s_h, kl_band_, DehnerAnker{b_t, static_cast<double>(f)});
   kl_les_merke(kl_band_);
   if (still) kl_les_.aus_stille();
@@ -232,22 +182,16 @@ bool Deck::kl_plane_start(int64_t n0, int64_t s_t, double b_t, int64_t f, uint64
   kl_plan_.nr = nr;
   kl_plan_.still = still;
   return true;
-#endif
 }
 
 // Trägt der Plan den Start bei Frame f mit diesem Schlüssel? Dieselbe Aktion (Schlüssel), derselbe Startframe, kein Ereignis
 // seit dem Planen (Anfrage des Lesers), das Deck steht noch ohne Loop, und der Ring ist da oder als Start aus Stille bereit.
 bool Deck::kl_plan_traegt(int64_t f, uint64_t schluessel) const noexcept {
-#ifdef CYPHERDJ_MUTATION_PLAN_AUSFUEHRUNG_FRIERT
-  (void)f, (void)schluessel;
-  return false;  // Fehlerfall: am Ziel trotz Plan der heutige Weg (neuer Ansatz, Brücke)
-#else
   return kl_plan_.aktiv && schluessel != 0 && schluessel == kl_plan_.schluessel && f == kl_plan_.f && !laeuft_ && m_ &&
          loop_l_ == 0 && kl_bereit() && kl_an_ && kl_les_.anfrage() == kl_plan_.nr && !kl_les_.ist_leer() &&
          // Start aus Stille: Ring da oder bereit (3.8 Punkt 5). Früher Ansatz ohne still (F3): der Ring darf noch nicht klingen,
          // das Deck setzt im Varispeed ein und der Leser blendet bei s_h + STRECK_EINSCHWING über die Brücke ein.
          (kl_plan_.still ? (kl_les_.ring_hoerbar() || kl_les_.still_bereit()) : !kl_les_.ring_beteiligt());
-#endif
 }
 
 void Deck::kl_plan_fallen(int64_t s) noexcept {
@@ -268,22 +212,15 @@ void Deck::kl_plan_verwerfen(int64_t s) noexcept {
 // gegen Stille (das Deck steht: der Varispeed-Weg ist 0); setzt das Deck derweil ein, blendet sie in dessen Weg.
 void Deck::kl_vorlage_aus(int64_t s) noexcept {
   kl_vor_ = false;
-#ifdef CYPHERDJ_MUTATION_PLAN_VORLAGE_STUMM
-  (void)s;
-  kl_les_.stumm();  // Fehlerfall (Box Stand 7b): hart aus
-#else
   // Fix-Runde 1 Q2: der Start fällt, sein Einsatz darf nicht mehr klingen: kurze Ausblende (DECK_VORLAGE_AUS) statt bis zu 960
   // Frames, in denen der Einsatz läge
-#if defined(CYPHERDJ_MUTATION_PLAN_VORLAGE_VOLL)
-  const int lang = STRECK_BLENDE;  // Fehlerfall (Stand 9f78da53): volle Ausblende, der Einsatz klingt darin
-#elif defined(CYPHERDJ_PROBE_VORLAGE_BIS_EINSATZ)
+#if defined(CYPHERDJ_PROBE_VORLAGE_BIS_EINSATZ)
   // Probe (Vorschlag der Prüfung): nur Frames vor dem Einsatz, min(960, s_t − s); unter 128 lehnt der Leser ab (hart stumm)
   const int lang = static_cast<int>(std::clamp<int64_t>(kl_plan_.s_t - s, 0, STRECK_BLENDE));
 #else
   const int lang = DECK_VORLAGE_AUS;
 #endif
   if (!kl_les_.blendet() && !kl_einfrieren(s, lang)) kl_les_.stumm();  // weniger als STRECK_ALT_MIN Frames: nichts zum Ausblenden
-#endif
 }
 
 // ------------------------------------------------------------------------------------------------ Keylock 6b
@@ -305,9 +242,6 @@ bool Deck::kl_plane(int64_t n0, const KlAktion& a) noexcept {
   if (kl_plan_.aktiv || kl_vor_ || kl_gegen_.aktiv || !kl_band_ || !ein_.offen()) return nein(2);
   const bool loop_an = a.art == KL_LOOP_AN;
   if (!loop_an && a.art != KL_SPRUNG && a.art != KL_HOTCUE && a.art != KL_START) return nein(3);
-#ifdef CYPHERDJ_MUTATION_PLAN_LOOP_LEER
-  if (loop_an) return nein(4);  // Fehlerfall: kein Plan für Loop an (P5 rot)
-#endif
   if (loop_an ? a.loop_l <= 0 : a.loop_l != 0) return nein(5);
   if (a.s_t <= n0 || direkt_ || direkt_ueber(a.s_t, 1)) return nein(6);  // 2.3 Punkt 2: Ziel auf der Basis
   if (!kl_les_.ring_hoerbar() || kl_les_.blendet() || kl_les_.ist_leer()) return nein(7);  // 2.3 Punkt 4
@@ -328,13 +262,7 @@ bool Deck::kl_plane(int64_t n0, const KlAktion& a) noexcept {
   if (std::fabs(kopf_bei(n0) - kopf_d) > 2.0) {
     return nein(10);
   }
-#ifdef CYPHERDJ_MUTATION_PLAN_P_SW_AUS_SAMPLE
-  // Fehlerfall: p_sw aus dem Ziel-Sample, linear mit dem Tempo beim Planen (eine Rampe dazwischen verschiebt den Sprung, P9 rot)
-  const int64_t p_sw = std::llround(kopf_d - static_cast<double>(off_c) +
-                                    static_cast<double>(a.s_t - n0) * k_->bpm_at(static_cast<double>(n0)) / m_->basis_bpm);
-#else
   const int64_t p_sw = std::llround(an.f + (a.ab_beat - an.b) * fpb);  // 3.1: am Beat
-#endif
   int64_t p_gleich;
   int x;
   int64_t off_neu;
@@ -346,17 +274,9 @@ bool Deck::kl_plane(int64_t n0, const KlAktion& a) noexcept {
     x = 0;
     off_neu = off_c;
   } else {
-#ifdef CYPHERDJ_MUTATION_PLAN_OHNE_BLENDE
-    x = 0;  // Fehlerfall: harter Schnitt (P2 rot über den Rest-RMS)
-#else
     x = PLAN_BLENDE_VOR;
-#endif
     p_gleich = p_sw - x;
-#ifdef CYPHERDJ_MUTATION_PLAN_OHNE_SPRUNG
-    off_neu = off_c;  // Fehlerfall: kein Sprung im Band (P1m, P3 rot; P1 bleibt grün)
-#else
     off_neu = a.f_neu - p_sw;
-#endif
   }
   DeckBand* nb = kl_nimm();
   if (!nb) {
@@ -395,9 +315,6 @@ bool Deck::kl_plane(int64_t n0, const KlAktion& a) noexcept {
   P.neu = nb;
   P.p_sw = p_sw;
   P.p_gleich = p_gleich;
-#ifdef CYPHERDJ_MUTATION_PLAN_LEIHE_FRUEH_FREI
-  kl_leihe_.abgeben_wechsel(kl_band_, P.wnr);  // Fehlerfall (Entwurf): Altband frei mit der Annahme (pflege mit wechsel_gelesen)
-#endif
   return true;
 }
 
@@ -409,14 +326,10 @@ bool Deck::kl_plane(int64_t n0, const KlAktion& a) noexcept {
 // verborgener Sprung). Die Generation des Prüfbaus bleibt (die Zuweisung kopiert sie nicht).
 DeckBand* Deck::kl_nimm() noexcept {
   DeckBand* b = kl_leihe_.nimm();
-#ifndef CYPHERDJ_MUTATION_PLAN_PLATZ_ALT  // Fehlerfall (Stand vor dem Fund): die Felder des alten PlanBands bleiben
   if (b) *b = DeckBand{};
-#endif
-#ifndef CYPHERDJ_MUTATION_PLAN_FREI_VERALTET  // Fehlerfall (Stand vor dem Fund): der veraltete Eintrag bleibt
   for (int i = 0; b && i < kl_n_frei_;)
     if (kl_frei_[i].b == b) kl_frei_[i] = kl_frei_[--kl_n_frei_];
     else ++i;
-#endif
   return b;
 }
 
@@ -443,23 +356,14 @@ int Deck::kl_rein_bis(int64_t s) const noexcept {
 // dieselbe Epoche, der Wechsel angenommen (wechsel_gelesen() == wnr: ein Wechsel je Deck zugleich, stretcher.h; nicht von einer
 // Erneuerung zurückgenommen), der Ring hörbar und nicht in einer Blende.
 bool Deck::kl_wplan_traegt(uint64_t id, double b, int64_t f, int64_t la, int64_t ll, double llx) const noexcept {
-#ifdef CYPHERDJ_MUTATION_PLAN_AUSFUEHRUNG_FRIERT
-  (void)id, (void)b, (void)f, (void)la, (void)ll, (void)llx;
-  return false;  // Fehlerfall: am Ziel trotz Plan der heutige Weg (Einfrieren, Brücke)
-#else
   const KlWPlan& P = kl_wplan_;
   if (!P.aktiv || P.selbst || id == 0 || id != P.id || !(b == P.ab_beat)) return false;
-#ifndef CYPHERDJ_MUTATION_PLAN_OHNE_PRUEFUNG  // Fehlerfall: f_neu, Loop und Anfrage ungeprüft (P17 rot)
   if (P.art != KL_LOOP_AN && std::llabs(f - P.f_neu) > DECK_PLAN_TOL_F) return false;
   if (ll != P.loop_l || (ll > 0 && (la != P.loop_a || llx != P.loop_lx))) return false;
   if (kl_les_.anfrage() != P.anfrage) return false;
-#else
-  (void)f, (void)la, (void)ll, (void)llx;
-#endif
   return kl_bereit() && kl_an_ && laeuft_ && m_ && stopp_rest_ == 0 && loop_l_ == 0 && kl_les_.epoche() == P.epoche &&
          kl_->wechsel_gelesen() == P.wnr && kl_->wechsel_zurueckgenommen() != P.wnr && kl_les_.ring_hoerbar() &&
          !kl_les_.blendet();
-#endif
 }
 
 // Ausführung: Zustand wie neu_anker ohne Ereignis (der Ring klingt: keine Blende, kein Einfrieren, kein Ansatz), der Leser nimmt das
@@ -467,9 +371,6 @@ bool Deck::kl_wplan_traegt(uint64_t id, double b, int64_t f, int64_t la, int64_t
 // des Planens, (T) mit der Bestätigung). kopf = false: der Kopf bleibt (Loop an).
 void Deck::kl_wplan_zuende(int64_t s, int64_t f, bool kopf) noexcept {
   KlWPlan& P = kl_wplan_;
-#ifdef CYPHERDJ_MUTATION_PLAN_KOPF_NEGATIV
-  kopf = kopf && f >= 0;  // Fehlerfall (Stand vor dem Fund): f < 0 hieß „Kopf bleibt“ (sprung_vor_anfang rot)
-#endif
   if (kopf) {  // (nicht f >= 0: ein Sprung vor den Materialanfang ist ein gültiger Kopf, Fund P20 bei s 5890909)
     neu_anker(s, f, false);
     // Der Kopf des Decks = Materialposition des PlanBands (Kopf des Dehners + off_neu), nicht nur bis auf die Rundung des Ziel-Samples
@@ -499,10 +400,6 @@ void Deck::kl_wplan_zuende(int64_t s, int64_t f, bool kopf) noexcept {
 void Deck::kl_wplan_verwerfen(int64_t s) noexcept {
   KlWPlan& P = kl_wplan_;
   if (!P.aktiv || P.selbst) return;
-#ifdef CYPHERDJ_MUTATION_PLAN_ABBRUCH_IGNORIERT
-  (void)s;
-  return;  // Fehlerfall: der Abbruch verwirft den Plan nicht (P8 Zone 1/2 rot)
-#else
   if (kl_->wechsel_verfehlt() == P.wnr) {  // nie im R3
     kl_leihe_.abgeben(P.neu, kl_les_.anfrage());
     P.aktiv = false;
@@ -510,13 +407,6 @@ void Deck::kl_wplan_verwerfen(int64_t s) noexcept {
     ++kl_abbr_frei_;
     return;
   }
-#ifdef CYPHERDJ_MUTATION_PLAN_RUECKWECHSEL_AUS
-  // Fehlerfall: Abbruch friert immer ein und setzt neu an (Brücke auch in Zone 2, P8 rot)
-  if (!kl_einfrieren(s)) blende_von(m_, frame_bei(s), 1.0f);
-  ++kl_abbr_bruecke_;
-  kl_anfordern(s, true);
-  return;
-#endif
   if (kl_->wechsel_gelesen() == P.wnr && kl_rein_bis(s) < STRECK_ALT_MIN) {
     P.selbst = true;
     ++kl_abbr_gespielt_;
@@ -532,7 +422,6 @@ void Deck::kl_wplan_verwerfen(int64_t s) noexcept {
   kl_gegen_.anfrage = kl_les_.anfrage();
   kl_gegen_.plan = P;
   P.aktiv = false;  // gezählt wird, wenn der Thread entschieden hat (kl_wplan_pflege, S3)
-#endif
 }
 
 // Je Block nach block_anfang (und einem Unterlauf): was der Leser und der Thread inzwischen entschieden haben.
@@ -639,9 +528,6 @@ bool Deck::kl_einfrieren(int64_t s, int max_n, bool sprung_grenze) noexcept {
   // (max_n wie HEAD), das Stück Sprung in der Ausblende ist der Preis; gezählt in keylock_abbruch_ausblende. Vorher schaltete das Deck den
   // Ring dort hart stumm (Nachbarsprung bis 11 × des Ablaufs ohne Plan, w3-fix/s1).
   const int rein = kl_rein_bis(s);
-#ifdef CYPHERDJ_MUTATION_PLAN_EREIGNIS_STUMM
-  sprung_grenze = true;  // Fehlerfall (Stand 37fc3db4): auch ein Ereignis friert nur bis vor den Sprung ein bzw. schaltet stumm
-#endif
   if (rein < max_n) {
     if (!sprung_grenze) {
       ++kl_abbr_ausblende_;
@@ -655,11 +541,7 @@ bool Deck::kl_einfrieren(int64_t s, int max_n, bool sprung_grenze) noexcept {
   }
   // Nachprüfung N1: Gain wie blende_von (Stopp-Rampe × Einblende); gs0 = Stopp-Gain, damit eine weiterlaufende Rampe
   // vom Stand beim Ereignis weiter wirkt
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_EINFRIEREN_OHNE_STOPP
-  const float gs0 = 1.0f;  // Fehlerfall (Stand 2b/2c): Einfrieren nur mit der Einblende, ohne den Stand der Stopp-Rampe
-#else
   const float gs0 = stopp_rest_ > 0 ? static_cast<float>(stopp_rest_) / DECK_STOPP_RAMPE : 1.0f;
-#endif
   const float e = gs0 * (ein_.offen() ? 1.0f : ein_.wert());
   if (kl_les_.braucht_vari()) {
     float vl[STRECK_BLENDE], vr[STRECK_BLENDE];

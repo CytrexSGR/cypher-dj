@@ -7,11 +7,7 @@
 namespace cdj {
 
 int64_t ArrWirtSenke::vorhalt() const noexcept {
-#ifdef CYPHERDJ_MUTATION_ARR_WIRT_OHNE_VORHALT
-  return 0;   // Fehlerfall: Noten am Ziel-Sample hinaus, sie klingen um den Rundweg zu spät
-#else
   return erz_midi_vorhalt(*n_);
-#endif
 }
 
 // Sende-Sample = Ziel − Vorhalt, nie vor dem Zyklusanfang (ein Off aus Stopp oder Tausch kann schon fällig sein)
@@ -23,13 +19,15 @@ void ArrWirtSenke::schreibe(int64_t ziel, uint8_t st, uint8_t d1, uint8_t d2) no
 // Fix F7: der Zyklusanfang des Kerns läuft nur vorwärts, außer bei /k/set/neu (sample_ = 0). Dann gehören offene
 // Messungen zur alten Achse: verwerfen, sonst blockiert ihr Ziel (weit hinter der neuen Zeit) die Messung der neuen Noten.
 void ArrWirtSenke::achse() noexcept {
-#ifndef CYPHERDJ_MUTATION_ARR_A4_ACHSE_ALT
   if (*s0_ < zeit_) {
     n_offen_ = 0;
     still_ = ARR_A4_STILLE;
     letzter_s0_ = -1;
+    for (int i = 0; i < SURGE_CC_N; ++i) {
+      letzter_[i] = -1;
+      note_ab_[i] = 0;
+    }
   }
-#endif
   zeit_ = *s0_;
 }
 
@@ -57,6 +55,35 @@ void ArrWirtSenke::mod_rad(int, int64_t ziel, int wert7) noexcept {
   schreibe(ziel, 0xB0, 1, static_cast<uint8_t>(wert7 & 0x7f));
 }
 
+void ArrWirtSenke::transport_start(int, int64_t) noexcept {
+  for (int i = 0; i < SURGE_CC_N; ++i) {
+    letzter_[i] = -1;
+    note_ab_[i] = 0;
+  }
+}
+
+static int cc_wert(float w) { return std::clamp(static_cast<int>(std::lround(std::clamp(w, 0.0f, 1.0f) * 127.0f)), 0, 127); }
+
+void ArrWirtSenke::auto_parameter(int, int param, float wert) noexcept {
+  if (param < 0 || param >= SURGE_CC_N) return;
+  achse();
+  if (note_ab_[param] > *s0_) return;   // a per-note CC of this row is still ahead of its note: the block value must not overwrite it
+  const int v = cc_wert(wert);
+  if (v == letzter_[param]) return;
+  letzter_[param] = v;
+  midi_.schreibe(0, 0xB0, SURGE_CC[param], static_cast<uint8_t>(v));
+}
+
+// One quantum BEFORE the note-on (sent at ziel - vorhalt): at ziel - vorhalt - n, not before the cycle start (then it is as early as possible, still ahead of the note).
+void ArrWirtSenke::note_regler(int, int64_t ziel, int param, float wert, bool relativ) noexcept {
+  if (relativ || param < 0 || param >= SURGE_CC_N) return;
+  achse();
+  const int v = cc_wert(wert);
+  midi_.schreibe(std::max<int64_t>(ziel - vorhalt() - *n_ - *s0_, 0), 0xB0, SURGE_CC[param], static_cast<uint8_t>(v));
+  letzter_[param] = v;
+  note_ab_[param] = ziel - vorhalt();
+}
+
 void ArrWirtSenke::alle_aus(int, int64_t ziel) noexcept { schreibe(ziel, 0xB0, 123, 0); }   // All Notes Off, Kanal 1
 
 bool ArrWirtSenke::spur_weg(int spur, int64_t s, bool andere_spur) noexcept {
@@ -68,11 +95,7 @@ bool ArrWirtSenke::spur_weg(int spur, int64_t s, bool andere_spur) noexcept {
 
 void ArrWirtSenke::messen(const float* x, int64_t s0, int m) noexcept {
   for (int i = 0; i < m; ++i) {
-#ifdef CYPHERDJ_MUTATION_ARR_A4_BLOCKANFANG
-    const int64_t s = s0;   // Fehlerfall: der Einsatz zählt am Blockanfang statt an seinem Sample
-#else
     const int64_t s = s0 + i;
-#endif
     if (x[i] > ARR_A4_SCHWELLE) {
       if (still_ >= ARR_A4_STILLE && n_offen_ > 0 && s >= offen_[0] - vorhalt()) {
         mess_.schiebe(ArrWirtMessung{slot_, offen_[0], s, vorhalt()});
@@ -117,10 +140,8 @@ void ArrWirtSenke::block(int, int64_t s0, int m, float* l, float* r) noexcept {
         c *= g;
       }
     }
-#ifndef CYPHERDJ_MUTATION_ARR_WIRT_OHNE_RUECKWEG
     l[i] += a;
     r[i] += c;
-#endif
     mess_puf_[i] = std::max(std::fabs(a), std::fabs(c));
   }
   messen(mess_puf_, s0, m);

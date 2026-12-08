@@ -1,5 +1,5 @@
 // Pattern (strudel) requests and catalogue loops of the page server (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
@@ -85,6 +85,7 @@ export async function strudelEins(this: Oberflaeche, d: Record<string, unknown>,
     return this.json(a, 400, { fehler: `Line 1: check failed (${grund.slice(0, 200)})` });
   }
   this.opt.log?.({ typ: 'muster', von, laenge: d.text.length });
+  this.felderDatei.veroeffentliche();   // spec regler-ueberall: the pattern landed, so the folder gets its felder.json; a changed host (shell, djk-instrumente) is caught here at the latest
   // the counter of material age (W26 W1): streams not seen yet are taken from their files first (this one was just written, so it is left out), then this write
   this.gewissenSehen(strom);
   const fakten = faktenAusAusgabe(r.aus);

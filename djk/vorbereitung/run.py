@@ -1,0 +1,544 @@
+"""The runner of the preparation run: takes tracks from the queue and runs each one's missing stages, one capped child process per stage.
+
+Command line: `python3 -m vorbereitung lauf [--jobs N] [--bis HH:MM] [--nacht] [--max N] [--stufen a,b] [--einmal SHA]`.
+
+One runner at a time (an exclusive `flock` on `lauf.lock`, released by the kernel when the process dies). A started runner then stops stray children of
+a dead predecessor, puts the rows of the dead runner back to `offen`, brings back rows whose file is there again, sets up the slice, and works:
+`jobs` workers each take the next row by priority, look at the stores (`Stufe.fertig`, never a journal) and run what is missing in list order. A stage
+gets two attempts; the second failure ends the row as `fehler` with a short reason and the next track runs. A failed stage skips the stages that need it
+and not the others. Every 2 s, and before every child start, the silence gate (`quiet.py`) is asked: when it turns, every child is ended (within
+5 s) and its row goes back to `offen`; nothing is half written because the producers write by temp name and rename. SIGTERM, the pause file and the end
+of the window (`--bis`) stop the run the same way and exit 0. `stand.json` (atomic) tells the page what runs; `lauf.jsonl` is the report's journal.
+
+`--einmal SHA` runs one queued track at priority `jetzt` and answers one JSON line; it does not ask the silence gate (somebody asked for exactly this
+track: the page's PREPARE does not ask either), but it does honour the pause file. While a runner holds the lock it only raises the track's priority.
+"""
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+from . import job as _auftrag
+from . import kind, paths as pfade, stages as stufen
+from . import quiet as _ruhe_modul
+from .job import Auftrag, Posten
+
+RC_LAEUFT = 3        # another runner holds the lock ("vorbereitung_laeuft")
+RC_SCHEIBE = 5       # the slice could not be set up as the plan relies on it
+VERSUCHE = 2         # attempts per stage
+GRUND_MAX = 160
+_UHRZEIT = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
+
+
+# --- small pure helpers -------------------------------------------------------------------------------------------------------------------
+
+def waehle_stufen(namen: str) -> tuple[stufen.Stufe, ...]:
+    """The stages named on the command line (comma separated), in list order. Empty: the stages the night may take. `render` is never run here
+    (it is the page's own PREPARE); an unknown name raises ValueError."""
+    if not namen.strip():
+        return stufen.nacht_stufen()
+    gewollt = [n.strip() for n in namen.split(",") if n.strip()]
+    for n in gewollt:
+        if n == "render":
+            raise ValueError("stage render runs on demand only (page PREPARE, proj_stems), never from the runner")
+        try:
+            stufen.stufe(n)
+        except KeyError as e:
+            raise ValueError(str(e.args[0])) from e
+    return tuple(s for s in stufen.STUFEN if s.name in gewollt)
+
+
+def bis_aus(text: str | None, jetzt: datetime) -> datetime | None:
+    """`HH:MM` is that time of today (local time; one that is already past stays past and the run does nothing), `YYYY-MM-DDTHH:MM` an absolute
+    time (for a window that crosses midnight). None: no end."""
+    if text is None:
+        return None
+    m = _UHRZEIT.fullmatch(text)
+    if m:
+        return jetzt.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
+    try:
+        return datetime.strptime(text, "%Y-%m-%dT%H:%M")
+    except ValueError as e:
+        raise ValueError(f"bad time {text!r}: use HH:MM or YYYY-MM-DDTHH:MM") from e
+
+
+def streuner_namen(namen: list[str], instanz: str = "") -> list[str]:
+    """The child units of this instance among unit names: `cypherdj-vorbereitung-kind-<n>.service` live, `...-kind-<n>-<i>.service` for a test
+    instance. The runner units (`-nacht`, `-jetzt`) are not children and never match."""
+    muster = re.compile(r"cypherdj-vorbereitung-kind-\d+" + (f"-{re.escape(instanz)}" if instanz else "") + r"\.service")
+    return [n for n in namen if muster.fullmatch(n)]
+
+
+def streuner_stoppen(instanz: str = "") -> int:
+    """Stops child units of this instance that a dead runner left behind (one by one, never the slice: the runner itself lies in it). Answers how many."""
+    try:
+        r = subprocess.run(["systemctl", "--user", "list-units", "--all", "--plain", "--no-legend", "--type=service", "cypherdj-vorbereitung-kind-*"],
+                           capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return 0
+    gefunden = streuner_namen([z.split()[0] for z in r.stdout.splitlines() if z.strip()], instanz)
+    zahl = 0
+    for n in gefunden:
+        try:
+            if subprocess.run(["systemctl", "--user", "stop", n], capture_output=True, timeout=30).returncode == 0:
+                zahl += 1
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return zahl
+
+
+def eigene_einheit() -> str | None:
+    """The name of the transient runner unit this process runs in (read from its cgroup), else None: a plain shell, a test."""
+    try:
+        letzter = Path("/proc/self/cgroup").read_text().strip().splitlines()[-1].rsplit("/", 1)[-1]
+    except (OSError, IndexError):
+        return None
+    return letzter if letzter.startswith("cypherdj-vorbereitung-") and letzter.endswith(".service") else None
+
+
+def _iso(t: datetime | None) -> str | None:
+    return t.isoformat(timespec="seconds") if t else None
+
+
+def _utc_jetzt() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _kurz(text: str) -> str:
+    return text.strip().replace("\n", " ")[:GRUND_MAX]
+
+
+# --- the runner ---------------------------------------------------------------------------------------------------------------------------------
+
+class Lauf:
+    """One run. `ordner`: the state folder (queue, state file, journal, lock, pause file); `ctx`: the places of the stores; `liste`: the stages to run
+    (default: the night's stages). Seams for tests: `ruhe` (the gate, a function giving a `ruhe.Urteil`), `starte` (child start), `scheibe` (slice setup),
+    `streuner` (stray cleanup), `laeufer` (the runner's own unit name, for BindsTo), `uhr` (a clock giving `datetime`)."""
+
+    def __init__(self, ordner: Path, ctx: stufen.Kontext, *, instanz: str = "", liste: tuple[stufen.Stufe, ...] | None = None, jobs: int = 1,
+                 bis: datetime | None = None, nacht: bool = False, max_tracks: int | None = None, ruhe: Callable | None = None,
+                 starte: Callable | None = None, scheibe: Callable | None = None, streuner: Callable[[], int] | None = None,
+                 laeufer: str | None = ..., uhr: Callable[[], datetime] = datetime.now, takt_s: float = 2.0):
+        self.ordner = Path(ordner)
+        self.ordner.mkdir(parents=True, exist_ok=True)
+        self.ctx = ctx
+        self.instanz = instanz
+        self.liste = tuple(liste) if liste is not None else stufen.nacht_stufen()
+        self.jobs = max(1, int(jobs))
+        self.bis = bis
+        self.nacht = nacht
+        self.max_tracks = max_tracks
+        self.takt_s = takt_s
+        self._uhr = uhr
+        self._ruhe = ruhe or (lambda: _ruhe_modul.pruefe(instanz, pause=self.ordner / pfade.PAUSE))
+        self._starte = starte or kind.starte
+        self._scheibe = scheibe or (lambda: kind.scheibe_einrichten(instanz))
+        self._streuner = streuner or (lambda: streuner_stoppen(instanz))
+        self._laeufer = eigene_einheit() if laeufer is ... else laeufer
+        self.q = Auftrag(self.ordner / pfade.AUFTRAG)
+        self._m = threading.RLock()                  # everything below
+        self._jl = threading.Lock()                  # journal appends
+        self._stop = threading.Event()               # the run ends
+        self._halt = threading.Event()               # children must end: a stop, or the gate turned (pause)
+        self._pause_grund: str | None = None
+        self._pause_seit = 0.0
+        self._pausiert_s = 0.0
+        self._einmal = False                         # `--einmal`: the gate is not asked
+        self._start_mono = time.monotonic()
+        self._start_zeit = self._uhr()
+        self._aktuell: dict[str, dict] = {}
+        self._gehalten: set[str] = set()             # rows this runner holds as `laeuft`
+        self._genommen = 0
+        self._fertig_n = 0
+        self._fehler_n = 0
+        self._stufenlog: list[dict] = []
+        self._letzte_nacht = self._alte_nacht()
+
+    # -- files ---------------------------------------------------------------------------------------------------------------------------------
+
+    def _alte_nacht(self):
+        try:
+            return json.loads((self.ordner / pfade.STAND).read_text(encoding="utf-8")).get("letzte_nacht")
+        except (OSError, ValueError, AttributeError):
+            return None
+
+    def _journal(self, **zeile) -> None:
+        zeile = {"zeit": _utc_jetzt(), **zeile}
+        with self._jl:
+            fd = os.open(self.ordner / pfade.JOURNAL, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+            try:
+                os.write(fd, (json.dumps(zeile, ensure_ascii=False) + "\n").encode("utf-8"))
+            finally:
+                os.close(fd)
+
+    def _stand_schreiben(self, laeuft: bool = True) -> None:
+        z = self.q.zaehle()
+        with self._m:
+            aktiv_s = time.monotonic() - self._start_mono - self._pausiert_s - (time.monotonic() - self._pause_seit if self._pause_grund else 0.0)
+            stand = {"laeuft": laeuft, "pid": os.getpid() if laeuft else None, "seit": _iso(self._start_zeit), "bis": _iso(self.bis), "jobs": self.jobs,
+                     "nacht": self.nacht, "gesamt": sum(z.values()), "fertig": z["fertig"], "offen": z["offen"] + z["laeuft"], "fehler": z["fehler"],
+                     "ohne_datei": z["ohne_datei"], "ausgeschlossen": z["ausgeschlossen"],
+                     "aktuell": [dict(a) for a in self._aktuell.values()],
+                     "tempo_s_je_track": round(aktiv_s / self._fertig_n, 1) if self._fertig_n else None}
+            if self._pause_grund:
+                stand["pause_grund"] = self._pause_grund
+            if self._letzte_nacht:
+                stand["letzte_nacht"] = self._letzte_nacht
+        ziel = self.ordner / pfade.STAND
+        tmp = ziel.with_name(f"{ziel.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(stand, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, ziel)
+
+    # -- lock ----------------------------------------------------------------------------------------------------------------------------------
+
+    def _sperre_nehmen(self):
+        fd = os.open(self.ordner / pfade.SPERRE, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(fd)
+            return None
+        os.ftruncate(fd, 0)
+        os.write(fd, f"{os.getpid()}\n".encode())
+        return fd
+
+    # -- gate and stop -------------------------------------------------------------------------------------------------------------------------
+
+    def anhalten(self) -> None:
+        """Ends the run: children are ended, rows go back to `offen`, the run exits 0."""
+        self._stop.set()
+        self._halt.set()
+
+    def _urteil_anwenden(self, u) -> bool:
+        still = u.still if hasattr(u, "still") else bool(u)
+        grund = getattr(u, "grund", "") or "unruhe"
+        with self._m:
+            if not still and self._pause_grund is None:
+                self._pause_grund, self._pause_seit = grund, time.monotonic()
+                self._halt.set()
+                self._journal(ereignis="pause", grund=grund)
+            elif not still:
+                self._pause_grund = grund
+            elif self._pause_grund is not None:
+                self._pausiert_s += time.monotonic() - self._pause_seit
+                self._pause_grund = None
+                if not self._stop.is_set():
+                    self._halt.clear()
+                self._journal(ereignis="weiter")
+        return still
+
+    def _darf(self) -> bool:
+        """Asked before every child start. True when the studio is silent, no stop is pending and the window is open."""
+        if self._stop.is_set():
+            return False
+        if self._einmal:
+            return True
+        return self._urteil_anwenden(self._ruhe())
+
+    def _fenster_zu(self) -> bool:
+        return self.bis is not None and self._uhr() >= self.bis
+
+    def _takt(self) -> None:
+        """The beat of the main thread: pause file, end of the window, silence gate."""
+        if (self.ordner / pfade.PAUSE).exists():
+            with self._m:
+                self._pause_grund = self._pause_grund or "pause"
+            self.anhalten()
+        elif self._fenster_zu():
+            self.anhalten()
+        elif not self._stop.is_set():
+            self._urteil_anwenden(self._ruhe())
+
+    # -- one track -----------------------------------------------------------------------------------------------------------------------------
+
+    def _fertig_von(self, name: str, sha: str, pfad: str) -> bool:
+        for s in self.liste:
+            if s.name == name:
+                return s.fertig(sha, pfad, self.ctx)
+        try:
+            return stufen.stufe(name).fertig(sha, pfad, self.ctx)
+        except KeyError:
+            return False
+
+    def _naechste_stufe(self, sha: str, pfad: str, gescheitert: dict) -> stufen.Stufe | None:
+        for s in self.liste:
+            if s.name in gescheitert or s.fertig(sha, pfad, self.ctx):
+                continue
+            if all(self._fertig_von(b, sha, pfad) for b in s.braucht):
+                return s
+        return None
+
+    def _stufe_laufen(self, p: Posten, s: stufen.Stufe) -> tuple[str, str]:
+        """One stage with its attempts. Answers ("ok" | "fehler" | "abgebrochen", reason)."""
+        grund = "kein_ergebnis"
+        for versuch in range(1, VERSUCHE + 1):
+            if not self._darf() or self._halt.is_set():
+                return "abgebrochen", ""
+            befehl = s.befehl(p.sha, p.pfad, self.ctx)
+            if not befehl:
+                self._stufenlog.append({"stufe": s.name, "status": "fehler", "grund": "kein_befehl", "s": 0.0})
+                return "fehler", "kein_befehl"
+            with self._m:
+                self._aktuell[p.sha]["stufe"], self._aktuell[p.sha]["seit"] = s.name, _iso(self._uhr())
+            umgebung = {"CYPHERDJ_INSTANZ": self.instanz} if self.instanz else None
+            k = self._starte(befehl, s.speicher_mb, kind.zeitlimit_s(s.name), str(self.ctx.ordner(s)), instanz=self.instanz, laeufer=self._laeufer,
+                             umgebung=umgebung)
+            e = k.warte(self._halt)
+            ende = e.status == "abgebrochen" and self._halt.is_set()
+            ok = e.status == "ok" and s.fertig(p.sha, p.pfad, self.ctx)
+            grund = "abgebrochen" if e.status == "abgebrochen" else e.grund if e.status != "ok" else "kein_ergebnis"
+            status = "ok" if ok else "abgebrochen" if ende else "fehler"
+            self._journal(sha=p.sha, stufe=s.name, versuch=versuch, status=status, grund="" if ok else _kurz(grund), s=round(e.sekunden, 2), rc=e.rc)
+            self._stufenlog.append({"stufe": s.name, "status": status, "grund": "" if ok else _kurz(grund), "s": round(e.sekunden, 2)})
+            if ok:
+                return "ok", ""
+            if ende:
+                return "abgebrochen", ""
+        return "fehler", _kurz(grund)
+
+    def _track(self, p: Posten) -> None:
+        sha = p.sha
+        if not p.pfad or not os.path.exists(p.pfad):
+            self.q.ohne_datei(sha, "datei_fehlt")
+            self._journal(ereignis="ohne_datei", sha=sha, grund="datei_fehlt")
+            self._frei(sha)
+            return
+        with self._m:
+            self._aktuell[sha] = {"sha": sha, "titel": Path(p.pfad).stem, "stufe": "", "seit": _iso(self._uhr())}
+        gescheitert: dict[str, str] = {}
+        try:
+            while True:
+                s = self._naechste_stufe(sha, p.pfad, gescheitert)
+                if s is None:
+                    break
+                status, grund = self._stufe_laufen(p, s)
+                if status == "abgebrochen":
+                    self.q.zurueck(sha)
+                    self._frei(sha, zurueck=True)
+                    return
+                if status == "fehler":
+                    gescheitert[s.name] = grund
+            if gescheitert:
+                stufe, grund = next(iter(gescheitert.items()))
+                self.q.fehler(sha, grund, stufe)
+                with self._m:
+                    self._fehler_n += 1
+                self._journal(ereignis="fehler", sha=sha, stufe=stufe, grund=grund)
+                self._frei(sha)
+            elif all(s.fertig(sha, p.pfad, self.ctx) for s in self.liste):
+                self.q.fertig(sha)
+                with self._m:
+                    self._fertig_n += 1
+                self._journal(ereignis="fertig", sha=sha)
+                self._frei(sha)
+            else:
+                self._journal(ereignis="blockiert", sha=sha)       # a stage needs one that is not in this run's list: held until the end, then open
+        except Exception as e:                                                       # a stage definition or a store that raises: this track only
+            self.q.fehler(sha, _kurz(f"{type(e).__name__}: {e}"))
+            with self._m:
+                self._fehler_n += 1
+            self._journal(ereignis="fehler", sha=sha, grund=_kurz(f"{type(e).__name__}: {e}"))
+            self._frei(sha)
+        finally:
+            with self._m:
+                self._aktuell.pop(sha, None)
+
+    def _frei(self, sha: str, zurueck: bool = False) -> None:
+        with self._m:
+            self._gehalten.discard(sha)
+            if zurueck:
+                self._genommen -= 1
+
+    def _nimm(self) -> Posten | None:
+        with self._m:
+            if self.max_tracks is not None and self._genommen >= self.max_tracks:
+                return None
+            zeilen = self.q.naechste(1, os.getpid())
+            if not zeilen:
+                return None
+            self._genommen += 1
+            self._gehalten.add(zeilen[0].sha)
+            return zeilen[0]
+
+    def _arbeiter(self) -> None:
+        try:
+            self._arbeite()
+        except Exception as e:                                                       # the queue file cannot be used: this worker ends, the run goes on
+            self._journal(ereignis="arbeiter_fehler", grund=_kurz(f"{type(e).__name__}: {e}"))
+
+    def _arbeite(self) -> None:
+        while not self._stop.is_set():
+            while self._pause_grund and not self._stop.is_set():       # the gate is closed: wait, the main thread opens it
+                time.sleep(0.05)
+            if self._stop.is_set() or self._fenster_zu():
+                return
+            p = self._nimm()
+            if p is None:
+                return
+            self._track(p)
+
+    # -- the run -------------------------------------------------------------------------------------------------------------------------------
+
+    def _vorbereiten(self) -> dict:
+        streuner = self._streuner()
+        verwaiste = self.q.zuruecksetzen_verwaiste(lambda pid: False)       # we hold the lock: no other runner is alive, every `laeuft` row is dead
+        zurueck = self.q.wiederbeleben(os.path.exists)
+        if verwaiste or streuner or zurueck:
+            self._journal(ereignis="fortsetzung", verwaiste=verwaiste, streuner=streuner, wieder_da=zurueck)
+        return {"verwaiste": verwaiste, "streuner": streuner, "wieder_da": zurueck}
+
+    def _handler(self):
+        if threading.current_thread() is not threading.main_thread():
+            return {}
+        return {s: signal.signal(s, lambda *a: self.anhalten()) for s in (signal.SIGTERM, signal.SIGINT)}
+
+    def laufe(self) -> int:
+        """Runs until the queue is empty, the window ends, a stop or the pause file. Answers the exit code: 0, `RC_LAEUFT`, `RC_SCHEIBE`."""
+        sperre = self._sperre_nehmen()
+        if sperre is None:
+            print("vorbereitung_laeuft", file=sys.stderr)
+            return RC_LAEUFT
+        alte = self._handler()
+        try:
+            self._journal(ereignis="start", jobs=self.jobs, nacht=self.nacht, bis=_iso(self.bis), pid=os.getpid())
+            self._vorbereiten()
+            if (self.ordner / pfade.PAUSE).exists() or self._fenster_zu():
+                with self._m:
+                    self._pause_grund = "pause" if (self.ordner / pfade.PAUSE).exists() else None
+                self._abschluss()
+                return 0
+            try:
+                self._scheibe()
+            except kind.ScheibeFehler as e:
+                print(f"vorbereitung: {e}", file=sys.stderr)
+                self._journal(ereignis="scheibe_fehler", grund=_kurz(str(e)))
+                self._abschluss()
+                return RC_SCHEIBE
+            self._stand_schreiben()
+            arbeiter = [threading.Thread(target=self._arbeiter, name=f"arbeiter-{i}", daemon=True) for i in range(self.jobs)]
+            for t in arbeiter:
+                t.start()
+            naechster = 0.0
+            while any(t.is_alive() for t in arbeiter):
+                if time.monotonic() >= naechster:
+                    self._takt()
+                    self._stand_schreiben()
+                    naechster = time.monotonic() + self.takt_s
+                time.sleep(0.02)
+            self._abschluss()
+            return 0
+        finally:
+            for s, h in alte.items():
+                signal.signal(s, h)
+            os.close(sperre)
+
+    def _abschluss(self) -> None:
+        """Rows still held go back to `offen`, then the state file says the run is over and keeps the summary line of this run (a run that did no
+        track keeps the line of the one before: a closed window must not erase last night's morning line)."""
+        for sha in list(self._gehalten):
+            self.q.zurueck(sha)
+        self._gehalten.clear()
+        ende = self._uhr()
+        if self._fertig_n or self._fehler_n:
+            with self._m:
+                self._letzte_nacht = {"von": _iso(self._start_zeit), "bis": _iso(ende), "fertig": self._fertig_n, "fehler": self._fehler_n,
+                                      "dauer_s": round((ende - self._start_zeit).total_seconds()), "nacht": self.nacht}
+        self._journal(ereignis="ende", fertig=self._fertig_n, fehler=self._fehler_n)
+        self._stand_schreiben(laeuft=False)
+
+    # -- one named track -----------------------------------------------------------------------------------------------------------------------
+
+    def einmal(self, sha: str) -> tuple[int, dict]:
+        """Runs one queued track at priority `jetzt`. Answers (exit code, result): 0 done, 1 failed or unreachable, 2 refused, `RC_LAEUFT`."""
+        sperre = self._sperre_nehmen()
+        if sperre is None:
+            if self.q.zeile(sha) is not None:
+                self.q.fuege_hinzu([sha], "jetzt")          # the running runner takes it as its next track
+            return RC_LAEUFT, {"sha": sha, "zustand": "offen", "grund": "vorbereitung_laeuft"}
+        alte = self._handler()
+        self._einmal = True
+        try:
+            z = self.q.zeile(sha)
+            if z is None:
+                return 2, {"sha": sha, "zustand": "unbekannt", "grund": "unbekannt"}
+            if (self.ordner / pfade.PAUSE).exists():
+                return 2, {"sha": sha, "zustand": z.zustand, "grund": "pause"}
+            self._journal(ereignis="start", einmal=sha, pid=os.getpid())
+            self._vorbereiten()
+            p = self.q.nimm(sha, os.getpid(), "jetzt")
+            if p is None:
+                z = self.q.zeile(sha)
+                return 2, {"sha": sha, "zustand": z.zustand if z else "unbekannt", "grund": z.zustand if z else "unbekannt"}
+            with self._m:
+                self._gehalten.add(sha)
+                self._genommen += 1
+            try:
+                self._scheibe()
+            except kind.ScheibeFehler as e:
+                self.q.zurueck(sha)
+                return RC_SCHEIBE, {"sha": sha, "zustand": "offen", "grund": _kurz(str(e))}
+            self._track(p)
+            z = self.q.zeile(sha)
+            antwort = {"sha": sha, "zustand": z.zustand, "grund": z.grund or "", "stufen": list(self._stufenlog)}
+            for rest in list(self._gehalten):
+                self.q.zurueck(rest)
+            return (0 if z.zustand == "fertig" else 1), antwort
+        finally:
+            for s, h in alte.items():
+                signal.signal(s, h)
+            os.close(sperre)
+
+
+# --- command line -------------------------------------------------------------------------------------------------------------------------------
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"vorbereitung lauf: {message}", file=sys.stderr)
+        raise SystemExit(2)
+
+
+def _parser() -> argparse.ArgumentParser:
+    p = _Parser(prog="python3 -m vorbereitung lauf", description="Prepare the queued tracks: every missing stage, one capped child per stage.")
+    p.add_argument("--jobs", type=int, default=1, help="tracks at once (default 1)")
+    p.add_argument("--bis", metavar="HH:MM", help="end of the window: that time today, or YYYY-MM-DDTHH:MM; a time that is past runs nothing")
+    p.add_argument("--nacht", action="store_true", help="mark the run as a night run in the state file")
+    p.add_argument("--max", type=int, metavar="N", help="at most N tracks")
+    p.add_argument("--stufen", default="", metavar="a,b", help="only these stages (default: the stages the night may take)")
+    p.add_argument("--einmal", metavar="SHA", help="run this one queued track now, ignoring the silence gate, and print the result")
+    return p
+
+
+def cli(argv: list[str], env=None) -> int:
+    """Exit: 0 run over (or stopped), 1 `--einmal` failed, 2 usage or refused, 3 another runner holds the lock (`vorbereitung_laeuft`), 5 slice."""
+    try:
+        a = _parser().parse_args(argv)
+    except SystemExit as e:
+        return int(e.code or 0)
+    e = dict(os.environ if env is None else env)
+    try:
+        if a.jobs < 1 or (a.max is not None and a.max < 0):
+            raise ValueError("--jobs must be at least 1 and --max not negative")
+        liste = waehle_stufen(a.stufen)
+        bis = bis_aus(a.bis, datetime.now())
+        instanz = e.get("CYPHERDJ_INSTANZ", "") or ""
+        l = Lauf(pfade.zustand_ordner(None, e), stufen.Kontext.vorgabe(None, e), instanz=instanz, liste=liste, jobs=a.jobs, bis=bis,
+                 nacht=a.nacht, max_tracks=a.max)
+    except (ValueError, KeyError) as err:
+        print(f"vorbereitung lauf: {err}", file=sys.stderr)
+        return 2
+    if a.einmal:
+        rc, antwort = l.einmal(a.einmal)
+        print(json.dumps(antwort, ensure_ascii=False))
+        return rc
+    return l.laufe()

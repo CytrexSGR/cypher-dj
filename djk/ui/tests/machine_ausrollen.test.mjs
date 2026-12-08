@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { rolleZeileAus, pruefeMaschinenZeile } from '../project/machine_ausrollen.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { fuehreListeAus } from '../project/commands.ts';
-import { bjorklund, euklidMuster } from '../project/machine_euklid.ts';
+import { bjorklund, euklidMuster } from '../public/maschine/bar_euklid.js';
 
 const takt = { typ: 'takt16', raster: 'takt' };
 const rb = { typ: 'rb338', raster: 'takt' };

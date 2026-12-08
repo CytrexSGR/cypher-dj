@@ -13,12 +13,9 @@ intervals run apart).
 Run after changing the tables:  python3 build_pitch_roh_dual.py   (writes demos/ and paneele/, deterministic).
 Ranges are chosen, not measured, except Pitch (-12..+12 st is the ratio 0.5..2.0) and Delay (0..112.5 ms in 7.5 ms steps).
 """
-import pathlib
-
-from build_modulation import graph, knob, mischung, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, mischung, panel, regler, wahl_steuerung
 from build_pitch_roh import DB_ZU_ST, FENSTER, SCHRITT, konst
 
-HIER = pathlib.Path(__file__).parent
 LFO_RATEN = {"a": 0.2, "b": 0.27}   # Hz, the two sweeps run at different rates so they drift apart
 
 
@@ -140,11 +137,7 @@ GERAETE = {"fx-pitch-roh-dual": pitch_roh_dual}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

@@ -7,8 +7,10 @@
 #include <string>
 
 #include "check.h"
+#include "cypherdj/signalbox/insert_zahlen.h"
 #include "cypherdj/signalbox/controls.h"
 
+namespace iz = cypherdj::insert_zahlen;
 using namespace cypherdj::stellwerk;
 
 namespace {
@@ -55,6 +57,35 @@ FALL(pfade_des_vertrags_sind_hoechstens_31_zeichen_und_eindeutig) {
   PRUEFE(gesehen.count("ins/lim/8/abklingen") == 1 && gesehen.count("ins/lim/9/an") == 0);   // strand 1 slice 4: eight limiters
   PRUEFE(gesehen.count("ins/gate/16/release") == 1 && gesehen.count("ins/gate/17/an") == 0);   // gate pool 16
   PRUEFE(gesehen.count("ins/mb/8/b3/schwelle") == 1 && gesehen.count("ins/mb/8/u3/bereich") == 1 && gesehen.count("ins/mb/8/sc") == 1 && gesehen.count("ins/mb/9/an") == 0);   // multiband pool 8, the longest path has 20 characters
+}
+
+// The table rows of the insert block are expanded from the templates in controls.cpp, the vocabulary paths by a second expansion: both must
+// run in the same order, instance by instance, kind by kind (all kinds have table rows, so the two lists are the same list).
+FALL(tabellenzeilen_folgen_den_vertragspfaden_art_fuer_art) {
+  const int basis = tab().suche("ins/komp/1/an");
+  PRUEFE(basis >= 0);
+  PRUEFE_GLEICH(insert_vertrag_anzahl(), iz::ZEILEN_GESAMT);
+  int abweichend = 0;
+  for (int i = 0; i < iz::ZEILEN_GESAMT; i++)
+    if (std::strcmp(tab().def(basis + i).pfad, insert_vertrag_pfad(i)) != 0) abweichend++;
+  PRUEFE_GLEICH(abweichend, 0);
+  struct Art { const char* praefix; int start, zeilen, je; };
+  const Art arten[] = {{"ins/komp", iz::KOMP_START, iz::KOMP_ZEILEN, iz::KOMP_ZEILEN_JE}, {"ins/eq", iz::EQ_START, iz::EQ_ZEILEN, iz::EQ_ZEILEN_JE},
+                       {"ins/saett", iz::SAETT_START, iz::SAETT_ZEILEN, iz::SAETT_ZEILEN_JE}, {"rack", iz::RACK_START, iz::RACK_ZEILEN, iz::RACK_ZEILEN_JE},
+                       {"ins/lim", iz::LIM_START, iz::LIM_ZEILEN, iz::LIM_ZEILEN_JE}, {"ins/host", iz::HOST_START, iz::HOST_ZEILEN, iz::HOST_ZEILEN_JE},
+                       {"ins/utility", iz::UTILITY_START, iz::UTILITY_ZEILEN, iz::UTILITY_ZEILEN_JE}, {"ins/bk", iz::BK_START, iz::BK_ZEILEN, iz::BK_ZEILEN_JE},
+                       {"ins/gate", iz::GATE_START, iz::GATE_ZEILEN, iz::GATE_ZEILEN_JE}, {"ins/mb", iz::MB_START, iz::MB_ZEILEN, iz::MB_ZEILEN_JE},
+                       {"ins/trans", iz::TRANS_START, iz::TRANS_ZEILEN, iz::TRANS_ZEILEN_JE},
+                       {"ins/bild", iz::BILD_START, iz::BILD_ZEILEN, iz::BILD_ZEILEN_JE}};
+  for (const Art& a : arten) {
+    char kopf[40], ende[40];
+    std::snprintf(kopf, sizeof kopf, "%s/1/", a.praefix);
+    std::snprintf(ende, sizeof ende, "%s/%d/", a.praefix, a.zeilen / a.je);
+    PRUEFE(std::strncmp(tab().def(basis + a.start).pfad, kopf, std::strlen(kopf)) == 0);   // first row of the first instance
+    PRUEFE(std::strncmp(tab().def(basis + a.start + a.zeilen - 1).pfad, ende, std::strlen(ende)) == 0);   // last row of the last instance
+    PRUEFE(std::strncmp(tab().def(basis + a.start + a.zeilen - a.je).pfad, ende, std::strlen(ende)) == 0);   // first row of the last instance
+    PRUEFE(std::strncmp(tab().def(basis + a.start + a.zeilen - a.je - 1).pfad, ende, std::strlen(ende)) != 0);   // the row before it is another instance
+  }
 }
 
 FALL(komp_zeilen_stehen_in_der_tabelle_und_gleichen_den_dj_zeilen) {

@@ -1,6 +1,5 @@
 // Prüfklick offline: jeder Einsatz liegt auf llround(sample_at(b)), bei konstantem Tempo und in einer Rampe,
 // bei Quantum 256 und 128; Schlag 1 lauter; "an" wirkt ab dem nächsten Schlag, "aus" beendet.
-// Derselbe Test mit -DCYPHERDJ_MUTATION_KLICK_BLOCKANFANG muss scheitern (CTest WILL_FAIL).
 #include <cmath>
 #include <cstdint>
 #include <vector>

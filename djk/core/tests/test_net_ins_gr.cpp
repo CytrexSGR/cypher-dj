@@ -1,6 +1,5 @@
 // 1.10 slice 4a seam S2: INS_GR (event 43) on the wire as /e/ins_gr ,sf (kanal = ins/komp/<n>, gr_db >= 0), §5.5f. Two events with different values so that
-// neither the path nor the value can be taken from a leftover. Mutation: CYPHERDJ_MUTATION_INS_GR_NICHT_GEROUTET (net_loop.cpp drops the event, as
-// before the route existed) turns case 1 red.
+// neither the path nor the value can be taken from a leftover.
 #include <cstring>
 #include <memory>
 

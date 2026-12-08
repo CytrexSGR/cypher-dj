@@ -51,6 +51,18 @@ test('a write on an instrument stream names the deaf field; clip is carried now,
   assert.deepEqual(trocken.hinweise, echt.hinweise, 'the dry run says what the write says');
 });
 
+test('spec stromfilter: on a stream with a filter target (Surge) cutoff and resonance are no longer named deaf; room is named with what the table has (regler-ueberall, pruefeFelder)', T, async (t) => {
+  const s = await live(t, 'tb4', 63);
+  const fs = await import('node:fs'), path = await import('node:path');
+  fs.writeFileSync(path.join(s.o.wirtBasis(), 'wirt-bass.json'), JSON.stringify({ bereit: true, klang: 'Sawteeth', art: 'lv2', plugin: 'Surge XT', cc_zuordnung: { 74: 'a_filter1_cutoff', 71: 'a_filter1_resonance' } }));
+  const text = 'note("c3 ~ ~ ~").room(0.4).lpf(200).resonance(5)';
+  const r = await s.post('/strudel', { strom: 2, text });
+  assert.equal(r.code, 200, JSON.stringify(r));
+  assert.match(r.j.hinweise[0], /^room: Surge has no room \(has cutoff cc74, resonance cc71/, JSON.stringify(r.j.hinweise));
+  assert.doesNotMatch(r.j.hinweise[0], /no effect on a stream/);
+  assert.equal(r.j.hinweise.length, 1, 'cutoff and resonance say nothing: the table answers them');
+});
+
 test('the deaf-field hint comes before the map hints and counts in the three of wave 26', T, async (t) => {
   const s = await live(t, 'tb2', 61);
   await s.post('/strudel', { strom: 1, text: 's("bd*4")' });

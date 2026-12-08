@@ -22,11 +22,9 @@ to 2^(+-2).
 Run after changing the tables:  python3 build_chorus.py   (writes demos/ and paneele/, deterministic).
 """
 import math
-import pathlib
 
-from build_modulation import graph, knob, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, regler, wahl_steuerung
 
-HIER = pathlib.Path(__file__).parent
 NAME = "fx-chor-drei"
 
 EXC_MS = 6.0                         # delay swing of a voice at Depth 1
@@ -248,10 +246,7 @@ def baue():
 
 
 def main():
-    g, p = baue()
-    schreibe(HIER / "demos" / f"{NAME}.json", g)
-    schreibe(HIER / "paneele" / f"{NAME}.json", p)
-    print(f"wrote {NAME}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus({NAME: baue})
 
 
 if __name__ == "__main__":

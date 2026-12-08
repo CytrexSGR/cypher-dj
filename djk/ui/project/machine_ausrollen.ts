@@ -6,7 +6,7 @@ import type { Maschine, MaschinenZelle, Note } from './model.ts';
 import { MZ_LISTE_MAX, MZ_SCHLEIFE_MAX, MZ_STROM_MAX, RB_PARAMETER } from './model_types.ts';
 import { laneWert } from './lane.ts';
 import { mzBahnenPruefung } from './envelope.ts';
-import { euklidMuster } from './machine_euklid.ts';
+import { euklidMuster } from '../public/maschine/bar_euklid.js';
 import { artVonTyp, type SpurArt } from './machine_kind.ts';
 
 /** [beat, ton, vel, art] or with knob triples [[k, w, rel], ...] (art 1 only); art 1 on, 0 off, 2 late off (after the note-ons of its sample) */

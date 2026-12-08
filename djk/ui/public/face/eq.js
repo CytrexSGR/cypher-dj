@@ -7,6 +7,7 @@ import { EQ_TYPEN, EQ_STEIL, EQ_PLATZ, EQ_BAENDER, EQ_BAND_PARAMETER, EQ_KOPF_PA
   eqBandName, eqDynName, eqTitel, parameterVon } from '../production/inserts.js';
 import { baueAnzeige, ziehbar } from './display.js';
 import { baueReglerPlatte } from './frame.js';
+import { klemme } from '../util.js';
 
 export const EQ_ACHSEN = { x: { min: 10, max: 22000, log: true }, y: { min: -30, max: 30 } };
 export const EQ_BODEN_DB = -120;   // a notch at exactly its centre is minus infinity in the formula
@@ -14,7 +15,6 @@ export const EQ_BODEN_DB = -120;   // a notch at exactly its centre is minus inf
 const FREQ = [10, 22000], GAIN = 24, Q = [0.1, 18];
 const WURZEL_HALBE = Math.SQRT1_2;   // Rust FRAC_1_SQRT_2: the Q of the last cut section is scaled by q / this (0.707 typed gives -3.0116 instead of -3.0103 at the cut)
 const endlich = (x) => typeof x === 'number' && Number.isFinite(x);
-const klemme = (x, a, b) => Math.min(b, Math.max(a, x));
 const oder = (x, vorgabe) => (endlich(x) ? x : vorgabe);
 
 /** comp. band.rs proportional_q: a bell gets narrower the more it cuts or boosts: q at 12 dB, half of it at 0 dB, one and a half times at 24 dB. */

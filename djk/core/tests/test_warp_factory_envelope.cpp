@@ -105,13 +105,7 @@ Erg lauf(const cdj::ArrAudio* a, int modus, const Tab& tab, const Opt& o) {
     e.ans_vor = t.werk->zaehler().ansaetze;
     t.laden(bau(o.tab_gleich ? tab : o.tab2, o.ende_marker2 != 0.0 ? o.ende_marker2 : o.clip_beats * FB));
     t.lauf(t.s + 512);
-#ifdef CYPHERDJ_MUTATION_ARR_HK_WERK_BINDUNG_OHNE
-    // error case: the cursor of the voice stays on the table of the OLD snapshot. Deleting that snapshot would end the run in a use after free (SEGV, which ctest does not count as
-    // a failed assertion); so the snapshot stays alive here and the mutation turns the level checks red. The real use after free is shown with WERK_HK_FREIGABE_ECHT=1 (under ASan).
-    const bool freigeben = o.freigeben && std::getenv("WERK_HK_FREIGABE_ECHT") != nullptr;
-#else
     const bool freigeben = o.freigeben;
-#endif
     if (freigeben && !t.alt.empty()) {   // the old snapshot goes: from here on nothing may read it
       delete t.alt.front();
       t.alt.erase(t.alt.begin());

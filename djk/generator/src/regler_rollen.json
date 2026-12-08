@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "_hinweis": "Roles of the Strudel text for instrument streams, tracks and lanes (spec regler-ueberall 2.2). `labels` are tiers of lowercase knob labels: the lowest knob number of the first tier that has a knob wins (cutoff: a knob named Cutoff beats one named Filter, as filter() in ui/project/pattern_targets.ts does today). `aliasse` are other spellings of the role name in the text. `extra` roles are registered once as global Strudel controls (spec 1).",
+  "rollen": {
+    "cutoff":    { "labels": [["cutoff"], ["filter"]] },
+    "resonance": { "labels": [["reso", "resonance"]] },
+    "lpenv":     { "labels": [["env amount", "filter env", "env depth", "wave env amount"]] },
+    "drive":     { "labels": [["drive", "overdrive", "crush"]] },
+    "wt":        { "labels": [["wave position", "position", "od position"]] },
+    "attack":    { "labels": [["attack"]] },
+    "decay":     { "labels": [["decay"]] },
+    "release":   { "labels": [["release"]] },
+    "level":     { "labels": [["level", "volume"]] },
+    "tune":      { "labels": [["pitch", "tune"]] },
+    "detune":    { "labels": [["detune"]] },
+    "room":      { "labels": [["hall mix"]] },
+    "delay":     { "labels": [["delay mix"]] },
+    "wobble":    { "labels": [["wobble depth", "lfo 1 depth"]] }
+  },
+  "aliasse": { "lpq": "resonance", "reso": "resonance", "pos": "wt" },
+  "extra": ["reso", "pos", "level", "tune", "wobble"]
+}

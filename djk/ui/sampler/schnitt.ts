@@ -16,7 +16,7 @@ import { findeAnschlaege, type Anschlag } from '../project/transients.ts';
 import { geraetGraph, geraetName, geraetPanel } from './device.ts';
 import { ladeDatei, ladeDateiPfad } from './file.ts';
 import { leseWavF32 } from './wav.ts';
-import { pruefeBkSchreiben } from './bk_schutz.ts';
+import { schreibeBkAtomar } from './bk_schutz.ts';
 import { findePausen, wortGrenzen } from './sprache_schnitt.ts';
 import { WorteUngueltig, leseLoopWorte, leseWorte, sha256Datei, woerterInFrames, type WortFrames } from './worte.ts';
 
@@ -246,12 +246,6 @@ export const SCHNITT_METHODEN: Record<string, Methode> = {
   },
 };
 
-const einsFile = (datei: string, inhalt: Buffer | string): void => {
-  pruefeBkSchreiben(datei);
-  fs.mkdirSync(path.dirname(datei), { recursive: true });
-  const tmp = `${datei}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
-  try { fs.writeFileSync(tmp, inhalt); fs.renameSync(tmp, datei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
-};
 const json = (x: unknown): string => `${JSON.stringify(x, null, 2)}\n`;
 
 const slug = (name: string): string => {
@@ -301,10 +295,10 @@ export function legeSchnitt(a: { quelle: Quelle; name?: string; methode?: string
   s.geaendert = s.erstellt;
   const f = dateien(id, o);
   try {
-    einsFile(f.audio, Buffer.from(q.daten.buffer, q.daten.byteOffset, q.daten.byteLength));
-    einsFile(f.graph, json(geraetGraph(s)));
-    einsFile(f.panel, json(geraetPanel(s)));
-    einsFile(f.schnitt, json(s));
+    schreibeBkAtomar(f.audio, Buffer.from(q.daten.buffer, q.daten.byteOffset, q.daten.byteLength));
+    schreibeBkAtomar(f.graph, json(geraetGraph(s)));
+    schreibeBkAtomar(f.panel, json(geraetPanel(s)));
+    schreibeBkAtomar(f.schnitt, json(s));
   } catch (e) {
     for (const p of [f.audio, f.graph, f.panel, path.join(store, id)]) { try { fs.rmSync(p, { recursive: true, force: true }); } catch { /* the original error is the one to report */ } }
     throw e;
@@ -333,7 +327,7 @@ export function anschlaegeVon(s: Schnitt, o: Ordner = {}): Anschlag[] {
 export function sichereSchnitt(id: string, o: Ordner = {}): () => void {
   const f = dateien(id, o);
   const stand = [f.graph, f.panel, f.schnitt].map((p) => { try { return { p, inhalt: fs.readFileSync(p) as Buffer | null }; } catch { return { p, inhalt: null as Buffer | null }; } });
-  return () => { for (const { p, inhalt } of stand) { if (inhalt === null) fs.rmSync(p, { force: true }); else einsFile(p, inhalt); } };
+  return () => { for (const { p, inhalt } of stand) { if (inhalt === null) fs.rmSync(p, { force: true }); else schreibeBkAtomar(p, inhalt); } };
 }
 
 /** Writes a changed cut in place (E5): graph, panel, then `schnitt.json`, each by temp file plus rename; sets `geaendert` (always later than the previous
@@ -345,9 +339,9 @@ export function schreibeGeaendert(s: Schnitt, o: Ordner = {}): void {
   if (s.geaendert !== undefined && t <= s.geaendert) t = new Date(Date.parse(s.geaendert) + 1).toISOString();
   s.geaendert = t;
   try {
-    einsFile(f.graph, json(geraetGraph(s)));
-    einsFile(f.panel, json(geraetPanel(s)));
-    einsFile(f.schnitt, json(s));
+    schreibeBkAtomar(f.graph, json(geraetGraph(s)));
+    schreibeBkAtomar(f.panel, json(geraetPanel(s)));
+    schreibeBkAtomar(f.schnitt, json(s));
   } catch (e) {
     try { zurueck(); } catch { /* the original error is the one to report */ }
     throw e;

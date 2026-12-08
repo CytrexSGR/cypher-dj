@@ -5,13 +5,15 @@
 // [0, clip loop) repeat with every loop copy of the clip; unlinked (verknuepft: false): they repeat modulo the envelope's own loop_beats from the clip
 // start over the whole clip. `verknuepft: true` and an empty list are never written.
 import { laneWert, type Punkt } from './lane.ts';
+import { SURGE_CC_ZIELE, istSurgeCcZiel } from './surge_cc.ts';
 import { AUTO_FORMEN, LOOP_MIN, MAX_BEAT, MAX_LANE_PUNKTE, istObjekt, passtGeraetZiel, type Clip } from './model.ts';
 
 export interface Huellkurve { ziel: string; verknuepft?: false; loop_beats?: number; punkte: Punkt[] }
 // 1.12 slice 7: the last 64 are the bk knobs (BK_ZIELE of model.ts, which imports this file)
 export const HK_GERAET = ['geraet.lautstaerke', 'geraet.cutoff', 'geraet.resonanz', 'geraet.env_mod',
   ...Array.from({ length: 64 }, (_, i) => `geraet.k${i + 1}`)];
-export const HK_ZIELE = ['gain', 'transpose', 'spur_fader', 'spur_pan', ...HK_GERAET];
+// strand F: the Surge CC targets geraet.cc<c> (surge_cc.ts), absolute 0..1 like transpose is absolute, not a modulation
+export const HK_ZIELE = ['gain', 'transpose', 'spur_fader', 'spur_pan', ...HK_GERAET, ...SURGE_CC_ZIELE];
 // stage 3 (S2): `send.<return id>`, the absolute send level in dB of a MIDI clip; the playback folds it into the track's send lane (envelope_send.ts)
 export const SEND_HK = /^send\.[A-Za-z][A-Za-z0-9_-]{0,31}$/;
 /** the return id of a `send.<id>` envelope target, or null */
@@ -22,10 +24,13 @@ export function HK_BEREICH(ziel: string): { min: number; max: number } {
   if (ziel === 'spur_fader') return { min: -60, max: 6 };
   if (ziel === 'spur_pan') return { min: -2, max: 2 };
   if (SEND_HK.test(ziel)) return { min: -200, max: 6 };
+  if (istSurgeCcZiel(ziel)) return { min: 0, max: 1 };
   return { min: -1, max: 1 };
 }
 // modulation targets act relative to the track's value (a relative lane in the playback, D9); gain and transpose are absolute
-export const istModulation = (ziel: string): boolean => ziel === 'spur_fader' || ziel === 'spur_pan' || ziel.startsWith('geraet.');
+// geraet.cc<c>: absolute (strand F)
+export const istModulation = (ziel: string): boolean =>
+  ziel === 'spur_fader' || ziel === 'spur_pan' || (ziel.startsWith('geraet.') && !istSurgeCcZiel(ziel));
 type ClipArt = { art: string; laenge_beats: number };
 type SpurArt = { art: string; geraet?: unknown };
 // Which target a clip may carry: gain on audio, transpose on MIDI, geraet.* on MIDI clips of tracks whose device owns that parameter

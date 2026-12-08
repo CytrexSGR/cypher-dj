@@ -17,6 +17,8 @@ import sys
 HIER = os.path.dirname(os.path.realpath(__file__))
 DJK = os.path.dirname(HIER)
 sys.path.insert(0, DJK)
+sys.path.append(os.path.join(DJK, "contract"))
+import ports as portregel  # noqa: E402  (docs/interfaces/ports.json)
 
 MIN_FREI = 5 * 1024 ** 3
 HAENGT = 60  # seconds for the whole systemlage.sh run (its own probe is bounded by SYSTEMLAGE_FRIST, default 15)
@@ -96,8 +98,10 @@ def tabelle(sfx, v):
         return w if type(w) is int and 1024 <= w <= 56535 else vorgabe
 
     kk, lk = lies("KERN_KONFIG", "kern.toml"), lies("LS_KONFIG", "leitstand.toml")
-    return [("udp", zahl(kk, "udp_port", 47100) + v, "core commands"), ("udp", zahl(lk, "abo_port", 47110) + v, "leitstand subscriber"),
-            ("tcp", zahl(lk, "ws_port", 47200) + v, "leitstand websocket"), ("udp", 47150 + v, "page subscriber"), ("tcp", 47300 + v, "page")]
+    b = portregel.PORT_BASIS
+    return [("udp", zahl(kk, "udp_port", b["kern"]) + v, "core commands"), ("udp", zahl(lk, "abo_port", b["leitstand_abo"]) + v, "leitstand subscriber"),
+            ("tcp", zahl(lk, "ws_port", b["leitstand_ws"]) + v, "leitstand websocket"), ("udp", b["seite_abo"] + v, "page subscriber"),
+            ("tcp", b["seite"] + v, "page")]
 
 
 def ports(sfx, v):
@@ -167,13 +171,16 @@ def cuda():
     if antwort == "CUDA":
         melde("OK", "PyTorch sees the GPU" + (f" ({gpu})" if gpu else ""))
     elif antwort == "CPU":
-        melde("NOTE", "PyTorch is installed but torch.cuda.is_available() is false; stem separation needs a GPU and is refused without one, analysis runs on the CPU",
-              "check the NVIDIA driver, or install a CUDA build of PyTorch in the workshop venv" if gpu else "")
+        melde("NOTE", "PyTorch is installed but torch.cuda.is_available() is false; "
+                      "stem separation runs on the CPU (htdemucs, four stems, slow), analysis runs on the CPU",
+              "for the fast six-stem path check the NVIDIA driver, or install a CUDA build of PyTorch in the workshop venv" if gpu else "")
     elif gpu:
-        melde("NOTE", f"GPU found ({gpu}) but PyTorch is missing in the workshop venv; stem separation needs a GPU and is refused without it, analysis runs on the CPU",
+        melde("NOTE", f"GPU found ({gpu}) but PyTorch is missing in the workshop venv; "
+                      "stem separation is unavailable until PyTorch is installed, analysis runs on the CPU",
               "set up the workshop venv with a CUDA build of PyTorch")
     else:
-        melde("NOTE", "no usable GPU (no NVIDIA driver and no CUDA PyTorch); stem separation needs a GPU and is refused, analysis runs on the CPU")
+        melde("NOTE", "no usable GPU and no PyTorch in the workshop venv; stem separation is unavailable until PyTorch is installed (a CPU build is enough), "
+                      "analysis runs on the CPU")
 
 
 def katalog():

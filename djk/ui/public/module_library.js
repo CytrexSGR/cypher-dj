@@ -1,5 +1,6 @@
 // MODULES tab of the library (plan live-module task 10): the saved live modules (GET /module), a search field and a PLACE button that puts the module
 // into the open project (POST /modul/einsetzen). Own file so the DJ view (app.js) only binds it.
+import { standardRuf } from './util.js';
 const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 // Sources of a module for a loop deck cell (loop deck P4): the main loop and each stem the module really has (`stem_namen` of GET /module).
@@ -19,10 +20,7 @@ export function modulZeilen(liste) {
 
 /** Binds the tab. ruf(methode, pfad, body?) -> {code, j}, melde(text) shows a message; both default to fetch and nothing. */
 export function bindeModule({ reiter, tabelle, ruf, melde = () => {}, laden = null }) {   // laden(deck, quelle): into a loop deck (ladeInDeck of the loop deck view)
-  const http = ruf ?? (async (methode, pfad, body) => {
-    const r = await fetch(pfad, { method: methode, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-    return { code: r.status, j: await r.json().catch(() => ({})) };
-  });
+  const http = ruf ?? standardRuf;
   tabelle.innerHTML = '<div class="lib-filter"><input type="search" data-modul-suche aria-label="Search modules" placeholder="Search modules: title, artist, set, date, key" autocomplete="off"></div>'
     + '<table><thead><tr><th>Title</th><th>Artist</th><th>Key</th><th>Date</th><th>Set</th><th></th></tr></thead><tbody data-modul-liste></tbody></table>';
   const suche = tabelle.querySelector('[data-modul-suche]'), liste = tabelle.querySelector('[data-modul-liste]');

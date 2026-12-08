@@ -6,6 +6,8 @@
 //! Version 2: a 16 x 16 patch field (`matrix` node `feld`) with default pins of set A, two `funktion` blocks, a real `lpg`.
 use baukasten_dsp::{uebersetze, Programm, REGLER};
 use realfft::RealFftPlanner;
+mod signals;
+use signals::{parallel, schreibe_wav};
 
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/synth-kraken.json");
@@ -44,16 +46,6 @@ fn programm_mit(knoepfe: &[(usize, f32)], feld: &Feld) -> Programm {
 
 fn programm(knoepfe: &[(usize, f32)]) -> Programm { programm_mit(knoepfe, &Feld::Vorgabe) }
 
-/// run `f` over `items` on all cores, results in order
-fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(items.len().max(1));
-    let teile: Vec<&[T]> = items.chunks(items.len().div_ceil(n).max(1)).collect();
-    std::thread::scope(|s| {
-        let h: Vec<_> = teile.iter().map(|t| s.spawn(|| t.iter().map(&f).collect::<Vec<R>>())).collect();
-        h.into_iter().flat_map(|h| h.join().unwrap()).collect()
-    })
-}
-
 // ---------------------------------------------------------------- measurement helpers
 
 fn db(v: f64) -> f64 { 10.0 * v.max(1e-30).log10() }
@@ -83,16 +75,6 @@ fn schwerpunkt(x: &[(f32, f32)]) -> f64 {
 }
 fn rms_db(x: &[(f32, f32)]) -> f64 {
     db(x.iter().map(|(l, r)| (*l as f64).powi(2) + (*r as f64).powi(2)).sum::<f64>() / (2 * x.len()) as f64)
-}
-fn schreibe_wav(pfad: &std::path::Path, x: &[(f32, f32)]) {
-    let n = x.len() as u32 * 4;
-    let mut b = Vec::new();
-    b.extend(b"RIFF"); b.extend((36 + n).to_le_bytes()); b.extend(b"WAVEfmt ");
-    b.extend(16u32.to_le_bytes()); b.extend(1u16.to_le_bytes()); b.extend(2u16.to_le_bytes());
-    b.extend(48_000u32.to_le_bytes()); b.extend((48_000u32 * 4).to_le_bytes()); b.extend(4u16.to_le_bytes()); b.extend(16u16.to_le_bytes());
-    b.extend(b"data"); b.extend(n.to_le_bytes());
-    for (l, r) in x { for v in [l, r] { b.extend(((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()); } }
-    std::fs::write(pfad, b).unwrap();
 }
 
 fn spiele(p: &mut Programm, sekunden: f32) -> Vec<(f32, f32)> {

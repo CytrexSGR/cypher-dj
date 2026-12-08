@@ -260,7 +260,7 @@ const geraetSchluessel = (spur) => {
   if (g?.art === 'intern') return g.name === 'bk' ? `bk:${g.graph}` : g.name === 'kit' ? `kit:${g.kit}` : 'rb338';
   return `anderes:${spur?.id}`;
 };
-const artVon = (spur) => { const g = spur?.geraet; return g?.art === 'intern' && ['bk', 'kit', 'rb338'].includes(g.name) ? g.name : 'anderes'; };
+const artVon = (spur) => { const g = spur?.geraet; if (g?.art === 'wirt' && g.name === 'surge') return 'surge'; return g?.art === 'intern' && ['bk', 'kit', 'rb338'].includes(g.name) ? g.name : 'anderes'; };
 const instrumentSpuren = (projekt, platz) => seqAnsicht(projekt, platz).folgen.filter((f) => f.spur.art === 'instrument').map((f) => f.spur);
 // The empty entries (a failed request keeps one for INFO_WARTEN) of the devices of the place are forgotten: the next draw asks again.
 export function vergissLeereInfos(projekt, platz) {
@@ -328,7 +328,7 @@ const gleich = (alt, neu) => !!alt && alt.art === 'intern' && alt.name === neu.n
 export function wechselBefehle(spur, clip, geraetNeu, info) {
   if (gleich(spur.geraet, geraetNeu)) return { befehle: [], frage: null, meldung: null };
   const art = geraetArtNeu(geraetNeu);
-  const passt = (ziel) => { const nr = reglerSchluessel(ziel); return nr === null || (typeof nr === 'number' ? art === 'bk' : art === 'rb338'); };
+  const passt = (ziel) => { const nr = reglerSchluessel(ziel); return nr === null || (typeof nr === 'number' ? art === 'bk' : !nr.startsWith('cc') && art === 'rb338'); };   // a Surge CC lane (cc<c>) fits none of the devices a track can switch to
   if ((spur.automation ?? []).some((l) => !passt(l.ziel))) return { befehle: [], frage: null, meldung: AUTOMATION_MELDUNG };
   const weg = (clip?.huellkurven ?? []).filter((h) => !passt(h.ziel));
   const befehle = [...weg.map((h) => ({ befehl: 'huellkurve_loeschen', clip_id: clip.id, ziel: h.ziel })), { befehl: 'spur_aendern', spur_id: spur.id, geraet: geraetNeu }];

@@ -2,6 +2,7 @@
 // The envelope is exact (instruments/modular_dsp/src/adsr.rs: attack linear, decay and release one-pole exponential, times are seconds to -60 dB).
 // The filter curve is a MODEL: a 2-pole resonator or a 4-pole ladder style cascade, not the measured response of the circuit in the graph.
 // Every function returns [[x, y], ...] in a box of `breite` x `hoehe` pixels, y growing downwards. No DOM.
+import { klemme } from './util.js';
 
 const MIN_STUFE = 4;           // px: the shortest drawn stage of an envelope
 const SUSTAIN_ANTEIL = 0.2;    // share of the width kept for the sustain plateau (its length is not a time)
@@ -93,7 +94,6 @@ export const nullDbY = (hoehe) => hoehe * DB_OBEN / (DB_OBEN - DB_UNTEN);
 // ---- wavetable display (stacked frames in pseudo-3D, like a wavetable oscillator view) ----
 // The warp phase maps repeat modular_dsp/src/wavetable.rs (Warp::neu / abbilden): 0 off, 1 bend, 2 asym, 3 sync.
 // No anti-aliasing here: this is a picture of the shape, not the signal path.
-const klemme = (x, a, b) => Math.min(b, Math.max(a, x));
 /** Warp depth as the DSP takes it: bend and asym -1..1, sync 0..1, off ignores it. */
 export const wtTiefe = (modus, tiefe) => (modus === 3 ? klemme(num(tiefe), 0, 1) : klemme(num(tiefe), -1, 1));
 /** Phase map: read phase p (0..1) to { q: table phase 0..1, g: gain of the soft edge (sync only) }. modus 0 off, 1 bend, 2 asym, 3 sync. */

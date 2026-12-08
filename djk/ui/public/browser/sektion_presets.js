@@ -6,9 +6,9 @@ import { PresetPanel, registerId } from '../presets.js';
 import { FAVORITEN_SLUG } from '../usage.js';
 import { postenVonPreset } from '../collections.js';
 import { zeigeKollektionsMenue } from './kollektion_menue.js';
+import { esc } from '../util.js';
 
 export const NICHT_DA = 'Not available in this build yet';
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ok2 = (r) => r.status >= 200 && r.status < 300;
 
 /** The keys PREVIEW, EXPORT and the star of one row (HTML, appended to its action group). `id` is the register id; `nicht` = {vorschau, export, stern}: the route answered 404.

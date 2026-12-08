@@ -332,6 +332,131 @@ sound replaced by a click; if not, the notes are doing the work and they cannot.
 **Pitfall:** trying to reach the style through the sound. A drive knob only amplifies what the pattern plays: it turns an even
 note list into a louder even note list, which is still not the style. Write the attack first, then find the tone (`sound.md` K22).
 
+## S16: A MIDI stage chain you can bypass
+
+**When:** a feel (chords, scale, arp, velocity, chance, groove) should be tried and taken back in one call.
+
+**Play:** `proj_aendern midi_stufe_setzen {spur_id, midi: {akkord, skala, arp, velocity, chance, groove}}` on an instrument track. The
+order of the chain is fixed: chord, scale, arp, velocity, chance, groove. `aus: true` bypasses the whole chain and keeps the
+settings; `midi: null` removes it.
+
+**Why it works:** real-time MIDI effects sit on the track, can be changed, bypassed or deleted at any time, and the notes stay
+untouched. Source: Pejrolo 2011, real-time MIDI effects.
+
+**Vary:** A/B a feel in a listening round: `aus: true` against `aus: false`; the same chain with another `saat`.
+
+**Check:** `proj_lage` midi: `zaehler.verloren` stays 0, `ein` and `aus` count what went in and out.
+
+**Pitfall:** the stage is per track, not per section; for a section with another feel use a second track or clip. Project
+instrument tracks only, not live Strudel streams.
+
+## S17: The arpeggiator as a move at section boundaries
+
+**When:** a held chord clip needs rhythm and a change at a boundary without new notes.
+
+**Play:** `midi_stufe_setzen arp {muster, sync, rate, oktaven, gate}` under a held chord clip.
+
+```
+muster:   up | down | updown | downup | played | random | chord
+rate:     sync true 1/16 (1/16t or 1/8t for triplet feel), or sync false hz 0.5..40
+build:    oktaven 2, muster updown, gate 0.5          break: oktaven 1, muster played, gate 0.9
+```
+
+`gate` 0.3 is staccato, 0.9 legato. Combine with `velocity kurve` and `chance` on the same stage.
+
+**Why it works:** direction, velocity, range, length of the notes and octave span are the arpeggio's parameters; changing one at
+a boundary reads as a new section. Source: Pejrolo 2011, arpeggiator.
+
+**Vary:** `chance` 80 for dropouts; `rate` 1/16t in the second 8 bars.
+
+**Check:** `proj_lage` midi `arp` shows `schritt_ms` and `gate_ms` at the project tempo.
+
+**Pitfall:** H12 and S11 write arpeggios by hand in Strudel; use the stage when the clip is a chord and you want to change the
+arp without rewriting it.
+
+## S18: Small pitch gestures: slide in, light vibrato, fall-off
+
+**When:** a synthesised lead is stiff, or a phrase ends with nothing marking its end.
+
+**Play:** vibrato only on notes of half a bar or more, through a vibrato knob where the instrument has one (`knobs.md`: chip-dreieck
+k3, fm-lead k3, hartsync-lead k6, chip-puls k5):
+
+```text
+werte k6 1/16 .1 . . . . . . . .6 . . . . . . .
+```
+
+elsewhere a `modulation` slot with an LFO to `osc.hz` at about 5 to 6 Hz and a few cents of depth. The fall-off: on the last
+note of a 4 or 8-bar phrase only, a short falling run with a long note length, on an instrument with a glide knob
+(`bass-banddrive` k9):
+
+```strudel
+// key: C:minor
+// bars: 4
+note("<[c3 ~ eb3 g3 ~ c4 bb3 g3]!3 [c3 ~ eb3 g3 ~ bb3 g3 eb3]>").clip("<1!3 1.2>")
+```
+
+Pair it with a short last note and a delay throw (M10). A SEQ `transpose` lane on its own is a step, not a glide.
+
+**Why it works:** slides and light vibrato cover the stiffness of a synthesised patch; short and long drops, a falling pitch at
+the end of a phrase, mark the end. Source: Pejrolo 2011, pitch bend, modulation and drops.
+
+**Vary:** slide in on the first note of a phrase (a one-step transpose offset); fall-off only every second phrase.
+
+**Check:** `oszilloskop` or `spektrum` shows the pitch moving on the long notes only. The late start of the vibrato is our
+taste, not the book's.
+
+**Pitfall:** vibrato on every note; it turns to a wobble.
+
+## S19: Articulation as a per-step lane
+
+**When:** a string, pluck or guitar part sounds the same on every note.
+
+**Play:** write the notes first, then a second pass: a SEQ lane on the instrument's strong articulation knob, per step. On
+`saite-gitarre`, k2 Damping is strong in `knobs.md`: high damping is a muted note, low a ringing one.
+
+```text
+folge git bk:saite-gitarre 1bar
+noten git 1/8 c1 c1 g1 c1 eb1 c1 g1 bb0
+werte k2 1/8 .9 .9 .1 .9 .1 .9 .1 .9
+werte len 1/8 1 1 2 1 2 1 2 1
+```
+
+Change the order of the muted and ringing steps per section.
+
+**Why it works:** switching between articulations inside one part is what keeps a string part alive. Source: Pejrolo 2011,
+articulation changes.
+
+**Vary:** a ringing note on the downbeat only; add a `clip` change (R19) on the muted steps.
+
+**Check:** `spektrum`: the muted steps are darker; a knob without effect in `knobs.md` is the wrong lane.
+
+**Pitfall:** the knob numbers are per graph; read `knobs.md` and do not copy k2 to another instrument.
+
+## S20: A 16-step arp with holes at steps 5 and 11
+
+**When:** an arpeggio under a sustained pad is regular and sounds like a machine.
+
+**Play:** 16 eighths over two bars (a two-bar cycle), steps 5 and 11 off, so the gaps do not sit on the bar lines:
+
+```strudel
+// key: A:minor
+// bars: 2
+n("0 3 5 7 ~ 3 5 7 0 3 ~ 7 5 3 0 7").scale("A2:minor").slow(2).clip(0.6)
+```
+
+Or the MIDI stage (arp, rate 1/8, 16 steps). Put it on a short pluck next to the sustained pad (K17).
+
+**Why it works:** the book: mix things up by skipping a few steps in odd places. Holes at 5 and 11 are asymmetric in the cycle, so the figure
+phrases against the pad instead of ticking.
+
+**Vary:** a shorter gate for staccato; low, high or wide transposition of the span.
+
+**Check:** the render shows two silent eighths at distinct positions, not at the start of a bar.
+
+**Pitfall:** holes at steps 1 and 9: they only look like a rest on the bar line (`sequences.md` S17 for section boundaries).
+
+Source: Pejrolo/Metcalfe 2017, arpeggiator with skipped steps.
+
 ## The rule behind this file
 
 Fix the rhythm with on-beat, offbeat and syncopation first. Then add variation through velocity, note length and pitch, one

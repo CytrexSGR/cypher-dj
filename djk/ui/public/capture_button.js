@@ -1,6 +1,7 @@
 // REC MIX (journey tours, task 2): the header key that records the master mix of the studio to a WAV file (POST /mitschnitt/start|stopp, GET /mitschnitt/stand).
 // Idle: "REC MIX". Running: a red dot and the elapsed time "REC 12:34", read from /mitschnitt/stand once per second, only while the tab is visible.
 // A click while running stops and shows one line "Saved: <file name>" (the full path in the title) for 10 s. A refusal shows its reason text in the same place.
+import { standardRuf } from './util.js';
 const MELDUNG_MS = 10000;
 export const RUHE_TEXT = 'REC MIX';
 export const RUHE_TITEL = 'Record the master mix of the studio to a WAV file; click again to stop';
@@ -16,10 +17,7 @@ const dateiName = (pfad) => String(pfad ?? '').split('/').pop() || String(pfad ?
 /** Binds the key. ruf(methode, pfad, body?) -> {code, j} (default: fetch); zeit gives the timers and the tab visibility (tests inject them).
  *  Returns { tick, klick, zustand }: tick() = one stand poll, klick() = what a click does. */
 export function bindeMitschnitt({ knopf, ruf, zeit = {}, sichtbar }) {
-  const http = ruf ?? (async (methode, pfad, body) => {
-    const r = await fetch(pfad, { method: methode, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-    return { code: r.status, j: await r.json().catch(() => ({})) };
-  });
+  const http = ruf ?? standardRuf;
   const setzeInterval = zeit.setInterval ?? ((f, ms) => setInterval(f, ms)), loescheInterval = zeit.clearInterval ?? ((id) => clearInterval(id));
   const setzeTimeout = zeit.setTimeout ?? ((f, ms) => setTimeout(f, ms)), loescheTimeout = zeit.clearTimeout ?? ((id) => clearTimeout(id));
   const istSichtbar = sichtbar ?? (() => typeof document === 'undefined' || document.visibilityState !== 'hidden');

@@ -29,6 +29,18 @@ export const HOER = { alpha: 0.3, boden: 60, s_spek: 6, s_fuelle: 1.5, s_pegel: 
 /** Marker at the end of the text of a place at the range end of its knob, and the state text of a round in which no knob is audible. */
 export const ANSCHLAG_TEXT = 'max';
 export const KEIN_KNOPF_TEXT = 'no knob of this sound makes an audible difference on this pattern';
+/** The state text of a round that found nothing while knobs are bound: names each knob (number and label), why (automation lane, clip envelope, or
+ *  a project LFO / follower with its depth) and that the measured difference of a modulated knob is damped. Used instead of KEIN_KNOPF_TEXT only
+ *  when something is bound. */
+export function gebundenText(k: { knopf: string; label: string; bindung: 'lane' | 'huellkurve' | 'modulator'; tiefe?: number; art?: string }[]): string {
+  const einer = (x: (typeof k)[number]): string => `${x.knopf} (${x.label}) ${x.bindung === 'lane' ? 'is driven by an automation lane and is not measured'
+    : x.bindung === 'huellkurve' ? 'is driven by a clip envelope and is not measured'
+      : `is moved by a project ${x.art ?? 'modulator'} (depth ${(x.tiefe ?? 0).toFixed(2)})`}`;
+  const mod = k.some((x) => x.bindung === 'modulator');
+  return `${KEIN_KNOPF_TEXT}; ${k.map(einer).join('; ')}`
+    + (mod ? '. The modulator keeps moving a knob it modulates, so the measured difference of that knob is damped'
+      + ' (a pick moves the centre of the swing; the swing is cut at the knob ends)' : '');
+}
 
 /** One measurement as the round needs it: the features and the 30 third-octave levels (dB) of the mean spectrum (silent: 30 x -200). */
 export interface Messung { m: Merkmale; bild: readonly number[] }

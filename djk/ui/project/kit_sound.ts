@@ -1,7 +1,6 @@
 // Set the static sound parameters of one pad (kit.json schema 2, 8E-4d): pitch, window, envelope, hold, choke group, key-follow range.
 // Only kit.json is rewritten (temp file plus rename); the audio files stay untouched. A kit that a project names is copied first (like kit_pad.ts).
 // Schema 1 stays schema 1 until the first parameter is set; when the last one is removed again the file goes back to schema 1.
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT_NAME } from './model.ts';
@@ -9,6 +8,7 @@ import { KitFehler, SCHEMA2_SCHLUESSEL, kitBenutzer, kopiereKit, pruefeKlangPara
 import { leseKit } from '../areas/proj/kits.ts';
 import { kitsOrdnerVon } from './kit_storage.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
+import { schreibeAtomar } from '../atomar.ts';
 
 export const KIT_KLANG_RATE = 48000;
 export type KlangEin = {
@@ -81,8 +81,7 @@ export async function stelleKlangEin(d: KlangEin, o: VerwaltungsOpt): Promise<Kl
     if (g !== null) throw bad(g);
     // keep the layout of the file (compact or indented, final newline) so that an undone edit is byte-equal to the original
     const rueck = JSON.stringify(j, null, text.includes('\n') ? 1 : undefined) + (text.endsWith('\n') ? '\n' : '');
-    const tmp = `${jDatei}.${crypto.randomBytes(5).toString('hex')}.tmp`;
-    try { fs.writeFileSync(tmp, rueck); fs.renameSync(tmp, jDatei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+    schreibeAtomar(jDatei, rueck, { endung: 'tmp', schema: 'zufall', mkdir: false, aufraeumen: true });
     return { name, kopie, pad: d.pad, schema: j.schema as 1 | 2, klang: kl };
   } catch (e) {
     if (kopie) fs.rmSync(ziel.ordner, { recursive: true, force: true });

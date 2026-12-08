@@ -661,3 +661,163 @@ operation.
 
 **Pitfall:** treating the numbers as targets. They are what one session did in one mix; the mix in front of you decides, and
 `pegel` after the move says whether it landed.
+
+## X21: Depth move: reverb send and dry fader in opposite directions
+
+**When:** a part should step back (a hook into a break) or come forward (into the drop), and a fader alone only makes it quieter
+or louder.
+
+**Play:** two arrangement lanes on the same part and the same bars (`proj_aendern auto_neu`): `ziel send.<returnId>` and
+`ziel fader`, both with form `rampe` or `dreieck`, the send going the opposite way of the fader.
+
+```
+into the break:   send.r1  -14 -> -6 dB   and   fader  0 -> -3 dB      (hook recedes)
+at the drop:      send.r1  -6 -> -14 dB   and   fader -3 -> 0 dB       (hook comes forward)
+```
+
+Live: one big step on the send path and one on the fader path (`regler`), sized as in X20, once per phrase.
+
+**Why it works:** more wet and less dry reads as distance, the reverse as proximity; a fader move alone changes loudness
+but not place. Source: Pejrolo 2011, depth by reverb and dry level.
+
+**Vary:** move only the send for a half step back; move the pair on a pad for a full bar before the break.
+
+**Check:** `pegel` of the part shows the dry level falling only a few dB; by ear the part sits behind the others but stays
+audible. Sends are post-fader, so the send lane has to overrule the fader's drag: read the lane back (`proj_auto`) and check
+that the send really rises while the fader falls.
+
+**Pitfall:** low parts. Kick and bass never get a send (X9); a depth move belongs to leads, stabs, pads and hooks.
+
+## X22: Short features hard panned, sides alternate
+
+**When:** a crash, a fill, a short solo or a stab should be heard as a separate event and the middle is full.
+
+**Play:** a pan lane (`proj_aendern auto_neu ziel pan`) on the feature track with form `sprung`: -0.8 for bars 1 to 4, +0.8
+for bars 5 to 8. Or `spur_aendern pan` -0.8 and +0.8 on two successive feature tracks. Crash and ride on opposite sides,
+hats and shakers at 0.4 to 0.7 on opposite sides.
+
+**Why it works:** a hard pan is allowed when it is short and the other side answers, so the image stays balanced. Source:
+Pejrolo 2011, hard panning and alternation.
+
+**Vary:** swap the sides at every 8 bars; a feature that is there only once goes to the side its partner left empty.
+
+**Check:** `mischung` `korrelation` stays clearly positive and `pegel` L and R differ only while the feature plays.
+
+**Pitfall:** a feature that is long and loud on one side. It pulls the head; keep bass, kick and snare in the centre (X10).
+
+## X23: Reverb length and send follow the density of the part
+
+**When:** the reverb smears a busy part, or a long pad sounds dry in a break.
+
+**Play:** one hall return, and per section an `auto_neu` lane `send.<returnId>`: up in the break and on long pad notes, down
+in busy cores and in the drop. On the return, a lane `insert.<stage id>.k<n>` on decay or size (and diffusion or damping
+where `insert_info` lists one). Live: `regler` or `fx` on the pad channel send, one small step at a phrase start.
+
+**Why it works:** a long, thin tail suits few sustained notes; fast rhythmic parts need a short or dense tail so it does not
+run into the next hit. Source: Pejrolo 2011, reverb diffusion and decay by density.
+
+**Vary:** the return's decay shortens when the hats double; a second, short return for percussion only.
+
+**Check:** `insert_info` names the parameter you move; `oszilloskop` or `hoeren` on the return shows the tail ending before the
+next downbeat in the core.
+
+**Pitfall:** low parts on the send (X9), and a long tail left on through the drop.
+
+## X24: A short hit sounds quiet: lengthen it, do not raise it
+
+**When:** a rim, a hat or a clap disappears in the mix and the fader is already high.
+
+**Play:** loudness follows intensity only once a sound lasts about 400 ms; a very short hit is heard far below its peak and is masked by longer
+or louder parts. Fix: a longer decay or a short reverb tail, a low send, not more level. Check `pegel` first; then
+`drums-hihat` k2 Decay (strong, D 6.3), `drums-snare` k4 Noise decay (D 2.1), `metall-hihat` k1 Closed decay (clear), or a send to a short return
+(0.3 to 0.6 s). Do not use `drums-snare` k3 Decay or `drums-808` k6 Hat Decay (no effect).
+
+**Why it works:** the ear integrates energy over time; a harmonically richer sound also reads louder than a pure tone at the same level, so a touch of
+drive (`drums-cymbal` k4 Drive, `lead-mono` k2 Drive) is a second way.
+
+**Vary:** both: decay up by a third and the send at -20 dB.
+
+**Check:** `pegel` shows the peak unchanged while the hit is heard; `proj_analyse` shows less masking.
+
+**Pitfall:** a long decay on a closed hat that then bleeds into the next step (`rhythm.md` R25).
+
+Source: Pejrolo/Metcalfe 2017, duration and loudness.
+
+## X25: Reverb decay in seconds by role
+
+**When:** every part has the same hall, or a part has a tail you cannot justify.
+
+**Play:** set the hall decay by the job of the part; less rhythmic parts take the longer value:
+
+| Part | Decay |
+|---|---|
+| background pad | 1.7 to 2.0 s |
+| featured pad | 1.9 to 2.3 s (FM pad 2.1 to 2.3) |
+| strings | 2.3 to 2.8 s |
+| brass | 2.0 to 2.3 s |
+| mellow lead | 1.8 to 2.2 s |
+| edgy lead | 1.6 to 1.9 s (or gated) |
+| electric piano, mallets | 1.6 to 1.8 s with pre-delay so the attack stays |
+| bass | none |
+
+Two returns are enough: one short (1.6 to 1.9 s) for leads and keys, one long (2.0 to 2.8 s) for pads and strings (`return_neu`, decay via
+`insert_info`), a send amount per track.
+
+**Why it works:** the book: 1.7 to 2 s is a good start, and too much reverb takes away definition. A tail that ends before the next downbeat keeps the groove.
+
+**Vary:** move the decay per section with a lane `insert.<stage>.k<n>` (X23).
+
+**Check:** `oszilloskop`: the tail ends before the next downbeat (at 128 BPM a beat is 469 ms, a bar 1875 ms).
+
+**Pitfall:** the long return on the leads. Never send kick or bass (X9).
+
+Source: Pejrolo/Metcalfe 2017, reverb times per instrument.
+
+## X26: Cold, distant and liquid: three reverb chains with numbers
+
+**When:** the word is "icy", "far away" or "liquid", and X15 gave a direction but no values.
+
+**Play:** three chains.
+- **Icy:** high-pass the source hard (500 Hz to 2 kHz, `eq` low cut on the strip), a light long reverb (3 s or more), high-pass the reverb tail at 2 to 4 kHz so only glitter remains, a touch of
+  flanger (`fx-flanger-sync`, K34). The higher the high-pass, the less connection to the ground.
+- **Distant:** hall with wet 70 to 80 percent and 5 s or more, reverb high-pass about 500 Hz, a stereo delay with different times per side (left two beats, right one beat, its own
+  high-pass about 650 Hz), source high-pass 100 to 450 Hz, a second reverb of a different type at the end. `fx-delay-sync` is a dotted-eighth ping-pong; `fx-taps` and `fx-multitap` spread taps and do not set a time per side.
+  Per-side times: `fx-hall-typen` k16 Delay Left and k17 Delay Right (0 to 1000 ms; two beats is 938 ms at 128 BPM, more than 1000 ms below 120 BPM), or `fx-kanalzug-gross` k49 and k50 (2 to 600 ms, k57 tempo sync).
+  A delay with its own high-pass: `fx-echo` k4 Low cut 20 to 1000 Hz, k7 Ping-pong.
+- **Liquid:** a light fast flanger after the reverb, feedback about 50 percent, EQ 250 Hz -10 dB (Q 1.6 octaves), 5 kHz +6 to 8 dB (or cut below 200 Hz, lift 8 to 10 kHz gently), reverb 5 to 6 s.
+
+**Why it works:** cutting the low end lifts a sound and makes it cold; a long wet tail with different delay times left and right makes depth
+without a direction; the modulation after the reverb liquefies the tail as well.
+
+**Vary:** raise the send over a break (`send` lane); ride the source high-pass up (X15 cold row).
+
+**Check:** `spektrum` shows nothing below the tail high-pass in the wet; `mischung` mono sum keeps the part.
+
+**Pitfall:** the return high-pass is not a knob of the built-in return: put an `eq` insert on the return (after the Hall; type 3 is the low cut) or `fx-space` (k3 Low cut 20 to 1000 Hz) there, and read `insert_info` for the knob numbers.
+
+Source: Pejrolo/Metcalfe 2017, sound recipes: cold, ethereal, liquid.
+
+## X27: Band-split copy: move one band, leave the rest
+
+**When:** you want to detune, pan or gate only the highs (or the mids) of a sound, and any move on the whole track smears the body.
+
+**Play:** two tracks play the same clip. Track A gets an EQ stage as a low-pass at the crossover, track B the same crossover as a high-pass. Then the motion goes on one of them only.
+
+```text
+proj_aendern  noten_auslagern {clip_id: <clip>, wahl: <all notes>, spur_id: <second track>, kopieren: true}
+proj_aendern  insert_setzen {strang_id: <track A>, pos: 0, art: "eq", linear: true, werte: {"b1/an": 1, "b1/typ": 4, "b1/freq": 250, "b1/steil": 1}}
+proj_aendern  insert_setzen {strang_id: <track B>, pos: 0, art: "eq", linear: true, werte: {"b1/an": 1, "b1/typ": 3, "b1/freq": 250, "b1/steil": 1}}
+```
+
+Type 4 is the high cut, type 3 the low cut, `steil` 1 is 24 dB per octave (the EQ tool text). Crossover 150 to 300 Hz splits the sub and body from the rest. The motion, on track B only: a `pan` lane (`auto_form` with `sinus` or `dreieck`), the K37 micropitch stage, or a gate chop (M23).
+
+**Why it works:** the movement hits the band where it belongs and the low end stays still and mono (B8, X8). The book does the same with a duplicated channel and a pair of soloed and bypassed bands: the two halves sum to the original and the modulation lands on one band.
+More bands need one more copy per band.
+
+**Vary:** a second crossover at 2 to 3 kHz and a third track for the top only: shimmer in the highs, a steady middle.
+
+**Check:** switch the motion off: `spektrum` of A plus B should read like the original track (sum check; measured with exactly these stages on a bass: the sum is not flat but has a bump of up to 3 dB between 200 and 320 Hz, still 1 dB at 385 Hz and under 1 dB beyond 130 and 470 Hz, because the two linear-phase stages are in phase and each is 3 dB down at 250 Hz; one octave below the crossover the high-pass was 23 dB down, as 24 dB per octave says). Then on: only the moved band changes in `spektrum`.
+
+**Pitfall:** the sub on the moving track. A pan or detune on frequencies below about 120 Hz makes the mono sum unstable; the sub stays on the still copy.
+
+Source: van Heerden 2016, embedding movement into a band of finished music.

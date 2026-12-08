@@ -9,28 +9,14 @@
 //! tempo (400 ms at 120 BPM is 800 ms at 60 BPM and 200 ms at 240 BPM) and the per-voice feedback shifts every repeat again (a cascade of
 //! octaves with the repeat level). Also Master Tune, Cents, Glide, the loop echo, the pan law, the unison voice and the cost at the defaults.
 use baukasten_dsp::{uebersetze, Programm, REGLER};
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 
 mod common;
 mod render_hilfe;
 
-struct Zaehler;
-thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
-fn anforderungen() -> usize { ANFORDERUNGEN.with(|c| c.get()) }
-unsafe impl GlobalAlloc for Zaehler {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { System.dealloc(p, l) }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.realloc(p, l, n)
-    }
-}
-#[global_allocator]
-static A: Zaehler = Zaehler;
+mod alloc_counter;
+use alloc_counter::echtzeitpfad_ohne_allokation;
+mod signals;
+use signals::{cent, rauschen_seed as rauschen, rms, run_two_channel as lauf, sinus, spitze};
 
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/fx-diatonik-vier.json");
@@ -92,11 +78,6 @@ fn eine_stimme(intervall1: f64) -> Vec<(usize, f32)> {
     k
 }
 
-fn rauschen(n: usize, amp: f32, seed: u32) -> Vec<f32> {
-    let mut s: u32 = seed;
-    (0..n).map(|_| { s ^= s << 13; s ^= s >> 17; s ^= s << 5; amp * 2.0 * ((s as f32 / u32::MAX as f32) - 0.5) }).collect()
-}
-
 /// pink noise (Paul Kellet's filter), scaled to a peak of about `amp`
 fn rosa(n: usize, amp: f32, seed: u32) -> Vec<f32> {
     let w = rauschen(n, 1.0, seed);
@@ -110,18 +91,7 @@ fn rosa(n: usize, amp: f32, seed: u32) -> Vec<f32> {
     }).collect()
 }
 
-fn sinus(f: f64, n: usize, a: f64) -> Vec<f32> { (0..n).map(|i| (a * (std::f64::consts::TAU * f * i as f64 / SR as f64).sin()) as f32).collect() }
-
-fn lauf(p: &mut Programm, l: &[f32], r: &[f32]) -> Vec<(f32, f32)> {
-    let y: Vec<(f32, f32)> = l.iter().zip(r).map(|(&a, &b)| { p.setze_eingang(a, b); p.sample_stereo() }).collect();
-    assert!(y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) && p.rettungen == 0, "not finite or rescued");
-    y
-}
-
 fn lauf_mono(p: &mut Programm, x: &[f32]) -> Vec<(f32, f32)> { lauf(p, x, x) }
-
-fn rms(y: &[(f32, f32)]) -> f32 { (y.iter().map(|(l, r)| l * l + r * r).sum::<f32>() / (2 * y.len()) as f32).sqrt() }
-fn spitze(y: &[(f32, f32)]) -> f32 { y.iter().fold(0.0, |m, (l, r)| m.max(l.abs()).max(r.abs())) }
 
 /// Dominant frequency of `y` (1 s from `von`): Hann-windowed single-bin scan around `mitte` +-`halb` Hz, parabolic refinement
 fn frequenz(y: &[f32], von: usize, mitte: f64, halb: f64) -> f64 {
@@ -141,7 +111,6 @@ fn frequenz(y: &[f32], von: usize, mitte: f64, halb: f64) -> f64 {
     mitte - halb + (m as f64 + 0.5 * (a - c) / (a - 2.0 * b + c)) * schritt
 }
 
-fn cent(ist: f64, soll: f64) -> f64 { 1200.0 * (ist / soll).log2() }
 fn halbton(f: f64, st: f64) -> f64 { f * 2f64.powf(st / 12.0) }
 
 fn links(y: &[(f32, f32)]) -> Vec<f32> { y.iter().map(|(l, _)| *l).collect() }
@@ -411,22 +380,7 @@ fn mix_null_ist_der_trockene_eingang() {
 }
 
 fn ohne_allokation() {
-    let x = rauschen(96_000, 0.5, 71);
-    let vor = anforderungen();
-    let mut p = lade(&[]);
-    assert!(anforderungen() > vor, "positive control: the translation must allocate");
-    let start = anforderungen();
-    let mut summe = 0.0f32;
-    for (i, v) in x.iter().enumerate() {
-        let i = i as u32;
-        if i % 64 == 0 { p.setze_regler(1 + (i / 64) as usize % NAMEN.len(), (i % 1000) as f32 / 1000.0); }
-        if i == 90_000 { p.zuruecksetzen(); }
-        p.setze_eingang(*v, -*v * 0.5);
-        let (l, r) = p.sample_stereo();
-        summe += l + r;
-    }
-    assert_eq!(anforderungen(), start, "the real-time path asked for memory");
-    assert!(summe.is_finite());
+    echtzeitpfad_ohne_allokation(&rauschen(96_000, 0.5, 71), || lade(&[]), NAMEN.len(), |v| -v * 0.5);
 }
 
 #[test]

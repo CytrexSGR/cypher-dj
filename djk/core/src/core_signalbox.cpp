@@ -90,11 +90,7 @@ void Kern::arr_griffe_pruefen(int64_t s0, int m) {
 bool Kern::auto_uebersteuern(int spur, int feld, bool uebersteuern) {
   const int r = arr_->auto_regler(spur, feld);
   if (r < 0) return false;
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_SETZE_OHNE_WAR
-  if (uebersteuern && arr_->auto_kann_uebersteuern(spur, feld)) sw_->setze_direkt(r, arr_->auto_letzter_wert(spur, feld));   // error case: no check that the lane has played
-#else
   if (uebersteuern && arr_->auto_kann_uebersteuern(spur, feld) && arr_->auto_gespielt(spur, feld)) sw_->setze_direkt(r, arr_->auto_letzter_wert(spur, feld));
-#endif
   return arr_->auto_uebersteuern(spur, feld, uebersteuern, sample_);
 }
 
@@ -108,9 +104,6 @@ void Kern::audio(int64_t n0, int n) {
     HandGriff g;
     while (hand_.raus_vor(s0 + m, g)) {
       sw::Griff gr{g.sample, g.regler, static_cast<sw::GriffArt>(g.art), g.x, g.kurve};  // 35: Art und Kurve
-#ifdef CYPHERDJ_MUTATION_HAND_BLOCKANFANG
-      gr.sample = s0;  // Fehlerfall der Abnahme: Griff am Blockanfang statt am Versatz (09 Probe b naiv_block)
-#endif
       sw_->hand(gr);
     }
     sw_->prozess(s0, m);
@@ -122,17 +115,12 @@ void Kern::audio(int64_t n0, int n) {
       keylock_verlauf(a[i].regler, a[i].verlauf, s0, m);  // Keylock Task 3: Regler keylock an den Decks
       arr_->verlauf(a[i].regler, a[i].verlauf);  // D1 K1: spur/<n>/* ins Modul Arrangement (Verlauf je Sample)
       if (const int o = bk_ort_[a[i].regler]; o >= 0) {
-#ifdef CYPHERDJ_MUTATION_BK_RAMPE_TOTZONE   // failure case S23: a change smaller than 0.005 inside one block is dropped, so every slow ramp stands still and only jumps get through
-        if (std::fabs(a[i].verlauf[m - 1] - a[i].verlauf[0]) < 0.005f) continue;
-#endif
         bk_wert_[o / cypherdj::stellwerk::BK_REGLER_N][o % cypherdj::stellwerk::BK_REGLER_N] = a[i].verlauf[m - 1];  // S5r K6: Endwert des Blocks (m wie keylock_verlauf), die FFI glättet
       }
     }
     arr_griffe_pruefen(s0, m);  // 1.12 S3 (D1): grips on spur/n/{fader,pan,mute,solo} override the lanes from their sample, before arr_->block
     ErzAusloeser ausl;
-#ifndef CYPHERDJ_MUTATION_QUELLEN_NACH_ARR   // mutation (test_kern_stufen_reihenfolge): stage 1 runs behind stage 2
     quellen_block(s0, m, off, ausl);   // container core K3: stage 1, the source buffers (decks, streams, host returns, previewer, inputs, duck), see core_sources.cpp
-#endif
     // D1 K1 (Spec 2.2): Arrangement nach dem Erzeuger, vor Rückwegen, Prüfklicks und Mixer. Summe in den Eingang von
     // erz/4, Metronom in die Master-Summe vor dem Limiter oder in die PFL-Summe. Ein KI-Stopp beendet Cyphers wartenden Start und ihren Freeze, einen laufenden Transport nicht (E-a).
     if (sw_->ki_gestoppt()) {
@@ -187,9 +175,6 @@ void Kern::audio(int64_t n0, int n) {
     arr_->setze_color(mixer_->color_art_ganz(), mixer_->color_param_wert(), mixer_->color_samples_pro_beat());   // loop lane strip K2: the colour art of the mixer's channel strips for the track filter stage
     arr_->block(karte, s0, m, prod_l_, prod_r_, mixer_->summe_eingang_l(),
                 mixer_->summe_eingang_r(), mixer_->pfl_eingang_l(), mixer_->pfl_eingang_r());
-#ifdef CYPHERDJ_MUTATION_QUELLEN_NACH_ARR
-    quellen_block(s0, m, off, ausl);
-#endif
     mixer_->produktion_eingang(prod_l_, prod_r_, m);   // K3 (D-K5): into the hidden neutral production strip
     container_fuellen(m);   // K8: the container inputs (player, DJ pair or nothing, blended) into the strip inputs, before the test clicks and the recorder taps
     ins_mess_block(off, m);   // plan 1.11 T5: a running round-trip measurement owns the send buffers of its host (after the stage wrote its copy of the input)
@@ -234,40 +219,24 @@ void Kern::audio(int64_t n0, int n) {
       if (rst0 != 0 && aufnahme_.status() == 0) arr_->live_alle_aus(s0 + m);   // 1.8 T7b: the run is over (end, abort): held live keys end with it
       rec_meldungen(karte);
     };
-#ifndef CYPHERDJ_MUTATION_REC_TAP_NACH_MIXER
     {
       const float* tl[REC_ABGRIFFE];   // K3: one entry per code of REC_CODES (streams 1..3, 5..7, container inputs C, D, A, B), before the fader
       const float* tr[REC_ABGRIFFE];
       for (int i = 0; i < REC_ABGRIFFE; ++i) {
         const RecQuelle& q = REC_QUELLEN[i];
         if (q.strom) {
-#ifdef CYPHERDJ_MUTATION_REC_STROM_VERSETZT
-          tl[i] = quell_.strom_l[q.n];   // error case: every stream tap reads the next stream
-          tr[i] = quell_.strom_r[q.n];
-#else
           tl[i] = quell_.strom_l[q.n - 1];
           tr[i] = quell_.strom_r[q.n - 1];
-#endif
         } else {
-#ifdef CYPHERDJ_MUTATION_REC_CONTAINER_VERTAUSCHT
-          tl[i] = mixer_->eingang_l(q.n ^ 1);   // error case: A and B, C and D swapped
-          tr[i] = mixer_->eingang_r(q.n ^ 1);
-#else
           tl[i] = mixer_->eingang_l(q.n);   // the container inputs C, D, A, B (mixer indices 2, 3, 0, 1)
           tr[i] = mixer_->eingang_r(q.n);
-#endif
         }
       }
       rec_abgriff(tl, tr);
     }
-#endif
     mixer_->fx_takt(karte.beat_at((double)s0), karte.bpm_at((double)s0) / 60.0 / 48000.0);  // Plan 3: LFO aus dem Beat
     {   // voice channel (voice.h): the input pair ein_<k> of this sub-block into the mixer, which sums it in front of the limiter
-#ifdef CYPHERDJ_MUTATION_STIMME_IMMER_AN
-      const int k = mixer_->stimme().an() ? mixer_->stimme().eingang() : 4;   // error case: pair 4 always reaches the mixer
-#else
       const int k = mixer_->stimme().an() ? mixer_->stimme().eingang() : 0;
-#endif
       if (k >= 1 && k <= EIN_PAARE && ein_da_[k - 1][0] && ein_da_[k - 1][1]) {
         std::memcpy(mixer_->stimme_eingang_l(), quell_.ein_l[k - 1], sizeof(float) * static_cast<size_t>(m));
         std::memcpy(mixer_->stimme_eingang_r(), quell_.ein_r[k - 1], sizeof(float) * static_cast<size_t>(m));
@@ -275,26 +244,13 @@ void Kern::audio(int64_t n0, int n) {
     }
     mixer_->verarbeite(m, links_ + off, rechts_ + off, cue_l_ + off, cue_r_ + off);
     {  // Baukasten S3c: abgelöste Kanal-Graphen zur Freigabe in den Netz-Faden (dasselbe Ereignis wie beim Erzeuger)
-#ifndef CYPHERDJ_MUTATION_KANAL_GRAPH_NICHT_ABHOLEN
       CypherBk* frei[Mixer::MIX_BK_FREI];
       for (int nf; (nf = mixer_->bk_frei(frei, Mixer::MIX_BK_FREI)) > 0;)
         for (int i = 0; i < nf; ++i) {
           bk_zurueck(frei[i], s0);
-#ifdef CYPHERDJ_MUTATION_KANAL_GRAPH_DOPPELT
-          bk_zurueck(frei[i], s0);  // Fehlerfall: derselbe Zeiger zweimal gemeldet, der Netz-Faden gäbe ihn zweimal frei
-#endif
         }
-#endif
     }
     limiter_beobachten(s0, m);
-#ifdef CYPHERDJ_MUTATION_REC_TAP_NACH_MIXER
-    {  // Fehlerfall (AK4): der Abgriff hinter dem Mixer, mit Fader und Limiter
-      const float* tl[REC_ABGRIFFE];
-      const float* tr[REC_ABGRIFFE];
-      for (int i = 0; i < REC_ABGRIFFE; ++i) { tl[i] = links_ + off; tr[i] = rechts_ + off; }
-      rec_abgriff(tl, tr);
-    }
-#endif
     huellen_block(s0, m, cue_l_ + off, cue_r_ + off);  // Ohr (§6.2): Mess-Abgriff vor dem Fader
     decks_verlauf_ende(m);  // Scheibe 31
     ereignisse_uebernehmen();
@@ -346,11 +302,7 @@ void Kern::huellen_block(int64_t s0, int m, const float* cue_l, const float* cue
     else if (c <= 6) { ql = quell_.strom_l[c - 4]; qr = quell_.strom_r[c - 4]; }
     else if (c == 7) { ql = mixer_->kanalzug(Mixer::PRODUKTION_ZUG).abgriff(0); qr = mixer_->kanalzug(Mixer::PRODUKTION_ZUG).abgriff(1); }
     else if (bk_strom >= 0) { ql = quell_.strom_l[bk_strom]; qr = quell_.strom_r[bk_strom]; }   // 8..11 = streams 5, 6, 7, 9
-#ifdef CYPHERDJ_MUTATION_HUELLE_SLOT_C_VERTAUSCHT
-    else if (c <= 13) { ql = mixer_->kanalzug(15 - c).abgriff(0); qr = mixer_->kanalzug(15 - c).abgriff(1); }   // C and D swapped
-#else
     else if (c <= 13) { ql = mixer_->kanalzug(c - 10).abgriff(0); qr = mixer_->kanalzug(c - 10).abgriff(1); }
-#endif
     if (ql) { l[c] = ql; r[c] = qr; }
   }
   l[14] = mixer_->master_summe_l();

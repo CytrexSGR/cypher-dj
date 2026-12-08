@@ -6,11 +6,11 @@ Position (Pre, Post) and Tempo Sync (Off, Sync) are switch positions; with Tempo
 Usage:  python3 build_spring_physik_presets.py   then   node ui/presets/tool.ts bauen   (from djk/) to regenerate presets/register.json.
 """
 import json
-import math
 import pathlib
 
+from presets_basis import AUS, knopf_von, slug
+
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 DATUM = "2026-12-05T00:00:00.000Z"
 GERAET = "fx-feder-physik"
 
@@ -26,17 +26,6 @@ NOTEN = ["1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars"]
 def note(text):
     """Knob position that makes the synced modulator pick the note length `text` (the graph maps position p to (0.125 + 0.875 p) * 7 rounded)"""
     return round(((NOTEN.index(text) + 1) / 7 - 0.125) / 0.875, 4)
-
-
-def knopf_von(reglerknoten, wert):
-    """Inverse of the regler mapping (centre value at 0.5, each half linear or geometric)."""
-    lo, hi, log = reglerknoten["min"], reglerknoten["max"], bool(reglerknoten.get("log"))
-    mitte = reglerknoten.get("mitte", (lo + hi) / 2 if not log else math.sqrt(lo * hi))
-    if wert == mitte:
-        return 0.5
-    von, bis, off, span = (lo, mitte, 0.0, 0.5) if wert < mitte else (mitte, hi, 0.5, 0.5)
-    t = math.log(wert / von) / math.log(bis / von) if log else (wert - von) / (bis - von)
-    return round(off + span * min(max(t, 0.0), 1.0), 4)
 
 
 # (name, values, charakter, genre, einsatz, energie, text)
@@ -57,10 +46,6 @@ LISTE = [
      ["wet", "wide", "evolving"], ["ambient", "downtempo", "breaks"], ["breakdown", "transition"], 2,
      "Large tank, decay 4 s and a modulated tail, the tremolo behind the tank on the beat (eighth note, depth 70 %): a pulsing wash for chords."),
 ]
-
-
-def slug(name):
-    return name.lower().replace(" / ", "-").replace(" ", "-")
 
 
 def main():

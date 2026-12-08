@@ -7,11 +7,7 @@ The node's own `mix` input is the dry/wet mix: out = dry + Mix * wet. The tank k
 at the default Mix 0.3 the wet is about -10 dB against the dry, in the range of the other reverbs (before: -18.4 dB). The graph `fx-federhall` (impulse response emulation) is a separate device.
 Run after changing the tables:  python3 build_federtank.py   (writes demos/ and paneele/, deterministic).
 """
-import pathlib
-
-from build_modulation import graph, knob, panel, regler, schreibe
-
-HIER = pathlib.Path(__file__).parent
+from build_modulation import graph, knob, main_aus, panel, regler
 
 
 def federtank():
@@ -39,11 +35,7 @@ GERAETE = {"fx-federtank": federtank}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

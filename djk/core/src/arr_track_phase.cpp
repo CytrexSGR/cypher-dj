@@ -17,9 +17,6 @@ void ArrSpurPlan::baue(const ArrSenke* const* senken, int bahnen, const bool* re
   gebaut_ = true;
   for (int b = 0; b < BAHNEN; ++b) n_[b] = 0;
   n_rest_ = 0;
-#ifdef CYPHERDJ_MUTATION_SPUR_PLAN_LAESST_SPUR_AUS
-  bool ausgelassen = false;   // error case: the first track that could run on a lane is left out of every list
-#endif
   for (int i = 0; i < ARR_SPUREN; ++i) {
     bahn_von_[i] = -1;
     const ArrSenke* s = senken[i];
@@ -32,12 +29,6 @@ void ArrSpurPlan::baue(const ArrSenke* const* senken, int bahnen, const bool* re
       rest_[n_rest_++] = i;
       continue;
     }
-#ifdef CYPHERDJ_MUTATION_SPUR_PLAN_LAESST_SPUR_AUS
-    if (!ausgelassen) {
-      ausgelassen = true;
-      continue;
-    }
-#endif
     int b = alt[i];
     if (b < 0 || b >= bahnen) {
       b = 0;
@@ -126,12 +117,7 @@ void ArrSpurLauf::einheit(int lane, int spur, uint32_t ph) {
   if (fest_) {   // decision 2: the result goes into the track bus only while the unit is still claimed by this lane in this phase
     eingelesen(spur);   // a read f left open (it cannot: the Arrangement closes it before its sink call) ends here
     uint32_t erw = wort(ph, lane, Z_GENOMMEN);
-#ifdef CYPHERDJ_MUTATION_SPUR_SCHREIBT_VERWORFENE
-    zustand_[spur].store(wort(ph, lane, Z_SCHREIBT), std::memory_order_release);   // error case: a dropped unit still writes the track bus the caller already filled with the fade
-    const bool meins = true;
-#else
     const bool meins = zustand_[spur].compare_exchange_strong(erw, wort(ph, lane, Z_SCHREIBT), std::memory_order_acq_rel);
-#endif
     if (meins) {
       fest_(ctx_, spur, arbeit_[lane]);
       zustand_[spur].store(wort(ph, lane, Z_FERTIG), std::memory_order_release);
@@ -163,9 +149,6 @@ void ArrSpurLauf::setze_haken(SpurHaken* h) {
 }
 
 int64_t ArrSpurLauf::einheit_zeit() const {
-#ifdef CYPHERDJ_MUTATION_SPUR_KOSTEN_WANDZEIT
-  return jetzt();   // error case: the unit is measured on the wall clock, a worker preempted inside it raises its own allowance
-#endif
   if (SpurHaken* h = haken_) {
     const int64_t v = h->einheit_uhr_ns.load(std::memory_order_relaxed);
     if (v != 0) return v;
@@ -202,39 +185,27 @@ int64_t ArrSpurLauf::grenze_echt(int64_t start_ns, int m, int64_t echt0) const {
     const int64_t d = jetzt() - start_ns;
     if (d > -START_PLAUSIBEL_NS && d < START_PLAUSIBEL_NS) start_echt = echt0 - d;   // d < 0: the nominal start is still ahead
   }
-#ifdef CYPHERDJ_MUTATION_SPUR_GRENZE_AB_LAUF
-  start_echt = echt0;   // error case: the limit is measured from the entry into laufen(), not from the start of the cycle
-#endif
   return start_echt + (test_.grenze_ns != 0 ? test_.grenze_ns : periode_ns(m) * GRENZE_PROZENT / 100);
 }
 
 void ArrSpurLauf::seriell_gemessen(int64_t dauer_ns, int m) {
   const int64_t d = test_.seriell_ns > 0 ? test_.seriell_ns : dauer_ns;
-#ifndef CYPHERDJ_MUTATION_SPUR_SERIELL_NIE_TEUER   // error case: the serial fallback is never measured as too slow (test_arr_spur_pool case 33 a must go red)
   if (d > periode_ns(m) * GRENZE_PROZENT / 100) {
     seriell_teuer_ = true;
     ++z.seriell_teuer;
   }
-#else
-  (void)d;
-#endif
 }
 
 bool ArrSpurLauf::konto_pruefen(HallPool& pool, [[maybe_unused]] int modus) {
   if (pool.an(HallPool::SPUR)) {
     auto_aus_gesehen_ = false;
-#ifndef CYPHERDJ_MUTATION_SPUR_NEU_OHNE_GESUND
     if (auto_aus_n_ > 0 && ++auto_gesund_ >= AUTO_GESUND_BLOECKE) {   // a long healthy run: the next stall starts the back-off at the first wait again
       auto_aus_n_ = 0;
       auto_gesund_ = 0;
     }
-#endif
     return true;
   }
   auto_gesund_ = 0;
-#ifdef CYPHERDJ_MUTATION_SPUR_NEU_NUR_AUTO
-  if (modus != 2) return false;   // error case: only mode auto retries, the studio's mode an stays off for good
-#endif
   if (!auto_aus_gesehen_) {   // the first block that finds the account off: this is one switch-off
     auto_aus_gesehen_ = true;
     if (auto_aus_n_ < 1000) ++auto_aus_n_;
@@ -250,11 +221,7 @@ bool ArrSpurLauf::konto_pruefen(HallPool& pool, [[maybe_unused]] int modus) {
     ++z.neu_teuer;
     return true;
   }
-#ifdef CYPHERDJ_MUTATION_SPUR_NEU_OHNE_STAFFEL
-  const int warte = AUTO_WARTE_BLOECKE;   // error case: the wait never grows
-#else
   const int warte = neu_wartezeit(auto_aus_n_);
-#endif
   if (auto_blocks_ < warte) ++auto_blocks_;   // saturates: no overflow however long the account stays off
   if (auto_blocks_ < warte) return false;
   if (!pool.wieder_an(HallPool::SPUR)) return false;   // a worker still holds a job: try again with the next block
@@ -289,24 +256,14 @@ void ArrSpurLauf::laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arb
     h->drin.store(0, std::memory_order_relaxed);
     h->worker_fertig.store(0, std::memory_order_relaxed);
   }
-#ifdef CYPHERDJ_MUTATION_SPUR_OHNE_MXCSR
-  mxcsr = 0;   // error case: the workers keep their own FTZ|DAZ state, a subnormal result of the caller's path becomes 0
-#endif
   // The hard wait limit on the real clock: start of the cycle (translated when a test moved the scheduler's clock) plus 75 percent of the period of m samples,
   // or, when the start is unknown, from now. The override is nanoseconds after that start.
   const int64_t echt0 = echt_ns();
   const int64_t grenze_ns = grenze_echt(start_ns, m, echt0);
-#ifdef CYPHERDJ_MUTATION_SPUR_WARTE_AB_LAUF
-  const int64_t t_eintritt = jetzt();   // error case: the join wait is measured from the entry, so the caller's own work counts as waiting
-#endif
   const int n_w = (plan.bahnen() - 1 < pool.faeden()) ? plan.bahnen() - 1 : pool.faeden();
   bool gesandt[HallPool::MAX_W] = {};
   for (int w = 0; w < n_w; ++w) {
-#ifdef CYPHERDJ_MUTATION_SPUR_ALLE_BAHN_1
-    const int lane = 1;   // error case: every worker uses lane 1 (the probe bug)
-#else
     const int lane = w + 1;
-#endif
     gesandt[w] = pool.schicke(w, &ArrSpurLauf::job, this, lane, HallPool::SPUR, mxcsr);
   }
   const uint64_t n0 = lane_n_[0].n;
@@ -328,9 +285,6 @@ void ArrSpurLauf::laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arb
     if (lief_noch && !gewartet) {
       gewartet = true;
       t_warte = jetzt();                                  // read first: a test moves its clock when it sees am_join
-#ifdef CYPHERDJ_MUTATION_SPUR_WARTE_AB_LAUF
-      t_warte = t_eintritt;
-#endif
       // Every free unit is claimed by now and each worker holds at most one, so the longest usual duration among the claimed (not done) units is the expected
       // upper bound of this wait: a worker that was in the middle of such a unit when the caller ran dry is work stealing at its normal pace, not a stall.
       for (int b = 0; b < plan.bahnen(); ++b)
@@ -340,15 +294,8 @@ void ArrSpurLauf::laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arb
           const int64_t c = kosten_ns_[sp].load(std::memory_order_relaxed);
           if (c > erlaubt_ns) erlaubt_ns = c;
         }
-#ifdef CYPHERDJ_MUTATION_SPUR_WARTE_OHNE_KOSTEN
-      erlaubt_ns = 0;   // error case: the rule ignores the estimate, a unit of 1 ms on a worker counts as a stall
-#endif
       if (haken_) haken_->am_join.fetch_add(1);
     }
-#ifndef CYPHERDJ_MUTATION_SPUR_OHNE_JOIN   // error case: the caller does not wait for a started job and returns while a worker still computes
-#ifdef CYPHERDJ_MUTATION_SPUR_WARTET_UNBEGRENZT
-    pool.warte(w, grenze_ns);   // error case: the old join, a job running at the hard limit is waited for until it is done (the stall of 2026-12-06)
-#else
     // decision 1: at the hard limit the caller stops waiting. The old join, no limit: without a commit function (the units write the bus themselves) and when the
     // caller forbids the drop (abkoppeln false: a freeze, tap or export run, review M1)
     const bool bis_grenze = fest_ && abkoppeln;
@@ -358,8 +305,6 @@ void ArrSpurLauf::laufen(const ArrSpurPlan& plan, HallPool& pool, ArrArbeit* arb
         abbruch_.store(true, std::memory_order_release);   // the late worker claims nothing more
       }
     }
-#endif
-#endif
   }
   if (abgek_bits_ != 0) {
     for (int w = 0; w < n_w; ++w)

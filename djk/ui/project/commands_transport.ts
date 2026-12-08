@@ -10,7 +10,7 @@ import { META_FELDER, metaWertFehler } from './abgabe_meta.ts';
 import { ab, erlaube, zahlOk, zahl, flagge, idArg, type Args, type Handler } from './commands_helpers.ts';
 import { ordneMarker } from './marker.ts';
 import { ordneTempoKarte, TEMPO_KARTE_EINTRAEGE_MAX, rampeBeats } from './tempo_map_model.ts';
-import type { TempoPunkt } from './model.ts';
+import type { AbgabeMeta, Projekt, TempoPunkt } from './model.ts';
 import { MARKER_FARBE_MAX, MARKER_MAX, markerNameFehler } from '../public/production/marker.js';
 
 const EPS = 1e-9;

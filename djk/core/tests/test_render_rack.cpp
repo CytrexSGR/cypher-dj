@@ -79,11 +79,7 @@ int main() {
     return cdj::rendere(a);
   };
   const cdj::RenderErgebnis m0 = render(true, regler(-18.0f, 0.0f, true));
-#ifndef CYPHERDJ_MUTATION_RENDER_OHNE_RACK_ZEILEN
   const cdj::RenderErgebnis m1 = render(true, regler(-18.0f, 1.0f, true));
-#else
-  const cdj::RenderErgebnis m1 = render(true, regler(-18.0f, 1.0f, false));   // error case: the export is built without the rack rows
-#endif
   std::printf("render macro 0: '%s' %lld frames, macro 1: '%s' %lld frames\n", m0.fehler.c_str(), static_cast<long long>(m0.frames), m1.fehler.c_str(), static_cast<long long>(m1.frames));
   PRUEF(m0.fehler.empty() && m1.fehler.empty());
   PRUEF(m0.frames > 0 && m0.frames == m1.frames);

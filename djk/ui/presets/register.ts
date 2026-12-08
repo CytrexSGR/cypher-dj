@@ -11,6 +11,7 @@ import { kanonisch, sha256, fehlerText, type Vokabular, type Beschreibung, type 
 import { GERAET_IDS } from './devices.ts';
 import { ENDUNG, HERKUENFTE, PresetFehler, heuhaufen, passtBeschreibung, suchWoerter, type Herkunft } from './model.ts';
 import type { PresetSpeicher } from './store.ts';
+import { schreibeAtomar } from '../atomar.ts';
 export { PRESET_ID } from './preset_id.ts';
 
 export const PRESETS_ORDNER = path.dirname(fileURLToPath(import.meta.url));
@@ -149,9 +150,7 @@ export function liesRegister(datei: string): Register {
 export function schreibeRegister(datei: string, r: Register): void {
   const zeilen = r.eintraege.map((e) => `    ${JSON.stringify(e)}`).join(',\n');
   const text = `{\n  "format": ${r.format},\n  "vokabular": ${JSON.stringify(r.vokabular)},\n  "eintraege": [\n${zeilen}${zeilen ? '\n' : ''}  ]\n}\n`;
-  const tmp = `${datei}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, datei);
+  schreibeAtomar(datei, text, { endung: 'tmp', mkdir: false });
 }
 
 // ---- query (P-R5) ----

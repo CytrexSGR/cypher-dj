@@ -29,7 +29,7 @@ except ImportError:  # run as a script
     from tour import runner as L
 
 REGISTRIERUNG = "djk/hand/hand.ts --seite"
-LIVE_URL = "http://127.0.0.1:47300"
+LIVE_URL = L.LIVE_URL
 FADER, FILTER = "deck/1/fader", "deck/1/filter"      # the three controls of the takeover: a mixer fader, a filter knob, the tempo
 SPUR_ZIEL = "deck/2/filter"                          # target of the automation track: a control the human has not touched in this tour
 SPUR_TAKTE = 4                                       # bars of the ramp

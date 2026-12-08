@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parse } from 'smol-toml';
 import { pruefer, SCHEMA_KONFIG } from './contract.ts';
+import { PORT_BASIS, PORT_SCHRITT, instanzK } from '../../contract/ports.ts';
 
 export interface Konfig {
   version: number;
@@ -49,9 +50,9 @@ export function pruefeKonfig(roh: Record<string, unknown>, quelle: string): Konf
 export const VORGABEN: Konfig = pruefeKonfig({ version: 1 }, 'vorgaben');
 
 export function instanzVersatz(instanz: string): number {
-  if (instanz === '') return 0;
-  if (!/^[a-i]$/.test(instanz)) throw new Error(`CYPHERDJ_INSTANZ=${instanz}: erlaubt sind a bis i (ROADMAP Z2)`);
-  return 1000 * (instanz.charCodeAt(0) - 'a'.charCodeAt(0) + 1);
+  const k = instanzK(instanz);
+  if (k === null) throw new Error(`CYPHERDJ_INSTANZ=${instanz}: erlaubt sind a bis i (ROADMAP Z2)`);
+  return PORT_SCHRITT * k;
 }
 
 // "/cypherdj/" wird bei gesetzter Instanz zu "/cypherdj-<i>/" (Z2); "cypher-dj/" bleibt.
@@ -95,7 +96,7 @@ export function ladeKonfig(opt: { pfad?: string; kernPort?: number; env?: NodeJS
     versatz,
     ws_port: konfig.ws_port + versatz,
     abo_port: konfig.abo_port + versatz,
-    kern_port: opt.kernPort ?? 47100 + versatz,
+    kern_port: opt.kernPort ?? PORT_BASIS.kern + versatz,
     sets_pfad: setsPfad,
     bestand_pfad: aufloesen(konfig.bestand, env),
     rechner_socket_pfad: mitInstanz(aufloesen(konfig.rechner_socket, env), instanz),

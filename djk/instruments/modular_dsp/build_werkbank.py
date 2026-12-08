@@ -23,12 +23,10 @@ Choices that are not measured (the source gives a range only for Delay 600 ms, I
 In and Out -24..+12 dB.
 """
 import math
-import pathlib
 
 from build_diatonik_acht import Diatonik
-from build_modulation import graph, knob, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, regler, wahl_steuerung
 
-HIER = pathlib.Path(__file__).parent
 
 # knob numbers: k1..k18 are the control map of the design, k19..k21 are added (the routing and the two filter types)
 (K_MIX, K_IN, K_OUT, K_D1, K_FB1, K_D2, K_FB2, K_HC, K_P1, K_PD1, K_P2, K_PD2, K_F1, K_Q, K_F2, K_LRATE, K_LDEPTH, K_AMOD, K_ROUTE, K_F1T,
@@ -218,11 +216,7 @@ GERAETE = {"fx-werkbank": werkbank}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

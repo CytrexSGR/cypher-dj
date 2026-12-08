@@ -1,10 +1,11 @@
-// PRODUCTION (1.12 automation slice 4, plan PLAN-1.12-slices4-5-7.md D3 to D5): the lane editor tools on the page, pure (browser and node).
-// The page does not import server code: dehne, neige, formPunkte, setzeForm and formBereich are a copy of project/lane_tools.ts (laneWert from
-// lanes.js instead of project/lane.ts) and tests/production_lanes_tools.test.mjs compares both on one fixture set. Change one, change the other.
-// Used for the draft of a stretch, skew or shape gesture (draft.js), so what is shown is what the server will store. Simplify is server only.
+// PRODUCTION (1.12 automation slice 4, plan PLAN-1.12-slices4-5-7.md D3 to D5): the lane editor tools, pure (browser and node).
+// The single source of dehne, neige, formPunkte and setzeForm: the server imports them through project/lane_tools.ts, so the draft of a
+// stretch, skew or shape gesture (draft.js) is what the server stores. laneWert comes from lanes.js. Simplify is server only.
+// A point's `form` is the form of the segment INTO the point (lane.ts). Inputs are never changed; every function returns a new list.
 import { laneWert, bereich, istKettenZiel, istDbZiel } from './lanes.js';
 
 export const FORMEN_EINFUEGEN = ['rampe_auf', 'rampe_ab', 'sinus', 'dreieck', 'rechteck'];
+// D5: the default value range of an inserted shape (the lane's display range)
 export function formBereich(ziel) {
   if (istDbZiel(ziel)) return { unten: -60, oben: 0 };   // the fader and the send levels
   if (ziel === 'pan') return { unten: -1, oben: 1 };
@@ -13,12 +14,15 @@ export function formBereich(ziel) {
 }
 
 const kopie = (p) => p.map((q) => ({ ...q }));
+// A point at `beat` carrying the lane value there, with the form of the segment it splits (the form of the next point after it), so the lane
+// keeps its values on both sides (exact for linear and sprung segments; an s segment split in two is close, not exact).
 function anker(p, beat, ziel) {
   const naechster = p.find((q) => q.beat > beat);
   const a = { beat, wert: laneWert(p, beat, ziel) };
   if (naechster?.form !== undefined) a.form = naechster.form;
   return a;
 }
+// Inserts an anchor at `beat` if no point sits there and points lie on both sides (else the lane is constant there and needs none)
 function mitAnker(p, beat, ziel) {
   if (p.some((q) => q.beat === beat) || !p.some((q) => q.beat < beat) || !p.some((q) => q.beat > beat)) return p;
   const a = anker(p, beat, ziel);
@@ -26,12 +30,15 @@ function mitAnker(p, beat, ziel) {
   return [...p.slice(0, i), a, ...p.slice(i)];
 }
 
+// D3: points in (von, bis] map linearly to (von, neuBis]; points of the target span that are not part of the source go; after
+// m = max(bis, neuBis) the lane keeps its values (a jump pair at m holds the old value where the stretched end differs).
 export function dehne(punkte, von, bis, neuBis, ziel) {
   if (neuBis === bis) return kopie(punkte);
   const alt = mitAnker(mitAnker(kopie(punkte), von, ziel), bis, ziel);
   const m = Math.max(bis, neuBis), k = (neuBis - von) / (bis - von);
   const wertM = laneWert(alt, m, ziel);
   const links = alt.filter((q) => q.beat <= von);
+  // the end maps exactly onto neuBis (floating point would put it one ulp beside it and break the rising order); nothing moves past m (Audit U13)
   const bewegt = alt.filter((q) => q.beat > von && q.beat <= bis).map((q) => ({ ...q, beat: q.beat === bis ? neuBis : Math.min(m, von + (q.beat - von) * k) }));
   const rechts = alt.filter((q) => q.beat > m);
   const neu = [...links, ...bewegt];
@@ -39,7 +46,7 @@ export function dehne(punkte, von, bis, neuBis, ziel) {
   const amEnde = neu.filter((q) => q.beat === m);
   if (amEnde.length > 0) {
     if (ende !== wertM) {
-      if (amEnde.length === 2) neu.pop();
+      if (amEnde.length === 2) neu.pop();         // of a moved jump pair only its first point stays in front of the hold point
       neu.push({ beat: m, wert: wertM, form: 'sprung' });
     }
   } else if (rechts.length > 0 || ende !== wertM) {
@@ -49,6 +56,7 @@ export function dehne(punkte, von, bis, neuBis, ziel) {
   return [...neu, ...rechts];
 }
 
+// D4: inside (von, bis) a point at u = (beat - von) / (bis - von) moves to u^(4^faktor); values, forms and order stay, the edges are fixed
 export function neige(punkte, von, bis, faktor, ziel) {
   if (faktor === 0) return kopie(punkte);
   const e = 4 ** faktor;
@@ -56,6 +64,8 @@ export function neige(punkte, von, bis, faktor, ziel) {
     .map((q) => (q.beat > von && q.beat < bis ? { ...q, beat: von + ((q.beat - von) / (bis - von)) ** e * (bis - von) } : q));
 }
 
+// D5: the points of a shape over [von, bis] with `perioden` periods between `unten` and `oben` (first point without form).
+// Ramps and triangle are linear, sine is s segments between its extremes (it starts at its lowest value), square uses sprung.
 export function formPunkte(form, von, bis, perioden, unten, oben) {
   const P = (bis - von) / perioden, aus = [];
   for (let k = 0; k < perioden; k++) {
@@ -72,9 +82,12 @@ export function formPunkte(form, von, bis, perioden, unten, oben) {
       if (k === perioden - 1) aus.push({ beat: b, wert: unten, form: 'sprung' });
     }
   }
+  // the first point of a ramp's next period sits on the beat of the previous end: a jump pair (two points at one beat), as wanted
   return aus;
 }
 
+// D5: replaces the points in [von, bis] with the shape; at both edges a jump pair keeps the old value outside the range.
+// A point already at `von` is the left edge as it is (its form is the segment into von, which stays); only without one an anchor is made.
 export function setzeForm(punkte, von, bis, form, ziel) {
   const alt = kopie(punkte);
   const links = { ...(alt.find((q) => q.beat === von) ?? anker(alt, von, ziel)) }, rechtsWert = laneWert(alt, bis, ziel);

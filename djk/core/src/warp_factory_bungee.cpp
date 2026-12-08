@@ -96,11 +96,7 @@ class Maschine final : public WarpMaschine {
     req_.reset = false;
     if (erstes_) erstes_ = false;
     else ++gk_;
-#ifndef CYPHERDJ_MUTATION_WARP_HOP_FEST   // Fehlerfall: Korn-Abstand Hop statt Hop / pitch (die Lage läuft mit dem Faktor pitch aus dem Raster)
     const double m = static_cast<double>(s_h_) + static_cast<double>(gk_) * static_cast<double>(hop_) / pitch_;
-#else
-    const double m = static_cast<double>(s_h_) + static_cast<double>(gk_) * static_cast<double>(hop_);
-#endif
     req_.position = a.position(m);
     req_.speed = tempo(a.geschwindigkeit(m));
   }

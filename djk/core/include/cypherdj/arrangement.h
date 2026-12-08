@@ -149,9 +149,8 @@ class Arrangement {
   float feld_ziel(int streifen, int feld) const;
   // S1b K6: the state mirror of the cell envelopes. Callback thread only (the kern reports /e/regler in the thread that runs block(), like auto_uebersteuert), so plain reads, no atomics.
   // huelle_wert: true while a launcher cell envelope drives the strip field (w = its value at the end of the last block); false when the knob rules, also in the release block back to it.
-  // regler_huelle is the same asked by regulator index; feld_regler is the regulator of a strip field (-1: none), huellen_da() the cheap test whether any envelope is active.
+  // feld_regler is the regulator of a strip field (-1: none), huellen_da() the cheap test whether any envelope is active.
   bool huelle_wert(int streifen, int feld, float& w) const;
-  bool regler_huelle(int regler, float& w) const;
   int feld_regler(int streifen, int feld) const { return streifen >= 0 && streifen < ARR_SPUREN && feld >= 0 && feld < ARR_FELDER ? feld_regler_[streifen][feld] : -1; }
   bool huellen_da() const { return zell_an_; }
   // true if the lane of the field has played in the last block, i.e. auto_letzter_wert is a real lane value (same condition auto_lane_wert applies)
@@ -250,9 +249,7 @@ class Arrangement {
   // mehrkern slice 3.1: the lane count of the track plan: 0 = from the pool (workers + 1, one lane without a pool), 1..4 = fixed (tests, mode). Callback thread or before the first block.
   void setze_spur_bahnen(int n) {
     spur_bahnen_soll_ = n < 0 ? 0 : (n > ARR_ARBEIT_BAHNEN ? ARR_ARBEIT_BAHNEN : n);
-#ifndef CYPHERDJ_MUTATION_SPUR_FLAG_BLEIBT   // error case: the setter leaves the plan valid, the next block keeps the old lane count
     spur_plan_gueltig_ = false;
-#endif
   }
   // mehrkern slice 3.2: phase Q on the pool. mode 0 = aus (serial), 1 = an, 2 = auto (a synonym of an: both retry after an automatic switch-off, with a doubling back-off). Any thread (an atomic); the callback reads it once per block and a change drops the plan flag.
   void setze_spur_pool(int mode) { spur_modus_.store(mode, std::memory_order_release); }
@@ -285,8 +282,6 @@ class Arrangement {
   bool color_leer(int spur) const { return col_[spur].ruhig(0.0); }   // loop lane strip K2 (tests): the colour fx of the track holds no state (art FILTER counts as empty)
   int color_art() const { return col_art_; }
   int fx_slot(int spur) const { return fx_slot_[spur]; }   // loop lane strip K3 (tests): the pool slot of the track, -1 none
-  const cdj::BeatFx& fx_instanz(int einheit, int spur) const { return fx_pool_[einheit * ARR_FX_POOL + (fx_slot_[spur] < 0 ? 0 : fx_slot_[spur])]; }   // the instance of the track's slot (slot 0 when it has none)
-  float fx3_gewicht(int spur) const { return fx3_gew_[spur]; }   // loop lane strip K4 (tests): the share of the track that goes into the fx/3 bus input   // loop deck K7b (tests): the DJ filter of the track holds no state
   float wert(int spur, int feld) const { return w_[spur][feld].w; }   // feld 0 fader (dB), 1 pan, 2 mute, 3 solo
   int stimmen() const;
   // Loop deck K2 (arr_launcher.cpp). Callback thread, no allocation, no lock. See the plan lane K, task K2.
@@ -422,11 +417,7 @@ class Arrangement {
   // K1 Fix-2), läuft der Transport linear, bis ein neuer Start oder eine neue
   // Klammer vor dem Kopf kommt (Audio, Noten, Metronom und Naht fragen alle hier). So liegt die Naht nie hinter dem Kopf.
   bool klammer() const {
-#ifdef CYPHERDJ_MUTATION_ARR_KLAMMER_OHNE_START
-    return loop_an_;   // Fehlerfall: Start auf oder hinter bis springt sofort in die Klammer
-#else
     return loop_an_ && klammer_vorn_;
-#endif
   }
   int64_t naht_sample(const Karte& k) const;     // Sample der Naht (p = bis) des laufenden Durchlaufs, −1 ohne
   void beginne(const Karte& k, int64_t s);
@@ -528,7 +519,8 @@ class Arrangement {
   int spur_bahnen() const;
   void senken_wechsel(const ArrSnapshot* neu, int64_t s);   // Fix F2: Spuren, die ihre Senke verlassen (arrangement.cpp)
   void noten_block(const Karte& k, int64_t s0, int m);
-  void noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von, int64_t bis);
+  // vorab: only the per-note device values (note_regler) of the notes in [von, bis), one window ahead of their note-on (ArrSenke::regler_vorlauf); no note, no open-note entry
+  void noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von, int64_t bis, bool vorab = false);
   void fx_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von, int64_t bis);   // tracker task 16: bend and pegel events of the same window (arr_notes.cpp)
   void offen_aus_bis(int64_t ende);
   void alle_noten_aus(int64_t s);
@@ -588,11 +580,7 @@ class Arrangement {
   double vorzaehl_kb_ = 0.0; // core beat of the first count-in click (the first quant point)
   int takt_beats_ = 4;       // time signature phase 2: beats per bar of the project (set by Kern::einsortieren), never written elsewhere
   double takt_nd() const noexcept {   // the bar length in beats as a double, the divisor of every bar grid of the arrangement (4.0 keeps 4/4 bit-identical)
-#ifdef CYPHERDJ_MUTATION_ARR_TAKTART_VIER   // failure case (test_arr_taktart): accent, count-in and quant 2 ignore the meter
-    return 4.0;
-#else
     return static_cast<double>(takt_beats_);
-#endif
   }
   bool geaendert_ = false;
 
@@ -934,6 +922,8 @@ class Arrangement {
   void weg_merken(ArrSenke* a, int spur);
   Offen offen_[ARR_OFFEN];
   int n_offen_ = 0;
+  int64_t regler_bis_[ARR_SPUREN] = {};      // je Spur: die Regler-Vorlauf-Fenster reichen bis hierher (Noten mit Ziel < regler_bis_ haben ihren Regler schon hinaus)
+  const ArrSnapshot* regler_snap_ = nullptr;  // the snapshot regler_bis_ belongs to (a swap may bring other lane values)
   int64_t gesendet_bis_[ARR_SPUREN] = {};   // je Spur: Noten mit Ziel-Sample < gesendet_bis sind hinaus
   const ArrSnapshot* vor_ = nullptr; int64_t vor_s_ = 0;   // vorschau()
   uint64_t noten_verloren_ = 0;

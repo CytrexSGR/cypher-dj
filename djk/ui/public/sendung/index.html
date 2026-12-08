@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Broadcast</title>
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#0e0f12">
+<link rel="stylesheet" href="sendung.css">
+<script type="module" src="sendung.js"></script>
+</head>
+<body>
+<header class="kopf">
+  <a class="zurueck" href="../index.html" title="Back to the studio">djk</a>
+  <h1>Broadcast</h1>
+  <span class="unterzeile">The studio master as a live stream to Icecast servers</span>
+</header>
+<main>
+  <p id="sendung-meldung" class="meldung info" role="status" aria-live="polite"></p>
+  <section id="sendung-live" class="bereich" aria-label="Live"></section>
+  <section id="sendung-obs" class="bereich" aria-label="OBS"></section>
+  <section id="sendung-titel" class="bereich" aria-label="Title"></section>
+  <section id="sendung-verlauf" class="bereich" aria-label="History"></section>
+  <section id="sendung-ziele" class="bereich" aria-label="Targets"></section>
+  <section id="sendung-formular" class="bereich" aria-label="Add or edit a target"></section>
+  <section id="sendung-testserver" class="bereich" aria-label="Test server"></section>
+</main>
+</body>
+</html>

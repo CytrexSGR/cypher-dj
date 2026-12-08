@@ -1,5 +1,6 @@
 // TAKT face: pure model. Trigs, panel pages, kit and parameter locks of a machine cell (spec 3.3, 3.4, 4). No DOM.
 // One step = 0.25 beat. Cells are never mutated: every writer returns a new cell.
+import { klemme } from '../util.js';
 
 const EPS = 1e-6;
 const LOCK_EPS = 1e-4;
@@ -16,7 +17,6 @@ export function bedingungOk(b) {
   return !!m && +m[1] >= 1 && +m[1] <= +m[2] && +m[2] <= 8;
 }
 
-const klemme = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const schrittVon = (beat) => Math.floor(beat * 4 + EPS);
 const naechsteLaenge = (x) => LAENGEN.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
 const laengeSchritte = (zelle, L) => L ?? Math.round((zelle?.laenge_beats ?? 4) * 4);

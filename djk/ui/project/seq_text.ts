@@ -30,11 +30,18 @@ import {
 } from '../public/seq_logic.js';
 // @ts-ignore plain JS module of the piano roll
 import { tonName } from '../public/production/pianoroll.js';
+import { pruefeFelder, rolleVon } from '../../generator/src/fields_table.mjs';
 
 export type Urteil = { grund: string; text: string };
 export type Befehl = Record<string, unknown>;
 export interface FolgeInfo {
-  art: string; regler: { nr: number | string; name: string; vorgabe: number }[]; klaenge: { ton: number; name: string }[];
+  art: string; klaenge: { ton: number; name: string }[];
+  /** `rollen`: the role names and aliases of the field table that this knob answers to (`drive`, `reso`, `resonance`, ...;
+   *  only the knob that wins the role has them);
+   *  `auch`: the other knobs that carry the same role (the lowest number of the best label tier wins, as in the live stream and the clip resolver). */
+  regler: { nr: number | string; name: string; vorgabe: number; rollen?: string[]; auch?: number[] }[];
+  /** The field table of the graph (generator/src/fields_table.mjs felderVon); only for hints (`pruefeFelder`), the roles above decide the target. */
+  tabelle?: any;
   /** Set for the generated sampler device `smp-<id>` (D11): the cut it plays; the workbench draws it as a SLICE grid.
    *  `laengen_beats[i]` = length of slice i. */
   schnitt?: { id: string; scheiben: number; laengen_beats: number[] };
@@ -381,7 +388,7 @@ function leseKurve(w: Token[], nr: number, proTakt: number): Extract<GeparstZeil
 }
 
 // ---------- planning ----------
-export interface FolgeOptionen { stumm: boolean; geraetInfo(g: Geraet): FolgeInfo }
+export interface FolgeOptionen { stumm: boolean; geraetInfo(g: Geraet): FolgeInfo; hinweise?: string[] }   // hinweise: filled with notes that are no refusals
 
 const wo = (z: string, c?: number): string => `lane ${z}${c === undefined ? '' : `, cell ${c}`}`;
 function fehl(text: string, grund = 'argument_ungueltig'): never { throw new SeqFehler(grund, text); }
@@ -408,7 +415,7 @@ function tonVonWort(t: string, info: FolgeInfo, ort: string): number {
 }
 
 // the target a text word names: {ziel, von?}
-function zielVonText(z: GeparstZiel, info: FolgeInfo, ort: string): { ziel: string; von: string | null } {
+function zielVonText(z: GeparstZiel, info: FolgeInfo, ort: string, hinweise?: string[]): { ziel: string; von: string | null } {
   const k = z.text;
   if (!z.quoted) {
     const kl = k.toLowerCase();
@@ -432,12 +439,38 @@ function zielVonText(z: GeparstZiel, info: FolgeInfo, ort: string): { ziel: stri
   } else if (z.von !== null) fehl(`${ort}: only vel and len name a note lane with @`);
   const gleich = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
   const treffer = (info.regler ?? []).filter((r) => gleich(r.name, k) || (typeof r.nr === 'string' && gleich(r.nr, k)));
-  if (treffer.length === 1) return { ziel: reglerZiel(treffer[0].nr), von: null };
+  const rolle = (info.art === 'bk' || info.art === 'surge') && !z.quoted ? rolleVon(k.toLowerCase()) : null;
+  const nimm = (r: FolgeInfo['regler'][number]): { ziel: string; von: null } => {
+    if (rolle !== null && r.rollen?.includes(rolle) && r.auch?.length) {
+      hinweise?.push(`${ort}: ${k} is on ${r.auch.length + 1} knobs (k${r.nr} ${r.name}, ${r.auch.map((n) => `k${n} ${nameVon(info, n)}`).join(', ')}); `
+        + `k${r.nr} was taken, write k<n> for another`);
+    }
+    return { ziel: reglerZiel(r.nr), von: null };
+  };
+  if (treffer.length === 1) return nimm(treffer[0]);
+  // a role name or alias of the field table (spec regler-ueberall 5): the same table as the live stream and the clip, so the same knob. A role with more
+  // than one knob goes to the lowest number of the best label tier (live stream and clip do the same); the other candidates are named in a hint, no
+  // refusal. This also decides a label that two knobs carry (`Cutoff` twice), which used to be refused as ambiguous.
+  if (rolle !== null) {
+    const r = (info.regler ?? []).find((x) => x.rollen?.includes(rolle));
+    if (r) return nimm(r);
+  }
   if (treffer.length > 1) fehl(`${ort}: the knob name ${k} is ambiguous, use k<n>`);
-  const namen = (info.regler ?? []).map((r) => (typeof r.nr === 'number' ? `k${r.nr} ${r.name}` : `${r.nr} (${r.name})`));
+  const namen = (info.regler ?? []).map((r) => (typeof r.nr === 'number'
+    ? `k${r.nr} ${r.name}${r.rollen?.length ? ` [${r.rollen.join(', ')}]` : ''}` : `${r.nr} (${r.name})`));
+  // a role the instrument lacks: the role list and the closest name come from pruefeFelder (the text the live stream and the clip give)
+  const rat = rolle !== null && info.tabelle
+    ? pruefeFelder([k.toLowerCase()], info.tabelle, info.art === 'surge' ? 'surge' : 'graph')
+      .find((x: { grund: string }) => x.grund === 'kein_knopf') : undefined;
+  if (rat) {
+    const hat = (rat.hat as { rolle: string; knopf: number }[]).map((h) => `${h.rolle} k${h.knopf}`).join(', ') || 'no named controls';
+    fehl(`${ort}: unknown knob ${k}: this instrument has no ${rolle} (has ${hat}${rat.naechste.length ? `; closest: ${rat.naechste.join(', ')}` : ''}); `
+      + `all knobs: ${namen.join(', ')}; write k<n> for a knob without a role name`);
+  }
   const hinweis = namen.length ? ` (this instrument has ${namen.join(', ')}; a name with spaces goes in double quotes)` : ' (this instrument has no knobs)';
   return fehl(`${ort}: unknown knob ${k}${hinweis}`);
 }
+const nameVon = (info: FolgeInfo, nr: number): string => (info.regler ?? []).find((r) => r.nr === nr)?.name ?? '';
 
 const gleichPunkte = (a: { beat: number; wert: number; form?: string }[], b: { beat: number; wert: number; form?: string }[]): boolean => {
   const r = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
@@ -447,7 +480,7 @@ const gleichPunkte = (a: { beat: number; wert: number; form?: string }[], b: { b
 };
 
 // Plans one pattern on the working copy; returns the commands it wrote (they also ran on the copy).
-function planeFolge(st: { w: Projekt }, spurId: string, f: GeparsteFolge, info: FolgeInfo, laenge: number | null): Befehl[] {
+function planeFolge(st: { w: Projekt }, spurId: string, f: GeparsteFolge, info: FolgeInfo, laenge: number | null, hinweise?: string[]): Befehl[] {
   const name = f.kopf.name;
   const cmds: Befehl[] = [];
   const lauf = (b: Befehl[]): void => { fuehre(st, b, name); cmds.push(...b); };
@@ -513,7 +546,7 @@ function planeFolge(st: { w: Projekt }, spurId: string, f: GeparsteFolge, info: 
   for (const tl of f.zeilen) {
     if (tl.art === 'noten') continue;
     const ort = `pattern ${name}: ${wo(tl.ziel.text)}, line ${tl.nr}`;
-    const { ziel, von } = zielVonText(tl.ziel, info, ort);
+    const { ziel, von } = zielVonText(tl.ziel, info, ort, hinweise);
     if (ziel !== 'vel' && ziel !== 'laenge') {
       const schon = zielGesehen.get(ziel);
       if (schon !== undefined) fehl(`${ort}: the target ${tl.ziel.text} is written twice in this pattern (also line ${schon})`);
@@ -695,7 +728,7 @@ export function folgeBefehle(p: Projekt, gruppeId: string, folgen: GeparsteFolge
         // no clip yet: the clip comes with the first write, so it is one clip_neu with the notes and the descriptor (no envelopes)
         fuehre(st, [{ befehl: 'clip_neu', spur_id: spur.id, art: 'midi', name: spur.name, start_beat: 0, laenge_beats: seqRegion(st.w),
           loop_beats: f.kopf.beats ?? 4 }], name);
-        planeFolge(st, spur.id, f, info, null);
+        planeFolge(st, spur.id, f, info, null, opt.hinweise);
         const c = (st.w.spuren.find((s) => s.id === spur.id) as Spur).clips[0] as MidiClip;
         if (c.huellkurven?.length) fehl(`pattern ${spur.name}: it has no clip yet; write the notes first, envelopes need the clip`);
         out.push({ befehl: 'clip_neu', spur_id: spur.id, art: 'midi', name: spur.name, start_beat: 0, laenge_beats: seqRegion(st.w), loop_beats: c.loop_beats,
@@ -703,7 +736,7 @@ export function folgeBefehle(p: Projekt, gruppeId: string, folgen: GeparsteFolge
         continue;
       }
       const laenge = f.kopf.beats !== null && Math.abs(f.kopf.beats - musterLaenge(clip)) > EPS ? f.kopf.beats : null;
-      out.push(...planeFolge(st, spur.id, f, info, laenge));
+      out.push(...planeFolge(st, spur.id, f, info, laenge, opt.hinweise));
     } else {
       if (f.kopf.instrument === null) fehl(`pattern ${name}: a new pattern needs an instrument in its head (bk:<graph>, kit:<kit> or rb338)`);
       const geraet = geraetVonText(f.kopf.instrument as string);
@@ -712,7 +745,7 @@ export function folgeBefehle(p: Projekt, gruppeId: string, folgen: GeparsteFolge
       fuehre(st, [kopf], name);
       const spur = st.w.spuren[st.w.spuren.length - 1];
       const info = opt.geraetInfo(spur.geraet as Geraet);
-      planeFolge(st, spur.id, f, info, null);
+      planeFolge(st, spur.id, f, info, null, opt.hinweise);
       const c = (st.w.spuren.find((s) => s.id === spur.id) as Spur).clips[0] as MidiClip;
       out.push({ ...kopf,
         ...(c.noten.length ? { noten: c.noten.map(({ beat, laenge, ton, vel }) => ({ beat, laenge, ton, vel })) } : {}),

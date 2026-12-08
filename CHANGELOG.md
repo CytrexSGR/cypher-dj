@@ -3,6 +3,54 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-08, fifty-fifth update
+
+- **CDJ export to a USB stick for Pioneer players:** a CDJ button in the studio header opens a page where a stick is named, playlists
+  and single tracks are assigned to it, and a plan shows what the next export would add, change and remove before anything is written.
+  The export writes the player library (playlists, cue and memory points, beat grid, waveforms, cover art) and the audio files, can be
+  repeated so that only changed tracks are written, and recovers after an interrupted run. It never writes to a stick that other
+  software wrote, refuses to run while music plays, and removes tracks only after a confirmation. The agent has eight tools for it
+  (`cdj_sticks` to `cdj_leeren`). Status: tested on generated sticks and in a full journey over HTTP on a test instance, and independent
+  readers agree with the files we write; it has not been tried in a real player, so a device may still refuse a stick.
+- **Live streaming (BROADCAST page):** the master output can be sent to Icecast and Shoutcast targets as MP3, AAC or Opus (targets with
+  the same profile share one encoder), including HTTPS targets, with the title of the running deck as live title (on Opus through chained
+  Ogg streams), listener count, measured bitrate, a history of broadcasts, reconnects that count dropouts, and a wait while the studio
+  restarts. A silent master source and a control card for OBS (stream, recording, scene) are included; passwords are write-only in the
+  page, and a start of the OBS stream by the agent is allowed only where the owner switched it on. Status: tested against a real Icecast
+  and an isolated OBS on a test instance; no long-running broadcast and no listening test yet.
+- **Stems on the CPU:** without a CUDA GPU, or on request, stem separation runs on the CPU with htdemucs (four stems: drums, bass, other,
+  vocals). Measured 11 to 16 seconds per minute of audio with many threads; the default keeps two threads so the real-time core is not
+  disturbed, which costs about 32 seconds per minute. A range that does not fit into free memory is refused (`zu_wenig_speicher`) instead
+  of being killed, and a busy GPU is never replaced by the CPU on its own: the menu offers it. The GPU path with six stems is unchanged.
+- **Studio on its own CPU cores:** `cypher-dj start` runs the production studio in its own user slice, so a machine that holds browser,
+  terminals and test runs on other cores does not take them from the studio. A test instance stays where it was. Checked by a start
+  script test; the effect on a loaded machine was not measured separately.
+- **Add a folder and a preparation queue in the library:** ADD FOLDER in the media browser asks whether the folder holds tracks or
+  samples and loops; tracks are scanned in at once with a progress line, and the agent has a tool for it (`bibliothek_ordner`). New and
+  prepared tracks go into a preparation queue (analysis, bar one, content, waveform, sections, render) with priorities for a track, a
+  folder, a set and the whole stock. The runner can be stopped and resumed, retries a stage once, and waits while music plays. Accepted on
+  two test instances; the whole stock was not run through it.
+- **Controls everywhere:** a field table names every control that a Strudel role can reach. Pattern events can set a knob of a Cypher
+  Modular graph or a MIDI CC with a hold rule (a pattern owns a knob while its events carry a value, a human move releases it), stream
+  cutoff and resonance work on knob and Surge streams, and fields the instrument cannot answer are reported at the write. On Surge XT
+  host tracks 24 CCs can be driven from envelope lanes, SEQ roles and live; CC is 7 bit, sticky, and the last writer wins. The ENVELOPES
+  tab offers the 24 targets. Tested with unit tests and two tests against a real Surge XT; not yet heard.
+- **New sounds:** the Chaos Filter effect (`fx-filter-chaos`: two four-pole low-passes whose cutoff follows the Lorenz attractor, three
+  factory presets, depth 0 is the static filter bit for bit) and a SUB CLEAN switch on the neuro synth (off by default, so all presets
+  are unchanged). Hall and wavetable instruments rest when idle (81 of 119 demo graphs may now rest, up from 36). Measured and tested;
+  the Chaos Filter has not been listened to.
+- **Live places:** the MACHINE menu opens on every place and parks what the place holds before it creates the machine, so TAKT-16 can be
+  put on a SEQ, loop, Strudel or stems place.
+- **Known limits checked against the code:** the README and the feature list now say what was heard and what was only measured (the
+  newest effects, TAKT-16 and the Chaos Filter were not heard), that Link was measured on the production studio and MIDI clock only on a
+  test instance, that the Origin and Host guard of the 54th update protects against pages on other sites but not against programs of
+  your own user, and that bar one is right on 98.6 percent of the 215 grids not used to tune the rule, measured on techno, tech house and
+  house only. The tracker caveat is gone: the tracker was heard and plays through the same engine.
+- **Tests and tree:** the tests of the real-time lanes no longer fail on a busy machine (a worker that misses its deadline is reported as
+  a drop, and a delayed-worker test pins that behaviour), and the mutation programs are removed from the core build. Shared page helpers,
+  one writer for files that are replaced atomically, one port source and one table of interface methods replace many copies. Nothing you
+  can play or call changed with these.
+
 ## 2026-12-07, fifty-fourth update
 
 - **Foreign web pages cannot reach the studio:** the conductor's WebSocket hub and the cue server now check the Origin and Host of every

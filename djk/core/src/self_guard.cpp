@@ -70,16 +70,10 @@ pid_t starte_selbstwaechter(const uint64_t* zaehler, const int* ende, int ms, vo
     // Ein Stillstand, der in der Karenz beginnt und über ihr Ende läuft, wird so nicht sofort nach dem Ende getötet.
     const int64_t ab = scharf && scharf_ab ? __atomic_load_n(scharf_ab, __ATOMIC_ACQUIRE) : 0;
     const int64_t kill_grenze = grenze < KARENZ_GRENZE_NS ? KARENZ_GRENZE_NS : grenze;
-#ifdef CYPHERDJ_MUTATION_WAECHTER_GRENZE_AB_SEIT  // Fehlerfall MINOR-5: die Grenze zählt nur ab dem Beginn, nie ab dem Karenz-Ende
-    if (scharf && (jetzt - seit >= kill_grenze || (seit >= ab && jetzt - seit >= grenze))) {
-#else
     if (scharf && (jetzt - seit >= kill_grenze || jetzt - (seit > ab ? seit : ab) >= grenze)) {
-#endif
       std::fprintf(stderr, "Selbst-Waechter: SIGKILL an %d, w steht seit %.1f ms bei %llu\n", (int)kern,
                    (double)(jetzt - seit) / 1e6, (unsigned long long)w);
-#ifndef CYPHERDJ_MUTATION_WAECHTER_OHNE_KILL
       kill(kern, SIGKILL);
-#endif
       _exit(0);
     }
   }

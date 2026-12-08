@@ -278,11 +278,7 @@ void BeatFx::block(float* l, float* r, int n, double beat0, double bps) noexcept
       ein_ = naeher(ein_, ziel_ein_, schritt);
     }
     param_ = ziel_param_;
-#ifdef CYPHERDJ_MUTATION_FX_LFO_AB_START
-    const double beat = static_cast<double>(gezaehlt_) * bps;  // Fehlerfall: LFO-Phase 0 beim ersten Block
-#else
     const double beat = beat0 + i * bps;
-#endif
     ++gezaehlt_;
     if (art_ == AUS) continue;
     if (wet_ == 0.0f && ein_ == 0.0f && !echoartig(art_)) continue;   // trocken: bitgleich (Negativ-Kontrolle Wet 0)

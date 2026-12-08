@@ -74,9 +74,6 @@ void DeckBand::band(int64_t ab, int n, float* l, float* r) const noexcept {
 void deck_lies(const Material* m, const float* gw, int64_t off, int64_t loop_a, int64_t loop_l, double lx_exakt, int64_t ab,
                int n, float* l, float* r) noexcept {
   ab += off;
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_LOOP_OHNE_WICKELN
-  for (int i = 0; i < n; ++i) lies(m, ab + i, gw, l[i], r[i]);  // Fehlerfall: das Band läuft am Loop-Ende weiter (Test 23, 24, 28)
-#else
   if (loop_l <= 0) {
     for (int i = 0; i < n; ++i) lies(m, ab + i, gw, l[i], r[i]);
     return;
@@ -84,21 +81,11 @@ void deck_lies(const Material* m, const float* gw, int64_t off, int64_t loop_a, 
   // Loop-Drift: Naht j beginnt bei der ungewickelten Position a0 + R(j) (a0 = loop_a − 128, R = loop_naht_r); bis zur ersten
   // (R(1)) das Material, danach im Durchlauf j das Frame q = p − R(j), in [a0, loop_a) geblendet gegen den alten Kopf
   // q + (R(j) − R(j − 1)). Bei ganzzahliger Länge ist das die Rechnung vor dem Fix (R(j) = j · L, bitgleich).
-  const double lx = lx_exakt > 0.0 ? lx_exakt : static_cast<double>(loop_l);  // wie DeckBand::loop_lx_wirk
+  const double lx = lx_exakt > 0.0 ? lx_exakt : static_cast<double>(loop_l);  // lx_exakt > 0, else loop_l
   const int64_t a0 = loop_a - DECK_BLENDE, r1 = loop_naht_r(lx, 1);
   int64_t j = 0, rv = 0, rj = 0, rn = 0;  // Durchlauf j des laufenden Frames, R(j − 1), R(j), R(j + 1)
   for (int i = 0; i < n; ++i) {
     const int64_t p = ab + i;
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_LOOP_NAHT_HART
-    // Fehlerfall: hart gewickelt, ohne die 128-Frame-Blende des Direktwegs (Test 28)
-    (void)a0;
-    (void)r1;
-    (void)j;
-    (void)rv;
-    (void)rj;
-    (void)rn;
-    lies(m, p < loop_a + loop_l ? p : loop_a + (p - loop_a - loop_l) % loop_l, gw, l[i], r[i]);
-#else
     const int64_t x = p - a0;
     if (x < r1) {
       lies(m, p, gw, l[i], r[i]);
@@ -129,9 +116,7 @@ void deck_lies(const Material* m, const float* gw, int64_t off, int64_t loop_a, 
     lies(m, q + (rj - rv), gw, c, d);
     l[i] = a * w + c * (1.0f - w);
     r[i] = b * w + d * (1.0f - w);
-#endif
   }
-#endif
 }
 
 void Deck::zurueck(const Material* m) noexcept {
@@ -177,9 +162,7 @@ void Deck::tausche(int64_t s, const Material* neu) noexcept {
     const double qa = (static_cast<double>(loop_a_) - static_cast<double>(schlag0())) / fpb_alt;
     loop_a_ = std::llround(static_cast<double>(neu->erster_schlag_frame) + qa * fpb_neu);
     // Loop-Drift: die exakte Länge rechnet um (Quell-Beats bleiben), die Nähte zählen ab dem neuen Loop-Anfang neu
-#ifndef CYPHERDJ_MUTATION_TAUSCH_OHNE_LX
     loop_lx_ = loop_lx_ * fpb_neu / fpb_alt;  // Fehlerfall der Prüfung (F3): Zeile weg, Test 36 loop_tausch rot
-#endif
     loop_l_ = std::llround(loop_lx_);
     loop_durchlauf_setzen(0);
   }
@@ -277,23 +260,15 @@ void Deck::start(int64_t s, int64_t f, bool loop_halten, uint64_t plan, double p
       laeuft_ = m_ != nullptr;
       stopp_rest_ = 0;
       const bool hoer = kl_les_.ring_hoerbar();
-#ifdef CYPHERDJ_MUTATION_PLAN_START_MIT_EIN
-      (void)hoer;  // Fehlerfall (Entwurf 6a, F10 behalten): Einblende auch über den schon klingenden Ring (Kerbe)
-      ein_ = Blende(0.0f);
-      ein_.ziel(1.0f, DECK_START_EIN);
-#else
       // 3.8 Punkt 1 (as the former loop box, 7b.2): klingt der Ring schon vor dem Einsatz, kommt der Einsatz aus Stille (Band) und
       // braucht keine Einblende; sie multiplizierte den Ring bei s mit 1/48 (mische, ge). Sonst F10 wie jeder Start.
       if (!hoer) {
         ein_ = Blende(0.0f);
         ein_.ziel(1.0f, DECK_START_EIN);
       }
-#endif
-#ifndef CYPHERDJ_MUTATION_PLAN_START_STILL_NACH_UMZIEL
       // 3.8 Punkt 2 (7c.1): rückt der Einsatz vor s_h + STRECK_EINSCHWING (Rampe in der Wartezeit), setzt das Deck im
       // Varispeed ein; der Ring kommt danach über die Brücke, nicht als Start aus Stille (der spränge ohne Blende ein).
       if (!hoer && kl_les_.s_h() + STRECK_EINSCHWING > s) kl_les_.aus_stille(false);
-#endif
       if (!hoer && direkt_ueber(s, 1)) kl_les_.aus_stille(false);  // Basis: Direktweg, ein späterer Ring braucht die Blende
       if (!loop_halten) loop_l_ = 0;
       loop_kopf_gesetzt(f);
@@ -311,14 +286,10 @@ void Deck::start(int64_t s, int64_t f, bool loop_halten, uint64_t plan, double p
   neu_anker(s, f);
   laeuft_ = m_ != nullptr;
   stopp_rest_ = 0;
-#ifndef CYPHERDJ_MUTATION_DECK_OHNE_EIN
   if (aus_dem_stand && laeuft_) {
     ein_ = Blende(0.0f);
     ein_.ziel(1.0f, DECK_START_EIN);
   }
-#else
-  (void)aus_dem_stand;  // Fehlerfall der Abnahme: harter Einsatz wie vor Welle 2
-#endif
   if (!loop_halten) loop_l_ = 0;  // Plan E9: Start beendet einen Loop (Attrappe decks.mjs starteDeck), Play der Hand nicht
   loop_kopf_gesetzt(f);  // Prüfung F1: vor dem Loop-Anfang Durchlauf 0 (vor dem Ansatz, der ihn in den Anker nimmt)
   kl_ereignis(s);
@@ -348,17 +319,6 @@ int64_t Deck::stopp(int64_t s, bool loop_halten) noexcept {
   return s + stopp_rest_;
 }
 
-void Deck::setze_lauf(int64_t anker_s, int64_t anker_f) noexcept {
-  scrub_ab();
-  laeuft_ = m_ != nullptr;
-  stopp_rest_ = 0;
-  ein_ = Blende();
-  anker_s_ = anker_s;
-  anker_f_ = anker_f;
-  anker_b_ = k_ ? k_->beat_at(static_cast<double>(anker_s)) : 0.0;
-  kl_offen_ = laeuft_ ? KlOffen::ANSATZ : KlOffen::LEER;  // Neustart: der Anker kann zurückliegen, angesetzt wird am Block
-}
-
 void Deck::setze_lauf_beat(int64_t anker_s, double anker_b, int64_t anker_f) noexcept {
   scrub_ab();
   laeuft_ = m_ != nullptr;
@@ -368,23 +328,15 @@ void Deck::setze_lauf_beat(int64_t anker_s, double anker_b, int64_t anker_f) noe
   anker_f_ = anker_f;
   anker_b_ = anker_b;
   direkt_ = false;  // der nächste Block entscheidet den Pfad; im Varispeed gilt der Beat-Anker
-#ifndef CYPHERDJ_MUTATION_KEYLOCK_NEUSTART_OHNE_ANSATZ
   kl_offen_ = laeuft_ ? KlOffen::ANSATZ : KlOffen::LEER;  // Keylock: Ansatz am nächsten Blockanfang (Task 2 Test 8)
-#endif
 }
 
 bool Deck::direkt_ueber(int64_t s, int n) const noexcept {
   if (!k_ || !m_) return true;
-#ifdef CYPHERDJ_MUTATION_DECK_VARISPEED_STARR
-  (void)s;
-  (void)n;
-  return true;  // Fehlerfall der Abnahme: ein Frame je Sample wie bis Welle 2, das Tempo zählt nicht
-#else
   const double b = m_->basis_bpm;
   return std::fabs(k_->bpm_at(static_cast<double>(s)) / b - 1.0) < TEMPO_GLEICH_DECK &&
          std::fabs(k_->bpm_at(static_cast<double>(s + n)) / b - 1.0) < TEMPO_GLEICH_DECK &&
          k_->k_at(static_cast<double>(s)) == 0.0 && k_->k_at(static_cast<double>(s + n)) == 0.0;
-#endif
 }
 
 double Deck::kopf_bei(int64_t s) const noexcept {
@@ -411,22 +363,11 @@ void Deck::setze_raster(int64_t s, int64_t v) noexcept {
   if (!m_) return;
   const int64_t d = v - raster_f_;
   raster_f_ = v;
-#ifndef CYPHERDJ_MUTATION_RASTER_OHNE_KOPF
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_RASTER_LOOP_NACH_ANSATZ
-  // Fehlerfall (Stand Task 5): der Ansatz in springe trägt den verschobenen Loop, danach endet er ohne Ereignis (Test 29)
-  if (d != 0) springe(s, d);
-  if (loop_l_ > 0 && (loop_a_ < 0 || loop_a_ + loop_l_ > m_->frames)) loop_l_ = 0;
-#else
   // Audit F09: das Raster ist schon quittiert; schiebt es den Loop aus dem Material, endet der Loop statt still zu laufen.
   // Task 5b (Prüfung MAJOR): entschieden VOR dem Sprung, damit dessen Ansatz (Keylock) schon ohne Loop ansetzt; sonst wickelte
   // der Ring einen Loop, den das Deck nicht mehr hat.
   if (loop_l_ > 0 && (loop_a_ + d < 0 || loop_a_ + d + loop_laenge_max() > m_->frames)) loop_l_ = 0;
   if (d != 0) springe(s, d);  // Fehlerfall der Abnahme: nur die Linien wandern, der Ton bleibt, Quell-Beat springt
-#endif
-#else
-  (void)s;
-  (void)d;
-#endif
 }
 
 void Deck::stem_db(int stem, float db) noexcept {
@@ -448,12 +389,7 @@ void Deck::verlauf_ende(int m) noexcept {
 int64_t Deck::frame_bei(int64_t s) const noexcept {
   if (!laeuft_) return pos_f_;
   if (!direkt_ && k_ && m_) return std::llround(kopf_bei(s));  // Welle 3: Varispeed, nächstes ganzes Frame
-#ifdef CYPHERDJ_MUTATION_DECK_DRIFT
-  // Positiv-Kontrolle des Drift-Messers (wie 03 Probe 4a --drift 1e-5): Lesekopf 1e-5 zu schnell
-  return anker_f_ + std::llround(static_cast<double>(s - anker_s_) * (1.0 + 1e-5));
-#else
   return anker_f_ + (s - anker_s_);
-#endif
 }
 
 double Deck::quell_beat_bei(int64_t s) const noexcept {
@@ -550,18 +486,14 @@ void Deck::block(int64_t s, int n, float* l, float* r, int vl_off) noexcept {
   }
   // Keylock 6a: geplanter Start aus dem Stand mit bereitem Ring: das stehende Deck hört ihn schon ab s_t − DECK_VORLAGE (das
   // Band liefert vor dem Startframe Stille, der Leser bleibt vor s_h + STRECK_EINSCHWING still), wie die Box (7b.2).
-#ifndef CYPHERDJ_MUTATION_PLAN_OHNE_SELBSTFALL
   // Fix-Runde 1 Q3: erreicht ein Block das Ziel und das Deck steht noch, wurde die Aktion nicht ausgeführt (KI-Stopp mitten im
   // Zyklus, abgewiesen, zu spät): der Plan fällt hier, die Vorlage blendet am Ziel aus statt ungemischt liegen zu bleiben
   if (kl && kl_plan_.aktiv && !laeuft_ && s >= kl_plan_.s_t) kl_plan_verwerfen(s);
-#endif
   int64_t vor_ab = INT64_MAX, vor_bis = INT64_MIN;
-#ifndef CYPHERDJ_MUTATION_PLAN_START_OHNE_VORLAGE
   if (kl && kl_plan_.aktiv && !laeuft_ && kl_an_ && (kl_vor_ || kl_les_.still_bereit())) {
     vor_ab = std::max<int64_t>(s, kl_plan_.s_t - DECK_VORLAGE);
     vor_bis = std::min<int64_t>(s + n, kl_plan_.s_t);
   }
-#endif
   for (int i = 0; i < n; ++i) {
     const bool vor = s + i >= vor_ab && s + i < vor_bis;
     if (!laeuft_ && blende_rest_ == 0 && !kl_les_.blendet() && !vor) {  // steht und nichts klingt aus: Stille (nichts zu addieren)
@@ -584,10 +516,6 @@ void Deck::block(int64_t s, int n, float* l, float* r, int vl_off) noexcept {
       // Task 5b (Prüfung MAJOR): der Kopf wickelt um genau k · L Frames (der Anker rückt, Master-Beat und Bruchteil bleiben);
       // vorher setzte die Naht den Anker auf das gerundete Frame, im Varispeed ging der Bruchteil je Durchlauf verloren
       // (132 BPM, 4 Beats: −0,266 Frames je Durchlauf) und der Ring, der exakt wickelt, lief davon weg (Test 30).
-#ifdef CYPHERDJ_MUTATION_DECK_NAHT_RUNDET
-      if (loop_l_ > 0 && frame_bei(s + i) >= loop_a_ + loop_l_ - DECK_BLENDE)
-        neu_anker(s + i, loop_a_ - DECK_BLENDE + (frame_bei(s + i) - (loop_a_ + loop_l_ - DECK_BLENDE)) % loop_l_, false);
-#else
       // Loop-Drift: der laufende Durchlauf j ist loop_lj_ = R(j + 1) − R(j) Frames lang (loop_naht_r), nicht fest round(lx)
       if (loop_l_ > 0 && frame_bei(s + i) >= loop_a_ + loop_lj_ - DECK_BLENDE) {
         const int64_t f = frame_bei(s + i);
@@ -598,7 +526,6 @@ void Deck::block(int64_t s, int n, float* l, float* r, int vl_off) noexcept {
         } while (f - d >= loop_a_ + loop_lj_ - DECK_BLENDE);
         naht(s + i, d);
       }
-#endif
       const int64_t f = frame_bei(s + i);
       if (direkt_) lies(m_, f, g, a, b);
       else lies_frei(m_, kopf_bei(s + i), g, a, b);

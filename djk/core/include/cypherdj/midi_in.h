@@ -25,11 +25,7 @@ class MidiEin {
     ++gesehen_;
     if (n > 3) { ++zu_lang_; return; }  // SysEx und Längeres: gezählt, nicht gespeichert
     MidiEinEreignis e{};
-#ifdef CYPHERDJ_MUTATION_MIDI_EIN_OHNE_VERSATZ
-    e.sample = n0;  // Fehlerfall: Versatz im Zyklus fällt weg
-#else
     e.sample = n0 + static_cast<int64_t>(versatz);
-#endif
     for (std::size_t i = 0; i < n; ++i) e.b[i] = d[i];
     e.n = static_cast<uint8_t>(n);
     letztes_ = e.sample;

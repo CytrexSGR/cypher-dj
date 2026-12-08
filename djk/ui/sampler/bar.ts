@@ -3,12 +3,11 @@
 // (`grenzen`). The panel is the base panel with the graph and title replaced. Note 60 plays the sample at its original rate (`grund` stays as it is).
 // The base is always the repo's light graph (P.beispiele), never a copy in the graph folder: the live folder may still hold the old 321-node graph.
 // `erneuereTaktGraphen` rewrites old-shape graphs (five sampler nodes) onto that base; it is run by the deploy step, see tool/takt_erneuern.ts.
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { graphenOrdner } from '../graphs.ts';
 import { pfadeVon } from '../devices_parameter.ts';
-import { pruefeBkSchreiben } from './bk_schutz.ts';
+import { schreibeBkAtomar } from './bk_schutz.ts';
 import { geraetName } from './device.ts';
 import { SchnittFehler } from './schnitt.ts';
 import type { Ordner, Schnitt } from './schnitt.ts';
@@ -58,10 +57,7 @@ const jsonText = (v: unknown): string => `${JSON.stringify(v, null, 2)}\n`;
 /** Atomic write (temp file + rename), only when the content differs. */
 function schreibeWennAnders(ziel: string, text: string): void {
   try { if (fs.readFileSync(ziel, 'utf8') === text) return; } catch { /* missing: write */ }
-  pruefeBkSchreiben(ziel);
-  fs.mkdirSync(path.dirname(ziel), { recursive: true });
-  const tmp = `${ziel}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
-  try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, ziel); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  schreibeBkAtomar(ziel, text);
 }
 
 /** Writes `<bk>/tk-<id>.json` and `<bk>/panels/tk-<id>.json` for the cut; the cut audio `<bk>/samples/smp-<id>.f32` must exist. Returns the graph name. */

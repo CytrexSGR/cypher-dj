@@ -65,6 +65,7 @@ int32_t cypher_bk_regler(CypherBk* h, uint32_t nr, float wert) {
   h->regler_wert[nr - 1] = wert;
   return 0;
 }
+int32_t cypher_bk_regler_bei(CypherBk*, uint32_t, uint32_t, float) { return -2; }   // no latched knob in the stub: the caller falls back to cypher_bk_regler
 int32_t cypher_bk_block(CypherBk* h, float* l, float* r, size_t n) {
   if (!h) { std::fill(l, l + n, 0.0f); std::fill(r, r + n, 0.0f); return 0; }
   Eintritt e(h);

@@ -19,13 +19,11 @@ The ranges, depths, delays, the crossover, Slow, Brake time and the microphone a
 python3 build_rotor.py   (writes demos/ and paneele/, deterministic).
 """
 import math
-import pathlib
 
 from build_chorus import Bau
-from build_modulation import graph, knob, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, regler, wahl_steuerung
 from build_tremolo_fm import MARKEN, quelle
 
-HIER = pathlib.Path(__file__).parent
 NAME = "fx-rotor"
 
 E_PRO_HZ = 2.0 * math.pi / 48000.0   # magic circle step per Hz
@@ -177,10 +175,7 @@ def baue():
 
 
 def main():
-    g, p = baue()
-    schreibe(HIER / "demos" / f"{NAME}.json", g)
-    schreibe(HIER / "paneele" / f"{NAME}.json", p)
-    print(f"wrote {NAME}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus({NAME: baue})
 
 
 if __name__ == "__main__":

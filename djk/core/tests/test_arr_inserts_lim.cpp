@@ -19,6 +19,7 @@
 #include "cypherdj/arr_pdc.h"
 #include "cypherdj/arr_playback.h"
 #include "check.h"
+#include "measure.h"
 
 using namespace arrtest;
 using cdj::ArrArt;
@@ -42,11 +43,7 @@ static void spiele(Treiber& t, cdj::ArrSnapshot* s, int64_t bis) {
   t.arr.start(0.0, 2, false, 0, V, 256, t.k);
   t.lauf(bis);
 }
-static double spitze(const std::vector<float>& v, int64_t von, int64_t bis) {
-  double m = 0.0;
-  for (int64_t i = von; i < bis; ++i) m = std::max(m, static_cast<double>(std::fabs(v[i])));
-  return m;
-}
+static double spitze(const std::vector<float>& v, int64_t von, int64_t bis) { return messen::spitze_d_ungeklammert(v, von, bis); }
 // one track with the audio `a` and a limiter stage on it, or without
 static cdj::ArrSnapshot* spur1(const cdj::ArrAudio* a, bool mit_kette) {
   Bau b(1);

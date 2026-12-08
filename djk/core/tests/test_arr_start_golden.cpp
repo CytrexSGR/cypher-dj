@@ -3,7 +3,6 @@
 // on/off, a Warp-Werk clip at the start yes/no) record start_s_ (einsatz_sample), ursprung_ and klammer_vorn_. The table data/arr_start_golden.txt was written
 // on the code BEFORE the parameter existed (commit parent of S4a.1); the test compares line by line.
 // Usage: test_arr_start_golden [--schreibe <file>] writes the table, without arguments it compares against tests/daten/arr_start_golden.txt.
-// Mutation CYPHERDJ_MUTATION_VORZAEHL_IMMER_EINS (one count-in beat also when 0 is passed) turns it red.
 #include <cstdio>
 #include <cstring>
 #include <memory>

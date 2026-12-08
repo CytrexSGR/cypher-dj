@@ -80,6 +80,17 @@ export const HK_ANZEIGE = {
   'geraet.k63': { min: -1, max: 1, anzeigeMin: -1, label: 'Knob 63', einheit: '' },
   'geraet.k64': { min: -1, max: 1, anzeigeMin: -1, label: 'Knob 64', einheit: '' },
 };
+// strand F: the absolute CC targets of a Surge track, a copy of project/surge_cc.ts SURGE_CC_TABELLE ([CC number, Surge parameter]; a test
+// compares them), 0..1 like the server range. The label names the CC and the Surge parameter without its scene prefix.
+export const SURGE_CC_SEITE = [[74, 'a_filter1_cutoff'], [71, 'a_filter1_resonance'], [102, 'a_filter1_envmod'], [103, 'a_ws_drive'],
+  [104, 'a_osc1_param0'], [105, 'a_osc1_param1'], [106, 'a_osc2_param0'], [107, 'a_fm_depth'], [108, 'a_osc1_param5'], [109, 'a_lfo0_rate'],
+  [110, 'a_lfo0_magnitude'], [111, 'a_env2_decay'], [112, 'a_env1_decay'], [113, 'a_env1_release'], [114, 'a_send_fx_1'], [115, 'a_send_fx_2'],
+  [116, 'a_send_fx_3'], [117, 'a_send_fx_4'], [118, 'a_lowcut'], [119, 'a_f_balance'], [20, 'a_filter2_cutoff'], [21, 'a_filter1_keytrack'],
+  [22, 'a_level_o2'], [23, 'a_pan']];
+const SURGE_CC_ZIELE_SEITE = SURGE_CC_SEITE.map(([cc]) => `geraet.cc${cc}`);
+for (const [cc, param] of SURGE_CC_SEITE) {
+  HK_ANZEIGE[`geraet.cc${cc}`] = { min: 0, max: 1, anzeigeMin: 0, label: `CC ${cc} ${param.replace(/^a_/, '')}`, einheit: '' };
+}
 export const HK_TEXT = {
   reiter_clip: 'CLIP',
   reiter_noten: 'NOTES',
@@ -105,12 +116,13 @@ const GERAET = ['geraet.cutoff', 'geraet.resonanz', 'geraet.env_mod', 'geraet.la
 const BK_KNOEPFE = Array.from({ length: 64 }, (_, i) => `geraet.k${i + 1}`);   // 1.12 slice 7
 const istRb = (spur) => spur?.art === 'instrument' && spur.geraet?.art === 'intern' && spur.geraet.name === 'rb338';
 const istBk = (spur) => spur?.art === 'instrument' && spur.geraet?.art === 'intern' && spur.geraet.name === 'bk';
-// T10.1: the targets of a clip in menu order (gain on audio, transpose on MIDI, the device targets on MIDI clips of RB-338 tracks (four) and bk tracks (knobs 1 to 64))
+const istSurge = (spur) => spur?.art === 'instrument' && spur.geraet?.art === 'wirt' && spur.geraet.name === 'surge';
+// T10.1: the targets of a clip in menu order (gain on audio, transpose on MIDI, the device targets on MIDI clips of RB-338 tracks (four), bk tracks (knobs 1 to 64) and Surge host tracks (the 24 CC rows))
 // `returns` (optional, the project's returns): a MIDI clip also lists `send.<id>` for every send of its track into an existing return (stage 3, S2)
 export function hkZiele(clip, spur, returns) {
   if (clip?.art === 'audio') return ['gain', 'spur_fader', 'spur_pan'];
   const sends = (spur?.sends ?? []).filter((s) => (returns ?? []).some((r) => r.id === s.id)).map((s) => `send.${s.id}`);
-  return ['transpose', 'spur_fader', 'spur_pan', ...(istRb(spur) ? GERAET : istBk(spur) ? BK_KNOEPFE : []), ...sends];
+  return ['transpose', 'spur_fader', 'spur_pan', ...(istRb(spur) ? GERAET : istBk(spur) ? BK_KNOEPFE : istSurge(spur) ? SURGE_CC_ZIELE_SEITE : []), ...sends];
 }
 // The display entry of a target: the table row, or for `send.<id>` the send level in dB named after its return (`Send <return name>`, else the id).
 export function hkAnzeige(ziel, returns) {

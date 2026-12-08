@@ -120,49 +120,27 @@ void Kern::einsortieren25(const Befehl& c) {
       if (std::strcmp(c.pfad, "fx/3") == 0) send = 2;
       else if (std::strcmp(c.pfad, "fx/4") == 0) send = 3;
       const bool master = std::strcmp(c.pfad, "master") == 0;   // master insert graph (own slot, not a mixer channel)
-#ifdef CYPHERDJ_MUTATION_FX_GRAPH_FALSCHER_BUS
-      if (send >= 0) send = 5 - send;   // fx/3 <-> fx/4
-#endif
-#ifndef CYPHERDJ_MUTATION_KANAL_GRAPH_KI_OFFEN
       if (q == sw::Quelle::cypher && sw_->ki_gestoppt()) {  // §4.7 Stopp-Taste, Muster MITSCHNITT
-#ifndef CYPHERDJ_MUTATION_KANAL_GRAPH_KI_LECK
-#ifdef CYPHERDJ_MUTATION_FX_GRAPH_KI_LECK
-        if (send < 0)   // mutation: only the send path leaks
-#endif
         bk_zurueck(g, sample_);
-#endif
         quittung(c.id, c.quelle, 6, sample_, beat0, "ki_gestoppt");
         break;
       }
-#endif
       const int k = (send >= 0 || master) ? -1 : Mixer::kanal_index(c.pfad);
       if (send < 0 && !master && (k < 0 || k >= Mixer::MIX_GRAPH_KANAELE)) {  // am Netz vorbei: der Graph gehört uns noch, zurück in die Freigabe
-#ifndef CYPHERDJ_MUTATION_KANAL_GRAPH_BEREICH_LECK
-#ifdef CYPHERDJ_MUTATION_FX_GRAPH_BEREICH_LECK
-        if (std::strncmp(c.pfad, "fx/", 3) != 0)   // mutation: only fx/<n> paths leak
-#endif
         bk_zurueck(g, sample_);
-#endif
         quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
         break;
       }
-#ifndef CYPHERDJ_MUTATION_KANAL_GRAPH_NICHT_SETZEN
-#ifdef CYPHERDJ_MUTATION_FX_GRAPH_NICHT_GESETZT
-      if (send < 0)   // mutation: the send path never sets
-#endif
       {
         if (master) mixer_->setze_master_graph(g);
         else if (send >= 0) mixer_->setze_send_graph(send, g);
         else mixer_->setze_kanal_graph(k, g);
       }
-#endif
-#ifndef CYPHERDJ_MUTATION_KANAL_GRAPH_BURST_LECK
       {  // sofort abholen: ein Burst vieler Wechsel vor demselben Block liefe sonst über die Ablage (MIX_BK_FREI) und leckte
         CypherBk* frei[Mixer::MIX_BK_FREI];
         for (int nf; (nf = mixer_->bk_frei(frei, Mixer::MIX_BK_FREI)) > 0;)
           for (int i = 0; i < nf; ++i) bk_zurueck(frei[i], sample_);
       }
-#endif
       quittung(c.id, c.quelle, 1, sample_, beat0);
       quittung(c.id, c.quelle, 2, sample_, beat0);
       quittung(c.id, c.quelle, 3, sample_, beat0);
@@ -202,9 +180,7 @@ void Kern::einsortieren25(const Befehl& c) {
       container_art_[c.nr - 1] = c.an;   // the weights follow sample by sample in container_fuellen (blend over CONTAINER_BLENDE)
       trim_auto_melden(PULT_CONTAINER_PLAYER[c.nr - 1] - 1);   // the auto gain the strip hears follows the art
       quittung(c.id, c.quelle, 1, sample_, beat0);
-#ifndef CYPHERDJ_MUTATION_PLAYER_WECHSEL_OFFEN
       if (c.an == CONTAINER_ART_PLAYER && art_vorher != CONTAINER_ART_PLAYER) container_player_schliessen(c.nr - 1, beat0, q == sw::Quelle::andreas);
-#endif
       Ereignis x{};
       x.art = Ereignis::CONTAINER_QUELLE;
       x.sample = sample_;
@@ -300,13 +276,9 @@ void Kern::einsortieren25(const Befehl& c) {
       const bool lern = c.nr >= 1 && c.nr <= MIDI_EIN_PORTS;  // S19: slots 1..8 are the learn tables of midi_ein_1..8, slot 0 the base mapping on hand_in
       const hand::Mapping* alt = lern ? lern_mapping_[c.nr - 1] : mapping_;
       if (lern) {
-#ifndef CYPHERDJ_MUTATION_LERN_NICHT_TAUSCHEN  // failure case S19: acknowledged, but the learn table is not swapped
         setze_lern_mapping(static_cast<const hand::Mapping*>(c.zeiger), c.nr - 1);
-#endif
       } else {
-#ifndef CYPHERDJ_MUTATION_MAPPING_NICHT_TAUSCHEN  // Fehlerfall Plan 35 Task 8: quittiert, tauscht aber nicht
         setze_mapping(static_cast<const hand::Mapping*>(c.zeiger));
-#endif
       }
       quittung(c.id, c.quelle, 1, sample_, beat0);
       quittung(c.id, c.quelle, 2, sample_, beat0);
@@ -321,9 +293,7 @@ void Kern::einsortieren25(const Befehl& c) {
       break;
     }
     case Befehl::LERNEN:  // S19 (§4.7 /k/lernen): arm (an 1, restarts the 20 s countdown, replaces the id) or disarm
-#ifndef CYPHERDJ_MUTATION_LERN_NIE_SCHARF  // failure case S19: acknowledged, never armed
       lern_an_ = c.an == 1;
-#endif
       lern_id_ = c.id;
       lern_rest_ = LERN_FRIST;
       quittung(c.id, c.quelle, 1, sample_, beat0);

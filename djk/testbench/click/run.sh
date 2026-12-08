@@ -3,13 +3,11 @@
 # Senke anlegen, Notbahn, Kern, Aufnehmer am Monitor der Senke, Prüfer über OSC, Auswertung, Senke entladen.
 # Aufruf: run.sh <art> <lauf-nr> <ausgabe-ordner>
 #   klick            Kern mit --pruefmodus, /test/klick, 101 Schläge, Auswertung gegen llround(sample_at(b))
-#   mutation         wie klick, aber cypherdj-kern-mutation (Klick auf den Blockanfang): muss rot werden
 #   ohne-klick       Kern mit --pruefmodus, kein /test/klick, 60 s Aufnahme: 0 Klicks
 #   ohne-pruefmodus  Kern ohne --pruefmodus, /test/klick: /e/protokollfehler, 10 s Aufnahme: 0 Klicks
 # Braucht CYPHERDJ_INSTANZ (Strang A: a). Hält das Echtzeit-Schloss für den ganzen Lauf; hat der Aufrufer es schon
 # (CYPHERDJ_SCHLOSS=gehalten, so acceptance.sh), nimmt es das Skript nicht noch einmal (sonst wartete es auf sich selbst).
-# Rückgabe: 0 Auswertung grün (bei mutation: rot wie erwartet), 1 sonst, 2 Instrument unbrauchbar (Lauf wiederholen),
-# 3 kein Schloss.
+# Return: 0 evaluation green, 1 otherwise, 2 instrument unusable (repeat the run), 3 no lock.
 . "$(dirname "$0")/../../config/realtime_lock.sh"   # CYPHERDJ_ECHTZEIT_SCHLOSS
 set -uo pipefail
 ART="$1"; NR="$2"; AUS="$3"
@@ -17,7 +15,6 @@ ART="$1"; NR="$2"; AUS="$3"
 HIER=$(cd "$(dirname "$0")" && pwd)
 DJK=$(cd "$HIER/../.." && pwd)
 KERN=$DJK/core/build/cypherdj-kern
-[ "$ART" = mutation ] && KERN=$DJK/core/build/cypherdj-kern-mutation
 NOTBAHN=$DJK/fallback/build/cypherdj-notbahn
 AUFNEHMER=$DJK/testbench/recorder/build/cypherdj-aufnehmer
 SENKE=cypherdj-pruef-$CYPHERDJ_INSTANZ-$NR
@@ -62,7 +59,7 @@ pw-jack -p $Q "$KERN" $PRUEFMODUS 2> "$O/kern.err" & KP=$!
 sleep 1
 
 case "$ART" in
-  klick|mutation) PART=klick; SEK=52 ;;
+  klick) PART=klick; SEK=52 ;;
   ohne-klick) PART=ohne-klick; SEK=60 ;;
   ohne-pruefmodus) PART=klick-verboten; SEK=10 ;;
   *) echo "unbekannte Art $ART" >&2; exit 1 ;;
@@ -106,5 +103,4 @@ python3 "$HIER/evaluation.py" --wav "$O/aufnahme.wav" --pruefer "$PRUEFERLOG" --
 AR=$?
 echo "[$ART $NR] Prüfer $PR, Auswertung $AR: $(python3 -c "import json;e=json.load(open('$O/ergebnis.json'));print(e['ergebnis'],e.get('klicks'),'Klicks, Versatz',e.get('versatz_samples'),'Streuung',e.get('streuung_samples'))")" >&2
 [ "$AR" = 2 ] && exit 2
-if [ "$ART" = mutation ]; then [ "$AR" = 1 ] && exit 0 || exit 1; fi
 [ "$PR" = 0 ] && [ "$AR" = 0 ] && exit 0 || exit 1

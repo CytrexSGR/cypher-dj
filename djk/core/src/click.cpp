@@ -21,11 +21,7 @@ int Klick::block(const Karte& k, int64_t n0, int n, float* links, float* rechts,
     for (double b = std::ceil(b_lo); b < b_hi && anzahl < 8; b += 1.0) {
       const int64_t s = std::llround(k.sample_at(b));
       if (s < n0 || s >= n0 + n) continue;
-#ifdef CYPHERDJ_MUTATION_KLICK_BLOCKANFANG
-      versatz[anzahl] = 0;  // Mutation für den Fehlerfall: Klick auf den Blockanfang statt auf das Sample
-#else
       versatz[anzahl] = (int)(s - n0);
-#endif
       pegel[anzahl] = (schlag_im_takt(b) == 1) ? KLICK_PEGEL_EINS : KLICK_PEGEL;
       if (anzahl < max) einsaetze[anzahl] = KlickEinsatz{b, s};
       ++anzahl;

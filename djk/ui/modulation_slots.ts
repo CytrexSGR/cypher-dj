@@ -10,6 +10,15 @@ const EBENE = ['stimme', 'szene'];
 const RATE = ['block', 'audio'];
 const FELDER = ['quelle', 'ziel', 'tiefe', 'polaritaet', 'via', 'via_tiefe', 'kurve', 'glatt', 'ebene', 'rate', 'bypass'];
 const NOTE_QUELLEN = ['note.velocity', 'note.gate', 'note.hz'];
+// Bar-locked source takt:<beats>[:form] (modmatrix.rs TAKT_FORMEN / TAKT_MAX): a plain decimal above 0 up to 256, no sign, exponent or bare dot.
+export const TAKT_FORMEN = ['sinus', 'dreieck', 'saege', 'quadrat'];
+export const TAKT_MAX = 256;
+const TAKT_HILFE = `a takt source is takt:<beats>[:${TAKT_FORMEN.join('|')}] with beats above 0 up to ${TAKT_MAX}`;
+const taktOk = (v: string): boolean => {
+  const m = /^takt:(\d+(?:\.\d+)?)(?::([a-z]+))?$/.exec(v);
+  const beats = m ? Math.fround(Number(m[1])) : 0;   // the engine parses an f32: a value that rounds to 0 is refused, one that rounds to 256 is fine
+  return !!m && beats > 0 && beats <= TAKT_MAX && (m[2] === undefined || TAKT_FORMEN.includes(m[2]));
+};
 
 export interface ModSlot {
   quelle: string; ziel: string; tiefe: number; polaritaet?: string; via?: string; via_tiefe?: number; kurve?: string; glatt?: number;
@@ -32,8 +41,9 @@ export function modulationFehler(slots: unknown, knotenIds: ReadonlySet<string> 
       const m = /^regler:k([1-9][0-9]?)$/.exec(v);
       if (v.startsWith('regler:')) return m && Number(m[1]) <= MOD_REGLER ? null : `${wo}.${feld}: '${v}': a macro source is regler:k1..regler:k${MOD_REGLER}`;
       if (NOTE_QUELLEN.includes(v)) return null;
+      if (v.startsWith('takt:')) return taktOk(v) ? null : `${wo}.${feld}: '${v}': ${TAKT_HILFE}`;
       const [blk, port] = v.split('.');
-      if (!port || v.split('.').length !== 2) return `${wo}.${feld}: '${v}': expected block.port, regler:kN, note.velocity, note.gate or note.hz`;
+      if (!port || v.split('.').length !== 2) return `${wo}.${feld}: '${v}': expected block.port, regler:kN, takt:<beats>, note.velocity, note.gate or note.hz`;
       return !knotenIds || knotenIds.has(blk) ? null : `${wo}.${feld}: '${v}': unknown block '${blk}'`;
     };
     let f = quelle('quelle', o.quelle);

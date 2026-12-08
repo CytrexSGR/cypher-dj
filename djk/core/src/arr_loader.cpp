@@ -71,27 +71,19 @@ void ArrLader::abgriff_fertig(ArrLaderRinge& r, ArrAbgriff* roh) {
 
 // Slice 2: ein abgelöster Schnappschuss geht erst, wenn das Warp-Werk ihn nicht mehr liest (ein Faden rechnet vielleicht noch aus seinem Audio)
 void ArrLader::rueckgabe_frei(ArrSnapshot* s, bool& arbeit) {
-#ifdef CYPHERDJ_MUTATION_ARR_LADER_OHNE_WERK
-  gib_wiedergabe(s, cache_);   // Fehlerfall: ohne die Frage an das Werk
-  arbeit = true;
-  return;
-#else
   if (werk_ && werk_->liest(s)) {
     aufgeschoben_[n_aufgeschoben_++] = s;
     return;
   }
   gib_wiedergabe(s, cache_);
   arbeit = true;
-#endif
 }
 
 bool ArrLader::einmal(ArrLaderRinge& r) {
   bool arbeit = cache_.audio_nachholen(werk_) > 0;   // K4: audio that a launcher voice held past its snapshot
   arbeit |= cache_.mstrom_nachholen() > 0;   // groove machines K1: streams a machine voice held past its snapshot
   arbeit |= cache_.bk_nachholen();   // S20: graph instances whose free waited for the sink
-#ifndef CYPHERDJ_MUTATION_ARR_KIT_OHNE_NACHHOLEN
   arbeit |= cache_.kit_nachholen();      // 1.9: kits whose free waited for the sink
-#endif
   for (int i = 0; i < n_aufgeschoben_;) {   // zuerst, was auf das Werk wartet
     ArrSnapshot* s = aufgeschoben_[i];
     if (werk_ && werk_->liest(s)) {
@@ -147,13 +139,11 @@ bool ArrLader::einmal(ArrLaderRinge& r) {
       e.freeze = nullptr;
       delete e.abgriff;   // 1.10 slice 7
       e.abgriff = nullptr;
-#ifndef CYPHERDJ_MUTATION_ARR_ERGEBNIS_VERWORFEN
       // die id endet trotzdem genau einmal: als Fehler zu_spaet (/q 4 im Netz), sobald der Ring Platz hat
       e.snap = nullptr;
       std::snprintf(e.grund, sizeof e.grund, "zu_spaet");
       wartend_ = e;
       wartet_ = true;
-#endif
       break;
     }
     usleep(1000);

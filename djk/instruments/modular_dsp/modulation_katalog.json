@@ -7,6 +7,16 @@
   "lfsr",
   "sh"
  ],
+ "takt_quelle": {
+  "formen": [
+   "sinus",
+   "dreieck",
+   "saege",
+   "quadrat"
+  ],
+  "beats_max": 256,
+  "bipolar": true
+ },
  "quellen_arten": {
   "lfo": [
    "aus"

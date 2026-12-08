@@ -156,6 +156,7 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
       legeGruppeAb(ordner, { text: x.text, von, zeit: jetzt, bezeichnung: x.bezeichnung, ziel_beat: ab, gruppe });
       this.musterAnkerTakt.set(x.strom, ab / proTakt + 1);
     }
+    this.felderDatei.veroeffentliche();   // spec stromfilter: a stream folder made just now gets its felder.json before its process reads the pattern
     return { ab, proTakt };
   });
   if ('code' in geschrieben) return geschrieben;

@@ -16,12 +16,9 @@ the Mod Speed Amount knob is the sensitivity of the second source (which then mo
 
 Run after changing the tables:  python3 build_tremolo_fm.py   (writes demos/ and paneele/, deterministic).
 """
-import pathlib
-
 from build_chorus import Bau
-from build_modulation import graph, knob, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, regler, wahl_steuerung
 
-HIER = pathlib.Path(__file__).parent
 NAME = "fx-tremolo-fm"
 
 MARKEN = ["Sine", "Tri", "Peak", "Rand", "Ramp", "Square", "S&H", "Env", "ADSR"]   # panel marks, at most six characters
@@ -151,10 +148,7 @@ def baue():
 
 
 def main():
-    g, p = baue()
-    schreibe(HIER / "demos" / f"{NAME}.json", g)
-    schreibe(HIER / "paneele" / f"{NAME}.json", p)
-    print(f"wrote {NAME}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus({NAME: baue})
 
 
 if __name__ == "__main__":

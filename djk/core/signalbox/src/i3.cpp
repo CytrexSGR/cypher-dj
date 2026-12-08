@@ -87,11 +87,7 @@ Grund PrueferI3::vor_teilstart(const Sicht& s, const TeilSicht& t) {
   if (d.rolle == Rolle::spur_fader || d.rolle == Rolle::spur_pan || d.rolle == Rolle::spur_mute ||
       d.rolle == Rolle::spur_solo || d.rolle == Rolle::grp_fader || d.rolle == Rolle::grp_pan ||
       d.rolle == Rolle::grp_mute || d.rolle == Rolle::grp_solo || d.rolle == Rolle::pm_fader)
-#ifdef CYPHERDJ_MUTATION_I3_SPUR_GESPERRT
-    return t.quelle == Quelle::cypher ? Grund::kein_hoerschein : Grund::kein;   // Fehlerfall: Cypher braucht einen Schein
-#else
     return Grund::kein;
-#endif
   if (d.rolle != Rolle::fader && d.rolle != Rolle::trim) return Grund::kein;
   const int f = s.tabelle().regler_von(d.kanal, Rolle::fader);
   const int tr = s.tabelle().regler_von(d.kanal, Rolle::trim);
@@ -133,9 +129,6 @@ Grund PrueferI3::vor_teilstart(const Sicht& s, const TeilSicht& t) {
   char schluessel[16];
   if (pl > 0) std::snprintf(schluessel, sizeof schluessel, "deck/%d", pl);
   else std::snprintf(schluessel, sizeof schluessel, "%s", kanal_name);
-#ifdef CYPHERDJ_MUTATION_HOERSCHEIN_NACH_CONTAINERPFAD
-  std::snprintf(schluessel, sizeof schluessel, "%s", kanal_name);   // error case: the pass is compared with the container path
-#endif
   if (!text_gleich(sch->kanal, schluessel, sizeof(sch->kanal))) return Grund::hoerschein_anderer_kanal;
 
   if (!hat_inhalt || !text_gleich(akt.material_id, sch->inhalt.material_id, sizeof(akt.material_id)) ||

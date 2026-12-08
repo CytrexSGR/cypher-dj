@@ -37,7 +37,9 @@ const ABDRUCK_MAX = 64;
 const NOTENFELDER = ['vel', 'laenge'];   // targets of a `werte` lane that are fields of the notes of lane `von`
 // envelope targets a pattern lane may carry: the model's, without `gain` (audio clips only). Listed here so this file needs no runtime import.
 export const SEQ_HK_ZIELE = ['transpose', 'spur_fader', 'spur_pan', 'geraet.lautstaerke', 'geraet.cutoff', 'geraet.resonanz', 'geraet.env_mod',
-  ...Array.from({ length: 64 }, (_, i) => `geraet.k${i + 1}`)];
+  ...Array.from({ length: 64 }, (_, i) => `geraet.k${i + 1}`),
+  // Surge CC rows (strand F, project/surge_cc.ts): absolute 0..1
+  ...[74, 71, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 20, 21, 22, 23].map((c) => `geraet.cc${c}`)];
 
 type Urteil = { grund: string; text: string };
 const istObjekt = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x);

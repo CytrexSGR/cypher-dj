@@ -36,11 +36,7 @@ bool ArrHostMessung::block(int h, float* aus_l, float* aus_r, const float* rueck
     if (aus_l) aus_l[0] = HOST_MESS_IMPULS;
     s.impuls = false;
   }
-#ifdef CYPHERDJ_MUTATION_HOST_MESS_SCHWELLE
-  constexpr float schwelle = 0.0f;   // error case: the threshold is gone, any hum on the return counts as the answer
-#else
   constexpr float schwelle = HOST_MESS_SCHWELLE;
-#endif
   for (int t = 0; t < m; ++t) {
     const int idx = s.gezaehlt + t;
     if (idx >= HOST_MESS_MAX) {

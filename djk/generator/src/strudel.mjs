@@ -2,6 +2,7 @@
 // (default: the Strudel folder of contract/orte.ts, <root>/strudel or ~/strudel, 1.2.6). acorn aus dem Transpiler-Paket prüft die Syntax mit Zeilennummer.
 import { strudelOrdner } from '../../contract/orte.ts';
 import { akkordBei, SKALEN } from '../../ui/public/harmonie.js';
+import { EXTRA_ROLLEN } from './fields_table.mjs';
 let P = process.env.STRUDEL_PAKETE;
 if (!P) {
   try { P = `${strudelOrdner()}/packages`; }
@@ -72,6 +73,18 @@ core.Pattern.prototype.akkordton = function (oktave = 3) {
   });
 };
 
-export const SCOPE = { ...core, ...core.controls, ...tonal, ANKER: 0 };
+// Spec regler-ueberall 1: the numbered knob controls k1..k64 and the extra role controls (EXTRA_ROLLEN of fields_table.mjs: reso, pos, level, tune, wobble)
+// are registered once as Strudel controls (registerControl: a pattern method and a function, the value is {name: value}). `core.controls` is a fixed module
+// namespace, so they are merged into SCOPE by hand. A name Strudel already has (core, controls, tonal, mini, pattern methods) is never overwritten: it is listed
+// in KOLLIDIERT and stays Strudel's own (`env` is Strudel's envelope function; the role `lpenv` is the native name for the same knob).
+const strudelHat = (n) => Object.hasOwn(core, n) || Object.hasOwn(core.controls, n) || Object.hasOwn(tonal, n) || Object.hasOwn(mini, n) || n in core.Pattern.prototype;
+export const EIGENE_CONTROLS = {};
+export const KOLLIDIERT = [];
+for (const n of [...Array.from({ length: 64 }, (_, i) => `k${i + 1}`), ...EXTRA_ROLLEN]) {
+  if (strudelHat(n)) { KOLLIDIERT.push(n); continue; }
+  Object.assign(EIGENE_CONTROLS, core.registerControl(n));
+}
+
+export const SCOPE = { ...core, ...core.controls, ...tonal, ...EIGENE_CONTROLS, ANKER: 0 };
 export const SCOPE_NAMEN = Object.keys(SCOPE).filter((k) => /^[A-Za-z_$][\w$]*$/.test(k));
 export const acorn = await import(`${P}/transpiler/node_modules/acorn/dist/acorn.mjs`);

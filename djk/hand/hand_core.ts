@@ -13,17 +13,18 @@ import { ladeVokabular } from '../ui/presets/vocabulary.ts';   // 1.16 U5: the s
 import { frageSchema } from '../ui/presets/register.ts';
 import { ALLE_STROEME } from '../contract/streams.ts';   // container core U7: the stream list is the shared table, not a copy here
 import { aehnlicheNamen } from '../ui/project/aehnlich.ts';
+import { PORT_BASIS, PORT_SCHRITT } from '../contract/ports.ts';
 import { RANG } from '../ui/http/hand_klassen.ts';   // strand 9: the level order the server enforces, one table
 
-export const { values: arg } = parseArgs({ options: { seite: { type: 'string', default: 'http://127.0.0.1:47300' } } });
+export const { values: arg } = parseArgs({ options: { seite: { type: 'string', default: `http://127.0.0.1:${PORT_BASIS.seite}` } } });
 export const SEITE = arg.seite as string;
 export const FEHL_STATUS = new Set([4, 6, 7, 8]);   // §5.1: verworfen, abgelehnt, abgebrochen, storniert (5 = verspätet ausgeführt)
 
 export type Json = Record<string, unknown>;
 // Instrumente nachrüsten startet Units, das kann der Seiten-Server nicht: die Hand ruft djk-instrumente selbst auf.
-// Instanz aus dem Seiten-Port (47300 + 1000·k, k = 1 → a), wie djk-start sie vergibt.
+// Instance from the page port (base + 1000·k, k = 1 -> a; docs/interfaces/ports.json), as djk-start assigns it.
 export const INSTRUMENTE = process.env.DJK_INSTRUMENTE ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'start', 'djk-instrumente');
-export const SP = Number(new URL(SEITE).port || 80) - 47300, K = SP / 1000;
+export const SP = Number(new URL(SEITE).port || 80) - PORT_BASIS.seite, K = SP / PORT_SCHRITT;
 export const INSTANZ = Number.isInteger(K) && K >= 1 && K <= 9 ? String.fromCharCode(96 + K) : '';
 // Agent key (strand 9): the page server makes the file at start. Production page: the user's file; test instance: its /dev/shm folder;
 // any other --seite (a stub in a test) reads no key unless DJK_HAND_SCHLUESSEL_DATEI says so.

@@ -9,8 +9,6 @@
 //   3 bungee_allokation             0 Allokationen in fuelle_synchron UND ansetzen (Neustart, Sprünge, Rampe); Positiv-Kontrolle
 //   4 bungee_epochen                Epoche/Quittung, Leer-Epoche, wechsel() = verfehlt, Erneuerung vor s_h
 //   5 bungee_kosten                 fuelle_synchron je Aufruf über 60 s Audio: p99,9 <= 1 ms (nur bei Last < 8 aussagekräftig)
-// Fehlerfälle (CMake test_mutation, WILL_FAIL): CYPHERDJ_MUTATION_BUNGEE_KORN_EINS_SPAET (Test 1 und 2 rot),
-// CYPHERDJ_MUTATION_BUNGEE_OHNE_RESET (Test 1 rot: der Sprung wird nicht neu angesetzt).
 #include <algorithm>
 #include <bungee/Bungee.h>
 #include <chrono>

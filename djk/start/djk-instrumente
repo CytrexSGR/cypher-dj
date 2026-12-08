@@ -116,6 +116,10 @@ BAUKASTEN_VST3=$(orte_bundle baukasten.vst3); BAUKASTEN_VST3=${BAUKASTEN_VST3:-$
 if [ "$MELODIE" = baukasten ] && [ ! -d "$BAUKASTEN_VST3" ]; then echo "djk-instrumente: baukasten missing (djk/instruments/install.sh baukasten)" >&2; exit 2; fi
 FLUEGEL_SFZ="$HOME/.config/cypherdj/instrumente/grand/grand.sfz"
 case "$I" in "") SFX="";; [a-i]) SFX="-$I";; *) echo "djk-instrumente: instance '$I' invalid, use a..i or empty" >&2; exit 2;; esac
+# The production studio runs in its own user slice cypherdj.slice, beside app.slice (Andreas 2026-12-08): the machine holds app.slice and
+# background.slice (browser, terminals, agents, tests) on the CPUs off the kern, so the studio must not sit in app.slice. A test instance
+# stays in app.slice with them.
+SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
 KERN_CLIENT=cypherdj-kern$SFX
 KANTEN_DATEI="/dev/shm/cypherdj$SFX/kanten"
 aktiv() { [ "$(systemctl --user is-active "$1.service" 2>/dev/null)" = active ]; }
@@ -227,7 +231,7 @@ for g in $GRUPPEN; do
       done
     fi
     [ "$ART" = vst3:baukasten ] && GRAPH_ENV=(--setenv=CYPHERDJ_BAUKASTEN_GRAPH="$HOME/.config/cypherdj$SFX/baukasten-$G.json")
-    systemd-run --user --quiet --collect --unit="$U" -p Restart=always -p RestartSec=2 -p RestartPreventExitStatus=2 \
+    systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" -p Restart=always -p RestartSec=2 -p RestartPreventExitStatus=2 \
       -p PartOf=cypherdj.target "${HOME_ENV[@]}" "${GRAPH_ENV[@]}" "${PLUG_ENV[@]}" \
       --setenv=PIPEWIRE_PROPS="{ node.async = true node.group = cypherdj$SFX node.lock-quantum = true }" \
       /usr/bin/pw-jack -p 256 /usr/bin/python3 "$DJK/hosts/carla/instrument_host.py" --name "$C" "${INSTR_ARGS[@]}" --status "$ST" \
@@ -295,7 +299,7 @@ for e in 2:1 3:2; do
   ABO=""; for ((j = 0; j < ${#A[@]}; j++)); do [ "${A[j]}" = --abo-port ] && ABO=${A[j+1]}; done
   systemctl --user stop "$U.service" || fehler "erzeuger$N: stop failed" "$U"
   for _ in $(seq 50); do systemctl --user list-units --all --no-legend --plain "$U.service" | grep -q . || break; sleep 0.1; done
-  systemd-run --user --quiet --collect --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
+  systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
     -p Restart=always -p RestartSec=1 -p RestartPreventExitStatus=2 -p PartOf=cypherdj.target \
     "${A[@]}" --ziel "$ZIEL" || fehler "erzeuger$N: restart failed" "$U"
   if [ -n "$ABO" ]; then

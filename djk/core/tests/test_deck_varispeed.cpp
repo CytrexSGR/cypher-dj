@@ -1,8 +1,7 @@
 // Welle 3 Task 1 (Plan 2026-10-06-welle3-beatmatch.md): Deck im Varispeed an der Kern-Karte. Material wie test_deck:
 // Frame f trägt links f (float exakt bis 2^24), Catmull-Rom auf einer Geraden ist exakt, die Ausgabe zeigt also den
 // gebrochenen Lesekopf. Soll: kopf(s) = f0 + beat_at(s) · fpb (Quell-Beat = Master-Beat, phasenstarr). Bei genau der
-// Basis bleibt der ganzzahlige Direktweg bitgleich. Fehlerfall: CYPHERDJ_MUTATION_DECK_VARISPEED_STARR (heutiges Lesen
-// mit einem Frame je Sample) muss diesen Test scheitern lassen (CMake test_mutation, WILL_FAIL).
+// Basis bleibt der ganzzahlige Direktweg bitgleich.
 #include <cmath>
 #include <cstdio>
 #include <vector>

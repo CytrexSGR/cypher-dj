@@ -357,6 +357,12 @@ test('wechselBefehle: to a kit with a knob envelope: the deletions then spur_aen
   assert.match(w.frage, /Cutoff, Resonance/); assert.match(w.frage, /909/); assert.equal(w.meldung, null);
 });
 
+test('wechselBefehle (strand F): a Surge cc lane does not fit the RB-338 either: it goes with the exchange', () => {
+  const sp = { id: 's3', geraet: { art: 'wirt', name: 'surge', slot: 1 }, automation: [], clips: [{ id: 'c3', huellkurven: [{ ziel: 'geraet.cc103', punkte: [{ beat: 0, wert: 0.4 }] }] }] };
+  const w = wechselBefehle(sp, sp.clips[0], { art: 'intern', name: 'rb338', parameter: {} }, { art: 'surge', regler: [], klaenge: [] });
+  assert.deepEqual(w.befehle[0], { befehl: 'huellkurve_loeschen', clip_id: 'c3', ziel: 'geraet.cc103' });
+});
+
 test('wechselBefehle: without device envelopes the exchange is plain; the same instrument is nothing; an automation lane on a knob is a message and sends nothing', () => {
   const kit = { art: 'intern', name: 'kit', kit: '909' }, rb = { art: 'intern', name: 'rb338', parameter: {} };
   const ohne = kitSpur();

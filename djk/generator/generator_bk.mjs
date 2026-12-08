@@ -13,12 +13,13 @@ import { BK_STROEME, STROM_MIDI_ZIEL } from '../contract/streams.ts';
 import { WECHSEL_ABSTAND } from './src/planner.mjs';
 import { StromLauf } from './src/stream_run.mjs';
 import { NeustartRegel } from './src/generation.mjs';
+import { PORT_BASIS, PORT_SCHRITT } from '../contract/ports.ts';
 
 const I = process.env.CYPHERDJ_INSTANZ ?? '';
-const V = I ? 1000 * (I.charCodeAt(0) - 96) : 0;
+const V = I ? PORT_SCHRITT * (I.charCodeAt(0) - 96) : 0;
 const { values: opt } = parseArgs({ options: {
-  'kern-port': { type: 'string', default: String(47100 + V) },
-  'abo-port': { type: 'string', default: String(47165 + V) },   // P_ERZ + 5 (djk-start: P_ERZ = 47160 + V)
+  'kern-port': { type: 'string', default: String(PORT_BASIS.kern + V) },
+  'abo-port': { type: 'string', default: String(PORT_BASIS.erzeuger + 5 + V) },   // P_ERZ + 5 (djk-start: P_ERZ = erzeuger base + V)
   strom: { type: 'string', default: BK_STROEME.join(',') },
   'muster-basis': { type: 'string', default: `/dev/shm/cypherdj${I ? `-${I}` : ''}/erzeuger` },   // folder of stream N: <basis>N
   name: { type: 'string', default: 'erzeuger-bk' },
@@ -92,6 +93,8 @@ sock.bind(Number(opt['abo-port']), '127.0.0.1', () => {
   for (const l of laeufe.values()) {
     fs.watchFile(l.muster, { interval: 100 }, () => l.musterLesen());
     fs.watchFile(l.harmoniePfad, { interval: 100 }, () => l.harmonieLesen());
+    fs.watchFile(l.felderPfad, { interval: 100 }, () => l.felderLesen());
+    fs.watchFile(l.aliasPfad, { interval: 100 }, () => l.felderLesen());
     fs.watchFile(l.taktartPfad, { interval: 100 }, () => { if (l.taktartLesen() && uhr) wecke(); });
   }
   log(`ready: kern udp ${KERN}, subscription udp ${abo}, streams ${streams.join(',')}, pattern folders ${opt['muster-basis']}N`);

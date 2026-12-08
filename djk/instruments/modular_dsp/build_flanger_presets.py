@@ -6,10 +6,10 @@ Usage:  python3 build_flanger_presets.py   then   node ui/presets/tool.ts bauen 
 import json
 import pathlib
 
-from build_multitap_presets import DATUM, knopf_von
+from build_multitap_presets import DATUM
+from presets_basis import AUS, knopf_von
 
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 GERAET = "fx-flanger-klassik"
 
 # knob names of the graph; selectors are given as their knob position: Division index / 7 (0 = 1/8, 2 = 1/2, 4 = 2 bars, 7 = 16 bars),

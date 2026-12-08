@@ -126,3 +126,15 @@ test('the tablet port refuses GET /quellen and its POSTs', () => {
   assert.equal(tabletVerboten('POST', '/quellen/dazu'), true);
   assert.equal(tabletVerboten('POST', '/quellen/weg'), true);
 });
+
+test('a track root added without a scan service answers as before (no scan state), and GET /quellen/einlesen is 503 then', async (t) => {
+  const s = await stapel(t);
+  const p = path.join(s.d, 'Tracks');
+  fs.mkdirSync(p);
+  const r = await ruf(s.url, 'POST', '/quellen/dazu', { name: 'Tracks', pfad: p, art: 'track' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal('einlesen' in r.j, false);
+  assert.deepEqual(r.j.wurzeln.map((w) => [w.name, w.art]), [['Tracks', 'track']]);
+  const e = await ruf(s.url, 'GET', '/quellen/einlesen');
+  assert.deepEqual([e.code, e.j.fehler], [503, 'quellen_fehler']);
+});

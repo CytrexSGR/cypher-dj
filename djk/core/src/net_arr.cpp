@@ -11,17 +11,16 @@
 #include <string>
 
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 
 namespace cdj {
 
 namespace v = cypherdj::osc;
 
-namespace {
+using netz_hilfe::kopiere;
+using netz_hilfe::quelle_ok;
 
-void kopiere(char* ziel, const char* quelle, size_t n) {
-  std::strncpy(ziel, quelle, n - 1);
-  ziel[n - 1] = '\0';
-}
+namespace {
 
 // 1.12 S3: the field names are the generated list v::werte::auto_ziel, the index is the field (Arrangement::AUTO_FELDER)
 static_assert(v::werte::auto_ziel.size() == Arrangement::AUTO_FELDER, "one name per overridable field");
@@ -30,12 +29,6 @@ int auto_feld(const char* n) {
   for (size_t i = 0; i < v::werte::auto_ziel.size(); ++i)
     if (v::werte::auto_ziel[i] == n) return static_cast<int>(i);
   return -1;
-}
-
-bool quelle_ok(const char* q) {
-  for (const auto& n : v::werte::quelle)
-    if (n == q) return true;
-  return false;
 }
 
 }  // namespace
@@ -63,18 +56,13 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
     return true;
   };
   if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
-#ifndef CYPHERDJ_MUTATION_ARR_KI_NACH_BEREICH
   // §4.7, D1 Spec 2.12/6.27 (K1-Fix-2 Punkt 2): im KI-Stopp lehnt jeder arr-Befehl von cypher außer /k/arr/stopp zuerst
   // ab, vor jeder Bereichsprüfung, wie die Attrappe. Stand des Netzes ist das letzte /e/ki; der Kern prüft noch einmal.
   if (!stopp && !std::strcmp(b.quelle, "cypher") && ki_gestoppt_) return ab("ki_gestoppt");
-#endif
   if (laden) {
     const int32_t nr = m.werte[v::feld::k_arr_laden::nr].i;
     const double ab_beat = laden_ab ? m.werte[v::feld::k_arr_laden_ab::ab_beat].d : 0.0;
     if (nr < 0 || !(ab_beat >= 0.0) || !std::isfinite(ab_beat)) return ab("ausserhalb_bereich");
-#ifdef CYPHERDJ_MUTATION_ARR_KI_NACH_BEREICH
-    if (!std::strcmp(b.quelle, "cypher") && ki_gestoppt_) return ab("ki_gestoppt");   // Fehlerfall: erst der Bereich
-#endif
     if (!arr_ringe_) {
       std::fprintf(stderr, "/k/arr/laden: kein Arrangement-Lader verbunden\n");
       return ab("datei_fehlt");
@@ -89,9 +77,6 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
       quittung(b.id, b.quelle, 4, stand_sample_, stand_beat_, "zu_spaet");   // 16 Aufträge offen: der Lader hängt
       return true;
     }
-#ifdef CYPHERDJ_MUTATION_ARR_NETZ_WARTET
-    for (int i = 0; i < 10000 && arr_ringe_->ergebnisse.belegt() == 0; ++i) usleep(1000);   // Fehlerfall: Netz wartet aufs Laden
-#endif
     return true;
   }
   if (start) {
@@ -121,9 +106,7 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
     if (b.nr < 0 || b.nr > ARR_SPUREN || (b.an != 0 && b.an != 1)) return ab("format");
     if (b.politik < 0) return ab("auto_ziel_unbekannt");
     if (b.nr == 0 && b.an == 0) return ab("format");
-#ifndef CYPHERDJ_MUTATION_ARR_AUTO_CYPHER_UEBERSTEUERT   // error case: the net thread lets cypher override
     if (b.an == 0 && !std::strcmp(b.quelle, "cypher")) return ab("nur_andreas");   // D9
-#endif
   } else if (arm) {   // 1.12 S3 (§4.11 /k/arr/arm). Order of the refusals: format, nur_andreas (cypher in the AI stop is refused above, before any range check)
     namespace f = v::feld::k_arr_arm;
     b.art = Befehl::ARR_ARM;
@@ -132,9 +115,7 @@ bool Netz::arr_paket(const v::Adresse* a, const osc::Nachricht& m) {
     b.politik = m.werte[f::modus].i;
     if (b.nr < 0 || b.nr > ARR_SPUREN || (b.an != 0 && b.an != 1) || b.politik < 0 || b.politik > 2) return ab("format");
     if (b.nr == 0 && b.an == 1) return ab("format");   // spur 0 only disarms
-#ifndef CYPHERDJ_MUTATION_ARR_ARM_CYPHER   // error case: any source may arm
     if (std::strcmp(b.quelle, "andreas")) return ab("nur_andreas");   // D11
-#endif
   } else if (note) {   // sampler plan A1 task 7 (§4.11 /k/arr/note). Order of the refusals: ki_gestoppt (above), spur_bereich, ausserhalb_bereich. Plain integers in the command, no pointer, nothing allocated
     namespace f = v::feld::k_arr_note;
     b.art = Befehl::ARR_NOTE;

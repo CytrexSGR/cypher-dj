@@ -7,6 +7,7 @@
 import { rasten } from './timeline.js';
 import { ROLL_RASTER, rasterBeatsRolle } from './notes_tools.js';
 import { rasteEin, stufenSchritt } from '../harmonie.js';
+import { klemme } from '../util.js';
 
 export const TASTEN_BREITE = 40;
 export const TON_HOEHE = 9;
@@ -28,7 +29,6 @@ export const LAENGEN = [
 ];
 const NAMEN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const runde = (x) => Math.round(x * 1e9) / 1e9;
-const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 export const tonName = (t) => `${NAMEN[t % 12]}${Math.floor(t / 12) - 2}`;   // Schreibweise wie Ableton: 60 = C3
 export const istSchwarz = (t) => [1, 3, 6, 8, 10].includes(t % 12);

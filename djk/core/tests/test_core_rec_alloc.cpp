@@ -1,8 +1,7 @@
 // 1.8 S2a.5 (L5): no allocation, no lock, no sleep in the kern cycle while the recording module takes: one internal track (erz/1) and one external
 // track (ein_1, channel mode summe, the loop of D14) record at the same time, the arrangement plays. Counted only in kern->zyklus()
 // (alloc_intercept.h, thread_local); the record thread (faden.durchgang) runs outside the window, like the real thread runs beside the callback.
-// Positive control: a malloc inside a window is counted. Mutation CYPHERDJ_MUTATION_REC_ALLOC_IM_BLOCK (a new/delete pair in Aufnahme::block)
-// must turn the test red (test_mutation, WILL_FAIL). Under ASan/TSan the guard is missing: "skipped", never "passed".
+// Positive control: a malloc inside a window is counted. Under ASan/TSan the guard is missing: "skipped", never "passed".
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>

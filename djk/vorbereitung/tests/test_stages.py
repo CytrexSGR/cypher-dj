@@ -1,0 +1,305 @@
+"""Stage list of the preparation run (library plan task 7): order, dependencies, `fertig` read from the stores, `befehl` as argument lists.
+Fake stores in a temp folder, generated waveform files; nothing here starts a child process."""
+import dataclasses
+import json
+import struct
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from inhalt import access as Z
+from vorbereitung import stages as stufen
+
+DJK = Path(__file__).resolve().parents[2]
+SHA = "0123456789abcdef" + "f" * 48
+PFAD = "/musik/Müller & Söhne/Tänzer's #1 (Ünderground).mp3"
+ARTEN = ("tempo", "beats", "takte", "tonarten", "stimmung", "lautheit", "akkorde")
+NAMEN = ("pruefen", "analyse", "eins", "inhalt", "welle_cue", "welle_seite", "abschnitte", "render")
+
+
+@pytest.fixture
+def ctx(tmp_path):
+    return stufen.Kontext(analyse=tmp_path / "analyse", inhalt=tmp_path / "inhalt", cdj_welle=tmp_path / "cdj" / "welle",
+                          seite_welle=tmp_path / "seite", sicherung=tmp_path / "sicherung", python="/py/python", node="/n/node",
+                          djk=DJK)
+
+
+def _material(ctx, sha=SHA, **kw):
+    ordner = ctx.analyse / sha[:16]
+    ordner.mkdir(parents=True, exist_ok=True)
+    m = {"schema": 1, "material_id": sha[:16], "raster": {"erste_eins_quell_beat": 3}, **kw}
+    (ordner / "material.json").write_text(json.dumps(m), encoding="utf-8")
+
+
+def _schicht(ctx, art, version, name=None, sha=SHA):
+    erz = {"werkstatt.chain": "tempo beats takte", "key_energy.key": "tonarten", "werkstatt.tuning.eigen": "stimmung",
+           "werkstatt.loudness": "lautheit", "inhalt.akkorde": "akkorde"}
+    name = name or next(n for n, a in erz.items() if art in a.split())
+    Z.schreibe_erkannt(Z.umschlag(art, sha, name, version, []), ctx.inhalt)
+
+
+def _alle_schichten(ctx, **abweichung):
+    soll = {"tempo": "1", "beats": "1", "takte": "1", "tonarten": "offen.1", "stimmung": "1", "lautheit": "1", "akkorde": "nnls7.2"}
+    soll.update(abweichung)
+    for art, v in soll.items():
+        _schicht(ctx, art, v)
+
+
+def _cue_welle(rahmen=5, version=1, magie=0x574B4A44, kuerzen=0):
+    kopf = struct.pack("<IHHIIIfHH", magie, version, 6, rahmen, 24000, 240, 1.0, 200, 2500) + b"\0\0\0\0"
+    assert len(kopf) == 32
+    return (kopf + bytes(rahmen * 6))[:32 + rahmen * 6 - kuerzen]
+
+
+def _seiten_welle(spalten=5, version=1, magie=b"DJKW", kuerzen=0):
+    return (struct.pack("<4sIII", magie, version, 480, spalten) + bytes(spalten * 4))[:16 + spalten * 4 - kuerzen]
+
+
+def _stufe(name):
+    return next(s for s in stufen.STUFEN if s.name == name)
+
+
+# --- order and dependencies ---------------------------------------------------------------------------------------------------------
+
+def test_the_table_is_the_plan_order():
+    assert tuple(s.name for s in stufen.STUFEN) == NAMEN
+
+
+def test_dependencies_only_point_backwards():
+    gesehen = set()
+    for s in stufen.STUFEN:
+        assert set(s.braucht) <= gesehen, s.name
+        gesehen.add(s.name)
+    assert "analyse" in _stufe("inhalt").braucht and "analyse" in _stufe("eins").braucht
+
+
+def test_a_stage_may_run_only_after_its_dependencies_are_done(ctx):
+    assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=True)] == ["analyse", "welle_cue", "welle_seite"]
+    _material(ctx)
+    assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=True)] == ["inhalt", "welle_cue", "welle_seite"]
+
+
+def test_render_abschnitte_and_eins_are_never_nightly():
+    assert [s.name for s in stufen.STUFEN if s.nacht] == ["pruefen", "analyse", "inhalt", "welle_cue", "welle_seite"]
+    nacht = stufen.nacht_stufen()
+    assert {"render", "abschnitte", "eins"}.isdisjoint(s.name for s in nacht)
+    assert [s.name for s in nacht] == ["pruefen", "analyse", "inhalt", "welle_cue", "welle_seite"]
+
+
+def test_render_is_never_chosen_even_when_everything_else_is_done(ctx):
+    _material(ctx, raster={"erste_eins_stimmen": 3})
+    _alle_schichten(ctx)
+    ctx.cdj_welle.mkdir(parents=True)
+    (ctx.cdj_welle / f"{SHA}.welle").write_bytes(_cue_welle())
+    ctx.seite_welle.mkdir(parents=True)
+    (ctx.seite_welle / f"datei-v2-{SHA}.welle").write_bytes(_seiten_welle())
+    assert stufen.bereit(SHA, PFAD, ctx, nacht=True) == []
+    assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=False)] == ["abschnitte"]   # on demand only; render is the page's own PREPARE
+
+
+def test_each_stage_has_a_cost_and_a_memory_figure():
+    for s in stufen.STUFEN:
+        assert s.kosten_s_je_min >= 0 and s.speicher_mb > 0 and isinstance(s.version, str) and s.version
+
+
+# --- fertig -------------------------------------------------------------------------------------------------------------------------
+
+def test_pruefen_is_a_stub_that_is_always_done(ctx):
+    assert _stufe("pruefen").fertig(SHA, PFAD, ctx) is True
+
+
+def test_analyse_is_done_when_material_json_exists(ctx):
+    assert _stufe("analyse").fertig(SHA, PFAD, ctx) is False
+    _material(ctx)
+    assert _stufe("analyse").fertig(SHA, PFAD, ctx) is True
+
+
+def test_analyse_of_another_track_does_not_count(ctx):
+    _material(ctx, sha="a" * 64)
+    assert _stufe("analyse").fertig(SHA, PFAD, ctx) is False
+
+
+def test_analyse_with_a_damaged_material_is_not_done(ctx):
+    (ctx.analyse / SHA[:16]).mkdir(parents=True)
+    (ctx.analyse / SHA[:16] / "material.json").write_text("{not json", encoding="utf-8")
+    assert _stufe("analyse").fertig(SHA, PFAD, ctx) is False
+
+
+def test_a_higher_material_schema_makes_analyse_not_done(ctx, monkeypatch):
+    _material(ctx)
+    monkeypatch.setattr(stufen, "MATERIAL_SCHEMA", 2)
+    assert _stufe("analyse").fertig(SHA, PFAD, ctx) is False
+
+
+def test_eins_is_done_only_with_the_marker_of_the_rule(ctx):
+    assert _stufe("eins").fertig(SHA, PFAD, ctx) is False
+    _material(ctx)
+    assert _stufe("eins").fertig(SHA, PFAD, ctx) is False
+    _material(ctx, raster={"erste_eins_quell_beat": 3, "erste_eins_stimmen": 4})
+    assert _stufe("eins").fertig(SHA, PFAD, ctx) is True
+
+
+def test_inhalt_is_done_with_all_seven_kinds(ctx):
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is False
+    _alle_schichten(ctx)
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is True
+
+
+def test_inhalt_with_one_kind_missing_is_not_done_and_asks_only_for_it(ctx):
+    for art in ARTEN:
+        if art != "akkorde":
+            _schicht(ctx, art, {"tonarten": "offen.1", "akkorde": "nnls7.2"}.get(art, "1"))
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is False
+    b = _stufe("inhalt").befehl(SHA, PFAD, ctx)
+    assert b[b.index("--arten") + 1] == "akkorde"
+
+
+def test_a_producer_version_that_rose_makes_the_kind_not_done(ctx, monkeypatch):
+    _alle_schichten(ctx, akkorde="nnls7.1")
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is False
+    b = _stufe("inhalt").befehl(SHA, PFAD, ctx)
+    assert b[b.index("--arten") + 1] == "akkorde"
+
+
+def test_a_layer_of_a_fallback_producer_counts_as_done(ctx):
+    _alle_schichten(ctx)
+    Z.schreibe_erkannt(Z.umschlag("tonarten", SHA, "werkstatt.tuning", "1", []), ctx.inhalt)
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is True
+
+
+def test_an_empty_layer_of_grade_initial_counts_as_done(ctx):
+    """`initial` means the producer ran and found nothing (a track without chords): not computed again."""
+    _alle_schichten(ctx)
+    assert Z.lies(SHA, "akkorde", schicht="erkannt", wurzel=ctx.inhalt)["grad"] == "initial"
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is True
+
+
+def test_a_damaged_layer_file_is_not_done(ctx):
+    _alle_schichten(ctx)
+    (ctx.inhalt / SHA[:2] / SHA / "lautheit.json").write_text("{kaputt", encoding="utf-8")
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is False
+
+
+def test_welle_cue_needs_a_valid_header_of_the_current_version(ctx):
+    ziel = ctx.cdj_welle / f"{SHA}.welle"
+    assert _stufe("welle_cue").fertig(SHA, PFAD, ctx) is False
+    ctx.cdj_welle.mkdir(parents=True)
+    ziel.write_bytes(_cue_welle())
+    assert _stufe("welle_cue").fertig(SHA, PFAD, ctx) is True
+    for kaputt in (_cue_welle(magie=1), _cue_welle(version=2), _cue_welle(kuerzen=3), b"", b"x" * 10):
+        ziel.write_bytes(kaputt)
+        assert _stufe("welle_cue").fertig(SHA, PFAD, ctx) is False
+
+
+def test_welle_seite_needs_the_v2_file_of_this_sha(ctx):
+    assert _stufe("welle_seite").fertig(SHA, PFAD, ctx) is False
+    ctx.seite_welle.mkdir(parents=True)
+    (ctx.seite_welle / f"datei-{SHA}.welle").write_bytes(_seiten_welle())            # the old probe key does not count
+    (ctx.seite_welle / f"datei-v2-{'b' * 64}.welle").write_bytes(_seiten_welle())    # another track
+    assert _stufe("welle_seite").fertig(SHA, PFAD, ctx) is False
+    ziel = ctx.seite_welle / f"datei-v2-{SHA}.welle"
+    ziel.write_bytes(_seiten_welle())
+    assert _stufe("welle_seite").fertig(SHA, PFAD, ctx) is True
+    for kaputt in (b"", _seiten_welle(magie=b"XXXX"), _seiten_welle(version=2), _seiten_welle(kuerzen=1)):
+        ziel.write_bytes(kaputt)
+        assert _stufe("welle_seite").fertig(SHA, PFAD, ctx) is False
+
+
+def test_abschnitte_is_done_with_its_layer_of_the_current_version(ctx):
+    assert _stufe("abschnitte").fertig(SHA, PFAD, ctx) is False
+    _schicht(ctx, "abschnitte", "2", name="werkstatt.abschnitte")
+    assert _stufe("abschnitte").fertig(SHA, PFAD, ctx) is False
+    _schicht(ctx, "abschnitte", "3", name="werkstatt.abschnitte")
+    assert _stufe("abschnitte").fertig(SHA, PFAD, ctx) is True
+
+
+def test_render_is_done_when_the_stock_holds_the_material(ctx, tmp_path):
+    assert _stufe("render").fertig(SHA, PFAD, ctx) is False
+    k = dataclasses.replace(ctx, bestand=tmp_path / "bestand")
+    assert _stufe("render").fertig(SHA, PFAD, k) is False
+    (k.bestand / SHA[:16]).mkdir(parents=True)
+    assert _stufe("render").fertig(SHA, PFAD, k) is True
+
+
+def test_fertig_reads_only(ctx):
+    for s in stufen.STUFEN:
+        s.fertig(SHA, PFAD, ctx)
+    assert not ctx.analyse.exists() and not ctx.inhalt.exists() and not ctx.cdj_welle.exists() and not ctx.seite_welle.exists()
+
+
+# --- befehl -------------------------------------------------------------------------------------------------------------------------
+
+def test_every_command_is_an_argument_list_without_a_shell(ctx):
+    for s in stufen.STUFEN:
+        if s.name in ("pruefen", "eins", "abschnitte"):   # these find the file themselves (library, deck store) or run nothing
+            continue
+        b = s.befehl(SHA, PFAD, ctx)
+        assert isinstance(b, list) and all(isinstance(x, str) for x in b), s.name
+        assert PFAD in b, s.name                                       # the path is one argument, with umlauts, quote, ampersand and '#'
+        assert b[0] in ("/py/python", "/n/node"), s.name
+        assert not any(x in ("sh", "bash", "-c") for x in b), s.name
+
+
+def test_analyse_carries_the_switches_of_the_night(ctx):
+    b = _stufe("analyse").befehl(SHA, PFAD, ctx)
+    assert b[:3] == ["/py/python", "-m", "werkstatt.single"]
+    assert b[b.index("--quelle") + 1] == PFAD and b[b.index("--bestand") + 1] == str(ctx.analyse)
+    assert "--nur-analyse" in b and "--ohne-abschnitte" in b
+    assert b[b.index("--faeden") + 1] == "4"
+
+
+def test_eins_uses_the_analysis_store_variant_never_the_live_one(ctx):
+    b = _stufe("eins").befehl(SHA, PFAD, ctx)
+    assert b[:3] == ["/py/python", "-m", "werkstatt.run_one_storage"] and "werkstatt.run_one" not in b
+    assert b[b.index("--nur") + 1] == SHA[:16] and "--schreiben" in b
+    assert b[b.index("--sicherung") + 1] == str(ctx.sicherung) and b[b.index("--ablage") + 1] == str(ctx.analyse)
+
+
+def test_inhalt_command_names_sha_path_and_stores(ctx):
+    b = _stufe("inhalt").befehl(SHA, PFAD, ctx)
+    assert b[:3] == ["/py/python", "-m", "inhalt.run"]
+    assert b[b.index("--sha") + 1] == SHA and b[b.index("--pfad") + 1] == PFAD
+    assert b[b.index("--analyse") + 1] == str(ctx.analyse) and b[b.index("--wurzel") + 1] == str(ctx.inhalt)
+    assert b[b.index("--arten") + 1] == ",".join(ARTEN)
+
+
+def test_welle_commands_name_the_targets(ctx):
+    b = _stufe("welle_cue").befehl(SHA, PFAD, ctx)
+    assert b == ["/n/node", str(DJK / "cues" / "wave.ts"), PFAD, str(ctx.cdj_welle / f"{SHA}.welle")]
+    b = _stufe("welle_seite").befehl(SHA, PFAD, ctx)
+    assert b[:2] == ["/n/node", str(DJK / "ui" / "wave_page.ts")]
+    assert b[b.index("--datei") + 1] == PFAD and b[b.index("--sha") + 1] == SHA and b[b.index("--cache") + 1] == str(ctx.seite_welle)
+
+
+def test_the_working_folder_of_a_python_stage_is_named(ctx):
+    assert ctx.ordner(_stufe("analyse")) == DJK / "workshop"
+    assert ctx.ordner(_stufe("eins")) == DJK / "workshop"
+    assert ctx.ordner(_stufe("inhalt")) == DJK
+
+
+def test_the_switches_of_the_analysis_child_live_only_in_stufen_py():
+    treffer = subprocess.run(["grep", "-rln", "nur-analyse", str(DJK / "vorbereitung"), "--include=*.py", "--exclude-dir=tests"],
+                             capture_output=True, text=True).stdout.split()
+    assert [Path(t).name for t in treffer] == ["stages.py"]
+
+
+# --- the context --------------------------------------------------------------------------------------------------------------------
+
+def test_the_default_context_of_a_test_instance_lives_in_its_own_folders(tmp_path):
+    k = stufen.Kontext.vorgabe("j", {"HOME": str(tmp_path)})
+    for p in (k.analyse, k.inhalt, k.cdj_welle, k.seite_welle, k.sicherung):
+        assert str(p).startswith("/dev/shm/cypherdj-j/"), p
+    assert k.cdj_welle.name == "welle" and k.cdj_welle.parent.name == "cdj"
+
+
+def test_the_default_context_of_the_studio_reads_the_storage_table(tmp_path):
+    k = stufen.Kontext.vorgabe("", {"HOME": str(tmp_path)})
+    assert k.analyse == tmp_path / "werkstatt" / "cypher-dj-analyse"
+    assert k.seite_welle == tmp_path / ".cache" / "cypherdj" / "welle"
+    assert k.inhalt == tmp_path / "cypherdj" / "inhalt"
+
+
+def test_the_context_is_frozen(ctx):
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        ctx.node = "x"

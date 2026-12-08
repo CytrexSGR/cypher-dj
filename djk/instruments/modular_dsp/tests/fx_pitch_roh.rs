@@ -5,28 +5,14 @@
 //! the Pitch knob sets the interval (a fifth moves 440 Hz to 659 Hz), the Delay knob is a 16 step grid of 7.5 ms (sample exact),
 //! every round trip through the loop shifts again, and Sweep moves the pitch up and down by the set number of cent.
 use baukasten_dsp::{uebersetze, Programm, REGLER};
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 
 mod common;
 mod render_hilfe;
 
-struct Zaehler;
-thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
-fn anforderungen() -> usize { ANFORDERUNGEN.with(|c| c.get()) }
-unsafe impl GlobalAlloc for Zaehler {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { System.dealloc(p, l) }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.realloc(p, l, n)
-    }
-}
-#[global_allocator]
-static A: Zaehler = Zaehler;
+mod alloc_counter;
+use alloc_counter::echtzeitpfad_ohne_allokation;
+mod signals;
+use signals::{cent, pink_peak_half as rosa, rauschen, rms, run_dual_mono as lauf, sinus, spitze};
 
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/fx-pitch-roh.json");
@@ -37,36 +23,6 @@ fn lade(k: &[(usize, f32)]) -> Programm {
     for &(n, v) in k { p.setze_regler(n, v); }
     p
 }
-
-fn rauschen(n: usize, amp: f32) -> Vec<f32> {
-    let mut s: u32 = 0x1234_5678;
-    (0..n).map(|_| { s ^= s << 13; s ^= s >> 17; s ^= s << 5; amp * 2.0 * ((s as f32 / u32::MAX as f32) - 0.5) }).collect()
-}
-
-/// Pink noise (Paul Kellet's filter on white noise), scaled to a peak of -6 dBFS
-fn rosa(n: usize) -> Vec<f32> {
-    let w = rauschen(n, 1.0);
-    let (mut b0, mut b1, mut b2) = (0.0f32, 0.0f32, 0.0f32);
-    let y: Vec<f32> = w.iter().map(|&x| {
-        b0 = 0.99765 * b0 + x * 0.099046;
-        b1 = 0.963 * b1 + x * 0.296516;
-        b2 = 0.57 * b2 + x * 1.052691;
-        b0 + b1 + b2 + x * 0.1848
-    }).collect();
-    let m = y.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-    y.iter().map(|v| v * 0.5 / m).collect()
-}
-
-fn sinus(f: f64, n: usize, a: f64) -> Vec<f32> { (0..n).map(|i| (a * (std::f64::consts::TAU * f * i as f64 / SR as f64).sin()) as f32).collect() }
-
-fn lauf(p: &mut Programm, x: &[f32]) -> Vec<(f32, f32)> {
-    let y: Vec<(f32, f32)> = x.iter().map(|&v| { p.setze_eingang(v, v); p.sample_stereo() }).collect();
-    assert!(y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) && p.rettungen == 0, "not finite or rescued");
-    y
-}
-
-fn spitze(y: &[(f32, f32)]) -> f32 { y.iter().fold(0.0, |m, (l, r)| m.max(l.abs()).max(r.abs())) }
-fn rms(y: &[(f32, f32)]) -> f32 { (y.iter().map(|(l, r)| l * l + r * r).sum::<f32>() / (2 * y.len()) as f32).sqrt() }
 
 /// Knob position of a value on the regler `min..max` with the centre `mitte` at 0.5 (linear halves)
 fn knopf(min: f32, mitte: f32, max: f32, v: f32) -> f32 {
@@ -93,8 +49,6 @@ fn frequenz(y: &[f32], von: usize, mitte: f64, halb: f64) -> f64 {
     let (a, b, c) = (mag[m - 1].ln(), mag[m].ln(), mag[m + 1].ln());
     mitte - halb + (m as f64 + 0.5 * (a - c) / (a - 2.0 * b + c)) * schritt
 }
-
-fn cent(ist: f64, soll: f64) -> f64 { 1200.0 * (ist / soll).log2() }
 
 /// Energy of `y` at `f` (single-bin DFT over the whole slice)
 fn bin(y: &[f32], f: f64) -> f64 {
@@ -153,22 +107,7 @@ fn zuruecksetzen_rendert_wie_frisch() {
 
 #[test]
 fn ohne_allokation() {
-    let x = rauschen(96_000, 0.5);
-    let vor = anforderungen();
-    let mut p = lade(&[]);
-    assert!(anforderungen() > vor, "positive control: the translation must allocate");
-    let start = anforderungen();
-    let mut summe = 0.0f32;
-    for (i, v) in x.iter().enumerate() {
-        let i = i as u32;
-        if i % 64 == 0 { p.setze_regler(1 + (i / 64) as usize % NAMEN.len(), (i % 1000) as f32 / 1000.0); }
-        if i == 90_000 { p.zuruecksetzen(); }
-        p.setze_eingang(*v, *v);
-        let (l, r) = p.sample_stereo();
-        summe += l + r;
-    }
-    assert_eq!(anforderungen(), start, "the real-time path asked for memory");
-    assert!(summe.is_finite());
+    echtzeitpfad_ohne_allokation(&rauschen(96_000, 0.5), || lade(&[]), NAMEN.len(), |v| v);
 }
 
 #[test]

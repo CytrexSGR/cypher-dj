@@ -16,12 +16,9 @@ other knob of A outright except Repeat; Reverse = as Link, but B's Pitch is the 
 Run after changing the tables:  python3 build_pitch_glatt_dual.py   (writes demos/ and paneele/, deterministic).
 Ranges are the ones of `fx-pitch-glatt` (chosen, not measured, except Pitch -24..+12 st = ratio 0.25..2.0, Delay 0..393.75 ms in 6.25 ms steps).
 """
-import pathlib
-
-from build_modulation import graph, knob, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, regler, wahl_steuerung
 from build_pitch_glatt import (DB_ZU_ST, EQ_HOCH, EQ_TIEF, MODI, SCHRITT, TAB_MOD, TAB_RASTER, TAB_ST, konst)
 
-HIER = pathlib.Path(__file__).parent
 # per unit: knob number offset 0 (A) or 15 (B); the order is the one of fx-pitch-glatt
 NAMEN = ["Pitch", "Mode", "Algorithm", "Delay", "Tap Delay", "Out Delay", "Feedback", "Tap Feedback", "FB Low", "FB High", "Tap Level", "Mix", "Level",
          "Input", "Repeat"]
@@ -240,11 +237,7 @@ GERAETE = {"fx-pitch-glatt-dual": pitch_glatt_dual}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

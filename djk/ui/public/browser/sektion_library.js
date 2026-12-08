@@ -67,16 +67,116 @@ export function bibliotheksZeilen(treffer, typ) {
   });
 }
 
+// ---- folder of tracks (library plan task 4): the choice, the source name, the scan line ----
+const SAMPLE_WORT = /(kick|snare|hat|clap|perc|tom|rim|shaker|cymbal|crash|loop|oneshot|one.?shot|sample|stab|fx|riser|hit)/i;
+// cheap guess from the picker's file names when it has them; without a list tracks are the default
+export function ordnerArtVorschlag(dateien) {
+  if (!Array.isArray(dateien) || dateien.length === 0) return 'track';
+  const treffer = dateien.filter((d) => SAMPLE_WORT.test(String(d))).length;
+  return treffer * 2 > dateien.length ? 'sample' : 'track';
+}
+// the source name of a folder: lower case, [a-z0-9 _-], at most 40, never a leading '-' (the CLI would read it as an option);
+// a taken name gets " 2", " 3" ... (mirrored by the hand tool)
+export function ordnerName(pfad, vergeben = []) {
+  const teil = String(pfad ?? '').split(/[\\/]/).filter(Boolean).at(-1) ?? '';
+  const roh = teil.replace(/ß/g, 'ss').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const basis = roh.replace(/[^a-z0-9 _-]/g, '').replace(/\s+/g, ' ').replace(/^[-\s]+/, '').slice(0, 40).trim() || 'tracks';
+  const belegt = new Set(vergeben.map((n) => String(n).toLowerCase()));
+  if (!belegt.has(basis)) return basis;
+  for (let i = 2; ; i++) {
+    const endung = ` ${i}`;
+    const name = `${basis.slice(0, 40 - endung.length).trim()}${endung}`;
+    if (!belegt.has(name)) return name;
+  }
+}
+const FEHLER_TEXT = {
+  root_offline: 'The folder is not reachable (is the drive connected?)',
+  ordner_unerreichbar: 'The folder is not reachable (is the drive connected?)',
+  ordner_scan_laeuft: 'Another folder is being read, try again when it is done',
+};
+const nTracks = (n) => `${zahl(n)} new track${n === 1 ? '' : 's'}`;
+// the line under the buttons while and after a folder of tracks is read (EinleseStand of GET /quellen/einlesen)
+export function einleseZeile(s) {
+  if (!s || s.phase === 'ruht') return '';
+  if (s.phase === 'scan') return s.gesamt > 0 ? `Reading ${zahl(s.gesamt)} files ...` : 'Reading files ...';
+  if (s.phase === 'katalog') return 'Updating the catalogue ...';
+  if (s.phase === 'fehler') return FEHLER_TEXT[s.grund] ?? `Reading the folder failed${s.grund ? `: ${s.grund}` : ''}`;
+  const weg = s.ohne_datei > 0 ? `, ${zahl(s.ohne_datei)} file${s.ohne_datei === 1 ? '' : 's'} not reachable` : '';
+  if (!(s.neu > 0)) return `No new tracks${weg}`;
+  if (s.auftrag < s.neu) return `${nTracks(s.neu)}, not queued${s.grund ? `: ${s.grund}` : ''}${weg}`;
+  const aus = s.ausgeschlossen > 0 ? s.ausgeschlossen : 0;   // too short or too long, an unknown format, or in a folder the source list leaves out
+  const bereit = s.neu - aus;
+  return aus > 0 ? `${nTracks(s.neu)}, ${bereit > 0 ? zahl(bereit) : 'none'} queued for preparation, ${zahl(aus)} excluded${weg}`
+    : `${nTracks(s.neu)}, queued for preparation${weg}`;
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// follows the scan once a second until it ends; a start that still reads `ruht` gets a few more reads (the job leaves `ruht` a moment later)
+export async function verfolgeEinlesen(host, start, zeige, opt = {}) {
+  const warte = opt.warte ?? pause;
+  let s = start ?? { phase: 'ruht' };
+  zeige(einleseZeile(s));
+  let gnade = 5;
+  while (s.phase !== 'fertig' && s.phase !== 'fehler') {
+    if (s.phase === 'ruht' && gnade-- <= 0) break;
+    await warte(1000);
+    const r = await host.holeGet('/quellen/einlesen');
+    if (!ok2(r) || !r.j) { s = { phase: 'fehler', grund: r.j?.grund ?? `request ${r.status || 'failed'}` }; zeige(einleseZeile(s)); break; }
+    s = r.j;
+    zeige(einleseZeile(s));
+  }
+  return s;
+}
+// the choice after the picker: Tracks or Samples and loops; the guess is marked; resolves 'track', 'sample' or null
+export function frageOrdnerArt(a) {
+  return new Promise((fertig) => {
+    const huelle = el('div', 'b-dialog-huelle'), dlg = el('div', 'b-dialog');
+    dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'What is in this folder?');
+    const fuss = el('div', 'b-dialog-fuss');
+    const zu = (wert) => { globalThis.document?.removeEventListener?.('keydown', esc, true); huelle.remove(); fertig(wert); };
+    const esc = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); zu(null); } };
+    let vor = null;   // the guess: marked and focused, so Enter takes it (no style of its own in the dialog)
+    const wahl = (text, titel, art) => {
+      const b = taste(text, titel, () => zu(art));
+      b.setAttribute('aria-pressed', String(a.vorschlag === art));
+      if (a.vorschlag === art) { b.classList.toggle('an', true); vor = b; }
+      return b;
+    };
+    fuss.append(wahl('Tracks', 'Whole songs: they are read into the library and prepared for the decks', 'track'),
+      wahl('Samples and loops', 'Drum hits, loops and one-shots for the sample catalogue', 'sample'), taste('CANCEL', 'Do not add the folder', () => zu(null)));
+    dlg.append(el('div', 'b-dialog-titel', 'What is in this folder?'), el('div', 'b-dialog-meldung', a.pfad ?? ''), fuss);
+    huelle.append(dlg);
+    huelle.addEventListener('click', (e) => { if (e.target === huelle) zu(null); });
+    globalThis.document?.addEventListener?.('keydown', esc, true);
+    (a.in ?? globalThis.document.body).append(huelle);
+    vor?.focus?.();
+  });
+}
+
 // ---- actions: {status: 'ok'|'nicht_da'|'fehler'|'abgebrochen', text?} ----
 const FEHLER = (r) => r.j?.text || `The request failed (${r.status || 'no connection'})`;
+// without a choice service and without a document (a bare host) the folder goes to the sample catalogue as before
 export async function fuegeOrdnerHinzu(host, dienste) {
-  const pfad = await dienste.waehleOrdner?.();
+  const gewaehlt = await dienste.waehleOrdner?.();
+  const pfad = typeof gewaehlt === 'string' ? gewaehlt : gewaehlt?.pfad;
   if (!pfad) return { status: 'abgebrochen' };
+  const vorschlag = ordnerArtVorschlag(gewaehlt?.dateien);
+  const frage = dienste.waehleArt ?? (globalThis.document?.body ? (p, v) => frageOrdnerArt({ pfad: p, vorschlag: v }) : null);
+  const art = frage ? await frage(pfad, vorschlag) : 'sample';
+  if (art !== 'track' && art !== 'sample') return { status: 'abgebrochen' };
+  if (art === 'track') {
+    const q = await host.holeGet('/quellen');
+    const name = ordnerName(pfad, ok2(q) && Array.isArray(q.j?.wurzeln) ? q.j.wurzeln.map((w) => w.name) : []);
+    const r = await host.holeJson('/quellen/dazu', { name, pfad, art: 'track' });
+    if (r.status === 404) return { status: 'nicht_da' };
+    if (!ok2(r) || r.j?.ok === false) { const text = FEHLER(r); host.melde(text, true); return { status: 'fehler', text }; }
+    host.melde('Folder added: its tracks are read now', false);
+    return { status: 'ok', pfad, art, name, einlesen: r.j?.einlesen ?? null };
+  }
   const r = await host.holeJson('/bibliothek/quellen/dazu', { pfad, typ: 'auto' });
   if (r.status === 404) return { status: 'nicht_da' };
   if (!ok2(r) || r.j?.ok === false) { const text = FEHLER(r); host.melde(text, true); return { status: 'fehler', text }; }
   host.melde('Folder added: the library builds now', false);
-  return { status: 'ok', pfad };
+  return { status: 'ok', pfad, art };
 }
 export async function baueNeu(host) {
   const r = await host.holeJson('/bibliothek/bauen', {});
@@ -125,11 +225,12 @@ let uebersprungen = false;   // SKIP of the first-start card: until the next rel
 
 export function baueBibliothekAbschnitt(host, dienste = {}) {
   const a = baueAbschnitt({ id: 'bibliothek', titel: 'LIBRARY', offen: true });
-  const z = { tab: 'oneshot', text: '', tags: [], seite: 0, stand: null, quellen: null, gesamt: 0 };
+  const z = { tab: 'oneshot', text: '', tags: [], seite: 0, stand: null, quellen: null, gesamt: 0, ordnerDa: false };
   let timer = null, nr = 0;
   const lesen = async (url) => { const r = await host.holeGet(url); return r.status === 404 ? null : r; };
   const hatRoute = () => z.stand !== null && z.quellen !== null;
 
+  const einlesen = el('div', 'b-bib-stand b-bib-einlesen');
   const kopf = el('div', 'b-bib-kopf'), zustand = el('div', 'b-bib-stand'), hinweis = el('div', 'b-bib-hinweis'), balken = el('div', 'b-bib-balken'), fuell = el('div', 'b-bib-fuell');
   balken.append(fuell);
   const tabs = el('div', 'b-bib-tabs'), liste = el('div', 'b-bib-liste'), wahlLeiste = el('div', 'b-bib-wahl');   // the one search field of the browser drives filtere
@@ -152,7 +253,22 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
   }
   const rescan = taste('RESCAN', 'Scan the library folders again', (b) => aus(b, async () => { const x = await baueNeu(host); if (x.status === 'ok') planeStand(true, true); return x; }));
   const importKnopf = taste('IMPORT', 'Add audio and MIDI files from this computer', () => dienste.waehleDateien?.('bibliothek'));
-  const ordnerKnopf = taste('ADD FOLDER', 'Use a folder of your music as a library source (the files stay where they are)', (b) => aus(b, async () => { const x = await fuegeOrdnerHinzu(host, dienste); if (x.status === 'ok') { await ladeKopf(); planeStand(true, true); } return x; }));
+  const ordnerTitel = 'Use a folder of your music as a library source (the files stay where they are)';
+  const ordnerKnopf = taste('ADD FOLDER', ordnerTitel, (b) => aus(b, () => ordnerHinzu(false)));
+  einlesen.setAttribute('role', 'status'); einlesen.hidden = true;
+  const zeigeEinlesen = (text) => { einlesen.textContent = text; einlesen.hidden = text === ''; };
+  // ADD FOLDER (header and first-start card): tracks are read into the media library and followed to the end, samples build the catalogue as before
+  async function ordnerHinzu(mitLaden) {
+    const x = await fuegeOrdnerHinzu(host, dienste);
+    if (x.status !== 'ok') return x;
+    if (x.art !== 'track') { await ladeKopf(); planeStand(true, true); if (mitLaden) await laden(); return x; }
+    z.ordnerDa = true;
+    zeigeEinlesen(einleseZeile(x.einlesen));
+    if (mitLaden) await laden(); else await ladeKopf();
+    const ende = await verfolgeEinlesen(host, x.einlesen, zeigeEinlesen, { warte: dienste.warteEinlesen });
+    if (ende.phase === 'fertig') { await ladeKopf(); z.tab = 'track'; z.seite = 0; zeichneTabs(); planeStand(true, true); await ladeListe(); }
+    return x;
+  }
   async function aus(b, fn) {
     b.disabled = true;
     let x = null;
@@ -330,7 +446,7 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
     const k = el('div', 'b-karte');
     k.append(el('div', 'b-karte-titel', 'Where is your music?'),
       el('div', 'b-karte-text', 'Add the folder your samples and tracks live in. The files stay where they are.'),
-      taste('ADD FOLDER', 'Choose a folder of your music', (b) => aus(b, async () => { const x = await fuegeOrdnerHinzu(host, dienste); if (x.status === 'ok') { await ladeKopf(); planeStand(true, true); await laden(); } return x; })),
+      taste('ADD FOLDER', 'Choose a folder of your music', (b) => aus(b, () => ordnerHinzu(true))),
       el('div', 'b-karte-zone', 'or drop audio files on this panel'),
       taste('SKIP', 'Use the demo material for now', () => { uebersprungen = true; laden(); }));
     return k;
@@ -347,9 +463,10 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
     await ladeKopf();
     a.setze('inhalt');
     a.rumpf.textContent = '';
-    ersterStartAn = !uebersprungen && ersterStart({ stand: z.stand, quellen: z.quellen });
+    ersterStartAn = !uebersprungen && !z.ordnerDa && ersterStart({ stand: z.stand, quellen: z.quellen });
     if (ersterStartAn) { a.rumpf.append(karte()); return; }
     if (hatRoute()) { a.rumpf.append(kopf, zustand, balken, hinweis); zeigeStand(); }
+    a.rumpf.append(einlesen);
     zeichneTabs();
     a.rumpf.append(tabs, wahlLeiste, liste);
     await ladeListe();

@@ -4,6 +4,7 @@
 
 #include "cypherdj/recording.h"
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 
 namespace cdj {
 
@@ -17,11 +18,9 @@ bool Netz::rec_paket(const v::Adresse* a, const osc::Nachricht& m) {
   if (!spur && !start && !stopp) return false;
   Befehl b{};
   b.id = m.werte[0].h;
-  std::strncpy(b.quelle, m.werte[1].s, sizeof b.quelle - 1);
+  netz_hilfe::kopiere(b.quelle, m.werte[1].s, sizeof b.quelle);
   auto ab = [&](const char* grund) { quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, grund); return true; };
-  bool quelle_gut = false;
-  for (const auto& n : v::werte::quelle) quelle_gut = quelle_gut || n == b.quelle;
-  if (!quelle_gut) return ab("ausserhalb_bereich");
+  if (!netz_hilfe::quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
   if (!stopp && !std::strcmp(b.quelle, "cypher") && ki_gestoppt_) return ab("ki_gestoppt");   // §4.7; Anhalten bleibt erlaubt
   if (spur) {
     namespace f = v::feld::k_rec_spur;
@@ -48,9 +47,7 @@ bool Netz::rec_paket(const v::Adresse* a, const osc::Nachricht& m) {
     } else if (scharf == 1) {
       RecSpur* p = RecSpur::neu(nr, eingang);
       if (!p) return ab("zu_gross");
-#if !defined(CYPHERDJ_MUTATION_REC_MODUS_NICHT_GESPEICHERT) && !defined(CYPHERDJ_MUTATION_REC_PUBLIKATION_SCHWACH)
       p->modus = static_cast<int8_t>(modus);   // set here, in the net thread, before the pointer travels through the command queue
-#endif
       p->monitor.store(static_cast<int8_t>(monitor), std::memory_order_relaxed);   // 1.8 S3 (D12): 0 aus, 1 auto, 2 ein; later changes are made in place by the callback
       rec_faden_->anmelden(p);
       b.zeiger = p;
@@ -59,9 +56,6 @@ bool Netz::rec_paket(const v::Adresse* a, const osc::Nachricht& m) {
       if (b.zeiger && midi) rec_midi_alt_frei(static_cast<RecMidi*>(const_cast<void*>(b.zeiger)));
       else if (b.zeiger) rec_alt_frei(static_cast<RecSpur*>(const_cast<void*>(b.zeiger)));
     }
-#ifdef CYPHERDJ_MUTATION_REC_PUBLIKATION_SCHWACH
-    else if (b.zeiger && !midi) static_cast<RecSpur*>(const_cast<void*>(b.zeiger))->modus = static_cast<int8_t>(modus);   // mutation: completed after the handoff, the callback may already read it
-#endif
     return true;
   }
   if (start) {

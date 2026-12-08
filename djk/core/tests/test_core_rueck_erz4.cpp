@@ -10,16 +10,13 @@
 #include "stream_hoerbar.h"
 #include "cypherdj/quellpuffer.h"
 #include "cypherdj/hulls.h"
+#include "measure.h"
 
 bool g_waechter = false;
 
 using k35::N;
 
-static float spitze(const std::vector<float>& x, int64_t von, int64_t bis) {
-  float m = 0.0f;
-  for (int64_t i = von; i < bis && i < static_cast<int64_t>(x.size()); ++i) m = std::max(m, std::fabs(x[i]));
-  return m;
-}
+static float spitze(const std::vector<float>& x, int64_t von, int64_t bis) { return messen::spitze_f_geklammert_x(x, von, bis); }
 
 int main() {
   k35::Arbeitsbestand ab("test_kern_rueck_erz4");

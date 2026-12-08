@@ -23,12 +23,9 @@ chosen, not measured; the document gives none except Decay up to 7 s, the make-u
 
 Run after changing the tables:  python3 build_three_mikro.py   (writes demos/ and paneele/, deterministic).
 """
-import pathlib
-
 from build_reverb_types import Bau, DB_ZU_ST, DECAY_EICH, EPS, schalter
-from build_modulation import graph, knob, panel, regler, schreibe
+from build_modulation import graph, knob, main_aus, panel, regler
 
-HIER = pathlib.Path(__file__).parent
 
 # Distance 0 .. 1 is a delay of 0 .. 120 ms; the early reflections of a room mic span 25 + 70 * Distance ms
 DISTANZ_MS = 120.0
@@ -190,11 +187,7 @@ GERAETE = {"fx-drei-mikro": drei_mikro}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

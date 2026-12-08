@@ -5,7 +5,7 @@
 # Zwei REC zu je 1 Takt mit dem Prüf-Kit (bd:0 = 96 Frames), Muster [~ bd]*4 (Offbeats, Frame 11 250 + k · 22 500):
 #   voll:  s("[~ bd]*4")             → an jedem Offbeat bd_0[0:96] bitgleich (Negativ-Kontrolle)
 #   begin: s("[~ bd]*4").begin(0.5)  → an jedem Offbeat bd_0[48:96] bitgleich, danach 48 Frames Stille
-# Rückgabe 0 = OK. Fehlerfall: KERN=<cypherdj-kern-mutation-begin> tauscht den Kern für diesen Lauf.
+# Return 0 = OK. KERN=<program> swaps the kern for this run.
 set -uo pipefail
 DJK=$(cd "$(dirname "$0")/../.." && pwd)
 PY=$DJK/werkstatt/.venv/bin/python

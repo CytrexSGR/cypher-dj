@@ -1,10 +1,9 @@
 // 1.8 Slice 3 (R10, D11, D14; AK15, AK16 monitor part): the monitor of the external inputs in the Arrangement. A constant input (L 0.25, R 0.5) is handed to a track
 // before every block(); the track holds a SILENT clip over beats 0..8, so whatever is audible comes from the monitor. Rule: ein always; auto when a take records or no clip
-// of the track plays back; aus never. The input goes in before the fader (fader, pan, mute take effect). Mutation CYPHERDJ_MUTATION_MONITOR_AUTO_IST_EIN: auto = ein.
+// of the track plays back; aus never. The input goes in before the fader (fader, pan, mute take effect).
 // 1.8 T1 (slice 3b-lite): the monitor is added AFTER the insert chain and the PDC delay of its track (dry, no latency of the chain and no alignment to the longest
 // path), still before the fader. Cases 8 to 10 feed an impulse at a known sample and require the first audible sample at exactly that index, at n = 256 and 64, with the
-// chain on another track and on the monitored track, bit-equal to the run without any insert. Mutations: CYPHERDJ_MUTATION_MONITOR_VOR_KETTE (old position, before the
-// chain: 8 and 9 red), CYPHERDJ_MUTATION_MONITOR_NACH_FADER (after the fader, gain and mute ignored: 10 red).
+// chain on another track and on the monitored track, bit-equal to the run without any insert.
 #include <cmath>
 #include <cstring>
 #include <memory>

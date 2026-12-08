@@ -2,8 +2,7 @@
 // Rückgabe -> Freigabe nur hier; der Faden läuft allein (laufen/stop); das gemeinsame Konto mit dem Deck-Lader: hält das
 // Arrangement Speicher, scheitert ein Deck mit budget_speicher, ohne es lädt das Deck (Negativ-Kontrolle).
 // K1-Fix 6 (Fall 4): der Deck-Lader bucht das Konto vor mmap und mlock; während das Arrangement das Konto hält, sperrt ein
-// Deck-Laden keinen Speicher über das Konto hinaus (ein Beobachter-Faden misst VmLck). Mutation
-// CYPHERDJ_MUTATION_LADER_KONTO_SPAET (Buchung erst nach dem Sperren, wie vorher) macht Fall 4 rot.
+// Deck-Laden keinen Speicher über das Konto hinaus (ein Beobachter-Faden misst VmLck).
 #include <algorithm>
 #include <atomic>
 #include <chrono>

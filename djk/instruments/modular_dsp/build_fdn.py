@@ -4,11 +4,7 @@
 Run after changing the tables:  python3 build_fdn.py   (writes demos/ and paneele/, deterministic).
 The block is a stereo sum point with its own dry/wet `mix` (0 passes the input through bit-exactly), so the graph is the block plus six knobs.
 """
-import pathlib
-
-from build_modulation import graph, knob, panel, regler, schreibe
-
-HIER = pathlib.Path(__file__).parent
+from build_modulation import graph, knob, main_aus, panel, regler
 
 
 def fdn():
@@ -39,11 +35,7 @@ GERAETE = {"fx-fdn": fdn}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

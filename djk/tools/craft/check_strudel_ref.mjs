@@ -21,12 +21,16 @@
 //   jam[<track>]=refused:<g> the track refuses the whole pattern with the reason <g>
 //   jam[<track>]=deaf:<a,b>  these fields are in ohne_ziel
 //   jam[<track>]=curve:<z>   an envelope with target <z> is written
-//   jam[<track>]=reason:<field>:<grund>   ohne_ziel_gruende has this reason (kein_filter, kein_send)
-//   stream[<kit|midi>]=played    the live stream plays every field and every sound
-//   stream[<kit|midi>]=deaf:<a,b>    these fields are reported as taub
-//   stream[<kit|midi>]=dropped:<s>   this sound is not in the kit and is dropped
+//   jam[<track>]=reason:<field>:<grund>   ohne_ziel_gruende has this reason (kein_filter, kein_send, kein_knopf, kein_kit_parameter)
+//   stream[<kit|midi|bk|surge>]=played    the live stream plays every field and every sound
+//   stream[<kit|midi|bk|surge>]=deaf:<a,b>    these fields are reported as taub
+//   stream[<kit|midi|bk|surge>]=dropped:<s>   this sound is not in the kit and is dropped
+//   stream[<bk|surge>]=reaches:<knobN|ccN>,..  the first event carries exactly these instrument controls in its tail (knob n of the graph, MIDI CC n)
+//   Stream targets: kit (the starter kit), midi (an instrument stream without a field table: felder.json missing or keins), bk (an instrument graph with
+//   Cutoff, Resonance and Drive knobs, the table felderTabelleVon() writes for it), surge (a Surge stream on MIDI channel 1 whose host reports every CC of
+//   hosts/carla/surge_cc.json: the real table, so room is CC 114 and attack, level, tune and k<n> have no CC).
 //
-// Tracks of jam[...]: kit (the shipped starter kit), kit808 (starter-808), rb338, bk (graph synth-mono, Cutoff + Resonance knobs), bk-send (the same
+// Tracks of jam[...]: kit (the shipped starter kit), kit808 (starter-808), rb338, bk (graph synth-mono, Cutoff + Resonance + Drive knobs), bk-send (the same
 // with a hall send and a delay send to returns), drums-bk (a graph without filter knobs), surge.
 //
 // usage: node check_strudel_ref.mjs <file.md> ...   (exit 1 when a block or a claim fails)
@@ -38,6 +42,8 @@ import { kompiliere } from '../../generator/src/compile.mjs';
 import { ereignisse } from '../../generator/src/window.mjs';
 import { wendeMusterAn } from '../../ui/project/pattern_clip.ts';
 import { musterZiele } from '../../ui/project/pattern_targets.ts';
+import { felderTabelleVon, leseSurgeZeilen } from '../../ui/areas/live/fields.ts';
+import { ERZ_PARAMETER } from '../../contract/osc_addresses.ts';
 import { pruefe } from './check_cards.mjs';
 import { strudelOrdner } from '../../contract/orte.ts';
 
@@ -57,10 +63,14 @@ const kitKlaenge = (name) => KITS.find((k) => k.name === name).klaenge;
 
 // --- fake tracks: only what the mapping reads ---
 const BEREICHE = {
-  'synth-mono': { namen: { 1: 'Cutoff', 2: 'Resonance' }, bereiche: { 1: { min: 40, max: 12000, log: true, vorgabe: 0.5 }, 2: { min: 0, max: 1, log: false, vorgabe: 0.5 } } },
+  'synth-mono': { namen: { 1: 'Cutoff', 2: 'Resonance', 3: 'Drive' }, bereiche: { 1: { min: 40, max: 12000, log: true, vorgabe: 0.5 }, 2: { min: 0, max: 1, log: false, vorgabe: 0.5 }, 3: { min: 0, max: 1, log: false, vorgabe: 0 } } },
   'drums-909': { namen: { 1: 'Tune', 2: 'Decay' }, bereiche: { 1: { min: 0, max: 1, log: false, vorgabe: 0.5 }, 2: { min: 0, max: 1, log: false, vorgabe: 0.5 } } },
 };
 const bkRegler = (g) => BEREICHE[g] ?? null;
+// the real CC table of the Surge host (hosts/carla/surge_cc.json), every CC reported as mapped: the table the page server writes for a current host
+const SURGE_ZEILEN = leseSurgeZeilen(path.join(HIER, '..', '..', 'hosts', 'carla', 'surge_cc.json'));
+if (!SURGE_ZEILEN?.length) throw new Error('hosts/carla/surge_cc.json is missing or unusable');
+const SURGE_GEMELDET = Object.fromEntries(SURGE_ZEILEN.map((z) => [String(z.cc), z.param]));
 const spur = (geraet, extra = {}) => ({ id: 'sx', nr: 2, name: 'T', farbe: '#888888', art: 'instrument', geraet, fader_db: 0, pan: 0, mute: false, solo: false, clips: [], ...extra });
 const bk = (graph, extra) => spur({ art: 'intern', name: 'bk', graph, parameter: {} }, extra);
 const hall = { an: true, pre: 0, decay: 0.5, groesse: 0.5, tief: 0.5, highcut: 0.8, fahne: 0.5 };
@@ -97,18 +107,21 @@ function stream(code, ziel) {
   const k = kompiliere(code);
   if (!k.muster) return { fehler: `compile: ${k.fehler}` };
   const klaenge = kitKlaenge('starter');
-  const kit = ziel === 'midi' ? { midi: true } : {
+  const kit = ziel !== 'kit' ? { midi: true } : {
     note: new Map(klaenge.map((x) => [x.name, x.note])),
     bank: klaenge.reduce((m, x) => m.set(x.name.split(':')[0], (m.get(x.name.split(':')[0]) ?? 0) + 1), new Map()),
   };
-  return { r: ereignisse([{ ab: 0, nr: 1, muster: k.muster }], kit, 0, 16) };
+  // the field table the page server writes into felder.json for this kind of instrument stream (null: no file, the fields stay deaf)
+  const tabelle = ziel === 'bk' ? felderTabelleVon({ graph: 'synth-mono' }, bkRegler)
+    : ziel === 'surge' ? felderTabelleVon({ surge: { klang: 'check', cc_zuordnung: SURGE_GEMELDET } }, bkRegler, SURGE_ZEILEN) : null;
+  return { r: ereignisse([{ ab: 0, nr: 1, muster: k.muster }], kit, 0, 16, 4, tabelle) };
 }
 
 const liste = (s) => s.split(',').map((x) => x.trim()).filter(Boolean).sort();
 const gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function behaupte(code, claim) {
-  const m = /^(error|hint|silent|period|fields|jam\[([\w-]+)\]|stream\[(kit|midi)\])(?:=(.*))?$/.exec(claim.trim());
+  const m = /^(error|hint|silent|period|fields|jam\[([\w-]+)\]|stream\[(kit|midi|bk|surge)\])(?:=(.*))?$/.exec(claim.trim());
   if (!m) return `unreadable claim: ${claim.trim()}`;
   const [, art, jamTrack, streamZiel, wert = ''] = m;
   if (jamTrack) {
@@ -132,6 +145,10 @@ function behaupte(code, claim) {
     const arg = rest.join(':');
     if (was === 'played') return felder.length || unb.length ? `stream[${streamZiel}] fields taub=${felder.join(',') || '-'} dropped=${unb.join(',') || '-'}` : (r.evs.length ? null : 'stream makes no events');
     if (was === 'deaf') { const fehlt = liste(arg).filter((f) => !felder.includes(f)); return fehlt.length ? `stream[${streamZiel}] does not report ${fehlt.join(',')} as taub (taub=${felder.join(',') || '-'})` : null; }
+    if (was === 'reaches') {
+      const codes = (r.evs[0]?.param ?? []).map(([c]) => (c >= ERZ_PARAMETER.cc ? `cc${c - ERZ_PARAMETER.cc}` : `knob${c - ERZ_PARAMETER.regler + 1}`)).filter((x) => /^(cc|knob)\d+$/.test(x));
+      return gleich([...codes].sort(), liste(arg)) ? null : `stream[${streamZiel}] first event reaches ${codes.join(',') || '-'}, expected ${liste(arg).join(',')}`;
+    }
     if (was === 'dropped') return unb.includes(arg) ? null : `stream[${streamZiel}] does not drop ${arg} (dropped=${unb.join(',') || '-'})`;
     return `unknown stream claim ${was}`;
   }

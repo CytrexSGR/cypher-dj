@@ -7,6 +7,7 @@ import path from 'node:path';
 import { leseTempoStand, NEUSTART_FRISCH_FRAMES } from '../../server_kopf.ts';
 import { rundeBpm, tempoRampe, TEMPO_MAX, TEMPO_MIN } from '../../tempo_ramp.ts';
 import type { Oberflaeche } from '../../server.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 
 export interface TempoStand {
   bpm: number | null;                       // the last tempo this studio ran at (null: none known)
@@ -35,10 +36,7 @@ export function merkeTempo(this: Oberflaeche, bpm: number): void {
   if (this.tempoStand.bpm === b) return;
   this.tempoStand.bpm = b;
   try {
-    fs.mkdirSync(this.hotcueOrdner(), { recursive: true });
-    const tmp = `${this.tempoDatei()}.${process.pid}.neu`;
-    fs.writeFileSync(tmp, JSON.stringify({ v: 1, bpm: b }));
-    fs.renameSync(tmp, this.tempoDatei());
+    schreibeAtomar(this.tempoDatei(), JSON.stringify({ v: 1, bpm: b }), { endung: 'neu' });
   } catch (err) { this.opt.log?.({ typ: 'tempo_nicht_gesichert', text: (err as Error).message }); }
 }
 /**

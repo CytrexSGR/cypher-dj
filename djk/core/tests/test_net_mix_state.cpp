@@ -1,6 +1,5 @@
 // 1.15 A6: /zustand/mix on the wire. MIX_ZUSTAND becomes ,sfffff in the order of the contract (osc_addresses.h zustand_mix: kanal, gate_db,
 // mb_tief_db, mb_mitte_db, mb_hoch_db, lim_db); five different values so that no swap of two fields goes unnoticed.
-// Mutation: CYPHERDJ_MUTATION_MIX_FELDER_VERTAUSCHT (mb_tief and mb_hoch swapped in net_loop.cpp) turns case 1 red.
 #include <cstring>
 #include <memory>
 

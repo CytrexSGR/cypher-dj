@@ -2,7 +2,7 @@
 // The source rule is the page's copy of jamQuelle in project/jam_state.ts (I-M): 'strudel' iff the loop clip has `muster` without `hand`, 'hand' iff it has
 // notes and is not 'strudel', 'leer' otherwise.
 // the short reasons of `ohne_ziel_gruende` (the answer's own long text names the next step; the status line stays one line)
-const GRUND_TEXT = { kein_send: 'no send to a hall return', kein_filter: 'no filter knob' };
+const GRUND_TEXT = { kein_send: 'no send to a hall return', kein_filter: 'no filter knob', kein_knopf: 'no such knob' };
 export const JAM_TEXT = {
   spielt: 'plays',
   landet: (n) => `lands at bar ${n}`,

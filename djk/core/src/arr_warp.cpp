@@ -122,9 +122,6 @@ Arrangement::Stimme* Arrangement::werk_stimme_starten(const Karte& k, const ArrC
 //    verschobener Einsatz (Tausch, oder eine langsamere Rampe, Prüfung 4 R1) klingt nie an der alten Stelle an.
 void Arrangement::werk_abloesen(const Karte& k, Stimme& v, const ArrClip* c2, int64_t s, bool tausch) {
   bool neu_werk = c2 && werk_clip(*c2) && werk_;
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_REPITCH_DECKT   // Fehlerfall (Prüfer Fable r4): auch ohne Werk-Clip im neuen Stand spielt die alte Stimme bis zur Frist (unter RE-PITCH: doppelt)
-  neu_werk = c2 != nullptr;
-#endif
   // Nachbesserung 5: eine Stimme, die klingt, aber nur aus der Deckung (spät, ihr Ring hat noch nie geliefert), hat nichts, mit dem sie Brücke sein könnte; ohne Clip
   // (Brücke) verlöre sie auch die Deckung (Zufallsfolgen verdichtet, Seed 253: Stille bis zum ersten Ring-Block). Neue Karte: derselbe Platz wird mit der neuen Karte
   // neu angesetzt (Ring ab s + Frist), die Deckung läuft mit der Karte des Blocks weiter. Tausch: sie klingt aus ihrer eigenen Kopie aus (wie eine RE-PITCH-Stimme,
@@ -171,25 +168,16 @@ void Arrangement::werk_abloesen(const Karte& k, Stimme& v, const ArrClip* c2, in
   v.tausch_bruecke = tausch;
   if (v.werk_ab >= s) {
     bool bruecke = neu_werk && v.werk_ab < s + ARR_WARP_FRIST;
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_TAUSCH_FREI   // Fehlerfall (Prüfer Fable r4): beim Tausch gibt jede noch stumme Stimme ihren Platz, der neue Stand gilt sofort am Einsatz
-    if (tausch) bruecke = false;
-#endif
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_DECKUNG_ORTLOS   // Fehlerfall: ein verschobener Clip klingt bis zur Frist an seinem alten Ort
     if (bruecke) {
       const double urs = start_beat_ - v.p_off;   // Ursprung des Durchlaufs der Stimme
       bruecke = sample_von_p(k, c2->start_beat, urs) <= v.werk_ab + 2 && v.werk_ab < sample_von_p(k, c2->start_beat + c2->laenge_beats, urs);
     }
-#endif
     if (!bruecke) {
       werk_frei(v);
       return;
     }
   }
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_TAUSCH_HART   // Fehlerfall: die alte Stimme blendet sofort aus, bis zum Ersatz klafft eine Lücke von ARR_WARP_FRIST
-  const int64_t ab = s;
-#else
   const int64_t ab = neu_werk ? s + ARR_WARP_FRIST : s;
-#endif
   if (v.ab_aus < 0 || v.ab_aus > ab) v.ab_aus = ab;
 }
 
@@ -202,9 +190,7 @@ void Arrangement::hk_festhalten(Stimme& v, const Karte& k, int64_t s) {
     const int64_t t = std::max(s, v.werk_ab);
     const float lin = v.hk.punkte() > 0 ? hk_halten(v.hk, k.beat_at(static_cast<double>(t)) + v.beat_versatz, v.hk_db, v.hk_lin) : 1.0f;
     v.hk_lin = hk_gleiten(lin, v.hk_alt, v.hk_ab, t);
-#ifndef CYPHERDJ_MUTATION_ARR_HK_BRUECKE_OHNE   // error case: the bridge plays at 0 dB (the factor is not kept): a level jump at the swap
     v.hk_fest = true;
-#endif
   }
   v.hk = AutoLane();   // never leave the cursor on the table of a snapshot that may go
   v.hk_ab = -1;
@@ -213,11 +199,7 @@ void Arrangement::hk_festhalten(Stimme& v, const Karte& k, int64_t s) {
 // Bis wohin spielt eine Brücke (gelöste Werk-Stimme) dieses Clips und Durchlaufs, die bei s noch nicht ausblendet? INT64_MIN: keine.
 // Nachbesserung 5 (Prüfung 5, fable m2): −1 als „keine“ galt gegen einen Clip-Start vor Kern-Sample 0 als „≥ Start“, und der Platztausch setzte eine Nachfolgerin bei −1 an
 int64_t Arrangement::werk_bruecke_bis(int spur, uint64_t clip_id, bool naechste, int64_t s) const {
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_BRUECKE_MINUS_EINS   // Fehlerfall (Prüfung 5, fable m2): „keine Brücke“ heißt −1 und liegt damit hinter einem negativen Clip-Start
-  int64_t d = -1;
-#else
   int64_t d = INT64_MIN;
-#endif
   for (const Stimme& v : st_)
     if (v.aktiv && v.werk >= 0 && !v.clip && v.spur == spur && v.clip_id == clip_id && v.naechste == naechste && v.ab_aus > s && v.ab_aus > d) d = v.ab_aus;
   return d;
@@ -268,7 +250,6 @@ void Arrangement::werk_decken(const Karte& k, int64_t s0, int m) {
   }
   if (!vorab && !bruecken) return;
   // 0. kein Platz ohne Klang
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_PLATZ_OHNE_KLANG   // Fehlerfall (Prüfung 5, fable M1): eine vorab angesetzte Stimme, die mit der neuen Klammer nie klingt, hält ihren Platz bis zur Naht
   if (vorab) {
     const int64_t w = naht_sample(k);
     for (Stimme& v : st_) {
@@ -279,10 +260,8 @@ void Arrangement::werk_decken(const Karte& k, int64_t s0, int m) {
       if (nie) werk_frei(v);
     }
   }
-#endif
   if (!bruecken) return;
   // 1. Kette kürzen
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_KETTE_LANG   // Fehlerfall: jede Brücke behält ihren Platz, Ereignisse in Folge binden je Clip eine Stimme mehr
   for (Stimme& b : st_) {
     if (!bruecke(b) || b.werk_ab < s0) continue;
     for (Stimme& p : st_)
@@ -293,7 +272,6 @@ void Arrangement::werk_decken(const Karte& k, int64_t s0, int m) {
         break;
       }
   }
-#endif
   // 2. und 3. je Gruppe einmal, an der Brücke mit dem spätesten Ende
   for (Stimme& h : st_) {
     if (!bruecke(h)) continue;
@@ -325,9 +303,6 @@ void Arrangement::werk_decken(const Karte& k, int64_t s0, int m) {
     if (h.ende < d + ARR_NAHT) d = std::max(s0, h.ende - ARR_NAHT);
     if (s_h > d) continue;                  // der Clip setzt erst nach der Brücke ein: der Vorausblick
     if (d + ARR_NAHT >= ende) continue;      // endet in der Ausblende der Brücke
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_OHNE_DECKUNG   // Fehlerfall (Prüfung 3, M1): die Nachfolgerin setzt am Einsatz an, während die Brücke den alten Stand noch spielt (doppelt)
-    if (Stimme* n = werk_stimme_starten(k, *c, h.spur, std::max(s_h, s0), s_c, s_h > s_c, ARR_EIN, urs, h.naechste)) { n->nachfolgerin = true; continue; }
-#else
     if (Stimme* n = werk_stimme_starten(k, *c, h.spur, d, s_c, true, ARR_NAHT, urs, h.naechste)) {
       n->nachfolgerin = true;
       if (d < h.ab_aus)   // die Übergabe liegt vor dem geplanten Ende: die Brücken der Gruppe blenden dort aus
@@ -335,13 +310,8 @@ void Arrangement::werk_decken(const Karte& k, int64_t s0, int m) {
           if (bruecke(v) && gruppe(v, h) && v.ab_aus > d) v.ab_aus = d;
       continue;
     }
-#endif
     if (!h.tausch_bruecke) {   // neue Karte: der Inhalt stimmt, nur das Raster ist alt
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_OHNE_NACHHOLEN   // Fehlerfall: kein zweiter Versuch, die Brücke blendet an d aus, der Clip schweigt bis zu seinem Ende
-      if (d < s0 + m) ++warp_kein_platz_;
-#else
       const int64_t weiter = s0 + m + ARR_WARP_FRIST;
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_NACHHOLEN_UEBER_ENDE   // Fehlerfall (Langlauf, Seed 9601): die Brücke „spielt weiter“ über das Ende ihres alten Inhalts hinaus
       if (h.ende < (weiter + ARR_NAHT >= ende ? ende : weiter)) {
         // der alte Inhalt der Brücke endet vorher (der Clip wurde danach verschoben oder verlängert): sie kann nicht bis dorthin decken, der Clip spielt ab s0
         // als RE-PITCH wie beim Tausch (gezählt). Langlauf der Zufallsfolgen, Seed 9601: sonst schwieg der Clip ab dem alten Ende bis zu seinem neuen
@@ -351,18 +321,15 @@ void Arrangement::werk_decken(const Karte& k, int64_t s0, int m) {
           if (bruecke(v) && gruppe(v, h)) v.ab_aus = s0;
         continue;
       }
-#endif
       if (weiter + ARR_NAHT >= ende) {   // bis zum Ende des Clips kein Platz: die Brücke spielt ihn mit dem alten Raster zu Ende
         h.ab_aus = std::max(d, ende);
         ++warp_kein_platz_;
       } else {
         h.ab_aus = std::max(d, weiter);
       }
-#endif
       continue;
     }
     if (h.werk_ab >= s0) {   // Tausch, die Brücke klingt noch nicht: sie (und jede stumme ihrer Gruppe) gibt ihren Platz
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_OHNE_PLATZTAUSCH   // Fehlerfall: ohne Platz wartet die Nachfolgerin, bis die Brücke endet (am Einsatz kein Platz: RE-PITCH)
       const Stimme kopie = h;
       for (Stimme& v : st_)
         if (bruecke(v) && gruppe(v, kopie) && v.werk_ab >= s0) werk_frei(v);
@@ -389,16 +356,13 @@ void Arrangement::werk_decken(const Karte& k, int64_t s0, int m) {
           if (Stimme* r = stimme_starten(k, *c, kopie.spur, s0, s_c, true, ARR_NAHT)) r->ab_aus = bis;
         }
       }
-#endif
       continue;
     }
     // Tausch, die Brücke klingt: der Clip spielt ab s0 als RE-PITCH (Fall 13), die Brücken blenden dort aus
     ++warp_kein_platz_;
     stimme_starten(k, *c, h.spur, s0, s_c, true, ARR_NAHT);   // Nachbesserung 6: Einblende über ARR_NAHT gegen die Ausblende der Brücke (Seed 9110)
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_EINSTIEG_DOPPELT   // Fehlerfall (Prüfung 3, m2): die Brücke spielt bis zur Frist unter dem RE-PITCH weiter (doppelt)
     for (Stimme& v : st_)
       if (bruecke(v) && gruppe(v, h)) v.ab_aus = s0;
-#endif
   }
 }
 
@@ -430,9 +394,7 @@ void Arrangement::werk_stimme_spielen(const Karte& karte, Stimme& v, int64_t a, 
         else ++warp_spaet_;
       }
       v.luecke = true;
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_SPAET_STILL   // Fehlerfall (Prüfung 5, opus F1 und fable M1): ein später Einsatz schweigt, bis der Ring liefert (Loch am Einsatz)
       if ((!v.gelesen || jung) && v.clip && v.clip->warp && v.clip->audio) v.spaet_deckung = true;
-#endif
     } else if (v.luecke) {
       v.luecke = false;
       v.fade_ein = ARR_NAHT;
@@ -445,11 +407,7 @@ void Arrangement::werk_stimme_spielen(const Karte& karte, Stimme& v, int64_t a, 
     // Jede Bedingung ist die Verneinung eines Zweigs der Schleife für das ungünstigste t des Blocks (t0 für Einblenden, t1 − 1 für Ausblenden); ein Zweig, der nur ein Mal
     // in t trifft, schickt den Block auf den langen Weg.
     const bool hk_an = v.hk.punkte() > 0 || v.hk_ab >= 0;   // 1.12 slice 5 (U8b): the voice has a gain envelope (or the glide of a swap), the factor changes per sample
-#ifdef CYPHERDJ_MUTATION_ARR_HK_WERK_SCHNELLPFAD   // error case: the fast path (g = gain for the whole block) runs although the voice has an envelope: the envelope is not heard
-    const bool hk_weg = false;
-#else
     const bool hk_weg = hk_an || v.hk_fest;
-#endif
     const bool glatt = !hk_weg && k == n && v.fade_ein == 0 && t0 - v.clip_s0 >= v.ein_n && v.ende - (t1 - 1) >= v.aus_n &&
                        (v.ramp_ein_ab < 0 || t0 - v.ramp_ein_ab >= v.ramp_n) && (naht < 0 || naht - (t1 - 1) >= ARR_NAHT) && (v.ab_aus < 0 || t1 <= v.ab_aus) &&
                        (v.gain_ab < 0 || t0 - v.gain_ab >= ARR_NAHT);
@@ -467,9 +425,7 @@ void Arrangement::werk_stimme_spielen(const Karte& karte, Stimme& v, int64_t a, 
     for (int i = 0; i < n_aus; ++i) {
       const int64_t t = t0 + i;
       float g = v.gain;
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_GAIN_SPRUNG   // Fehlerfall (Nachbesserung 4, R3): der neue Gain springt am Tausch-Sample (Knack)
       if (v.gain_ab >= 0 && t - v.gain_ab < ARR_NAHT) g = v.gain_alt + (v.gain - v.gain_alt) * static_cast<float>(std::max<int64_t>(t - v.gain_ab, 0)) / ARR_NAHT;
-#endif
       if (hk_an) g *= hk_faktor(v, karte.beat_at(static_cast<double>(t)) + v.beat_versatz, t);   // the clip beat of sample t, as the ring of the werk is asked for it
       else if (v.hk_fest) g *= v.hk_lin;                                                           // a bridge: the factor it was released with
       const int64_t pos = t - v.clip_s0;
@@ -484,9 +440,7 @@ void Arrangement::werk_stimme_spielen(const Karte& karte, Stimme& v, int64_t a, 
         ring_g *= static_cast<float>(ARR_NAHT - v.fade_ein) / ARR_NAHT;
         --v.fade_ein;
       }
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_OHNE_BLENDE   // Fehlerfall: bricht der Ring ab, bricht der Klang hart ab (Sprung)
       if (i < k && k < n && i >= k - m) ring_g *= static_cast<float>(k - i) / static_cast<float>(m);
-#endif
       float l = 0.0f, rr = 0.0f;
       if (i < k) {
         l = wl_[i] * ring_g;
@@ -517,20 +471,12 @@ void Arrangement::werk_stimme_spielen(const Karte& karte, Stimme& v, int64_t a, 
 //  2. beim wartenden Transport: der Clip, der am Start schon klingt, setzt bei start_s_ ein (Einblende wie stimmen_einstieg), und was danach einsetzt
 //  3. kurz vor der Naht: der Durchlauf danach (Ursprung + bis − von): Clips ab von und die, die von überspannen
 void Arrangement::warp_vorausblick(const Karte& k, int64_t s0, int m) {
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_OHNE_VORAUSBLICK
-  (void)k; (void)s0; (void)m;
-  return;   // Fehlerfall: kein Einsatz wird vorab angesetzt, das Werk liefert erst ARR_WARP_FRIST nach dem Einsatz (spät, mit Einblende)
-#endif
   const int64_t hor = s0 + m + ARR_WARP_FRIST;
   auto scan = [&](double urs, int64_t pass_s, int64_t lo, int64_t hi, bool naechste) {
     // Die Clips einer Spur liegen nach start_beat aufsteigend: im laufenden Durchlauf (pass_s == INT64_MIN) zählt nur, was in [lo, hi) einsetzt, die Clips davor
     // überspringt eine Suche im Beat (zwei Samples Rand), und beim ersten Clip ab hi endet die Spur. Ohne das rechnete jeder Block für jeden Clip der Datei zweimal
     // sample_von_p (4 096 Clips COMPLEX: Block-Median 64 µs statt 27 µs, kern_kosten_vorausblick).
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_VORFILTER   // Fehlerfall: die Suche überspringt einen Beat zu viel, die Clips, die gleich einsetzen, werden nicht vorab angesetzt
-    const double p_lo = k.beat_at(static_cast<double>(lo) - 2.0) - urs + start_beat_ + 1.0;
-#else
     const double p_lo = k.beat_at(static_cast<double>(lo) - 2.0) - urs + start_beat_;
-#endif
     for (int i = 0; i < ARR_SPUREN; ++i) {
       const ArrSpur& sp = snap_->spur[i];
       if (sp.art != ArrArt::audio) continue;
@@ -542,11 +488,7 @@ void Arrangement::warp_vorausblick(const Karte& k, int64_t s0, int m) {
         if (klammer() && c.start_beat >= bis_) break;
         // Nachbesserung 3 (Prüfung 3, m1): mit Durchlauf-Anfang (Wartezustand, Durchlauf nach der Naht) zählen die Clips, die in [lo, hi) einsetzen, und die, die
         // den Anfang überspannen; ein Clip, der im Beat vor lo endet (zwei Samples Rand), fällt ohne sample_von_p heraus (4 096 Clips vor der Naht: 65 statt 30 µs)
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_NAHT_VORFILTER   // Fehlerfall: auch die Clips, die den Anfang des Durchlaufs überspannen, fallen heraus (setzen spät ein, mit Lücke)
-        if (pass_s != INT64_MIN && c.start_beat < p_lo) continue;
-#else
         if (pass_s != INT64_MIN && c.start_beat < p_lo && c.start_beat + c.laenge_beats <= p_lo) continue;
-#endif
         const int64_t s_c = sample_von_p(k, c.start_beat, urs);
         if (s_c >= hi) break;                           // dieser und alle folgenden Clips setzen erst nach dem Horizont ein
         if (!werk_clip(c)) continue;
@@ -562,12 +504,10 @@ void Arrangement::warp_vorausblick(const Karte& k, int64_t s0, int m) {
         // Nachbesserung 5 (Prüfung 5, opus F1), Vorrang: hält eine stumme Nachfolgerin einer Brücke einen Platz für kürzeren Klang, als dieser Einsatz bringt (an einer
         // gemeinsamen Grenze: die Nachfolgerin des endenden Clips für seine letzten 313 Samples, der neue Clip für acht Beats), gibt sie ihn her; ihre Brücke holt im
         // nächsten werk_decken nach (Karte) oder der Clip spielt RE-PITCH (Tausch), gezählt in warp_kein_platz wie bei jedem Platzmangel
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_OHNE_VORRANG   // Fehlerfall (Prüfung 5, opus F1): die Nachfolgerin für 313 Samples behält den Platz, der neue Clip setzt spät ein
         if (Stimme* o = werk_verdraengen(s0 + m, s_e - s_h)) {
           werk_frei(*o);
           werk_stimme_starten(k, c, i, s_h, s_c, uebergreift, ARR_EIN, urs, naechste);
         }
-#endif
       }
     }
   };
@@ -629,9 +569,6 @@ bool Arrangement::werk_am_start(double start_beat) const {
 void Arrangement::warp_karte_neu(const Karte& k, int64_t s) {
   for (Stimme& v : st_) {
     if (!v.aktiv || v.werk < 0 || !v.clip) continue;
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_KARTE_VOR_EINSATZ   // Fehlerfall (Nachbesserung 3): eine vorab angesetzte Stimme behält ihr Einsatz-Sample nach der alten Karte (verschiebt die
-    if (v.werk_ab >= s) continue;                    // neue Karte den Einsatz, setzt der Vorausblick eine zweite an: der Clip klingt doppelt, bis zu seinem Ende)
-#endif
     if (v.werk_ab < s && s + ARR_WARP_FRIST + ARR_NAHT >= v.ende) continue;
     werk_abloesen(k, v, v.clip, s, false);
   }

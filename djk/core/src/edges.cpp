@@ -67,37 +67,25 @@ std::vector<Kante> filtere_kanten(const std::vector<Kante>& kanten, const std::s
     // (master_L -> rueck_erz_2_L, midi_aus_1 -> hand_in). Der Kern verbindet nur nach außen.
     const bool quelle_kern = k.quelle.compare(0, kern_praefix.size(), kern_praefix) == 0;
     const bool ziel_kern = k.ziel.compare(0, kern_praefix.size(), kern_praefix) == 0;
-#ifndef CYPHERDJ_MUTATION_KANTEN_OHNE_RIEGEL
     if (quelle_kern && ziel_kern) continue;
-#endif
     if (k.quelle.compare(0, midi.size(), midi) == 0) zu = ziffern(k.quelle.substr(midi.size()));
     if (!zu && k.ziel.compare(0, rueck.size(), rueck) == 0) zu = nr_lr(k.ziel.substr(rueck.size()));
-#ifndef CYPHERDJ_MUTATION_ARR_KANTEN_ZU
     // D1 K2b (Spec 2.4): Wirt-Slots des Arrangements, arr_midi_<s> -> Wirt und Wirt -> arr_rueck_<s>_{L,R}
     if (!zu && k.quelle.compare(0, arr_midi.size(), arr_midi) == 0) zu = ziffern(k.quelle.substr(arr_midi.size()));
     if (!zu && k.ziel.compare(0, arr_rueck.size(), arr_rueck) == 0) zu = nr_lr(k.ziel.substr(arr_rueck.size()));
-#endif
-#ifndef CYPHERDJ_MUTATION_HOST_KANTEN_ZU
     // plan 1.11 T3: effect hosts, arr_ins_<h>_{L,R} -> host and host -> arr_insret_<h>_{L,R}, h = 1..ARR_INS_HOST.
     // T4 pre-step B: the far end of these two families is never a port of another core instance (kern_client), or the file would wire
     // kern-d:arr_ins_1_L to kern-e:arr_insret_1_L; the bolt above only covers this instance's own prefix.
-#ifdef CYPHERDJ_MUTATION_HOST_KANTEN_KERN
-    const bool fremd_ziel = true, fremd_quelle = true;   // error case: another core instance is accepted as the far end
-#else
     const bool fremd_ziel = !kern_client(k.ziel), fremd_quelle = !kern_client(k.quelle);
-#endif
     if (!zu && k.quelle.compare(0, arr_ins.size(), arr_ins) == 0) zu = fremd_ziel && host_lr(k.quelle.substr(arr_ins.size()));
     if (!zu && k.ziel.compare(0, arr_insret.size(), arr_insret) == 0) zu = fremd_quelle && host_lr(k.ziel.substr(arr_insret.size()));
     // strand 2 task 3.3: the key arr_inskey_<h>_{L,R} -> the plugin's third and fourth input, an output like the send and under the same owner rule. Without it the healing pass
     // never restored the key edges djk-insert wrote, and after a core restart the plugin heard silence on its key until the host restarted.
     if (!zu && k.quelle.compare(0, arr_inskey.size(), arr_inskey) == 0) zu = fremd_ziel && host_lr(k.quelle.substr(arr_inskey.size()));
-#endif
-#ifndef CYPHERDJ_MUTATION_ARR_KANTE_ERZ4
     if (zu && k.ziel.compare(0, erz4.size(), erz4) == 0) {   // D1 K1: rueck_erz_4 ist reserviert
       zu = false;
       if (reserviert) ++*reserviert;
     }
-#endif
     if (zu) ok.push_back(k);
   }
   return ok;
@@ -119,16 +107,8 @@ static bool kern_client(const std::string& quelle) {
 std::vector<Kante> lies_eingangs_kanten(const std::string& text, const std::string& kern_praefix) {
   std::vector<Kante> aus;
   for (const Kante& k : lies_kanten(text)) {
-#ifndef CYPHERDJ_MUTATION_EIN_KANTEN_OHNE_RIEGEL
-#ifdef CYPHERDJ_MUTATION_EIN_KANTEN_NUR_EIGENES
-    if (k.quelle.compare(0, kern_praefix.size(), kern_praefix) == 0) continue;  // Fehlerfall (m6): nur der eigene Kern fällt weg
-#else
     if (k.quelle.compare(0, kern_praefix.size(), kern_praefix) == 0 || kern_client(k.quelle)) continue;  // Riegel: nie Kern -> Kern, jede Instanz
-#endif
-#endif
-#ifndef CYPHERDJ_MUTATION_EIN_KANTEN_ZIEL_FREI
     if (!ein_port_name(k.ziel)) continue;
-#endif
     aus.push_back({k.quelle, kern_praefix + k.ziel});
   }
   return aus;
@@ -136,15 +116,11 @@ std::vector<Kante> lies_eingangs_kanten(const std::string& text, const std::stri
 
 std::vector<Kante> wegfallende_kanten(const std::vector<Kante>& alt, const std::vector<Kante>& soll) {
   std::vector<Kante> weg;
-#ifndef CYPHERDJ_MUTATION_EIN_KANTEN_KEIN_TRENNEN  // Fehlerfall: nichts wird getrennt, alte und neue Quelle laufen summiert
   for (const Kante& a : alt) {
     bool noch = false;
     for (const Kante& s : soll) noch = noch || s == a;
     if (!noch) weg.push_back(a);
   }
-#else
-  (void)alt; (void)soll;
-#endif
   return weg;
 }
 

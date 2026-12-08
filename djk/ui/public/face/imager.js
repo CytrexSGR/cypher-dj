@@ -4,9 +4,9 @@
 import { BILD_PARAMETER } from '../production/inserts.js';
 import { baueAnzeige, ziehbar } from './display.js';
 import { baueReglerPlatte } from './frame.js';
+import { klemme } from '../util.js';
 
 export const BILD_ACHSEN = { x: { min: 40, max: 12000, log: true }, y: { min: 0, max: 2 } };
-const klemme = (x, a, b) => Math.min(b, Math.max(a, x));
 const bildQ = (name) => BILD_PARAMETER.find((q) => q.name === name);
 
 /** The imager values the strip needs: a missing, NaN or out-of-range entry becomes the default of BILD_PARAMETER or is clamped into its range; the crossovers keep their order. */

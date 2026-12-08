@@ -10,7 +10,6 @@
 // (2) move at most (g1 - g0) / ARR_NAHT * 1.5 per sample (a ramp, not a step), (3) arrive at g1 and stay there. The edit is made small (0.01 dB, the repro) and large (-6 dB).
 // Cases: 1 RE-PITCH · 2 BEATS · 3 plain (no warp) · 4 COMPLEX (control, warp engine, unchanged path; skipped without Bungee) ·
 //        5 edit on a clip that does not sound: no effect on the sounding clip, the new gain applies when it starts (control).
-// Mutation: CYPHERDJ_MUTATION_ARR_GAIN_TAUSCH_NEU (the gain-only edit takes the old voice swap again) must turn cases 1 to 3 red; case 4 stays green.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

@@ -23,6 +23,7 @@
 #include "cypherdj/arr_pdc.h"
 #include "cypherdj/arr_playback.h"
 #include "check.h"
+#include "measure.h"
 
 using namespace arrtest;
 using cdj::ArrArt;
@@ -51,11 +52,7 @@ static double rms(const float* v, int von, int bis) {
   for (int i = von; i < bis; ++i) q += static_cast<double>(v[i]) * v[i];
   return std::sqrt(q / static_cast<double>(bis - von));
 }
-static double spitze(const std::vector<float>& v, int64_t von, int64_t bis) {
-  double m = 0.0;
-  for (int64_t i = von; i < bis; ++i) m = std::max(m, static_cast<double>(std::fabs(v[i])));
-  return m;
-}
+static double spitze(const std::vector<float>& v, int64_t von, int64_t bis) { return messen::spitze_d_ungeklammert(v, von, bis); }
 static int64_t einsatz(const std::vector<float>& v) {
   for (size_t i = 0; i < v.size(); ++i)
     if (v[i] != 0.0f) return static_cast<int64_t>(i);

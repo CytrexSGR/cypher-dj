@@ -13,6 +13,9 @@ djk/core/src gegen osc.json). D1 K1 Slice 10: die Hand-Zielarten arr/<aktion> au
 
 Quellen der Wahrheit: osc.json (Tasten), INTERFACES.md §7.2 (Deck-Aktionen; keine Maschinenquelle) und die
 Regler-Tabelle der Attrappe (contract.mjs REGLER) gegen curves.js ZIELE, hand_bedienung.PFAD und die Mappings.
+Both TS mirrors (Attrappe REGLER, controls_info.ts) expand their rows from djk/contract/regler_zeilen.ts. A family that is the same in both
+(spur, grp, pm, returns, mix tools) is read once, as R03 Attrappe REGLER; the families that differ on purpose (bk, alias, spur bk, insert rows
+from their two generated files) keep both locations.
 Jede Liste wird mit eigenem Parser aus der Quelldatei gelesen; ein Parser, der nichts, eine leere Liste, die falsche
 Zahl oder ein Token nicht versteht, wirft ParserFehler (nie ein leeres Grün). Fehlende Schlüssel und unlesbare Dateien
 sind ebenfalls ParserFehler, nie ein Traceback. Die Encoder-Tasten (test_taste_pfad) und die /test/hand-Deck-Tasten
@@ -603,12 +606,10 @@ def spur_regler_listen(q: Quelle) -> tuple[int, dict[str, list[str]]]:
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
         "const k=await import('file://@@/djk/ui/public/curves.js');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
         "const s=(m)=>[...m].filter((p)=>p.startsWith('spur/')&&!p.includes('/send/')&&!p.includes('/bk/'));"
-        "console.log(JSON.stringify({a:s(v.REGLER.keys()),z:s(k.ZIELE),l:s(l.REGLER.keys())}))")
+        "console.log(JSON.stringify({a:s(v.REGLER.keys()),z:s(k.ZIELE)}))")
     return n, {"R01 Kern controls.cpp": alle(felder), "R02 INTERFACES §1.5": alle(zeilen),
-               "R03 Attrappe REGLER": sorted(aus["a"]), "R04 curves.js ZIELE": sorted(aus["z"]),
-               "R05 controls_info.ts": sorted(aus["l"])}
+               "R03 Attrappe REGLER": sorted(aus["a"]), "R04 curves.js ZIELE": sorted(aus["z"])}
 
 
 def _db(t: str) -> float:
@@ -627,14 +628,11 @@ def spur_fader_bereiche(q: Quelle) -> dict[str, tuple[float, float, float]]:
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
         "const k=await import('file://@@/djk/ui/public/curves.js');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
-        "const p='spur/1/fader',a=v.REGLER.get(p),r=l.REGLER.get(p);"
-        "console.log(JSON.stringify({a:[a.min,a.max,a.vorgabe],l:[r.min,r.max,r.vorgabe],"
-        "k:[k.wertAusMidi(p,0),k.wertAusMidi(p,1),k.vorgabe(p)]}))")
+        "const p='spur/1/fader',a=v.REGLER.get(p);"
+        "console.log(JSON.stringify({a:[a.min,a.max,a.vorgabe],k:[k.wertAusMidi(p,0),k.wertAusMidi(p,1),k.vorgabe(p)]}))")
     return {"R01 Kern controls.cpp": (_db(m.group(1)), _db(m.group(2)), _db(m.group(3))),
             "R02 INTERFACES §1.5": (_db(z.group(1)), _db(z.group(2)), _db(z.group(3))),
-            "R03 Attrappe REGLER": tuple(aus["a"]), "R04 curves.js (Griff 0 und 1, Vorgabe)": tuple(aus["k"]),
-            "R05 controls_info.ts": tuple(aus["l"])}
+            "R03 Attrappe REGLER": tuple(aus["a"]), "R04 curves.js (Griff 0 und 1, Vorgabe)": tuple(aus["k"])}
 
 
 def _pruefe_spur_regler(q: Quelle, befunde: list[str]) -> None:
@@ -875,6 +873,8 @@ from check_name_lists_wz import (  # noqa: E402,F401
     _pruefe_sc_bereiche,
     _INS_INC,
     _INS_ZEILE,
+    _INS_ART,
+    _ins_block,
     _ins_inc,
     _ins_vertrag,
     _ins_node,

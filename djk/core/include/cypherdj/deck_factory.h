@@ -75,9 +75,6 @@ struct KeylockFaeden {
   std::atomic<bool> laeuft{false}, stop{false};
   std::atomic<uint64_t> herz[KEYLOCK_FAEDEN] = {};  // Durchgänge je Faden
   std::atomic<bool> halte[KEYLOCK_QUELLEN] = {};    // nur Tests (Kern::keylock_test_halte): Arbeits-Thread quittiert nicht
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_FUELLE_NUR_LAUFEND
-  std::atomic<bool> spielt[KEYLOCK_QUELLEN] = {};  // Fehlerfall: vom Callback je Zyklus gesetzt (Deck läuft im Keylock)
-#endif
   std::atomic<uint64_t> waechter_meldungen{0}, prio_fehler{0};
   struct Start {
     void* werk;
@@ -96,9 +93,7 @@ struct KeylockFaeden {
   void stoppe() {
     stop.store(true, std::memory_order_release);
     laeuft.store(false, std::memory_order_release);
-#ifndef CYPHERDJ_MUTATION_KEYLOCK_STOPP_OHNE_WECKEN
     for (sem_t& s : sem) sem_post(&s);
-#endif
     for (int i = 0; i < KEYLOCK_FAEDEN; ++i)
       if (an[i]) {
         pthread_join(t[i], nullptr);

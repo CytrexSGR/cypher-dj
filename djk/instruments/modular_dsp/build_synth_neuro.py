@@ -10,7 +10,8 @@ Signal flow (one voice, mono legato bass):
   FILTER one of seven moving filters over `wahl` (comb, notch, band-pass, ladder LP, vowel, MS-20 LP, diode LP)
   MOTION cutoff = position * 2^(depth * (env * a + lfo * b + s&h * c) / 12): 3 decays (mseg), tempo-synced LFO with 7
          divisions and 3 shapes, sample and hold clocked by the LFO
-  OUT   amp ADSR, crossover high-pass (24 dB) for the dirt path, band limit, chorus width, soft ceiling (tanh);
+  OUT   amp ADSR, crossover high-pass (24 dB) for the dirt path, band limit, chorus width, soft ceiling (tanh),
+        optional second crossover high-pass behind the ceiling (knob 57 "Sub clean", off by default);
         the sine sub bypasses everything non-linear and stays mono
 """
 import json
@@ -316,7 +317,17 @@ vc = ab.vel_zu_cutoff(G, "vc", 39, "note.vel", kf["aus"], skala=36)
 namen_von(vc)
 
 # ---- DELAY (41..43) and REVERB (45; 44 stays free: one fixed 2.2 s hall, no decay knob). The sub stays dry on `aus.x` ------------
-fx = ab.fx_ende(G, "fx", 41, ("lr", "ce_l_p.aus", "ce_r_p.aus"), abschnitte=("delay", "hall"), nrs={"hall_mix": 45},
+# ---- SUB CLEAN (57): off (default) = the signal as before; on = a second 24 dB crossover high-pass behind the soft ceiling, which removes the
+# ceiling's intermodulation floor below 100 Hz (sub at the worst corner about -43 dB re the line off, below -60 dB on). The high-pass runs all
+# the time; the switch-mode `wahl` passes the selected path unchanged, so off is bit-equal to the graph without it. The sub joins after.
+ui = ab._Info()
+sc = ab._wahl_knopf(G, ui, "sc_k", 57, "Sub clean", 2, 0)
+for s in ("l", "r"):
+    n(f"po_{s}", "svf", pole=4, reso=0)
+    e(f"ce_{s}_p.aus", f"po_{s}.x"); e("k_split.aus", f"po_{s}.cutoff")
+    ab._wahl(G, f"sc_{s}", 2, [f"ce_{s}_p.aus", f"po_{s}.hp"], sc)
+namen_von(ui.ergebnis())
+fx = ab.fx_ende(G, "fx", 41, ("lr", "sc_l.aus", "sc_r.aus"), abschnitte=("delay", "hall"), nrs={"hall_mix": 45},
                 pingpong=False, hall_stufen=(2.2,))
 namen_von(fx)
 for k in kanten:

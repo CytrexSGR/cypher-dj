@@ -57,6 +57,7 @@ HIER = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True           # kein __pycache__ in djk/contract/ durch den Import unten
 sys.path.insert(0, str(HIER))
 import generate_pult as erzeuge_pult  # noqa: E402
+import ports  # noqa: E402
 import sequences_comparison as fv  # noqa: E402  (Scheibe 09)
 
 RATE = 48000
@@ -131,11 +132,10 @@ VORGABE = _vorgaben()
 
 def instanz_k() -> int:
     i = os.environ.get("CYPHERDJ_INSTANZ", "")
-    if i == "":
-        return 0
-    if len(i) != 1 or not ("a" <= i <= "m"):
+    k = ports.instanz_k(i, ports.BUCHSTABEN_SEITENTESTS)
+    if k is None:
         raise SystemExit(f"CYPHERDJ_INSTANZ='{i}': erlaubt sind leer oder a bis m (ROADMAP Z2; j bis m nur für die Seiten-Tests)")
-    return ord(i) - ord("a") + 1
+    return k
 
 
 def _text(s: str) -> bytes:
@@ -604,8 +604,8 @@ def main(argv: list[str] | None = None) -> int:
     k = instanz_k()
     ap = argparse.ArgumentParser(description="Leitstand-Attrappe: Golden-Folgen gegen den Kern (§19.2)")
     ap.add_argument("folgen", nargs="+")
-    ap.add_argument("--kern-port", type=int, default=47100 + 1000 * k)
-    ap.add_argument("--port", type=int, default=47140 + 1000 * k, help="eigener Port (Vorgabe: Prüfstand)")
+    ap.add_argument("--kern-port", type=int, default=ports.port("kern", k))
+    ap.add_argument("--port", type=int, default=ports.port("pruefstand", k), help="eigener Port (Vorgabe: Prüfstand)")
     ap.add_argument("--name", default="pruefstand")
     ap.add_argument("--osc-json", default=str(HIER / "osc.json"))
     ap.add_argument("--bericht")

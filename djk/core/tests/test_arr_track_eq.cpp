@@ -19,6 +19,7 @@
 #include "arr_build.h"
 #include "cypherdj/arrangement.h"
 #include "check.h"
+#include "measure.h"
 #include "alloc_intercept.h"   // last: replaces malloc and relatives
 
 using namespace arrtest;
@@ -55,11 +56,7 @@ static void spiele(Treiber& t, cdj::ArrSnapshot* s, int64_t bis) {
   t.arr.start(0.0, 0, false, 0, V, 256, t.k);
   t.lauf(bis);
 }
-static double rms(const std::vector<float>& x, int64_t von, int64_t bis) {
-  double e = 0.0;
-  for (int64_t i = von; i < bis; ++i) e += static_cast<double>(x[i]) * x[i];
-  return std::sqrt(e / static_cast<double>(bis - von));
-}
+static double rms(const std::vector<float>& x, int64_t von, int64_t bis) { return messen::rms_ungeklammert_e(x, von, bis); }
 static bool gleich(const std::vector<float>& a, const std::vector<float>& b) { return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0; }
 static bool gleich_ab(const std::vector<float>& a, const std::vector<float>& b, int64_t von, int64_t bis) {
   return a.size() >= static_cast<size_t>(bis) && b.size() >= static_cast<size_t>(bis) && std::memcmp(a.data() + von, b.data() + von, static_cast<size_t>(bis - von) * sizeof(float)) == 0;

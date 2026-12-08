@@ -21,6 +21,7 @@ fx-feder-physik.json	true	8192	50016	feder (q)
 fx-federhall.json	false	0	0		block kind `faltung` (node tank): audio memory unknown
 fx-federtank.json	true	8192	50016	feder (q)	
 fx-feinpitch.json	true	262144	6586368	delay (ad0)	
+fx-filter-chaos.json	false	0	0		block kind `chaos` (node ch): its time-driven state cannot be caught up after a sleep
 fx-filter-fahrt.json	true	1	1		
 fx-filter-regler.json	true	1	1		
 fx-filter-wobble.json	true	1	1		

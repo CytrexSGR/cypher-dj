@@ -18,8 +18,11 @@
 //!  * The result is clamped into the target's range; a source that is not finite counts as 0, a result that is not finite falls
 //!    back to the base.
 //!  * `ebene: stimme`: one offset per voice. `ebene: szene`: the sources are read once (voice 0) and the same offset applies to all
-//!    voices; only scene sources (`regler:kN`, `regler` and `konst` blocks, a beat-synced `lfo`) are allowed there, and targets on
-//!    sum-point blocks (reverb, delay, chorus, ... `mix`) only accept scene slots because they have no voices.
+//!    voices; only scene sources (`regler:kN`, `regler` and `konst` blocks, a beat-synced `lfo`, `takt:<beats>`) are allowed there, and
+//!    targets on sum-point blocks (reverb, delay, chorus, ... `mix`) only accept scene slots because they have no voices.
+//!  * `takt:<beats>[:sinus|dreieck|saege|quadrat]` is a bar-locked LFO without a block: its phase is `(host beat / beats) mod 1`, the
+//!    same formula and waveforms as an `lfo` block with `takt` (`programm.rs`, `Schritt::Lfo`), -1..1, the same for all voices. The
+//!    beat is the one `Programm` hands to every block step, so the value does not depend on the host's block length.
 use crate::format::{Knoten, ModSlot};
 use crate::programm::{Quelle, SpurN, REGLER};
 use crate::uebersetzen::{ArtDef, Fehler};
@@ -29,6 +32,10 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const BLOCK: usize = 32;
 /// Most slots a graph may carry.
 pub const MAX_SLOTS: usize = 64;
+/// Waveforms of the `takt:<beats>:<form>` source; the index is the `lfo` form number (0 sine, 1 triangle, 2 saw, 3 square).
+pub const TAKT_FORMEN: [&str; 4] = ["sinus", "dreieck", "saege", "quadrat"];
+/// Longest period of a `takt` source in beats (the same limit as the `takt` of an `lfo` block).
+pub const TAKT_MAX: f32 = 256.0;
 
 /// How a depth of 1 acts on a target.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -187,6 +194,8 @@ enum Q {
     Gate,
     /// keytrack: (semitones above middle C) / 60, so depth 1 on a +-60 semitone range gives one semitone per key
     NoteHz,
+    /// bar-locked LFO: period in beats, waveform = index into `TAKT_FORMEN`
+    Takt(f32, u8),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -229,10 +238,40 @@ pub struct ModZiel<const N: usize> {
 #[inline]
 fn endlich(x: f32) -> f32 { if x.is_finite() { x } else { 0.0 } }
 
+/// The waveform of a `takt` source at phase `t` 0..1: the arithmetic of `Lfo::welle` for forms 0..3 (a test pins the two together).
+#[inline]
+fn takt_welle(t: f32, form: u8) -> f32 {
+    match form {
+        0 => (std::f32::consts::TAU * t).sin(),
+        1 => 1.0 - 4.0 * (t - 0.5).abs(),
+        2 => 2.0 * t - 1.0,
+        _ => if t < 0.5 { 1.0 } else { -1.0 },
+    }
+}
+
+/// `takt:<beats>[:form]` -> (beats, form number). `beats` is a plain decimal number above 0 up to `TAKT_MAX`.
+fn takt_lesen(name: &str) -> Result<(f32, u8), String> {
+    let hilfe = || format!("'{name}': a takt source is takt:<beats>[:{}] with beats above 0 up to {TAKT_MAX}", TAKT_FORMEN.join("|"));
+    let rest = name.strip_prefix("takt:").ok_or_else(hilfe)?;
+    let (b, form) = match rest.split_once(':') {
+        Some((b, f)) => (b, Some(f)),
+        None => (rest, None),
+    };
+    let ziffern = |t: &str| !t.is_empty() && t.bytes().all(|c| c.is_ascii_digit());
+    let dezimal = match b.split_once('.') { Some((a, c)) => ziffern(a) && ziffern(c), None => ziffern(b) };
+    let beats = if dezimal { b.parse::<f32>().ok() } else { None };
+    let Some(beats) = beats.filter(|x| x.is_finite() && *x > 0.0 && *x <= TAKT_MAX) else { return Err(hilfe()) };
+    let form = match form {
+        None => 0,
+        Some(f) => TAKT_FORMEN.iter().position(|x| *x == f).ok_or_else(hilfe)? as u8,
+    };
+    Ok((beats, form))
+}
+
 impl Quell {
     #[inline]
     fn lies<const N: usize>(
-        &self, v: usize, slots: &[SpurN<N>], vorher: &[SpurN<N>], hz: &SpurN<N>, gate: &SpurN<N>, vel: &SpurN<N>, regler: &[f32; REGLER],
+        &self, v: usize, slots: &[SpurN<N>], vorher: &[SpurN<N>], hz: &SpurN<N>, gate: &SpurN<N>, vel: &SpurN<N>, regler: &[f32; REGLER], beat: f64,
     ) -> f32 {
         endlich(match self.q {
             Q::Slot(s) => slots[s][v],
@@ -241,6 +280,7 @@ impl Quell {
             Q::Velocity => vel[v],
             Q::Gate => gate[v],
             Q::NoteHz => if hz[v] > 0.0 { ((hz[v] / 261.6256).log2() * 12.0 / 60.0).clamp(-1.0, 1.0) } else { 0.0 },
+            Q::Takt(beats, form) => takt_welle((beat / f64::from(beats)).rem_euclid(1.0) as f32, form),
         })
     }
     /// the value as 0..1
@@ -253,9 +293,9 @@ impl Slot {
     #[inline]
     fn wert<const N: usize>(
         &self, zustand: &mut f32, a: f32, v: usize, bereich: f32, slots: &[SpurN<N>], vorher: &[SpurN<N>], hz: &SpurN<N>, gate: &SpurN<N>,
-        vel: &SpurN<N>, regler: &[f32; REGLER],
+        vel: &SpurN<N>, regler: &[f32; REGLER], beat: f64,
     ) -> f32 {
-        let s = self.quelle.lies(v, slots, vorher, hz, gate, vel, regler);
+        let s = self.quelle.lies(v, slots, vorher, hz, gate, vel, regler, beat);
         let s = match self.pol {
             Pol::Bi => s,
             Pol::Uni => if self.quelle.bipolar { s * 0.5 + 0.5 } else { s },
@@ -269,7 +309,7 @@ impl Slot {
         };
         let mut tiefe = self.tiefe;
         if let Some((via, via_tiefe)) = &self.via {
-            let u = via.einpolig(via.lies(v, slots, vorher, hz, gate, vel, regler));
+            let u = via.einpolig(via.lies(v, slots, vorher, hz, gate, vel, regler, beat));
             tiefe *= (1.0 - via_tiefe) + via_tiefe * u;
         }
         if zustand.is_nan() { *zustand = tiefe; } else { *zustand += (tiefe - *zustand) * a; }
@@ -280,7 +320,7 @@ impl Slot {
 impl<const N: usize> ModZiel<N> {
     /// Write the modulated input into `slots[self.aus]` for the `n` voices in use.
     #[inline]
-    pub fn prozess(&mut self, n: usize, slots: &mut [SpurN<N>], vorher: &[SpurN<N>], hz: &SpurN<N>, gate: &SpurN<N>, vel: &SpurN<N>, regler: &[f32; REGLER]) {
+    pub fn prozess(&mut self, n: usize, slots: &mut [SpurN<N>], vorher: &[SpurN<N>], hz: &SpurN<N>, gate: &SpurN<N>, vel: &SpurN<N>, regler: &[f32; REGLER], beat: f64) {
         if self.audio || self.phase == 0 {
             let mal = self.einheit != Einheit::Linear;
             let mut ziel = [0.0f32; N];
@@ -289,13 +329,13 @@ impl<const N: usize> ModZiel<N> {
             let mut szene = 0.0f32;
             for (i, s) in self.slots.iter().enumerate().filter(|(_, s)| s.szene) {
                 let a = if a_audio { s.a_audio } else { s.a_block };
-                szene += s.wert(&mut self.tiefe_z[i][0], a, 0, self.bereich, slots, vorher, hz, gate, vel, regler);
+                szene += s.wert(&mut self.tiefe_z[i][0], a, 0, self.bereich, slots, vorher, hz, gate, vel, regler, beat);
             }
             for v in 0..n {
                 let mut summe = szene;
                 for (i, s) in self.slots.iter().enumerate().filter(|(_, s)| !s.szene) {
                     let a = if a_audio { s.a_audio } else { s.a_block };
-                    summe += s.wert(&mut self.tiefe_z[i][v], a, v, self.bereich, slots, vorher, hz, gate, vel, regler);
+                    summe += s.wert(&mut self.tiefe_z[i][v], a, v, self.bereich, slots, vorher, hz, gate, vel, regler, beat);
                 }
                 let summe = endlich(summe);
                 ziel[v] = match self.einheit {
@@ -398,6 +438,10 @@ fn quelle(name: &str, i: usize, feld: &str, ziel_pos: usize, ctx: &Kontext, verz
             _ => Err(fehler(i, feld, format!("'{name}': a macro source is regler:k1..regler:k{REGLER}"))),
         };
     }
+    if name.starts_with("takt:") {
+        let (beats, form) = takt_lesen(name).map_err(|g| fehler(i, feld, g))?;
+        return Ok((Quell { q: Q::Takt(beats, form), bipolar: true }, true));
+    }
     match name {
         "note.velocity" => return Ok((Quell { q: Q::Velocity, bipolar: false }, false)),
         "note.gate" => return Ok((Quell { q: Q::Gate, bipolar: false }, false)),
@@ -405,7 +449,7 @@ fn quelle(name: &str, i: usize, feld: &str, ziel_pos: usize, ctx: &Kontext, verz
         _ => {}
     }
     let Some((k, p)) = name.split_once('.') else {
-        return Err(fehler(i, feld, format!("'{name}': expected block.port, regler:kN, note.velocity, note.gate or note.hz")));
+        return Err(fehler(i, feld, format!("'{name}': expected block.port, regler:kN, takt:<beats>, note.velocity, note.gate or note.hz")));
     };
     let Some(def) = ctx.art_von.get(k) else { return Err(fehler(i, feld, format!("'{name}': unknown block '{k}'"))) };
     if !def.aus.contains(&p) {
@@ -499,7 +543,7 @@ pub fn baue<const N: usize>(mod_slots: &[ModSlot], ctx: &Kontext, n_slots: usize
         let mut dummy = BTreeSet::new();
         let (qu, qu_szene) = quelle(&m.quelle, i, "quelle", ziel_pos, ctx, &mut dummy)?;
         if szene && !qu_szene {
-            return Err(fehler(i, "quelle", format!("'{}': a voice source cannot drive a scene slot (scene sources: regler:kN, regler and konst blocks, an lfo with takt)", m.quelle)));
+            return Err(fehler(i, "quelle", format!("'{}': a voice source cannot drive a scene slot (scene sources: regler:kN, takt:<beats>, regler and konst blocks, an lfo with takt)", m.quelle)));
         }
         let via = match &m.via {
             None => None,
@@ -578,6 +622,38 @@ mod tests {
         }
         let mut seen = BTreeSet::new();
         assert!(ZIELE.iter().all(|d| seen.insert((d.art, d.port))), "duplicate target row");
+    }
+
+    #[test]
+    fn takt_welle_ist_die_lfo_welle() {
+        for (form, name) in TAKT_FORMEN.iter().enumerate() {
+            let (b, f) = takt_lesen(&format!("takt:2:{name}")).unwrap();
+            assert_eq!((b, f as usize), (2.0, form));
+            for i in 0..=40 {
+                let t = i as f32 / 40.0 * 0.999;
+                let lfo = crate::lfo::Lfo::neu(0).bei_phase(t, form as u8);
+                assert_eq!(takt_welle(t, form as u8).to_bits(), lfo.to_bits(), "{name} at {t}");
+            }
+        }
+    }
+
+    #[test]
+    fn takt_phase_aus_dem_beat() {
+        let q = Quell { q: Q::Takt(1.0, 0), bipolar: true };
+        let (leer, hz, regler) = ([[0.0f32; 1]; 0], [0.0f32; 1], [0.0f32; REGLER]);
+        let w = |beat: f64| q.lies::<1>(0, &leer, &leer, &hz, &hz, &hz, &regler, beat);
+        // 0, 90 and 180 degrees at beat 0, 0.25 and 0.5; a whole beat later it is the same phase again
+        assert!(w(0.0).abs() < 1e-6 && (w(0.25) - 1.0).abs() < 1e-6 && w(0.5).abs() < 1e-5);
+        assert!((w(1000.25) - 1.0).abs() < 1e-5 && (w(-0.75) - 1.0).abs() < 1e-5, "a negative beat wraps");
+    }
+
+    #[test]
+    fn takt_lesen_nimmt_nur_saubere_namen() {
+        assert_eq!(takt_lesen("takt:0.25:quadrat"), Ok((0.25, 3)));
+        assert_eq!(takt_lesen("takt:256"), Ok((256.0, 0)));
+        for s in ["takt:0", "takt:0.0", "takt:257", "takt:", "takt:-1", "takt:+1", "takt:1e2", "takt:.5", "takt:1.", "takt:inf", "takt:1:", "takt:1:Sinus", "takt:1:saege:1", "takte:1"] {
+            assert!(takt_lesen(s).is_err(), "{s}");
+        }
     }
 
     #[test]

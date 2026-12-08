@@ -52,13 +52,6 @@ static_assert(ARR_SPUREN <= 255, "spur_ordnung (0-based) and ArrSchluessel::nr (
 constexpr int ARR_INS_KOMP = 160;       // 1.10 slice 4a: pooled compressors ins/komp/1..160 (strand 1 slice 1: 12 -> 22, slice 3: 22 -> 96, slice 3b: 96 -> 160, one for every strip at 128 tracks)
 // 1.10 slice 4b: pooled EQs ins/eq/1..ARR_INS_EQ and saturators ins/saett/1..ARR_INS_SAETT. The sizes were decided by the cost measurement (T11, routing-1-10.md)
 // and equal "instanzen" of docs/interfaces/insert_module.json (pinned by test_arr_inserts_vertrag and by the contract test in the stellwerk project).
-#ifdef CYPHERDJ_MUTATION_INS_POOL_PLUS_EINS   // error case: a pool constant one above the rows of the table (the pool pin in test_arr_inserts_4b must go red)
-constexpr int ARR_INS_EQ = 161;
-constexpr int ARR_INS_SAETT = 33;
-constexpr int ARR_INS_LIM = 9;
-constexpr int ARR_INS_TRANS = 33;
-constexpr int ARR_INS_BILD = 17;
-#else
 constexpr int ARR_INS_EQ = 160;           // strand 1 slice 3b: 96 -> 160, one for every strip at 128 tracks; strand 1 slice 3: 16 -> 96; strand 1 slice 1: 8 -> 16; arr-fx slice 2: 2 -> 8 on the order of 2026-11-10 (was 2 on Andreas' decision of 2026-11-05, lane gate median 1650 us); cost: see the arr-fx report
 constexpr int ARR_INS_SAETT = 32;         // strand 5 slice 3: 4 -> 32; arr-fx slice 2: 1 -> 4
 constexpr int ARR_INS_LIM = 8;            // strand 1 slice 4: 2 -> 8; arr-fx slice 2: 1 -> 2 (the pool is shared over the whole project)
@@ -66,7 +59,6 @@ constexpr int ARR_INS_LIM = 8;            // strand 1 slice 4: 2 -> 8; arr-fx sl
 // sit between mb and host (INS_G_TRANS0, INS_G_BILD0), so host stays last. Pool sizes: "instanzen" of the kinds trans and bild in docs/interfaces/insert_module.json (pinned by test_arr_inserts_trans_bild).
 constexpr int ARR_INS_TRANS = 32;
 constexpr int ARR_INS_BILD = 16;
-#endif
 // one global slot index, in this order: komp, eq, saett, lim, utility, bk, gate, mb, trans, bild, host (INS_G_*0 in arr_inserts.h). Since plan 1.11 the host stages ins/host/1..ARR_INS_HOST at the end (INS_G_HOST0 in arr_inserts.h)
 // arr-fx slice 1: the utility stages ins/utility/1..ARR_INS_UTIL (Utility of package 1.15: width, bass mono, gain, balance) sit between lim and host (INS_G_UTIL0), so host stays last.
 constexpr int ARR_INS_UTIL = 8;           // "instanzen" of the kind utility in docs/interfaces/insert_module.json (pinned by test_arr_inserts_util)
@@ -98,11 +90,7 @@ constexpr int ARR_KIT_MAX = 8;          // 1.9: kit tracks per playback (spec E1
 constexpr int ARR_RACK_GLIEDER = 4;      // members per rack
 constexpr int ARR_RACK_MAX = 8;          // rack tracks per playback
 constexpr int ARR_GLIED_PLAETZE = 32;    // member slots in total (= ARR_RACK_MAX * ARR_RACK_GLIEDER)
-#ifdef CYPHERDJ_MUTATION_ARR_PLAETZE_NUR_SPUREN
-constexpr int ARR_SENKEN_PLAETZE = ARR_SPUREN;   // error case: the sinks know no member slots, a member at slot >= ARR_SPUREN is dropped
-#else
 constexpr int ARR_SENKEN_PLAETZE = ARR_SPUREN + ARR_GLIED_PLAETZE;
-#endif
 static_assert(ARR_GLIED_PLAETZE == ARR_RACK_MAX * ARR_RACK_GLIEDER, "member slots = racks x members");
 constexpr double ARR_GLIED_GAIN_DB_MIN = -60.0;   // member gain, one range with the project (spec E9)
 constexpr double ARR_GLIED_GAIN_DB_MAX = 12.0;
@@ -123,7 +111,7 @@ constexpr uint8_t ARR_AUTO_SEND = 5;             // the send of the track into r
 constexpr int ARR_GERAET_PARAMS = 4;             // device lane parameters; every table and array of them is sized by this
 constexpr const char* ARR_GERAET_PARAM_NAME[ARR_GERAET_PARAMS] = {"lautstaerke", "cutoff", "resonanz", "env_mod"};
 constexpr int ARR_GERAET_LANE_PARAMS = BK_KNOEPFE;   // 1.12 slice 7: device lane parameters of the largest device (the Baukasten knobs k1..k64, 8 before the widening); the RB-338 uses the first ARR_GERAET_PARAMS
-constexpr int ARR_AUTO_LANES_JE_SPUR = 160;      // at most one absolute and one relative lane per (ziel, param): 80 targets x 2 slots (fader, pan, mute, solo, 4 RB-338 parameters, 64 Baukasten knobs, 8 sends)
+constexpr int ARR_AUTO_LANES_JE_SPUR = 208;      // at most one absolute and one relative lane per (ziel, param): 104 targets x 2 slots (fader, pan, mute, solo, 4 RB-338 parameters, 64 Baukasten knobs, 8 sends, 24 Surge CC)
 constexpr double ARR_BLENDE_TOLERANZ = 1e-9;  // ein_beats + aus_beats <= laenge_beats + Toleranz (wie S2, model.ts)
 
 // FNV-1a 64 über den ID-Text (Clip-ID, Noten-ID "<clip_id>/<noten_id>"); der Lader prüft Eindeutigkeit je Spur.
@@ -797,7 +785,6 @@ class ArrAudioCache {
   void gib(ArrAudio* a);
   int audio_nachholen(const WarpWerk* w);   // K4: retries the deferred list (w: the werk to ask, nullptr: the one of setze_werk); returns how many were freed
   void setze_werk(const WarpWerk* w) { werk_ = w; }   // K4: gib() asks it too (before the thread starts)
-  int audio_aufgeschoben() const { return static_cast<int>(audio_aufgeschoben_.size()); }
   // Groove machines K1: a stream with halter > 0 outlives its snapshot. mstrom_uebernehmen moves such a stream (its booking and lock) from the snapshot to the cache and
   // returns true; false: halter is 0, the snapshot keeps it. mstrom_nachholen (loader thread, every pass) frees the deferred ones whose halter is 0, returns how many.
   bool mstrom_uebernehmen(ArrSnapshot& s, ArrMzStrom* m);

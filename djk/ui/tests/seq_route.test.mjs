@@ -357,6 +357,16 @@ test('GET /seq/geraet answers in a project that is not the live container; none 
   assert.deepEqual([k.code, k.fehler], [409, 'kein_projekt']);
 });
 
+test('review R25: GET /seq/geraet leaves the field table out of the answer; the internal info keeps it for the hints', async (t) => {
+  const z = await aufbau(t);
+  const spur = { id: 's1', geraet: { art: 'intern', name: 'bk', graph: 'bass-banddrive' } };
+  const mit = { ...INFO_BK, tabelle: { v: 1, instrument: { art: 'graph' }, felder: { cutoff: { knopf: 3 } }, knoepfe: {} } };
+  const seq = new SeqBereich(z.ctx, { offen: () => ({ slug: 'x', ordner: '/x', projekt: { spuren: [spur] }, verlauf: null }) }, { geraetInfo: () => mit });
+  assert.ok(seq.info(spur.geraet).tabelle, 'the internal info carries the table');
+  assert.equal(Object.hasOwn(seq.geraet('s1').j, 'tabelle'), false);
+  assert.equal(JSON.stringify(seq.geraet('s1').j).includes('"felder"'), false);
+});
+
 test('anlegen while deck/2 is open is kanal_offen, also through POST /proj/aendern with the raw command; while deck 2 plays it is deck_laeuft; leeren on an open channel is refused for cypher only; pattern writes are not gated', async (t) => {
   const z = await aufbau(t);
   ist(z.s, 'deck/2/trim', 0); ist(z.s, 'deck/2/fader', -6);
@@ -413,7 +423,8 @@ test('geraetInfo from the real sources: knobs of a graph with their names and st
   assert.deepEqual(geraetInfo({ art: 'intern', name: 'kit', kit: 'k909' }).klaenge, [{ ton: 36, name: 'bd:0' }, { ton: 38, name: 'sd:0' }]);
   assert.deepEqual(geraetInfo({ art: 'intern', name: 'kit', kit: 'missing' }), { art: 'kit', regler: [], klaenge: [] });
   assert.deepEqual(geraetInfo({ art: 'intern', name: 'bk', graph: 'missing', parameter: {} }).regler, []);
-  assert.equal(geraetInfo({ art: 'wirt', name: 'surge', slot: 1 }).art, 'anderes');
+  assert.equal(geraetInfo({ art: 'wirt', name: 'surge', slot: 1 }).art, 'surge', 'strand F: the table rows are the knobs');
+  assert.equal(geraetInfo({ art: 'wirt', name: 'plugin', slot: 1 }).art, 'anderes');
 });
 
 test('geraetInfo of a smp graph names the slices and carries the cut', (t) => {
@@ -582,4 +593,59 @@ test('deckAufraeumen: a failing callback is no error of the write (anlegen and m
   const m = modulAblegen(z, 'Mod E', zweiSpuren);
   assert.equal((await seq.modul({ slug: m.slug, platz: 1 }, 'cypher')).code, 200);
   assert.ok(seqGruppe(z.projekt(), 2) && seqGruppe(z.projekt(), 1));
+});
+
+// ---------- spec regler-ueberall 5 / 8 S: role names in a SEQ lane, through the real geraetInfo and the real text path ----------
+function reglerGraph(t, name, namen, extra = {}) {
+  const bkO = process.env.CYPHERDJ_BK_ORDNER;
+  const knoten = Object.keys(namen).map((nr, i) => ({ id: i + 1, art: 'regler', nr: Number(nr), min: 0, max: 1, ...(extra[nr] ?? {}) }));
+  fs.writeFileSync(path.join(bkO, `${name}.json`), JSON.stringify({ knoten, regler_namen: namen }));
+}
+const DREIZEHN = `noten bass 1/16 c2 . . . c2 . . . c2 . . . c2 . . .`;
+
+test('SEQ lane `werte drive` on a graph with a Drive knob resolves to that knob; the lane reads back as k<n>; geraetInfo carries roles and aliases', async (t) => {
+  const z = await aufbau(t);
+  reglerGraph(t, 'bassdrv', { 1: 'Cutoff', 2: 'Reso', 5: 'Drive', 6: 'Wave Position' }, { 1: { min: 20, max: 2000, log: 1 } });
+  const echt = new SeqBereich(z.ctx, z.zugang, { geraetInfo: (g) => geraetInfo(g), kanalOffen: () => false });
+  const gi = geraetInfo({ art: 'intern', name: 'bk', graph: 'bassdrv', parameter: {} });
+  const rollen = Object.fromEntries(gi.regler.map((r) => [r.nr, r.rollen]));
+  assert.deepEqual(rollen[1], ['cutoff'], 'Cutoff has no alias');
+  assert.deepEqual([...rollen[2]].sort(), ['reso', 'resonance', 'lpq'].sort(), 'the role and its aliases');
+  assert.deepEqual(rollen[5], ['drive']);
+  assert.deepEqual([...rollen[6]].sort(), ['pos', 'wt'], 'wt and its alias pos');
+  await echt.anlege({ platz: 2 }, 'andreas');
+  const r = await echt.text({ platz: 2, text: `folge bass bk:bassdrv 1bar\n${DREIZEHN}\nwerte drive 1/16 0 . . . 1 . . . 0 . . . 1 . . .\nwerte reso 1/16 .2 . . . . . . . .8 . . . . . . .` }, 'andreas');
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  const ziele = z.spur('bass').clips[0].huellkurven.map((h) => h.ziel).sort();
+  assert.deepEqual(ziele, ['geraet.k2', 'geraet.k5'], 'drive -> k5, the alias reso -> the resonance knob k2');
+  assert.equal(r.j.hinweise, undefined, 'no ambiguity, no hint');
+});
+
+test('an ambiguous role: the lowest number of the best tier wins (as the live stream and the clip), the other candidates stand in the hints of the answer', async (t) => {
+  const z = await aufbau(t);
+  reglerGraph(t, 'bass2drv', { 4: 'Drive', 9: 'Overdrive', 1: 'Cutoff' });
+  const echt = new SeqBereich(z.ctx, z.zugang, { geraetInfo: (g) => geraetInfo(g), kanalOffen: () => false });
+  const gi = geraetInfo({ art: 'intern', name: 'bk', graph: 'bass2drv', parameter: {} });
+  assert.deepEqual(gi.regler.find((r) => r.nr === 4).auch, [9]);
+  assert.equal(gi.regler.find((r) => r.nr === 9).rollen, undefined, 'only the winner answers to the role');
+  await echt.anlege({ platz: 2 }, 'andreas');
+  const r = await echt.text({ platz: 2, text: `folge bass bk:bass2drv 1bar\n${DREIZEHN}\nwerte drive 1/16 0 . . . 1 . . . 0 . . . 1 . . .` }, 'andreas');
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(z.spur('bass').clips[0].huellkurven.map((h) => h.ziel), ['geraet.k4']);
+  assert.equal(r.j.hinweise.length, 1);
+  assert.match(r.j.hinweise[0], /drive is on 2 knobs \(k4 Drive, k9 Overdrive\); k4 was taken/);
+});
+
+test('an unknown role: refused with the roles the graph has and the closest name (text of pruefeFelder); k<n> still reaches the knob', async (t) => {
+  const z = await aufbau(t);
+  reglerGraph(t, 'bass3', { 1: 'Cutoff', 2: 'Reso', 3: 'Wobble Depth', 6: 'Decay' }, { 1: { min: 20, max: 2000, log: 1 } });
+  const echt = new SeqBereich(z.ctx, z.zugang, { geraetInfo: (g) => geraetInfo(g), kanalOffen: () => false });
+  await echt.anlege({ platz: 2 }, 'andreas');
+  const e = await z.fehl(() => echt.text({ platz: 2, text: `folge bass bk:bass3 1bar\n${DREIZEHN}\nwerte drive 1/16 0 . . . 1 . . . 0 . . . 1 . . .` }, 'andreas'));
+  assert.deepEqual([e.code, e.fehler], [400, 'argument_ungueltig']);
+  assert.match(e.text, /unknown knob drive: this instrument has no drive \(has cutoff k1, resonance k2, decay k6, wobble k3; closest: /);
+  assert.match(e.text, /write k<n>/);
+  assert.equal(z.spur('bass'), undefined, 'all or nothing: no pattern was made');
+  const ok = await echt.text({ platz: 2, text: `folge bass bk:bass3 1bar\n${DREIZEHN}\nwerte k6 1/16 0 . . . 1 . . . 0 . . . 1 . . .` }, 'andreas');
+  assert.equal(ok.code, 200, JSON.stringify(ok.j));
 });

@@ -30,9 +30,9 @@ test('Fehlertexte nennen die Grenze aus der Konstanten, nicht eine feste Zahl', 
 });
 
 test('Seite: die Neu-Knöpfe sperren erst bei MAX_SPUREN Spuren (nicht bei 8)', async () => {
-  const { element } = await import('./support/dom_mock.mjs');
+  const { element, installiereDomMitStil } = await import('./support/dom_mock.mjs');
   const { bindeSpuren } = await import('../public/production/track_heads.js');
-  globalThis.document = { createElement: (t) => Object.assign(element(t), { style: { setProperty() {} }, value: '', querySelector: () => Object.assign(element(), { style: { setProperty() {} }, value: '' }), querySelectorAll: () => [] }) };   // kein HTML-Parser: jede Auswahl findet ein leeres Element
+  installiereDomMitStil();   // kein HTML-Parser: jede Auswahl findet ein leeres Element
   try {
     const els = { koepfe: Object.assign(element(), { children: [], insertBefore(el) { this.children.push(el); } }) }; const $ = (k) => (els[k] ??= element());
     const beim = [];
@@ -54,9 +54,9 @@ test('Seite: die Neu-Knöpfe sperren erst bei MAX_SPUREN Spuren (nicht bei 8)', 
 // 1.9 U3 (L10): two Surge host slots. The "+ SURGE" button sends the command WITHOUT a slot (the server takes the first free one) and is disabled
 // only when both slots are taken; the title names the two slots.
 test('1.9 U3: + SURGE sends no slot and is disabled only with two Surge tracks', async () => {
-  const { element } = await import('./support/dom_mock.mjs');
+  const { element, installiereDomMitStil } = await import('./support/dom_mock.mjs');
   const { bindeSpuren } = await import('../public/production/track_heads.js');
-  globalThis.document = { createElement: (t) => Object.assign(element(t), { style: { setProperty() {} }, value: '', querySelector: () => Object.assign(element(), { style: { setProperty() {} }, value: '' }), querySelectorAll: () => [] }) };
+  installiereDomMitStil();
   try {
     const els = { koepfe: Object.assign(element(), { children: [], insertBefore(el) { this.children.push(el); } }) }; const $ = (k) => (els[k] ??= element());
     const beim = [], gesendet = [];

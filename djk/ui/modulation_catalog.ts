@@ -7,10 +7,12 @@ import { GRAPH_NAME, graphenOrdner } from './graphs.ts';
 import type { ModAntwort } from './modulation.ts';
 
 export interface ZielDef { art: string; port: string; einheit: 'Halbton' | 'Oktave' | 'Linear' | 'Db'; bereich: number; lo: number; hi: number; audio: boolean; szene: boolean }
-interface Tabelle { bipolar: string[]; quellen_arten: Record<string, string[]>; ziele: ZielDef[] }
+interface Tabelle { bipolar: string[]; takt_quelle: TaktQuelle; quellen_arten: Record<string, string[]>; ziele: ZielDef[] }
+/** The bar-locked source `takt:<beats>[:form]`: no block, the phase comes from the host beat; the picker builds the id from beats and a form. */
+export interface TaktQuelle { formen: string[]; beats_max: number; bipolar: boolean }
 export interface KatalogQuelle { id: string; gruppe: 'note' | 'knopf' | 'block'; knoten?: string; art?: string; nr?: number; bipolar: boolean }
 export interface KatalogZiel extends ZielDef { id: string; knoten: string; knopf: number | null }
-export interface Katalog { name: string; quellen: KatalogQuelle[]; ziele: KatalogZiel[]; knoepfe: Record<string, { name: string; knoten: string }> }
+export interface Katalog { name: string; quellen: KatalogQuelle[]; takt_quelle: TaktQuelle; ziele: KatalogZiel[]; knoepfe: Record<string, { name: string; knoten: string }> }
 
 let tabelle: Tabelle | null = null;
 const lade = (): Tabelle => (tabelle ??= JSON.parse(fs.readFileSync(new URL('../instruments/modular_dsp/modulation_katalog.json', import.meta.url), 'utf8')) as Tabelle);
@@ -47,7 +49,7 @@ export function katalogVon(name: string, g: { knoten?: unknown; kanten?: unknown
     if (typeof k.id !== 'string' || typeof k.art !== 'string') continue;
     for (const p of t.quellen_arten[k.art] ?? []) quellen.push({ id: `${k.id}.${p}`, gruppe: 'block', knoten: k.id, art: k.art, bipolar: t.bipolar.includes(k.art) });
   }
-  return { name, quellen, ziele, knoepfe };
+  return { name, quellen, takt_quelle: t.takt_quelle, ziele, knoepfe };
 }
 
 /** GET /graphen/modulation_katalog?name=<graph>: the catalog of a graph file in the graph folder. */

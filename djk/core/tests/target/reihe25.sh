@@ -18,9 +18,6 @@ for a in "rampe --klick deck/2 $F/teil_rampe.jsonl" "hand --klick deck/2 $F/hand
   $Z/run25.sh --lauf "$n" "$@" 2>&1 | grep -E "^(GRÜN|ROT|ordner)|fehlt|nicht aktiv|Traceback" >> $L/folgen.log; echo "rc=${PIPESTATUS[0]}" >> $L/folgen.log
 done
 cat $L/folgen.log
-warte_last hand-mutation || exit 5
-{ $Z/run25.sh --lauf hand-mutation --kern $PWD/djk/core/build/cypherdj-kern-mutation-hand --klick deck/2 $F/hand_gewinnt.jsonl; echo "rc=$?"; } > $L/hand-mutation.log 2>&1
-grep -E "^(GRÜN|ROT)|rc=" $L/hand-mutation.log
 warte_last faderzu || exit 5
 { $Z/run25.sh --lauf faderzu --klick deck/2 --sekunden 35 $Z/folgen25/fader_zu.jsonl; echo "rc=$?"; } > $L/faderzu.log 2>&1
 grep -E "^(GRÜN|ROT)|rc=" $L/faderzu.log

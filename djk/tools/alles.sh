@@ -30,7 +30,9 @@
 # suite runs its test files TEST_J at a time (default 8), every other suite one file at a time.
 # Every node suite runs with --test-force-exit (a file that leaks a handle after its tests ended is killed at once instead of hanging until --test-timeout) and every pytest suite with --durations=25 (the 25 slowest tests land in <suite>.log).
 # The suites that bind the live PipeWire graph (EXKLUSIV below) hold one lock ($ZIEL/.pipewire.lock): never two at once.
-# Not covered: djk/fallback/tests (needs a live PipeWire instance) and djk/core/tests/**/test_*.py (driven by ctest).
+# Standalone CMake projects run as suites of their own in a temporary build folder: core-dsp (the DSP tests, which the core build leaves out), link, previewer
+# and fallback (betroffen.py chooses them by path prefix). Not covered: the scripts that need a live PipeWire instance (fallback/tests/lauf*.sh, pruef_*.py,
+# previewer/tests/measurement.py) and djk/core/tests/**/test_*.py (driven by ctest).
 # Failures listed in djk/tools/quarantaene.txt are reported but do not fail the gate.
 # Flaky retry: after the pool and the quiet stage, every failed unit (ctest test, pytest or node test file, cargo test) runs once more on the idle machine: the
 # ctest, cargo and py-carla units one after the other first, then the node and pytest units side by side (RERUN_J at a time, default 6; each page shard keeps its own instance letter).
@@ -74,7 +76,10 @@ UI_SHARDS="ui-seriell-a ui-seriell-b ui-seriell-c ui-seriell-d ui-seriell-e ui-s
 # core 477-479, hand 447-477, ui-seite 465-475, then the parts of py-tools, py-key_energy and the short ones. Before (CI 254) ui-seite (weight 8) stood behind the 13 suites of
 # weight 1 and did not fit: it started 115 s late and py-workshop, queued behind it, 121 s late; py-workshop ended the pool at 631 s while instruments ended at 525 s. Now
 # the pool of 32 slots takes instruments 8, core 8, ui-seite 8 and the long weight-1 suites first (simulated with the measured seconds: the pool ends at 525 s, the end of instruments).
-ALLE="instruments py-workshop py-contract-1 core hand-1 hand-2 ui-seite $UI_SHARDS py-tools-1 py-tools-2 py-tools-3 py-key_energy py-contract-2 py-sound start-sh generator conductor py-carla mock_core-1 mock_core-2 mock_core-3 py-starter cues core-hand py-bibliothek py-generator tools-node py-start loops py-testbench player_cli py-loops py-quellen py-structure_suggestion py-ablage py-inhalt py-hand_bruecke py-third_party core-ruhig ui-ruhig generator-ruhig"
+ALLE="instruments py-workshop py-contract-1 core hand-1 hand-2 ui-seite $UI_SHARDS py-tools-1 py-tools-2 py-tools-3 py-key_energy py-contract-2 \
+py-sound start-sh generator conductor py-carla mock_core-1 mock_core-2 mock_core-3 py-starter cues cdj sendung core-hand core-dsp link previewer \
+fallback py-bibliothek py-generator tools-node py-start loops py-testbench player_cli py-loops py-quellen py-vorbereitung py-structure_suggestion py-ablage \
+py-inhalt py-hand_bruecke py-third_party core-ruhig ui-ruhig generator-ruhig"
 # The long single-process suites run in parts (tools/alles_parts.py: <base>-1..n, assigned by the seconds in tools/teile_zeiten.txt; betroffen.py and the reports keep the base names).
 TEILBAR="mock_core py-contract py-tools hand"
 # The slow stage (--langsam): the tests labelled langsam in core (warp fuzz and the other long ones, see the end of core/CMakeLists.txt). The gate leaves them out.
@@ -92,7 +97,7 @@ EXKLUSIV="start-sh py-carla"
 # core, core-langsam and core-ruhig share one build folder (ninja does not lock it) and one set of test resources: never two at once.
 KERN_EXKLUSIV="core core-langsam core-ruhig"
 
-usage() { sed -n '2,34p' "$SELF" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,36p' "$SELF" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) [ $# -ge 2 ] || usage; REPO=$(cd "$2" 2>/dev/null && pwd) || { echo "alles: no such repo folder: $2" >&2; exit 2; }; shift 2 ;;
@@ -161,6 +166,13 @@ teil_befehl() {
   echo "$kind|$cmd"
 }
 
+# command line of a standalone CMake project (kind ctest): <folder below djk> <ctest -j flag> <shell prefix, e.g. a PATH change>
+ctest_eigen() {
+  local bau="B=\$(mktemp -d) && trap 'rm -rf \"\$B\"' EXIT && $3"
+  echo "ctest|${bau}cmake -S '$D/$1' -B \"\$B\" -G Ninja > /dev/null; ninja -k 0 -j$BAU_J -C \"\$B\"; b=\$?; \
+ctest --test-dir \"\$B\" $2 --timeout 300 --output-on-failure; c=\$?; [ \$b = 0 ] && exit \$c; exit 1"
+}
+
 # command line of a suite: prints "<kind>|<shell command>"
 suite_befehl() {
   local s=$1 serial par
@@ -181,15 +193,21 @@ suite_befehl() {
         echo "node|$leer""T=\$(mktemp -d) && trap 'rm -rf \"\$T\"' EXIT && export TMPDIR=\$T && cd '$D/ui' && CYPHERDJ_TEST_INSTANZ=${s##*-} CYPHERDJ_STAPEL_INSTANZ=i CYPHERDJ_QUITTUNG_KAPPE_MS=$QUITTUNG_KAPPE_MS node --test --test-force-exit --test-timeout=600000 --test-reporter=tap --test-concurrency=1 $f"
       fi ;;
     core)
-      # Without the mutation programs (-DCYPHERDJ_MUTATIONEN=OFF: their tests are left out below anyway, so nobody runs them), then the gate's tests in parallel (ctest
+      # The gate's tests in parallel (ctest
       # respects RESOURCE_LOCK), without the slow stage (label langsam) and without the PipeWire-bound tests (label pipewire), which come last under the shared lock.
-      echo "ctest|cmake -DCYPHERDJ_MUTATIONEN=OFF '$D/core/build' > /dev/null; t0=\$(date +%s); ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; t1=\$(date +%s); ctest --test-dir '$D/core/build' -j$CORE_J --timeout 300 --output-on-failure -E _mutation -LE 'langsam|pipewire|ruhig'; c=\$?; flock '$PW_SCHLOSS' ctest --test-dir '$D/core/build' --timeout 300 --output-on-failure -E _mutation -L pipewire; c2=\$?; t2=\$(date +%s); echo \"alles: core build \$(( t1 - t0 )) s, ctest \$(( t2 - t1 )) s\"; [ \$c = 0 ] && c=\$c2; [ \$b = 0 ] && exit \$c; exit 1" ;;
+      echo "ctest|cmake '$D/core/build' > /dev/null; t0=\$(date +%s); ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; t1=\$(date +%s); ctest --test-dir '$D/core/build' -j$CORE_J --timeout 300 --output-on-failure -LE 'langsam|pipewire|ruhig'; c=\$?; flock '$PW_SCHLOSS' ctest --test-dir '$D/core/build' --timeout 300 --output-on-failure -L pipewire; c2=\$?; t2=\$(date +%s); echo \"alles: core build \$(( t1 - t0 )) s, ctest \$(( t2 - t1 )) s\"; [ \$c = 0 ] && c=\$c2; [ \$b = 0 ] && exit \$c; exit 1" ;;
     core-ruhig)
-      echo "ctest|cmake -DCYPHERDJ_MUTATIONEN=OFF '$D/core/build' > /dev/null; ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; ctest --test-dir '$D/core/build' -j$CORE_J --timeout 600 --output-on-failure -E _mutation -L ruhig; c=\$?; [ \$b = 0 ] && exit \$c; exit 1" ;;
+      echo "ctest|cmake '$D/core/build' > /dev/null; ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; ctest --test-dir '$D/core/build' -j$CORE_J --timeout 600 --output-on-failure -L ruhig; c=\$?; [ \$b = 0 ] && exit \$c; exit 1" ;;
     core-langsam)
-      echo "ctest|cmake -DCYPHERDJ_MUTATIONEN=OFF '$D/core/build' > /dev/null; ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; ctest --test-dir '$D/core/build' -j$CORE_J --output-on-failure -L langsam; c=\$?; [ \$b = 0 ] && exit \$c; exit 1" ;;
+      echo "ctest|cmake '$D/core/build' > /dev/null; ninja -k 0 -j$BAU_J -C '$D/core/build'; b=\$?; ctest --test-dir '$D/core/build' -j$CORE_J --output-on-failure -L langsam; c=\$?; [ \$b = 0 ] && exit \$c; exit 1" ;;
     # the standalone hand build (djk/core/hand, HAND_TESTS=ON) in a build folder of its own, removed afterwards
     core-hand) echo "ctest|B=\$(mktemp -d) && trap 'rm -rf \"\$B\"' EXIT && cmake -S '$D/core/hand' -B \"\$B\" -DHAND_TESTS=ON -G Ninja > /dev/null && ninja -j$BAU_J -C \"\$B\" && ctest --test-dir \"\$B\" --timeout 300 --output-on-failure" ;;
+    # the standalone programs, each a CMake project of its own in a temporary folder (removed afterwards). core-dsp: the DSP tests, which the core build leaves
+    # out (CYPHERDJ_DSP_TESTS is on only at the top level). ninja -k 0 builds what builds, so a broken mutation build does not hide the other tests.
+    core-dsp) ctest_eigen core/dsp "-j4" "" ;;
+    # link's kanal test runs `python3 -m pytest`: the gate's interpreter (pytest installed) goes first on PATH
+    link) ctest_eigen link "" "$(case "$PY" in /*) echo "export PATH='$(dirname "$PY")':\$PATH && " ;; esac)" ;;
+    previewer|fallback) ctest_eigen "$s" "" "" ;;
     conductor) echo "node|cd '$D/conductor' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder conductor 'tests/*.test.ts ../announcement/tests/*.test.ts')" ;;
     player_cli) echo "node|cd '$D/player_cli' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder player_cli 'tests/*.test.ts')" ;;
     # hand's tests default to the test instances c, e and f, which the ui-seriell shards own: it runs on g and takes turns with shard g (lock below).
@@ -205,7 +223,7 @@ suite_befehl() {
       [ -n "$f" ] || f="\$(python3 '$HIER/alles_verteilen.py' --ruhig-paket ${s##*-}/$RUHIG_M $aus)"
       echo "node|T=\$(mktemp -d) && trap 'rm -rf \"\$T\"' EXIT && export TMPDIR=\$T && cd '$D/ui' && CYPHERDJ_TEST_INSTANZ=h CYPHERDJ_STAPEL_INSTANZ=i node --test --test-force-exit --test-timeout=600000 --test-reporter=tap --test-concurrency=1 $f" ;;
     generator-ruhig) echo "node|cd '$D/generator' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder generator-ruhig "\$(sed 's/[[:space:]]*#.*//; /^\$/d; s#^#tests/#' tests/ruhig.txt)")" ;;
-    cues|loops) echo "node|cd '$D/$s' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder "$s" 'tests/*.test.mjs')" ;;
+    cues|loops|cdj|sendung) echo "node|cd '$D/$s' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder "$s" 'tests/*.test.mjs')" ;;
     mock_core) echo "node|cd '$D/contract/mock_core' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder mock_core 'tests/*.test.mjs')" ;;
     tools-node) echo "node|cd '$D/tools' && node --test --test-force-exit --test-reporter=tap --test-concurrency=1 $(dateien_oder tools-node 'tests/*.test.mjs')" ;;
     py-*)
@@ -231,6 +249,7 @@ gewicht() {
   case "$1" in
     core|core-langsam|core-ruhig) echo "$CORE_W" ;;
     instruments) echo 8 ;;
+    core-dsp) echo 4 ;;   # ctest -j4
     ui-seite) echo "$UI_W" ;;
     ui-seriell-?) echo "$SHARD_W" ;;
     *) echo 1 ;;
@@ -389,6 +408,8 @@ lauf_nochmal() {
   case "$kind" in
     node|pytest) cmd=$( TEST_J=1; BETR="$RERUN/betr"; suite_befehl "$s" ) || return 0; cmd=${cmd#*|} ;;
     ctest)
+      # the ctest folder of these suites was temporary: a name looked up in the core build could hit a core test of the same name (osc, riegel)
+      case "$s" in core-dsp|link|previewer|fallback) return 0 ;; esac
       local re; re=$(sed 's/[][\\.*^$+?(){}|\/]/\\&/g' "$RERUN/$s.einheiten" | paste -sd'|')
       cmd="flock '$PW_SCHLOSS' ctest --test-dir '$D/core/build' --timeout 600 --output-on-failure -R '^($re)\$'" ;;
     cargo) cmd="bash '$HIER/alles_cargo.sh' --rerun '$D/instruments' '$RERUN/$s.einheiten'" ;;

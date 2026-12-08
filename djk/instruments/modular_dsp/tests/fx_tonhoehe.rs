@@ -3,27 +3,13 @@
 //! the device-specific behaviour (detune in cent, interval, shimmer octave, bounded feedback) and no allocation in the real-time path.
 //! The latency of the pitch block is creative (half a window), so `Programm::latenz` stays 0 and the tests state the delay explicitly.
 use baukasten_dsp::{uebersetze, Programm, REGLER};
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 
 mod common;
 
-struct Zaehler;
-thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
-fn anforderungen() -> usize { ANFORDERUNGEN.with(|c| c.get()) }
-unsafe impl GlobalAlloc for Zaehler {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { System.dealloc(p, l) }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.realloc(p, l, n)
-    }
-}
-#[global_allocator]
-static A: Zaehler = Zaehler;
+mod alloc_counter;
+use alloc_counter::anforderungen;
+mod signals;
+use signals::{cent, rauschen, rms, run_dual_mono as lauf, sinus, spitze};
 
 const SR: f32 = 48_000.0;
 const MICRO: &str = include_str!("../demos/fx-micropitch.json");
@@ -35,22 +21,6 @@ fn lade(json: &str, k: &[(usize, f32)]) -> Programm {
     for &(n, v) in k { p.setze_regler(n, v); }
     p
 }
-
-fn rauschen(n: usize, amp: f32) -> Vec<f32> {
-    let mut s: u32 = 0x1234_5678;
-    (0..n).map(|_| { s ^= s << 13; s ^= s >> 17; s ^= s << 5; amp * 2.0 * ((s as f32 / u32::MAX as f32) - 0.5) }).collect()
-}
-
-fn sinus(f: f64, n: usize, a: f64) -> Vec<f32> { (0..n).map(|i| (a * (std::f64::consts::TAU * f * i as f64 / SR as f64).sin()) as f32).collect() }
-
-fn lauf(p: &mut Programm, x: &[f32]) -> Vec<(f32, f32)> {
-    let y: Vec<(f32, f32)> = x.iter().map(|&v| { p.setze_eingang(v, v); p.sample_stereo() }).collect();
-    assert!(y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) && p.rettungen == 0, "not finite or rescued");
-    y
-}
-
-fn spitze(y: &[(f32, f32)]) -> f32 { y.iter().fold(0.0, |m, (l, r)| m.max(l.abs()).max(r.abs())) }
-fn rms(y: &[(f32, f32)]) -> f32 { (y.iter().map(|(l, r)| l * l + r * r).sum::<f32>() / (2 * y.len()) as f32).sqrt() }
 
 /// Dominant frequency of `y` (1 s from `von`): Hann-windowed single-bin scan around `mitte` +-`halb` Hz, parabolic refinement
 fn frequenz(y: &[f32], von: usize, mitte: f64, halb: f64) -> f64 {
@@ -69,8 +39,6 @@ fn frequenz(y: &[f32], von: usize, mitte: f64, halb: f64) -> f64 {
     let (a, b, c) = (mag[m - 1].ln(), mag[m].ln(), mag[m + 1].ln());
     mitte - halb + (m as f64 + 0.5 * (a - c) / (a - 2.0 * b + c)) * schritt
 }
-
-fn cent(ist: f64, soll: f64) -> f64 { 1200.0 * (ist / soll).log2() }
 
 /// Energy of `y` at `f` (single-bin DFT over the whole slice)
 fn bin(y: &[f32], f: f64) -> f64 {

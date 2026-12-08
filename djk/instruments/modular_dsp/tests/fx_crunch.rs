@@ -3,25 +3,11 @@
 //! (-1 dBFS) + 0.1 dB at full drive on the wet path (Mix 100 %; at lower Mix the dry path passes unlimited), Mix 0 returns the dry input (delayed by the reported latency), corners stay finite, the latency
 //! the insert loader reads (`cypher_bk_latenz` = `Programm::latenz`), real-time path.
 use baukasten_dsp::{uebersetze, Programm, REGLER};
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 
-struct Zaehler;
-thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
-fn anforderungen() -> usize { ANFORDERUNGEN.with(|c| c.get()) }
-unsafe impl GlobalAlloc for Zaehler {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { System.dealloc(p, l) }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.realloc(p, l, n)
-    }
-}
-#[global_allocator]
-static A: Zaehler = Zaehler;
+mod alloc_counter;
+use alloc_counter::anforderungen;
+mod signals;
+use signals::{rauschen, run_antiphase as lauf, spitze};
 
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/fx-crunch.json");
@@ -37,23 +23,10 @@ fn lade(k: &[(usize, f32)]) -> Programm {
     p
 }
 
-fn rauschen(n: usize, amp: f32) -> Vec<f32> {
-    let mut s: u32 = 0x1234_5678;
-    (0..n).map(|_| { s ^= s << 13; s ^= s >> 17; s ^= s << 5; amp * 2.0 * ((s as f32 / u32::MAX as f32) - 0.5) }).collect()
-}
-
 /// saw at `hz`, peak `amp`
 fn saege(n: usize, hz: f32, amp: f32) -> Vec<f32> {
     (0..n).map(|i| { let ph = (i as f32 * hz / SR).fract(); amp * (2.0 * ph - 1.0) }).collect()
 }
-
-fn lauf(p: &mut Programm, x: &[f32]) -> Vec<(f32, f32)> {
-    let y: Vec<(f32, f32)> = x.iter().map(|&v| { p.setze_eingang(v, -v); p.sample_stereo() }).collect();
-    assert!(y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) && p.rettungen == 0, "not finite or rescued");
-    y
-}
-
-fn spitze(y: &[(f32, f32)]) -> f32 { y.iter().fold(0.0, |m, (l, r)| m.max(l.abs()).max(r.abs())) }
 
 #[test]
 fn laedt_als_stereo_effekt_mit_der_bekannten_latenz_und_ohne_vorgabe() {

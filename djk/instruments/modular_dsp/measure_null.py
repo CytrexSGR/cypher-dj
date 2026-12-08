@@ -167,6 +167,11 @@ GRAPHEN = {
             ("drift", {56: 1.0}),
             ("all new on, extreme", {46: 1 / 3, 47: 0.0, 49: 1.0, 50: 1.0, 51: 1.0, 53: 1.0, 54: 1.0, 55: 1.0, 56: 1.0}, "rampe"),
         ]),
+    # synth-neuro "Sub clean" (knob 57, switch, off by default): a second crossover high-pass behind the soft ceiling. The old side is the graph
+    # before it (b0d88af2f). Null cases: default (linie and rampe) and every factory preset of synth-neuro, all byte equal; feature on: the switch at 1.
+    "synth-neuro-sub-clean": Graph(
+        neu=NEURO, alt_ref="b0d88af2f", presets="synth-neuro", neue=(57,), null_proben=("rampe",),
+        merkmale=[("sub clean on", {57: 1.0}), ("sub clean on, chord", {57: 1.0}, "rampe")]),
     # drums (backlog sound, task 1): the seven per-group level knobs 33..39 (dB, vorgabe 0.5 = 0 dB). The factory presets carry knobs 1..32 only.
     # On the 909 knob 39 has no drum (note 56 is a crash there, note 75 silent): its case must be byte equal, on the probe that plays both.
     "drums-909": Graph(neu="djk/instruments/modular_dsp/demos/drums-909.json", alt_ref="b69e82be", presets="drums-909", neue=tuple(range(33, 40)),

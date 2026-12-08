@@ -18,9 +18,9 @@ from PIL import Image, ImageDraw, ImageFont
 import nidrv
 import s8_loopdeck
 from seq_view import seq_sicht
+from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
 W, H = 480, 272
-SEITE = os.environ.get("CYPHERDJ_SEITE", "http://127.0.0.1:47300")
 SR = 48000
 _F = "/usr/share/fonts/truetype/dejavu/"
 FONT = {n: ImageFont.truetype(_F + f, s) for n, f, s in (

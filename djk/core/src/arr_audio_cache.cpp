@@ -24,21 +24,13 @@ void je_bereich(ArrSnapshot& s, F f) {
   if (s.auto_lane_liste.capacity())   // Automation Slice 1
     f(static_cast<void*>(s.auto_lane_liste.data()), arr_seiten(s.auto_lane_liste.capacity() * sizeof(ArrAutoLane)));
   if (s.auto_punkte.capacity()) f(static_cast<void*>(s.auto_punkte.data()), arr_seiten(s.auto_punkte.capacity() * sizeof(ArrAutoPunkt)));
-#ifndef CYPHERDJ_MUTATION_ARR_HK_NICHT_GEBUCHT   // error case: the gain envelope points are neither booked nor locked (pageable, past the account)
   if (s.hk_punkte.capacity())   // 1.12 slice 5 (D8): the gain envelopes of the clips
     f(static_cast<void*>(s.hk_punkte.data()), arr_seiten(s.hk_punkte.capacity() * sizeof(ArrAutoPunkt)));
-#endif
   for (ArrMzStrom* m : s.mstroeme) f(static_cast<void*>(m), arr_seiten(m->bytes));   // groove machines K1: each stream is one block
 }
 }  // namespace
 
 bool ArrAudioCache::sperre(ArrSnapshot& s, std::string& grund, std::string& meldung) {
-#ifdef CYPHERDJ_MUTATION_ARR_SCHNAPPSCHUSS_OFFEN
-  (void)s;
-  (void)grund;
-  (void)meldung;
-  return true;   // Fehlerfall: weder gesperrt noch gebucht (auslagerbar, am Konto vorbei)
-#else
   int64_t b = 0;
   je_bereich(s, [&](void*, size_t n) { b += static_cast<int64_t>(n); });
   if (konto_ && !konto_->belaste(b)) {
@@ -62,7 +54,6 @@ bool ArrAudioCache::sperre(ArrSnapshot& s, std::string& grund, std::string& meld
   }
   s.gesperrt_bytes = b;
   return true;
-#endif
 }
 
 void ArrAudioCache::entsperre(ArrSnapshot& s) {
@@ -106,9 +97,7 @@ ArrAudio* ArrAudioCache::hole(const std::string& sha256, const std::string& date
       meldung = datei + ": frames " + std::to_string(frames) + ", geladen " + std::to_string(it->second->frames);
       return nullptr;
     }
-#ifndef CYPHERDJ_MUTATION_ARR_CACHE_OHNE_REF
     ++it->second->ref;   // Fehlerfall ohne: ein geteiltes Audio fiele mit dem ersten Schnappschuss
-#endif
     return it->second.get();
   }
   // audit U32: frames * 8 must not wrap size_t (frames = 2^61 + n would match a tiny file, and the finite scan and the callback
@@ -140,11 +129,7 @@ ArrAudio* ArrAudioCache::hole(const std::string& sha256, const std::string& date
     return nullptr;
   }
   const int64_t kb = b + arr_audio_kopf();   // K1-Fix-2 Punkt 3: auf dem Konto Daten und Kopf (eigene Seiten)
-#ifdef CYPHERDJ_MUTATION_ARR_OHNE_KONTO
-  if (false) {   // Fehlerfall: am gemeinsamen Konto vorbei (Decks und Arrangement verdrängen sich mit ENOMEM)
-#else
   if (konto_ && !konto_->belaste(kb)) {
-#endif
     close(fd);
     grund = "zu_gross";
     meldung = "speicher_budget: " + std::to_string((konto_->gesperrt() + kb) >> 20) + " MiB > " +
@@ -173,7 +158,6 @@ ArrAudio* ArrAudioCache::hole(const std::string& sha256, const std::string& date
   }
   // K1-Fix 5: NaN oder Inf im Audio wie im Deck-Lader (§13.2) abgelehnt, Grund format. Anders als dort die ganze Datei,
   // nicht 4096 Stichproben: Arrangement-Audio ist durch arr_budget begrenzt, und ein einziges NaN legt den Mix lahm.
-#ifndef CYPHERDJ_MUTATION_ARR_OHNE_ENDLICH
   if (const int64_t bei = erstes_unendliches(static_cast<const float*>(p), frames * 2); bei >= 0) {
     if (gesperrt) munlock(p, bytes);
     munmap(p, bytes);
@@ -182,7 +166,6 @@ ArrAudio* ArrAudioCache::hole(const std::string& sha256, const std::string& date
     meldung = datei + ": NaN oder Inf bei Frame " + std::to_string(bei / 2);
     return nullptr;
   }
-#endif
   // K1-Fix-2 Punkt 3: der Kopf, den der Callback je Sample liest, in eigenen Seiten und gesperrt (der Kern sperrt beim
   // Start nur MCL_CURRENT; später angelegter Heap wäre auslagerbar)
   std::unique_ptr<ArrAudio> a;
@@ -192,9 +175,7 @@ ArrAudio* ArrAudioCache::hole(const std::string& sha256, const std::string& date
   } catch (const std::bad_alloc&) {
     kopf_fehler = ENOMEM;
   }
-#ifndef CYPHERDJ_MUTATION_ARR_AUDIO_KOPF_OFFEN
   if (a && sperren_ && mlock(a.get(), static_cast<size_t>(arr_audio_kopf())) != 0) kopf_fehler = errno;
-#endif
   if (kopf_fehler) {
     if (gesperrt) munlock(p, bytes);
     munmap(p, bytes);
@@ -234,12 +215,10 @@ void ArrAudioCache::audio_freigeben(ArrAudio* a) {
 void ArrAudioCache::gib(ArrAudio* a) {
   if (!a || --a->ref > 0) return;
   if (audio_.find(a->sha256) == audio_.end()) return;
-#ifndef CYPHERDJ_MUTATION_ARR_AUDIO_OHNE_HALT
   if (audio_gehalten(a, werk_)) {   // K4: a launcher voice plays it on: the entry outlives the snapshot
     if (std::find(audio_aufgeschoben_.begin(), audio_aufgeschoben_.end(), a) == audio_aufgeschoben_.end()) audio_aufgeschoben_.push_back(a);
     return;
   }
-#endif
   audio_freigeben(a);
 }
 
@@ -335,12 +314,7 @@ int32_t ArrAudioCache::bk_hole(int nr, const std::string& graph, CypherBk** h, u
       text = g.dump();
     }
   }
-#ifdef CYPHERDJ_MUTATION_ARR_BK_OHNE_TEILEN
-  const std::string schluessel = std::to_string(nr) + "|" + graph + "|" + std::to_string(arr_id(text)) + "|" + std::to_string(++bk_zaehler_);   // fault: never shared
-  --bk_zaehler_;
-#else
   const std::string schluessel = std::to_string(nr) + "|" + graph + "|" + std::to_string(arr_id(text));
-#endif
   for (size_t i = 0; i < bk_.size(); ++i) {
     if (bk_[i].schluessel != schluessel) continue;
     ++bk_[i].ref;
@@ -370,13 +344,11 @@ int32_t ArrAudioCache::bk_hole(int nr, const std::string& graph, CypherBk** h, u
     }
     if (lat) *lat = static_cast<int>(l);
   } else {
-#ifndef CYPHERDJ_MUTATION_ARR_BK_EFFEKT_OFFEN
     if (cypher_bk_hat_eingang(b)) {
       cypher_bk_frei(b);
       meldung = "graph " + graph + " is an effect graph, an instrument is expected";
       return -1;
     }
-#endif
     const uint32_t l = cypher_bk_latenz(b);   // the latency joins the delay compensation of the strip (arr_pdc.h), like a stage at the head of the chain
     if (l > static_cast<uint32_t>(ARR_BK_INSTR_LAT_MAX)) {
       cypher_bk_frei(b);
@@ -406,16 +378,11 @@ void ArrAudioCache::bk_gib(int32_t slot) {
   e.schluessel.clear();
   e.h = nullptr;
   e.ref = 0;
-#ifdef CYPHERDJ_MUTATION_ARR_BK_FREI_OHNE_LESER
-  cypher_bk_frei(h);   // fault: freed although the sink may still fade this instance
-  return;
-#else
   if (bk_leser_ && bk_leser_->nutzt(h)) {
     bk_aufgeschoben_.push_back(h);   // the sink fades it for one more block: freed in a later pass
     return;
   }
   cypher_bk_frei(h);
-#endif
 }
 
 bool ArrAudioCache::bk_nachholen() {
@@ -490,13 +457,8 @@ int32_t ArrAudioCache::kit_hole(const std::string& name, const Kit** k, uint64_t
     meldung = "kit " + name + ": folder " + ordner + " has no readable kit.json";
     return -1;
   }
-#ifdef CYPHERDJ_MUTATION_ARR_KIT_OHNE_TEILEN
-  const std::string schluessel = name + "|" + std::to_string(st.st_mtim.tv_sec) + "." + std::to_string(st.st_mtim.tv_nsec) + "|" +
-                                 std::to_string(st.st_size) + "|" + std::to_string(kit_zaehler_ + 1);   // fault: never shared
-#else
   const std::string schluessel =
       name + "|" + std::to_string(st.st_mtim.tv_sec) + "." + std::to_string(st.st_mtim.tv_nsec) + "|" + std::to_string(st.st_size);
-#endif
   for (size_t i = 0; i < kit_.size(); ++i) {
     if (kit_[i].schluessel != schluessel) continue;
     ++kit_[i].ref;
@@ -553,16 +515,11 @@ void ArrAudioCache::kit_gib(int32_t slot) {
   e.schluessel.clear();
   e.ref = 0;
   e.bytes = 0;
-#ifdef CYPHERDJ_MUTATION_ARR_KIT_FREI_OHNE_LESER
-  kit_freigeben(std::move(frei));   // fault: freed although the sink may still play a sound of this Kit
-  return;
-#else
   if (kit_leser_ && kit_leser_->nutzt(frei.k.get())) {
     kit_aufgeschoben_.push_back(std::move(frei));   // the sink plays it for one more block: freed in a later pass
     return;
   }
   kit_freigeben(std::move(frei));
-#endif
 }
 
 bool ArrAudioCache::kit_nachholen() {

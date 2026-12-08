@@ -3,18 +3,38 @@
 // refusal and never a failure of the write: when the map cannot be taken the write simply carries no wave-26 hint.
 import { Oberflaeche } from '../../server.ts';
 import { schritteKarte, stromIstKit } from './schritte_route.ts';
-import { taubHinweise, type MusterFakten } from './strudel_hints.ts';
+import { taubHinweise, felderHinweise, type MusterFakten } from './strudel_hints.ts';
+import { leseFelder } from './fields.ts';
 import { befundeVon, befundHinweise } from './schritte_befunde.ts';
 import type { Karte } from './schritte.ts';
+// @ts-expect-error pure .mjs without types (djk/generator)
+import { pruefeFelder, rolleVon } from '../../../generator/src/fields_table.mjs';
 
 /** At most this many hints of wave 26 in one answer; the hints of wave 25 and the Strudel warnings come before them and are not counted. */
 export const MAX_HINWEISE_W26 = 3;
 export const istStilleText = (text: string): boolean => text.trim() === '' || text.trim() === 'silence';
 
-/** The hints on deaf fields (V5) for the kind of stream the pattern goes to: the fields the check found, for an instrument stream or for a kit stream. */
+/** A name of the role namespace of fields_table.mjs (role, alias, k<n>, surge.<param>): the table can say something about it, so it is not simply deaf. */
+const imRollenRaum = (f: string): boolean => rolleVon(f) !== null || /^k\d+$/.test(f) || f.startsWith('surge.');
+
+/**
+ * The hints on fields that do nothing on a stream (V5, spec regler-ueberall §6) for the kind of stream the pattern goes to. The check child does not know the
+ * instrument of the stream; the page server does (felder.json of the stream folder). On an instrument stream the names of the role namespace go through
+ * pruefeFelder against that table: a field the table answers is no hint (the generator carries it), one it does not gets its own sentence (no such knob, with the
+ * roles the instrument has and the closest name; or a hint that the knob was measured inaudible, which is no refusal). Other names are deaf as before.
+ * A kit stream: role controls only an instrument has say so (nur_instrument). Without a felder.json the table is built in memory from the instrument of the stream; with no instrument known (keins) every unknown name is deaf.
+ */
 export function taubHinweiseVon(this: Oberflaeche, strom: number, fakten: MusterFakten | null | undefined): string[] {
-  const felder = fakten?.taub?.[stromIstKit.call(this, strom) ? 'kit' : 'midi'] ?? [];
-  return felder.length > 0 ? taubHinweise(felder).slice(0, MAX_HINWEISE_W26) : [];
+  const kit = stromIstKit.call(this, strom);
+  const namen = fakten?.taub?.[kit ? 'kit' : 'midi'] ?? [];
+  // no felder.json yet (the folder never held a pattern): the table the write would publish first, built in memory from the same instrument source
+  const tabelle = kit ? null : (leseFelder(this.musterOrdner(strom)) ?? this.felderDatei.tabelleFuer(strom));
+  const art = tabelle?.instrument.art;
+  if (!kit && art !== 'graph' && art !== 'surge') return namen.length > 0 ? taubHinweise(namen).slice(0, MAX_HINWEISE_W26) : [];
+  const befunde = pruefeFelder(kit ? namen : namen.filter(imRollenRaum), tabelle, kit ? 'kit' : art) as Parameters<typeof felderHinweise>[0];
+  const benannt = new Set(kit ? befunde.map((b) => b.feld) : namen.filter(imRollenRaum));   // the table has said what it has to say about these
+  const rest = namen.filter((f) => !benannt.has(f));
+  return [...felderHinweise(befunde), ...taubHinweise(rest)].slice(0, MAX_HINWEISE_W26);
 }
 
 /** The wave-26 hints of one stream for a map: the findings its pattern takes part in, after the `vorab` hints (deaf fields); all together at most `max`. */

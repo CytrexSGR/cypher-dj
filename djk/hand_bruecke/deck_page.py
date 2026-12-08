@@ -7,8 +7,8 @@ import queue
 import threading
 import time
 import urllib.request
+from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
-SEITE = "http://127.0.0.1:47300"
 RASTER = 1  # beats: jumps and new cue points land on the beat grid of the track
 SCRUB_TAKT = 1 / 60  # s between two scrub targets (the kern's audible drag expects ~60 Hz, POST /deck/scrub)
 NUDGE_LOS = 0.15     # s without an encoder step: the nudge grip is released and the deck plays on from the new place

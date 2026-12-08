@@ -2,6 +2,7 @@
 // A dot file in the project root is never a project folder. A broken or missing file reads as empty; a write is atomic (temp file, rename).
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from '../atomar.ts';
 
 const DATEI = '.zuletzt.json';
 
@@ -18,10 +19,5 @@ export function liesZuletzt(wurzel: string): Record<string, string> {
 export function merkeZuletzt(wurzel: string, slug: string, jetzt: Date): void {
   const stand = liesZuletzt(wurzel);
   stand[slug] = jetzt.toISOString();
-  const ziel = path.join(wurzel, DATEI), tmp = `${ziel}.${process.pid}.teil`;
-  fs.mkdirSync(wurzel, { recursive: true });
-  try {
-    fs.writeFileSync(tmp, JSON.stringify(stand, null, 1) + '\n');
-    fs.renameSync(tmp, ziel);
-  } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  schreibeAtomar(path.join(wurzel, DATEI), JSON.stringify(stand, null, 1) + '\n', { aufraeumen: true });
 }

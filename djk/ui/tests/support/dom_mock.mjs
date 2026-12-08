@@ -35,3 +35,32 @@ export function installiereDom() {
   globalThis.CSS = { escape: (s) => String(s) };
   return () => { globalThis.document = alt.document; globalThis.CSS = alt.CSS; };
 }
+
+// Like installiereDom, but the stand-in for tests that mount whole cards: every element carries a style and a value, and every selection finds a fresh one.
+export function installiereDomMitStil() {
+  const alt = globalThis.document;
+  const stil = () => ({ style: { setProperty() {} }, value: '' });
+  const mitStil = (t) => Object.assign(element(t), stil(), { querySelector: () => Object.assign(element(), stil()), querySelectorAll: () => [] });
+  globalThis.document = { createElement: mitStil };
+  return () => { globalThis.document = alt; };
+}
+
+// Element of the register pages (register_view.js and friends): tag, kinder, klassen, attr, dataset, ev, add/toggle on classList, alle() walks the subtree.
+export function registerElement(tag) {
+  const e = { tag, kinder: [], klassen: new Set(), attr: {}, dataset: {}, ev: {}, textContent: '', value: '', disabled: false,
+    classList: { add: (c) => e.klassen.add(c), toggle: (c, an) => { if (an) e.klassen.add(c); else e.klassen.delete(c); } },
+    append(...k) { e.kinder.push(...k); }, replaceChildren(...k) { e.kinder = k; },
+    setAttribute(n, v) { e.attr[n] = String(v); if (n === 'disabled') e.disabled = true; },
+    addEventListener(n, f) { (e.ev[n] ??= []).push(f); },
+    alle(aus = []) { aus.push(e); for (const k of e.kinder) k.alle?.(aus); return aus; } };
+  return e;
+}
+// Runs f with document.createElement = registerElement and restores the previous document afterwards, also when f throws or rejects.
+export function mitDokument(f) {
+  const dok = globalThis.document; globalThis.document = { createElement: registerElement };
+  try { return f(); } finally { globalThis.document = dok; }
+}
+export async function mitDokumentAsync(f) {
+  const dok = globalThis.document; globalThis.document = { createElement: registerElement };
+  try { return await f(); } finally { globalThis.document = dok; }
+}

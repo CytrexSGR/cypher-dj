@@ -16,11 +16,8 @@ Mode (k2) picks what the other knobs mean, one row of a lookup table per setting
 Run after changing the tables:  python3 build_pitch_glatt.py   (writes demos/ and paneele/, deterministic).
 Ranges are chosen, not measured, except Pitch (-24..+12 st is the ratio 0.25..2.0), Delay (0..393.75 ms in 6.25 ms steps), Feedback (0..1).
 """
-import pathlib
+from build_modulation import graph, knob, main_aus, mischung, panel, regler, wahl_steuerung
 
-from build_modulation import graph, knob, mischung, panel, regler, schreibe, wahl_steuerung
-
-HIER = pathlib.Path(__file__).parent
 DB_ZU_ST = 1.9931535      # semitones per dB: `transponiere` (hz 1) is then a gain of 10^(dB/20)
 SCHRITT = 6.25            # ms per delay step
 MODI = ["Pitch", "Micro", "Extend", "Delay", "Random", "Flange", "Reverse"]
@@ -155,11 +152,7 @@ GERAETE = {"fx-pitch-glatt": pitch_glatt}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

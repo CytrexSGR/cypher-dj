@@ -17,8 +17,8 @@ import time
 import urllib.request
 
 import alsa_seq
+from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
-SEITE = "http://127.0.0.1:47300"
 GERAET_DAW = "Launchpad Mini MK3:0"
 GERAET_MIDI = "Launchpad Mini MK3:1"
 KOPF = bytes([0xF0, 0x00, 0x20, 0x29, 0x02, 0x0D])

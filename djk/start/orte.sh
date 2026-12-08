@@ -7,6 +7,10 @@
 #   orte_vst3_pfade       newline list: ~/.local/lib/cypherdj/vst3, the elements of CYPHERDJ_VST3_PFADE (colon list, empty
 #                         elements ignored), <root>/lib/vst3 when present
 #   orte_bundle <name>    the first folder of that list holding <name> (e.g. rb338.vst3), else empty
+#   orte_port, orte_instanz_versatz   the port rule of ports.sh (sourced from here)
+
+# The port rule (orte_port, orte_instanz_versatz) lives beside this file, generated from docs/interfaces/ports.json.
+. "$(dirname -- "${BASH_SOURCE[0]}")/ports.sh"
 
 orte_wurzel() { dirname -- "$DJK"; }
 

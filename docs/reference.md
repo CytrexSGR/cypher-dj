@@ -249,7 +249,7 @@ the ones that earlier groups of this page leave out. The full list is [features]
 | Tracker: import of MOD files | `import` button in the `TRACKER` view; agent tool `tracker` | Labs |
 | Takes and comping | Production recording; agent tool `take_vorhoeren` | Labs |
 | Foreign plugins and plugin learning | Agent tool `plugins` | Labs |
-| Stem separation (needs an NVIDIA GPU) | Right click an audio clip, `Separate Stems`; the place type `STEMS`; agent tools `proj_stems` and `proj_stems_abbrechen` | Labs |
+| Stem separation (GPU: BS-RoFormer; without a GPU the CPU: slow, four stems) | Right click an audio clip, `Separate Stems`; the place type `STEMS`; agent tools `proj_stems` and `proj_stems_abbrechen` | Labs |
 | Loudness per track | Agent tool `proj_lautheit` | Labs |
 | FIND SOUND (variant round, and a walk along a build path with `PATH`) | `STUDIO` view; agent tool `klang_runde` | Labs |
 | Agent skills, Hermes profile, command-line player | `docs/veroeffentlichung/public/skills` and others | Labs |

@@ -2,7 +2,7 @@
 // GET /proj/kits and the picked kit becomes a spur_neu with the kit device. DOM attrappe, no browser, no server.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { element } from './support/dom_mock.mjs';
+import { element, installiereDomMitStil } from './support/dom_mock.mjs';
 import { geraetText, kitMenue, bindeSpuren } from '../public/production/track_heads.js';
 
 const spur = (i, geraet) => ({ id: `s${i}`, nr: i, name: 'x', farbe: '#000000', art: 'instrument', geraet, fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
@@ -50,7 +50,7 @@ test('kitMenue: an empty folder and a failed answer are said, no menu opens', as
 });
 
 test('the + KIT button: enabled with a project below the limits, disabled without a project, at 8 kit devices and at the track limit', async () => {
-  globalThis.document = { createElement: (t) => Object.assign(element(t), { style: { setProperty() {} }, value: '', querySelector: () => Object.assign(element(), { style: { setProperty() {} }, value: '' }), querySelectorAll: () => [] }) };
+  installiereDomMitStil();
   try {
     const els = { koepfe: Object.assign(element(), { children: [], insertBefore(el) { this.children.push(el); } }) }; const $ = (k) => (els[k] ??= element());
     const beim = [];

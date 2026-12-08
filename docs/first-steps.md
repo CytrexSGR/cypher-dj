@@ -96,10 +96,10 @@ library folders is in [INSTALL.md](../INSTALL.md#10-your-own-folders-optional).
    lets go. The pads `Cue 1–8` set and call hot cues; `SHOT` or `LOOP` below them decides what the next empty pad stores.
 9. Press `REC MIX` again to stop the recording.
 
-Stems are part of the labs, not of the 1.0 promise: splitting a clip into drums, bass, other and vocals needs an NVIDIA
-GPU with CUDA. In the PRODUCTION view, right click an audio clip and choose `Separate Stems (beats a–b)`, where a and b are the beat range of the clip; the stems appear as new
+Stems are part of the labs, not of the 1.0 promise: splitting a clip into drums, bass, other and vocals is fast with an NVIDIA
+GPU with CUDA (BS-RoFormer) and slow without one (htdemucs on the CPU, four stems). In the PRODUCTION view, right click an audio clip and choose `Separate Stems (beats a–b)`, where a and b are the beat range of the clip; the stems appear as new
 tracks under the clip. A DJ place set to `STEMS` shows the tracks of a group with a fader and an `M` button each. Without
-the GPU there are no stems.
+the GPU the same entry runs on the CPU, slowly: about 30 s per minute of audio.
 
 ## 4. Production: a new project, drums, a bass line, a loop range, export
 

@@ -12,23 +12,16 @@
 #include <string>
 
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 
 namespace cdj {
 
 namespace v = cypherdj::osc;
 
+using netz_hilfe::kopiere;
+using netz_hilfe::quelle_ok;
+
 namespace {
-
-void kopiere(char* ziel, const char* quelle, size_t n) {
-  std::strncpy(ziel, quelle, n - 1);
-  ziel[n - 1] = '\0';
-}
-
-bool quelle_ok(const char* q) {
-  for (const auto& n : v::werte::quelle)
-    if (n == q) return true;
-  return false;
-}
 
 int64_t mono_ns() {
   timespec ts{};

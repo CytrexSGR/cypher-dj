@@ -116,7 +116,6 @@ P = [
 ]
 
 
-
 def stift(satz, zeile, spalte, wert):
     """one pin by row and column label; the value is clamped to -1..1 and rounded"""
     return [satz, ZEILEN.index(zeile), SPALTEN.index(spalte), round(max(-1.0, min(1.0, wert)), 4)]
@@ -252,6 +251,8 @@ def alle():
 
 # the defaults of the version 1 knobs reproduce the default pins of the graph (a self-check of v1_stifte against bau_kraken.STIFTE_A_ROH)
 from build_kraken import STIFTE_A_ROH
+
+from presets_basis import slug
 _def = v1_stifte({})
 assert len(_def) == len(STIFTE_A_ROH) and all(a[:3] == b[:3] and abs(a[3] - b[3]) < 1.5e-4 for a, b in zip(_def, STIFTE_A_ROH)), (_def, STIFTE_A_ROH)
 

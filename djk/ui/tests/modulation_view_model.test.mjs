@@ -99,3 +99,11 @@ test('the engine table in the JSON is the Rust table', () => {
     assert.deepEqual(r[1].split(',').map((s) => s.trim().replace(/"/g, '')).filter(Boolean), aus, art);
   }
 });
+
+test('review R7: a takt source is bipolar (-1..1) although it is not in kat.quellen, so the ring shows the full swing', () => {
+  const b = { min: 0, max: 1, log: false };
+  const r = ringBereich([{ quelle: 'takt:1', ziel: 'f.reso', tiefe: 0.3 }], kat, 2, 0.5, b);
+  assert.ok(r && Math.abs(r.von - 0.2) < 1e-9 && Math.abs(r.bis - 0.8) < 1e-9, JSON.stringify(r));
+  const inv = ringBereich([{ quelle: 'takt:4:saege', ziel: 'f.reso', tiefe: 0.3, polaritaet: 'invertiert' }], kat, 2, 0.5, b);
+  assert.ok(Math.abs(inv.von - 0.2) < 1e-9 && Math.abs(inv.bis - 0.8) < 1e-9);
+});

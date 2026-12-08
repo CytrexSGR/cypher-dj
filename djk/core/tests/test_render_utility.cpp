@@ -76,13 +76,9 @@ int main() {
   };
   const auto zeilen = [&](float an, float breite, float mono) {
     std::vector<cdj::SpurRegler> v;
-#ifndef CYPHERDJ_MUTATION_RENDER_OHNE_INS_ZEILEN
     v.push_back({"ins/utility/1/an", an});
     v.push_back({"ins/utility/1/breite", breite});
     v.push_back({"ins/utility/1/mono_unter", mono});
-#else
-    (void)an; (void)breite; (void)mono;   // error case: the export is built without the insert rows
-#endif
     return v;
   };
   const cdj::RenderErgebnis ref = render(1, {});

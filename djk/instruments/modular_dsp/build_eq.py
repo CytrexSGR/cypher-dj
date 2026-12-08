@@ -6,10 +6,7 @@ Both are one `eq` node between the effect input and output; every knob is a `reg
 move frequency, gain and Q while playing (the block smooths them). Run after changing the tables:  python3 build_eq.py
 (writes demos/ and paneele/, deterministic).
 """
-import json
-import pathlib
-
-HIER = pathlib.Path(__file__).parent
+from build_modulation import main_aus
 
 
 def regler(nr, kid, **w):
@@ -18,10 +15,6 @@ def regler(nr, kid, **w):
 
 def knob(cid, label, k, fmt, **w):
     return {"id": cid, "type": "knob", "label": label, "bind": {"param": f"k{k}"}, "format": fmt, **({"einheitlos": True} if fmt == "raw" else {}), **{"default": 0.5, **w}}
-
-
-def schreibe(pfad, daten):
-    pfad.write_text(json.dumps(daten, indent=1, ensure_ascii=False) + "\n")
 
 
 def graph(name, namen, knoten, kanten):
@@ -115,11 +108,7 @@ GERAETE = {"fx-eq4": eq4, "fx-eq-pult": pult}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

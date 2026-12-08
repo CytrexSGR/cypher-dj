@@ -173,12 +173,17 @@ case "$JOURNAL" in ""|voll|schlank) ;; *) echo "djk-start: --journal '$JOURNAL' 
 case "$BASS" in ""|surge|rb338) ;; *) echo "djk-start: --bass '$BASS' invalid, use surge or rb338" >&2; exit 2;; esac
 case "$MELODIE" in surge|fluegel|baukasten) ;; *) echo "djk-start: --melodie '$MELODIE' invalid, use surge, fluegel or baukasten" >&2; exit 2;; esac
 case "$I" in
-  "") SFX=""; V=0;;
-  [a-i]) SFX="-$I"; V=$(( 1000 * ($(printf '%d' "'$I") - 96) ));;
+  "") SFX="";;
+  [a-i]) SFX="-$I";;
   *) echo "djk-start: instance '$I' invalid, use a..i or empty" >&2; exit 2;;
 esac
+V=$(orte_instanz_versatz "$I")
 
 U_KERN=cypherdj-kern$SFX; U_NB=cypherdj-notbahn$SFX; U_LS=cypherdj-leitstand$SFX; U_OF=cypherdj-oberflaeche$SFX
+# The production studio runs in its own user slice cypherdj.slice, beside app.slice (Andreas 2026-12-08): the machine holds app.slice and
+# background.slice (browser, terminals, agents, tests) on the CPUs off the kern, so the studio must not sit in app.slice. A test instance
+# stays in app.slice with them.
+SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
 UNITS=("$U_KERN" "$U_NB" "$U_LS" "$U_OF")
 KERN_CLIENT=cypherdj-kern$SFX; NB_CLIENT=cypherdj-notbahn$SFX
 STUMM=cypher_stumm$SFX
@@ -194,7 +199,7 @@ if [ "$OHNE_CUE" = 1 ]; then CUE=""; elif [ -z "$CUE" ] && [ "$MASTER" = "$STUMM
 # Eine ausdrücklich genannte Datei muss es geben; die Vorgabe-Datei darf fehlen.
 KK=${KERN_KONFIG:-$HOME/.config/cypherdj$SFX/kern.toml}
 LK=${LS_KONFIG:-$HOME/.config/cypherdj$SFX/leitstand.toml}
-KW=$(python3 - "$KK" "${KERN_KONFIG:+1}" "$LK" "${LS_KONFIG:+1}" <<'PY'
+KW=$(python3 - "$KK" "${KERN_KONFIG:+1}" "$LK" "${LS_KONFIG:+1}" "$(orte_port kern)" "$(orte_port leitstand_abo)" "$(orte_port leitstand_ws)" <<'PY'
 import re, sys, tomllib
 PFAD = re.compile(r"/[A-Za-z0-9._/+@%:~-]*")
 def fehler(t):
@@ -222,17 +227,17 @@ kk, lk = lies(sys.argv[1], sys.argv[2] == "1"), lies(sys.argv[3], sys.argv[4] ==
 ab = kk.get("arbeitsbestand", "/dev/shm/cypherdj/material")
 if type(ab) is not str or not PFAD.fullmatch(ab) or "/../" in ab + "/":
     fehler(f"{sys.argv[1]}: key 'arbeitsbestand' must be an absolute path without spaces, quotes or '..', is {ab!r}")
-print(port(kk, sys.argv[1], "udp_port", 47100), port(lk, sys.argv[3], "abo_port", 47110),
-      port(lk, sys.argv[3], "ws_port", 47200), ab)
+print(port(kk, sys.argv[1], "udp_port", int(sys.argv[5])), port(lk, sys.argv[3], "abo_port", int(sys.argv[6])),
+      port(lk, sys.argv[3], "ws_port", int(sys.argv[7])), ab)
 PY
 ) || exit 2
 read -r KW_KERN KW_ABO KW_WS ARBEITSBESTAND <<< "$KW"
 P_KERN=$(( KW_KERN + V ))
 P_LS_ABO=$(( KW_ABO + V ))
 P_WS=$(( KW_WS + V ))
-P_OF_ABO=$(( 47150 + V )); P_OF=$(( 47300 + V ))
-P_ERZ=$(( 47160 + V )); U_ERZ=cypherdj-erzeuger$SFX
-P_LINK=$(( 47175 + V )); U_LINK=cypherdj-link$SFX   # the Link bridge: beside the core, never in UNITS (it must not abort a start)
+P_OF_ABO=$(orte_port seite_abo "$I"); P_OF=$(orte_port seite "$I")
+P_ERZ=$(orte_port erzeuger "$I"); U_ERZ=cypherdj-erzeuger$SFX
+P_LINK=$(orte_port link "$I"); U_LINK=cypherdj-link$SFX   # the Link bridge: beside the core, never in UNITS (it must not abort a start)
 AUSGANG_US=0   # output latency behind the core's master port; read from the audio server before the bridge starts
 [ -n "$I" ] && ARBEITSBESTAND=${ARBEITSBESTAND/\/cypherdj\//\/cypherdj-$I\/}
 URL=http://127.0.0.1:$P_OF/
@@ -664,7 +669,7 @@ starte() {  # $1 Unit, $2 Unit-Datei, $3 Drop-in (oder leer)
   mapfile -t args < <(python3 "$HIER/unit.py" --unit "$2" ${3:+--dropin "$3"} --djk "$DJK" ${UMG_UNIT:+--umgebungsdatei "$UMG_UNIT"} "${VARS[@]}") \
     || abbruch "cannot build unit $1" ""
   [ ${#args[@]} -gt 2 ] || abbruch "cannot build unit $1" ""
-  systemd-run --user --quiet --collect --unit="$1" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} ${KIT_ORDNER:+--setenv=CYPHERDJ_KIT_ORDNER=$KIT_ORDNER} ${I:+--setenv=CYPHERDJ_BK_ORDNER=$ABLAGE_GERAETE} ${ECHTE_G:+--setenv=CYPHERDJ_ECHTE_GERAETE=1} "${args[@]}" 2>&1 \
+  systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$1" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} ${KIT_ORDNER:+--setenv=CYPHERDJ_KIT_ORDNER=$KIT_ORDNER} ${I:+--setenv=CYPHERDJ_BK_ORDNER=$ABLAGE_GERAETE} ${ECHTE_G:+--setenv=CYPHERDJ_ECHTE_GERAETE=1} "${args[@]}" 2>&1 \
     | sed 's/^/    /' >&2
   [ "${PIPESTATUS[0]}" = 0 ] || abbruch "unit $1 failed to start" "$1"
 }
@@ -681,7 +686,8 @@ if [ "$PRUEF" = 1 ]; then
 else
   echo "  kern runs without --pruefmodus (--ohne-pruefmodus): the page's faders and buttons do NOT reach the kern."
 fi
-[ "$P_LS_ABO" = $(( 47110 + V )) ] || echo "  warning    leitstand abo_port $P_LS_ABO: notbahn reports /nb fixed to udp $(( 47110 + V )), leitstand will not see it"
+P_NB=$(orte_port leitstand_abo "$I")
+[ "$P_LS_ABO" = "$P_NB" ] || echo "  warning    leitstand abo_port $P_LS_ABO: notbahn reports /nb fixed to udp $P_NB, leitstand will not see it"
 # Glanz 2.1 (F22): Digital-Out-Wache, nur an einem echten IEC958-Ziel (oder im Prüfstand über CYPHERDJ_DIGITALWACHE_PCI).
 # Sie hält den IEC958-Schalter an und schreibt den Stand nach $RUN/digitalout.json (Seite: Punkt OUT, /lage.ausgang).
 # Vor dem Kern, damit der erste Ton nicht in einen abgefallenen Schalter geht. Wache, keine Vorbedingung: startet sie
@@ -693,7 +699,7 @@ systemctl --user stop "$U_DW.service" 2>/dev/null; systemctl --user reset-failed
 DW_PCI=${CYPHERDJ_DIGITALWACHE_PCI:-}
 if [ -z "$DW_PCI" ] && [ "$TON_FREI" = 1 ]; then DW_PCI=$(python3 "$HIER/digital_watch.py" --pci-aus "${MASTER%%:*}") || DW_PCI=""; fi
 if [ -n "$DW_PCI" ]; then
-  systemd-run --user --quiet --collect --unit="$U_DW" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
+  systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U_DW" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
     -p Restart=always -p RestartSec=1 -p RestartPreventExitStatus=2 \
     /usr/bin/python3 "$HIER/digital_watch.py" --pci "$DW_PCI" --status "$DO_STATUS" 2>&1 | sed 's/^/    /' >&2
   if [ "${PIPESTATUS[0]}" = 0 ] && warte 3 "$U_DW" test -s "$DO_STATUS"; then
@@ -745,7 +751,7 @@ if [ -x "$DJK/link/build/cypherdj-link" ]; then
   VARS+=(--var "AUSGANG_US=$AUSGANG_US")   # the later --var wins over the 0 of the first list
   mapfile -t LINK_ARGS < <(python3 "$HIER/unit.py" --unit "$DJK/units/cypherdj-link.service" --dropin "$VORL/cypherdj-link.service.d/betrieb.conf" \
     --djk "$DJK" "${VARS[@]}")
-  systemd-run --user --quiet --collect --unit="$U_LINK" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} "${LINK_ARGS[@]}" 2>&1 | sed 's/^/    /' >&2
+  systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U_LINK" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} "${LINK_ARGS[@]}" 2>&1 | sed 's/^/    /' >&2
   if [ "${PIPESTATUS[0]}" = 0 ] && warte 3 "$U_LINK" lauscht u "$P_LINK"; then
     echo "  link       ready   (udp $P_LINK, output latency $AUSGANG_US us, Link off until switched on)"
   else
@@ -763,7 +769,7 @@ if [ "$STRUDEL" = 1 ]; then  # Plan 2026-09-27 + Studio S1: drei Strudel-Erzeuge
     ORD="/dev/shm/cypherdj$SFX/erzeuger$N"; U="cypherdj-erzeuger$N$SFX"; P=$(( P_ERZ + s - 1 ))
     mkdir -p "$ORD"
     KR=(); KITS_ECHT=$(readlink -f -- "$KITS") && [ "$KITS_ECHT" != "$KITS" ] && KR=(--allow-fs-read="$KITS_ECHT")   # a linked kit folder: node 22.23 follows the link, a later node may not
-    systemd-run --user --quiet --collect --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
+    systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
       -p Restart=always -p RestartSec=1 -p RestartPreventExitStatus=2 -p PartOf=cypherdj.target \
       "${PAKETE_ENV[@]}" \
       "$NODE" --permission --allow-fs-read="$DJK" --allow-fs-read="$STRUDEL_ORDNER" \

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { baueKantenText, schreibeAtomar } from '../areas/devices/edges.ts';
+import { baueKantenText } from '../areas/devices/edges.ts';
+import { schreibeAtomar } from '../atomar.ts';
 import { standard } from '../areas/devices/store.ts';
 
 test('Kanten-Text: zwei Ports -> L und R; ein Port -> beide Seiten; MIDI -> midi_ein_1; leer -> leer', () => {
@@ -27,7 +28,7 @@ test('schreibeAtomar: Inhalt da, keine .teil-Reste, zweites Schreiben ersetzt', 
   schreibeAtomar(p, 'eins\n');
   schreibeAtomar(p, 'zwei\n');
   assert.equal(fs.readFileSync(p, 'utf8'), 'zwei\n');
-  assert.deepEqual(fs.readdirSync(path.dirname(p)), ['eingaenge-kanten']);
+  assert.deepEqual(fs.readdirSync(path.dirname(p)), ['eingaenge-kanten']);   // no .teil leftover
   fs.rmSync(d, { recursive: true, force: true });
 });
 

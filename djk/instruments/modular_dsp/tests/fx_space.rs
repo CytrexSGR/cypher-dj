@@ -4,26 +4,12 @@
 //! latency 0 and the 0.5 fill, the same knobs, the rooms play at similar loudness and differ from each other, Mix 0 returns the input, peak bounds,
 //! finite corners, no allocation in the real-time path.
 use baukasten_dsp::{uebersetze_mit_wurzel, Programm, REGLER};
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 use std::path::PathBuf;
 
-struct Zaehler;
-thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
-fn anforderungen() -> usize { ANFORDERUNGEN.with(|c| c.get()) }
-unsafe impl GlobalAlloc for Zaehler {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { System.dealloc(p, l) }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.realloc(p, l, n)
-    }
-}
-#[global_allocator]
-static A: Zaehler = Zaehler;
+mod alloc_counter;
+use alloc_counter::anforderungen;
+mod signals;
+use signals::{rauschen, spitze};
 
 const SR: f32 = 48_000.0;
 /// (graph name, room, graph text); the room is chosen by the graph, not by a knob
@@ -54,11 +40,6 @@ fn lade_graph(i: usize, k: &[(usize, f32)]) -> Programm {
 /// the Hall graph (the device the browser shows)
 fn lade(k: &[(usize, f32)]) -> Programm { lade_graph(0, k) }
 
-fn rauschen(n: usize, amp: f32) -> Vec<f32> {
-    let mut s: u32 = 0x1234_5678;
-    (0..n).map(|_| { s ^= s << 13; s ^= s >> 17; s ^= s << 5; amp * 2.0 * ((s as f32 / u32::MAX as f32) - 0.5) }).collect()
-}
-
 fn saege(n: usize, hz: f32, amp: f32) -> Vec<f32> {
     (0..n).map(|i| { let ph = (i as f32 * hz / SR).fract(); amp * (2.0 * ph - 1.0) }).collect()
 }
@@ -69,8 +50,6 @@ fn lauf(p: &mut Programm, x: &[f32]) -> Vec<(f32, f32)> {
     assert!(y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) && p.rettungen == 0, "not finite or rescued");
     y
 }
-
-fn spitze(y: &[(f32, f32)]) -> f32 { y.iter().fold(0.0, |m, (l, r)| m.max(l.abs()).max(r.abs())) }
 
 #[test]
 fn all_four_load_as_stereo_effects_with_latency_zero_the_half_fill_and_the_same_knobs() {

@@ -26,6 +26,26 @@ sys.path.insert(0, "/usr/share/carla")
 from carla_backend import BINARY_NATIVE, PLUGIN_HAS_CUSTOM_UI, PLUGIN_LV2, PLUGIN_VST3  # noqa: E402
 
 
+def cc_tabelle_lesen(pfad: str) -> tuple:
+    """(rows, anchors) of the CC table file surge_cc.json: rows are {zeile, cc, param, rolle}, anchors the CC numbers whose mapping
+    the status key `cc_zuordnung` is bound to (74 and 71: the pair the stream filter handshake has always needed)."""
+    with open(pfad) as f:
+        t = json.load(f)
+    zeilen = t["zeilen"]
+    if len({z["cc"] for z in zeilen}) != len(zeilen) or len({z["param"] for z in zeilen}) != len(zeilen):
+        raise ValueError(f"{pfad}: a CC or a parameter appears twice")
+    return zeilen, [int(a) for a in t["anker"]]
+
+
+# MIDI CC of the Surge instrument hosts that drive a parameter directly: the rows of hosts/carla/surge_cc.json (spec "every knob from the
+# text" 2.4); CC_ZUORDNUNG is the same table as parameter name -> CC number
+CC_ZEILEN, CC_ANKER = cc_tabelle_lesen(os.path.join(os.path.dirname(os.path.abspath(__file__)), "surge_cc.json"))
+CC_ZUORDNUNG = {z["param"]: z["cc"] for z in CC_ZEILEN}
+# D6 (stream filter review, findings 8, 9, 10, 12): a mapped CC moves the parameter inside Carla/Surge without any host code
+# running, so for every mapped parameter (a) the host reports a working mapping in its status file (cc_in_status), (b) `ist`,
+# a fahre without `von` and the reload after a timed setze read the HOST value instead of the cache, (c) a running fahre
+# ramp rewrites its value every tick and therefore wins over CCs until it ends (last writer wins, the ramp writes last),
+# (d) the Aktiv-Klang backup stores the last NON-CC value (self.basis), not the momentary live value.
 SICHERN_NACH = 0.3  # s nach Rampen-Ende, bevor der Zustand gelesen und als Aktiv-Klang gesichert wird
 # Strand 11: a timed `setze` reads the state, patches it and writes its file this many seconds before `ab`, so the tick at
 # `ab` only calls load_plugin_state. It must exceed one loop pass (instrument_host.py: engine_idle + takt + 20 ms sleep or select,
@@ -93,11 +113,61 @@ class Steuerung:
         self.ordner = arbeitsordner
         self.setzen = []  # timed setze, sorted by ab: {ab, spur, werte | patch, nr, vorbereitet: (patch, datei) | None}
         self.setzen_nr = 0
+        self.cc_zuordnung = {}  # {"<cc>": name} of every mapped row while BOTH anchors (74, 71) are mapped, else {}; cc_in_status publishes it
+        self.cc_karte = {}      # {"<cc>": name} of every row that IS mapped in Carla, anchors or not: what moves without host code
+        self.cc_fehler = []     # why a row of the table is not mapped
+        self.basis = {}         # CC-mapped parameter -> last value written by a non-CC writer (load, fahre, setze): the Aktiv-Klang backup
         if not host.save_plugin_state(0, self.vorlage):
             raise RuntimeError("save_plugin_state (Vorlage) fehlgeschlagen")
         with open(self.vorlage) as f:
             self.vorlage_text = f.read()
-        klang.carxs_patch(self.vorlage_text)  # wirft, wenn kein Surge-Zustand drin ist
+        self._basis_aus_patch(klang.carxs_patch(self.vorlage_text))  # wirft, wenn kein Surge-Zustand drin ist
+        self.cc_zuordnen()
+
+    def cc_zuordnen(self) -> None:
+        """Map every row of surge_cc.json (MIDI CC -> Surge parameter) over the parameter's full range (strand C of the stream
+        filter spec: the core sends CC before a note-on to move a parameter per note). Carla keeps the mapping in the plugin's
+        parameter data, a state load may reset it: call this after EVERY load_plugin_state. The mapped range is in Carla PARAMETER
+        units, and Surge's LV2 parameters are 0..1 over their whole musical range (cutoff -60..70 st, surge_bereiche.json punkte),
+        so 0..1 makes CC 0 the bottom and CC 127 the top of the range.
+        Partial success: a row that fails is left out and reported in `cc_fehler`, the others stay. `cc_zuordnung` (the status
+        key) lists every mapped row, but only while BOTH anchors (CC 74 and 71) are mapped; if either fails it is {} as it was
+        when the table had only these two rows. A consumer therefore reads "key present" as "74 and 71 work" exactly as before,
+        and the extra rows can only add entries. `cc_karte` lists all mapped rows regardless: those parameters move without host
+        code (ist, fahre, the Aktiv-Klang backup treat them as CC-driven)."""
+        ok, fehler = {}, []
+        for z in CC_ZEILEN:
+            name, cc = z["param"], z["cc"]
+            b = self.bereiche.get(name)
+            if not b:
+                fehler.append(f"{name} (CC {cc}): not in surge_bereiche.json")
+                continue
+            try:  # a failed mapping must not fail the load that just succeeded: the host plays on without the CC
+                self.host.set_parameter_mapped_control_index(0, b["index"], cc)
+                self.host.set_parameter_mapped_range(0, b["index"], 0.0, 1.0)
+                ok[str(cc)] = name
+            except Exception as e:
+                fehler.append(f"{name} (CC {cc}): {type(e).__name__}: {e}")
+                print(f"cc {cc} -> {name}: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+        self.cc_karte, self.cc_fehler = ok, fehler
+        self.cc_zuordnung = dict(ok) if all(str(a) in ok for a in CC_ANKER) else {}
+
+    @property
+    def cc_namen(self) -> set:
+        """The parameters a CC drives right now (empty while the mapping is missing: then nothing but the host moves them)."""
+        return set(self.cc_karte.values())
+
+    def _basis_aus_patch(self, patch: bytes) -> None:
+        w = dict(klang.werte(klang.xml_aus_patch(patch), "^(" + "|".join(CC_ZUORDNUNG) + ")$"))
+        for name, text in w.items():
+            m = re.search(r'value="([^"]*)"', text)
+            if m:
+                self.basis[name] = float(m.group(1))
+
+    def _hostwert(self, name: str) -> float:
+        """The value the host holds for a ramp-able parameter, in display units (a CC moves it without leaving a trace elsewhere)."""
+        b = self.bereiche[name]
+        return entnormiert(b["punkte"], float(self.host.get_current_parameter_value(0, b["index"])))
 
     def lade(self, pfad: str) -> str:
         with open(pfad, "rb") as f:
@@ -107,6 +177,8 @@ class Steuerung:
             f.write(klang.carxs_mit_patch(self.vorlage_text, patch))
         if not self.host.load_plugin_state(0, self.laden):
             raise RuntimeError("load_plugin_state: " + str(self.host.get_last_error()))
+        self.cc_zuordnen()
+        self._basis_aus_patch(patch)
         self.ist.clear()  # der neue Klang bringt eigene Werte mit; sonst startet die nächste Fahrt am alten
         self._vorbereitung_verwerfen(self.setzen)  # a prepared setze was built on the old sound
         if self.aktiv and os.path.abspath(pfad) != os.path.abspath(self.aktiv):
@@ -270,9 +342,11 @@ class Steuerung:
                 if jetzt < e["ab"]:
                     continue
                 print(f"setze start soll {e['ab']:.3f} ist {jetzt:.3f}", file=sys.stderr, flush=True)
+                cc_vor = self._cc_hostwerte()  # what sounds now: the reload resets it to the state of the lead time
                 ok = self.host.load_plugin_state(0, e["vorbereitet"][1])
                 if not ok:
                     raise RuntimeError("load_plugin_state: " + str(self.host.get_last_error()))
+                self.cc_zuordnen()
             except Exception as ex:
                 print(f"setze verworfen {e.get('spur')}: {type(ex).__name__}: {ex}", file=sys.stderr, flush=True)
                 self.setzen.remove(e)
@@ -283,16 +357,37 @@ class Steuerung:
             for name, text in e.get("werte", {}).items():
                 if name in self.bereiche:
                     self.ist[name] = float(text)  # the set value is the start of the next ramp without von
+                if name in CC_ZUORDNUNG:
+                    self.basis[name] = float(text)
             if "patch" in e:
                 self.ist.clear()  # a whole patch brings its own values
+                self._basis_aus_patch(e["patch"])
+                cc_vor = {}
             # the reloaded state carries the continuous values of the lead time (and Surge's lagging state): set the
             # driven ones again; a running ramp then moves on from here in the same tick
-            for name, wert in self.ist.items():
+            cc_namen = self.cc_namen
+            for name, wert in list(self.ist.items()):
                 b = self.bereiche.get(name)
-                if b:
+                if b and name not in cc_namen:  # a CC-driven one is not in the cache's hands: see below
                     self.host.set_parameter_value(0, b["index"], klang.normiert(b["punkte"], wert))
+            for name in cc_namen:
+                if name in e.get("werte", {}):
+                    wert = float(e["werte"][name])  # the setze named it
+                elif name in cc_vor:
+                    wert = cc_vor[name]             # the value that sounded before the reload, whoever set it (CC or fahre)
+                else:
+                    continue
+                b = self.bereiche[name]
+                self.host.set_parameter_value(0, b["index"], klang.normiert(b["punkte"], wert))
             if self.aktiv:
                 self.sichern_ab = jetzt + SICHERN_NACH
+
+    def _cc_hostwerte(self) -> dict:
+        try:
+            return {name: self._hostwert(name) for name in self.cc_namen}
+        except Exception as e:  # a failed read must not drop the setze: its reload then just keeps what the state carries
+            print(f"cc hostwerte: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            return {}
 
     def istwert(self, name: str) -> float:
         return self.istwerte([name])[name]
@@ -302,17 +397,27 @@ class Steuerung:
         milliseconds, so it is read at most ONCE per call, and only when a name is neither driven nor a macro."""
         werte, xml = {}, None
         for name in namen:
-            if name in self.ist:
+            if name in self.ist and name not in self.cc_namen:
                 werte[name] = self.ist[name]
-            elif name.startswith("makro_"):   # a Surge macro lives in customcontroller/entry, not in a named patch element: read the host's own parameter value
-                b = self.bereiche[name]
-                werte[name] = entnormiert(b["punkte"], float(self.host.get_current_parameter_value(0, b["index"])))
+            elif name.startswith("makro_") or name in self.cc_namen:
+                # a Surge macro lives in customcontroller/entry, not in a named patch element; a CC-driven parameter moves
+                # without a trace in self.ist: both are read from the host's own parameter value
+                werte[name] = self._hostwert(name)
             else:
                 if xml is None:
                     xml = klang.xml_aus_patch(self.zustand())
                 w = dict(klang.werte(xml, f"^{name}$"))
                 werte[name] = float(re.search(r'value="([^"]*)"', w[name]).group(1))
         return werte
+
+    def _aktiv_zustand(self) -> bytes:
+        """The state for the Aktiv-Klang backup: the live plugin state, but with the CC-mapped parameters at their last
+        non-CC value (a momentary per-note CC value must not become the sound a restarted host starts with)."""
+        patch = self.zustand()
+        zuweisung = {n: repr(self.basis[n]) for n in sorted(self.cc_namen) if n in self.basis}
+        if zuweisung:
+            patch = klang.patch_mit_xml(patch, klang.setze(klang.xml_aus_patch(patch), zuweisung))
+        return patch
 
     def takt(self, jetzt: float) -> None:
         faellig = [n for t, n in self.offen if t <= jetzt]
@@ -348,6 +453,8 @@ class Steuerung:
             wert = r["von"] + (r["bis"] - r["von"]) * anteil
             self.host.set_parameter_value(0, r["index"], klang.normiert(r["punkte"], wert))
             self.ist[name] = min(max(wert, min(r["punkte"])), max(r["punkte"]))   # F7: der Ist-Wert liegt im Bereich, nicht darüber hinaus
+            if name in CC_ZUORDNUNG:
+                self.basis[name] = self.ist[name]  # the ramp is a non-CC writer
             rest = liste[liste.index(r) + 1:]
             if anteil >= 1.0:
                 fertig = True
@@ -363,7 +470,7 @@ class Steuerung:
             self.sichern_ab = jetzt + SICHERN_NACH
         if self.sichern_ab is not None and jetzt >= self.sichern_ab and self.aktiv:
             self.sichern_ab = None
-            daten = klang.fxp_bauen(self.zustand(), self.name)
+            daten = klang.fxp_bauen(self._aktiv_zustand(), self.name)
             tmp = self.aktiv + ".neu"
             with open(tmp, "wb") as f:
                 f.write(daten)
@@ -835,3 +942,23 @@ def sende(sock_pfad: str, befehl: dict, timeout: float = 10.0) -> dict:
     finally:
         s.close()
     return json.loads(daten)
+
+
+
+def cc_in_status(status: dict, st) -> bool:
+    """D6: make the host's status dict say whether the CC mapping works. `cc_zuordnung` ({"<cc>": parameter} for every mapped row of
+    surge_cc.json, e.g. "74": "a_filter1_cutoff", "71": "a_filter1_resonance", "103": "a_ws_drive") is present exactly while both
+    anchors (CC 74 and 71) are mapped; otherwise it is absent. One `fehler` entry per failed row (prefix "cc_zuordnung:") says why,
+    also when the key is present (an extra row failed). Foreign `fehler` entries stay. True when the dict changed (the caller
+    rewrites the status file). A host that is no Surge Steuerung (no mapping at all) is left alone."""
+    zuordnung = getattr(st, "cc_zuordnung", None)
+    if zuordnung is None:
+        return False
+    vorher = (status.get("cc_zuordnung"), list(status["fehler"]))
+    if zuordnung:
+        status["cc_zuordnung"] = dict(zuordnung)
+    else:
+        status.pop("cc_zuordnung", None)
+    status["fehler"] = [f for f in status["fehler"] if not f.startswith("cc_zuordnung:")] + \
+        [f"cc_zuordnung: {g}" for g in st.cc_fehler]
+    return (status.get("cc_zuordnung"), status["fehler"]) != vorher

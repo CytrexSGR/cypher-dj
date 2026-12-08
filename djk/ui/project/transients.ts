@@ -13,6 +13,7 @@
 //  - TRANSIENTEN_VERSION 2: Ablagen der Fassung 1 werden neu gerechnet.
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from '../atomar.ts';
 
 export const TRANSIENTEN_VERSION = 3;
 const BLOCK = 64, VORLAUF = 8, SPRUNG_DB = 5, BODEN_DB = -60, ABSTAND_S = 0.02, STAERKE_DB = 48;
@@ -123,13 +124,10 @@ export class TransientenLager {
     if (frames === null && fs.existsSync(quelle)) {
       frames = (this.o.rechne ?? findeTransienten)(alsFloat32(fs.readFileSync(quelle)), 48000);
       // Fix-Runde Slice 4: ein Schreibfehler (EACCES, Platte voll) darf das Ergebnis nicht kosten; es wird gemerkt und gemeldet, die Ablage fehlt dann nur
-      const tmp = `${datei}.${process.pid}.tmp`;
       try {
-        fs.writeFileSync(tmp, JSON.stringify({ version: TRANSIENTEN_VERSION, sr: 48000, frames }));
-        fs.renameSync(tmp, datei);
+        schreibeAtomar(datei, JSON.stringify({ version: TRANSIENTEN_VERSION, sr: 48000, frames }), { endung: 'tmp', mkdir: false, aufraeumen: true });
       } catch (err) {
         console.error(`transienten: Ablage ${datei} nicht geschrieben (${(err as Error).message}); das Ergebnis gilt bis zum Ende dieses Laufs`);
-        try { fs.rmSync(tmp, { force: true }); } catch { /* nichts zu räumen */ }
       }
     }
     if (frames === null) return null;

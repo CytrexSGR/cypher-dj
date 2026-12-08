@@ -6,6 +6,7 @@ import { festerPfad, pluginPfadeDatei } from '../paths.ts';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { schreibeAtomar } from '../atomar.ts';
 
 export interface IndexEintrag {
   id: string; format: 'vst3' | 'lv2'; pfad: string; uid: string; name: string; hersteller?: string; art: 'effekt' | 'instrument' | 'sonst';
@@ -109,9 +110,7 @@ export class PluginIndex {
     if (e.status !== 'blockiert') return { entsperrt: false };
     const d = JSON.parse(fs.readFileSync(this.datei, 'utf8')) as { eintraege: IndexEintrag[] };
     d.eintraege = d.eintraege.filter((x) => (e.buendel === undefined || x.buendel !== e.buendel) && x.id !== e.id);
-    const tmp = `${this.datei}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(d, null, 1));
-    fs.renameSync(tmp, this.datei);
+    schreibeAtomar(this.datei, JSON.stringify(d, null, 1), { endung: 'tmp', mkdir: false });
     this.cache = null;
     return { entsperrt: true };
   }

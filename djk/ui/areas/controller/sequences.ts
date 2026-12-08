@@ -30,7 +30,7 @@ import { ProjFehler } from '../proj/session.ts';
 import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, folgenVon, type Konfig } from '../devices/store.ts';
 import type { LernenBereich } from '../learn/area.ts';
 import { LernFehler, PLAETZE, type Neu, type Zuordnung } from '../learn/store.ts';
-import { schreibeAtomar } from '../devices/edges.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 import { KATALOG } from './catalog.ts';
 import { bank, loese, makroGruppe, vornBank, type Aufgeloest, type Uebersprungen } from './preset_aufloesen.ts';
 import { ControllerPresets, SEITE, slugVon, type InstrumentEintrag, type Preset } from './preset_store.ts';

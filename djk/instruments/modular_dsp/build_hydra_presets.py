@@ -15,6 +15,8 @@ import pathlib
 
 from build_hydra import K, KK, OPTIONEN, NAME, NEU_BELEGT
 
+from presets_basis import slug
+
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
 NOTIZ = "Measured by render, not heard yet (2026-12-03)."
 
@@ -46,7 +48,6 @@ def norm(kid, wert):
 
 def vorgabe(kid):
     return norm(kid, KK[kid][6])
-
 
 
 # output volume per preset (knob `vol`), set from the preview renders so that the role levels of round 1 hold (examples/hydra_messung.rs)

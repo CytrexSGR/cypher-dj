@@ -7,14 +7,15 @@
 
 mod fahne;
 mod frueh;
+mod spitze;
 mod zufall;
 
 pub use fahne::Fahne;
 use frueh::{Frueh, Verzoegerung};
 
 pub const RAHMEN: [usize; 5] = [512, 1024, 2048, 4096, 8192];
-const PRE_MAX: f64 = 0.250;
-const ER_MAX: f64 = 0.200;
+pub const PRE_MAX: f64 = 0.250;
+pub const ER_MAX: f64 = 0.200;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HallEinstellung {
@@ -97,13 +98,20 @@ struct Glatt {
     wert: f64,
     ziel: f64,
     a: f64,
+    /// the next `next` takes the target at once (after a sleep of the host)
+    springe: bool,
 }
 impl Glatt {
     fn neu(w: f64, fs: f64) -> Self {
-        Glatt { wert: w, ziel: w, a: 1.0 - (-1.0 / (0.02 * fs)).exp() }
+        Glatt { wert: w, ziel: w, a: 1.0 - (-1.0 / (0.02 * fs)).exp(), springe: false }
     }
     #[inline]
     fn next(&mut self) -> f64 {
+        if self.springe {
+            self.springe = false;
+            self.wert = self.ziel;
+            return self.wert;
+        }
         self.wert += self.a * (self.ziel - self.wert);
         self.wert
     }
@@ -143,6 +151,7 @@ pub struct Hall {
     mix: Glatt,
     frueh_pegel: Glatt,
     breite: Glatt,
+    spitze: spitze::Spitze,
 }
 
 impl Hall {
@@ -164,6 +173,7 @@ impl Hall {
             mix: Glatt::neu(e.mix, fs),
             frueh_pegel: Glatt::neu(e.frueh, fs),
             breite: Glatt::neu(e.breite, fs),
+            spitze: Default::default(),
         };
         h.anwenden(true);
         h
@@ -264,8 +274,49 @@ impl Hall {
         }
     }
 
+    /// A host that let the device sleep `n` samples of silence (the input was zero, the tail below its threshold): the smoothers take
+    /// their targets at the next sample (a twin that kept running has long arrived) and the frame grids of the running tail move on
+    /// by `n`, so the first frame after the wake falls where it would have in a twin. The tail's random phases do not move on (the
+    /// generator and the phase accumulators would have to run through every slept frame): the diffuse tail of the next sound is
+    /// the same kind of noise, not the same noise.
+    pub fn nach_schlaf(&mut self, n: u64) {
+        for g in [&mut self.mix, &mut self.frueh_pegel, &mut self.breite] {
+            g.springe = true;
+        }
+        for f in self.fahnen[self.aktiv].iter_mut() {
+            f.weiter(n);
+        }
+    }
+
+    /// Largest absolute value any memory of the reverb took in since the last call (the input rings, the frames the tail writes into
+    /// its output ring); 0 while the peak is not counted; starts over
+    pub fn spitze_nehmen(&mut self) -> f32 {
+        let mut m = self.spitze.nehmen();
+        for paar in self.fahnen.iter_mut() {
+            for f in paar.iter_mut() {
+                let v = f.spitze_nehmen();
+                m = if m.is_nan() || v.is_nan() { f32::NAN } else { m.max(v) };
+            }
+        }
+        m
+    }
+
+    /// The host counts this reverb (true) or not
+    pub fn spitze_zaehle(&mut self, ja: bool) {
+        self.spitze.zaehle(ja);
+        self.fahnen.iter_mut().flatten().for_each(|f| f.spitze_zaehle(ja));
+    }
+
+    /// Run-time switch of the count (tests and cost measurement)
+    pub fn spitze_schalte(&mut self, an: bool) {
+        self.spitze.schalte(an);
+        self.fahnen.iter_mut().flatten().for_each(|f| f.spitze_schalte(an));
+    }
+
     #[inline]
     fn nass(&mut self, l: f32, r: f32) -> (f32, f32) {
+        self.spitze.merke(l);
+        self.spitze.merke(r);
         // Fahne: beide Fahnen hören die Summe (später Nachhall ist diffus, er kommt von überall: ein nur rechts
         // gespeistes Signal hallt auch links). Zwei Fahnen mit eigenem Zufall bleiben dekorreliert. Richtung tragen
         // die frühen Reflexionen, die je Seite bleiben. (l+r)/2 hält den Pegel für mittige Quellen wie bisher.

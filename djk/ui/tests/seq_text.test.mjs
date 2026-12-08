@@ -392,3 +392,24 @@ test('review 7: a lane id or a target twice in one pattern of the text is refuse
   const p = schreibe(mitDeck(), 'folge d kit:909 1bar\nnoten k 36 1/4 x...\nfolge e kit:909 1bar\nnoten k 36 1/4 x...');
   assert.equal(spur(p, 'e').clips[0].noten.length, 1);
 });
+
+// ---------- Regler überall, strand F: a pattern on a Surge track names the CC rows by role ----------
+test('F: `werte drive` on an existing Surge pattern is the envelope geraet.cc103 (absolute 0..1, no base), read back by role', async () => {
+  const { geraetInfo: echt } = await import('../areas/live/seq.ts');
+  const surge = { art: 'wirt', name: 'surge', slot: 1 };
+  const info = echt(surge);
+  assert.equal(info.art, 'surge');
+  assert.ok(info.regler.some((r) => r.nr === 'cc103' && r.rollen?.includes('drive')), 'the table row of CC 103 answers to drive');
+  const gi = (g) => (g.name === 'surge' ? info : geraetInfo(g));
+  let p = lauf(mitDeck(), { befehl: 'seq_folge_neu', gruppe_id: gid(mitDeck()), name: 'Lead', geraet: surge });
+  const b = folgeBefehle(p, gid(p), parse(`folge Lead 1bar\nnoten n 1/16 c3 ${Array(15).fill('.').join(' ')}\nwerte drive 1/16 .5 . .8 ${Array(13).fill('.').join(' ')}`), { stumm: false, geraetInfo: gi });
+  p = lauf(p, ...b);
+  const hk = p.spuren[0].clips[0].huellkurven.find((h) => h.ziel === 'geraet.cc103');
+  assert.ok(hk, 'the envelope has the target geraet.cc103');
+  assert.equal(hk.punkte[0].wert, 0.5, 'stored as shown: absolute, no base');
+  const t = schreibeFolgeText(p.spuren[0], p.spuren[0].clips[0], info);
+  assert.match(t, /^werte cc103|^werte drive/m);
+  assert.deepEqual(folgeBefehle(p, gid(p), parse(t), { stumm: false, geraetInfo: gi }), [], 'written back: nothing changes');
+  wirft(() => folgeBefehle(p, gid(p), parse(`folge Lead 1bar\nwerte k3 1/16 .5`), { stumm: false, geraetInfo: gi }), 'k3');
+});
+const p0 = () => mitDeck();

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Turn the agents' patch files into factory presets (factory/modular/<slug>.preset.json). Usage: build_factory_presets.py <factory dir> [patch dir]"""
 import json, re, sys, os
+
+from presets_basis import slug
 M = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), 'patches')
 # a patch entry may carry its own `notiz` and `datum` (default: the 2026-11-11 wording)
 # Only presets this script owns are listed: 'Evolving Lead' and 'Dub Bass' of synth-mono come from build_ausbau_presets_mono.py

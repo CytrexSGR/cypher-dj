@@ -23,12 +23,10 @@ Choices that are not measured (the source gives no range): Delay 0..2000 ms, Loo
 +-40 cent, In and Out -60..+12 dB, Level -100..0 dB (the lowest position is an inaudible -100 dB, not a mute switch).
 """
 import math
-import pathlib
 
-from build_modulation import graph, knob, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, regler, wahl_steuerung
 from build_rueck_pitch import Bau
 
-HIER = pathlib.Path(__file__).parent
 STIMMEN = 8
 
 # the eight scales (the Scale selector, index 0..7): the semitone offset of each of the seven degrees above the tonic
@@ -248,11 +246,7 @@ GERAETE = {"fx-diatonik-acht": diatonik_acht}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

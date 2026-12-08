@@ -1,0 +1,2509 @@
+{
+ "mono|cutoff": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.096306
+      },
+      {
+       "beat": 2,
+       "wert": -0.096306,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   }
+  }
+ },
+ "mono|beide": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.025219
+      }
+     ]
+    },
+    {
+     "ziel": "geraet.k2",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.25
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   }
+  }
+ },
+ "mono|reso": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k2",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   }
+  }
+ },
+ "mono|stetig": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 1,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 3,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.194419
+      },
+      {
+       "beat": 1,
+       "wert": 0.307389,
+       "form": "sprung"
+      },
+      {
+       "beat": 2,
+       "wert": 0.194419,
+       "form": "sprung"
+      },
+      {
+       "beat": 3,
+       "wert": -0.21783,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   }
+  }
+ },
+ "mono|ohne": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   }
+  }
+ },
+ "mono|orbit": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.146743
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [
+    "orbit"
+   ],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   }
+  }
+ },
+ "mono-k1|cutoff": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.153694
+      },
+      {
+       "beat": 2,
+       "wert": 0.153694,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur"
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "mono-k1|beide": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.275219
+      }
+     ]
+    },
+    {
+     "ziel": "geraet.k2",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.15
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur"
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "mono-k1|reso": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k2",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.4
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur"
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "mono-k1|stetig": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 1,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 3,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.444419
+      },
+      {
+       "beat": 1,
+       "wert": 0.557389,
+       "form": "sprung"
+      },
+      {
+       "beat": 2,
+       "wert": 0.444419,
+       "form": "sprung"
+      },
+      {
+       "beat": 3,
+       "wert": 0.03217,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur"
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "mono-k1|ohne": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur"
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "mono-k1|orbit": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.103257
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [
+    "orbit"
+   ],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur"
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "poly|cutoff": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.067674
+      },
+      {
+       "beat": 2,
+       "wert": -0.067674,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 30,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "poly|beide": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.048015
+      }
+     ]
+    },
+    {
+     "ziel": "geraet.k2",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.05
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 30,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "poly|reso": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k2",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.3
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 30,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "poly|stetig": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 1,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 3,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.209091
+      },
+      {
+       "beat": 1,
+       "wert": 0.316637,
+       "form": "sprung"
+      },
+      {
+       "beat": 2,
+       "wert": 0.209091,
+       "form": "sprung"
+      },
+      {
+       "beat": 3,
+       "wert": -0.183363,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 30,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "poly|ohne": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 30,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "poly|orbit": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k1",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.115689
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [
+    "orbit"
+   ],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k1",
+    "umrechnung": {
+     "art": "log",
+     "min": 30,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.5
+   },
+   "resonance": {
+    "ziel": "geraet.k2",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur"
+   }
+  }
+ },
+ "vor|cutoff": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k4",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.396306
+      },
+      {
+       "beat": 2,
+       "wert": -0.396306,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k4",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.8
+   },
+   "resonance": {
+    "ziel": "geraet.k5",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.3
+   }
+  }
+ },
+ "vor|beide": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k4",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.274781
+      }
+     ]
+    },
+    {
+     "ziel": "geraet.k5",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.05
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k4",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.8
+   },
+   "resonance": {
+    "ziel": "geraet.k5",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.3
+   }
+  }
+ },
+ "vor|reso": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k5",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.2
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k4",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.8
+   },
+   "resonance": {
+    "ziel": "geraet.k5",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.3
+   }
+  }
+ },
+ "vor|stetig": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 1,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 3,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k4",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.105581
+      },
+      {
+       "beat": 1,
+       "wert": 0.007389,
+       "form": "sprung"
+      },
+      {
+       "beat": 2,
+       "wert": -0.105581,
+       "form": "sprung"
+      },
+      {
+       "beat": 3,
+       "wert": -0.51783,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k4",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.8
+   },
+   "resonance": {
+    "ziel": "geraet.k5",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.3
+   }
+  }
+ },
+ "vor|ohne": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k4",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.8
+   },
+   "resonance": {
+    "ziel": "geraet.k5",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.3
+   }
+  }
+ },
+ "vor|orbit": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.k4",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": -0.446743
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [
+    "orbit"
+   ],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "ziel": "geraet.k4",
+    "umrechnung": {
+     "art": "log",
+     "min": 40,
+     "max": 12000
+    },
+    "basis": "spur",
+    "basis_start": 0.8
+   },
+   "resonance": {
+    "ziel": "geraet.k5",
+    "umrechnung": {
+     "art": "linear",
+     "von": [
+      0,
+      40
+     ],
+     "nach": [
+      0,
+      1
+     ]
+    },
+    "basis": "spur",
+    "basis_start": 0.3
+   }
+  }
+ },
+ "drums|cutoff": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph drums-909 has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "drums|beide": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff",
+    "resonance"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob",
+    "resonance has no target: graph drums-909 has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter",
+    "resonance": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph drums-909 has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "drums|reso": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "resonance"
+   ],
+   "hinweise": [
+    "resonance has no target: graph drums-909 has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   ],
+   "ohne_ziel_gruende": {
+    "resonance": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph drums-909 has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "drums|stetig": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 1,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 3,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph drums-909 has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "drums|ohne": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph drums-909 has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "drums|orbit": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff",
+    "orbit"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph drums-909 has no knob named Cutoff; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph drums-909 has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "linear|cutoff": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph lin-filter has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "linear|beide": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff",
+    "resonance"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob",
+    "resonance has no target: graph lin-filter has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter",
+    "resonance": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph lin-filter has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "linear|reso": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "resonance"
+   ],
+   "hinweise": [
+    "resonance has no target: graph lin-filter has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   ],
+   "ohne_ziel_gruende": {
+    "resonance": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph lin-filter has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "linear|stetig": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 1,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 3,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph lin-filter has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "linear|ohne": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph lin-filter has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "linear|orbit": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff",
+    "orbit"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph lin-filter has a Cutoff knob (1) that is not a logarithmic range in Hz; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph lin-filter has no knob named Resonance; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "unbekannt|cutoff": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "unbekannt|beide": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff",
+    "resonance"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob",
+    "resonance has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Resonance knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter",
+    "resonance": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "unbekannt|reso": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "resonance"
+   ],
+   "hinweise": [
+    "resonance has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Resonance knob"
+   ],
+   "ohne_ziel_gruende": {
+    "resonance": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "unbekannt|stetig": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 1,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 3,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "unbekannt|ohne": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "unbekannt|orbit": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff",
+    "orbit"
+   ],
+   "hinweise": [
+    "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob"
+   ],
+   "ohne_ziel_gruende": {
+    "cutoff": "kein_filter"
+   }
+  },
+  "ziele": {
+   "cutoff": {
+    "grund": "kein_filter",
+    "text": "cutoff has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Cutoff knob"
+   },
+   "resonance": {
+    "grund": "kein_filter",
+    "text": "resonance has no target: graph nope has no known knobs; use an RB-338 track or a modular graph with a Resonance knob"
+   }
+  }
+ },
+ "rb338|cutoff": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.cutoff",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.519045
+      },
+      {
+       "beat": 2,
+       "wert": 0.519045,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "rb338|beide": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.cutoff",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.625652
+      }
+     ]
+    },
+    {
+     "ziel": "geraet.resonanz",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.25
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "rb338|reso": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.resonanz",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.5
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "rb338|stetig": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 1,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 3,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.cutoff",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.80278
+      },
+      {
+       "beat": 1,
+       "wert": 0.945265,
+       "form": "sprung"
+      },
+      {
+       "beat": 2,
+       "wert": 0.80278,
+       "form": "sprung"
+      },
+      {
+       "beat": 3,
+       "wert": 0.423799,
+       "form": "sprung"
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "rb338|ohne": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "rb338|orbit": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [
+    {
+     "ziel": "geraet.cutoff",
+     "punkte": [
+      {
+       "beat": 0,
+       "wert": 0.47849
+      }
+     ]
+    }
+   ],
+   "ohne_ziel": [
+    "orbit"
+   ],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "ohne-geraet|cutoff": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff"
+   ],
+   "hinweise": [
+    "cutoff has the target geraet.cutoff, which this track does not have (RB-338 tracks only)"
+   ]
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "ohne-geraet|beide": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff",
+    "resonance"
+   ],
+   "hinweise": [
+    "cutoff has the target geraet.cutoff, which this track does not have (RB-338 tracks only)",
+    "resonance has the target geraet.resonanz, which this track does not have (RB-338 tracks only)"
+   ]
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "ohne-geraet|reso": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "resonance"
+   ],
+   "hinweise": [
+    "resonance has the target geraet.resonanz, which this track does not have (RB-338 tracks only)"
+   ]
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "ohne-geraet|stetig": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 1,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 3,
+     "laenge": 1,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff"
+   ],
+   "hinweise": [
+    "cutoff has the target geraet.cutoff, which this track does not have (RB-338 tracks only)"
+   ]
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "ohne-geraet|ohne": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 2,
+     "ton": 36,
+     "vel": 114
+    },
+    {
+     "beat": 2,
+     "laenge": 2,
+     "ton": 40,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [],
+   "hinweise": []
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ },
+ "ohne-geraet|orbit": {
+  "clip": {
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 4,
+     "ton": 36,
+     "vel": 114
+    }
+   ],
+   "huellkurven": [],
+   "ohne_ziel": [
+    "cutoff",
+    "orbit"
+   ],
+   "hinweise": [
+    "cutoff has the target geraet.cutoff, which this track does not have (RB-338 tracks only)"
+   ]
+  },
+  "ziele": {
+   "cutoff": null,
+   "resonance": null
+  }
+ }
+}

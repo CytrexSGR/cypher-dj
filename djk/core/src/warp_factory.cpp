@@ -192,24 +192,11 @@ class WerkImpl final : public WarpWerk {
     a.epoche = st.epoche_cb;
     st.ring->setze_epoche(a.epoche);   // der Callback ist der Leser: ab jetzt gilt nur die neue Epoche
     st.ring->leeren();                 // was im Ring liegt, gehörte der alten
-#if defined(CYPHERDJ_MUTATION_WARP_SOLL_NACH_SCHREIBE) || defined(CYPHERDJ_MUTATION_WARP_SOLL_NACH_SCHREIBE_ENG)
-    // Fehlerfall: der Auftrag ist sichtbar, bevor soll ihn deckt. SCHREIBE: das Fenster steht weit offen (der Callback wartet, bis der Faden ihn gesehen hat): der Faden hält
-    // den neuesten Auftrag für überholt und verwirft ihn, die Stimme rechnet nie. SCHREIBE_ENG: die Reihenfolge der ersten Fassung ohne Wartezeit, das Fenster ist wenige
-    // Nanosekunden breit (kein Test: der Verlust tritt nur in einem Teil der Läufe auf; der Plan fährt ihn von Hand, Task 3 Step 6)
-    st.post.schreibe(a);
-    st.posts.fetch_add(1, std::memory_order_seq_cst);
-#ifndef CYPHERDJ_MUTATION_WARP_SOLL_NACH_SCHREIBE_ENG
-    for (int i = 0; i < 2000 && st.gelesen.load(std::memory_order_seq_cst) != st.posts.load(std::memory_order_seq_cst); ++i)
-      std::this_thread::sleep_for(std::chrono::microseconds(10));
-#endif
-    st.soll.store(a.epoche, std::memory_order_seq_cst);
-#else
     // Erst soll, dann der Auftrag: ein Faden, der ihn holt, findet seine Epoche gedeckt (sonst hielte er ihn für überholt und verwürfe ihn, D4); einen
     // älteren Auftrag, den er statt seiner holt, verwirft er zu Recht
     st.soll.store(a.epoche, std::memory_order_seq_cst);
     st.post.schreibe(a);
     st.posts.fetch_add(1, std::memory_order_seq_cst);
-#endif
   }
 
   void gib(int p) noexcept override {
@@ -259,14 +246,12 @@ class WerkImpl final : public WarpWerk {
   bool liest(const ArrSnapshot* s) const noexcept override {
     for (int p = 0; p < ARR_WARP_PLAETZE; ++p)
       if (st_[p].posts.load(std::memory_order_seq_cst) != st_[p].gelesen.load(std::memory_order_seq_cst)) return true;   // ein Auftrag trägt vielleicht Zeiger in s
-#ifndef CYPHERDJ_MUTATION_WARP_LIEST_OHNE_STIMME   // Fehlerfall: nur gefragt, ob gerade gelesen wird; eine Stimme, die ihr Audio später noch liest, zählt nicht
     for (const ArrAudio* x : s->audios) {
       if (x->ref > 1) continue;
       if (std::atomic_ref<int32_t>(const_cast<ArrAudio*>(x)->halter).load(std::memory_order_seq_cst) > 0) continue;   // K4: a launcher voice holds it: the cache entry outlives s   // ein anderer Schnappschuss nennt es noch (nur der Lade-Faden ändert ref, und nur er fragt): der Cache behält es, auch wenn s geht
       for (int p = 0; p < ARR_WARP_PLAETZE; ++p)
         if (st_[p].haelt.load(std::memory_order_seq_cst) == x) return true;   // eine Stimme liest es noch oder wieder: s darf nicht der letzte sein, der es nennt
     }
-#endif
     return false;
   }
 
@@ -361,12 +346,6 @@ class WerkImpl final : public WarpWerk {
         }
       }
       st.gelesen.store(p0, std::memory_order_seq_cst);   // erst jetzt ist die Kopie der Marker fertig und das Audio angemeldet (haelt): der Auftrag trägt keinen Zeiger mehr
-#ifdef CYPHERDJ_MUTATION_WARP_HALTE_NACH_GELESEN
-      if (st.aktiv) {   // Fehlerfall: das Audio wird erst nach dem Übernehmen angemeldet; dazwischen hält nichts den Schnappschuss (test_halte_block zieht das Fenster auf)
-        while (halte_block_.load(std::memory_order_relaxed) && !stop_.load(std::memory_order_relaxed)) std::this_thread::yield();
-        st.haelt.store(st.audio, std::memory_order_seq_cst);
-      }
-#endif
       ++intakes;
       tat = true;
     }
@@ -399,11 +378,7 @@ class WerkImpl final : public WarpWerk {
       }
       if (!st.ring->schreibe(st.epoche, st.geschrieben_bis, WARP_BLOCK, st.pl, st.pr)) {
         ring_voll_.fetch_add(1, std::memory_order_relaxed);
-#ifdef CYPHERDJ_MUTATION_WARP_RING_VOLL_DREHT
-        return true;   // Fehlerfall: „es gab Arbeit“, der Faden wartet nicht und dreht auf Echtzeit-Priorität, bis der Callback liest
-#else
         return tat;    // der Block bleibt liegen; der Faden wartet auf den nächsten takt() (der Callback räumt den Ring beim Lesen), er dreht nicht leer
-#endif
       }
       st.block_da = false;
       st.geschrieben_bis += WARP_BLOCK;
@@ -442,16 +417,10 @@ class WerkImpl final : public WarpWerk {
     std::memcpy(st.mf.data(), wq.frame, static_cast<std::size_t>(wq.n) * sizeof(double));
     st.w.modus = wq.modus;
     st.w.n = wq.n;
-#ifndef CYPHERDJ_MUTATION_WARP_PITCH_VERGESSEN   // Fehlerfall: die Stimme übernimmt pitch nicht, jede Transposition klingt wie pitch 1
     st.w.pitch = wq.pitch;
-#else
-    st.w.pitch = 1.0;
-#endif
     st.w.beat = st.mb.data();
     st.w.frame = st.mf.data();
-#ifndef CYPHERDJ_MUTATION_WARP_HALTE_NACH_GELESEN
     st.haelt.store(a.clip->audio, std::memory_order_seq_cst);   // zuletzt und vor gelesen.store (arbeite): liest(S) sieht den Auftrag oder das Audio, nie keins von beiden
-#endif
   }
 
   void faden(int w) {

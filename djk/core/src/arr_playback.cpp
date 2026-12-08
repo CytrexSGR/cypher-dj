@@ -14,12 +14,8 @@ void gib_wiedergabe(ArrSnapshot* s, ArrAudioCache& cache) {
   }
   cache.entsperre(*s);
   for (ArrAudio* a : s->audios) cache.gib(a);
-#ifndef CYPHERDJ_MUTATION_ARR_BK_OHNE_REF
   for (int32_t sl : s->bk_refs) cache.bk_gib(sl);
-#endif
-#ifndef CYPHERDJ_MUTATION_ARR_KIT_OHNE_REF
   for (int32_t sl : s->kit_refs) cache.kit_gib(sl);   // 1.9: kit references
-#endif
   delete s;
 }
 
@@ -89,9 +85,7 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
           if (pn == gn) format(wg + "ausgang: eine Gruppe kann nicht in sich selbst ausgeben");
           snap->gruppe_ausgang[gn - 1] = static_cast<int8_t>(pn);
         } else if (g_art == "dj") {   // DJ view places (decision 5): only a group of the live container; a nested group has `gruppe` as its output, so a DJ output is always a top group
-#ifndef CYPHERDJ_MUTATION_ARR_DJ_OHNE_LIVE   // error case: the head flag is not required
           if (!live) format(wg + "ausgang.art dj nur im Live-Projekt (Kopf live fehlt)");
-#endif
           const int64_t dn = ganz(ag, "nr", wg + "ausgang.");
           if (dn < 1 || dn > PULT_CONTAINER) format(wg + "ausgang.nr outside 1 to " + std::to_string(PULT_CONTAINER) + " (DJ output)");
           if (dj_da[dn]) {
@@ -163,10 +157,8 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
       const ArrZaehlung zz = zaehle_wiedergabe(j, spuren);   // the budgets (zu_gross) are checked in there
       n_clips = zz.n_clips; n_noten = zz.n_noten; n_warps = zz.n_warps; n_punkte = zz.n_punkte; n_lanes = zz.n_lanes; n_auto_p = zz.n_auto_p; n_hk_p = zz.n_hk_p; n_fx = zz.n_fx;
     }
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_OHNE_GESAMT   // Fehlerfall: die Gesamtgrenze der Marker aller Clips fehlt (Slice 3a, Task 15)
     if (n_punkte > static_cast<size_t>(ARR_WARP_PUNKTE_MAX))
       throw Abbruch("zu_gross", "mehr als " + std::to_string(ARR_WARP_PUNKTE_MAX) + " Warp-Marker in allen Clips");
-#endif
     snap->clips.reserve(n_clips);
     snap->noten.reserve(n_noten);
     snap->noten_id.reserve(n_noten);
@@ -204,9 +196,7 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
         if (ist_kit) {   // 1.9: a kit track names a kit folder; it has no graph and no device parameter (the kit is the whole device)
           if (++n_kit > ARR_KIT_MAX) throw Abbruch("zu_gross", wo + "more than " + std::to_string(ARR_KIT_MAX) + " kit tracks");
           const std::string kn = text(s, "kit", wo);
-#ifndef CYPHERDJ_MUTATION_ARR_KIT_NAME_UNGEPRUEFT
           if (!bk_name_ok(kn)) format(wo + "kit \"" + kn + "\": name must be 1 to 32 characters of [a-z0-9_-]");
-#endif
           if (s.contains("parameter")) format(wo + "parameter gibt es nicht bei geraet kit");
           std::snprintf(sp.kit, sizeof sp.kit, "%s", kn.c_str());
         }
@@ -298,12 +288,10 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
         sp.slot = static_cast<int>(slot);
         // a Surge slot is one host: a rack member must not share it with another member or a track (two tracks of one slot stay legal, the sink
         // knows "another track plays the slot")
-#ifndef CYPHERDJ_MUTATION_ARR_RACK_SLOT_DOPPELT
         const int sl = static_cast<int>(slot);
         if (glied ? (wirt_slot_glied.count(sl) || wirt_slot_spur.count(sl)) : wirt_slot_glied.count(sl))
           format(wo + "slot " + std::to_string(slot) + " is used twice (a Surge slot belongs to one rack member or track)");
         (glied ? wirt_slot_glied : wirt_slot_spur).insert(sl);
-#endif
       } else {
         format(wo + "art " + art + " unbekannt");
       }
@@ -421,11 +409,9 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
             if (!z.is_array() || z.size() != 2 || !z[0].is_number_integer() || !z[1].is_number_integer())
               format(wg + name + " ist kein Paar [von, bis] ganzer Zahlen");
             const int64_t a = z[0].get<int64_t>(), b = z[1].get<int64_t>();
-#ifndef CYPHERDJ_MUTATION_ARR_RACK_ZONE_UNGEPRUEFT   // error case: an inverted or out-of-range zone is taken as it is
             if (a < lo_min || b > hi_max || a > b)
               format(wg + name + " [" + std::to_string(a) + ", " + std::to_string(b) + "]: needs " + std::to_string(lo_min) + " <= von <= bis <= " +
                      std::to_string(hi_max));
-#endif
             lo = static_cast<uint8_t>(a);
             hi = static_cast<uint8_t>(b);
           };
@@ -552,13 +538,8 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
           const std::string sha = text(c, "sha256", wc);
           if (!hex64(sha)) format(wc + "sha256 nicht 64 Hex-Zeichen");
           const std::string datei = normal(text(c, "datei", wc));
-#ifdef CYPHERDJ_MUTATION_ARR_ORDNER_ROH
-          const std::string roh = ordner + "/";   // Fehlerfall: Ordner ungeprüft angehängt (ein / am Ende lehnt alles ab)
-          if (datei.compare(0, roh.size(), roh) != 0) format(wc + "datei liegt nicht im Arbeitsordner: " + datei);
-#else
           if (datei.size() <= erlaubt.size() || datei.compare(0, erlaubt.size(), erlaubt) != 0)
             format(wc + "datei liegt nicht unterhalb des Arbeitsordners " + erlaubt + ": " + datei);
-#endif
           const int64_t frames = ganz(c, "frames", wc);
           if (frames < 1) format(wc + "frames < 1");
           x.offset_frames = ganz(c, "offset_frames", wc);
@@ -566,16 +547,10 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
           // Spec 6.27: ein Wertebereich mit S2 (model.ts): gain_db −96..+24; Blenden ≥ 0 und zusammen höchstens
           // laenge_beats, mit S2s Toleranz 1e-9 (0,1 + 0,2 auf 0,3 Beats ist gültig)
           const double gain_db = zahl(c, "gain_db", wc);
-#ifdef CYPHERDJ_MUTATION_ARR_GAIN_ALT
-          if (gain_db < -200.0 || gain_db > 24.0) format(wc + "gain_db außerhalb −200 bis +24");   // Fehlerfall: alt
-#else
           if (gain_db < ARR_GAIN_DB_MIN || gain_db > ARR_GAIN_DB_MAX) format(wc + "gain_db außerhalb −96 bis +24");
-#endif
           x.gain = static_cast<float>(std::pow(10.0, gain_db / 20.0));
           if (c.contains("gain_hk")) {   // 1.12 slice 5 (D8): the gain envelope of this loop copy [copy beat, dB, formcode], the point checks of a lane, range -200..0
-#ifndef CYPHERDJ_MUTATION_ARR_HK_OHNE_PRUEFUNG   // error case: /1 takes it, and no value is checked (a rising dB value or falling beats play)
             if (!v2) format(wc + "gain_hk exists only in cypherdj-arr/2");
-#endif
             const json& hl = c.at("gain_hk");
             if (!hl.is_array() || hl.empty()) format(wc + "gain_hk is not a non-empty list");
             const size_t h0 = snap->hk_punkte.size();
@@ -588,14 +563,12 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
               p.beat = q[0].get<double>();
               const double w = q[1].get<double>();
               const int64_t fm = q[2].get<int64_t>();
-#ifndef CYPHERDJ_MUTATION_ARR_HK_OHNE_PRUEFUNG
               if (!std::isfinite(p.beat) || p.beat < 0.0) format(wq + " beat negative or not finite");
               if (!(w >= ARR_HK_DB_MIN && w <= ARR_HK_DB_MAX)) format(wq + " wert outside -200 to 0 dB");
               if (fm < 0 || fm > 2) format(wq + " form outside 0 to 2");
               if (hi > 0 && p.beat < snap->hk_punkte.back().beat) format(wq + " beats fall");
               if (hi > 1 && p.beat == snap->hk_punkte[snap->hk_punkte.size() - 1].beat && p.beat == snap->hk_punkte[snap->hk_punkte.size() - 2].beat)
                 format(wq + " three points at one beat");
-#endif
               p.wert = static_cast<float>(w);
               p.form = static_cast<uint8_t>(fm);
               snap->hk_punkte.push_back(p);
@@ -605,11 +578,7 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
           }
           x.ein_beats = zahl(c, "ein_beats", wc);
           x.aus_beats = zahl(c, "aus_beats", wc);
-#ifdef CYPHERDJ_MUTATION_ARR_GAIN_ALT
-          const double toleranz = 0.0;
-#else
           const double toleranz = ARR_BLENDE_TOLERANZ;
-#endif
           if (x.ein_beats < 0.0 || x.aus_beats < 0.0 || x.ein_beats + x.aus_beats > x.laenge_beats + toleranz)
             format(wc + "ein_beats/aus_beats negativ oder zusammen länger als der Clip");
           ArrAudio*& a = je_sha[sha];
@@ -622,9 +591,7 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
             format(wc + "frames weicht für dasselbe sha256 ab");
           }
           x.audio = a;
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_IN_V1
           if (c.contains("warp") && !v2) format(wc + "warp gibt es erst in cypherdj-arr/2");   // auch null, wie ausgang (Fehlerfall: auch /1 nimmt einen Warp)
-#endif
           if (c.contains("warp") && !c.at("warp").is_null()) {   // Paket 1.13
             const std::string ww = wc + "warp.";
             const json& wj = c.at("warp");
@@ -637,30 +604,20 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
             // Paket 1.13 Slice 2: complex und tones rechnet Bungee im Warp-Werk. Ein Kern ohne Bungee lehnt sie beim Laden ab, statt still
             // RE-PITCH zu spielen (falsche Tonhöhe, im Takt): die vorige Wiedergabe spielt weiter, der Seiten-Server meldet den Grund.
 #if !defined(CYPHERDJ_BUNGEE) || defined(CYPHERDJ_TEST_OHNE_MASCHINE)
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_MASCHINE_STILL   // Fehlerfall: der Lader nimmt den Modus ohne Maschine an und spielt ihn als RE-PITCH
             if (arr_warp_werk_modus(static_cast<int32_t>(modus)))
               throw Abbruch("warp_maschine_fehlt", ww + "modus " + std::to_string(modus) + " braucht einen Kern mit Bungee (CYPHERDJ_BUNGEE)");
-#endif
 #endif
             double pitch = 1.0;   // Slice 5: fehlt = 1
             if (wj.contains("pitch")) {
               pitch = zahl(wj, "pitch", ww);   // Text, null, nicht endlich: format
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_PITCH_OHNE_GRENZE   // Fehlerfall: jedes positive pitch gilt (Bungee bekäme ein Korn über seinem Puffer)
               if (!(pitch >= ARR_WARP_PITCH_MIN * (1.0 - 1e-9) && pitch <= ARR_WARP_PITCH_MAX * (1.0 + 1e-9)))
                 format(ww + "pitch " + std::to_string(pitch) + " außerhalb " + std::to_string(ARR_WARP_PITCH_MIN) + " bis " + std::to_string(ARR_WARP_PITCH_MAX));
-#else
-              if (!(pitch > 0.0)) format(ww + "pitch nicht positiv");
-#endif
               if (modus == ARR_WARP_REPITCH && pitch != 1.0) format(ww + "pitch bei repitch: RE-PITCH folgt dem Tempo");
               if (modus == ARR_WARP_BEATS && pitch != 1.0) format(ww + "pitch bei beats: BEATS nimmt keine Tonhöhe (D6b)");
             }
             const json& wl = feld(wj, "w", ww);
             if (!wl.is_array()) format(ww + "w ist keine Liste");
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_OHNE_GRENZE   // Fehlerfall: ein Marker und mehr als 4096 gelten als gültig
-            if (wl.empty())
-#else
             if (wl.size() < 2 || wl.size() > static_cast<size_t>(ARR_WARP_MARKER_MAX))
-#endif
               format(ww + "w hat " + std::to_string(wl.size()) + " Marker, erlaubt sind 2 bis " + std::to_string(ARR_WARP_MARKER_MAX));
             const size_t p0 = snap->warp_beat.size();
             for (size_t mi = 0; mi < wl.size(); ++mi) {
@@ -671,10 +628,8 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
               if (!std::isfinite(b) || !std::isfinite(fr)) format(wm + " nicht endlich");
               if (std::fabs(b) > 1e6) format(wm + " beat außerhalb ±1e6");
               if (fr < 0.0 || fr > 1.1e12) format(wm + " frame außerhalb 0 bis 1,1e12");
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_OHNE_STEIGEND   // Fehlerfall: fallende Marker laden (W(b) wäre nicht mehr eindeutig)
               if (mi > 0 && !(b > snap->warp_beat.back())) format(wm + " beat nicht streng steigend");
               if (mi > 0 && !(fr > snap->warp_frame.back())) format(wm + " frame nicht streng steigend");
-#endif
               snap->warp_beat.push_back(b);
               snap->warp_frame.push_back(fr);
             }
@@ -701,10 +656,8 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
                 if (!std::isfinite(b) || !std::isfinite(fr)) format(we + " nicht endlich");
                 if (std::fabs(b) > 1e6) format(we + " beat außerhalb ±1e6");
                 if (fr < 0.0 || fr > 1.1e12) format(we + " frame außerhalb 0 bis 1,1e12");
-#ifndef CYPHERDJ_MUTATION_ARR_BEATS_OHNE_STEIGEND   // Fehlerfall: fallende Einheiten laden (beats_einheit fände die falsche)
                 if (ei > 0 && !(b > snap->warp_beat.back())) format(we + " beat nicht streng steigend");
                 if (ei > 0 && !(fr > snap->warp_frame.back())) format(we + " frame nicht streng steigend");
-#endif
                 snap->warp_beat.push_back(b);
                 snap->warp_frame.push_back(fr);
               }
@@ -816,26 +769,26 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
             format(wl + "ziel " + zname + " only on an RB-338 track");
           if (az->geraet == 2 && !(sp.art == ArrArt::intern && std::strcmp(sp.geraet, "bk") == 0))   // 1.12 slice 7: the knobs are the Baukasten device's
             format(wl + "ziel " + zname + " only on a Baukasten (bk) track");
+          if (az->geraet == 3 && !(sp.art == ArrArt::wirt))   // strand F: the Surge CC lanes are a Wirt track's
+            format(wl + "ziel " + zname + " only on a Wirt (Surge) track");
           bool relativ = false;   // 1.12 slice 5: a summand lane of the value stack; absent or false: an absolute lane (only in /2, like `auto` itself)
           if (l.contains("relativ")) {
             if (!l.at("relativ").is_boolean()) format(wl + "relativ is not a boolean");
             relativ = l.at("relativ").get<bool>();
           }
+          if (relativ && az->geraet == 3) format(wl + "ziel " + zname + " takes no relative lane");   // a CC is absolute (7 bit), there is no base value to add to
           if (relativ && az->nur_sprung) format(wl + "ziel " + zname + " takes no relative lane");
           if (az->ziel == ARR_AUTO_SEND) {   // a send lane automates an existing return of the playback, absolute only
             if (relativ) format(wl + "ziel " + zname + " takes no relative lane");
             if (!snap->ret_da[az->param]) format(wl + "ziel " + zname + ": the playback has no return " + std::to_string(az->param + 1));
           }
           for (size_t k = l0; k < snap->auto_lane_liste.size(); ++k)
-#ifdef CYPHERDJ_MUTATION_ARR_REL_OHNE_EINDEUTIG   // error case: the uniqueness check ignores the flag, an absolute and a relative lane of one target count as "twice"
-            if (snap->auto_lane_liste[k].ziel == az->ziel && snap->auto_lane_liste[k].param == az->param)
-#else
             if (snap->auto_lane_liste[k].ziel == az->ziel && snap->auto_lane_liste[k].param == az->param && snap->auto_lane_liste[k].relativ == relativ)
-#endif
               format(wl + "ziel " + zname + (relativ ? " relative twice on one track" : " twice on one track"));
           ArrAutoLane lane{};
           lese_auto_punkte(l, wl, *az, zname, relativ, *snap, lane);
           snap->auto_lane_liste.push_back(lane);
+          if (az->geraet == 3) sp.bk_rastet |= uint64_t{1} << az->param;   // strand F: the Wirt sink takes the CC of the note's own beat, one quantum ahead of it
         }
         sp.n_auto = static_cast<int>(snap->auto_lane_liste.size() - l0);
         sp.auto_lanes = sp.n_auto ? snap->auto_lane_liste.data() + l0 : nullptr;
@@ -931,18 +884,14 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
     if (std::string m; !arr_schluessel_versatz(*snap, &m)) format(m);
   } catch (const Abbruch& a) {
     for (int32_t sl : snap->bk_refs) cache.bk_gib(sl);   // S20: graph references taken so far
-#ifndef CYPHERDJ_MUTATION_ARR_KIT_FEHLER_OHNE_GIB
     for (int32_t sl : snap->kit_refs) cache.kit_gib(sl);   // 1.9: kit references taken so far
-#endif
     for (ArrAudio* x : geholt) cache.gib(x);
     erg.grund = a.grund;
     erg.meldung = pfad + ": " + a.what();
     return erg;
   } catch (const std::exception& e) {
     for (int32_t sl : snap->bk_refs) cache.bk_gib(sl);   // S20: graph references taken so far
-#ifndef CYPHERDJ_MUTATION_ARR_KIT_FEHLER_OHNE_GIB
     for (int32_t sl : snap->kit_refs) cache.kit_gib(sl);   // 1.9: kit references taken so far
-#endif
     for (ArrAudio* x : geholt) cache.gib(x);
     erg.grund = "format";
     erg.meldung = pfad + ": " + e.what();
@@ -950,9 +899,7 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
   }
   if (std::string g, m; !cache.sperre(*snap, g, m)) {   // K1-Fix 8: Kopf und Felder gesperrt und gebucht
     for (int32_t sl : snap->bk_refs) cache.bk_gib(sl);   // S20: graph references taken so far
-#ifndef CYPHERDJ_MUTATION_ARR_KIT_FEHLER_OHNE_GIB
     for (int32_t sl : snap->kit_refs) cache.kit_gib(sl);   // 1.9: kit references taken so far
-#endif
     for (ArrAudio* x : geholt) cache.gib(x);
     erg.grund = g;
     erg.meldung = pfad + ": " + m;

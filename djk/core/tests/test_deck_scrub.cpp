@@ -2,8 +2,6 @@
 // das Material an der Handposition, Tempo und Richtung folgen der Hand, Stillstand ist Stille. Material wie test_deck_varispeed:
 // Frame f trägt links f, Catmull-Rom auf einer Geraden ist exakt, die Ausgabe zeigt also bei |Rate| ≥ 0,05 (volle Lautstärke)
 // die gebrochene Leseposition selbst. Dazu ein Sinus für die Glätte (Sprung zwischen zwei Samples, besonders an Blockgrenzen).
-// Fehlerfall: CYPHERDJ_MUTATION_SCRUB_OHNE_GLAETTUNG (die Position springt je Block auf das Ziel) muss diesen Test
-// scheitern lassen (CMake test_mutation, WILL_FAIL).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

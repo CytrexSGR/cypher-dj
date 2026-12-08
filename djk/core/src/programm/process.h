@@ -1,5 +1,5 @@
 // cypherdj-kern: the JACK callback process() and the state it shares with main() (moved out of main.cpp, behaviour unchanged).
-// Program code, not library: built only into cypherdj-kern and the kern_mutation() targets (djk/core/CMakeLists.txt), never into
+// Program code, not library: built only into cypherdj-kern (djk/core/CMakeLists.txt), never into
 // cypherdj_kernbib (src/*.cpp is globbed into the library, src/programm/ is not). Every global is defined once in process.cpp.
 #pragma once
 

@@ -137,6 +137,8 @@
 #include <cerrno>
 
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -1048,6 +1050,21 @@ int main(int argc, char** argv) {
           if (gu) st.grenze_ns = std::atoll(gu) * 1000;
           arr_m.setze_spur_test(st);
         }
+        // Delay seam: KOSTEN_SPUR_VERZOEGERN_US=<us> makes every KOSTEN_SPUR_VERZOEGERN_JEDE-th (default 997) unit that a pool worker lane starts
+        // spin for <us> before it computes, through the SpurHaken::vor hook (test only, nothing in the product changes). It makes a late worker
+        // reproducible: above the hard limit (KOSTEN_SPUR_GRENZE_US, product 75 % of the block period) the unit is dropped, below it joins late.
+        if (const char* vz = std::getenv("KOSTEN_SPUR_VERZOEGERN_US")) {
+          static std::atomic<long long> verz_us{0}, verz_jede{997}, verz_n{0};
+          verz_us.store(std::atoll(vz));
+          if (const char* vj = std::getenv("KOSTEN_SPUR_VERZOEGERN_JEDE")) verz_jede.store(std::max(1LL, std::atoll(vj)));
+          static cdj::SpurHaken haken;
+          haken.vor = [](int bahn) {
+            if (bahn < 1 || (verz_n.fetch_add(1) + 1) % verz_jede.load() != 0) return;
+            const int64_t bis = jetzt_ns() + verz_us.load() * 1000;
+            while (jetzt_ns() < bis) cdj::cpu_pause();
+          };
+          arr_m.setze_spur_haken(&haken);
+        }
       }
       std::fprintf(stderr, "kosten_arr: %s: HallPool on, %d workers (asked %d), cpus %d,%d,%d, frist_us %lld\n", lage, hall_pool->faeden(), he.faeden, he.cpus[0], he.cpus[1], he.cpus[2], static_cast<long long>(hall_pool->frist_us()));
     } else {
@@ -1569,7 +1586,9 @@ int main(int argc, char** argv) {
       const cdj::ArrSpurLauf& sl_h = l.kern->arrangement().spur_lauf();   // mehrkern slice 3.2: the positive counters of phase Q ("on" must not be a silent no)
       std::printf("HASH lane=%s pm=%016llx out=%016llx blocks=%llu pool_jobs=%llu hall_jobs=%llu pool_spaet=%llu pool_zurueck=%llu pool_an=%d block=%d "
                   "spur_blocks_parallel=%llu spur_einheiten_worker=%llu spur_einheiten_caller=%llu spur_seriell_weg=%llu spur_seriell_wenig=%llu spur_seriell_fifo=%llu "
-                  "spur_seriell_plan=%llu spur_seriell_aus=%llu spur_seriell_spaet=%llu spur_haengt=%llu spur_warte_spaet=%llu spur_warte_max_us=%lld spur_rack_worker=%llu spur_rack_caller=%llu\n", lage,
+                  "spur_seriell_plan=%llu spur_seriell_aus=%llu spur_seriell_spaet=%llu spur_haengt=%llu spur_warte_spaet=%llu spur_warte_max_us=%lld "
+                  "spur_rack_worker=%llu spur_rack_caller=%llu "
+                  "spur_abgekoppelt=%llu spur_ausgesetzt=%llu spur_seriell_abgekoppelt=%llu spur_verworfen=%llu\n", lage,
                   (unsigned long long)hash_pm, (unsigned long long)hash_out, (unsigned long long)hash_bloecke, pool_jobs, hall_jobs,
                   (unsigned long long)(hall_pool ? hall_pool->spaet() : 0), (unsigned long long)(hall_pool ? hall_pool->zurueck() : 0), (int)(hall_pool && hall_pool->an()), kosten_block(),
                   (unsigned long long)sl_h.z.blocks_parallel, (unsigned long long)sl_h.einheiten_worker(), (unsigned long long)sl_h.z.einheiten_caller,
@@ -1577,7 +1596,9 @@ int main(int argc, char** argv) {
                   (unsigned long long)sl_h.z.seriell_plan, (unsigned long long)sl_h.z.seriell_aus, (unsigned long long)sl_h.z.seriell_spaet,
                   (unsigned long long)(hall_pool ? hall_pool->haengt(cdj::HallPool::SPUR) : 0), (unsigned long long)sl_h.z.warte_spaet, (long long)sl_h.warte_max_us(),
                   (unsigned long long)(l.kern->arrangement().spur_arbeit(1).rack_einheiten + l.kern->arrangement().spur_arbeit(2).rack_einheiten + l.kern->arrangement().spur_arbeit(3).rack_einheiten),   // rack tracks (with all members) computed on a pool worker lane
-                  (unsigned long long)l.kern->arrangement().spur_arbeit(0).rack_einheiten);
+                  (unsigned long long)l.kern->arrangement().spur_arbeit(0).rack_einheiten,
+                  (unsigned long long)sl_h.z.abgekoppelt, (unsigned long long)sl_h.z.ausgesetzt, (unsigned long long)sl_h.z.seriell_abgekoppelt,
+                  (unsigned long long)sl_h.verworfen());
     }
     bericht(lage, us);
     if (r32o && !us_rampe.empty()) {

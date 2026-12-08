@@ -437,3 +437,36 @@ on one offbeat per bar (B2).
 answer shows the period you wrote (`periode_takte` 8 or 16).
 
 **Pitfall:** moving the steps and the notes together. When both change every bar the ear has nothing steady to hold on to.
+
+## B17: The octave double: 16 to 21 ms late, a little off centre
+
+**When:** the bass is right but narrow or dull, and K16 says the real bass stays mono.
+
+**Play:** the same notes one octave higher on a richer instrument, delayed about 16 to 21 ms (the book says 30 to 40 ticks of its DAW; this studio has no ticks, so set milliseconds), the double and the bass panned slightly in opposite directions:
+
+```strudel
+// key: F:minor
+// bars: 1
+note("f1 ~ f1 ~ ab1 ~ g1 ~").clip(0.8)
+```
+
+```strudel
+// key: F:minor
+// bars: 1
+note("f2 ~ f2 ~ ab2 ~ g2 ~").clip(0.8).late(0.01)
+```
+
+`.late(0.01)` is 0.01 cycle, and a Strudel cycle is one bar (generator code), so 20 ms when a bar is 2 s (120 BPM): ms / (240000 / BPM) for other tempi.
+On a project track a note's `beat` can be fractional: 0.04 beat at 120 BPM moved the onset by 19.6 ms (measured). A per-track offset without touching notes: the insert `fx-zeitausgleich`
+(k1 Coarse and k4 Time, each +-10.1 ms around a fixed 10.25 ms). High-pass the double above about 150 Hz, pan only that track about
++-15 percent (`pan` lane); the true bass stays at the centre (X8).
+
+**Why it works:** the short delay and the opposite pan give character and width without a chorus. Chorus on a bass smooths the edge but widens the low end; a medium drive adds bite.
+
+**Vary:** the double only on the offbeats.
+
+**Check:** `spektrum` and a mono sum with `mischung`: no dip around 60 to 120 Hz.
+
+**Pitfall:** delaying the real bass; only the double gets the offset (`.late`, fractional note beats or `fx-zeitausgleich`).
+
+Source: Pejrolo/Metcalfe 2017, doubling the bass.

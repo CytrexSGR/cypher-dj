@@ -3,19 +3,13 @@
 // are remembered as pending entries when the net thread queues them; the mirror changes only when the callback's quittung
 // for that command arrives (status 1, 2, 3 or 5), so a refusal inside the callback (ki_gestoppt, ausserhalb_bereich) never
 // shows. Every changed slot goes out as /e/graph; /k/graph/frage answers all slots. Net thread only, no realtime code.
-//
-// Mutation switches (each guards exactly one rule, see test_netz_graph_*_mutation in CMakeLists.txt):
-//   CYPHERDJ_MUTATION_GRAPH_OHNE_QUITTUNG     a command applies at once instead of waiting for its quittung
-//   CYPHERDJ_MUTATION_GRAPH_AUCH_AUF_6        a refusal (status 6) applies as well
-//   CYPHERDJ_MUTATION_GRAPH_KIT_BLEIBT        a kit/midi announce does not clear the stream's graph
-//   CYPHERDJ_MUTATION_GRAPH_FRAGE_NUR_BELEGT  /k/graph/frage skips empty slots
-//   CYPHERDJ_MUTATION_GRAPH_OHNE_QUELLE       a quittung matches its pending entry by id alone
 #include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
 
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 
 namespace cdj {
 
@@ -26,12 +20,6 @@ namespace {
 constexpr size_t GRAPH_WARTEND_MAX = 64;  // oldest entry is dropped beyond this
 constexpr int GRAPH_STROEME = 16;
 
-bool quelle_gueltig(const char* q) {
-  for (const auto& n : v::werte::quelle)
-    if (n == q) return true;
-  return false;
-}
-
 }  // namespace
 
 bool Netz::graph_paket(const v::Adresse* a, const osc::Nachricht& m) {
@@ -39,15 +27,12 @@ bool Netz::graph_paket(const v::Adresse* a, const osc::Nachricht& m) {
   namespace f = v::feld::k_graph_frage;
   const int64_t id = m.werte[f::id].h;
   const char* quelle = m.werte[f::quelle].s;
-  if (!quelle_gueltig(quelle)) {
+  if (!netz_hilfe::quelle_ok(quelle)) {
     quittung(id, quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
     return true;
   }
   for (const auto& slot : v::werte::graph_platz) {
     const std::string name = graph_platz_name(std::string(slot));
-#ifdef CYPHERDJ_MUTATION_GRAPH_FRAGE_NUR_BELEGT
-    if (name.empty()) continue;  // fault case: empty slots are not reported
-#endif
     sende_graph(std::string(slot).c_str(), name);
   }
   quittung(id, quelle, 1, stand_sample_, stand_beat_, "");
@@ -57,30 +42,16 @@ bool Netz::graph_paket(const v::Adresse* a, const osc::Nachricht& m) {
 
 void Netz::graph_vormerken(int64_t id, const char* quelle, const char* kanal, const char* name, int strom) {
   GraphWartend w{id, quelle, kanal, name, strom};
-#ifdef CYPHERDJ_MUTATION_GRAPH_OHNE_QUITTUNG
-  graph_anwenden(w);  // fault case: applied before the callback has answered
-#else
   graph_wartend_.push_back(std::move(w));
   while (graph_wartend_.size() > GRAPH_WARTEND_MAX) graph_wartend_.pop_front();
-#endif
 }
 
 void Netz::graph_quittung(const Ereignis& e) {
   for (auto it = graph_wartend_.begin(); it != graph_wartend_.end(); ++it) {
-#ifdef CYPHERDJ_MUTATION_GRAPH_OHNE_QUELLE
-    if (it->id != e.id) continue;  // fault case: the id alone decides
-#else
     if (it->id != e.id || it->quelle != e.quelle) continue;
-#endif
     GraphWartend w = std::move(*it);
     graph_wartend_.erase(it);
     bool annehmen = e.status == 1 || e.status == 2 || e.status == 3 || e.status == 5;
-#ifdef CYPHERDJ_MUTATION_GRAPH_AUCH_AUF_6
-    annehmen = annehmen || e.status == 6;  // fault case: a refusal applies
-#endif
-#ifdef CYPHERDJ_MUTATION_GRAPH_KIT_BLEIBT
-    if (w.name.empty() && w.strom > 0) annehmen = false;  // fault case: a kit/midi announce leaves the graph on the stream
-#endif
     if (annehmen) graph_anwenden(w);
     return;
   }

@@ -18,7 +18,8 @@
 // gesendeter Befehl verschiebt seine Wirkung, das Ergebnis ist dann nicht aussagekräftig. Umgekehrt ist eine Meldung, die
 // mehr als 48 Samples vor ihrem eigenen Sample eintrifft, ein Fehler der Attrappe (Befund zu_frueh, Folge rot): Last
 // macht Meldungen nur später, nie früher.
-// Ports (ROADMAP Z2): Attrappe auf 47100 + 1000·k, Läufer auf 47140 + 1000·k; k aus CYPHERDJ_INSTANZ (a = 1 … i = 9).
+// Ports (ROADMAP Z2): mock core on the kern base + 1000·k, runner on the pruefstand base + 1000·k (docs/interfaces/ports.json);
+// k from CYPHERDJ_INSTANZ (a = 1 ... i = 9).
 //
 // Aufruf: node realtime.mjs [--vertrag DIR] [--material DIR] [--mutation m] [--bericht datei.json] folge.jsonl ...
 
@@ -28,6 +29,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
+import { dienstPort, instanzK as instanzKvon, BUCHSTABEN_SEITENTESTS } from '../ports.ts';
 import { kodiere, kodiereBundle, dekodiere } from './osc.mjs';
 import { AUSGABEN, REGLER } from './contract.mjs';
 import { ausgelassen, leseFolge, letztesSample, oscWerte, pruefeArten, urteile, material, HAND_VORLAUF } from './sequence.mjs';
@@ -45,9 +47,9 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { for (const k of
 
 export function instanzK() {
   const i = process.env.CYPHERDJ_INSTANZ ?? '';
-  if (i === '') return 0;
-  if (!/^[a-m]$/.test(i)) throw new Error(`CYPHERDJ_INSTANZ=${i}: erlaubt sind a bis m oder leer`);   // j..m: the page-test shards of alles.sh
-  return 'abcdefghijklm'.indexOf(i) + 1;
+  const k = instanzKvon(i, BUCHSTABEN_SEITENTESTS);   // j..m: the page-test shards of alles.sh
+  if (k === null) throw new Error(`CYPHERDJ_INSTANZ=${i}: erlaubt sind a bis m oder leer`);
+  return k;
 }
 
 function feldIndex(adresse) {
@@ -79,8 +81,8 @@ export function wertAusReihe(r, s, { fortlaufend = false } = {}) {
 export async function fahreEchtzeit(zeilen, { ab, mutationen = [], name = 'echtzeit' } = {}) {
   pruefeArten(zeilen);
   const k = instanzK();
-  const kernPort = 47100 + 1000 * k;
-  const eigenerPort = 47140 + 1000 * k;
+  const kernPort = dienstPort('kern', k);
+  const eigenerPort = dienstPort('pruefstand', k);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'attrappe-echtzeit-'));
   const konfig = path.join(dir, 'kern.toml');
   fs.writeFileSync(konfig, 'version = 1\npruefmodus = true\n');

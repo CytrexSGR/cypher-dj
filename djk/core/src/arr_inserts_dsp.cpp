@@ -54,11 +54,7 @@ void ArrInserts::setze_dsp(int s, int m) {
     saett_[s - INS_G_SAETT0]->setze_form(std::isfinite(kv) ? static_cast<int>(std::lround(std::clamp(kv, 0.0f, 2.0f))) : 0, static_cast<double>(e[INS_P_SAETT_DECKE]));
     // strand 13 slice 2: the knee of the Hard curve (dB, the module clamps to 0..12 and ignores a non-finite value); 0, the default of a project without the row, is the sharp corner of before
     if (neu || e[INS_SAETT_KNIE] != angewandt_[s][INS_SAETT_KNIE]) saett_[s - INS_G_SAETT0]->setze_knie(static_cast<double>(e[INS_SAETT_KNIE]));
-#ifdef CYPHERDJ_MUTATION_INS_SAETT_AUS_NACH_DRIVE
-    saett_[s - INS_G_SAETT0]->setze(static_cast<double>(e[INS_P_SAETT_OUT]), static_cast<double>(e[INS_P_SAETT_DRIVE]), static_cast<double>(e[INS_P_SAETT_MIX]));   // error case: drive and output gain swapped
-#else
     saett_[s - INS_G_SAETT0]->setze(static_cast<double>(e[INS_P_SAETT_DRIVE]), static_cast<double>(e[INS_P_SAETT_OUT]), static_cast<double>(e[INS_P_SAETT_MIX]));
-#endif
   } else if (s >= INS_G_HOST0) {
     // plan 1.11: a host stage has no setting to give (the row an is read by the chain); it must never fall into the limiter branch below
   } else if (s >= INS_G_BILD0) {   // strand 5 slice 3: the imager ramps a changed width and crosses its filter sets on a crossover move over 10 ms itself
@@ -122,20 +118,10 @@ void ArrInserts::setze_dsp(int s, int m) {
         else if (e[k] != angewandt_[s][k]) cypher_bk_regler(h, static_cast<uint32_t>(k), e[k]);
       }
   } else if (s >= INS_G_UTIL0) {
-#ifdef CYPHERDJ_MUTATION_INS_UTIL_BREITE_FEST
-    cypherdj::dsp::UtilityParameter p = util_einstellung(e);   // error case: the stage ignores the breite row and keeps the width at 100 %
-    p.breite_prozent = 100.0f;
-    util_[s - INS_G_UTIL0]->setze(p);
-#else
     util_[s - INS_G_UTIL0]->setze(util_einstellung(e));   // arr-fx slice 1: the module ramps a changed matrix over 10 ms itself
-#endif
   } else {
     cypherdj::dsp::KanalLimiter& q = *lim_[s - INS_G_LIM0];
-#ifdef CYPHERDJ_MUTATION_INS_LIM_DECKE_FEST
-    q.setze_decke_db(-1.0f);   // error case: the stage ignores the decke row and stays at the default ceiling
-#else
     q.setze_decke_db(e[INS_P_LIM_DECKE]);
-#endif
     q.setze_abklingen_ms(e[INS_P_LIM_ABKLINGEN]);
   }
   std::memcpy(angewandt_[s] + 1, e + 1, sizeof(float) * static_cast<size_t>(n - 1));

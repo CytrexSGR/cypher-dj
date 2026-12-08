@@ -147,6 +147,6 @@ test('F: 12 lanes per track hold 8 of the 32 knobs and the four mixer lanes', ()
 test('G: the target lists agree: the model, the envelope list and the owner lists', () => {
   assert.deepEqual([...BK_ZIELE], KNOEPFE);
   assert.deepEqual([...RB_ZIELE], RB);
-  assert.deepEqual(AUTO_ZIELE.filter((z) => z.startsWith('geraet.')), [...RB, ...KNOEPFE]);
-  assert.deepEqual(HK_ZIELE.filter((z) => z.startsWith('geraet.')), [...RB, ...KNOEPFE]);
+  assert.deepEqual(AUTO_ZIELE.filter((z) => z.startsWith('geraet.') && !z.startsWith('geraet.cc')), [...RB, ...KNOEPFE]);   // geraet.cc<c>: Surge CC lanes (strand F)
+  assert.deepEqual(HK_ZIELE.filter((z) => z.startsWith('geraet.') && !z.startsWith('geraet.cc')), [...RB, ...KNOEPFE]);
 });

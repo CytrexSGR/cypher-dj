@@ -18,7 +18,7 @@ const { baueKatalog } = await import(path.join(OB, 'catalog.mjs'));
 const { wav } = await import(path.join(OB, 'proj_context.mjs'));
 const { ruf, warte, CYPHER } = await import(path.join(OB, 'proj_stack.mjs'));
 const SHA = 'e'.repeat(64);
-// stems run on the GPU only (werkstatt/stems.py, keine_gpu); without an NVIDIA device the real runs cannot finish
+// the real runs use the GPU stand-in separators (werkstatt/stems.py, --geraet gpu path); without an NVIDIA device they cannot finish
 const OHNE_GPU = !fs.existsSync('/dev/nvidia0') && 'no NVIDIA GPU: stems run on the GPU only';
 
 // vonAndreas: die Spur entsteht ohne x-djk-quelle (= andreas, transport.ts:36-38); sonst legt Cypher sie an (Riegel nur_andreas_spur, D15)

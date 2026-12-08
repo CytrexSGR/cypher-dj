@@ -63,6 +63,15 @@ def schreibe(pfad, daten):
     pfad.write_text(json.dumps(daten, indent=1, ensure_ascii=False) + "\n")
 
 
+def main_aus(geraete):
+    """The shared main() of the builders: writes demos/ and paneele/ for each device {name: fn() -> (graph, panel)} and reports it."""
+    for name, fn in geraete.items():
+        g, p = fn()
+        schreibe(HIER / "demos" / f"{name}.json", g)
+        schreibe(HIER / "paneele" / f"{name}.json", p)
+        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+
+
 def graph(name, namen, knoten, kanten):
     return {"format": "baukasten/2", "name": name, "stimmen": 1, "regler_namen": {str(k): v for k, v in namen.items()},
             "knoten": knoten, "kanten": kanten}
@@ -265,11 +274,7 @@ GERAETE = {"fx-tremolo": tremolo, "fx-chorus": chorus, "fx-flanger-sync": flange
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

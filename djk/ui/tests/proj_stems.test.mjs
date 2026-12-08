@@ -80,6 +80,21 @@ test('Stems GPU only: gpu_belegt from the child ends the run with that reason an
   assert.equal(fs.existsSync(path.join(z.offen().ordner, 'stems')), false);
 });
 
+test('Stems CPU: a range that does not fit the free main memory ends with zu_wenig_speicher and a clear text, nothing is changed (no OOM kill)', async (t) => {
+  const alt = process.env.CYPHERDJ_STEMS_SPEICHER_FREI_MB;
+  process.env.CYPHERDJ_STEMS_SPEICHER_FREI_MB = '10';                          // the child reads it; the real separator is selected, the model is never loaded
+  t.after(() => { if (alt === undefined) delete process.env.CYPHERDJ_STEMS_SPEICHER_FREI_MB; else process.env.CYPHERDJ_STEMS_SPEICHER_FREI_MB = alt; });
+  const z = await mitStems(t, { trenner: 'modell' });
+  const rev = z.projekt().rev;
+  assert.equal(z.stems.starte({ clip_id: 'c1', geraet: 'cpu' }, 'andreas').code, 200);
+  const e = await z.ende();
+  assert.deepEqual([e.zustand, e.grund], ['fehler', 'zu_wenig_speicher']);
+  assert.match(e.text, /main memory/);
+  assert.match(e.detail, /10 MB of main memory free/);
+  assert.equal(z.projekt().rev, rev);
+  assert.equal(fs.existsSync(path.join(z.offen().ordner, 'stems')), false);
+});
+
 test('S6 (Review MINOR 5): schreibeWavAusF32Stueckweise = schreibeWavAusF32 Byte für Byte; die Ereignisschleife läuft dabei weiter', async (t) => {
   const { schreibeWavAusF32, schreibeWavAusF32Stueckweise } = await import('../project/recording.ts');
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-wav-')); t.after(() => fs.rmSync(d, { recursive: true, force: true }));
@@ -332,15 +347,62 @@ test('S6 D10 (since M9, 2026-11-07): quantum unknown → kein_kernstand; at 128 
   assert.equal((await z.ende(10000)).zustand, 'fertig', 'a quantum change mid-run does not abort');
 });
 
-test('Stems D7 (2026-11-06): geraet gpu is the default and starts, cpu → stems_nur_gpu, anything else → argument_ungueltig', async (t) => {
-  const { STEMS_NUR_GPU } = await import('../areas/proj/stems.ts');
-  assert.equal(STEMS_NUR_GPU, true);
-  const z = await mitStems(t);
-  assert.throws(() => z.stems.starte({ clip_id: 'c1', geraet: 'tpu' }, 'andreas'), (e) => e.fehler === 'argument_ungueltig');
-  assert.throws(() => z.stems.starte({ clip_id: 'c1', geraet: 'cpu' }, 'andreas'), (e) => e.fehler === 'stems_nur_gpu' && e.code === 400);
+test('Stems geraet (2026-12-08): auto is the default, gpu and cpu start, anything else → argument_ungueltig, stems_nur_gpu is gone', async (t) => {
+  const z = await mitStems(t, { trenner: 'identitaet_cpu' });
+  assert.throws(() => z.stems.starte({ clip_id: 'c1', geraet: 'tpu' }, 'andreas'), (e) => e.fehler === 'argument_ungueltig' && e.code === 400);
   assert.equal(z.stand(), undefined, 'kein Lauf entstanden');
-  assert.equal(z.stems.starte({ clip_id: 'c1', geraet: 'gpu' }, 'andreas').code, 200);
-  assert.equal((await z.ende()).zustand, 'fertig');
+  for (const geraet of [undefined, 'auto', 'cpu']) {                                      // gpu would need the GPU; its refusals are tested below
+    const n0 = z.projekt().spuren.length;
+    assert.equal(z.stems.starte({ clip_id: 'c1', ...(geraet ? { geraet } : {}) }, 'andreas').code, 200, String(geraet));
+    const e = await z.ende();
+    assert.equal(e.zustand, 'fertig', JSON.stringify(e));
+    assert.equal(e.geraet, 'cpu', 'the end state names the device the child used');
+    assert.equal(e.modell, 'htdemucs');
+    await z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas');
+    assert.equal(z.projekt().spuren.length, n0);
+  }
+});
+
+test('Stems CPU path: four tracks (Drums, Bass, Other, Vocals), nothing dropped, the original muted, one undo step', async (t) => {
+  const z = await mitStems(t, { trenner: 'identitaet_cpu' });
+  const n0 = z.projekt().spuren.length;
+  assert.equal(z.stems.starte({ clip_id: 'c1', geraet: 'cpu' }, 'andreas').code, 200);
+  const e = await z.ende();
+  assert.equal(e.zustand, 'fertig', JSON.stringify(e));
+  const p = z.projekt();
+  assert.equal(p.spuren.length, n0 + 4);
+  assert.deepEqual(p.spuren.slice(1, 5).map((s) => s.name.split(' ').at(-1)), ['Drums', 'Bass', 'Other', 'Vocals']);
+  assert.equal(p.spuren[0].clips[0].stumm, true);
+  assert.equal(fs.readdirSync(path.join(z.offen().ordner, 'stems')).length, 4);
+});
+
+test('Stems CPU: the lage tells the page whether a run goes to the GPU or to the slow CPU path, probed once', async (t) => {
+  let proben = 0;
+  const z = await mitStems(t, { extra: { lage: async () => { proben++; return { cuda: false, frei_mb: null }; } } });
+  const l = await z.stems.lage();
+  assert.deepEqual([l.geraet, l.cuda, l.modell, l.stems], ['cpu', false, 'htdemucs', 4]);
+  assert.ok(l.s_je_minute > 0 && l.s_je_minute < 3600, JSON.stringify(l));
+  assert.match(l.text, /CPU/i);
+  await z.stems.lage();
+  assert.equal(proben, 1, 'the probe result is cached');
+  const g = await mitStems(t, { extra: { lage: async () => ({ cuda: true, frei_mb: 9000 }) } });
+  const lg = await g.stems.lage();
+  assert.deepEqual([lg.geraet, lg.cuda, lg.modell, lg.stems], ['gpu', true, 'bs-roformer-sw', 6]);
+});
+
+test('Stems CPU: a failing probe is no answer: geraet unbekannt, a later call probes again', async (t) => {
+  let n = 0;
+  const z = await mitStems(t, { extra: { lage: async () => { n++; if (n === 1) throw new Error('no python'); return { cuda: false, frei_mb: null }; } } });
+  assert.deepEqual([(await z.stems.lage()).geraet, (await z.stems.lage()).geraet], ['unbekannt', 'cpu']);
+});
+
+test('Stems CPU: with the lage known the start state names the device and the run gets the CPU time limit', async (t) => {
+  const z = await mitStems(t, { trenner: 'langsam', extra: { lage: async () => ({ cuda: false, frei_mb: null }) } });
+  await z.stems.lage();
+  assert.equal(z.stems.starte({ clip_id: 'c1' }, 'andreas').code, 200);
+  assert.equal(z.stand().geraet, 'cpu');
+  z.stems.abbrechen({ auftrag_id: z.stand().auftrag_id });
+  await z.ende();
 });
 
 test('S6 D15: Cypher auf Andreas-Spur → nur_andreas_spur; KI-Stopp beim Start und am Ende (nur Cyphers Lauf, P5)', async (t) => {

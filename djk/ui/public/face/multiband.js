@@ -8,11 +8,11 @@
 import { MB_KOPF_PARAMETER, MB_BAND_PARAMETER, MB_UP_PARAMETER, MB_BAENDER, MB_BAND_NAMEN } from '../production/inserts.js';
 import { baueAnzeige, baueMeter, ziehbar } from './display.js';
 import { baueReglerPlatte } from './frame.js';
+import { klemme } from '../util.js';
 
 export const MB_ACHSEN = { x: { min: 20, max: 20000, log: true }, y: { min: -60, max: 0 } };
 export const MB_MIN_ABSTAND = 2 ** (1 / 3);   // the crossovers keep at least a third of an octave between them (ratio of the two frequencies)
 export const MB_GR_MAX = 24;                   // scale of the gain-reduction bars in dB
-const klemme = (x, a, b) => Math.min(b, Math.max(a, x));
 const kopfQ = (name) => MB_KOPF_PARAMETER.find((q) => q.name === name);
 
 /** The parameter groups of one band column, in order: {praefix, spalten, knoepfe: [names], schalter?: name}. A function: inserts.js and this file import each other,

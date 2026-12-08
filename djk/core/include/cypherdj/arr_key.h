@@ -70,11 +70,6 @@ inline uint8_t arr_schluessel_urteil(const ArrSnapshot& s, int streifen, const A
 
 // Checks every structural key of the playback against the table (loader, load thread). Returns false and names the strip, the key and the reason in *meldung.
 inline bool arr_schluessel_pruefe(const ArrSnapshot& s, std::string* meldung = nullptr) {
-#ifdef CYPHERDJ_MUTATION_SC_TABELLE_OFFEN
-  (void)s;
-  (void)meldung;
-  return true;   // error case: the table is not consulted, every key the loader can parse is accepted
-#endif
   static const char* const art_name[] = {"spur", "grp", "ret", "pm", "deck", "erz"};
   for (int c = 0; c < ARR_KETTEN; ++c) {
     const ArrKette& kt = s.kette[c];
@@ -113,12 +108,6 @@ inline bool arr_schluessel_rechnen(ArrSnapshot& s, std::string* meldung = nullpt
       vor[c].setze(key.nr - 1);
     }
   }
-#ifdef CYPHERDJ_MUTATION_SC_ORDNUNG_FEST
-  ArrMaske<ARR_SPUREN> egal;   // error case: the edges are checked but the order stays the identity
-  for (int c = 0; c < ARR_SPUREN; ++c) egal |= vor[c];
-  (void)egal;
-  return true;
-#endif
   ArrMaske<ARR_SPUREN> fertig;
   for (int n = 0; n < ARR_SPUREN; ++n) {
     int w = -1;
@@ -189,12 +178,7 @@ inline bool arr_schluessel_versatz(ArrSnapshot& s, std::string* meldung = nullpt
       st.schl_verz = st.schl_verz_zeile = st.schl_spaet = 0;
       if (st.art != ArrInsArt::komp && st.art != ArrInsArt::host && st.art != ArrInsArt::eq && st.art != ArrInsArt::mb) continue;   // strand 2 task 3.3: a host stage's structural key is aligned like a compressor's; strand 5 slice 4: an EQ's too; strand 13 slice 4: an mb's too
       const int ein = arr_schluessel_stufe_ankunft(s, c, j);
-#ifdef CYPHERDJ_MUTATION_SC_VERSATZ_EINE_STUFE
-      const int nah = j > 0 ? ins_latenz(kt.st[j - 1]) : 0;   // error case: the delay is the latency of the nearest stage in front, not the path sum
-      const int zeile = ein > 0 ? std::min(ein, nah) : 0;
-#else
       const int zeile = ein;
-#endif
       if (st.art == ArrInsArt::komp || st.art == ArrInsArt::eq || st.art == ArrInsArt::mb) st.schl_verz_zeile = static_cast<uint16_t>(std::min(zeile, grenze - 1));   // the row key (komp, eq, mb) is dynamic: it cannot be refused, the delay is clamped to the ring
       if (st.key.quelle == ARR_SCHL_KEINE) continue;
       const int quelle = arr_schluessel_quelle_ankunft(s, st.key);
@@ -202,11 +186,7 @@ inline bool arr_schluessel_versatz(ArrSnapshot& s, std::string* meldung = nullpt
         st.schl_spaet = static_cast<uint16_t>(std::min(quelle - ein, 65535));
         continue;
       }
-#ifdef CYPHERDJ_MUTATION_SC_VERSATZ_EINE_STUFE
-      const int d = std::min(ein - quelle, nah);
-#else
       const int d = ein - quelle;
-#endif
       if (d >= grenze) {
         if (meldung) {
           std::string wer = c < ARR_SPUREN ? "track " + std::to_string(c + 1) : c < ARR_KETTE_PM ? "group " + std::to_string(c - ARR_SPUREN + 1) : c == ARR_KETTE_PM ? "PM" : "return " + std::to_string(c - ARR_KETTE_RET0 + 1);

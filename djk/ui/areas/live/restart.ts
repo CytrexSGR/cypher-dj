@@ -1,5 +1,5 @@
 // Restart state of the page server: the saved state, the restore plan, box FX and graph restore, the reopened project (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Felder } from '../../../conductor/src/addresses.ts';
@@ -10,6 +10,7 @@ import { NEUSTART_PLAN_VERSPAETUNG_MS, NEUSTART_FRISCH_FRAMES } from '../../serv
 import { leseNeustartStand, leseOffenesProjekt, NEUSTART_STAND_TOLERANZ_MS, systemstartMs, type NeustartStand, type NeustartPlan } from '../../server_kopf.ts';
 import type { Wiederplan } from '../../server.ts';
 import { Oberflaeche } from '../../server.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 
 // t_7f487235: the memory of the restore plan (FX type of units 1/2, FX assignments 1-3, loop boxes with owner and live offset, graphs with owner) on disk
 // next to aktive_loops.json, written the same way (temp file, rename), so a restart of the page server does not lose what the plan after a kern restart
@@ -42,6 +43,9 @@ export function uebernehmeNeustartStand(this: Oberflaeche, p: NeustartStand, gle
     }
   }
   this.opt.log?.({ typ: 'neustart_stand_gelesen', generation: p.generation, plan: p.plan !== undefined });
+  // spec stromfilter D5: starte() published before this restore, while graphen_geladen was still empty (keins everywhere); the graphs that play on the
+  // channels are known now and merkeGraph will not publish them (the kern's answer names the graph that is already remembered)
+  this.felderDatei.veroeffentliche();
 }
 // Called at every change of one of those memories; the write is coalesced (a knob turned on an FX unit echoes /e/fx many times a second)
 export function merkeNeustartStand(this: Oberflaeche): void {
@@ -69,13 +73,10 @@ export function sichereNeustartStand(this: Oberflaeche, planWartete?: boolean): 
   // the current generation and the part of the plan that is still due, so a page restart inside the wait arms the same delayed restore.
   if (this.generation === null || this.vomPlatte !== null || this.wiederTimer) return;
   try {
-    fs.mkdirSync(this.hotcueOrdner(), { recursive: true });
-    const tmp = `${this.neustartStandDatei()}.${process.pid}.neu`;
     const roh = { v: 1, generation: this.generation, sample: this.kernSample, geschrieben: Date.now(), plan: this.planFuerPlatte(planWartete),
       fx: this.stand.fx, fxZuweisung: this.stand.fxZuweisung,
       graphBesitzer: this.graphBesitzer, graphen_geladen: this.stand.graphen_geladen };
-    fs.writeFileSync(tmp, JSON.stringify(roh, (_k, v) => (typeof v === 'bigint' ? Number(v) : v)));
-    fs.renameSync(tmp, this.neustartStandDatei());
+    schreibeAtomar(this.neustartStandDatei(), JSON.stringify(roh, (_k, v) => (typeof v === 'bigint' ? Number(v) : v)), { endung: 'neu' });
   } catch (err) { this.opt.log?.({ typ: 'neustart_stand_nicht_gesichert', text: (err as Error).message }); }
 }
 export function boxFxSchnappschuss(this: Oberflaeche): Wiederplan | null {
@@ -217,10 +218,7 @@ export function leseOffenesProjektDatei(this: Oberflaeche): string | null {
 export function merkeOffenesProjekt(this: Oberflaeche, slug: string | null): void {
   try {
     if (slug === null) { fs.rmSync(this.offenesProjektDatei(), { force: true }); return; }
-    fs.mkdirSync(this.hotcueOrdner(), { recursive: true });
-    const tmp = `${this.offenesProjektDatei()}.${process.pid}.neu`;
-    fs.writeFileSync(tmp, JSON.stringify({ v: 1, slug }));
-    fs.renameSync(tmp, this.offenesProjektDatei());
+    schreibeAtomar(this.offenesProjektDatei(), JSON.stringify({ v: 1, slug }), { endung: 'neu' });
   } catch (err) { this.opt.log?.({ typ: 'offenes_projekt_nicht_gesichert', text: (err as Error).message }); }
 }
 export async function projektWiederOeffnen(this: Oberflaeche, slug: string | null): Promise<void> {

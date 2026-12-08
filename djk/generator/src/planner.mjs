@@ -7,6 +7,7 @@ import { ereignisse, teile } from './window.mjs';
 import { setzeLane } from './strudel.mjs';
 import { akkordBei, TON_NAMEN } from '../../ui/public/harmonie.js';
 import { ADRESSEN } from '../../contract/osc_addresses.ts';
+import { alsTabelle } from './fields_file.mjs';
 
 // Typen aus dem Vertrag, nicht als Literal (Plan-Review Scheibe 3: ein Versatz Node/Kern macht alles stumm)
 const T_FENSTER = ADRESSEN['/erz/fenster'].typen.slice(1);
@@ -18,7 +19,7 @@ export const STILLE_ZYKLEN = 16;   // a pattern without any onset in this many c
 export const WECHSEL_ABSTAND = 0.25;  // Beats (117 ms bei 128 BPM): so weit vorher muss der Wechsel beim Kern sein
 
 export class Planer {
-  constructor({ strom, kit, sende, jetztUs = () => 0, taktart = 4, lane = [] }) {
+  constructor({ strom, kit, sende, jetztUs = () => 0, taktart = 4, lane = [], tabelle = null }) {
     this.strom = strom;
     this.proTakt = taktart;       // beats per bar (= beats per Strudel cycle); 4 unless the project meter says otherwise
     this.kit = kit;
@@ -30,11 +31,17 @@ export class Planer {
     this.nr = 0;
     this.evId = 0;
     this.lane = lane;             // entries of harmonie.json (strand 7); .harm() / .akkordton() read them while this planer queries
+    this.tabelle = alsTabelle(tabelle);  // field table of felder.json (role names, k<n>, surge.<param> -> knob or CC); null = those fields are deaf
     this.harmonie = null;         // clash count of the latest window of a MIDI stream: {von_zyklus, bis_zyklus, noten, fremd, fremd_toene}; null without a lane
     this.felder = new Set();      // Strudel-Felder des GELTENDEN Musters ohne Weg in den Kern; wächst über seine Takte, setze() leert es
+    this.ueberzaehlig = new Set(); // fields after the fourth control of an event (the core takes 4): counted, reported as status.ueberzaehlig; reset like felder
+    this.zielGen = 0;             // counts table changes (setzeFelder): the deaf-field report writes again when it changed (D4)
   }
 
   naechsterTakt(jetzt) { return Math.ceil((jetzt + WECHSEL_ABSTAND) / this.proTakt) * this.proTakt; }
+
+  // The first beat line at least WECHSEL_ABSTAND away: a change that must not wait for the bar line (D4) replaces from here.
+  naechsterBeat(jetzt) { return Math.ceil(jetzt + WECHSEL_ABSTAND - 1e-9); }
 
   // Bug t_bffc3708: is the new pattern silence (`silence`, s("~"), ...)? Then notes that already sound must end at ab; a window that only
   // replaces events cannot do that. Any other pattern keeps the ringing notes (they end by their own duration, like in Strudel).
@@ -63,6 +70,23 @@ export class Planer {
     if (this.plan.length && Number.isFinite(this.horizont) && von < this.horizont) this.schicke(von, this.horizont);
   }
 
+  // The field table file changed (D3/D4): from the next BEAT on (never before) the window already sent is replaced, so events that still carry the
+  // old table's knob or CC codes reach the core for at most one beat (a bar line would leave up to a bar of them: they would set and hold
+  // knobs of the new graph). zielGen counts the change: the deaf-field report (status.json taub) is written again for the new table.
+  setzeFelder(neu, jetzt = -Infinity) {
+    neu = alsTabelle(neu);
+    if (JSON.stringify(neu) === JSON.stringify(this.tabelle)) return false;
+    this.tabelle = neu;
+    this.zielGen++;
+    this.felder = new Set();   // the deaf set follows the table: the next windows report again
+    this.ueberzaehlig = new Set();
+    if (this.plan.length && Number.isFinite(this.horizont)) {
+      const von = Number.isFinite(jetzt) ? this.naechsterBeat(jetzt) : this.horizont;   // without a clock nothing was sent in time to replace
+      if (von < this.horizont) this.schicke(von, this.horizont);
+    }
+    return true;
+  }
+
   // The beat setze() would pick for a pattern sent at `jetzt` (-Infinity: it applies at once).
   abFuer(jetzt) { return this.plan.length && Number.isFinite(jetzt) ? this.naechsterTakt(jetzt) : -Infinity; }
 
@@ -73,6 +97,7 @@ export class Planer {
     this.plan = this.plan.filter((p) => p.ab < ab);
     this.plan.push({ ab, muster, nr: ++this.nr, proTakt: this.proTakt });
     this.felder = new Set();   // neues Muster: Felder des verdrängten gelten nicht mehr
+    this.ueberzaehlig = new Set();
     if (Number.isFinite(this.horizont) && Number.isFinite(jetzt)) {
       const von = Number.isFinite(ab) ? ab : this.naechsterTakt(jetzt);
       if (von < this.horizont) this.schicke(von, this.horizont, this.istStille(muster, ab));
@@ -89,6 +114,7 @@ export class Planer {
     this.plan = this.plan.filter((p) => p.ab < ab);
     this.plan.push({ ab, muster, nr: ++this.nr, proTakt: this.proTakt });
     this.felder = new Set();
+    this.ueberzaehlig = new Set();
     if (Number.isFinite(this.horizont) && ab < this.horizont) this.schicke(ab, this.horizont, this.istStille(muster, ab));
     return ab;
   }
@@ -141,9 +167,10 @@ export class Planer {
   // kappe (4th field of /erz/fenster): the kern ends the notes of this stream that still sound at ab (only the first window, the cut is once)
   schicke(a, b, kappe = false) {
     setzeLane(this.lane);
-    const { evs, unbekannt, felder } = ereignisse(this.plan, this.kit, a, b, this.proTakt);
+    const { evs, unbekannt, felder, ueberzaehlig } = ereignisse(this.plan, this.kit, a, b, this.proTakt, this.tabelle);
     if (this.kit?.midi) this.harmonie = this.lane.length ? this.zaehleFremd(evs, a, b) : null;
     for (const f of felder) this.felder.add(f);
+    for (const f of ueberzaehlig) this.ueberzaehlig.add(f);
     for (const t of teile(evs, a, b)) {
       const n = [['/erz/fenster', T_FENSTER, [this.strom, ++this.sendung, 66, kappe && t.ab === a ? 1 : 0, t.ab, t.bis, BigInt(Math.round(this.jetztUs()))]]];
       for (const e of t.evs) {

@@ -122,7 +122,7 @@ const ATTRAPPE_START_CAP_MS = 60000;
 async function warteAufStapel(bedingung, capMs = 30000) {
   for (const t0 = Date.now(); !bedingung() && Date.now() - t0 < capMs; ) await warte(10);
 }
-export async function stapel(t, { mediathek, python, bestand, einleserModul, sammlungen, loops, katalog, vorhoeren, musterBibliothek, musterSets, musterStarter, musterOrdner, welleFfmpeg, welleZeitlimit, loopWerkzeug, proj, geraete, stems, lernen, presets, kollektionen, attrappe, portFristMs, reglerVorbelegt = true } = {}) {
+export async function stapel(t, { mediathek, python, bestand, einleserModul, sammlungen, loops, katalog, vorhoeren, musterBibliothek, musterSets, musterStarter, musterOrdner, welleFfmpeg, welleZeitlimit, loopWerkzeug, proj, geraete, stems, lernen, presets, kollektionen, attrappe, portFristMs, reglerVorbelegt = true, auftragEcht = false } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-mt-'));
   const ab = path.join(fs.mkdtempSync('/dev/shm/djk-mt-test-'), 'material');
   fs.mkdirSync(ab, { recursive: true });
@@ -161,6 +161,8 @@ export async function stapel(t, { mediathek, python, bestand, einleserModul, sam
   const optionen = { port: 47300 + K, kernPort: 47100 + K, aboPort: 47150 + K, leitstandWs: 47200 + K, bestand: bestandDir, arbeitsbestand: ab,
     kernPruefmodus: true, loops: loops ?? tmpd('loops'), kits: tmpd('kits'), welleCache: tmpd('welle'), musterOrdner: musterOrdner ?? tmpd('muster'), musterBibliothek, musterSets, musterStarter: musterStarter ?? '', hotcueOrdner: tmpd('hc'),
     rasterOrdner: tmpd('raster'), huellen, wirtOrdner: tmpd('wirt'), mediathek, katalog, vorhoeren, python, welleFfmpeg, welleZeitlimit, loopWerkzeug, einleserModul, sammlungen, log: (z) => log.push(z),
+    // library plan task 11: a test never starts the queue command unless it asks for the real one (auftragEcht)
+    ...(auftragEcht ? {} : { auftragStart: null }),
     // D1 S2: nie ~/.cache oder /dev/shm der Instanz. Fix3 G8: Projektwurzel, Arbeitsordner und damit auch <arbeitsordner>.zaehler (Spec 6.31) liegen im
     // eigenen tmp-Ordner des Stapels, den t.after wegräumt (vorher tmpd(): je Lauf ein djk-proj-*, ein djk-arr-* und ein .zaehler unter TMPDIR, nie entfernt)
     proj: { wurzel: path.join(tmp, 'proj'), ...(proj ?? {}), arbeitsordner },

@@ -18,7 +18,6 @@
 //
 // Self-check (the pattern of cost_arr_warp.cpp:71, "it does not measure what it should"): in the last cycle of every measurement the number of process calls
 // that really happened is counted and compared with N, as is the number of live instances; a difference is exit 2 with no result printed for that case.
-// Mutation CYPHERDJ_MUTATION_KOSTEN_INS_EINS builds one instance when more are asked; the self-check must abort (WILL_FAIL ctest).
 //
 // One JSON line per result ({"teil":"ins",...}) for the report folder.
 #include <sched.h>
@@ -305,11 +304,7 @@ struct Ergebnis {
 bool messe(const Fall& f, int gefragt, int zyklen, bool leerlauf, const std::vector<float>& quelle, Stat* aus, long* gebaut, long* aufrufe_letzter) {
   std::vector<std::unique_ptr<Stufe>> st;
   const int bauen =
-#ifdef CYPHERDJ_MUTATION_KOSTEN_INS_EINS
-      gefragt > 1 ? 1 : gefragt;   // error case: fewer instances than asked
-#else
       gefragt;
-#endif
   for (int i = 0; i < bauen; ++i) st.push_back(neue_stufe(f));
   std::vector<float> kl(BLOCK), kr(BLOCK);
   for (int i = 0; i < BLOCK; ++i) { kl[i] = quelle[i]; kr[i] = quelle[BLOCK + i]; }

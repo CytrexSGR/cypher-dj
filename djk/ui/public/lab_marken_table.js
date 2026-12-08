@@ -31,7 +31,7 @@ export const LAB_ZEILEN = [
   { zeile: "Plugin parameter learning and panels", seite: null },
   { zeile: "Windows plugins through yabridge and Wine", seite: null },
   { zeile: "Native Instruments (Kontakt) route", seite: null },
-  { zeile: "Stem separation of an audio clip (drums, bass, other, vocals; BS-RoFormer on the GPU)", seite: null },
+  { zeile: "Stem separation of an audio clip (drums, bass, other, vocals; BS-RoFormer on the GPU, htdemucs on the CPU)", seite: null },
   { zeile: "Loudness per track, offline on request", seite: null },
   { zeile: "FIND SOUND: a variant round to improve a Cypher Modular sound", seite: [".w-runde-auf"] },
   { zeile: "Mix variant round (FIND MIX): up to three candidate changes of the mix, heard against the current mix", seite: [".w-mix-auf"] },

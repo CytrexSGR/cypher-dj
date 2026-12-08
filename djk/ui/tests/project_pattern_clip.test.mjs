@@ -153,7 +153,7 @@ test('fields without a target are reported, not swallowed: room, delay, s on an 
   const k = clipVon(lauf(projekt(), [{ befehl: 'clip_aus_muster', spur_id: 's4', start_beat: 0, code: 's("bd").lpf(900).pan(0.2)' }]), 's4');
   assert.deepEqual(k.muster.ohne_ziel, ['cutoff']);
   assert.equal(k.huellkurven.length, 1);                       // pan has a target on every track
-  assert.ok(meldungen.at(-1).hinweise.some((h) => /geraet\.cutoff.*RB-338/.test(h)));
+  assert.ok(meldungen.at(-1).hinweise.some((h) => /geraet\.cutoff.*modular graph tracks and Surge tracks only/.test(h)));
   assert.deepEqual(meldungen.at(-1).huellkurven, ['spur_pan']);
 });
 

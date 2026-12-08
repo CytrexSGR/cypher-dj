@@ -16,6 +16,8 @@ import pathlib
 
 from build_sylphe import K, KK, OPTIONEN, NAME, SRC_TRIM
 
+from presets_basis import slug
+
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
 NOTIZ = "Level matched to synth-hydra by render (2026-12-03): about -20 LUFS on the test phrase, output limiter at -1.5 dBFS."
 # Level of each preset as a factor on the value in the table, from `lautheit_tabelle --presets` (lautheit.json rule); {} = none

@@ -35,9 +35,7 @@ bool ArrKitSenke::nutzt(const Kit* k) const noexcept {
   if (!k) return false;
   for (const Spur& p : sp_) {   // aktiv first, blende second: the sink publishes blende before it overwrites aktiv and clears it last
     if (p.aktiv.load(std::memory_order_acquire) == k) return true;
-#ifndef CYPHERDJ_MUTATION_ARR_KIT_NUTZT_FALSCH
     if (p.blende.load(std::memory_order_acquire) == k) return true;
-#endif
   }
   return false;
 }
@@ -58,9 +56,6 @@ void ArrKitSenke::schiebe(Spur& p, const Ev& e) noexcept {
 void ArrKitSenke::note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an) noexcept {
   if (spur < 0 || spur >= ARR_SENKEN_PLAETZE) return;
   if (!an) {   // a note off matters only for a held sound: a Kit without one queues none (a one-shot plays its window to the end)
-#ifdef CYPHERDJ_MUTATION_ARR_KIT_HALTEN_IGNORIERT
-    return;   // error case: the note off never reaches a held voice
-#else
     const Kit* k = sp_[spur].kit;
     if (const ArrSnapshot* s = arr_.snapshot()) {   // the Kit of the current snapshot: the first block on a new Kit has not taken it over yet
       const ArrSpur& x = s->platz(spur);
@@ -69,7 +64,6 @@ void ArrKitSenke::note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an
     if (!k || !k->hat_halten) return;
     schiebe(sp_[spur], Ev{ziel, 1, ton, vel});
     return;
-#endif
   }
   schiebe(sp_[spur], Ev{ziel, 0, ton, vel});
 }
@@ -152,17 +146,12 @@ void ArrKitSenke::einsatz(Spur& p, const Ev& e) noexcept {
   }
   KitEinsatz ez;
   if (!kit_einsatz(*p.kit, e.ton, KitEvParam{}, &ez)) return;   // note without a sound in the Kit (or an alias of none)
-#ifdef CYPHERDJ_MUTATION_ARR_KIT_OHNE_TONHOEHE
-  ez.rate = 1.0;   // error case: no pitch (static semitones and key-follow ignored)
-#endif
   KitLeser les;
   if (!les.starte(ez)) return;
   if (p.bend != 1.0) les.setze_bend(p.bend, 0);   // the wheel is off-centre: the new voice starts at the bent pitch
-#ifndef CYPHERDJ_MUTATION_ARR_KIT_OHNE_CHOKE
   if (ez.gruppe > 0)   // choke: every voice of this track in the same group ends with the 5 ms fade
     for (Stimme& v : p.sti)
       if (v.klang && v.gruppe == ez.gruppe) ausklingen(p, v);
-#endif
   Stimme* z = nullptr;
   for (Stimme& v : p.sti)
     if (!v.klang) {
@@ -172,11 +161,7 @@ void ArrKitSenke::einsatz(Spur& p, const Ev& e) noexcept {
   if (!z) {   // all voices sound: the oldest ends with the fade while the new note starts
     z = &p.sti[0];
     for (Stimme& v : p.sti)
-#ifdef CYPHERDJ_MUTATION_ARR_KIT_RAUB_JUENGSTE
-      if (v.nr > z->nr) z = &v;   // error case: the youngest voice is stolen
-#else
       if (v.nr < z->nr) z = &v;
-#endif
     ausklingen(p, *z);
   }
   z->klang = ez.klang;
@@ -248,12 +233,7 @@ void ArrKitSenke::mische(Spur& p, int von, int bis, float* puf_l, float* puf_r) 
 void ArrKitSenke::block(int spur, int64_t s0, int m, float* l, float* r) noexcept { block_(spur, s0, m, l, r, puf_l_, puf_r_); }
 
 void ArrKitSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, ArrArbeit& a) noexcept {
-#ifdef CYPHERDJ_MUTATION_SPUR_KIT_PUF_GEMEINSAM
-  (void)a;
-  block_(spur, s0, m, l, r, puf_l_, puf_r_);   // error case: the lane's mix buffers are ignored, every lane mixes into the sink's own pair
-#else
   block_(spur, s0, m, l, r, a.kit_l, a.kit_r);
-#endif
 }
 
 // A Kit track (or a Kit member slot) is lane-capable: its state is per slot, its buffers come from the lane, its counters are atomic.
@@ -313,12 +293,7 @@ void ArrKitSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float*
   }
   auto rein = [&](int64_t ziel) -> int { return ziel > s0 ? static_cast<int>(std::min<int64_t>(ziel - s0, m)) : 0; };
   auto versatz = [&](int64_t ziel) -> int {
-#ifdef CYPHERDJ_MUTATION_ARR_KIT_BLOCKANFANG
-    (void)ziel;
-    return 0;   // error case: every event at the block start instead of its sample
-#else
     return rein(ziel);
-#endif
   };
   std::fill(puf_l, puf_l + m, 0.0f);
   std::fill(puf_r, puf_r + m, 0.0f);
@@ -330,9 +305,7 @@ void ArrKitSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float*
     const int off = std::max(pos, rein(start));
     mische(p, pos, off, puf_l, puf_r);
     pos = off;
-#ifndef CYPHERDJ_MUTATION_ARR_KIT_START_OHNE_LEEREN
     leeren(p);   // RB-338 rule A3: the output from the start on does not depend on what played before
-#endif
     start_offen = false;
     p.start = -1;
     p.stumm = false;

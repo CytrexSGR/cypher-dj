@@ -31,9 +31,7 @@ int main(int argc, char** argv) {
   if (argc > 3) g_ziel = std::atoi(argv[3]);
   g_l.versuche = g_ziel * 3;
   // R1: eine alte Ausgabe darf einen fehlgeschlagenen Lauf nicht überleben (latency_enter.mjs liest die Datei, nicht den Ende-Code).
-#ifndef CYPHERDJ_MUTATION_LATENZ_ALTE_DATEI
   if (argc > 4) std::remove(argv[4]);
-#endif
   g_c = jack_client_open("cypherdj-latenz", JackNullOption, nullptr);
   if (!g_c) { std::fprintf(stderr, "kein JACK-Server\n"); return 2; }
   g_aus = jack_port_register(g_c, "out", JACK_DEFAULT_AUDIO_TYPE, JackPortIsOutput, 0);
@@ -50,11 +48,7 @@ int main(int argc, char** argv) {
       jack_client_close(g_c);
       return 2;
     }
-#ifdef CYPHERDJ_MUTATION_LATENZ_FESTER_NAME
-  const std::string mein_aus = "cypherdj-latenz:out", mein_ein = "cypherdj-latenz:in";
-#else
   const std::string mein_aus = jack_port_name(g_aus), mein_ein = jack_port_name(g_ein);
-#endif
   const bool v1 = jack_connect(g_c, mein_aus.c_str(), argv[1]) == 0;
   const bool v2 = jack_connect(g_c, argv[2], mein_ein.c_str()) == 0;
   if (!v1 || !v2) { std::fprintf(stderr, "Verbinden gescheitert: %s -> %s: %d, %s -> %s: %d\n", mein_aus.c_str(), argv[1], v1, argv[2], mein_ein.c_str(), v2); jack_client_close(g_c); return 2; }

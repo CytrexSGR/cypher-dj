@@ -15,29 +15,18 @@
 #include <string>
 
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 
 namespace cdj {
 
 namespace v = cypherdj::osc;
 
+using netz_hilfe::kopiere;
+using netz_hilfe::quelle_ok;
+
 // E3: der Vertragsbereich der Spur (osc.json, /k/arr/freeze und /e/freeze) und die Slot-Zahl des Arrangements laufen nicht auseinander
 static_assert(v::bereich::k_arr_freeze::spur_max == ARR_SPUREN && v::bereich::e_freeze::spur_max == ARR_SPUREN,
               "Vertrag (osc.json freeze spur) und ARR_SPUREN (arr_playback.h) laufen auseinander");
-
-namespace {
-
-void kopiere(char* ziel, const char* quelle, size_t n) {
-  std::strncpy(ziel, quelle, n - 1);
-  ziel[n - 1] = '\0';
-}
-
-bool quelle_ok(const char* q) {
-  for (const auto& n : v::werte::quelle)
-    if (n == q) return true;
-  return false;
-}
-
-}  // namespace
 
 bool Netz::arr_freeze_paket(const osc::Nachricht& m) {
   namespace f = v::feld::k_arr_freeze;
@@ -63,25 +52,9 @@ bool Netz::arr_freeze_paket(const osc::Nachricht& m) {
     std::fprintf(stderr, "/k/arr/freeze: kein Arbeitsordner oder kein Arrangement-Lader\n");
     return ab("datei_fehlt");
   }
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_ANLEGEN_IM_NETZ
-  // Fehlerfall (Spec 6.29, Fix L4 getrennt vom Schreiben): der Netz-Faden legt den Puffer selbst an (bei 256 Beats rund
-  // 99 MB) und reiht ihn sofort ein; die Rückgabe geht wie sonst an den Lade-Faden
-  char grund[32] = {};
-  ArrFreeze* fz = freeze_anlegen(a, grund, sizeof grund);
-  if (!fz) return ab(grund);
-  Befehl b{};
-  b.art = Befehl::ARR_FREEZE;
-  b.id = a.id;
-  std::memcpy(b.quelle, a.quelle, sizeof b.quelle);
-  b.nr = a.spur;
-  b.zeiger = fz;
-  if (!einreihen(b)) delete fz;
-  return true;
-#else
   if (!arr_ringe_->auftraege.schiebe(a))
     quittung(a.id, a.quelle, 4, stand_sample_, stand_beat_, "zu_spaet");   // 16 Aufträge offen: der Lader hängt
   return true;
-#endif
 }
 
 void Netz::arr_freeze_ergebnis(const ArrErgebnis& e) {
@@ -104,25 +77,8 @@ void Netz::arr_freeze_ergebnis(const ArrErgebnis& e) {
 void Netz::arr_freeze_ereignis(const Ereignis& e) {
   auto* f = static_cast<ArrFreeze*>(const_cast<void*>(e.zeiger));
   if (!f) return;
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_SCHREIBEN_IM_NETZ
-  // Fehlerfall (Spec 6.29, Fix L4 getrennt vom Anlegen): der Netz-Faden schreibt die Datei selbst und gibt den Puffer frei
-  // (bei 256 Beats und 60 BPM rund 99 MB); angelegt hat ihn wie sonst der Lade-Faden
-  std::unique_ptr<ArrFreeze> eigen(f);
-  if (e.status == ARR_FREEZE_ABGELEHNT) return;
-  ArrFreezeMeldung m{f->spur, f->kennung, e.status == 0 ? 0 : 1, 0};
-  std::string fehler;
-  if (e.status == 0) {
-    if (schreibe_freeze(arr_ordner_, *f, fehler)) m.frames = f->frames;
-    else m.status = 2;
-  }
-  arr_freeze_melden(m);
-#else
   f->status = e.status;   // 0 fertig, 1 abgebrochen, ARR_FREEZE_ABGELEHNT: der Lade-Faden schreibt oder gibt nur frei
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_ABBRUCH_SCHREIBT
-  if (f->status == 1) f->status = 0;   // Fehlerfall: auch ein abgebrochener Freeze wird Datei
-#endif
   arr_freeze_zurueck(f);
-#endif
 }
 
 void Netz::arr_freeze_zurueck(ArrFreeze* f) {

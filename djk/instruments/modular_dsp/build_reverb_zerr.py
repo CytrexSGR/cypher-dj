@@ -13,11 +13,8 @@ Signal path (stereo, wet only up to the last mix):
         -> Level (-18 .. +6 dB) -> dry/wet Mix.
 The shelf corners are chosen, not measured (the document names none). Tap tempo and the Manual tempo mode are not built.
 """
-import pathlib
+from build_modulation import graph, knob, main_aus, mischung, panel, regler, wahl_steuerung
 
-from build_modulation import graph, knob, mischung, panel, regler, schreibe, wahl_steuerung
-
-HIER = pathlib.Path(__file__).parent
 DB_ZU_ST = 1.9931535      # semitones per dB: `transponiere` (hz 1) is a gain of 10^(dB/20)
 KIPP = 0.7                # Decay knob position of the reverse/forward turning point
 TEILER = [("1/16", 0.25), ("1/8", 0.5), ("1/8 dot", 0.75), ("1/4", 1), ("1/4 dot", 1.5), ("1/2", 2), ("1 bar", 4)]
@@ -146,11 +143,7 @@ GERAETE = {"fx-hall-zerr": hall_zerr}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

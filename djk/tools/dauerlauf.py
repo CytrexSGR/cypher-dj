@@ -47,8 +47,10 @@ import urllib.request
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.join(HIER, "..", "core", "tests", "restart"))
+sys.path.append(os.path.join(HIER, "..", "contract"))
 import dauerlauf_evaluation as auswertung  # noqa: E402
 import osc  # noqa: E402
+import ports  # noqa: E402
 
 DJK = os.environ.get("DJK") or os.path.abspath(os.path.join(HIER, ".."))
 BUCHSTABEN = "abcdefghi"
@@ -72,11 +74,11 @@ def _k(i):
 
 
 def seiten_port(i):
-    return 47300 + 1000 * _k(i)
+    return ports.port("seite", _k(i))
 
 
 def kern_port(i):
-    return 47100 + 1000 * _k(i)
+    return ports.port("kern", _k(i))
 
 
 def start_zeile(instanz):

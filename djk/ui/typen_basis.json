@@ -1,0 +1,356 @@
+{
+ "../hand/hand.ts": {
+  "TS2322": 1
+ },
+ "../hand/hand_klingt.ts": {
+  "TS2345": 1
+ },
+ "../hand/hand_kommentar.ts": {
+  "TS2352": 1
+ },
+ "../hand/hand_live.ts": {
+  "TS2322": 2,
+  "TS2345": 1
+ },
+ "../hand/hand_live_c.ts": {
+  "TS2339": 1
+ },
+ "../hand/hand_proj.ts": {
+  "TS2322": 1,
+  "TS2367": 1
+ },
+ "../hand/hand_proj_clips.ts": {
+  "TS2322": 1
+ },
+ "../hand/hand_sampler.ts": {
+  "TS2322": 1
+ },
+ "areas/bibliothek/browse.ts": {
+  "TS2345": 2
+ },
+ "areas/controller/sequences.ts": {
+  "TS2339": 2
+ },
+ "areas/controller/preset_store.ts": {
+  "TS2345": 1
+ },
+ "areas/devices/change.ts": {
+  "TS2322": 3
+ },
+ "areas/devices/store.ts": {
+  "TS2339": 1
+ },
+ "areas/inhalt/area.ts": {
+  "TS2322": 1,
+  "TS2345": 1
+ },
+ "areas/learn/area.ts": {
+  "TS2322": 1
+ },
+ "areas/learn/beschriftung.ts": {
+  "TS2538": 1
+ },
+ "areas/live/abschnitte.ts": {
+  "TS2339": 1
+ },
+ "areas/live/deck.ts": {
+  "TS2322": 1
+ },
+ "areas/live/export.ts": {
+  "TS2339": 1
+ },
+ "areas/live/gewissen.ts": {
+  "TS2365": 1
+ },
+ "areas/live/graph_fx.ts": {
+  "TS2322": 6,
+  "TS2345": 4
+ },
+ "areas/live/harmonie.ts": {
+  "TS2578": 1
+ },
+ "areas/live/loop_wave.ts": {
+  "TS2345": 1
+ },
+ "areas/live/loopdeck.ts": {
+  "TS2339": 1,
+  "TS2345": 1
+ },
+ "areas/live/loopdeck_load.ts": {
+  "TS2322": 1
+ },
+ "areas/live/machine.ts": {
+  "TS2322": 1
+ },
+ "areas/live/machine_recording.ts": {
+  "TS2345": 1
+ },
+ "areas/live/machine_notes.ts": {
+  "TS2339": 3,
+  "TS2345": 1
+ },
+ "areas/live/machine_schritt.ts": {
+  "TS2322": 1,
+  "TS2698": 1
+ },
+ "areas/live/grid.ts": {
+  "TS2339": 7,
+  "TS2353": 1
+ },
+ "areas/live/controls.ts": {
+  "TS2345": 1
+ },
+ "areas/live/seq.ts": {
+  "TS2322": 1
+ },
+ "areas/live/strudel.ts": {
+  "TS2339": 1,
+  "TS2345": 1
+ },
+ "areas/live/strudel_ereignisse.ts": {
+  "TS2339": 2
+ },
+ "areas/live/strudel_group.ts": {
+  "TS2339": 1,
+  "TS2488": 1
+ },
+ "areas/live/instrument_host.ts": {
+  "TS2345": 1
+ },
+ "areas/proj/output.ts": {
+  "TS2322": 2,
+  "TS2339": 3,
+  "TS2345": 6
+ },
+ "areas/proj/output_export.ts": {
+  "TS2339": 1
+ },
+ "areas/proj/output_controls.ts": {
+  "TS2339": 1
+ },
+ "areas/proj/files_view.ts": {
+  "TS2339": 2
+ },
+ "areas/proj/jam_read.ts": {
+  "TS2339": 5
+ },
+ "areas/proj/jam_production.ts": {
+  "TS2339": 2
+ },
+ "areas/proj/sound_runde.ts": {
+  "TS2339": 1
+ },
+ "areas/proj/sound_station.ts": {
+  "TS2322": 1,
+  "TS2339": 3,
+  "TS2345": 4
+ },
+ "areas/proj/state.ts": {
+  "TS2339": 2
+ },
+ "areas/proj/mix_runde.ts": {
+  "TS2322": 2,
+  "TS2345": 6
+ },
+ "areas/proj/pattern_run.ts": {
+  "TS2339": 1
+ },
+ "areas/proj/session.ts": {
+  "TS2345": 1
+ },
+ "areas/proj/session_change.ts": {
+  "TS2322": 1
+ },
+ "areas/proj/session_dekodiert.ts": {
+  "TS2339": 1
+ },
+ "areas/proj/session_device.ts": {
+  "TS2339": 10
+ },
+ "areas/proj/session_helpers.ts": {
+  "TS2339": 2
+ },
+ "areas/proj/session_state.ts": {
+  "TS2339": 1,
+  "TS2698": 1
+ },
+ "areas/proj/session_sources.ts": {
+  "TS2339": 1
+ },
+ "areas/proj/session_vollzug.ts": {
+  "TS2339": 2,
+  "TS2345": 1
+ },
+ "areas/proj/session_prelisten.ts": {
+  "TS2345": 1
+ },
+ "areas/proj/taktart_output.ts": {
+  "TS2578": 1
+ },
+ "areas/sampler/area.ts": {
+  "TS2339": 2
+ },
+ "areas/sampler/phoenix_routes.ts": {
+  "TS2345": 1
+ },
+ "areas/sampler/scheiben_track_routes.ts": {
+  "TS2339": 2
+ },
+ "areas/sampler/vox_routes.ts": {
+  "TS2345": 1
+ },
+ "areas/server/anfrage.ts": {
+  "TS2339": 7,
+  "TS2345": 1
+ },
+ "areas/server/areas.ts": {
+  "TS2339": 1,
+  "TS2345": 3
+ },
+ "devices_parameter.ts": {
+  "TS2339": 1
+ },
+ "http/coupling.ts": {
+  "TS2339": 3
+ },
+ "inhalt/leser.ts": {
+  "TS2559": 2
+ },
+ "plugins/lanes_player.ts": {
+  "TS2339": 1
+ },
+ "project/abgabe.ts": {
+  "TS2345": 1,
+  "TS2538": 2
+ },
+ "project/recording.ts": {
+  "TS2322": 2,
+  "TS2339": 3,
+  "TS2345": 2
+ },
+ "project/commands_auto.ts": {
+  "TS2345": 1
+ },
+ "project/commands_clip.ts": {
+  "TS2322": 1,
+  "TS2339": 2,
+  "TS2345": 1
+ },
+ "project/commands_group.ts": {
+  "TS2322": 1,
+  "TS2339": 11,
+  "TS2698": 1
+ },
+ "project/commands_helpers.ts": {
+  "TS2322": 3,
+  "TS2339": 5,
+  "TS2345": 1
+ },
+ "project/commands_insert.ts": {
+  "TS2322": 2,
+  "TS2339": 15,
+  "TS2345": 1
+ },
+ "project/commands_loopdeck.ts": {
+  "TS2339": 6,
+  "TS2345": 1
+ },
+ "project/commands_machine.ts": {
+  "TS2339": 1,
+  "TS2352": 1
+ },
+ "project/commands_track.ts": {
+  "TS2345": 1
+ },
+ "project/insert_schema.ts": {
+  "TS2367": 1
+ },
+ "project/jam_loop.ts": {
+  "TS2339": 4,
+  "TS2353": 1
+ },
+ "project/jam_state.ts": {
+  "TS2339": 5
+ },
+ "project/kit_storage.ts": {
+  "TS2339": 6
+ },
+ "project/kit_voices.ts": {
+  "TS2339": 2
+ },
+ "project/kits_einsammeln.ts": {
+  "TS2339": 2
+ },
+ "project/live.ts": {
+  "TS2339": 2
+ },
+ "project/machine_channel.ts": {
+  "TS2339": 1
+ },
+ "project/machine_channel_anlegen.ts": {
+  "TS2339": 1
+ },
+ "project/machine_module.ts": {
+  "TS2353": 1,
+  "TS2559": 3
+ },
+ "project/mix_union.ts": {
+  "TS2339": 1
+ },
+ "project/model_ids.ts": {
+  "TS2322": 1,
+  "TS2339": 2
+ },
+ "project/model_modulator.ts": {
+  "TS2339": 1
+ },
+ "project/model_check_project.ts": {
+  "TS2322": 1,
+  "TS2339": 1,
+  "TS2345": 2
+ },
+ "project/model_check_parts.ts": {
+  "TS2339": 4,
+  "TS2345": 2
+ },
+ "project/module_after_seq.ts": {
+  "TS2353": 1,
+  "TS2559": 1
+ },
+ "project/pattern_clip.ts": {
+  "TS2339": 13
+ },
+ "project/pattern_targets.ts": {
+  "TS2322": 6
+ },
+ "project/project_zip.ts": {
+  "TS2339": 2
+ },
+ "project/resample.ts": {
+  "TS2322": 1,
+  "TS2345": 1
+ },
+ "project/playback.ts": {
+  "TS2322": 1,
+  "TS2339": 4
+ },
+ "project/playback_fx.ts": {
+  "TS2339": 2,
+  "TS2741": 1
+ },
+ "sampler/file.ts": {
+  "TS2352": 2
+ },
+ "sampler/kit.ts": {
+  "TS2353": 1
+ },
+ "sampler/kit_ordner.ts": {
+  "TS2339": 2
+ },
+ "seitenfehler.ts": {
+  "TS2339": 2
+ },
+ "server.ts": {
+  "TS2578": 2
+ }
+}

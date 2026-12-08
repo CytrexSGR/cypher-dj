@@ -6,9 +6,9 @@ ui/presets/factory/modular/. Settings are given in physical units and turned int
 Usage:  python3 build_feinpitch_presets.py   then   node ui/presets/tool.ts bauen   (from djk/) to regenerate presets/register.json.
 """
 import json
-import pathlib
 
-from build_pitch_roh_presets import AUS, DATUM, HIER, knopf_von
+from build_pitch_roh_presets import DATUM
+from presets_basis import AUS, HIER, knopf_von
 
 GERAET = "fx-feinpitch"
 SELEKTOREN = {"Flex": {"Off": 0.0, "On": 1.0}, "Tempo Sync": {"Off": 0.0, "Sync": 1.0}}

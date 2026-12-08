@@ -1,4 +1,5 @@
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 #include "cypherdj/hand_in.h"
 #include "hand/led.h"
 #include "hand/mapping.h"
@@ -24,10 +25,8 @@ namespace cdj {
 
 namespace v = cypherdj::osc;  // der Vertrag als Code (djk/contract/osc_addresses.h)
 
-static void kopiere(char* ziel, const char* quelle, size_t n) {
-  std::strncpy(ziel, quelle, n - 1);
-  ziel[n - 1] = '\0';
-}
+using netz_hilfe::kopiere;
+using netz_hilfe::quelle_ok;
 
 // Ohr T12, §4.5: inhalt bindet den Hörschein an das, was klingt: "<material_id 16 Hex>/<bpm_milli>_r<fassung>"
 // (z. B. "3fa1c09b2e7d4410/128000_r1"). Netz-Faden, nicht Echtzeit: unlesbar -> false, Befehl wird verworfen.
@@ -64,13 +63,6 @@ static bool inhalt_zerlegen(const char* inhalt, char* material_id, size_t materi
   bpm_milli = (int32_t)bpm_val;
   fassung = (int32_t)fassung_val;
   return true;
-}
-
-// §1.4: die sechs Quellen; das Stellwerk kennt nur sie (Scheibe 25)
-static bool quelle_bekannt(const char* q) {
-  for (const auto& n : v::werte::quelle)
-    if (n == q) return true;
-  return false;
 }
 
 // S19: mapping slot of a device name in /k/mapping. "lernen" = 1 (learn table of midi_ein_1), "lernen-2".."lernen-8" = 2..8
@@ -199,24 +191,19 @@ void Netz::hallo(const osc::Nachricht& m, int64_t jetzt_ns) {
   // Keylock 3b (Prüfung MINOR 4): der Kern meldet Regler nur bei Änderung (§5.7); ein neuer Abonnent (die Seite nach
   // ihrem Neustart) wüsste sonst nicht, ob der Knopf aus steht. Stand aus der letzten /uhr, Halter frei (nur Setzen);
   // zuletzt, nach /e/neustart, /e/fx/routing und /q/stand (deren Reihenfolge bleibt).
-#ifndef CYPHERDJ_MUTATION_KEYLOCK_HALLO_OHNE_KNOPF
   if (erstes_in_generation && kl_knopf_bekannt_) {  // auch nach einem Kern-Neustart (Stand aus dem Zustand)
     osc::Schreiber r(v::e_regler);
     r.s("keylock").f(kl_knopf_aus_ ? 0.0f : 1.0f).s("frei").h(stand_sample_).d(stand_beat_);
     an_port(port, r);
   }
-#endif
   // 1.15 A5c: the channel limiter state (built, latency account L), the kern's real runtime state, fixed after start. ALWAYS on the first hallo of
   // a generation, also when nothing is built (0, 0), so a subscriber can tell "not built" from "the kern never said".
-#ifndef CYPHERDJ_MUTATION_HALLO_OHNE_KANAL_LIMITER
   if (erstes_in_generation) {
     osc::Schreiber k(v::e_kanal_limiter);
     k.i(kl_lim_gebaut_ ? 1 : 0).i(kl_lim_gebaut_ ? kl_lim_latenz_ : 0);
     an_port(port, k);
   }
-#endif
   // Effekt-Sektion (2026-10-11): danach der gemerkte Stand aller gemeldeten Regler (Halter frei) und der Boxen
-#ifndef CYPHERDJ_MUTATION_HALLO_OHNE_STAND
   if (erstes_in_generation) {
     for (const auto& [pfad, w] : regler_stand_) {
       osc::Schreiber r(v::e_regler);
@@ -224,7 +211,6 @@ void Netz::hallo(const osc::Nachricht& m, int64_t jetzt_ns) {
       an_port(port, r);
     }
   }
-#endif
   schreibe_abonnenten();
 }
 
@@ -425,7 +411,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     b.politik = m.werte[f::politik].i;
     kopiere(b.gruppe, m.werte[f::gruppe].s, sizeof b.gruppe);
     kopiere(b.hoerschein, m.werte[f::hoerschein].s, sizeof b.hoerschein);
-    if (!quelle_bekannt(b.quelle) || b.nr < 0) {
+    if (!quelle_ok(b.quelle) || b.nr < 0) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -446,7 +432,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     b.sync_ms = m.werte[f::sync_ms].f;
     b.pegel_diff_db = m.werte[f::pegel_diff_db].f;
     b.lufs_kurz = m.werte[f::lufs_kurz].f;
-    if (!quelle_bekannt(b.quelle)) {
+    if (!quelle_ok(b.quelle)) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -462,7 +448,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     b.id = m.werte[f::id].h;
     kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
     kopiere(b.hoerschein, m.werte[f::hs_id].s, sizeof b.hoerschein);
-    if (!quelle_bekannt(b.quelle)) {
+    if (!quelle_ok(b.quelle)) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -474,7 +460,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     b.id = m.werte[f::id].h;
     kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
     kopiere(b.liste, m.werte[f::pfade].s, sizeof b.liste);
-    if (!quelle_bekannt(b.quelle)) {
+    if (!quelle_ok(b.quelle)) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -487,7 +473,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
     kopiere(b.pfad, m.werte[f::pfad].s, sizeof b.pfad);
     b.wert = m.werte[f::wert].f;
-    if (!quelle_bekannt(b.quelle) || !(b.wert >= 0.0f && b.wert <= 1.0f)) {
+    if (!quelle_ok(b.quelle) || !(b.wert >= 0.0f && b.wert <= 1.0f)) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -500,7 +486,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
     kopiere(b.plan, m.werte[f::plan].s, sizeof b.plan);
     kopiere(b.liste, m.werte[f::teile].s, sizeof b.liste);
-    if (!quelle_bekannt(b.quelle)) {
+    if (!quelle_ok(b.quelle)) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -518,7 +504,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     if (b.art == Befehl::KI_STUFE) b.an = m.werte[v::feld::k_ki_stufe::stufe].i;
     const bool stufe_ok = b.art != Befehl::KI_STUFE || (b.an >= v::bereich::k_ki_stufe::stufe_min &&
                                                         b.an <= v::bereich::k_ki_stufe::stufe_max);
-    if (!quelle_bekannt(b.quelle) || !stufe_ok) {
+    if (!quelle_ok(b.quelle) || !stufe_ok) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -532,7 +518,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     kopiere(b.pfad, m.werte[f::name].s, sizeof b.pfad);
     b.an = m.werte[f::zustand].i;
     // the kern derives deck<n>_loop and ki_gestoppt itself (§7.4): a foreign value would fight its own
-    if (!quelle_bekannt(b.quelle) || !hand::led_name_gueltig(b.pfad) || cdj::led_kern_eigen(b.pfad) >= 0 || b.an < 0 || b.an > 3) {
+    if (!quelle_ok(b.quelle) || !hand::led_name_gueltig(b.pfad) || cdj::led_kern_eigen(b.pfad) >= 0 || b.an < 0 || b.an > 3) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -544,7 +530,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     b.id = m.werte[f::id].h;
     kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
     const char* geraet = m.werte[f::geraet].s;
-    if (!quelle_bekannt(b.quelle)) {
+    if (!quelle_ok(b.quelle)) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -562,9 +548,6 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
       return;
     }
     b.nr = lern_slot(geraet);  // S19: "lernen" is slot 1 (midi_ein_1), "lernen-2".."lernen-8" are slots 2..8, every other name slot 0
-#ifdef CYPHERDJ_MUTATION_LERN_FALSCHER_SLOT
-    b.nr = 0;  // failure case S19: the learn table would replace the base mapping
-#endif
     b.zeiger = neu.get();
     if (einreihen(b)) neu.release();  // der Kern besitzt es jetzt; sonst hat einreihen() `zu_spaet` gemeldet
   } else if (a->pfad == v::k_lernen.pfad) {  // S19, §4.7: arm or disarm the MIDI learn capture; learning is hand work
@@ -574,7 +557,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     b.id = m.werte[f::id].h;
     kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
     b.an = m.werte[f::an].i;
-    if (!quelle_bekannt(b.quelle) || b.an < v::bereich::k_lernen::an_min || b.an > v::bereich::k_lernen::an_max) {
+    if (!quelle_ok(b.quelle) || b.an < v::bereich::k_lernen::an_min || b.an > v::bereich::k_lernen::an_max) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -591,7 +574,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
     b.nr = m.werte[f::strom].i;
     // The one refusal: unknown source or a stream that is none of 0, 2, 3, 5, 6, 7, 9, 10 (ausserhalb_bereich)
-    if (!quelle_bekannt(b.quelle) || !(b.nr == 0 || (b.nr >= 2 && b.nr <= 10 && b.nr != 4 && b.nr != 8))) {
+    if (!quelle_ok(b.quelle) || !(b.nr == 0 || (b.nr >= 2 && b.nr <= 10 && b.nr != 4 && b.nr != 8))) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
@@ -687,32 +670,20 @@ void Netz::ereignisse_senden() {
       an_alle(s);
     } else if (e.art == Ereignis::EIN_ZUSTAND) {  // I08, §5.14
       osc::Schreiber s(v::zustand_ein);
-#ifdef CYPHERDJ_MUTATION_EIN_ZUSTAND_VERTAUSCHT  // Fehlerfall: gesehen und verloren vertauscht
-      s.i(e.status).h(e.ein_verloren).h(e.ein_gesehen).h(e.ein_midi_sample).h(e.ein_flanke);
-#else
       s.i(e.status).h(e.ein_gesehen).h(e.ein_verloren).h(e.ein_midi_sample).h(e.ein_flanke);
-#endif
       an_alle(s);
     } else if (e.art == Ereignis::REC_ALT) {  // 1.8: abgelöster RecSpur (nur hier freigeben, nie im Callback)
       if (e.fassung == 1) rec_midi_alt_frei(static_cast<RecMidi*>(const_cast<void*>(e.zeiger)));   // 1.8 T7a: the tag for a RecMidi (no new event number)
       else rec_alt_frei(static_cast<RecSpur*>(const_cast<void*>(e.zeiger)));
     } else if (e.art == Ereignis::REC_ZUSTAND) {  // 1.8, §5.14 /zustand/rec
       osc::Schreiber s(v::zustand_rec);
-#ifdef CYPHERDJ_MUTATION_REC_ZUSTAND_FELD_NULL  // Fehlerfall (1.8 S0): das Netz schreibt 0 statt der Werte des Ereignisses
-      s.i(e.status).i(static_cast<int32_t>(e.id)).i(e.rec_scharf).h(e.rec_luecken).d(e.arr_beat).i(0).i(0).i(0);
-#else
       s.i(e.status).i(static_cast<int32_t>(e.id)).i(e.rec_scharf).h(e.rec_luecken).d(e.arr_beat).i(e.fassung).i(e.nframes).i(e.rec_midi_scharf);   // 1.8 S0: ausgang_vorhalt, quantum; 1.8 T7a: rec_midi_scharf
-#endif
       an_alle(s);
     } else if (e.art == Ereignis::MAPPING_ALT) {  // Scheibe 35: abgelöstes Mapping freigeben (nur hier, nie im Callback)
       delete static_cast<const hand::Mapping*>(e.zeiger);
     } else if (e.art == Ereignis::GELERNT) {  // S19 §5.8 /e/gelernt: id, quelle, kanal, nr, wert, belegt
       osc::Schreiber s(v::e_gelernt);
-#ifdef CYPHERDJ_MUTATION_LERN_GELERNT_VERTAUSCHT
-      s.h(e.id).i(e.deck).i(e.teil).i(e.fassung).i(e.neu).i(e.status);  // failure case S19: kanal and nr swapped
-#else
       s.h(e.id).i(e.deck).i(e.fassung).i(e.teil).i(e.neu).i(e.status);
-#endif
       an_alle(s);
     } else if (e.art == Ereignis::TASTE) {  // §5.8 /e/taste: name, wert, sample, beat (Scheibe 35)
       osc::Schreiber s(v::e_taste);
@@ -799,9 +770,7 @@ std::string SpektrumSender::kodiere(const float* db, int n) {
 
 std::vector<SpektrumRahmen> SpektrumSender::tick(int64_t jetzt_ns) {
   std::vector<SpektrumRahmen> aus;
-#ifndef CYPHERDJ_MUTATION_SPEKTRUM_OHNE_TAKT   // error case: no 40 ms cadence, every call of the 2 ms loop analyses and sends
   if (hat_ticks_ && jetzt_ns - letzter_ns_ < SPEKTRUM_ABSTAND_NS) return aus;
-#endif
   hat_ticks_ = true;
   letzter_ns_ = jetzt_ns;
   auto& a = mixer_.spektrum();
@@ -811,15 +780,8 @@ std::vector<SpektrumRahmen> SpektrumSender::tick(int64_t jetzt_ns) {
   if (g0 != bedient_) {
     const int quelle = mixer_.spek_quelle();
     const std::size_t schnitt = mixer_.spek_schnitt();
-#ifndef CYPHERDJ_MUTATION_SPEKTRUM_OHNE_NEULESEN   // error case: no check that source and cut still belong to g0
     if (mixer_.spek_generation() != g0) return aus;   // the pair was written under another generation: do not serve now, the next tick starts over
-#endif
-#ifdef CYPHERDJ_MUTATION_SPEKTRUM_NUR_LEEREN   // error case: the first design, leeren() only (samples of the old source still in the ring are analysed)
-    (void)schnitt;
-    a.leeren();
-#else
     a.verwerfe_bis(schnitt);   // everything written before the cut is dropped, then leeren(): rahmen() restarts
-#endif
     bedient_ = g0;
     quelle_ = quelle;
   }
@@ -828,18 +790,10 @@ std::vector<SpektrumRahmen> SpektrumSender::tick(int64_t jetzt_ns) {
   const int n = a.analysiere();
   const uint32_t g1 = mixer_.spek_generation();
   if (haken_) haken_(haken_ctx_, 2);
-#ifndef CYPHERDJ_MUTATION_SPEKTRUM_OHNE_G1   // error case: no second generation read, frames that may mix two sources are sent
   if (g1 != g0) return aus;   // the source changed while this tick ran: its frames are discarded, the next tick cuts
-#else
-  (void)g1;
-#endif
   if (n < 1) return aus;
   SpektrumRahmen r;
-#ifndef CYPHERDJ_MUTATION_SPEKTRUM_ETIKETT_AKTUELL
   r.kanal = quelle_name(quelle_);   // the source of the generation the frames were computed in
-#else   // error case: tagged with the selection of this moment (a switch after the second read puts the new name on the old frames)
-  r.kanal = quelle_name(mixer_.spek_quelle());
-#endif
   r.rahmen = static_cast<int32_t>(a.rahmen());
   r.pegel = kodiere(a.pegel_db(), a.anzahl_baender());
   aus.push_back(std::move(r));

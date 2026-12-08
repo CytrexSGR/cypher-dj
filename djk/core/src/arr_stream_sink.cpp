@@ -24,11 +24,7 @@ void ArrStromSenke::block(int spur, int64_t, int m, float* l, float* r) noexcept
   const float* sr = q_.strom_r[e];
   bool laut = false;
   for (int t = 0; t < m; ++t) {
-#ifdef CYPHERDJ_MUTATION_STROM_SENKE_EIN_SAMPLE
-    const float a = t > 0 ? sl[t - 1] : 0.0f, b = t > 0 ? sr[t - 1] : 0.0f;   // error case: one frame late
-#else
     const float a = sl[t], b = sr[t];
-#endif
     l[t] += a;
     r[t] += b;
     laut = laut || a != 0.0f || b != 0.0f;

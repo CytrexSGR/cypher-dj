@@ -127,10 +127,6 @@ void Kern::trim_auto_setzen(int d, const Material* m) noexcept {
   const float db = m ? dsp::trim_aus_lufs(ziel_lufs_, static_cast<float>(m->lufs_integriert)) : 0.0f;
   w.trim_auto_db[d] = db;
   w.auto_g[d] = std::pow(10.0f, db / 20.0f);   // a load or a restore: the player is closed or not running yet, no ramp
-#ifdef CYPHERDJ_MUTATION_AUTO_TRIM_AM_STREIFEN
-  if (w.reg[d].trim >= 0) sw_->setze_direkt(w.reg[d].trim, db);   // mutation: the auto part on the strip, as it was
-  w.auto_g[d] = 1.0f;
-#endif
   trim_auto_melden(d);
 }
 
@@ -266,10 +262,8 @@ void Kern::einsortieren31(const Befehl& c) {
     }
     // Vertrag 4 (Prüfung m4): hat das Deck keinen Platz für die Rückgabe, wartet das Entladen auf die Quittung des Dehners
     if (!dk.rueck_frei() || w.entladen_wartet[d]) {
-#ifndef CYPHERDJ_MUTATION_KEYLOCK_ENTLADEN_STILL
       if (w.entladen_wartet[d])  // Nachprüfung N2: ein noch wartendes Entladen davor fällt, dieses tritt an seine Stelle
         quittung(w.entladen_warte_id[d], w.entladen_warte_quelle[d], 7, sample_, beat0, "abbruch");
-#endif
       w.entladen_wartet[d] = true;
       w.entladen_warte_id[d] = c.id;
       kopiere(w.entladen_warte_quelle[d], c.quelle, sizeof w.entladen_warte_quelle[d]);
@@ -523,11 +517,7 @@ void Kern::decks_uebernehmen() {
       dk.stem_db(k, 0.0f);
     }
     // K8: the strip is closed and trimmed only while its container hears the player; with art modul or leer the load leaves the strip alone
-#ifdef CYPHERDJ_MUTATION_DECKLADEN_IGNORIERT_ART
-    const bool streifen_frei = true;   // mutation: the art is ignored, the load closes the fader in art modul too
-#else
     const bool streifen_frei = player_gehoert(d);
-#endif
     if (streifen_frei && r.fader >= 0) sw_->cypher_fahrt_beenden(r.fader);   // seq-fader-frei: a running ramp of cypher must not reopen the fader after the load
     if (streifen_frei && r.fader >= 0) sw_->setze_direkt(r.fader, dsp::kStummDb);
     if (streifen_frei && r.pfl >= 0) sw_->setze_direkt(r.pfl, 0.0f);
@@ -601,13 +591,8 @@ void Kern::decks_zustand(int64_t n0, int n) {
     e.hoerweg = dk.keylock_hoerweg();  // Keylock Task 2b: Felder, die §5.5 schon vorsieht
     e.stretcher_fuell = dk.keylock_vorlauf_bloecke();
     // Keylock Task 3 (Fassung 4.1 Punkt 3): Zähler des Decks (Vertrag 2 und 5), auf int32 begrenzt
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_ZAEHLER_VERTAUSCHT
-    e.keylock_unterlauf = static_cast<int32_t>(std::min<uint64_t>(dk.keylock_aufgegeben(), INT32_MAX));  // Fehlerfall
-    e.keylock_aufgegeben = static_cast<int32_t>(std::min<uint64_t>(dk.keylock_unterlauf(), INT32_MAX));
-#else
     e.keylock_unterlauf = static_cast<int32_t>(std::min<uint64_t>(dk.keylock_unterlauf(), INT32_MAX));
     e.keylock_aufgegeben = static_cast<int32_t>(std::min<uint64_t>(dk.keylock_aufgegeben(), INT32_MAX));
-#endif
     melde(e);
     w.leer_melden[d] = false;
   }
@@ -655,21 +640,15 @@ static void deck_planen(DeckWerk& w, const Karte& k, int d, int64_t s0, bool ki_
       sn = s;
     }
   }
-#ifndef CYPHERDJ_MUTATION_PLAN_KI_STOPP_SPAET
   // Fix-Runde 2 Q2-1: die Stopp-Taste der Hand wirkt im selben Zyklus (hand_zyklus nach decks_uebernehmen streicht die Aktion erst im
   // nächsten); deck_ausfuehren wiese den Start von "cypher" am Ziel ab. Der Plan fällt darum schon hier, am Blockanfang, vor dem Mischen.
   if (nx && ki_gestoppt && ist_cypher(nx->quelle)) nx = nullptr;
-#else
-  (void)ki_gestoppt;
-#endif
   if (nx && nx->art == 1 && !nx->verspaetet) {
     const double b = nx->hand ? k.beat_at(static_cast<double>(nx->ziel_sample)) : nx->ab_beat;
     dk.kl_plane_start(s0, sn, b, start_frame(*nx, dk), nx->seq);
     return;
   }
-#ifndef CYPHERDJ_MUTATION_PLAN_KERN_OHNE_VERWERFEN
   if (dk.keylock_plan_aktiv()) dk.kl_plan_verwerfen(s0);  // die Aktion fiel (/k/abbruch, KI-Stopp, Laden, Transport-Taste)
-#endif
   // Fällt der Start erst am Ziel (KI-Stopp mitten im Zyklus, Abweisung in deck_ausfuehren, zu spät), verwirft Deck::block den
   // Plan am Ziel selbst (Fix-Runde 1 Q3; vorher zwei eigene Zeilen in decks_block).
 }
@@ -740,17 +719,9 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
       // Ende, wickelt ihn die Naht um k · Länge zurück (deck.cpp Naht), davor läuft er bis zum Ende
       const bool fest = std::isfinite(a.quell_beat);
       const int64_t a_f = fest ? std::llround(frame_von(a.quell_beat, dk.schlag0(), m->basis_bpm)) : dk.frame_bei(s), l_f = std::llround(l_x);
-#ifdef CYPHERDJ_MUTATION_KERN_LOOP_GRENZE_LF
-      if (a_f < 0 || a_f + l_f > m->frames)  // Fehlerfall der Prüfung (F5): gerundete statt längste Länge
-#else
       if (a_f < 0 || a_f + static_cast<int64_t>(std::ceil(l_x)) > m->frames)
-#endif
         return quittung(a.id, a.quelle, 6, s, b, "ausserhalb_bereich");  // Audit F09
-#ifdef CYPHERDJ_MUTATION_KERN_LOOP_OHNE_LX
-      dk.loop_an(s, a_f, l_f);  // Fehlerfall der Prüfung (F2): ohne exakte Länge, test_kern_loop_drift rot
-#else
       dk.loop_an(s, a_f, l_f, l_x);
-#endif
     }
     else {
       dk.loop_aus(s);
@@ -827,9 +798,6 @@ void Kern::decks_block(int64_t s0, int m) {
         nx->verspaetet = true;
         sn = s0 + off;
       }
-#ifdef CYPHERDJ_MUTATION_START_BLOCKANFANG
-      if (nx->art == 1) sn = s0;  // Fehlerfall der Abnahme: Start am Blockanfang statt am Sample des Ziel-Beats
-#endif
       const int bis = static_cast<int>(sn - s0);
       if (bis > off) {
         dk.block(s0 + off, bis - off, l + off, r + off, off);
@@ -865,11 +833,7 @@ void Kern::keylock_verlauf(int regler, const float* verlauf, int64_t s0, int m) 
   while (j < m - 1 && (verlauf[j] >= 0.5f) != ende) ++j;
   w.knopf = ende;
   w.knopf_s = s0 + j;
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_KNOPF_NUR_BOXEN
-  w.knopf_offen = 0;  // Fehlerfall: der Knopf erreicht die Decks nicht
-#else
   w.knopf_offen = static_cast<uint8_t>((1u << DECKS) - 1u);
-#endif
 }
 
 bool Kern::keylock_knopf() const noexcept { return decks_->knopf; }

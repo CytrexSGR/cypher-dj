@@ -8,6 +8,8 @@ Knobs are normalised 0..1. Knob 7 (wave env amount) maps -1..1, so 0.5 = off; 8 
 import json
 import pathlib
 
+from presets_basis import slug
+
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
 
 P = [

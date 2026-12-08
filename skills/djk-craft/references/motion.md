@@ -392,6 +392,474 @@ the last bar of every phrase.
 **Pitfall:** "it repeats too much" answered by writing a longer melody. A longer line is still in every bar; a written subject
 that rests and develops (`pairings.md`, "Reggae Mozart") is the other cure.
 
+## M20: Every bass and lead line carries one moving timbre lane
+
+**When:** always, from the first pattern of a bass, a lead, a sequence or a stab, not only after the human says "boring" or
+"monotonous". Counted on 2026-12-07: 92 projects, 565 tracks, not one knob lane inside a pattern and not one track with its
+own modulation; the only timbre movement was a handful of one-off rides over 16 bars. The human's verdict: "our melodies
+and bass lines always sound rather monotonous, I never hear real repeating filter effects".
+
+**Play:** choose the instrument for its motion knob (`references/knobs.md` names it per instrument: the knob measured
+"strong" or "clear" that changes the colour, mostly Cutoff, Env amount, Resonance or Drive), then give the part ONE of these
+lanes in the SEQ deck where it lives (tool `seq`, a lane line next to the note lane):
+
+- **Step filter** (acid, techno, electro): a value per 1/16, accents open, the rest closed, resonance up. A cell without a
+  number holds the value before it:
+  `werte k1  1/16  .25 . . .55 . . .30 . .80 . . .35 . .60 .`
+- **Curve against the bar** (hypnotic, progressive, dub): a curve whose length is not the bar, so the notes repeat every bar
+  and the filter every three beats; the line sounds different in each of four bars and then closes the circle:
+  `kurve k1  sinus .20 .80  je 3/4bar`. `je 3/16bar`-like short lengths give a rhythmic wobble, `je 2bar` a breath.
+- **Stepped random, repeating** (minimal, broken): `kurve k1  zufall .2 .7  stufen 8  saat 3  je 1bar`: a fixed random
+  shape that comes back every bar, the timbre version of S7.
+- **Brightness from velocity** (house, keys, plucks, chords): an instrument with an Env amount knob, Env amount up, and a
+  spread `werte vel` lane (120 / 64 / 90 ...): every accent opens the filter by itself.
+
+A long ride over 8 to 32 bars (K10, M4) goes on top of one of these, never instead of it.
+
+**Which first:** the step filter and the curve against the bar are the default for a bass or a lead. The human compared all
+four on the same acid line (2026-12-07, a listening test): "B and C were the best, D is surely good for
+certain things", against the static filter we had always played. Brightness from velocity is for keys, plucks and chords,
+where the accent pattern already carries the groove.
+
+**Why it works:** the ear hears timbre as rhythm. A filter that repeats with the groove becomes part of the groove (an acid
+line is an attack pattern of the filter more than of the notes); a filter that repeats over three beats against four keeps a
+one-bar loop from settling. A single ride over 16 bars is heard once and then forgotten.
+
+**Vary:** move the lane, not the notes, when the part is due (M12): another curve length (3/4bar to 5/4bar), a higher upper
+value for the build, `saat` changed in the second half, the step pattern shifted by one 1/16.
+
+**Check:** `spektrum` on an open step and on a closed one inside the same bar: the band above 1 kHz differs by several dB.
+The human hears "it moves" or "it pumps", not "a sweep".
+
+**Pitfall:** `.cutoff()` in a live stream's Strudel text works only where the stream has a filter target: a graph with a Cutoff
+knob (and `.resonance()` with a Resonance knob), or Surge on stream 2 or 3 on MIDI channel 1 (djk-live, "Which fields reach what"). The pattern holds the knob only while its notes
+carry the field: a note without it, the human moving the knob or another graph gives it back, and a running `klang fahre` on the Surge
+cutoff wins over the pattern until it ends. On a kit stream,
+the grand piano, a graph without such a knob or a Surge stream on another channel the field is deaf (studio lists it under taub); there the filter moves through a
+SEQ lane, a graph's own modulation (`modulation`, an LFO with `takt`), or `klang fahre` for a Surge patch (slow only). A filter lane on a sub (felt, not heard). Two timbre lanes on one part at once (they smear).
+A lane on a knob the map calls "no effect": nothing moves.
+
+## M21: One foreground element, rotating every section
+
+**When:** the mix has no focus, or the human says it is "busy" with nothing wrong in particular.
+
+**Play:** give every part a role: foreground, middle ground, background. Per 8 or 16 bars the current foreground gets
++3 dB on its fader or -4 dB on its send (`auto_neu` on `fader` and `send.<returnId>`), the former foreground goes to the
+middle ground (-3 dB, send up), pads stay in the background. Rotate lead, stab or chord, pad.
+
+```
+bars 1-8    lead: foreground      stab: middle        pad: background
+bars 9-16   stab: foreground      lead: middle        pad: background
+bars 17-24  pad opens (cutoff, send up): foreground     lead, stab: middle
+```
+
+Live: `regler` steps at the phrase starts. Bass and kick stay out of the rotation.
+
+**Why it works:** at any moment there should be one element in the foreground; the others support it. Rotating the role gives
+a section change without adding a part. Source: Pejrolo 2011, one foreground element.
+
+**Vary:** the rotation order; two sections with the same foreground, then a new one. M19 rests a hook, this card hands the
+foreground on.
+
+**Check:** name the foreground of every 8-bar block out loud; if you name two, one goes down.
+
+**Pitfall:** turning the middle ground off. It only steps back 3 dB; M15 is the card for taking parts away.
+
+## M22: A pan that moves: autopan, slow drift, one-shot sweep
+
+**When:** a part stands in one place for minutes, or a fill or riser should lead the ear to the side.
+
+**Play:** three speeds, matched to the part.
+
+Autopan on a pad or chord, slow and wide:
+
+```text
+folge pad bk:juno-pad 2bar
+noten pad 1/4 c1+g1+d#2 ~ ~ ~ . . . .
+kurve pan sinus -.4 .4 je 2bar
+```
+
+The other three:
+
+```
+autopan, arpeggio: fast, triangle      kurve pan dreieck -.5 .5 je 1/4bar      (a quarter bar, not the bar: M20)
+slow drift, piano, guitar, harp:       kurve pan sinus -.15 .15 je 4bar        (the player moving before the stereo mics)
+one-shot sweep, riser, crash, gliss:   proj_auto pan lane, two points -0.8 -> +0.8 over exactly the length of the swell, linear
+```
+
+Arrangement alternatives: `proj_aendern auto_form` on a pan lane (sinus, dreieck, rechteck, `perioden`, `unten`, `oben`) or a
+`mod_neu` LFO (`takt` or `hz`) with the target `pan`. Live sweep: a SEQ lane `kurve pan rampe -.8 .8 je 1bar` on the stream that
+plays the fill, so it repeats with every fill.
+
+**Why it works:** a small grid (16th, 32nd) suits fast rhythmic parts, a slow one opens the image of a sustained pad; a very mild
+and slow movement imitates a performer moving in front of a stereo microphone; a pan that follows a gliss or a swell moves the
+attention to the background. Source: Pejrolo 2011, pan automation.
+
+**Vary:** `rechteck` for a hard ping-pong; a drift of two tracks in opposite phase; the sweep only before the drop.
+
+**Check:** `pegel` L minus R stays under 1 to 2 dB for the drift and swings with the period for the autopan; `mischung`
+`korrelation` stays positive (X10).
+
+**Pitfall:** kick, bass and snare in motion. They stay in the centre. The SEQ text above is the notation of `seq`; its
+instrument name is an example, take one from `graphen`.
+
+## M23: Gate chop of a sustained pad
+
+**When:** a held pad or drone is flat, and the human wants rhythm from it without new notes.
+
+**Play:** a SEQ lane on the pad that cuts its level, or a mute lane in the arrangement.
+
+```text
+kurve fader rechteck -24 0 stufen 2 je 1/8bar
+kurve fader zufall -30 0 stufen 8 saat 3 je 1bar
+```
+
+The first is a trance-gate chop (two steps per period, on and off); the second a repeating irregular pattern, the same every
+bar because of `saat`. In the arrangement: a `fader` lane shaped with `auto_form rechteck` (`perioden` = number of chops) or a lane
+`mute` with 0 and 1 points (a mute always jumps).
+
+**Why it works:** random or square mutes on a sustained sound make a rhythm out of one note. Source: Pejrolo 2011,
+rhythmic patterns by muting a pad.
+
+**Vary:** `saat` for a new pattern; one chop shape in the verse, the irregular one in the second half; `stufen` 4 for a
+slower stutter.
+
+**Check:** `oszilloskop` on the pad shows full silence in the off steps; `pegel` stays quiet on the kick steps.
+
+**Pitfall:** pads and drones only. A gated bass or kick loses its pulse; keep the chop off the kick steps.
+
+## M24: A swell for every sustained note
+
+**When:** long notes start and end abruptly, or one part holds long and fast notes together.
+
+**Play:** keep the instrument's attack and release short and shape the level with a lane instead: a SEQ lane on the part with
+one swell per held note.
+
+```text
+kurve fader dreieck -12 0 je 1bar
+kurve fader rampe -9 0 je 1/4bar
+```
+
+The first fades in and out once per bar (a held chord); the second crescendos on every quarter-bar note (`saege_ab` for the
+mirror image, a fall only). In the arrangement: a `fader` lane with small rises and falls of an eighth to a half beat at every
+held note. A mod matrix slot (`modulation`: `note.velocity` or an ADSR to the level target) or a `mod_neu` LFO with `takt` on the
+level does the same without a lane.
+
+**Why it works:** automating the start and the end of sustained notes keeps the patch fast for fast notes and smooth for
+long ones. Source: Pejrolo 2011, smoothing sustained notes and per-note crescendo.
+
+**Vary:** `-6 0` for a shallow swell, `-24 0` for a deep one; one swell every two notes.
+
+**Check:** `pegel` of the part rises and falls with the period of the lane; by ear no click at the start of a note.
+
+**Pitfall:** short staccato notes. The swell belongs to pad, string and lead notes of half a bar or more.
+
+## M25: A long velocity ramp with a curve
+
+**When:** a build should grow over 16 bars and M3's four-bar steps are too coarse; or a fade-out over 8.
+
+**Play:** a SEQ lane on the hat track.
+
+A `werte vel` lane with a number per step is the stepped way; the continuous one is a curve lane:
+
+```text
+kurve vel rampe .2 1 je 16bar
+kurve vel rampe 1 .4 je 8bar
+```
+
+The SEQ `rampe` is linear. For a curve that is steep at the end, write the ramp in the pattern:
+
+```strudel
+// kit
+// bars: 16
+s("hh*8").velocity(saw.slow(16).range(0.2, 0.9).pow(2))
+```
+
+or a `kurve <target> punkte <beat>:<value>` lane with `@s` or `@sprung` points.
+
+**Why it works:** a smooth velocity program of the hats over 16 bars (1 to 127) with a chosen curvature builds
+tension without a new part. Source: Pejrolo 2011, velocity ramps with a curvature.
+
+**Vary:** `.pow(0.5)` bends the curve the other way (fast at the start); a ramp on the open hat only.
+
+**Check:** `proj_noten` or the lane read-back: the first and last velocities are the ones you wrote; `pegel` rises without a
+fader move, so the fader stays free for other rides.
+
+**Pitfall:** a ramp on a velocity-insensitive kit sound: measure one hat before and after.
+
+## M26: Tempo micro-bumps and ramps as phrasing
+
+**When:** a section change feels mechanical, or a drop wants a breath in front of it.
+
+**Play:** in a project, `proj_aendern tempo_punkt`:
+
+```
+verse to chorus:   {beat: 120, bpm: 128.5, rampe_beats: 4}      (+0.5 to +1 BPM, only up)
+before the drop:   tempo_karte_setzen eintraege: [{beat: 56, bpm: 128, rampe_beats: 4}, {beat: 60, bpm: 124, rampe_beats: 4}]
+```
+
+The second is a ritardando over 8 beats. A ramp is linear, so chain two or three entries for an S shape; a ramp must end before
+the next entry (else `tempo_ueberlappung`). Live there is only `tempo {bpm}`: a 4-beat ramp from the next bar.
+
+**Why it works:** a rise of 0.5 to 1 BPM at crucial passages gives the effect of a live ensemble; accelerando and rallentando are
+a series of tempo events. Source: Pejrolo 2011, tempo changes.
+
+**Vary:** a ritardando of 2 bars before a break; a lift only in the last bar of the build.
+
+**Check:** `proj_lage` shows the map; listen for audio loops that smear. No unwarped audio clip may cross a tempo change
+(`tempo_im_clip`); with a loop on and different tempi at its ends the seam gets a one-beat ramp (`tempo_loop_naht`).
+
+**Pitfall:** DJ-usable intros and outros. A tempo map is for breaks, ambient and dub, not for a track that is mixed on. A19
+covers the big tempo steps; this card is the small one.
+
+## M27: Select by condition, then vary
+
+**When:** a clip needs a variation on one voice or one range, and you do not want to retype it.
+
+**Play:** read the notes (`proj_noten`), then pick by condition:
+
+```
+proj_aendern noten_aendern {clip_id, wahl: {ton_von: 72}, verschiebe: {vel: -10}}          (only the top line gets softer)
+proj_aendern noten_aendern {clip_id, wahl: {beat_von: 16, beat_bis: 32}, verschiebe: {laenge: 0.25}}   (bars 5 to 8 longer)
+proj_aendern noten_aendern {clip_id, wahl: {vel_bis: 10}, setze: {vel: 10}}                (floor of 10)
+```
+
+`wahl` takes `ton`, `ton_von`, `ton_bis`, `beat_von`, `beat_bis` (the end is not included), `vel_von`, `vel_bis`, all must hold. To
+give a top line its own stage or lane, move the selected notes to a new clip with `clip_neu`.
+
+**Why it works:** one command with a filter on data and bar range does what many hand edits do, and one undo step takes it
+back. Source: Pejrolo 2011, event filters.
+
+**Vary:** the same condition on the next 4-bar range with another change; chain two commands in one `proj_aendern`.
+
+**Check:** `proj_noten` again: only the selected notes changed.
+
+**Pitfall:** a selection that picks no note is refused; and `setze` and `verschiebe` may not name the same field.
+
+## M28: LFO fade-in: the movement grows inside each note
+
+**When:** vibrato or a cutoff wobble sounds mechanical because it starts at full depth on every note.
+
+**Play:** one `modulation` slot whose depth is scaled by a slow envelope (`via`), so each held note starts still and then moves.
+Pitch variant on `sem-pad` (free LFO `mr_lfo` 5.5 Hz, envelope `env` with attack 0.5 s and sustain 0.8, oscillator `saege`):
+
+```text
+modulation {aktion: "hinzu", name: "sem-pad", als: "sem-pad-vib", slot: {quelle: "mr_lfo.aus", ziel: "saege.hz", tiefe: 0.02, via: "env.aus", via_tiefe: 1}}
+```
+
+Depth 0.02 is about 0.5 semitone each way (pitch range +-24 semitones; measured loosely on another graph: 0.05 gave about 1 semitone each way). Without `als` the write replaces the
+graph file (no undo); with `als` it writes a copy, which you then load on the track. Cutoff variant for pads and basses: `lfo.aus` to `filter.cutoff`, depth 0.05 to 0.1 (3 to 6 semitones,
+range +-60), LFO takt 1/4 or 1/8, env attack about one beat. Block names (`lfo`, `env`, `filter`) come from the graph; read them from `modulation zeige` or the graph file
+(bass-wobble-mod has `wobble`, `env`, `filter`). The track must be put on its channel again to play a changed list. Only on notes of at least half a bar.
+
+**Why it works:** real players start vibrato late; the book delays or fades in the LFO onset. `via` multiplies the depth by a second source
+(via_tiefe 1 = depth times that source), which is the fade-in. Measured on a copy of `ms20-goa-lead` with a 1.5 s envelope attack (my own copy): the vibrato grew over about 1.5 s,
+42, 68, 92, 110, 122 cents peak to peak. On `sem-pad` the via copy settled at 0.8 of the plain depth (38 against 47 cents, the envelope sustain is 0.8); the 0.5 s growth itself was
+too short for my 0.25 s measuring windows and is not resolved.
+
+**Vary:** a slower envelope (attack 600 ms) for a pad; in the card S18 the late start is the same idea for pitch.
+
+**Check:** `oszilloskop` on a held note: the pitch trace is flat at first, then ripples.
+
+**Pitfall:** the amp envelope as the via source with a fast attack: no fade-in (measured: `ms20-goa-lead` has a 4 ms attack, the vibrato was flat from the first note, and `env.a` as a
+modulation target reaches only about 64 ms). It needs a graph with a slow attack, or a copy made for it.
+
+Source: Pejrolo/Metcalfe 2017, LFO delay and fade-in.
+
+## M29: Modulation depth gated by a knob you automate
+
+**When:** a part should go from almost still to fully moving across 8 to 16 bars, and the LFO depth is the thing that grows.
+
+**Play:** the ES2 matrix routes an LFO through the mod wheel with a minimum and a maximum; here the wheel is a knob nobody plays:
+
+```text
+modulation {aktion: "hinzu", name: "<graph>", als: "<copy>", slot: {quelle: "lfo.aus", ziel: "filter.cutoff", tiefe: 0.12, via: "regler:k8", via_tiefe: 1}}
+modulation {aktion: "hinzu", name: "<copy>", slot: {quelle: "lfo.aus", ziel: "filter.cutoff", tiefe: 0.02}}
+```
+
+then an arrangement lane `geraet.k8` on the track: 0.1 in the verse, 0.5 in the build, 1.0 in the drop. The second slot with no `via`
+keeps a baseline so it never freezes. 0.12 is about 7 semitones of cutoff (range +-60). The first write makes a copy; without `als` a write replaces the graph file (no undo).
+The graph needs no k8 node: `regler:k8` is driven by the lane (or a track `parameter` {"k8": v}) even if the graph has no such knob.
+
+**Why it works:** the book: the modulation wheel is the gate the LFO must pass before it affects the pitch. Depth becomes a lane, so the
+amount of movement is arranged like a level. Measured on a pitch slot of a copy (the mechanism is the same for cutoff): `via: regler:k8` scales the depth, k8 0 gave about 5 cents and k8 1
+more than 125 cents; a lane `geraet.k8` going 0 to 1 over 16 beats grew the vibrato from 11 to 129 cents. The cutoff numbers are range arithmetic, not heard.
+
+**Vary:** `regler:k8` driven by a SEQ `kurve k8 rampe 0.1 1 je 16bar` instead of an arrangement lane.
+
+**Check:** `spektrum`: the cutoff swing widens bar by bar; `modulation zeige` lists both slots.
+
+**Pitfall:** a knob the graph already uses; pick an unused number.
+
+Source: Pejrolo/Metcalfe 2017, the modulation matrix and the mod wheel.
+
+## M30: Two LFO clocks: one on the beat, one free
+
+**When:** a pad or bass still repeats exactly every bar although its filter moves (M20).
+
+**Play:** two slots on one graph: an LFO with `takt` (1/4 or 1/8, square or saw) on `filter.cutoff`, depth 0.1, and a second, free LFO with `hz`
+at 0.11 Hz on `filter.reso` (or `wt.pos` on a wavetable graph), depth 0.15.
+
+**Why it works:** the book separates synced LFOs from free ones and sends several LFOs to different parameters with different shapes
+(triangle on pitch, square on cutoff). The free LFO has a period of about 9.1 s, which is not a simple fraction or multiple of an 8 s
+(4 bars at 120 BPM) loop, so the combined timbre does not return to the same state at the bar line. The non-dividing rate is our addition;
+the book says nothing about it.
+
+**Vary:** a living chorus: an LFO of 0.2 to 0.5 Hz on the pitch of a second oscillator (`osc2.hz`, depth 0.003 to 0.006, about 7 to 14 cents)
+makes the beating of K26 drift. Two layers: a wavetable layer on a `takt` 1/16 random LFO to `wt.pos`, a second layer on a free square LFO at
+0.2 to 0.5 Hz (names depend on the graph; if a target is refused the message lists the valid inputs).
+
+**Check:** record two minutes (`proj_analyse` or `spektrum` series): no bar looks like the one before.
+
+**Pitfall:** both LFOs on the same target, which just adds them into one shape.
+
+Source: Pejrolo/Metcalfe 2017, synced and free LFOs, fine-tune chorus, wavetable LFO layers.
+
+## M31: Wobble: ride the LFO rate, not only the depth
+
+**When:** a wobble bass wobbles at one speed for the whole section.
+
+**Play:** `synth-neuro` has the rate as a knob: k3 Rate is a 7-step selector of synced LFO speeds. k3 = 0, 1/6, 2/6, 0.5, 4/6, 5/6, 1 gives 8, 4, 2, 1, 0.5, 0.25, 0.125 beats per cycle
+(measured at 120 BPM: k3 0.5 is 2.0 Hz, one cycle per beat; 0.67 is 4 Hz). Write a lane `geraet.k3` that steps 0.5, then 4/6, then 5/6 over 8 bars, with k11 LFO Amt up to 1 and
+k13 LFO Shape (0 is the square in the graph file's order; I did not listen to it). Note values are our translation, the book gives none: it controls the LFO speed live from the mod wheel.
+
+A rate slot does not work on a synced LFO: on `bass-wobble` the `wobble` LFO is synced (`takt` 0.5), so `modulation {aktion: "hinzu", name: "bass-wobble", als: "<copy>", slot: {quelle: "env.aus", ziel: "wobble.rate", tiefe: 0.25}}`
+is accepted but changes nothing (the render was bit-identical, measured). `lfo.rate` (+-4 octaves at depth 1, 0.001 to 200 Hz) only works on a free LFO (`takt` 0), for example the `lfo` of
+`ms20-goa-lead` at 0.35 Hz:
+
+```text
+modulation {aktion: "hinzu", name: "ms20-goa-lead", als: "goa-lead-rate", slot: {quelle: "note.velocity", ziel: "lfo.rate", tiefe: 0.25}}
+```
+
+The tool accepted this and the render differs from the original (measured at velocity 127). Without `als` the write replaces the graph file (no undo).
+
+**Why it works:** the speed of the wobble is the performance control, so the pulse speeds up into the drop. `bass-wobble-mod` k7 and `bassmusik` k3
+(Wobble rate) are measured as no effect, k1 and k2 only "leise" or clear: use the selector above or a free LFO.
+
+**Vary:** a slower start (two bars at 1/4) before 1/8.
+
+**Check:** `spektrum` shows the cutoff peak pass faster as the ramp rises.
+
+**Pitfall:** the rate move and a depth move at once; one ride at a time (`motion.md` M4).
+
+Source: Pejrolo/Metcalfe 2017, wobble bass and LFO rate control.
+
+## M32: A filter envelope that lasts one bar
+
+**When:** a long lead or pad note sits at one brightness, or every note opens the same way.
+
+**Play:** let a filter envelope open the cutoff on each note and close it over a time chosen by role. A decay of one bar makes the sweep follow the
+groove: bar length in ms = 240000 / BPM (1875 ms at 128 BPM, 1791 ms at 134). The book's starting values: edgy lead, 12 dB low-pass 4000 to 5000 Hz, decay about
+1800 ms; strings, low-pass about 1000 Hz, medium or slow attack, decay slow to moderate, sustain 50 percent (a 24 dB ensemble pad: 8000 to 9000 Hz);
+brass, low-pass about 3000 Hz, short attack, decay and sustain about 75 percent.
+
+```text
+folge lead bk:lead-mono 2bar
+noten line 1/8  c2 ~ ~ ~ ~ ~ ~ ~ | g1 ~ ~ ~ ~ ~ ~ .
+werte k1 1/8  .3 . . . . . . . | .5 . . . . . . .
+```
+
+Knobs: `lead-mono` k1 Cutoff (strong); `keys-electric-piano` k2 Env amount; `lead-poly` k2 Env amount (strong); `pluck-mallet` k2 Env amount, k3 Decay.
+The decay time of the filter envelope has no exposed knob on most graphs: the `modulation` tool with an `adsr` block (decay in ms) on `filter.cutoff` does it.
+
+**Why it works:** the timbre moves inside each note and the move has the length of the phrase, not an arbitrary number of milliseconds.
+
+**Vary:** ride the Env amount knob with a SEQ lane so the depth changes per bar (M20).
+
+**Check:** `spektrum` over one held note: the high end decays smoothly over about one bar.
+
+**Pitfall:** a decay longer than the note; the next note starts before the previous one has closed.
+
+Source: Pejrolo/Metcalfe 2017, filter envelopes by instrument role.
+
+## M33: Morph around a centre: 25 to 40 percent, then back
+
+**When:** a patch must change character noticeably but still be the same patch.
+
+**Play:** the book's method: centre, then four corners each 25 to 40 percent away from the centre, random first then tuned by hand. Here: pick three or
+four knobs measured strong or clear (`wavetable-reese` k1 Cutoff, k10 Warp mode, k17 Phase mod), take the playing values as the centre, and write
+an arrangement lane per knob (`geraet.<knob>`) that goes centre, corner A, centre, corner B, with a different lane length per knob (4, 6 and 8 bars) so the
+combinations differ per pass; every lane is back at its centre at least once per 16 bars.
+
+**Why it works:** the sound travels centre to corners and back, so it changes but stays recognisable; conservative corner distances keep it
+musical. Morph strength, position, cutoff, resonance, tension, loss in the book's string model; ours uses knobs.
+
+**Vary:** one corner far (60 percent) for the drop only.
+
+**Check:** `proj_analyse`: spectral centroid differs between bars, and returns to the start value after 16 bars.
+
+**Pitfall:** corners on dead knobs (`knobs.md` no-effect column).
+
+Source: Pejrolo/Metcalfe 2017, morphing between presets.
+
+## M34: Ring modulation depth as a build
+
+**When:** a part must get harder over a build without a new layer.
+
+**Play:** ring modulation outputs the sum and difference of two frequencies (200 Hz against 300 Hz gives 100 and 500 Hz). `synth-neuro` k17 Ring (0 to 0.6) blends the saw with
+the product of the oscillator and a modulator sine; k16 FM Ratio moves the modulator, and k15 FM Amt at 0 leaves the ring alone. A lane `geraet.k17` over a 16-bar build: 0.1 at the start to 0.6 at the top,
+0 on the drop. Measured with k15 at 0: as k17 rises the saw harmonics fall about 5 dB (-12 to -17 dB) and new lines appear. `pad-atmosphere` is not a ring modulator: its k2 Ring depth scales a 5.5 Hz
+resonance wobble of a ladder filter on noise, and k1 Tracking sets the filter cutoff to the note frequency times 1.36 to 10.7.
+
+**Why it works:** with a modulator tracking the note, the sidebands stay related to the pitch; with a free modulator they turn inharmonic and metallic.
+The book: results range from subtle to extreme and metallic.
+
+**Vary:** move k16 FM Ratio per section as a second lane: a whole-number ratio keeps the new lines near the harmonics, a non-integer one turns them metallic (arithmetic, not heard).
+
+**Check:** `spektrum` shows new peaks at sum and difference frequencies as the lane rises.
+
+**Pitfall:** the ring at full depth on a low chord; the difference tones land in the bass.
+
+Source: Pejrolo/Metcalfe 2017, ring modulation.
+
+## M35: Rising pitch at the start of each loop
+
+**When:** a bass figure or riff is right but the section is long and the figure never goes anywhere.
+
+**Play:** the book (a pattern it says it saw all over Africa): sing a repeating melody and raise it a little at the start of every repetition. The book gives no step size. Here: one scale step up every two repetitions, back home at the section boundary.
+
+```strudel
+// key: F:minor
+// bars: 8
+n(seq("0 ~ 2 ~ 4 ~ 2 ~").add("<0 0 1 1 2 2 0 0>")).scale("F2:minor").clip(0.8)
+```
+
+The shift is added to the scale degrees, so the line stays in the key and the lift comes back to the start by itself after eight bars.
+
+**Why it works:** the repetition keeps the hypnosis and the lift gives the ear a direction without a new element. Going home at the end of the cycle makes the return feel like an arrival.
+
+**Vary:** the step per repetition (+1 degree every bar for a faster climb), the lift only on the last two bars, or in a project the same shift as a transpose per clip copy (`proj_noten`, plus one or two semitones). The SEQ deck has a `transpose` target in `werte` (value lane) for a lane that rises per bar: its unit is whole semitones (range -48 to 48, rounded at the note start, MIDI clips only), so +2 is a whole tone and can leave the scale; for a shift in scale degrees use the `.add(...)` above.
+
+**Check:** `periode_takte` 8 and no `naht`; `harmonie` or `spektrum` on the last repetition: the highest note is two scale steps above the first, still in the key.
+
+**Pitfall:** a shift that leaves the key against a pad that does not move (`harmony.md` H2). Keep the lift in degrees, or lift the pad with it. The book's idea is a small lift, not a modulation.
+
+Source: van Heerden 2016, African loop practice.
+
+## M36: Isochronic pulses with a new pitch and pan on every pulse
+
+**When:** a held pad or tone is "just sitting there" and a gate chop (M23) pulses but always on the same note in the same place.
+
+**Play:** the book on isochronic tones: cut a carrier into regular pulses and randomise the pitch and the stereo position of each one; that is one step from a panned arpeggio, like the two mbira players with one at each ear. Four chord tones, scrambled, sixteen pulses a bar, the pan jumping with them:
+
+```strudel
+// key: A:minor
+// bars: 1
+n("0 4 2 7 4 0 7 2 4 2 0 7 2 4 7 0").scale("A3:minor").clip(0.4).pan(rand.segment(16).ribbon(3, 1))
+```
+
+The scale degrees 0, 2, 4, 7 are A, C, E and the A above. `ribbon` keeps the random pan the same each bar, so the pattern is learnable (S7 uses the same trick for velocity).
+
+**Why it works:** each pulse lands in a different place and at a different pitch, so the ear follows a moving line instead of a repeating click; because the pulses sit on the bar's grid the line stays in time. If the tempo is a harmonic bpm (R31) the pulse rate is also a subdivision of the root.
+
+**Vary:** hard left and right in alternation instead of random (the interlocking mbira variant: two tracks, one with the odd steps and one with the even, panned apart); a pool of three notes instead of four; `.clip(0.3)` to `.clip(0.5)` for tighter or fuller pulses.
+
+**Check:** `pegel` shows both channels alive and alternating; `mischung` mono sum should not thin out. The hits must stay off the kick steps (X6).
+
+**Pitfall:** the bass in this layer: it needs to stay in the centre, and fast pan on low notes makes the mono sum unstable (X8). Keep it above the first octave of the pad.
+
+Source: van Heerden 2016, isochronic tones, randomised carrier pitch and panning.
+
 ## The rule behind this file
 
 Every 4 bars the material varies a little (see below), every 8 bars one audible small event, every 16 or 32 a bigger one (a

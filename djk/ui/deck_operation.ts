@@ -2,6 +2,7 @@
 // Delta eines Sprungs aus dem Kern-Stand (D4), Hotcues je Fassung in einer Datei (D5). Raster 0 = aus.
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from './atomar.ts';
 
 export const RASTER_WAHL = [0, 0.25, 1, 4, 16] as const;   // aus · ¼ Beat · 1 Beat · 1 Takt · 4 Takte (Spec E9)
 
@@ -68,9 +69,7 @@ export function schreibeHotcues(datei: string, h: Record<string, Hotcue>): void 
   if (fs.existsSync(datei)) {
     try { JSON.parse(fs.readFileSync(datei, 'utf8')); } catch { fs.renameSync(datei, `${datei}.kaputt-${Date.now()}`); }
   }
-  const tmp = `${datei}.${process.pid}.neu`;
-  fs.writeFileSync(tmp, JSON.stringify(h));
-  fs.renameSync(tmp, datei);
+  schreibeAtomar(datei, JSON.stringify(h), { endung: 'neu', mkdir: false });
 }
 
 // Plan Grid (D2, D4): Raster-Versatz in Frames (48 je ms), höchstens ±4 s wie /k/deck/raster.
@@ -108,10 +107,7 @@ export function leseRaster(datei: string): number {
   }
 }
 export function schreibeRaster(datei: string, v: number): void {
-  fs.mkdirSync(path.dirname(datei), { recursive: true });
-  const tmp = `${datei}.${process.pid}.neu`;
-  fs.writeFileSync(tmp, JSON.stringify({ versatz_frames: v }));
-  fs.renameSync(tmp, datei);
+  schreibeAtomar(datei, JSON.stringify({ versatz_frames: v }), { endung: 'neu' });
 }
 
 // --- Korrekturen überleben neue Fassungen (2026-10-11, Bericht grid-phase M7) ---------------------------------------------

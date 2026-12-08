@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { registerElement as el, mitDokument } from './support/dom_mock.mjs';
 import { registerZeilen, baueRegister, baueLernen, baueGeraete, namenVon, kacheln, kachelSicht, kachelZaehler, zielZeilen, modulZaehler, zielLabel, falteModule, baueKacheln, baueWaehler, baueZiele, baueWahl, geraeteZeilen } from '../public/register_view.js';
 
 const daten = {
@@ -39,17 +40,8 @@ test('registerZeilen: one device, and the text filter over device, control, targ
   assert.deepEqual(registerZeilen({}, ''), []);
 });
 
-function el(tag) {
-  const e = { tag, kinder: [], klassen: new Set(), attr: {}, dataset: {}, ev: {}, textContent: '', value: '',
-    classList: { add: (c) => e.klassen.add(c), toggle: (c, an) => { if (an) e.klassen.add(c); else e.klassen.delete(c); } },
-    append(...k) { e.kinder.push(...k); }, replaceChildren(...k) { e.kinder = k; }, setAttribute(n, v) { e.attr[n] = String(v); },
-    addEventListener(n, f) { (e.ev[n] ??= []).push(f); },
-    alle(aus = []) { aus.push(e); for (const k of e.kinder) k.alle?.(aus); return aus; } };
-  return e;
-}
 test('baueLernen: LEARN posts the typed target, CANCEL posts null while armed, the status names the controllers', () => {
-  const dok = globalThis.document; globalThis.document = { createElement: el };
-  try {
+  mitDokument(() => {
     const gesendet = [];
     const opt = { wert: '', ziele: async () => [], schicken: (p, d) => gesendet.push([p, d]) };
     const wurzel = el('div');
@@ -66,11 +58,10 @@ test('baueLernen: LEARN posts the typed target, CANCEL posts null while armed, t
     assert.equal(k2.textContent, 'CANCEL');
     k2.ev.click[0]();
     assert.deepEqual(gesendet[1], ['/lernen', { pfad: null }]);
-  } finally { globalThis.document = dok; }
+  });
 });
 test('baueRegister: one table row per assignment with its target as data-ziel, DELETE only on learned rows, damaged files named, an empty text without rows', () => {
-  const dok = globalThis.document; globalThis.document = { createElement: el };
-  try {
+  mitDokument(() => {
     const wurzel = el('div'), geloescht = [];
     baueRegister(wurzel, registerZeilen(daten, '', { namen: NAMEN }), { fehler: daten.geraete.filter((g) => g.fehler), loesche: (p) => geloescht.push(p) });
     const alle = wurzel.alle();
@@ -83,11 +74,10 @@ test('baueRegister: one table row per assignment with its target as data-ziel, D
     assert.deepEqual(alle.filter((x) => x.klassen.has('reg-fehler')).map((x) => x.textContent), ['kaputt.json: does not parse']);
     baueRegister(wurzel, [], { leer: 'Nothing matches the filter' });
     assert.deepEqual(wurzel.alle().filter((x) => x.klassen.has('reg-leer')).map((x) => x.textContent), ['Nothing matches the filter']);
-  } finally { globalThis.document = dok; }
+  });
 });
 test('baueGeraete: a click picks the device (All devices picks none), the picked one is marked, ADD and REMOVE post without picking', () => {
-  const dok = globalThis.document; globalThis.document = { createElement: el };
-  try {
+  mitDokument(() => {
     const wurzel = el('div'), gewaehlt = [], gesendet = [];
     const zeilen = [
       { art: 'platz', schluessel: 'platz:2', platz: 2, name: 'Novation Launch Control 3', da: true, zustand: 'connected', weg: 'learn input 2', anzahl: '1 learned', hinweis: '', entfernen: true, wechsel: null },
@@ -105,7 +95,7 @@ test('baueGeraete: a click picks the device (All devices picks none), the picked
     knoepfe[0].ev.click[0](); knoepfe[1].ev.click[0]();
     assert.deepEqual(gesendet, [{ platz: 2, port: null }, { port: 'a:b' }]);
     assert.deepEqual([...namenVon(zeilen)], [['platz:2', 'Novation Launch Control 3'], ['s8', 'Traktor Kontrol S8']]);
-  } finally { globalThis.document = dok; }
+  });
 });
 
 test('geraeteZeilen: places first, a detected controller without a place gets ADD, known devices are listed plugged in or not, DAW ports and desk devices are not offered', async () => {
@@ -274,8 +264,7 @@ test('geraeteZeilen: a place with a layout shows how many of its controls are fr
 });
 
 test('baueKacheln: one tile per control at its place, free or with target; assigned tiles have CHANGE and REMOVE, a free tile (knob or pad) opens the picker', () => {
-  const dok = globalThis.document; globalThis.document = { createElement: el };
-  try {
+  mitDokument(() => {
     const wurzel = el('div'), ereignisse = [];
     const ks = kacheln([...LPD8, { name: 'K3', typ: 'cc', kanal: 1, nr: 3, art: 'knob', zeile: 1, spalte: 3 }], [{ pfad: 'fx/3/bk/4', kanal: 1, nr: 2, platz: 1 }], { platz: 1, namen: new Map([['fx/3/bk/4', 'Sub 1']]) });
     baueKacheln(wurzel, ks, { geraet: 'Akai LPD8', oeffne: (k) => ereignisse.push(['oeffne', k.name]), entferne: (k) => ereignisse.push(['entferne', k.ziel]) });
@@ -290,11 +279,10 @@ test('baueKacheln: one tile per control at its place, free or with target; assig
     t[0].ev.click[0](); t[2].ev.click[0]();
     t[1].alle().filter((y) => y.textContent === 'REMOVE')[0].ev.click[0]({ stopPropagation() {} });
     assert.deepEqual(ereignisse, [['oeffne', 'K1'], ['oeffne', 'Pad 1'], ['entferne', 'fx/3/bk/4']], 'a pad opens the picker like a knob; REMOVE does not open it');
-  } finally { globalThis.document = dok; }
+  });
 });
 test('baueKacheln: the picker of the open tile sits in the grid; baueWaehler lists the targets, a click assigns, the search refills only the list', () => {
-  const dok = globalThis.document; globalThis.document = { createElement: el };
-  try {
+  mitDokument(() => {
     const wurzel = el('div'), gewaehlt = [], suchen = [];
     const ks = kacheln(LPD8, [], { platz: 1 });
     let panel = null;
@@ -320,11 +308,10 @@ test('baueKacheln: the picker of the open tile sits in the grid; baueWaehler lis
     assert.deepEqual(knoepfe().map((x) => x.alle().filter((y) => y.klassen.has('reg-wahlziel-name'))[0].textContent), ['Stream 6 · Cutoff'], 'without a module it spans all modules, with the module name');
     baueWaehler(panel, ks[0], { module: [], modul: null, ziele: () => [] });
     assert.deepEqual(panel.alle().filter((x) => x.klassen.has('reg-leer')).map((x) => x.textContent), ['Pick a module above, or type to search every module']);
-  } finally { globalThis.document = dok; }
+  });
 });
 test('baueZiele: assigned rows name device and control, free rows have LEARN (armed: "move a knob…"), ASSIGN opens the menu of the free controls of the picked device', () => {
-  const dok = globalThis.document; globalThis.document = { createElement: el };
-  try {
+  mitDokument(() => {
     const wurzel = el('div'), got = [];
     const zeilen = zielZeilen(ZIELE, DATEN, { modul: 'deck/1', namen: new Map([['apc20', 'Akai APC20']]) });
     const opt = { wartet: null, freie: [{ name: 'K3', typ: 'cc', kanal: 1, nr: 3 }], geraet: 'Akai LPD8', menue: null,
@@ -348,11 +335,10 @@ test('baueZiele: assigned rows name device and control, free rows have LEARN (ar
     assert.deepEqual(rz().map(knoepfe)[1], ['LEARN'], 'without a device with free controls there is no ASSIGN');
     baueZiele(wurzel, [], { leer: 'Every target of this module is assigned' });
     assert.deepEqual(wurzel.alle().filter((x) => x.klassen.has('reg-leer')).map((x) => x.textContent), ['Every target of this module is assigned']);
-  } finally { globalThis.document = dok; }
+  });
 });
 test('baueWahl: the module chips carry "<free> of <all> free"; the picked chip is marked, a second click releases it', () => {
-  const dok = globalThis.document; globalThis.document = { createElement: el };
-  try {
+  mitDokument(() => {
     const wurzel = el('div'), w = [];
     baueWahl(wurzel, modulZaehler(ZIELE, DATEN, {}), { sicht: 'dj', modul: 'deck/2', waehle: (x) => w.push(x) });
     const chips = wurzel.alle().filter((x) => x.tag === 'button').map((x) => x.textContent);
@@ -363,7 +349,7 @@ test('baueWahl: the module chips carry "<free> of <all> free"; the picked chip i
     wurzel.alle().find((x) => x.textContent === 'Container A · 2 of 3 free').ev.click[0]();
     wurzel.alle().find((x) => x.textContent === 'DJ').ev.click[0]();
     assert.deepEqual(w, [{ modul: null }, { modul: 'deck/1' }, { sicht: null }]);
-  } finally { globalThis.document = dok; }
+  });
 });
 
 test('unnamed graph knobs: a free knob no graph names is left out on request, an assigned or named one stays, a search still finds it, the chips do not count it', () => {
@@ -399,8 +385,7 @@ test('banks: a device with banks shows one bank on its channel, a CC learned in 
 });
 
 test('baueKacheln: bank chips above the tiles pick a bank, the line about the other controls sits below', () => {
-  const dok = globalThis.document; globalThis.document = { createElement: el };
-  try {
+  mitDokument(() => {
     const wurzel = el('div'), w = [];
     baueKacheln(wurzel, kacheln(LPD8, [], { platz: 1 }), { baenke: [{ id: 0, name: 'Program 1 (ch 1)', anzahl: '8 of 8 free', frei: 8 }, { id: 1, name: 'Program 2 (ch 2)', anzahl: '7 of 8 free', frei: 7 }], bank: 0, waehleBank: (i) => w.push(i), bedienung: 'PROGRAM picks the bank' });
     const chip = (t) => wurzel.alle().find((x) => x.tag === 'button' && x.textContent === t);
@@ -409,7 +394,7 @@ test('baueKacheln: bank chips above the tiles pick a bank, the line about the ot
     chip('Program 1 (ch 1) · 8 of 8 free').ev.click[0]();
     assert.deepEqual(w, [1], 'a click on the picked bank keeps it');
     assert.ok(wurzel.alle().some((x) => x.textContent === 'PROGRAM picks the bank'));
-  } finally { globalThis.document = dok; }
+  });
 });
 
 test('geraeteZeilen: two ports of one device are one row with the note "2 ports"; a plugged-in desk device known by name only is not listed twice', async () => {

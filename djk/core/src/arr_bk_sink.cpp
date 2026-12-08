@@ -87,9 +87,7 @@ void ArrBkSenke::ruhe_neu(Spur& p) noexcept {
 // Time ran on while the track slept: the instance is told how long, so free-running phases (LFO, drift) stand where they would have and smoothers take the targets the knobs
 // were moved to meanwhile. O(1), before the block that wakes it.
 void ArrBkSenke::wecken(Spur& p) noexcept {
-#ifndef CYPHERDJ_MUTATION_ARR_BK_SCHLAF_OHNE_ZEIT   // error case: the instance is not told how long it slept (its free phases stand where they stopped)
   if (p.geschlafen > 0 && p.h_last) cypher_bk_schlaf_vorbei(p.h_last, static_cast<uint64_t>(p.geschlafen));
-#endif
   p.geschlafen = 0;
   p.schlaf = false;
   p.stille = 0;
@@ -160,10 +158,6 @@ void ArrBkSenke::auto_parameter(int spur, int param, float wert) noexcept {
 }
 
 void ArrBkSenke::auto_parameter_summand(int spur, int param, float delta) noexcept {
-#ifdef CYPHERDJ_MUTATION_ARR_BK_OHNE_SUMMAND
-  (void)spur; (void)param; (void)delta;   // error case: the sink drops the summand of a relative lane
-  return;
-#endif
   if (spur < 0 || spur >= ARR_SENKEN_PLAETZE || param < 0 || param >= BK_KNOEPFE || !(delta == delta)) return;
   Spur& p = sp_[spur];
   p.knopf_delta[param] = delta;
@@ -220,10 +214,6 @@ bool ArrBkSenke::parallel_faehig(int spur) const noexcept {
   const ArrSpur& x = snap->platz(spur);
   if (x.art != ArrArt::intern || std::strcmp(x.geraet, "bk") != 0 || !x.bk) return false;
   const Spur& p = sp_[spur];
-#ifdef CYPHERDJ_MUTATION_BK_TAUSCH_SERIELL
-  // error case: the old rule, a take-over or a swap runs in the serial remainder
-  if (!p.aktiv.load(std::memory_order_acquire) || p.weg || x.bk != p.h_last || x.bk_gen != p.gen_last) return false;
-#endif
   if (x.bk != p.h_last)
     for (int i = 0; i < ARR_SENKEN_PLAETZE; ++i)
       if (i != spur && sp_[i].h_last == x.bk) return false;
@@ -288,16 +278,10 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
     p.h_last = h_neu;
     p.gen_last = gen_neu;
     if (h_neu) lade_vorgaben(p, h_neu);
-#ifndef CYPHERDJ_MUTATION_ARR_BK_OHNE_AKTIV
     p.aktiv.store(h_neu, std::memory_order_release);
-#endif
     // Card t_7458afe1: an instance at rest was reset when it went to rest and sounds nothing (the rest rule), so it has no tail to fade: a project open while
     // the transport stands does not compute every graph of the project before once more.
-#ifndef CYPHERDJ_MUTATION_BK_BLENDE_IN_RUHE
     if (!p.ruht && !p.schlaf) {   // task 3.2: a sleeping instance was silent below the threshold for its hold: no fade either, only the reset below
-#else
-    {   // error case: the resting instance is rendered and reset for its (silent) fade
-#endif
       blenden_.fetch_add(1, std::memory_order_relaxed);
       {
         cypherdj::dsp::DenormalSchutz schutz;
@@ -305,11 +289,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
         cypher_bk_block(alt, puf_l, puf_r, static_cast<size_t>(m));
       }
       for (int i = 0; i < m; ++i) {
-#ifdef CYPHERDJ_MUTATION_ARR_BK_WECHSEL_HART
-        const float g = 0.0f;   // error case: the old tail ends with a step at the start of the block
-#else
         const float g = static_cast<float>(m - 1 - i) / static_cast<float>(m);
-#endif
         l[i] += g * puf_l[i];
         r[i] += g * puf_r[i];
       }
@@ -335,9 +315,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
     p.h_last = h_neu;
     p.gen_last = gen_neu;
     lade_vorgaben(p, h_neu);
-#ifndef CYPHERDJ_MUTATION_ARR_BK_OHNE_AKTIV
     p.aktiv.store(h_neu, std::memory_order_release);
-#endif
     p.neu = true;
     p.ruht = false;
     p.still = 0;
@@ -354,12 +332,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
   }
   CypherBk* h = p.h_last;
   auto versatz = [&](int64_t ziel) -> uint32_t {
-#ifdef CYPHERDJ_MUTATION_ARR_BK_VERSATZ_NULL
-    (void)ziel;
-    return 0;   // error case: every event at the block start instead of its sample
-#else
     return ziel > s0 ? static_cast<uint32_t>(ziel - s0) : 0u;
-#endif
   };
   const bool start_hier = p.start >= 0 && p.start < s0 + m;
   // Knobs k1..k64 in every block (also while the transport stands). At a take-over and at a transport start they jump to their values,
@@ -404,9 +377,6 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
     }
   }
   for (int k = 1; k <= BK_KNOEPFE; ++k) {
-#ifdef CYPHERDJ_MUTATION_ARR_BK_REGLER_NUR_START
-    if (!sofort) continue;   // error case: knobs only at the start, a knob edited during playback never arrives
-#endif
     float w = k_da[k - 1] ? k_gemeldet[k - 1] : basis_(p, *q, k);   // a value reported for this block wins over the base value and the snapshot
     if (!k_da[k - 1] && d_da[k - 1]) {   // a relative lane only: the snapshot's knob plus the summand
       w += k_delta[k - 1];
@@ -429,9 +399,7 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
   if (p.schlaf && (weck || !schlaf_an)) wecken(p);
   cypher_bk_takt(h, beat0_, bps_);
   if (start_hier) {
-#ifndef CYPHERDJ_MUTATION_ARR_BK_OHNE_ZURUECKSETZEN
     cypher_bk_zuruecksetzen(h);   // phases, envelopes, delay lines: the output from the start on does not depend on what played before
-#endif
     if (cypher_bk_alle_aus(h, versatz(p.start)) != 0) verloren_.fetch_add(1, std::memory_order_relaxed);
     p.start = -1;
     p.ruht = false;
@@ -513,18 +481,10 @@ void ArrBkSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, Arr
       const float g = blende == 0 ? 1.0f : blende == 1 ? static_cast<float>(m - 1 - i) / static_cast<float>(m) : 0.0f;
       l[i] += g * puf_l[i];
       r[i] += g * puf_r[i];
-#ifdef CYPHERDJ_MUTATION_ARR_BK_RUHE_EXAKT_NULL
-      null = null && puf_l[i] == 0.0f && puf_r[i] == 0.0f;   // error case: the old rule, only exact zero is silence (a pad tail below -140 dBFS never rests)
-#else
       null = null && std::fabs(puf_l[i]) < INS_BK_RUHE_SCHWELLE && std::fabs(puf_r[i]) < INS_BK_RUHE_SCHWELLE;
-#endif
     }
     if (schlaf_an) {   // the awake track counts its quiet samples: output, the inner peak (sound held inside the graph, a NaN is loud) and the events of this block
-#ifdef CYPHERDJ_MUTATION_ARR_BK_SCHLAF_OHNE_INNEN
-      const bool laut = weck || !null;   // error case: the inner peak is not read, a tail inside the graph below a silent output is cut by the sleep
-#else
       const bool laut = weck || !null || !(cypher_bk_innere_spitze(h) < INS_BK_RUHE_SCHWELLE);
-#endif
       p.stille = laut ? 0 : std::min<int64_t>(p.stille + m, p.halte);
       if (p.stille >= p.halte) {
         p.schlaf = true;

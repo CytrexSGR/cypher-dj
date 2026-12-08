@@ -55,6 +55,9 @@ depth. Do not mix it up with `mod_neu` of `proj_aendern`, which makes a project 
 - Start with `zeige`; a slot is addressed by its position `mod_id`, and removing one moves the later ids up. A target that cannot be modulated is
   refused with a message that lists the ones that can.
 - A core that refused the list at load plays the graph without it; `zeige` then carries the warning `modulation_abgelehnt`.
+- The track's own list lives in its device (`geraet.modulation`). A `spur_aendern` that sends the whole `geraet` to change a knob, without
+  that field, drops the list (measured 2026-12-07: a velocity slot was gone after a knob change). Change knobs first and add the slots last, or run
+  `modulation zeige {spur_id}` after any device change and put the slots back.
 
 - **Patch field.** A graph with a matrix block can be rewired pin by pin: `steckfeld {aktion: "zeige", spur_id}` first (it lists the labels and whether the track has its own pins or the
   graph's defaults), then `setze {spur_id, zeile, spalte, wert}`. Use it when a modulation slot is not enough and one source should reach several destinations. A graph without a matrix

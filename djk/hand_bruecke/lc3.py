@@ -21,8 +21,8 @@ import time
 import urllib.request
 
 import alsa_seq
+from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
-SEITE = "http://127.0.0.1:47300"
 GERAET = "LC3 1:1"                      # ALSA address of the DAW port (client name : port index)
 KOPF = bytes([0xF0, 0x00, 0x20, 0x29, 0x02, 0x16])
 ENCODER = range(13, 29)                 # CC numbers of the 16 encoders in DAW mode (channel 16), also their LED and display indices

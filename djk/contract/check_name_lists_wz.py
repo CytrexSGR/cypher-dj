@@ -99,14 +99,12 @@ def _wz_vertrag(q: Quelle) -> list[str]:
     return aus
 
 
-def _wz_node(q: Quelle) -> dict[str, dict[str, list[float]]]:
-    """Tool rows of the Attrappe (a) and of controls_info.ts (l) as path -> [min, max, default]."""
+def _wz_node(q: Quelle) -> dict[str, list[float]]:
+    """Tool rows of the Attrappe as path -> [min, max, default]. controls_info.ts expands the same rows from the same module (controls_lines.ts)."""
     return q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
         f"const f={_WZ_FILTER_JS};"
-        "const s=(m)=>Object.fromEntries([...m.entries()].filter(([p])=>f(p)).map(([p,i])=>[p,[i.min,i.max,i.vorgabe]]));"
-        "console.log(JSON.stringify({a:s(v.REGLER),l:s(l.REGLER)}))")
+        "console.log(JSON.stringify(Object.fromEntries([...v.REGLER.entries()].filter(([p])=>f(p)).map(([p,i])=>[p,[i.min,i.max,i.vorgabe]]))))")
 
 
 WZ_R01 = "R01 Kern controls.cpp (tool_controls.h)"   # the header table is part of lane K's core table; one label keeps it pending with K
@@ -121,11 +119,9 @@ def _wz_soll(d: dict) -> list[str]:
 
 def werkzeug_regler_listen(q: Quelle) -> dict[str, list[str]]:
     """The mix-tool paths per location. WZ_R01 is the header (the table the Stellwerk is built from), R02 the contract text, R03 the
-    Attrappe, R05 controls_info.ts; R06 (PFAD) and R07 (schema) are acceptance patterns and are tested in _pruefe_werkzeug_regler. The expected
-    set is built from pult.json (_wz_soll). Working tree only."""
-    aus = _wz_node(q)
-    return {WZ_R01: sorted(_wz_kopf(q)), "R02 INTERFACES §1.5": sorted(_wz_vertrag(q)),
-            "R03 Attrappe REGLER": sorted(aus["a"]), "R05 controls_info.ts": sorted(aus["l"])}
+    Attrappe (controls_info.ts has the same rows); R06 (PFAD) and R07 (schema) are acceptance patterns and are tested in _pruefe_werkzeug_regler.
+    The expected set is built from pult.json (_wz_soll). Working tree only."""
+    return {WZ_R01: sorted(_wz_kopf(q)), "R02 INTERFACES §1.5": sorted(_wz_vertrag(q)), "R03 Attrappe REGLER": sorted(_wz_node(q))}
 
 
 def _wz_universum(soll: list[str]) -> list[str]:
@@ -145,14 +141,13 @@ def _pruefe_werkzeug_regler(q: Quelle, befunde: list[str]) -> None:
     soll = _wz_soll(_pult(q))
     for name, ist in listen.items():
         _diff(befunde, "Werkzeug-Regler=Kern", soll, ist, name)
-    # range and default in the Attrappe and in controls_info.ts equal the header (within 1e-6: the header writes float literals like 0.1f)
+    # range and default in the Attrappe equal the header (within 1e-6: the header writes float literals like 0.1f)
     kopf = _wz_kopf(q)
     zahlen = _wz_node(q)
-    for ort, schluessel in (("R03 Attrappe REGLER", "a"), ("R05 controls_info.ts", "l")):
-        for name in sorted(set(kopf) & set(zahlen[schluessel])):
-            ist = zahlen[schluessel][name]
-            if any(abs(x - y) > 1e-6 for x, y in zip(ist, kopf[name])):
-                befunde.append(f"Werkzeug-Regler: {ort} Bereich oder Vorgabe von {name} ist {ist}, {WZ_R01} sagt {list(kopf[name])}")
+    for name in sorted(set(kopf) & set(zahlen)):
+        ist = zahlen[name]
+        if any(abs(x - y) > 1e-6 for x, y in zip(ist, kopf[name])):
+            befunde.append(f"Werkzeug-Regler: R03 Attrappe REGLER Bereich oder Vorgabe von {name} ist {ist}, {WZ_R01} sagt {list(kopf[name])}")
     pfad, schema = _pfad_und_schema(q)
     for name in soll:
         if not pfad.search(name):
@@ -203,47 +198,71 @@ def _pruefe_sc_bereiche(q: Quelle, befunde: list[str]) -> None:
         _sc_zeile(zeile, "R02 INTERFACES §1.5", float(r.group(1)), float(r.group(2)), befunde)
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
         f"const z=['{k1}/komp/sc','{k1}/gate/sc','spektrum/kanal'];"
-        "const s=(m)=>z.map((p)=>m.get(p)?[m.get(p).min,m.get(p).max]:null);"
-        "console.log(JSON.stringify({a:s(v.REGLER),l:s(l.REGLER)}))")
-    for ort, schluessel in (("R03 Attrappe REGLER", "a"), ("R05 controls_info.ts", "l")):
-        for zeile, werte in zip(("komp/sc", "gate/sc", "spektrum/kanal"), aus[schluessel]):
-            if werte is None:
-                befunde.append(f"sc-Bereich: {ort} {zeile} fehlt")
-            else:
-                _sc_zeile(zeile, ort, werte[0], werte[1], befunde)
+        "console.log(JSON.stringify(z.map((p)=>v.REGLER.get(p)?[v.REGLER.get(p).min,v.REGLER.get(p).max]:null)))")
+    for zeile, werte in zip(("komp/sc", "gate/sc", "spektrum/kanal"), aus):
+        if werte is None:
+            befunde.append(f"sc-Bereich: R03 Attrappe REGLER {zeile} fehlt")
+        else:
+            _sc_zeile(zeile, "R03 Attrappe REGLER", werte[0], werte[1], befunde)
 
 
 # ---------------------------------------------------------------- 1.10 Slice 4a/4b: insert controls ins/komp|eq|saett|lim/<n>/* (T6, T12)
-# Global project-only rows (spec section 3/4): R01 is the generated row table the Stellwerk is built from (insert_zeilen.inc, from
+# Global project-only rows (spec section 3/4): R01 is the generated template table the Stellwerk expands its rows from (insert_zeilen.inc, from
 # docs/interfaces/insert_module.json), R02 the contract text, R03 the Attrappe, R05 controls_info.ts; R06 (PFAD) and R07 (schema) are
 # acceptance patterns, tested here. No curves.js ZIELE (like the mix tools): the page edits an insert through the project command, not a grip.
 _INS_INC = "djk/core/signalbox/src/insert_zeilen.inc"
-_INS_ZEILE = re.compile(r'^\{"(ins/[a-z]+/[0-9]+/[a-z0-9_/]+|rack/[0-9]+/m[1-4])", Rolle::[a-z_0-9]+, (-?[0-9.]+)f, (-?[0-9.]+)f, (-?[0-9.]+)f, '
-                        r'KurvenTyp::(?:schalter|stufen|linear), [0-9]+, (?:true|false)\},$')
+_INS_ZEILE = re.compile(r'^\{"([a-z0-9_/]+)", (Rolle::[a-z_0-9]+|Rolle\{\}), (-?[0-9.]+)f, (-?[0-9.]+)f, (-?[0-9.]+)f, '
+                        r'KurvenTyp::(?:schalter|stufen|linear), [0-9]+, (?:true|false)\},$')   # one template row of INSERT_VORLAGEN
+_INS_ART = re.compile(r'^\{"(ins/[a-z]+|rack)", ([0-9]+), (true|false), ([0-9]+), ([0-9]+)\},$')   # one kind row of INSERT_ARTEN
+_INS_PFAD = re.compile(r"(?:ins/[a-z]+/[0-9]+/[a-z0-9_/]+|rack/[0-9]+/m[1-4])")
+
+
+def _ins_block(inc: str, marke: str) -> list[str]:
+    """The lines of one `inline constexpr ... NAME[] = { ... };` block, without comment lines and empty lines."""
+    von = _index(inc, marke, _INS_INC)
+    bis = _index(inc, "\n};", _INS_INC, von)
+    return [z for z in (z.strip() for z in inc[von:bis].split("\n")[1:]) if z and not z.startswith("//")]
 
 
 def _ins_inc(q: Quelle) -> dict[str, tuple[float, float, float]]:
-    """The rows of the generated table insert_zeilen.inc -> (min, max, default). One row per line; a line of the block this parser cannot
-    read, a duplicate or an empty block is a ParserFehler, never an empty green. controls.cpp must still build the table from it."""
+    """The rows of the generated table insert_zeilen.inc -> (min, max, default): the template rows are expanded here the way controls.cpp does
+    (kind in file order, instance 1..N, the kind's templates), independent of the generator. A line this parser cannot read, a template block
+    that does not join up with the kind rows, a duplicate or an empty block is a ParserFehler, never an empty green. controls.cpp must still
+    build the table from it."""
     inc = q.lies(_INS_INC)
-    von = _index(inc, "INSERT_ZEILEN[] = {", _INS_INC)
-    bis = _index(inc, "\n};", _INS_INC, von)
+    vorlagen_text = _ins_block(inc, "INSERT_VORLAGEN[] = {")
+    arten_text = _ins_block(inc, "INSERT_ARTEN[] = {")
     cpp = q.lies("djk/core/signalbox/src/controls.cpp")
-    for marke in ('#include "insert_zeilen.inc"', "INSERT_ZEILEN"):
+    for marke in ('#include "insert_zeilen.inc"', "INSERT_ARTEN", "if (!a.tabelle) continue;"):
         if marke not in cpp:
             raise ParserFehler(f"controls.cpp: {marke!r} nicht gefunden, die Tabelle wird nicht (mehr) aus insert_zeilen.inc gebaut")
-    aus: dict[str, tuple[float, float, float]] = {}
-    for zeile in (z.strip() for z in inc[von:bis].split("\n")[1:]):
-        if not zeile:
-            continue
+    vorlagen = []
+    for zeile in vorlagen_text:
         m = _INS_ZEILE.match(zeile)
         if not m:
             raise ParserFehler(f"{_INS_INC}: Zeile nicht lesbar: {zeile!r}")
-        if m.group(1) in aus:
-            raise ParserFehler(f"{_INS_INC}: Pfad {m.group(1)} doppelt")
-        aus[m.group(1)] = (float(m.group(2)), float(m.group(3)), float(m.group(4)))
+        vorlagen.append((m.group(1), (float(m.group(3)), float(m.group(4)), float(m.group(5)))))
+    aus: dict[str, tuple[float, float, float]] = {}
+    erwartet = 0
+    for zeile in arten_text:
+        m = _INS_ART.match(zeile)
+        if not m:
+            raise ParserFehler(f"{_INS_INC}: Zeile nicht lesbar: {zeile!r}")
+        praefix, instanzen, tabelle, erste, zahl = m.group(1), int(m.group(2)), m.group(3) == "true", int(m.group(4)), int(m.group(5))
+        if erste != erwartet or erste + zahl > len(vorlagen):
+            raise ParserFehler(f"{_INS_INC}: die Art {praefix} beginnt bei Vorlage {erste}, erwartet {erwartet} von {len(vorlagen)}")
+        erwartet = erste + zahl
+        for n in range(1, instanzen + 1):
+            for suffix, werte in vorlagen[erste:erste + zahl] if tabelle else ():
+                pfad = f"{praefix}/{n}/{suffix}"
+                if not _INS_PFAD.fullmatch(pfad):
+                    raise ParserFehler(f"{_INS_INC}: Zeile nicht lesbar: Pfad {pfad}")
+                if pfad in aus:
+                    raise ParserFehler(f"{_INS_INC}: Pfad {pfad} doppelt")
+                aus[pfad] = werte
+    if erwartet != len(vorlagen):
+        raise ParserFehler(f"{_INS_INC}: {len(vorlagen) - erwartet} Vorlagen gehoeren zu keiner Art")
     if not aus:
         raise ParserFehler(f"{_INS_INC}: keine Zeilen gelesen, Parser blind oder Quelle umgebaut")
     return aus

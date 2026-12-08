@@ -4,6 +4,7 @@
 // wrong request is refused here with the slot number and the field instead of failing at the next `graph` load.
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from './atomar.ts';
 import { GRAPH_NAME, graphenOrdner } from './graphs.ts';
 import { MOD_MAX_SLOTS, MOD_REGLER, MOD_FORMAT, modulationFehler, type ModSlot } from './modulation_slots.ts';
 export { MOD_MAX_SLOTS, MOD_REGLER, MOD_FORMAT, modulationFehler, type ModSlot };
@@ -58,9 +59,7 @@ export function schreibeModulation(name: string, slots: unknown, als: string | u
   const neu: Record<string, unknown> = { ...g };
   if (als !== undefined) neu.name = als;
   if (liste.length > 0) { neu.format = MOD_FORMAT; neu.modulation = liste; } else delete neu.modulation;
-  const tmp = `${datei}.tmp-${process.pid}`;
-  try { fs.writeFileSync(tmp, `${JSON.stringify(neu, null, 1)}\n`); fs.renameSync(tmp, datei); } catch (e) {
-    fs.rmSync(tmp, { force: true });
+  try { schreibeAtomar(datei, `${JSON.stringify(neu, null, 1)}\n`, { endung: 'tmp', schema: 'endung-pid', mkdir: false, aufraeumen: true }); } catch (e) {
     return nein(500, 'schreiben_gescheitert', e instanceof Error ? e.message : String(e));
   }
   return { code: 200, j: { name: ziel, format: String(neu.format ?? ''), anzahl: liste.length, ...(als !== undefined ? { kopie_von: name } : {}) } };

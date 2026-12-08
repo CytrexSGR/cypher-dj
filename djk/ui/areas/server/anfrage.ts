@@ -1,5 +1,5 @@
 // Request entry of the page server: guards, id handling, the route table of the page itself and its small handlers (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import http from 'node:http';
 import { postAbgewiesen, quelleAusKopf } from '../../http/transport.ts';
 import { pruefeHand, type HandAnfrage } from '../../http/hand_schutz.ts';

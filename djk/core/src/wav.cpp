@@ -23,9 +23,6 @@ uint16_t lies16(const char* p) { uint16_t v; std::memcpy(&v, p, 2); return v; }
 
 // Fix L9: Ziel nur anlegen, wenn es nicht besteht; false mit errno (EEXIST: besteht). Wie arr_freeze_file.cpp.
 bool umbenennen_ohne_ersetzen(const std::string& teil, const std::string& ziel) {
-#ifdef CYPHERDJ_MUTATION_WAV_ERSETZT
-  return std::rename(teil.c_str(), ziel.c_str()) == 0;   // Fehlerfall L9: ein vorhandenes Ziel wird still ersetzt
-#else
 #ifdef RENAME_NOREPLACE
   if (renameat2(AT_FDCWD, teil.c_str(), AT_FDCWD, ziel.c_str(), RENAME_NOREPLACE) == 0) return true;
   if (errno != EINVAL && errno != ENOSYS) return false;   // EEXIST oder echter Fehler; sonst kann es das Dateisystem nicht
@@ -33,7 +30,6 @@ bool umbenennen_ohne_ersetzen(const std::string& teil, const std::string& ziel) 
   if (link(teil.c_str(), ziel.c_str()) != 0) return false;
   unlink(teil.c_str());
   return true;
-#endif
 }
 
 }  // namespace
@@ -75,15 +71,6 @@ bool schreibe_wav_f32(const std::string& pfad, const std::vector<float>& l, cons
     return false;
   }
   bool ok = std::fwrite(kopf.data(), 1, kopf.size(), d) == kopf.size();
-#ifdef CYPHERDJ_MUTATION_WAV_GANZE_KOPIE
-  // Fehlerfall (Stand fix1): der ganze Export verschränkt in einem zweiten Vektor (beim größten Export 786 MB zusätzlich)
-  std::vector<float> v(static_cast<size_t>(frames) * 2);
-  for (uint32_t i = 0; i < frames; ++i) {
-    v[2 * i] = l[i];
-    v[2 * i + 1] = r[i];
-  }
-  ok = ok && std::fwrite(v.data(), sizeof(float), v.size(), d) == v.size();
-#else
   // Fix 2/P4: in festen Stücken verschränken (64 Ki Frames, 512 KiB), die Spitze bleibt nahe L + R
   constexpr uint32_t STUECK = 65536;
   std::vector<float> v(static_cast<size_t>(std::min(frames, STUECK)) * 2);
@@ -95,7 +82,6 @@ bool schreibe_wav_f32(const std::string& pfad, const std::vector<float>& l, cons
     }
     ok = std::fwrite(v.data(), sizeof(float), 2 * static_cast<size_t>(n), d) == 2 * static_cast<size_t>(n);
   }
-#endif
   const bool zu = std::fclose(d) == 0;
   if (!ok || !zu) {
     fehler = teil + ": " + std::strerror(errno);

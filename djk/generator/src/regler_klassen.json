@@ -1,0 +1,1420 @@
+{
+ "amiga": {
+  "1": "stark",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "leise",
+  "5": "leise",
+  "6": "wirkt_nicht",
+  "7": "stark"
+ },
+ "bass-acid": {
+  "1": "stark",
+  "2": "leise",
+  "3": "leise",
+  "4": "stark",
+  "5": "wirkt_nicht",
+  "6": "leise"
+ },
+ "bass-analog": {
+  "1": "stark",
+  "2": "leise",
+  "3": "wirkt_nicht",
+  "4": "leise"
+ },
+ "bass-banddrive": {
+  "1": "leise",
+  "10": "deutlich",
+  "11": "wirkt_nicht",
+  "12": "wirkt_nicht",
+  "13": "wirkt_nicht",
+  "14": "leise",
+  "15": "deutlich",
+  "16": "leise",
+  "17": "wirkt_nicht",
+  "18": "leise",
+  "19": "deutlich",
+  "2": "leise",
+  "20": "deutlich",
+  "21": "wirkt_nicht",
+  "22": "stark",
+  "23": "wirkt_nicht",
+  "24": "stark",
+  "3": "leise",
+  "4": "leise",
+  "5": "wirkt_nicht",
+  "6": "leise",
+  "7": "wirkt_nicht",
+  "8": "leise",
+  "9": "wirkt_nicht"
+ },
+ "bass-fm": {
+  "1": "deutlich",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "leise"
+ },
+ "bass-pluck": {
+  "1": "stark",
+  "2": "leise",
+  "3": "leise",
+  "4": "leise",
+  "5": "wirkt_nicht"
+ },
+ "bass-reese": {
+  "1": "stark",
+  "2": "wirkt_nicht",
+  "3": "leise",
+  "4": "leise",
+  "5": "leise",
+  "6": "leise"
+ },
+ "bass-rolling": {
+  "1": "leise",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "deutlich"
+ },
+ "bass-sub": {
+  "1": "leise",
+  "2": "deutlich",
+  "3": "stark",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht"
+ },
+ "bass-wobble": {
+  "1": "leise",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "deutlich",
+  "5": "leise",
+  "6": "leise"
+ },
+ "bass-wobble-mod": {
+  "1": "leise",
+  "2": "leise",
+  "3": "wirkt_nicht",
+  "4": "deutlich",
+  "5": "wirkt_nicht",
+  "6": "leise",
+  "7": "wirkt_nicht"
+ },
+ "bassmusik": {
+  "1": "leise",
+  "2": "deutlich",
+  "3": "wirkt_nicht",
+  "4": "deutlich",
+  "5": "stark",
+  "6": "nur_sub",
+  "7": "stark",
+  "8": "wirkt_nicht"
+ },
+ "chip-dreieck": {
+  "1": "stark",
+  "2": "stark",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "stark"
+ },
+ "chip-puls": {
+  "1": "leise",
+  "2": "deutlich",
+  "3": "stark",
+  "4": "wirkt_nicht",
+  "5": "deutlich",
+  "6": "stark"
+ },
+ "chip-rauschen": {
+  "1": "stark",
+  "2": "stark",
+  "3": "stark",
+  "4": "stark",
+  "5": "stark",
+  "6": "stark"
+ },
+ "diode-acid-bass": {
+  "1": "deutlich",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "leise",
+  "5": "deutlich"
+ },
+ "diode-goa-linie": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "leise",
+  "4": "leise",
+  "5": "stark",
+  "6": "leise"
+ },
+ "drums-808": {
+  "1": "leise",
+  "10": "wirkt_nicht",
+  "11": "deutlich",
+  "12": "leise",
+  "13": "wirkt_nicht",
+  "14": "wirkt_nicht",
+  "15": "wirkt_nicht",
+  "16": "wirkt_nicht",
+  "17": "wirkt_nicht",
+  "18": "wirkt_nicht",
+  "19": "wirkt_nicht",
+  "2": "leise",
+  "20": "leise",
+  "21": "deutlich",
+  "22": "wirkt_nicht",
+  "23": "wirkt_nicht",
+  "24": "wirkt_nicht",
+  "25": "wirkt_nicht",
+  "26": "wirkt_nicht",
+  "27": "wirkt_nicht",
+  "28": "wirkt_nicht",
+  "29": "wirkt_nicht",
+  "3": "leise",
+  "30": "stark",
+  "31": "leise",
+  "32": "wirkt_nicht",
+  "33": "stark",
+  "34": "stark",
+  "35": "wirkt_nicht",
+  "36": "wirkt_nicht",
+  "37": "stark",
+  "38": "wirkt_nicht",
+  "39": "wirkt_nicht",
+  "4": "leise",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "stark",
+  "8": "stark",
+  "9": "stark"
+ },
+ "drums-909": {
+  "1": "leise",
+  "10": "wirkt_nicht",
+  "11": "deutlich",
+  "12": "leise",
+  "13": "wirkt_nicht",
+  "14": "wirkt_nicht",
+  "15": "wirkt_nicht",
+  "16": "wirkt_nicht",
+  "17": "wirkt_nicht",
+  "18": "wirkt_nicht",
+  "19": "wirkt_nicht",
+  "2": "deutlich",
+  "20": "wirkt_nicht",
+  "21": "wirkt_nicht",
+  "22": "leise",
+  "23": "wirkt_nicht",
+  "24": "wirkt_nicht",
+  "25": "wirkt_nicht",
+  "26": "wirkt_nicht",
+  "27": "wirkt_nicht",
+  "28": "wirkt_nicht",
+  "29": "wirkt_nicht",
+  "3": "deutlich",
+  "30": "wirkt_nicht",
+  "31": "stark",
+  "32": "leise",
+  "33": "deutlich",
+  "34": "stark",
+  "35": "wirkt_nicht",
+  "36": "wirkt_nicht",
+  "37": "deutlich",
+  "38": "wirkt_nicht",
+  "39": "wirkt_nicht",
+  "4": "deutlich",
+  "5": "leise",
+  "6": "wirkt_nicht",
+  "7": "stark",
+  "8": "stark",
+  "9": "stark"
+ },
+ "drums-clap": {
+  "1": "leise",
+  "2": "deutlich",
+  "3": "wirkt_nicht",
+  "4": "leise",
+  "5": "leise"
+ },
+ "drums-cymbal": {
+  "1": "leise",
+  "2": "deutlich",
+  "3": "deutlich",
+  "4": "stark",
+  "5": "deutlich"
+ },
+ "drums-hihat": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "leise",
+  "4": "leise"
+ },
+ "drums-kick": {
+  "1": "stark",
+  "2": "stark",
+  "3": "leise",
+  "4": "leise",
+  "5": "deutlich",
+  "6": "leise",
+  "7": "stark"
+ },
+ "drums-snare": {
+  "1": "nur_sub",
+  "2": "deutlich",
+  "3": "wirkt_nicht",
+  "4": "deutlich",
+  "5": "leise"
+ },
+ "falter-demo": {
+  "1": "stark",
+  "2": "leise",
+  "3": "wirkt_nicht",
+  "4": "stark"
+ },
+ "fm-bass": {
+  "1": "deutlich",
+  "2": "wirkt_nicht",
+  "3": "deutlich",
+  "4": "deutlich"
+ },
+ "fm-epiano": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "leise",
+  "4": "leise"
+ },
+ "fm-glocke": {
+  "1": "stark",
+  "2": "stark",
+  "3": "wirkt_nicht",
+  "4": "deutlich"
+ },
+ "fm-glocke-hoch": {
+  "1": "stark",
+  "2": "stark",
+  "3": "wirkt_nicht",
+  "4": "deutlich",
+  "5": "stark"
+ },
+ "fm-lead": {
+  "1": "stark",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "leise",
+  "5": "leise"
+ },
+ "formant-neuro-bass": {
+  "1": "wirkt_nicht",
+  "2": "deutlich",
+  "3": "deutlich"
+ },
+ "gated-hall-snare": {
+  "1": "wirkt_nicht",
+  "2": "stark"
+ },
+ "goa-blubber-lead": {
+  "1": "deutlich",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "wirkt_nicht"
+ },
+ "granular-drone": {
+  "1": "leise",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "stark",
+  "5": "stark",
+  "6": "nur_sub"
+ },
+ "granular-pad": {
+  "1": "deutlich",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "wirkt_nicht",
+  "5": "leise",
+  "6": "stark",
+  "7": "wirkt_nicht"
+ },
+ "granular-textur": {
+  "1": "stark",
+  "2": "stark",
+  "3": "stark",
+  "4": "deutlich",
+  "5": "leise",
+  "6": "deutlich",
+  "7": "wirkt_nicht"
+ },
+ "hartsync-bass": {
+  "1": "stark",
+  "2": "leise",
+  "3": "stark",
+  "4": "deutlich",
+  "5": "deutlich",
+  "6": "nur_sub",
+  "7": "stark",
+  "8": "wirkt_nicht"
+ },
+ "hartsync-lead": {
+  "1": "stark",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "leise",
+  "6": "wirkt_nicht",
+  "7": "deutlich",
+  "8": "wirkt_nicht"
+ },
+ "hartsync-pad": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "nur_sub",
+  "6": "deutlich",
+  "7": "nur_sub",
+  "8": "leise"
+ },
+ "ins-grand-piano-ab80": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "wirkt_nicht",
+  "4": "stark",
+  "5": "wirkt_nicht",
+  "6": "stark",
+  "7": "wirkt_nicht",
+  "8": "stark",
+  "9": "leise"
+ },
+ "ins-limette-84c2": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "wirkt_nicht",
+  "4": "stark",
+  "5": "leise",
+  "6": "stark",
+  "7": "wirkt_nicht",
+  "8": "stark",
+  "9": "leise"
+ },
+ "ins-trombone-394b": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "wirkt_nicht",
+  "4": "stark",
+  "5": "leise",
+  "6": "stark",
+  "7": "wirkt_nicht",
+  "8": "stark",
+  "9": "leise"
+ },
+ "ins-upright-piano-knight-36df": {
+  "1": "deutlich",
+  "10": "wirkt_nicht",
+  "2": "stark",
+  "3": "wirkt_nicht",
+  "4": "stark",
+  "5": "wirkt_nicht",
+  "6": "stark",
+  "7": "wirkt_nicht",
+  "8": "stark",
+  "9": "leise"
+ },
+ "ins-vibraphone-soft-mallet-ca84": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "wirkt_nicht",
+  "4": "stark",
+  "5": "nur_sub",
+  "6": "stark",
+  "7": "wirkt_nicht",
+  "8": "stark",
+  "9": "leise"
+ },
+ "juno-pad": {
+  "1": "leise",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "deutlich",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "leise",
+  "8": "deutlich"
+ },
+ "juno-pad-dyn": {
+  "1": "leise",
+  "2": "leise",
+  "3": "leise",
+  "4": "leise",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "leise"
+ },
+ "juno-pad-echo": {
+  "1": "leise",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "deutlich",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "leise"
+ },
+ "juno-pad-hall": {
+  "1": "leise",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "deutlich",
+  "5": "wirkt_nicht",
+  "6": "leise",
+  "7": "leise",
+  "8": "deutlich"
+ },
+ "kamm-goa-zupf": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "stark",
+  "4": "stark"
+ },
+ "keys-bell": {
+  "1": "deutlich",
+  "2": "deutlich",
+  "3": "deutlich",
+  "4": "wirkt_nicht"
+ },
+ "keys-chord": {
+  "1": "leise",
+  "2": "nur_sub",
+  "3": "wirkt_nicht",
+  "4": "nur_sub",
+  "5": "wirkt_nicht"
+ },
+ "keys-electric-piano": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "deutlich",
+  "4": "leise"
+ },
+ "keys-mallet": {
+  "1": "deutlich",
+  "2": "wirkt_nicht",
+  "3": "stark",
+  "4": "leise",
+  "5": "wirkt_nicht"
+ },
+ "keys-organ": {
+  "1": "stark",
+  "2": "wirkt_nicht",
+  "3": "leise",
+  "4": "deutlich",
+  "5": "leise"
+ },
+ "keys-piano": {
+  "1": "stark",
+  "2": "stark",
+  "3": "leise",
+  "4": "leise"
+ },
+ "kick-synth": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "stark",
+  "4": "stark",
+  "5": "stark",
+  "6": "stark",
+  "7": "stark",
+  "8": "wirkt_nicht"
+ },
+ "labor": {
+  "1": "stark",
+  "10": "stark",
+  "11": "wirkt_nicht",
+  "12": "leise",
+  "13": "stark",
+  "14": "leise",
+  "15": "wirkt_nicht",
+  "16": "stark",
+  "17": "stark",
+  "18": "deutlich",
+  "19": "leise",
+  "2": "stark",
+  "20": "deutlich",
+  "21": "wirkt_nicht",
+  "22": "leise",
+  "23": "wirkt_nicht",
+  "24": "stark",
+  "25": "deutlich",
+  "26": "stark",
+  "27": "stark",
+  "28": "nur_sub",
+  "29": "leise",
+  "3": "deutlich",
+  "30": "stark",
+  "4": "wirkt_nicht",
+  "5": "stark",
+  "6": "stark",
+  "7": "leise",
+  "8": "wirkt_nicht",
+  "9": "stark"
+ },
+ "lead-acid": {
+  "1": "stark",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "stark",
+  "5": "wirkt_nicht",
+  "6": "leise"
+ },
+ "lead-arp": {
+  "1": "deutlich",
+  "2": "deutlich",
+  "3": "stark",
+  "4": "leise",
+  "5": "leise"
+ },
+ "lead-fm": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "wirkt_nicht",
+  "5": "leise"
+ },
+ "lead-mono": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "leise"
+ },
+ "lead-poly": {
+  "1": "leise",
+  "2": "stark",
+  "3": "nur_sub",
+  "4": "wirkt_nicht",
+  "5": "leise"
+ },
+ "lead-supersaw": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "wirkt_nicht"
+ },
+ "lead-sync": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "leise",
+  "4": "wirkt_nicht",
+  "5": "leise"
+ },
+ "metall-crash": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "deutlich",
+  "6": "stark"
+ },
+ "metall-hihat": {
+  "1": "deutlich",
+  "2": "wirkt_nicht",
+  "3": "stark",
+  "4": "leise",
+  "5": "leise",
+  "6": "stark"
+ },
+ "metall-ride": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "deutlich",
+  "4": "wirkt_nicht",
+  "5": "deutlich"
+ },
+ "ms20-bass": {
+  "1": "leise",
+  "2": "deutlich",
+  "3": "stark",
+  "4": "stark"
+ },
+ "ms20-goa-lead": {
+  "1": "leise",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "leise",
+  "6": "leise"
+ },
+ "mseg-neuro-bass": {
+  "1": "stark",
+  "2": "stark",
+  "3": "leise"
+ },
+ "pad-analog": {
+  "1": "stark",
+  "2": "leise",
+  "3": "leise",
+  "4": "leise",
+  "5": "deutlich"
+ },
+ "pad-atmosphere": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "stark",
+  "4": "deutlich",
+  "5": "wirkt_nicht"
+ },
+ "pad-choir": {
+  "1": "leise",
+  "2": "stark",
+  "3": "leise",
+  "4": "wirkt_nicht",
+  "5": "deutlich"
+ },
+ "pad-drone": {
+  "1": "leise",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "stark",
+  "5": "deutlich"
+ },
+ "pad-granular": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "deutlich"
+ },
+ "pad-strings": {
+  "1": "deutlich",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "leise"
+ },
+ "percussion-conga": {
+  "1": "stark",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "stark"
+ },
+ "percussion-metallic": {
+  "1": "deutlich",
+  "2": "stark",
+  "3": "leise",
+  "4": "deutlich",
+  "5": "stark"
+ },
+ "percussion-rim": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "stark"
+ },
+ "percussion-shaker": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "leise"
+ },
+ "percussion-tom": {
+  "1": "stark",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "leise",
+  "6": "stark"
+ },
+ "pluck-mallet": {
+  "1": "deutlich",
+  "2": "deutlich",
+  "3": "deutlich",
+  "4": "wirkt_nicht",
+  "5": "leise",
+  "6": "wirkt_nicht"
+ },
+ "pluck-stab": {
+  "1": "stark",
+  "2": "leise",
+  "3": "leise",
+  "4": "deutlich",
+  "5": "leise",
+  "6": "wirkt_nicht"
+ },
+ "pluck-string": {
+  "1": "leise",
+  "2": "wirkt_nicht",
+  "3": "stark",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht"
+ },
+ "pluck-synth": {
+  "1": "stark",
+  "2": "leise",
+  "3": "leise",
+  "4": "stark",
+  "5": "leise",
+  "6": "wirkt_nicht"
+ },
+ "resonator-conga": {
+  "1": "stark",
+  "2": "leise",
+  "3": "leise",
+  "4": "deutlich",
+  "5": "stark"
+ },
+ "resonator-glocke": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "stark",
+  "6": "stark"
+ },
+ "resonator-marimba": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "stark",
+  "4": "wirkt_nicht",
+  "5": "stark",
+  "6": "stark"
+ },
+ "resonator-metall": {
+  "1": "stark",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "wirkt_nicht",
+  "5": "stark",
+  "6": "stark"
+ },
+ "roehre-lead": {
+  "1": "stark",
+  "2": "stark"
+ },
+ "rueckkopplung": {
+  "1": "stark",
+  "2": "stark",
+  "3": "stark",
+  "4": "stark"
+ },
+ "saege-ladder": {
+  "1": "stark",
+  "10": "wirkt_nicht",
+  "2": "stark",
+  "3": "stark",
+  "4": "nur_sub",
+  "5": "leise",
+  "6": "stark",
+  "7": "leise",
+  "8": "stark",
+  "9": "wirkt_nicht"
+ },
+ "saite": {
+  "1": "stark",
+  "2": "stark"
+ },
+ "saite-gitarre": {
+  "1": "stark",
+  "2": "stark",
+  "3": "stark",
+  "4": "leise",
+  "5": "deutlich",
+  "6": "wirkt_nicht"
+ },
+ "saite-harfe": {
+  "1": "stark",
+  "2": "stark",
+  "3": "stark",
+  "4": "leise",
+  "5": "leise",
+  "6": "wirkt_nicht"
+ },
+ "saite-karplus": {
+  "1": "stark",
+  "2": "stark",
+  "3": "stark",
+  "4": "deutlich",
+  "5": "wirkt_nicht"
+ },
+ "saite-klavier": {
+  "1": "stark",
+  "2": "stark",
+  "3": "stark",
+  "4": "deutlich",
+  "5": "leise",
+  "6": "wirkt_nicht"
+ },
+ "sampler-fairlight": {
+  "1": "leise",
+  "2": "leise",
+  "3": "wirkt_nicht"
+ },
+ "sem-house-akkord": {
+  "1": "leise",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "leise",
+  "6": "wirkt_nicht"
+ },
+ "sem-pad": {
+  "1": "leise",
+  "2": "leise",
+  "3": "deutlich",
+  "4": "leise",
+  "5": "wirkt_nicht",
+  "6": "deutlich",
+  "7": "wirkt_nicht"
+ },
+ "smp-acid-groove-1-da24": {
+  "1": "stark",
+  "2": "stark",
+  "3": "deutlich",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "stark",
+  "7": "leise",
+  "8": "deutlich"
+ },
+ "smp-bass-05dd": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-bass-b8ad": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-clap-79f6": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-clap-8116": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-closed-hat-5796": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-closed-hat-ec3e": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-crash-55b6": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-crash-6ab0": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-cypher-fluester-38af": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-cypher-stimme-5452": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-fx-c31d": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-fx-e062": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-hit-light1-6fb3": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-kick-38f7": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-kick-9052": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-kick-ghost-19b5": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-kick-ghost-8ee8": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-komp-roh-drums-6916": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-loop-122-bpm-eliot-9c5d": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-open-hat-7f24": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-open-hat-ce26": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-perc-1-1522": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-perc-1-90e4": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-perc-2-5d6b": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-perc-2-fa58": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-perc-3-aa37": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-perc-3-e1c0": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-ride-24f7": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-ride-cf2c": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-scatty-break-174-bec8": {
+  "1": "stark",
+  "2": "stark",
+  "3": "stark",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "stark",
+  "7": "leise",
+  "8": "wirkt_nicht"
+ },
+ "smp-snare-2c74": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-snare-f96b": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-sr-brk-c-3b2c": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-stab-1619": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-stab-9d69": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-th-vox-eeda": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-tom-high-3d11": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-tom-high-9774": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-tom-low-1ad0": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-tom-low-2f76": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "smp-vde3-125-bpm-wobble-kit-954c": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht",
+  "7": "wirkt_nicht",
+  "8": "wirkt_nicht"
+ },
+ "space-kammer": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht"
+ },
+ "space-platte": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht"
+ },
+ "space-raum": {
+  "1": "wirkt_nicht",
+  "2": "wirkt_nicht",
+  "3": "wirkt_nicht",
+  "4": "wirkt_nicht",
+  "5": "wirkt_nicht",
+  "6": "wirkt_nicht"
+ },
+ "synth-phoenix": {
+  "1": "wirkt_nicht",
+  "10": "stark",
+  "11": "wirkt_nicht",
+  "12": "stark",
+  "13": "deutlich",
+  "14": "stark",
+  "15": "wirkt_nicht",
+  "16": "deutlich",
+  "2": "stark",
+  "3": "leise",
+  "4": "stark",
+  "5": "stark",
+  "6": "deutlich",
+  "7": "wirkt_nicht",
+  "8": "stark",
+  "9": "leise"
+ },
+ "synth-sylphe": {
+  "1": "stark",
+  "10": "stark",
+  "11": "deutlich",
+  "12": "stark",
+  "13": "stark",
+  "14": "stark",
+  "15": "deutlich",
+  "16": "wirkt_nicht",
+  "17": "deutlich",
+  "18": "stark",
+  "19": "deutlich",
+  "2": "deutlich",
+  "20": "stark",
+  "21": "wirkt_nicht",
+  "22": "deutlich",
+  "23": "stark",
+  "24": "stark",
+  "25": "stark",
+  "26": "deutlich",
+  "27": "stark",
+  "28": "deutlich",
+  "29": "stark",
+  "3": "stark",
+  "30": "deutlich",
+  "4": "stark",
+  "5": "stark",
+  "6": "stark",
+  "7": "deutlich",
+  "8": "stark",
+  "9": "deutlich"
+ },
+ "wavetable-chor": {
+  "1": "deutlich",
+  "10": "stark",
+  "11": "wirkt_nicht",
+  "12": "deutlich",
+  "13": "wirkt_nicht",
+  "14": "leise",
+  "15": "stark",
+  "16": "leise",
+  "17": "wirkt_nicht",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "leise",
+  "5": "stark",
+  "6": "nur_sub",
+  "7": "leise",
+  "8": "wirkt_nicht",
+  "9": "wirkt_nicht"
+ },
+ "wavetable-reese": {
+  "1": "stark",
+  "10": "stark",
+  "11": "wirkt_nicht",
+  "12": "leise",
+  "13": "wirkt_nicht",
+  "14": "leise",
+  "15": "nur_sub",
+  "16": "wirkt_nicht",
+  "17": "deutlich",
+  "18": "deutlich",
+  "2": "leise",
+  "3": "wirkt_nicht",
+  "4": "deutlich",
+  "5": "deutlich",
+  "6": "wirkt_nicht",
+  "7": "deutlich",
+  "8": "wirkt_nicht",
+  "9": "wirkt_nicht"
+ },
+ "wavetable-supersaw": {
+  "1": "stark",
+  "10": "stark",
+  "11": "wirkt_nicht",
+  "12": "leise",
+  "13": "wirkt_nicht",
+  "14": "leise",
+  "15": "leise",
+  "16": "wirkt_nicht",
+  "2": "deutlich",
+  "3": "leise",
+  "4": "leise",
+  "5": "deutlich",
+  "6": "nur_sub",
+  "7": "nur_sub",
+  "8": "wirkt_nicht",
+  "9": "wirkt_nicht"
+ }
+}

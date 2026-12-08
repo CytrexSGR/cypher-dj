@@ -14,11 +14,7 @@ void Arrangement::spur_ersatz(int spur, int m) {
   float* r = bus_r_[spur];
   const float a_l = letzt_l_[spur], a_r = letzt_r_[spur];
   for (int t = 0; t < m; ++t) {
-#ifdef CYPHERDJ_MUTATION_SPUR_ERSATZ_SPRUNG
-    const float g = 0.0f;   // error case: the dropped track jumps to silence
-#else
     const float g = t < n ? 1.0f - static_cast<float>(t) / static_cast<float>(n) : 0.0f;
-#endif
     l[t] = a_l * g;
     r[t] = a_r * g;
   }
@@ -35,9 +31,7 @@ void Arrangement::spur_einsammeln(uint32_t bits, int64_t s0) {
     const int h = spur_halter_[i];
     if (h < 0 || !(bits & (1u << h))) continue;
     spur_halter_[i] = -1;
-#ifndef CYPHERDJ_MUTATION_SPUR_OHNE_EINBLENDEN   // error case: the track comes back with a jump from silence
     spur_einblenden_[i] = SPUR_BLENDE;
-#endif
     if (spur_aus_verpasst_[i]) {
       spur_aus_verpasst_[i] = false;
       if (ArrSenke* se = senke_roh(snap_, i)) se->alle_aus(i, s0);

@@ -26,17 +26,11 @@ void Mixer::setze_kanal_limiter(double vorhalt_ms, bool echtspitze) {
   e.vorhalt_ms = static_cast<float>(vorhalt_ms);
   e.echtspitze = echtspitze;
   for (auto& l : lim_) l = std::make_unique<dsp::KanalLimiter>(dsp::kAbtastrate, e);
-#ifdef CYPHERDJ_MUTATION_LIM_L_OHNE_ECHTSPITZE   // error case: L is computed without the true-peak interpolator delay (12 samples)
-  setze_kanal_latenz(lim_[0]->latenz_samples() - (echtspitze ? dsp::KanalLimiter::kInterpVerzug : 0));
-#else
   setze_kanal_latenz(lim_[0]->latenz_samples());
-#endif
 }
 
 float Mixer::kanal_limiter_reduktion_db(int bus) const {
-#ifndef CYPHERDJ_MUTATION_LIM_GETTER_OHNE_GUARD   // error case (manual UBSan/ASan demonstration only): the index is not checked
   if (bus < 0 || bus >= MIX_BUSSE) return 0.0f;
-#endif
   return lim_red_[bus].load(std::memory_order_relaxed);
 }
 
@@ -52,46 +46,22 @@ void Mixer::lim_zuruecksetzen(int b) noexcept {
 // called any more (D6). After a start it runs unheard for L samples (its own delay must fill first, else the crossfade would fade in silence).
 void Mixer::lim_block(int k, int n, bool an, const float* ein_l, const float* ein_r, float* l, float* r) {
   const int b = k - MIX_QUELLEN;
-#ifdef CYPHERDJ_MUTATION_LIM_GETEILT   // error case: every bus uses the limiter of bus/1 (the state and the ceiling are shared)
-  dsp::KanalLimiter* lim = lim_[0].get();
-#else
   dsp::KanalLimiter* lim = lim_[b].get();
-#endif
   if (!lim_lief_[b]) {
     lim_lief_[b] = true;
-#ifdef CYPHERDJ_MUTATION_LIM_WARM_OHNE   // error case: no warm-up, the crossfade starts at once while the limiter's own delay is still empty
-    lim_warm_[b] = 0;
-#elif defined(CYPHERDJ_MUTATION_LIM_WARM_HALB)   // error case: the warm-up is half of what the limiter's own delay needs
-    lim_warm_[b] = kanal_latenz_ / 2;
-#elif defined(CYPHERDJ_MUTATION_LIM_FENSTER_LANG)   // error case: the unheard start is a crossfade length longer than the limiter needs (the overshoot window grows)
-    lim_warm_[b] = kanal_latenz_ + LIM_BLENDE_SAMPLES;
-#else
     lim_warm_[b] = kanal_latenz_;
-#endif
     lim_pos_[b] = 0;
   }
   const float decke = wz_wert(k, V_LIM + LM_DECKE, n), abkl = wz_wert(k, V_LIM + LM_ABKLINGEN, n);
-#ifdef CYPHERDJ_MUTATION_LIM_DECKE_EINMAL   // error case: ceiling and release are handed over once, a later change never arrives
-  if (std::isnan(lim_decke_[b])) {
-#else
   if (decke != lim_decke_[b]) {
-#endif
     lim->setze_decke_db(decke);
     lim_decke_[b] = decke;
   }
-#ifdef CYPHERDJ_MUTATION_LIM_DECKE_EINMAL
-  if (std::isnan(lim_abkl_[b])) {
-#else
   if (abkl != lim_abkl_[b]) {
-#endif
     lim->setze_abklingen_ms(abkl);
     lim_abkl_[b] = abkl;
   }
-#ifdef CYPHERDJ_MUTATION_LIM_BLENDE_NULL   // error case: no crossfade (length 0), the switch is a step
-  constexpr int BL = 0;
-#else
   constexpr int BL = LIM_BLENDE_SAMPLES;
-#endif
   int& pos = lim_pos_[b];
   int& warm = lim_warm_[b];
   if (an && warm == 0 && pos == BL && BL > 0) {
@@ -123,23 +93,10 @@ void Mixer::lim_block(int k, int n, bool an, const float* ein_l, const float* ei
       }
     }
   }
-#ifdef CYPHERDJ_MUTATION_LIM_RED_BEI_AUS   // error case: the reduction is reported although lim/an is 0
-  lim_red_[b].store(-lim->groesste_absenkung_db(), std::memory_order_relaxed);
-#else
   const float red = -lim->groesste_absenkung_db();   // since the last call = this block; resets
-#ifdef CYPHERDJ_MUTATION_LIM_RED_WARM   // error case: a reduction is reported while the limiter is still in its unheard warm-up
-  lim_red_[b].store(an ? red : 0.0f, std::memory_order_relaxed);
-#else
   lim_red_[b].store(an && warm == 0 ? red : 0.0f, std::memory_order_relaxed);   // not audible yet (warm-up) counts as 0
-#endif
-#endif
   if (!an && pos == 0) {   // switched off and faded out (or never heard): reset, not called any more
-#ifdef CYPHERDJ_MUTATION_LIM_AUS_OHNE_LEEREN   // error case: the object keeps its gain reduction and its delay through the switch-off (D6)
-    lim_lief_[b] = false;
-    lim_pos_[b] = lim_warm_[b] = 0;
-#else
     lim_zuruecksetzen(b);
-#endif
   }
 }
 
@@ -176,12 +133,7 @@ void Mixer::komp_block(int k, int n) {
 // block earlier on a ramp.
 float Mixer::wz_wert(int k, int pos, int n) const {
   const Wert& w = wz_w_[k][pos];
-#ifdef CYPHERDJ_MUTATION_WZ_WERT_NUR_W   // error case: the value at the start of the block, a per-sample course ignored
-  (void)n;
-  return w.w;
-#else
   return w.vl ? w.vl[n - 1] : w.w;
-#endif
 }
 
 // Utility parameters of channel k from the slots. True if any of them is not neutral (the object must run).
@@ -205,23 +157,16 @@ void Mixer::util_block(int k, int n, const dsp::UtilityParameter& p, bool neutra
   float* r = kz_[k]->abgriff_schreibbar(1);
   util_[k]->verarbeite(l, r, l, r, n);
   util_lief_[k] = true;
-#ifndef CYPHERDJ_MUTATION_UTIL_IMMER
   if (neutral && !util_[k]->faehrt()) {
     util_[k]->leeren();
     util_lief_[k] = false;
   }
-#else
-  (void)neutral;
-#endif
 }
 
 // Gate of source channel k on the tap, after the utility and before the compressor. Sidechain (gate/sc) as komp/sc: the INPUT of
 // the source channel sc - 1 (before trim and EQ, there for all channels before the channel loop runs); 0 or the own index: the
 // own signal.
 void Mixer::gate_block(int k, int n) {
-#ifdef CYPHERDJ_MUTATION_GATE_LEEREN_VOR_SETZE   // error case (the A3 fix round 1): leeren_offen() takes the hold time of the PREVIOUS setze()
-  if (!gate_lief_[k]) gate_[k]->leeren_offen();
-#endif
   dsp::GateParameter p;
   p.schwelle_db = wz_wert(k, V_GATE + G_SCHWELLE, n);
   p.hysterese_db = wz_wert(k, V_GATE + G_HYSTERESE, n);
@@ -233,27 +178,16 @@ void Mixer::gate_block(int k, int n) {
   gate_[k]->setze(p);
   // Switched on (or reset by the F01 guard): starts OPEN, so a running signal sees no step and it closes the regular way. AFTER setze(),
   // because leeren_offen() starts the hold with the hold time the gate holds now.
-#ifdef CYPHERDJ_MUTATION_GATE_START_ZU   // error case (the A3 first version): the gate starts closed (leeren) and fades in
-  if (!gate_lief_[k]) gate_[k]->leeren();
-#elif !defined(CYPHERDJ_MUTATION_GATE_LEEREN_VOR_SETZE)
   if (!gate_lief_[k]) gate_[k]->leeren_offen();
-#endif
   float* l = kz_[k]->abgriff_schreibbar(0);
   float* r = kz_[k]->abgriff_schreibbar(1);
   const int sc = ganz(wz_wert(k, V_GATE + G_SC, n)) - 1;
   const float* scl = nullptr;
   const float* scr = nullptr;
-#ifdef CYPHERDJ_MUTATION_GATE_SC_EIGEN   // error case: the key is the own input, whatever gate/sc says
-  if (sc >= 0) {
-    scl = ein_l_[k];
-    scr = ein_r_[k];
-  }
-#else
   if (sc >= 0 && sc < MIX_QUELLEN && sc != k) {
     scl = ein_l_[sc];
     scr = ein_r_[sc];
   }
-#endif
   gate_[k]->verarbeite(l, r, l, r, n, scl, scr);
   gate_lief_[k] = true;
 }
@@ -274,10 +208,8 @@ void Mixer::mb_block(int k, int n, bool an, float* l, float* r) {
   // The library counts a non-finite input sample as 0 and so would swallow a NaN that the stages before it (EQ, filter states) hold for
   // good: the sum would stay finite, the F01 guard would never fire and the bus would stay silent. A non-finite tap passes untouched, the
   // guard sees it and resets everything including this object.
-#ifndef CYPHERDJ_MUTATION_MB_NAN_VERSCHLUCKT   // error case: the multiband swallows a NaN of its input
   for (int i = 0; i < n; ++i)
     if (!std::isfinite(l[i]) || !std::isfinite(r[i])) return;
-#endif
   dsp::MultibandKompressor* A = mb_akt(b);
   dsp::MultibandKompressor* B = mb_ruhend(b);
   const float gt = wz_wert(k, V_MB + M_TIEF, n), gh = wz_wert(k, V_MB + M_HOCH, n);
@@ -291,11 +223,6 @@ void Mixer::mb_block(int k, int n, bool an, float* l, float* r) {
     // A crossover moved under a running signal. Coefficients switched at once with the states kept step and overshoot (measured: 1.47 from
     // a 0.5 sine), so the idle object gets the new crossovers, empty filters and the dynamics of the active one, and the output crosses over.
     // The newest target is simply read again when a crossfade is over (no queue, no restart of a running one).
-#ifdef CYPHERDJ_MUTATION_MB_GRENZE_SOFORT   // error case (the old behaviour): the crossovers switch at once, no crossfade
-    A->setze_grenzen(gt, gh);
-    mb_gt_[b] = gt;
-    mb_gh_[b] = gh;
-#else
     B->leeren();
     B->setze_grenzen(gt, gh);
     mb_gb_an_[b] = true;
@@ -309,7 +236,6 @@ void Mixer::mb_block(int k, int n, bool an, float* l, float* r) {
     mb_gt_[b] = gt;   // what the object that becomes active has
     mb_gh_[b] = gh;
     ++mb_blenden_[b];
-#endif
   } else if (mb_gb_an_[b] && mb_gwarm_[b] > 0 && (gt != mb_gt_[b] || gh != mb_gh_[b])) {
     // Still warming up (nothing heard yet): a newer target, e.g. the next step of a knob being turned. The ANCHOR is the pair of crossovers at the
     // last leeren() of the second object (mb_gat_/mb_gah_).
@@ -324,36 +250,7 @@ void Mixer::mb_block(int k, int n, bool an, float* l, float* r) {
     // Measuring against the anchor (not against the last target) keeps a chain of small steps from adding up to a big one (tief 400 -> 20 in steps of
     // x0.90: 10 percent each, 20x in all).
     const float gs = MB_WARM_SPRUNG;
-#if defined(CYPHERDJ_MUTATION_MB_KLASSE_NUR_TIEF)   // error case: only the lower of the two crossovers decides, so every move of the upper one is small
-    const float uf = std::fmin(gt, gh), af = std::fmin(mb_gat_[b], mb_gah_[b]);
-    const bool klein = std::fabs(uf - af) <= gs * af;
-#elif defined(CYPHERDJ_MUTATION_MB_VERGLEICH_LETZTES_ZIEL)   // error case: compared with the last target, so small steps add up
-    const bool klein = std::fabs(gt - mb_gt_[b]) <= gs * mb_gt_[b] && std::fabs(gh - mb_gh_[b]) <= gs * mb_gh_[b];
-#else
     const bool klein = std::fabs(gt - mb_gat_[b]) <= gs * mb_gat_[b] && std::fabs(gh - mb_gah_[b]) <= gs * mb_gah_[b];
-#endif
-#if defined(CYPHERDJ_MUTATION_MB_WARM_NEU_START)   // error case (the old behaviour): every new target empties the filters and restarts the warm-up
-    (void)klein;
-    B->leeren();
-    B->setze_grenzen(gt, gh);
-    mb_gwarm_[b] = MB_WARM_SAMPLES;
-    mb_gt_[b] = gt;
-    mb_gh_[b] = gh;
-#elif defined(CYPHERDJ_MUTATION_MB_GROSS_ANGEWENDET)   // error case: a big step is applied in the warm-up (restart with the new anchor) instead of kept pending
-    if (klein) {
-      B->setze_grenzen(gt, gh);
-      mb_gwarm_[b] = std::max(mb_gwarm_[b], std::min(mb_warm(gt, gh, MB_WARM_REST), std::max(mb_gbasis_[b] + mb_warm(gt, gh, MB_WARM_VERLAENGERUNG) - mb_gwarm_ges_[b], 0)));
-    } else {
-      B->leeren();
-      B->setze_grenzen(gt, gh);
-      mb_gat_[b] = gt;
-      mb_gah_[b] = gh;
-      mb_gwarm_[b] = mb_gbasis_[b] = mb_warm(gt, gh, MB_WARM_SAMPLES);
-      mb_gwarm_ges_[b] = 0;
-    }
-    mb_gt_[b] = gt;
-    mb_gh_[b] = gh;
-#else
     if (klein) {
       B->setze_grenzen(gt, gh);
       const int platz = std::max(mb_gbasis_[b] + mb_warm(gt, gh, MB_WARM_VERLAENGERUNG) - mb_gwarm_ges_[b], 0);
@@ -361,24 +258,14 @@ void Mixer::mb_block(int k, int n, bool an, float* l, float* r) {
       mb_gt_[b] = gt;
       mb_gh_[b] = gh;
     }
-#endif
   }
   const bool gblende = mb_gb_an_[b];
   if (gblende && mb_gwarm_[b] == 0 && !mb_gdyn_[b]) {   // the crossfade starts with this block: now the dynamics of the active object go over
-#if defined(CYPHERDJ_MUTATION_MB_DYNAMIK_NICHT_KOPIERT)   // error case: the reduction of the new object settles in again from zero
-#elif defined(CYPHERDJ_MUTATION_MB_DYNAMIK_NUR_RAMPEN)   // error case: only the settings and gain ramps are taken over, not the detectors
-    B->uebernehme_rampen(*A);
-#else
     B->uebernehme_dynamik(*A);
-#endif
     mb_gdyn_[b] = true;
   }
   for (int bi = 0; bi < dsp::MultibandKompressor::kBaender; ++bi) {
-#ifdef CYPHERDJ_MUTATION_MB_BAENDER_VERTAUSCHT   // error case: the bands in the wrong order (the tief slots drive the hoch band and vice versa)
-    const int pos = V_MB + M_BAND0 + M_BAND_FELDER * (dsp::MultibandKompressor::kBaender - 1 - bi);
-#else
     const int pos = V_MB + M_BAND0 + M_BAND_FELDER * bi;
-#endif
     dsp::MbBandEinstellung e;
     e.schwelle_db = wz_wert(k, pos + MF_SCHWELLE, n);
     e.verhaeltnis = wz_wert(k, pos + MF_RATIO, n);
@@ -386,26 +273,12 @@ void Mixer::mb_block(int k, int n, bool an, float* l, float* r) {
     e.abklingen_ms = wz_wert(k, pos + MF_RELEASE, n);
     e.knie_db = wz_wert(k, pos + MF_KNIE, n);
     e.aufholen_db = wz_wert(k, pos + MF_MAKEUP, n);
-#ifdef CYPHERDJ_MUTATION_MB_AUSGLEICH_AUS   // error case: the Mixer never switches the automatic make-up on, a compressed bus gets quieter
-    e.aufholen_auto = false;
-#else
     e.aufholen_auto = mb_auto_;
-#endif
     e.umgehen = ganz(wz_wert(k, pos + MF_UMGEHEN, n)) == 1;
-#ifdef CYPHERDJ_MUTATION_MB_MAKEUP_BEI_UMGEHEN   // error case: "bypass" as ratio 1, so the makeup of the band is still applied
-    if (e.umgehen) {
-      e.umgehen = false;
-      e.verhaeltnis = 1.0f;
-    }
-#endif
     A->setze_band(static_cast<dsp::Band>(bi), e);
     if (gblende) B->setze_band(static_cast<dsp::Band>(bi), e);
   }
-#ifdef CYPHERDJ_MUTATION_MB_BLENDE_NULL   // error case: no crossfade (length 0), the switch is a step
-  constexpr int BL = 0;
-#else
   constexpr int BL = MB_BLENDE_SAMPLES;
-#endif
   int& pos = mb_pos_[b];
   if (an && pos == BL && !gblende) {
     A->verarbeite(l, r, l, r, n);   // fully in, no crossover crossfade: in place, no copy
@@ -446,14 +319,9 @@ void Mixer::mb_block(int k, int n, bool an, float* l, float* r) {
       mb_wahl_[b] = !mb_wahl_[b];
       mb_gb_an_[b] = false;
       gp = 0;
-#ifdef CYPHERDJ_MUTATION_MB_VORMERKEN_VERLOREN   // error case: the crossovers that arrived during the crossfade count as reached
-      mb_gt_[b] = gt;
-      mb_gh_[b] = gh;
-#endif
     }
   }
   mb_lief_[b] = true;
-#ifndef CYPHERDJ_MUTATION_MB_KEIN_RESET   // error case: the multiband keeps its filter and envelope state when it is switched off
   if (!an && pos == 0) {
     mb_akt(b)->leeren();
     mb_ruhend(b)->leeren();
@@ -462,7 +330,6 @@ void Mixer::mb_block(int k, int n, bool an, float* l, float* r) {
     mb_gwarm_[b] = 0;
     mb_lief_[b] = false;
   }
-#endif
 }
 
 }  // namespace cdj

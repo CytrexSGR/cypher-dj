@@ -4,7 +4,6 @@
 // Same rules as the two other kit writers (loops/kit_write.mjs, loops/break_kit.py): the lock folder `.sperre` (5 s wait, a lock older than 10 s is
 // abandoned), sound files first, kit.json last. This writer makes a NEW kit: the kit folder is made with mkdir without `recursive`, which fails when the
 // name exists and so reserves it. Everything is validated before mkdir; a write that fails afterwards removes the folder again.
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { graphenOrdner } from '../graphs.ts';
@@ -12,7 +11,7 @@ import { kitsOrdnerVorgabe } from '../paths.ts';
 import { KIT_NAME } from '../project/model.ts';
 import { geraetName } from './device.ts';
 import { liesSchnitt, SchnittFehler, type Ordner, type Schnitt } from './schnitt.ts';
-import { pruefeBkSchreiben, pruefeKitSchreiben } from './bk_schutz.ts';
+import { pruefeKitSchreiben, schreibeBkAtomar } from './bk_schutz.ts';
 
 /** The first note of a kit made from slices (as in the kit `starter`); the k-th selected slice gets `ERSTE_NOTE + k`. */
 export const ERSTE_NOTE = 36;
@@ -174,11 +173,7 @@ function mitSperre<T>(ordner: string, fn: () => T): T {
   try { return fn(); } finally { fs.rmdirSync(sperre); }
 }
 
-const dateiSchreiben = (datei: string, inhalt: Buffer | string): void => {
-  pruefeBkSchreiben(datei);
-  const tmp = `${datei}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
-  try { fs.writeFileSync(tmp, inhalt); fs.renameSync(tmp, datei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
-};
+const dateiSchreiben = (datei: string, inhalt: Buffer | string): void => schreibeBkAtomar(datei, inhalt, false);   // the caller made the folder
 
 /** The sound of a slice: its frames, bit for bit, with the end fade (the last `a = min(240, floor(n / 2))` frames times (a - 1 - j) / a, so the last one is 0). */
 function klangDaten(daten: Float32Array, von: number, bis: number): Buffer {

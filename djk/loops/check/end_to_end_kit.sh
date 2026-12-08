@@ -6,7 +6,7 @@
 #   djk-loop kit A                                       → Klang rec0 im Kit rec-i, der Erzeuger lädt nach
 #   B = REC 1 Takt von s("rec0")                         → B == A bitgleich (Einsatz auf der Eins wie der REC)
 #   C = REC 1 Takt von s("rec0*4").slice(4, "3 2 1 0")  → Viertel k von C == Viertel 3-k von A
-# Rückgabe 0 = OK. Fehlerfall: KERN=<cypherdj-kern-mutation-begin> (begin/end ignoriert) → C fällt durch.
+# Return 0 = OK. A kern that ignores begin/end makes C fail.
 set -uo pipefail
 DJK=$(cd "$(dirname "$0")/../.." && pwd)
 PY=$DJK/werkstatt/.venv/bin/python

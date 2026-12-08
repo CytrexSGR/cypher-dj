@@ -4,7 +4,8 @@
 # Usage: tests/test_streams.sh        Exit 0 when every point is OK, 1 otherwise.
 #   P1 instance f: unit, setenv, PartOf, RestartPreventExitStatus, abo port 53165, kern port 53100, streams, name,
 #      five --allow-fs-write folders, --allow-fs-read of the djk tree
-#   P2 without --instanz: unit cypherdj-erzeuger-bk, port 47165, kern port 47100 (negative control: no -f suffix)
+#   P2 without --instanz: unit cypherdj-erzeuger-bk, port 47165, kern port 47100 (negative control: no -f suffix), in the studio's own slice
+#      cypherdj.slice; a test instance (P1) gets no --slice and stays in app.slice
 #   P3 --trocken starts nothing and touches nothing (no folder is created)
 #   P4 djk-start --bk-stroeme without --strudel exits 2 before any unit starts
 #   P5 djk-start --help exits 0 and names --bk-stroeme; djk-stroeme --help exits 0
@@ -33,6 +34,7 @@ for s in "systemd-run" "--unit=cypherdj-erzeuger-bk-f" "--setenv=CYPHERDJ_INSTAN
   hat "P1" "$A" "$s"
 done
 for n in 5 6 7 9 10; do hat "P1" "$A" "--allow-fs-write=/dev/shm/cypherdj-f/erzeuger$n"; done
+nicht "P1" "$A" "--slice="
 N=$(grep -o -- '--allow-fs-write=' <<<"$A" | wc -l)
 [ "$N" = 5 ] && ok "P1 exactly five --allow-fs-write" || fehl "P1 $N --allow-fs-write instead of 5"
 
@@ -45,6 +47,7 @@ hat "P2" "$B" "--kern-port 47100"
 hat "P2" "$B" "--allow-fs-write=/dev/shm/cypherdj/erzeuger5"
 nicht "P2" "$B" "-bk-f"
 nicht "P2" "$B" "CYPHERDJ_INSTANZ"
+hat "P2" "$B" "--slice=cypherdj.slice"
 
 # P3/P4 need a test instance whose /dev/shm folder does not exist (the point is that nothing creates it). A busy letter is
 # never a failure and never touched: CYPHERDJ_TEST_INSTANZ when set (busy -> SKIP of the two points), else the first free letter.

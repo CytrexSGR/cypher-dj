@@ -8,7 +8,7 @@ import path from 'node:path';
 import { graphenOrdner } from '../graphs.ts';
 import { pfadeVon } from '../devices_parameter.ts';
 import { sichereWerksProben } from './werksproben.ts';
-import { pruefeBkSchreiben } from './bk_schutz.ts';
+import { schreibeBkAtomar } from './bk_schutz.ts';
 
 export const PLATZ_MAX = 32;
 export const PLATZ_NAME_MAX = 22;
@@ -112,12 +112,6 @@ export function wandleAmiga(x: Float32Array, rate: number): { daten: Float32Arra
 
 // ---- the store ----
 
-const einsFile = (datei: string, inhalt: Buffer | string): void => {
-  pruefeBkSchreiben(datei);
-  fs.mkdirSync(path.dirname(datei), { recursive: true });
-  const tmp = `${datei}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
-  try { fs.writeFileSync(tmp, inhalt); fs.renameSync(tmp, datei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
-};
 const jsonText = (x: unknown): string => `${JSON.stringify(x, null, 2)}\n`;
 const dateiVon = (daten: Float32Array): Buffer => Buffer.from(daten.buffer, daten.byteOffset, daten.byteLength);
 
@@ -163,7 +157,7 @@ export function schreibeSample(daten: Float32Array, bk: string = graphenOrdner()
     const n = `smp-p${crypto.randomBytes(4).toString('hex')}.f32`;
     const pfad = path.join(samplesOrdner(bk), n);
     if (fs.existsSync(pfad)) continue;
-    einsFile(pfad, dateiVon(daten));
+    schreibeBkAtomar(pfad, dateiVon(daten));
     return n;
   }
 }
@@ -171,7 +165,7 @@ export function schreibeSample(daten: Float32Array, bk: string = graphenOrdner()
 /** Makes sure the silent file of empty slots exists. */
 export function sichereLeerDatei(bk: string = graphenOrdner()): void {
   const pfad = path.join(samplesOrdner(bk), LEER_DATEI);
-  if (!fs.existsSync(pfad)) einsFile(pfad, Buffer.alloc(32 * 8));
+  if (!fs.existsSync(pfad)) schreibeBkAtomar(pfad, Buffer.alloc(32 * 8));
 }
 
 /** Writes graph and panel of a NEW bank `name` made from the base graph `basis` with `plaetze`. Returns what to undo it with. */
@@ -181,8 +175,8 @@ export function schreibeNeueBank(name: string, basis: string, plaetze: PlatzDate
   if (!b) throw new Error(`the graph ${basis} cannot be read`);
   const g = bankGraph(b, plaetze, name), p = panelFuer(basis, name, bk);
   const graph = graphDatei(name, bk), panel = path.join(bk, 'panels', `${name}.json`);
-  einsFile(graph, jsonText(g));
-  try { if (p) einsFile(panel, jsonText(p)); } catch (e) { fs.rmSync(graph, { force: true }); throw e; }
+  schreibeBkAtomar(graph, jsonText(g));
+  try { if (p) schreibeBkAtomar(panel, jsonText(p)); } catch (e) { fs.rmSync(graph, { force: true }); throw e; }
   return () => { fs.rmSync(graph, { force: true }); fs.rmSync(panel, { force: true }); };
 }
 

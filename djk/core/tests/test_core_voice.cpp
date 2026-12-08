@@ -1,7 +1,6 @@
 // Voice channel (voice.h, kern.toml stimme_*), kern wiring without JACK. Music: a loud sine on stream 1 over the return
 // path (strom track on pad/1, X1). Voice: a full-scale burst on input pair ein_4.
 //  (a) stimme_eingang 0 (the default) with a loud signal on ein_4: the master is bit-identical to a run without any input.
-//      The mutation CYPHERDJ_MUTATION_STIMME_IMMER_AN (the voice path always runs on pair 4) must turn this red.
 //  (b) stimme_eingang 4: loudest music plus loudest voice stays under the limiter ceiling (-1 dBTP), so under 0 dBFS.
 //  (c) stimme_eingang 4: up to the start of the duck the master is bit-identical to (a); the duck starts before the voice
 //      sounds (look-ahead), and while the voice speaks the music is down by about stimme_duck_db.

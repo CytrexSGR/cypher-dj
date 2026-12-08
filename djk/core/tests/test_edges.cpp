@@ -147,7 +147,7 @@ int main() {
                                          {"x:audio-out2", kern + "arr_insret_8_R"}};
     size_t res = 99;
     PRUEF(cdj::filtere_kanten(gut, kern, &res) == gut && res == 0);
-    // error case: families not allowed (mutation CYPHERDJ_MUTATION_HOST_KANTEN_ZU) -> the accepted set above fails here
+    // error case: families not allowed
     const std::vector<cdj::Kante> schlecht = {{kern + "arr_ins_9_L", "x:audio-in1"},        // h out of range
                                               {kern + "arr_ins_0_L", "x:audio-in1"},
                                               {kern + "arr_ins_10_L", "x:audio-in1"},

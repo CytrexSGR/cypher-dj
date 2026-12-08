@@ -1,5 +1,5 @@
 // The facade the areas get from the page server (BereichKontext): send, acknowledgements, source, log, host and baukasten hooks (method of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import http from 'node:http';
 import path from 'node:path';
 import { type Bereich, type BereichKontext } from '../../http/router.ts';

@@ -61,9 +61,7 @@ int Kern::hand_led_hole(uint8_t (*aus)[3], int max) noexcept {
   int n = 0;
   for (int i = 0; i < m->n_leds && n < max; ++i) {
     const int z = led_zustand(m->led[i].name);
-#ifndef CYPHERDJ_MUTATION_LED_FLUT  // failure case B3: every LED goes out in every cycle
     if (z == led_gesendet_[i]) continue;
-#endif
     if (hand::led_nachricht(*m, m->led[i].name, z, aus[n]) != 3) continue;
     led_gesendet_[i] = static_cast<int8_t>(z);
     ++n;
@@ -81,9 +79,7 @@ void Kern::setze_lern_mapping(const hand::Mapping* m, int port) noexcept {
 // /k/set/neu auf der neuen Achse) und, wenn kein anderer Leser eingetragen ist, den Ring räumen (nur der Kern ist dann Leser).
 // S19: with a learn table (slots 1..8, one per port) the events of that port are translated as well; the raw ring keeps receiving every event.
 void Kern::midi_ein_stempeln(int n) noexcept {
-#ifndef CYPHERDJ_MUTATION_LERN_OHNE_FRIST  // failure case S19: the capture never times out
   if (lern_an_ && (lern_rest_ -= n) <= 0) lern_an_ = false;
-#endif
   {   // 1.8 T7b: a midi_ein went away (any of bits 8..15 of the connection mask fell): a key held on an armed track would never get its off
     const uint32_t vb = ein_verbunden_.load(std::memory_order_relaxed);
     constexpr uint32_t MIDI_BITS = ((1u << MIDI_EIN_PORTS) - 1u) << 8;
@@ -104,11 +100,7 @@ void Kern::midi_ein_stempeln(int n) noexcept {
   for (int i = 0; i < n_midi_ein_; ++i) {
     const MidiRoh& m = midi_ein_roh_[i];
     midi_ein_.schiebe(sample_, m.versatz, m.d, m.groesse);
-#ifdef CYPHERDJ_MUTATION_MIDI_STEMPEL_BLOCKANFANG
-    aufnahme_.midi(sample_, m.d, m.groesse);   // mutation (T7a): the stamp of the take is the cycle start, the offset in the cycle is lost
-#else
     aufnahme_.midi(sample_ + static_cast<int64_t>(m.versatz), m.d, m.groesse);   // 1.8 T7a: the same stamp as the ring above (cycle start + JACK offset)
-#endif
     if (m.groesse == 3) {   // 1.8 T7b: live notes on every MIDI-armed instrument track, also when nothing records; the stamp is clamped into the first sub-block
       const uint8_t t = m.d[0] & 0xF0;
       const int64_t z = Arrangement::live_ziel(sample_, m.versatz, n);
@@ -142,19 +134,10 @@ void Kern::midi_ein_stempeln(int n) noexcept {
     // S19 capture: the first 3-byte CC after arming is reported and consumed (also without a learn table)
     if (lern_an_ && m.groesse == 3 && (m.d[0] & 0xF0) == 0xB0) {
       lern_melden(1 + m.port, m.d, m.versatz);
-#ifndef CYPHERDJ_MUTATION_LERN_WEITERGEREICHT  // failure case S19: reported but also translated
       continue;
-#endif
     }
-#ifdef CYPHERDJ_MUTATION_LERN_PORT_EGAL  // failure case S19: every port is translated with the table of port 1
-    const int tp = 0;
-#else
     const int tp = m.port;
-#endif
     if (!lern_mapping_[tp]) continue;
-#ifdef CYPHERDJ_MUTATION_LERN_ALLOKIERT  // failure case S19: one allocation per translated event in the realtime path
-    { int* p = new int(i); asm volatile("" : : "r"(p) : "memory"); delete p; }
-#endif
     HandAktion a;
     if (!hand_ein_.ereignis_ein(m.d, m.groesse, m.versatz, sample_, static_cast<uint32_t>(n), *sw_, &a, tp)) {
       ++lern_ohne_wirkung_;
@@ -173,12 +156,10 @@ void Kern::midi_ein_stempeln(int n) noexcept {
     erz_->mod(mod7, mod_z);
   }
   n_midi_ein_ = 0;
-#ifndef CYPHERDJ_MUTATION_EIN_MIDI_OHNE_ABFLUSS  // Fehlerfall: niemand leert den Ring, nach 4096 Ereignissen zählt jedes weitere als verloren
   if (!midi_ein_extern_.load(std::memory_order_relaxed)) {
     MidiEinEreignis e;
     while (midi_ein_.hole(e)) {}
   }
-#endif
 }
 
 void Kern::hand_zyklus(int64_t n0, int n) {
@@ -189,12 +170,6 @@ void Kern::hand_zyklus(int64_t n0, int n) {
     // S19 capture: a CC on hand_in is reported (the user picked the wrong input) but not consumed
     if (lern_an_ && m.groesse == 3 && (m.d[0] & 0xF0) == 0xB0) lern_melden(0, m.d, m.versatz);
     if (!hand_ein_.ereignis(m.d, m.groesse, m.versatz, n0, static_cast<uint32_t>(n), *sw_, &a)) {
-#ifdef CYPHERDJ_MUTATION_LERN_AUCH_HAND_IN  // failure case S19: hand_in events without an entry in slot 0 reach the learn table
-      if (lern_mapping_[0] && hand_ein_.ereignis_ein(m.d, m.groesse, m.versatz, n0, static_cast<uint32_t>(n), *sw_, &a)) {
-        hand_aktion(a, &lern_ereignisse_, &lern_ohne_wirkung_, 1);   // translated with slot 1 (lern_mapping_[0])
-        continue;
-      }
-#endif
       ++hand_ohne_wirkung_;
       continue;
     }
@@ -216,13 +191,9 @@ void Kern::lern_melden(int quelle, const uint8_t* d, uint32_t versatz) noexcept 
   x.fassung = kanal;
   x.teil = nr;
   x.neu = d[2] & 0x7F;
-#ifndef CYPHERDJ_MUTATION_LERN_OHNE_BELEGT  // failure case S19: a CC of the base mapping is not flagged
   x.status = mapping_ && hand::suche(*mapping_, hand::NachrichtTyp::cc, kanal, nr) >= 0 ? 1 : 0;
-#endif
   melde(x);
-#ifndef CYPHERDJ_MUTATION_LERN_DAUERHAFT  // failure case S19: stays armed after the report
   lern_an_ = false;
-#endif
 }
 
 // Plan 2 task 5 (§5.8 /e/note): one played key of a midi_ein port, stamped like the live note (cycle start + JACK offset);
@@ -397,9 +368,7 @@ bool Kern::hand_taste(hand::Taste t, int32_t wert, int64_t s) noexcept {
   kopiere_text(x.pfad, sizeof x.pfad, hand::name(t));
   melde(x);
   if (t == hand::Taste::stopp) {
-#ifndef CYPHERDJ_MUTATION_HAND_STOPP_MELDEN  // Fehlerfall Plan 35 Task 6: Stopp nur melden, kein ki_stopp
     sw_->ki_stopp(0, sw::Quelle::andreas);  // wirkt ab dem Anfang dieses Zyklus (früher ist beim Stopp die sichere Seite)
-#endif
   }
   ++hand_ereignisse_;
   return true;
@@ -534,10 +503,6 @@ bool Kern::hand_deck(int deck, hand::DeckAktion aktion, hand::Quant quant, int32
   const Material* m = dk.material();
   if (plan_.eintraege() > 0) return false;
   const double master = k.beat_at(static_cast<double>(s));
-#ifdef CYPHERDJ_MUTATION_HAND_OHNE_PHASE
-  // Fehlerfall Plan 35 Task 5: „Start sofort ohne Phase“: am Griff, am Frame der Position, gleich welche Quantisierung
-  return hand_aktion_neu(d, 1, s, pos) != nullptr;
-#endif
   if (quant == hand::Quant::sofort) {  // phasentreu: der Frame nahe der Position, dessen Beat-Phase die des Masters ist
     const double phi = master - std::floor(master);
     const double q_pos = quell_beat_von(static_cast<double>(pos), dk.schlag0(), m->basis_bpm);
@@ -546,11 +511,7 @@ bool Kern::hand_deck(int deck, hand::DeckAktion aktion, hand::Quant quant, int32
     if (x) x->loop_halten = true;
     return x != nullptr;
   }
-#ifdef CYPHERDJ_MUTATION_HAND_TAKT_VIER   // failure case (test_kern_hand_taktart): the clock bar of the hand start ignores the meter
-  const double takt_nd = 4.0;
-#else
   const double takt_nd = static_cast<double>(takt_beats_);   // time signature phase 2: the clock bar counts n beats; the material bar phase below stays 4
-#endif
   const double schritt = quant == hand::Quant::takt ? takt_nd : 1.0;  // nächster erreichbarer Beat bzw. Takt-Eins des Masters
   double b = schritt * std::ceil(master / schritt - 1e-9);
   if (quant == hand::Quant::takt) {
@@ -565,12 +526,7 @@ bool Kern::hand_deck(int deck, hand::DeckAktion aktion, hand::Quant quant, int32
   }
   // Quantize wie am CDJ: gestartet wird vom nächsten Beat des Tracks, sonst läuft ein mitten im Track gestopptes Deck
   // um den Bruchteil versetzt zum Master (Befund 2026-09-27, Andreas: „nicht mehr sync“).
-#ifndef CYPHERDJ_MUTATION_HAND_START_SPAET
   DeckAktion* x = hand_aktion_neu(d, 1, ss, auf_beat(dk, pos));
-#else
-  // Fehlerfall der Prüfung 2.3 (M1): Hand-Start 5000 Samples zu spät, phasentreu (die Klicks bleiben auf dem Raster)
-  DeckAktion* x = hand_aktion_neu(d, 1, ss + 5000, auf_beat(dk, pos) + 5000);
-#endif
   if (x) x->loop_halten = true;   // Play nach Pause: der Loop bleibt (Review F2)
   return x != nullptr;
 }

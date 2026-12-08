@@ -21,11 +21,7 @@ int Arrangement::sends_bereiten(const MischLage& L, int streifen, MischSend* sd,
     // send automation: cell envelope > lane > knob. A track only (a group has no lane); the lane plan holds the gain ramp of this block
     const bool zelle_da = streifen >= 0 && streifen < ARR_SPUREN && zell_ueber_[streifen][arr_f_send(r)].da && zell_ueber_[streifen][arr_f_send(r)].zeile >= 0;
     const SendPlan* sl = streifen >= 0 && streifen < ARR_SPUREN && !zelle_da && send_plan_[streifen][r].da ? &send_plan_[streifen][r] : nullptr;
-#ifdef CYPHERDJ_MUTATION_ARR_SENDMASKE_AUS
-    const bool fremd = false;   // error case: the mask is off, a row write crosses modules
-#else
     const bool fremd = snap_ && snap_->send_maske && snap_->ret_da[r] && snap_->ret_dj[r] != dj;
-#endif
     if (sl) {   // the lane: exact 0 at -200 dB (db_lin), such a send does not feed the return at all
       const bool zwei = sl->ts < m;
       sd[r].aktiv = !fremd && ret_.rechnet(r, L.da(r)) && (sl->a0 > 0.0f || sl->b0 > 0.0f || (zwei && (sl->a1 > 0.0f || sl->b1 > 0.0f)));
@@ -70,12 +66,6 @@ void Arrangement::mischen_returns(const MischLage& L) {
       ret_.benutzt(r) = true;
     }
   }
-#ifdef CYPHERDJ_MUTATION_INS_RET_VOR_HALL
-  // error case: the chain of a return sits in front of the Hall (over the send sum, in place)
-  for (int r = 0; r < ARR_RETURNS; ++r)
-    if (hrech[r] && ins_.hat(ARR_KETTE_RET0 + r))
-      ins_.kette(ARR_KETTE_RET0 + r, snap_ ? &snap_->kette[ARR_KETTE_RET0 + r] : nullptr, ret_.ein_l(r), ret_.ein_r(r), m);
-#endif
   ret_.hall_vorlauf(m, hx, han, hrech);
   ret_.hall_parallel(m);   // mehrkern task 4: the Halls on the HallPool (no-op without a pool)
   for (int r = 0; r < ARR_RETURNS; ++r) {
@@ -118,7 +108,6 @@ void Arrangement::mischen_returns(const MischLage& L) {
     const int nkq = ins_.ziele(ARR_SCHL_RET, ARR_SCHL_POST, r + 1, kql, kqr);
     const float gz = nur_schl_ && nur_ziel_aus_[s] ? 0.0f : 1.0f;   // 1.10 T9: render-only key mask (live: 1.0f)
     const bool abg_pre = abg_ziel(2, 0) && abg_->nr == r + 1, abg_post = abg_ziel(2, 1) && abg_->nr == r + 1;   // 1.10 slice 7: the taps of this return
-#ifndef CYPHERDJ_MUTATION_INS_RET_VOR_HALL
     if (ins_.hat(ARR_KETTE_RET0 + r)) {
       float* el = ret_.ein_l(r);
       float* er = ret_.ein_r(r);
@@ -129,42 +118,25 @@ void Arrangement::mischen_returns(const MischLage& L) {
         el[t] = el[t] * (1.0f - agl) + (nl ? nl[t] * agl : 0.0f);
         er[t] = er[t] * (1.0f - agl) + (nr ? nr[t] * agl : 0.0f);
       }
-#ifndef CYPHERDJ_MUTATION_SC_RET_PRE_NACH_KETTE   // error case: the copy sits behind the chain (below)
       for (int q = 0; q < nkp; ++q) {   // the pre key of a return with a chain: the blend, as it goes into the chain
         std::memcpy(kpl[q], el, bytes);
         std::memcpy(kpr[q], er, bytes);
       }
-#endif
       if (abg_pre) abg_ernte(el, er, m);   // tap, return pre with a chain: the Hall blend as it goes into the chain
       ins_.kette(ARR_KETTE_RET0 + r, snap_ ? &snap_->kette[ARR_KETTE_RET0 + r] : nullptr, el, er, m);
-#ifdef CYPHERDJ_MUTATION_SC_RET_PRE_NACH_KETTE
-      for (int q = 0; q < nkp; ++q) {
-        std::memcpy(kpl[q], el, bytes);   // error case: the return pre key is the chain output
-        std::memcpy(kpr[q], er, bytes);
-      }
-#endif
       vorgemischt = true;
     }
-#endif
     // 1.10 slice 4b T13: the output of the return waits for the longest arrival at the PM sum; it adds into a sum of its own that is delayed and then joins the PM sum
     // loop deck channel strip KZ3: a return of the live container can lead into a DJ pair (the group rule above: held tail after a swap, never in the offline switch, never without the pair). The post-fader
     // sample then goes into the pair and into nothing of the PM (no PM sum, no PM-return delay place, no feed of it); the return's own taps and keys above stay.
     const int dn = snap_ ? (snap_->ret_dj[r] ? snap_->ret_dj[r] : (dj_rest_gilt ? ret_dj_rest_[r] : 0)) : 0;
     const bool dj_ziel = dn > 0 && !dj_master_ && dj_aus_l_[dn - 1] && dj_aus_r_[dn - 1];
     int d_ret = dj_ziel ? 0 : L.pd(PDC_PM_RET0 + r);
-#ifdef CYPHERDJ_MUTATION_PDC_DOPPELT
-    d_ret += L.pd(PDC_RETSPUR0 + r);   // error case: the send path is delayed once at the return input and once more at the return output
-#endif
     float* rpm_l = dj_ziel ? dj_aus_l_[dn - 1] : pm_l_;
     float* rpm_r = dj_ziel ? dj_aus_r_[dn - 1] : pm_r_;
     const bool ret_sep = !dj_ziel && (d_ret > 0 || pdc_.kreuzt(PDC_PM_RET0 + r, d_ret));   // plan 1.11 (fix round 2): as the groups above, a side sum feeds the ring when there is no delay
-#ifdef CYPHERDJ_MUTATION_HOST_PM_NICHT_GEFUETTERT
-    float* rfl = nullptr;   // error case: PM_RET is fed only while delayed
-    float* rfr = nullptr;
-#else
     float* rfl = ret_sep || dj_ziel ? nullptr : pdcs_l_;
     float* rfr = ret_sep || dj_ziel ? nullptr : pdcs_r_;
-#endif
     if (ret_sep) {
       rpm_l = pdcs_l_;
       rpm_r = pdcs_r_;
@@ -179,11 +151,7 @@ void Arrangement::mischen_returns(const MischLage& L) {
       if (pa.vl) balance_gain(pa.vl[t], gl, gr);
       const bool stumm = (mu.vl ? mu.vl[t] : mu.w) >= 0.5f;
       const bool solo = (so.vl ? so.vl[t] : so.w) >= 0.5f;
-#ifdef CYPHERDJ_MUTATION_ARR_RET_SOLO_AUS
-      const bool fremd = false;   // error case: a return solo does not silence the other returns
-#else
       const bool fremd = (rs_vl || rs_fest) && L.rs_bei(t);
-#endif
       const float ziel = (stumm || (fremd && !solo)) ? 0.0f : 1.0f;
       if (g_ms < ziel) g_ms = std::min(ziel, g_ms + 1.0f / ARR_STUMM_BLENDE);
       else if (g_ms > ziel) g_ms = std::max(ziel, g_ms - 1.0f / ARR_STUMM_BLENDE);
@@ -200,13 +168,8 @@ void Arrangement::mischen_returns(const MischLage& L) {
         abg_r_[t] = qr;
       }
       if (abg_post) {   // tap, return post
-#ifdef CYPHERDJ_MUTATION_ABGRIFF_VOR_FADER
-        abg_l_[t] = ql;   // error case: in front of the return fader
-        abg_r_[t] = qr;
-#else
         abg_l_[t] = l;
         abg_r_[t] = rr;
-#endif
       }
       if (!vorgemischt)   // the pre key of a return without a chain: the blend in front of the fader (with a chain it was copied above, before the chain)
         for (int q = 0; q < nkp; ++q) {
@@ -214,25 +177,15 @@ void Arrangement::mischen_returns(const MischLage& L) {
           kpr[q][t] = qr;
         }
       for (int q = 0; q < nkq; ++q) {   // the capture point of the return post
-#ifdef CYPHERDJ_MUTATION_NUR_SCHLUESSEL_STUMM
-        kql[q][t] = l * gz;   // error case (T9): the render mask zeroes the key as well
-        kqr[q][t] = rr * gz;
-#else
         kql[q][t] = l;
         kqr[q][t] = rr;
-#endif
       }
-#ifdef CYPHERDJ_MUTATION_ARR_RET_NACH_PM_FADER
-      ret_.ein_l(r)[t] = l;   // error case: the return output is added after the PM fader (collected here, added below)
-      ret_.ein_r(r)[t] = rr;
-#else
       rpm_l[t] += l * gz;
       rpm_r[t] += rr * gz;
       if (rfl) {
         rfl[t] += l * gz;
         rfr[t] += rr * gz;
       }
-#endif
       sp = std::max(sp, std::max(std::fabs(l), std::fabs(rr)));
     }
     if (nkp) ins_.fertig(ARR_SCHL_RET, ARR_SCHL_PRE, r + 1, m);

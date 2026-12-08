@@ -6,11 +6,20 @@
 # instruments 50 -> 51: kosten_sampler_zonen (tests/kosten_messung.rs) is a cost measurement of the 16-voice zone graph; it is #[ignore]d on purpose and must not run in the gate.
 # instruments 51 -> 55: the cost measurements `kosten` of fx_hall_weit, fx_hall_stereoraum, fx_hall_typen and fx_drei_mikro are #[ignore]d on purpose, like kosten_sampler_zonen.
 # py-carla 43 -> 43: test_surge_macros_real.py reads the eight Surge XT macros from a real host; it skips where Surge XT (LV2) is not installed, as on the runner.
+# py-carla 43 -> 46: test_surge_cc_real.py (6 tests, D6/D7) skips as a module where Surge XT (LV2) is not installed, as on the runner; measured net +3 (CI 484, 485).
+# py-carla 46 -> 48: test_surge_cc_inside_real.py and test_surge_cc_bar.py (one test each, regler-ueberall strand H) skip as modules where Surge XT (LV2) is not installed, as on the runner; measured +2 (CI 492).
+# cdj 0 -> 5: the four 'reference:' tests of orakel.test.mjs and the reference reader test of pdb_pages.test.mjs need CYPHERDJ_CDJ_REFERENZ (a real rekordbox stick), which the runner does not carry.
+# cdj 5 -> 7: stage 4 adds the reference reading test of lesen (needs CYPHERDJ_CDJ_REFERENZ) and the transient-unit test of the export unit (needs a systemd user manager, which the CI container has not).
+# ui-seite 28 -> 30: ordner_einlesen.test.mjs runs the real media library scan and the real queue command (2 tests); they skip where the
+#   media library venv or ffmpeg is missing, as on the runner (CI 503).
+# py-vorbereitung 0 -> 18: the runner tests of test_kind.py and test_run.py need a systemd user manager, and the real-chain tests of
+#   test_job.py and test_ausschluss.py need the media library venv and ffmpeg; the CI container has neither (measured 18, CI 503).
+cdj 7
 core 1
 cues 3
 hand 1
 instruments 55
-py-carla 43
+py-carla 48
 py-generator 1
 py-inhalt 2
 py-key_energy 1
@@ -18,5 +27,6 @@ py-sound 1
 py-structure_suggestion 1
 py-workshop 2
 start-sh 1
-ui-seite 28
+ui-seite 30
 ui-seriell 4
+py-vorbereitung 18

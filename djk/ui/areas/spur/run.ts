@@ -1,5 +1,5 @@
 // Track runs of the page server: save and load of the runs, start, stop, change, pattern timers, arcs (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -23,6 +23,7 @@ import { bogenPruefen } from './bogen_hints.ts';
 import { startRampenHinweise } from '../live/path_hints.ts';
 import { bogenHoechsterHinweise } from '../live/hoechster_fader.ts';
 import { filterRittFahrten } from '../live/filter_ritt.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 
 const NACH_AB = /^nach:([a-z0-9_-]{1,32})$/;
 
@@ -33,10 +34,7 @@ export function spurenSichern(this: Oberflaeche): void {
   const daten = [...this.spuren].map(([name, l]) => ({ name, quelle: l.quelle, anker: l.anker, ende: l.ende, fahrten: l.fahrten, gruppen: [...l.gruppen],
     ids: l.ids, teile: l.teile, muster: l.offen, ...(l.schleife ? { schleife: l.schleife } : {}), ...(l.bogen ? { bogen: l.bogen } : {}) }));
   try {
-    fs.mkdirSync(this.wirtBasis(), { recursive: true });
-    const tmp = `${datei}.${process.pid}.neu`;
-    fs.writeFileSync(tmp, JSON.stringify(daten));
-    fs.renameSync(tmp, datei);
+    schreibeAtomar(datei, JSON.stringify(daten), { endung: 'neu' });
   } catch (e) { this.opt.log?.({ typ: 'spuren_sichern_fehler', fehler: (e as Error).message }); }
 }
 export function spurenLaden(this: Oberflaeche): void {

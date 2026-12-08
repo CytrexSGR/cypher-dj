@@ -12,9 +12,11 @@ import { BEATS_VORGABE, MAX_AUTO_PUNKTE, MAX_FX_PUNKTE, MAX_CLIPS, MAX_NOTEN, MA
   istBlendZiel, blendFader, blendPfad, MAX_KETTEN_LANEN, makroVon, pitchFaktor, rackSicht, wirtSlots, zerlegeKettenZiel,
   type InsertPoolArt } from './model.ts';
 import { zellBeatsAusFrames } from './scheiben.ts';
+import { schreibeAtomar } from '../atomar.ts';
 import { MAX_BEATS_EINHEITEN, anschlagMarker, beatsEinheiten, beatsEinheitenZahl } from './warp.ts';
 import { hkStrecke, istModulation, modulationsZiel, type Huellkurve } from './envelope.ts';
 import { sendLanen } from './envelope_send.ts';
+import { ccLanen } from './envelope_cc.ts';
 import { rolleFxAus, type FxRahmen } from './fx_ausrollen.ts';
 import { geraetFx as geraetFxRegister } from '../devices_parameter.ts';
 import { rastendeKnoepfe } from '../graphs.ts';   // default device mode of `uebersetze` (a caller cannot forget it)
@@ -730,7 +732,8 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     }
     // Automation: `auto` only with a lane, else the file stays the previous one. Effect commands add pan and role lanes (task 14)
     const fxS = fxJe.get(s.id);
-    const absolut = sendLanen(fxS ? fxLanen(s.pan, eigeneLanen(s, retNr), fxS) : eigeneLanen(s, retNr), spurClips(s, o.vorhoeren), s, retNr);
+    const eigene = fxS ? fxLanen(s.pan, eigeneLanen(s, retNr), fxS) : eigeneLanen(s, retNr);
+    const absolut = ccLanen(sendLanen(eigene, spurClips(s, o.vorhoeren), s, retNr), spurClips(s, o.vorhoeren), s);
     if (absolut.length) {
       autoPunkte += absolut.reduce((n, l) => n + l.punkte.length, 0);
       w = { ...w, auto: [...(w.auto ?? []), ...absolut] };
@@ -933,8 +936,8 @@ function schreibeHaltbar(ziel: string, inhalt: string): void {
 // freeze-*.f32, andere Namen) bleiben unberührt.
 export function schreibeWiedergabe(arbeitsordner: string, w: Wiedergabe): string {
   fs.mkdirSync(arbeitsordner, { recursive: true });
-  const ziel = wiedergabeDatei(arbeitsordner, w.nr), tmp = `${ziel}.${process.pid}.teil`;
-  try { fs.writeFileSync(tmp, JSON.stringify(w)); fs.renameSync(tmp, ziel); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  const ziel = wiedergabeDatei(arbeitsordner, w.nr);
+  schreibeAtomar(ziel, JSON.stringify(w), { mkdir: false, aufraeumen: true });
   const alle = nummern(arbeitsordner).sort((a, b) => b - a);
   const behalten = new Set([w.nr, ...alle.slice(0, BEHALTE)]);
   for (const n of alle) if (!behalten.has(n)) fs.rmSync(wiedergabeDatei(arbeitsordner, n), { force: true });

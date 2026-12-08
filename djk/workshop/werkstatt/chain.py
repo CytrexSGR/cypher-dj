@@ -237,14 +237,15 @@ def _abschnitte_nach(material, x, zeilen, melde):
 
 
 def einlesen(quelle, bestand, basis_bpm=128.0, karte=None, geraet="cpu", auftrag_id=None, titel=None, melde=None,
-             vorab=None, nur_analyse=False):
+             vorab=None, nur_analyse=False, abschnitte=True):
     """Neues Material mit Fassung r1. Liegt das Material schon im Bestand: nichts schreiben, Status 'vorhanden'.
     karte: nur fuer Kontrollen mit bekannter Wahrheit; sonst misst Scheibe 05 die Karte.
     melde(name, prozent=None, teil=None): Fortschritt (progress.py), Stufen decode, beats, key, render, save.
     nur_analyse (2026-10-20, Nachtlauf ueber Andreas' Tracks): `bestand` ist dann die Analyse-Ablage; geschrieben
     werden nur material.json, tags.json und vorab.json (keine Kopie der Quelle, keine Fassung), Status 'analysiert'.
     vorab: Analyse-Ablage; liegt dort die Analyse dieser Quelle (gleiche sha256), uebernimmt einlesen Karte, Raster,
-    Lautheit, Stimmung und Tonart von dort und rechnet nur noch die Fassung, bitgleich zum Weg ohne Ablage."""
+    Lautheit, Stimmung und Tonart von dort und rechnet nur noch die Fassung, bitgleich zum Weg ohne Ablage.
+    abschnitte=False: the sections layer of the content store is not written (the night run leaves it to its own stage)."""
     quelle, bestand = Path(quelle), Path(bestand)
     gemeldet = melde is not None
     if melde is None:
@@ -336,7 +337,8 @@ def einlesen(quelle, bestand, basis_bpm=128.0, karte=None, geraet="cpu", auftrag
                                                      "c2": c2, "ta": ta, "warnungen": warnungen}))
             fsync_baum(mo)
             rename_ohne_ueberschreiben(mo, bestand / mid)
-            _abschnitte_nach(material, x, (), melde)
+            if abschnitte:
+                _abschnitte_nach(material, x, (), melde)
             aufraeumen(arbeit)
             for k in kinder:
                 k.abbrechen()
@@ -358,7 +360,8 @@ def einlesen(quelle, bestand, basis_bpm=128.0, karte=None, geraet="cpu", auftrag
         versiegeln(mo / "fassungen" / name)
         fsync_baum(mo)
         rename_ohne_ueberschreiben(mo, bestand / mid)
-        _abschnitte_nach(material, x, (), melde)
+        if abschnitte:
+            _abschnitte_nach(material, x, (), melde)
         con = oeffne(bestand)
         eintragen(con, bestand / mid, basis_bpm)
         con.close()

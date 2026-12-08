@@ -11,6 +11,7 @@
     "start": "node server.ts",
     "test": "bash tests/run.sh full",
     "abnahme": "node check/acceptance.mjs",
-    "test:fast": "bash tests/run.sh fast"
+    "test:fast": "bash tests/run.sh fast",
+    "typen": "node ../tools/types.mjs"
   }
 }

@@ -13,7 +13,7 @@ import type { BereichKontext } from '../../http/router.ts';
 import type { Projekt } from '../../project/model.ts';
 import { platzVonGruppe, strudelGruppe } from '../../project/model.ts';
 import { loeseAlias } from '../../stream_alias.ts';
-import { schreibeAtomar } from '../devices/edges.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 
 /** The suffix of the device name of the resolved copy: pult -> pult.aufgeloest (file pult.aufgeloest.json). */
 export const AUFGELOEST = '.aufgeloest';

@@ -75,16 +75,22 @@ Tempo map. An entry is a step or a ramp at a chosen beat: 60 to 200 BPM, at most
 
 ## Stems
 
-Stem separation is labs: it is not part of the 1.0 promise, it needs an NVIDIA GPU and it can change. See [features](features.md), "Labs".
+Stem separation is labs: it is not part of the 1.0 promise, it is fast only with an NVIDIA GPU and it can change. See [features](features.md), "Labs".
 
-Right click an audio clip, Separate Stems. BS-RoFormer (the BS-RoFormer-SW model) splits the clip's source range on the
-GPU into drums, bass, other, vocals, guitar and piano. Drums, bass, other and vocals are always placed. Guitar and piano
+Right click an audio clip, Separate Stems. With a GPU, BS-RoFormer (the BS-RoFormer-SW model) splits the clip's source range
+into drums, bass, other, vocals, guitar and piano. Drums, bass, other and vocals are always placed. Guitar and piano
 are placed only when they are not more than 45 dB below the input; otherwise their signal is added to other, so the sum
-still equals the separation. The run needs a CUDA GPU with at least 4.5 GB of free video memory (set
-`CYPHERDJ_STEMS_GPU_FREI_MB` to change that threshold); if there is none, or the memory runs out, the run ends with
-`keine_gpu` or `gpu_belegt` and the project stays untouched. There is no CPU path. The menu shows the progress (Cancel
+still equals the separation. The GPU run needs a CUDA GPU with at least 4.5 GB of free video memory (set
+`CYPHERDJ_STEMS_GPU_FREI_MB` to change that threshold). Without a GPU the same menu entry runs on the CPU: it then reads
+"Separate Stems on the CPU, slow", its hint gives the duration (about 30 s per minute of audio; measured 32 s on a laptop), and
+the model is htdemucs with four stems (drums, bass, other, vocals; no guitar and piano). The CPU run keeps two threads, like the GPU run, because
+more threads next to the real-time core were not measured to be safe (`CYPHERDJ_STEMS_CPU_THREADS` asks for more, on your own risk). It needs free main memory:
+about 1.6 GB plus 0.2 GB per minute of audio (a 600 s range about 3.6 GB; measured peak 1.6 GB for 30 s and 1.7 GB for 90 s). When that is not free the run
+ends with `zu_wenig_speicher` before anything is loaded and the project stays untouched. When a GPU exists but is busy, or the
+memory runs out, the run ends with `gpu_belegt` and the project stays untouched; the menu then offers "Separate Stems on the CPU"
+as a second entry. The CPU is never taken on its own while a GPU exists. The menu shows the progress (Cancel
 Stems, 26 %) and a cancelled run leaves the project untouched. When it is done, four to six audio tracks appear under the
-clip in a new group, each stem warped exactly like the original, and the original is muted. One undo step takes all of it
+clip in a new group (four on the CPU), each stem warped exactly like the original, and the original is muted. One undo step takes all of it
 back. Up to 600 s of source.
 
 On 7 November 2026, back-to-back stem jobs ran next to the real-time core with an arrangement of four Halls playing, at quantum 256 and at 128: no frame gaps and no xruns. That is why the stem run is allowed while a set plays.
@@ -94,7 +100,8 @@ previous separator (Demucs): the warp markers of the stems sit 0.000 samples fro
 exact, one undo restores the project exactly. It was not repeated with BS-RoFormer.
 
 Limits:
-- No GPU, no stems. Weights: about 700 MB, downloaded from their Hugging Face repository and checked by sha256. That
+- Without a GPU the stems are four, not six, and slow (see above). Weights: about 700 MB, downloaded from their Hugging Face repository and checked by
+  sha256. That
   repository does not state a license for them.
 - Summed after warping, the stems left a residual of about -8 dB against the warped original when measured with the
   previous separator (the warp starts each clip with its own phase). The stems are coherent with each other; together
@@ -274,7 +281,8 @@ The PHOENIX button on the cut strip of the STUDIO workbench analyses the whole c
 (a device of Cypher Modular, see [Cypher Modular](cypher-modular.md#instruments-built-from-the-blocks)). The strip shows the root
 frequency the analysis found (or that the cut has no clear pitch), the length and the number of partials; PUT ON A TRACK then adds an
 instrument track with the new device. A cut of a catalogue file cannot be analysed yet, and the analysis refuses while the store of
-Phoenix files is full or another analysis is running. Levels of the shipped sounds were measured; the result has not been listened to yet.
+Phoenix files is full or another analysis is running. Levels of the shipped sounds were measured and the sounds were heard by Andreas on 2026-12-06; a sound
+you analyse yourself is not judged.
 
 ## Arrangement, piano roll, export
 
@@ -389,7 +397,7 @@ Limits:
 ## Tracker
 
 The TRACKER view, the fourth one in the header, shows the open production project as tracker rows: one column per
-instrument track, one cell per note, the song list as the arrangement. The tracker view is part of 1.0. It is built and covered by its tests, but it is on none of the six journeys and a person has not yet judged its sound by ear; only IMPORT MOD is a lab (see [features](features.md), "Labs"). It is not a separate document. What you write
+instrument track, one cell per note, the song list as the arrangement. The tracker view is part of 1.0; only IMPORT MOD is a lab (see [features](features.md), "Labs"). It is not a separate document. What you write
 there is in PRODUCTION at once, and the other way round.
 
 - **Keyboard entry.** Click the grid, switch EDIT on (click EDIT or press Escape) and type notes on the two key rows

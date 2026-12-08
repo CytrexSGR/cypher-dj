@@ -32,6 +32,7 @@ import {
 } from '../../project/sound_runde.ts';
 import { baueUnion, platzZeilen, type KandidatRoh } from '../../project/mix_union.ts';
 import { LEERLAUF_MS, BESCHAEFTIGT_VERSUCHE, BESCHAEFTIGT_MS } from './sound_runde.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 
 // text of the render_fehler that the analysis of a rendered file raises (a failure of the moment, unlike a graph the translator refuses)
 const ANALYSE_FEHLT = 'the analysis failed';   // the text of the one refusal that is temporary (thrown below as a literal: the text rule of proj_gruende_text)
@@ -145,13 +146,11 @@ export class KlangStation {
     if (!ordner) return;
     const wege: Record<string, string[]> = {};
     for (const [k, ids] of this.uebersprungen) if (k.startsWith(`${slug}|`) && ids.size) wege[k.slice(slug.length + 1)] = [...ids].sort();
-    const ziel = path.join(ordner, SIDECAR), tmp = `${ziel}.${process.pid}.tmp`;
+    const ziel = path.join(ordner, SIDECAR);
     try {
       if (!Object.keys(wege).length) { fs.rmSync(ziel, { force: true }); return; }
-      fs.writeFileSync(tmp, JSON.stringify({ version: 1, wege }));
-      fs.renameSync(tmp, ziel);
+      schreibeAtomar(ziel, JSON.stringify({ version: 1, wege }), { endung: 'tmp', mkdir: false, aufraeumen: true });
     } catch (e) {   // a mark that cannot be stored still holds in memory
-      try { fs.rmSync(tmp, { force: true }); } catch { /* nothing */ }
       this.a.log?.({ typ: 'klang_station', text: `skipped marks not stored: ${e instanceof Error ? e.message : String(e)}` });
     }
   }

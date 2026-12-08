@@ -159,6 +159,7 @@ void lese_mod(const json& j, ArrSnapshot& snap) {
           format(wz + "ziel " + zname + " is no modulator target (fader, pan, send.*, geraet.*)");
         if (az->geraet == 1 && !(sp.art == ArrArt::intern && std::strcmp(sp.geraet, "rb338") == 0)) format(wz + "ziel " + zname + " only on an RB-338 track");
         if (az->geraet == 2 && !(sp.art == ArrArt::intern && std::strcmp(sp.geraet, "bk") == 0)) format(wz + "ziel " + zname + " only on a Baukasten (bk) track");
+        if (az->geraet == 3) format(wz + "ziel " + zname + " takes no modulator (a Surge CC is absolute)");
         z.slot = static_cast<int16_t>(sn - 1);
         if (az->ziel == ARR_AUTO_GERAET) {
           z.art = 1;

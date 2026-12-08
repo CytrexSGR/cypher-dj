@@ -106,16 +106,10 @@ int64_t Arrangement::naht_sample(const Karte& k) const {
 }
 
 double Arrangement::projekt_beat_bei(const Karte& k, int64_t s) const {
-#ifdef CYPHERDJ_MUTATION_ARR_PUNKT_BEAT_LINEAR   // error case: the tempo of the grip is taken as constant from the start of the transport
-  return static_cast<double>(s - start_s_) * (k.beat_at(static_cast<double>(s)) - k.beat_at(static_cast<double>(s - 1))) + start_beat_;
-#else
   double urs = ursprung_;
-#ifndef CYPHERDJ_MUTATION_ARR_PUNKT_BEAT_OHNE_NAHT   // error case: the origin of the pass that is about to end is used behind the seam too
   const int64_t w = naht_sample(k);
   if (w >= 0 && s >= w) urs += bis_ - von_;
-#endif
   return k.beat_at(static_cast<double>(s)) - urs + start_beat_;
-#endif
 }
 
 int64_t Arrangement::sample_bei_projekt_beat(const Karte& k, double p, int64_t s_ref) const {
@@ -146,9 +140,7 @@ ArrZustand Arrangement::zustand(const Karte& k, int64_t s) const {
 const ArrSnapshot* Arrangement::tausche(const ArrSnapshot* neu, int64_t s, const Karte& k) {
   // Task 2.2: a late worker still reads the snapshot in force, its track's sink and chain. The kern holds a load back while tausch_frei() is false; any other way
   // here (unload, a test) waits for the late unit to end and collects it: the old stall, once, instead of a use of a freed snapshot.
-#ifndef CYPHERDJ_MUTATION_SPUR_TAUSCH_TROTZ_ABKOPPLUNG   // error case: the swap goes ahead while a worker still computes a unit of the old snapshot
   spur_abkopplung_aufloesen(s);
-#endif
   if (sonderlauf()) stopp(0, s, k);   // Paket K3: eine neue Wiedergabe bricht den Freeze ab (1.10 slice 7: und den Abgriff)
   const ArrSnapshot* alt = snap_;
   auto_tausch(neu, s);   // Automation Slice 1: needs the old snapshot (snap_), so before it is replaced
@@ -226,9 +218,6 @@ const ArrSnapshot* Arrangement::tausche(const ArrSnapshot* neu, int64_t s, const
   if (snap_)
     for (const ArrSpur& sp : snap_->spur)
       for (int j = 0; sp.art == ArrArt::audio && j < sp.n_clips; ++j) snap_werk_ = snap_werk_ || werk_clip(sp.clips[j]);
-#ifdef CYPHERDJ_MUTATION_ARR_HALL_STATE_IM_SNAPSHOT
-  for (int r = 0; r < ARR_RETURNS; ++r) ret_.schlafen(r);   // error case: the Hall state is reset on every swap (it would live in the snapshot)
-#endif
   for (bool& b : grp_belegt_) b = false;   // 1.10: Gruppen mit Mitgliedern (Pegel-Meldung)
   if (snap_)
     for (const ArrSpur& sp : snap_->spur)
@@ -246,11 +235,6 @@ const ArrSnapshot* Arrangement::tausche(const ArrSnapshot* neu, int64_t s, const
 // ohne Sprung: die RB-Spur blendet über einen Block aus und setzt zurück, ein Wirt-Slot, den keine Spur mehr spielt,
 // bekommt All Notes Off und blendet seinen Rückweg aus. Spielt eine weitere Spur denselben Slot, bleibt er unberührt.
 void Arrangement::senken_wechsel(const ArrSnapshot* neu, int64_t s) {
-#ifdef CYPHERDJ_MUTATION_ARR_SPURWECHSEL_HART
-  (void)neu;
-  (void)s;
-  return;   // Fehlerfall F2: der Ausklang bricht ab, die RB-Stimme friert ein, der Wirt-Slot bekommt kein CC 123
-#endif
   for (int i = 0; i < ARR_SPUREN; ++i) {
     ArrSenke* a = senke_fuer(snap_, i);
     if (!a || a == senke_fuer(neu, i)) continue;
@@ -261,51 +245,33 @@ void Arrangement::senken_wechsel(const ArrSnapshot* neu, int64_t s) {
 }
 
 void Arrangement::weg_merken(ArrSenke* a, int spur) {
-#ifdef CYPHERDJ_MUTATION_ARR_WEG_EIN_PLATZ
-  for (int w = 0; w < n_weg_; ++w)   // Fehlerfall (Re-Review K2b): ein Platz je Spur, der zweite Tausch überschreibt den ersten
-    if (weg_[w].spur == spur) {
-      weg_[w].senke = a;
-      return;
-    }
-#else
   for (int w = 0; w < n_weg_; ++w)
     if (weg_[w].senke == a && weg_[w].spur == spur) return;   // dieselbe Senke blendet dieselbe Spur nur einmal aus
-#endif
   if (n_weg_ < ARR_WEG_MAX) weg_[n_weg_++] = ArrWeg{a, spur};
 }
 
 bool Arrangement::start(double start_beat, int quant, bool von_cypher, int64_t s, int64_t vorhalt, int n,
                         const Karte& k, int vorzaehl_beats) {
   if (!snap_) return false;
-#ifdef CYPHERDJ_MUTATION_VORZAEHL_IMMER_EINS
-  if (vorzaehl_beats <= 0) vorzaehl_beats = 1;   // mutation (S4a.1): one count-in beat also when 0 is passed
-#endif
   if (vorzaehl_beats < 0) vorzaehl_beats = 0;
   if (status_ != ArrStatus::steht) {   // läuft schon: endet hier mit Kurzblende, der neue Start folgt der Regel
     stopp(0, s, k);
     beende(s);
   }
   int64_t frueh = s + vorhalt + n;   // Spec 2.2: frühestens jetzt + Vorhalt (2n) + 1 Zyklus
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_START_OHNE_FRIST   // Fehlerfall: der Start gibt dem Werk keine Zeit, ein klingender Clip setzt spät und mit Einblende ein
   if (werk_am_start(start_beat)) frueh += ARR_WARP_FRIST;
-#endif   // Slice 2: das Werk braucht die Zeit, um den klingenden Clip vor dem Einsatz zu rechnen
   if (karte_gen_) karte_gen_gesehen_ = *karte_gen_;
   const double b_min = k.beat_at(static_cast<double>(frueh));
   double kb = b_min;
   if (quant == 1) kb = std::ceil(b_min - EPS);
   else if (quant == 2) kb = start_beat + takt_nd() * std::ceil((b_min - start_beat) / takt_nd() - EPS);
-#ifdef CYPHERDJ_MUTATION_ARR_START_OHNE_VORHALT
-  if (quant == 0) kb = k.beat_at(static_cast<double>(s));   // Fehlerfall: Einsatz am Blockanfang, ohne Vorhalt
-#endif
   start_beat_ = start_beat;
   klammer_vorn_ = start_beat < bis_;   // Spec 2.2: Start auf oder hinter bis läuft linear
   ursprung_ = kb + static_cast<double>(vorzaehl_beats);   // 1.8 S4a (D7): the count-in sits between the first quant point and the entry (+ 0.0 changes nothing)
   vorzaehl_n_ = vorzaehl_beats;
   vorzaehl_kb_ = kb;
   start_s_ = std::llround(k.sample_at(ursprung_));
-#ifndef CYPHERDJ_MUTATION_ARR_START_OHNE_VORHALT
   if (start_s_ < frueh) start_s_ = frueh;   // Rundung von sample_at(beat_at(frueh)) darf nicht vor frueh fallen
-#endif
   stopp_s_ = -1;
   beendet_s_ = -1;   // 1.8: neuer Lauf
   status_ = ArrStatus::wartet;
@@ -313,6 +279,7 @@ bool Arrangement::start(double start_beat, int quant, bool von_cypher, int64_t s
   durchlauf_ = 0;   // strand 7 task 1.3: the pass count of the new run
   for (int i = 0; i < ARR_SPUREN; ++i) {   // Noten vor dem Einsatz gehen nie hinaus; Senken setzen zurück (K2: RB-FFI)
     gesendet_bis_[i] = start_s_;
+    regler_bis_[i] = 0;
     if (snap_ && snap_->spur[i].maschine > 0) continue;   // groove machines K4: a machine track plays on its own clock; the transport neither resets its sink nor cuts its notes
     if (ArrSenke* se = senke_fuer(snap_, i)) se->transport_start(i, start_s_);
   }
@@ -334,11 +301,7 @@ void Arrangement::stopp(int quant, int64_t s, const Karte& k) {
     // Eine Stimme des vorigen Laufs setzt vor dem Einsatz dieses Laufs ein (werk_ab < start_s_), jede dieses Laufs danach (der Vorausblick setzt bei s_h ≥ start_s_, Brücken erben
     // werk_ab): daran, nicht am Ziel-Sample, hängt die Ausnahme
     for (Stimme& v : st_)
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_STOPP_WARTET_HART   // Fehlerfall (Prüfung 5, fable m6): der Stopp im Wartezustand schneidet auch die Ausblendenden hart ab (Knack)
-      if (v.aktiv && v.werk >= 0) werk_frei(v);
-#else
       if (v.aktiv && v.werk >= 0 && !(v.ab_aus >= 0 && v.ab_aus <= s && v.werk_ab < v.ab_aus && v.werk_ab < start_s_)) werk_frei(v);
-#endif
     status_ = ArrStatus::steht;
     vorzaehl_n_ = 0;   // 1.8 S4a: a stopped wait has no count-in left
     stopp_s_ = -1;
@@ -373,19 +336,10 @@ void Arrangement::loop(bool an, double von, double bis, int64_t s, const Karte& 
   // Spec 2.2: greift nur, wenn der Kopf bis noch von unten erreicht, also das Naht-Sample der Klammer ≥ s ist. Gleich s
   // heißt: dieser Zyklus beginnt auf der Naht (p == bis), block() wrappt an seinem Anfang. Verglichen wird im Sample, wie
   // in block(), nicht im Beat. Steht der Transport (oder wartet er), entscheidet start_beat; sonst linear.
-#if defined(CYPHERDJ_MUTATION_ARR_KLAMMER_HINTER_KOPF)
-  (void)s;
-  (void)k;
-  klammer_vorn_ = start_beat_ < bis_;   // Fehlerfall: nur nach start_beat gefragt, die Naht kann hinter dem Kopf liegen
-#elif defined(CYPHERDJ_MUTATION_ARR_KLAMMER_NAHT_ZYKLUS)
-  const double p = status_ == ArrStatus::spielt ? projekt_beat(k, static_cast<double>(s)) : start_beat_;
-  klammer_vorn_ = p < bis_;   // Fehlerfall (K1 Fix 1): im Naht-Zyklus ist p == bis, die Klammer schaltet ab
-#else
   if (status_ == ArrStatus::spielt)
     klammer_vorn_ = std::llround(k.sample_at(bis_ + ursprung_ - start_beat_)) >= s;
   else
     klammer_vorn_ = start_beat_ < bis_;
-#endif
   geaendert_ = true;
 }
 
@@ -532,11 +486,7 @@ void Arrangement::glied_makros_(int64_t s0, int m) {
       const ArrGliedZiel& z = r.g[j];
       if (z.makro >= ARR_MAKROS) continue;
       const float mv = ins_.makro_wert(r.slot, z.makro, m);
-#ifdef CYPHERDJ_MUTATION_MAKRO_GLIED_FALSCHES_GLIED
-      const int glied = z.glied + 1;   // error case: the member index is off by one
-#else
       const int glied = z.glied;
-#endif
       se->glied_parameter(i, glied, z.param, z.von + mv * (z.bis - z.von));
     }
   }
@@ -554,16 +504,10 @@ void Arrangement::glied_makros_(int64_t s0, int m) {
 void Arrangement::spur_quelle(int64_t s0, int m) {
   // Review M1: a freeze, tap or export run must capture every sample: it never drops a unit (laufen below waits at its join as before task 2.2), and a worker an
   // earlier block left behind is waited for here (one unit) before the run's block renders its tracks.
-#ifndef CYPHERDJ_MUTATION_SPUR_ABKOPPELN_IM_SONDERLAUF
   if (spur_abgek_ != 0 && sonderlauf()) spur_abkopplung_aufloesen(s0);
-#endif
   const bool abgek = spur_abgek_ != 0;   // task 2.2: a late worker still computes a unit: no plan rebuild, no work that touches other tracks' sink state, no fork
   if (!abgek && snap_ && senke_rack_ && senke_rack_->vor_phase(s0)) spur_plan_gueltig_ = false;   // caller, before any unit: the rack sink's work that touches other tracks' state
-#ifdef CYPHERDJ_MUTATION_SPUR_WEG_SERIELL
-  if (n_weg_ > 0 || !snap_) {   // error case: the old rule, a fading track makes the whole phase serial
-#else
   if (!snap_) {
-#endif
     if (n_weg_ > 0) ++spur_lauf_.z.seriell_weg;
     for (int i = 0; i < ARR_SPUREN; ++i) {
       ArrSenke* se = senke_fuer(snap_, i);
@@ -598,10 +542,8 @@ void Arrangement::spur_quelle(int64_t s0, int m) {
         if (spur_halter_[sp] >= 0) {   // decision 1: a held track stays silent, its sink is not called
           // Review M3: the bus is not zero since the block start: the launcher voices of loop deck K2 add to it before phase Q, and with the chain bit forced
           // above mischen() would mix them without trim and chain. Zeros, as decision 1 says.
-#ifndef CYPHERDJ_MUTATION_SPUR_GEHALTEN_BUS_BLEIBT   // error case: the launcher voices of a held track reach the mix raw
           std::memset(bus_l_[sp], 0, sizeof(float) * static_cast<size_t>(m));
           std::memset(bus_r_[sp], 0, sizeof(float) * static_cast<size_t>(m));
-#endif
           ++spur_lauf_.z.ausgesetzt;
           continue;
         }
@@ -621,11 +563,7 @@ void Arrangement::spur_quelle(int64_t s0, int m) {
 #if defined(__x86_64__) || defined(__i386__)
   mxcsr = _mm_getcsr();   // the callback has no FTZ/DAZ; the workers run the units under this value
 #endif
-#ifdef CYPHERDJ_MUTATION_SPUR_ABKOPPELN_IM_SONDERLAUF
-  const bool abkoppeln = true;   // error case: a freeze, tap or export run drops a late unit: its captured data gets a fade and a gap
-#else
   const bool abkoppeln = !sonderlauf();   // review M1: a run that captures waits at the join (the old stall, but no hole in the data)
-#endif
   spur_lauf_.laufen(spur_plan_, *spur_pool_, spur_arbeit_.get(), &Arrangement::spur_einheit, this, &Arrangement::spur_rest, this, mxcsr, zyklus_start_ns_, m,
                     &Arrangement::spur_festschreiben, abkoppeln);
   // laufen() returns when every started job is FERTIG or was left behind at the hard limit (decision 1): every unit a late worker still held is dropped, its
@@ -670,12 +608,8 @@ bool Arrangement::spur_seriell_weil(int m) {
   for (int b = 0; b < spur_plan_.bahnen(); ++b)
     for (int k = 0; k < spur_plan_.n(b); ++k) {
       const int i = spur_plan_.spur(b, k);
-#ifdef CYPHERDJ_MUTATION_SPUR_LIVE_NACH_GAIN
-      live += ms_gain_[i] > 0.0f ? 1 : 0;   // error case: the old criterion, a muted or not soloed track is not counted although it costs the same
-#else
       const ArrSenke* se = senke_fuer(snap_, i);
       live += se && !se->leer(i) ? 1 : 0;
-#endif
     }
   const int min_last = spur_test_.min_last >= 0 ? spur_test_.min_last : SPUR_MIN_LAST;
   if (live * m < min_last) {
@@ -751,18 +685,13 @@ void Arrangement::spur_bus_schreiben(int spur, int m, ArrArbeit& a) {
 // mischen() keeps every chain there, so that it still acts on the order it was written for.
 void Arrangement::kette_einheit_planen() {
   kette_einheit_.leeren();
-#if defined(CYPHERDJ_MUTATION_INS_NACH_FADER) || defined(CYPHERDJ_MUTATION_INS_SC_NACH_KETTE) || defined(CYPHERDJ_MUTATION_MONITOR_VOR_KETTE)
-  return;
-#endif
   if (kette_einheit_aus_ || !snap_ || n_weg_ > 0 || freeze_) return;
   const int pre = abg_ && abg_->art == 0 && abg_->punkt == 0 ? abg_->nr - 1 : -1;   // the track whose input the pre tap takes (abgriff_block)
   for (int b = 0; b < spur_plan_.bahnen(); ++b)
     for (int k = 0; k < spur_plan_.n(b); ++k) {
       const int i = spur_plan_.spur(b, k);
       if (i < 0 || i >= ARR_SPUREN || i == pre || !ins_.hat(i) || ins_.schluessel_maske().test(i)) continue;
-#ifndef CYPHERDJ_MUTATION_KETTE_EINHEIT_MIT_SCHLUESSEL   // error case: a track whose stage listens to a key runs its chain in the unit, before mischen() copied the key
       if (ins_.hoert_schluessel(i)) continue;
-#endif
       kette_einheit_.setze(i);
     }
   ins_.je_post_quelle([&](int q) { kette_einheit_.loesche(q); });
@@ -797,15 +726,7 @@ void Arrangement::spur_rest_lauf(int64_t s0, int m) {
       if (weg_[w].spur == i && weg_[w].senke != se) weg_[w].senke->block(i, s0, m, bus_l_[i], bus_r_[i]);
     if (!se) continue;
     se->block(i, s0, m, bus_l_[i], bus_r_[i]);
-#ifdef CYPHERDJ_MUTATION_SPUR_RACK_REST_EINZELN
-    if (se->parallel_faehig(i)) spur_plan_gueltig_ = false;   // error case: asked right after the track's own block, while a rack later in the order still holds the dirt: a clean rack stays in the remainder for good
-#endif
   }
-#ifdef CYPHERDJ_MUTATION_SPUR_RACK_SAUBER_IM_REST
-  for (int i = 0; i < ARR_SPUREN; ++i)   // error case: the cleanliness scan of the rack sink runs here, while the workers render the racks it reads (only a TSan build sees the race)
-    if (const ArrSenke* se = senke_fuer(snap_, i))
-      (void)se->parallel_faehig(i);
-#endif
 }
 
 // After every rest track ran and every lane unit is done (the join, or the serial path): a rest track that has become lane-capable drops the plan, which is rebuilt at the
@@ -816,9 +737,6 @@ void Arrangement::spur_nach_join() {
   // decoupled worker is merged when the worker is collected (spur_einsammeln), not before: the late worker may still write it. The merge is bit sets and a sum, any order.
   for (int b = 0; b < ARR_ARBEIT_BAHNEN; ++b)
     if (b == 0 || !(spur_abgek_ & (1u << (b - 1)))) ins_.nach_join(&spur_arbeit_[b], 1);
-#ifdef CYPHERDJ_MUTATION_SPUR_RACK_REST_EINZELN
-  return;   // error case: only the per-track check inside spur_rest_lauf exists
-#endif
   if (spur_abgek_ != 0) return;   // the rack sink's cleanliness question reads every rack, a late worker may still compute one: asked after the collection
   for (int k = 0; k < spur_plan_.n_rest(); ++k) {
     const int i = spur_plan_.rest(k);
@@ -835,11 +753,7 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
   if (m > ARR_BLOCK) m = ARR_BLOCK;
   pdc_.neuer_block();   // 1.10 slice 4b T13: the delay places not asked in a block lose their history, also across the quiet path
   const bool weg = n_weg_ > 0;   // Fix F2: eine Senke blendet eine Spur noch aus
-#ifdef CYPHERDJ_MUTATION_ARR_RUHE_SCHNEIDET_AB
-  const bool ret_blendet = false;   // error case: an unloaded playback cuts a return strip off instead of fading it out
-#else
   const bool ret_blendet = ret_.blendet();   // 1.10 slice 3 (P15): a return strip still fades, no quiet path yet
-#endif
   if (!snap_ && n_offen_ == 0 && klick_rest_ == 0 && stimmen() == 0 && !weg && !ret_blendet && launch_ruhig() && stufen_ruhig()) {   // nichts geladen (strand 7: no MIDI stage sounds), nichts klingt:
     if (zell_an_) zell_ueber_loslassen();   // S1b K6: launch_huellen no longer runs here; the envelope lets go (nothing sounds), the kern reports the knob once
     monitor_loeschen();   // 1.8 S3: the sources are valid for one block only
@@ -868,13 +782,7 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
     stimmen_karte_neu(k);   // Nachbesserung 4 (N2): RE-PITCH-Stimmen enden am Clip-Ende der neuen Karte
   }
   if (werk_ && snap_ && snap_werk_) {   // Slice 2: Stimmen des Warp-Werks ARR_WARP_FRIST Samples vor ihrem Einsatz ansetzen; eine neue Karte setzt sie neu an
-#ifndef CYPHERDJ_MUTATION_ARR_WARP_WERK_KARTE_IGNORIERT   // Fehlerfall: die Stimmen behalten die alte Karte, nach einer Tempo-Rampe liegen sie neben dem Raster
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_WERK_KARTE_WARTET   // Fehlerfall (Nachbesserung 3): im Wartezustand behalten die vorab angesetzten Stimmen die alte Karte, bis zum Ende ihres Clips
-    if (status_ == ArrStatus::spielt && karte_neu) warp_karte_neu(k, s0);
-#else
     if ((status_ == ArrStatus::spielt || status_ == ArrStatus::wartet) && karte_neu) warp_karte_neu(k, s0);   // neue Generation: die gebundenen Stimmen werden Brücken
-#endif
-#endif
     werk_decken(k, s0, m);   // Nachbesserung 4: jede Brücke hat ihre Nachfolgerin (Tausch, Karte, Nachholen bei vollem Pool)
     warp_vorausblick(k, s0, m);
   }
@@ -886,11 +794,7 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
     if (status_ == ArrStatus::spielt && stopp_s_ >= 0 && stopp_s_ <= a) beende(a);
     if (status_ == ArrStatus::spielt && klammer()) {
       const int64_t w = naht_sample(k);
-#ifdef CYPHERDJ_MUTATION_ARR_NAHT_BLOCKANFANG
-      if (w >= a && w < e) wrap(k, a);   // Fehlerfall: Wrap am Blockanfang statt am Sample der Naht
-#else
       if (w == a) wrap(k, a);
-#endif
     }
     // Teilblock bis zum nächsten Ereignis
     int64_t b = e;
@@ -922,20 +826,14 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
   ins_.setze_bk_sonderlauf(sonderlauf());   // a freeze, tap or export run computes every Baukasten stage in every block (no stage sleep), as the offline render does
   // 1.10 slice 5 U2b (E6, E7): the key sources of this block (containers A..D, streams 1..16) go into the key buffers of the stages that listen to them. They are there before any strip runs, for every consumer. A nullptr
   // input captures nothing: the buffer keeps the zero schluessel_planen() wrote, so a deck that stopped gives a silent key, never the samples of the block before.
-#ifndef CYPHERDJ_MUTATION_SC_DJ_NULL   // error case: the DJ pointers are ignored, the keys of deck and erz stay silent
   for (int i = 0; i < ARR_SCHLUESSEL; ++i)   // K4: i 0..3 containers A..D, i 4..19 streams 1..16
     if (dj_l_[i] && dj_r_[i]) ins_.kopiere(i < 4 ? ARR_SCHL_DECK : ARR_SCHL_ERZ, ARR_SCHL_POST, i < 4 ? i + 1 : i - 3, dj_l_[i], dj_r_[i], m);
-#endif
   spur_quelle(s0, m);
   n_weg_ = 0;
   freeze_abgriff(s0, m);   // Paket K3: Spur-Signal vor dem Fader
   abgriff_block(s0, m);    // 1.10 slice 7: block start for mischen() and the tap of a track pre
   export_block(s0, m);     // plan 1.11 T12: block start for the export run (the capture sits at the end of mischen())
   monitor_planen(k, s0, m);   // 1.8 S3 (R10): which external inputs sound; mischen() adds them after the chain and the PDC delay of their track (T1), the freeze tap above never sees them
-#ifdef CYPHERDJ_MUTATION_MONITOR_VOR_KETTE
-  for (int i = 0; i < ARR_SPUREN; ++i)   // error case (1.8 T1): the monitor sits in the track bus before the insert chain and the PDC delay, as before slice 3b-lite
-    if (mon_[i].klingt) { monitor_spur_addieren(i, m, bus_l_[i], bus_r_[i]); mon_[i].klingt = false; }
-#endif
   auto_block(s0, m);       // Automation Slice 1: the lane (or its blend) replaces the fader course of a track for this block
   mod_block(m);            // strand 6: the modulator offsets on top of the fader/pan course just set (D3), per sample
   // arr-bk slice 3: beat and tempo for the Baukasten insert stages, once per block (the beat of the project while it plays, so a loop jump is followed; the tempo of the map at the block start)

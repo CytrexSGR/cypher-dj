@@ -42,11 +42,7 @@ bool ArrInternSenke::spur_weg(int spur, int64_t s, bool andere_spur) noexcept {
 }
 
 void ArrInternSenke::auto_parameter(int spur, int param, float wert) noexcept {
-#ifdef CYPHERDJ_MUTATION_ARR_INTERN_OHNE_AUTO
-  (void)spur; (void)param; (void)wert;   // error case: the dispatcher drops the lane values (the base class ignores them)
-#else
   if (ArrSenke* s = innen(spur)) s->auto_parameter(spur, param, wert);
-#endif
 }
 
 void ArrInternSenke::auto_parameter_summand(int spur, int param, float delta) noexcept {
@@ -95,10 +91,6 @@ void ArrInternSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r,
 bool ArrInternSenke::parallel_faehig(int spur) const noexcept {
   ArrSenke* cur = innen(spur);
   if (!cur) return false;
-#ifdef CYPHERDJ_MUTATION_INTERN_WECHSEL_SERIELL
-  const ArrSenke* z = zuletzt_[spur];
-  if (z && z != cur) return false;   // error case: the old rule, a device change runs in the serial remainder
-#endif
   return cur->parallel_faehig(spur);
 }
 
@@ -114,12 +106,10 @@ void ArrInternSenke::block_(int spur, int64_t s0, int m, float* l, float* r, Arr
   };
   // The arrangement sees one sink for every internal track, so it calls no spur_weg when the device of a track changes (rb338 <-> bk)
   // or when the track leaves after a swap; the dispatcher does it: the old sink fades the track out in this block.
-#ifndef CYPHERDJ_MUTATION_ARR_INTERN_OHNE_WECHSEL
   if (z && z != cur) {
     if (z->spur_weg(spur, s0, false)) rufe(z);
     z = nullptr;
   }
-#endif
   if (cur) {
     z = cur;
     rufe(cur);

@@ -1,7 +1,6 @@
 // Welle 2 Slice 2.2 (Erhebung proto_blende/pruefe.cpp): der gemeinsame Blend-Baustein. Fehlerfall am selben Reiz: harter
 // Einsatz eines 100-Hz-Sinus (0,5) nahe der Spitze; nachher Einblende über n Samples, größter Sprung <= 0,5/n + natürlich.
-// Negativ-Kontrolle: ruhende Blende bitgleich. Umzielen mitten in der Rampe beginnt beim Ist-Wert (Klasse F27); Fehlerfall
-// test_blende_mutation (CYPHERDJ_MUTATION_BLENDE_ABBRUCH): Umzielen ab dem alten Ziel, muss scheitern.
+// Negativ-Kontrolle: ruhende Blende bitgleich. Umzielen mitten in der Rampe beginnt beim Ist-Wert (Klasse F27).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>

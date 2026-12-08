@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { graphenOrdner } from '../graphs.ts';
 import { pfadeVon } from '../devices_parameter.ts';
-import { pruefeBkSchreiben } from './bk_schutz.ts';
+import { schreibeBkAtomar } from './bk_schutz.ts';
 import { ersterTon, STILLE_SCHWELLE } from './file.ts';
 import { SchnittFehler } from './schnitt.ts';
 
@@ -74,12 +74,6 @@ export function spacePanel(basis: object, name: string, titel: string): Record<s
 }
 
 const jsonText = (x: unknown): string => `${JSON.stringify(x, null, 2)}\n`;
-function schreibeDatei(datei: string, inhalt: Buffer | string): void {
-  pruefeBkSchreiben(datei);
-  fs.mkdirSync(path.dirname(datei), { recursive: true });
-  const tmp = `${datei}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
-  try { fs.writeFileSync(tmp, inhalt); fs.renameSync(tmp, datei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
-}
 const lies = (kandidaten: string[]): Record<string, unknown> | null => {
   for (const p of kandidaten) {
     try { const x = JSON.parse(fs.readFileSync(p, 'utf8')); if (x && typeof x === 'object' && !Array.isArray(x)) return x as Record<string, unknown>; } catch { /* next */ }
@@ -101,7 +95,7 @@ export function schreibeIr(daten: Float32Array, bk: string = graphenOrdner()): s
     const n = `space-ir-${crypto.randomBytes(4).toString('hex')}.f32`;
     const pfad = path.join(bk, 'samples', n);
     if (fs.existsSync(pfad)) continue;
-    schreibeDatei(pfad, Buffer.from(daten.buffer, daten.byteOffset, daten.byteLength));
+    schreibeBkAtomar(pfad, Buffer.from(daten.buffer, daten.byteOffset, daten.byteLength));
     return n;
   }
 }
@@ -113,7 +107,7 @@ export function schreibeSpace(name: string, datei: string, titel: string, bk: st
   const panelBasis = lies([path.join(bk, 'panels', `${BASIS}.json`), path.join(pfadeVon().paneele, `${BASIS}.json`)]);
   const graph = path.join(bk, `${name}.json`), panel = path.join(bk, 'panels', `${name}.json`);
   const g = spaceGraph(basis, datei, name);
-  schreibeDatei(graph, jsonText(g));
-  try { if (panelBasis) schreibeDatei(panel, jsonText(spacePanel(panelBasis, name, titel))); } catch (e) { fs.rmSync(graph, { force: true }); throw e; }
+  schreibeBkAtomar(graph, jsonText(g));
+  try { if (panelBasis) schreibeBkAtomar(panel, jsonText(spacePanel(panelBasis, name, titel))); } catch (e) { fs.rmSync(graph, { force: true }); throw e; }
   return () => { fs.rmSync(graph, { force: true }); fs.rmSync(panel, { force: true }); };
 }

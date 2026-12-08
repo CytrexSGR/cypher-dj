@@ -14,7 +14,8 @@ const BK = path.resolve(HIER, '..', '..', 'instruments', 'modular_dsp');
 const THIRTY = ['fx-eq-para', 'fx-eq-kerb', 'fx-zeitausgleich', 'fx-dynamik-wende', 'fx-zerrstufe', 'fx-phaser-klassik', 'fx-flanger-klassik',
   'fx-chor-drei', 'fx-tremolo-fm', 'fx-rotor', 'fx-kanalzug', 'fx-kanalzug-gross', 'fx-taps', 'fx-filterstimmen', 'fx-pitch-roh', 'fx-pitch-roh-dual',
   'fx-pitch-glatt', 'fx-pitch-glatt-dual', 'fx-feinpitch', 'fx-rueck-pitch', 'fx-diatonik-acht', 'fx-diatonik-vier', 'fx-werkbank', 'fx-hall-weit',
-  'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik'];
+  'fx-hall-stereoraum', 'fx-hall-typen', 'fx-drei-mikro', 'fx-hall-zerr', 'fx-hall-schimmer', 'fx-feder-physik',
+  'fx-filter-chaos'];   // the last one of 2026-12-08: Mix starts at 100 %, so its panel carries the start values like the thirty
 
 // the graph folder as djk-start installs it: demos and recipes side by side, the panels in panels/
 const ORDNER = fs.mkdtempSync(path.join(os.tmpdir(), 'startw-'));

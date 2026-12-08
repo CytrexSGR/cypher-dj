@@ -93,9 +93,7 @@ int erster_fx_ab(const ArrFxPunkt* e, int n, double b) {   // first index with b
 // Task 2.2 (decision 1): a track whose unit a late pool worker still computes is gated: every caller of senke_fuer for the snapshot in force gets a sink that does
 // nothing (it remembers a note-off), so the callback never writes the sink state of that track while the worker reads it. The units use senke_roh.
 ArrSenke* Arrangement::senke_fuer(const ArrSnapshot* s, int spur) const {
-#ifndef CYPHERDJ_MUTATION_SPUR_SENKE_UNGESPERRT   // error case: the callback goes on feeding the sink of a track a late worker still renders
   if (s && s == snap_ && spur >= 0 && spur < ARR_SPUREN && spur_halter_[spur] >= 0) return &spur_sperre_;
-#endif
   return senke_roh(s, spur);
 }
 
@@ -122,7 +120,7 @@ void Arrangement::offen_aus_bis(int64_t ende) {
   n_offen_ = w;
 }
 
-void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von, int64_t bis) {
+void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von, int64_t bis, bool vorab) {
   const ArrSpur& sp = snap_->spur[spur];
   if (sp.n_noten == 0) return;
   const bool lane = folgt_lane(snap_, spur);   // task 5.2: a clip note takes the lane's mask at its own beat
@@ -130,7 +128,6 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
   const double kb_hi = k.beat_at(static_cast<double>(bis) - 0.5);
   double urs = ursprung_;
   uint64_t dl = durchlauf_;   // strand 7 task 1.3: the pass of the window, part of the note key of the MIDI stage (D6)
-#ifndef CYPHERDJ_MUTATION_ARR_FENSTER_LINEAR
   // Spec 2.2, §4.11: das Fenster liegt um den Vorhalt vor dem Kopf und kann schon hinter der Naht beginnen (die letzten
   // Blöcke vor dem Wrap); dann gehört es zum nächsten Durchlauf. bis − von ≥ 1 Beat ist länger als jeder Vorhalt, die
   // Schleife läuft höchstens einmal (Deckel 4 gegen Endlosschleifen bei kaputter Karte).
@@ -138,7 +135,6 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
     urs += bis_ - von_;
     ++dl;
   }
-#endif
   for (int durchlauf = 0; durchlauf < 2; ++durchlauf) {
     const double p_a = kb_lo - urs + start_beat_;
     const double p_b = kb_hi - urs + start_beat_;
@@ -152,6 +148,17 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
       if (klammer && n.beat + n.laenge > bis_) aus = std::llround(k.sample_at(bis_ + urs - start_beat_));   // Naht
       if (stopp_s_ >= 0) aus = std::min(aus, stopp_s_);
       aus = std::max(aus, an);
+      // Strand F (Surge CC): a sink with a controller lead (regler_vorlauf) gets the per-note device values one window ahead of the note (vorab) and not again below (regler_bis_), so it can
+      // put them a quantum before the note-on. The look-ahead pass does nothing else: no note, no open-note entry.
+      if (vorab) {
+        for (uint64_t m = sp.bk_rastet; m != 0 && sp.n_auto > 0; m &= m - 1) {
+          const int param = __builtin_ctzll(m);
+          float wert = 0.0f;
+          bool relativ = false;
+          if (arr_geraet_lane_wert(sp, param, n.beat, &wert, &relativ)) se->note_regler(spur, an, param, wert, relativ);
+        }
+        continue;
+      }
       if (note_stumm(spur, se, an)) {   // the track is muted at this sample: no voice is started, the sink falls silent and rests (the off of an earlier note still comes)
         ++noten_stumm_;
         continue;
@@ -163,7 +170,8 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
       offen_[n_offen_++] = Offen{n.id, spur, n.ton, an, aus, n.beat + n.laenge, se};
       // sampler A2 (E8.3): a latched device knob takes the lane value of THIS note's beat, not the value of the block's last sample: the sink puts it at the note's sample, before the note.
       // Only tracks with a mask pay for it (ctz over the set bits, one stateless lane read each); a track without a latched knob takes no step here.
-      for (uint64_t m = sp.bk_rastet; m != 0 && sp.n_auto > 0; m &= m - 1) {
+      // A note whose values the look-ahead already handed over (an < regler_bis_) takes none here.
+      for (uint64_t m = an >= regler_bis_[spur] ? sp.bk_rastet : 0; m != 0 && sp.n_auto > 0; m &= m - 1) {
         const int param = __builtin_ctzll(m);
         float wert = 0.0f;
         bool relativ = false;
@@ -241,10 +249,6 @@ void Arrangement::fx_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von
 // that course is the whole truth: an internal sink without look-ahead (vorhalt 0: the note lies in this block), no mute lane (auto_block replaces the course after
 // this point), no track PFL (the cue hears the track in front of the mute), no freeze, tap or export run (they render the track whatever the mixer says).
 bool Arrangement::note_stumm(int spur, const ArrSenke* se, int64_t an) const {
-#ifdef CYPHERDJ_MUTATION_ARR_STUMM_NOTEN_GEHEN
-  (void)spur; (void)se; (void)an;
-  return false;   // error case: a muted pattern gets every note and computes at full cost (test_arr_stumm_ruhe must go red)
-#endif
   if (!stumm_ruhe_ || !snap_ || sonderlauf() || !se || se->vorhalt() != 0) return false;
   if (spur < 0 || spur >= ARR_SPUREN || snap_->spur[spur].art != ArrArt::intern || auto_lane_da(spur, 2)) return false;
   const Wert& cu = w_[spur][ARR_F_CUE];
@@ -266,6 +270,10 @@ void Arrangement::noten_block(const Karte& k, int64_t s0, int m) {
     lane_b0_ = drin ? projekt_beat_bei(k, s0) : start_beat_;
     lane_bps_ = m > 0 ? (k.beat_at(static_cast<double>(s0 + m)) - k.beat_at(static_cast<double>(s0))) / m : 0.0;
   }
+  if (snap_ != regler_snap_) {   // another playback: its lane values may differ, the look-ahead starts over
+    regler_snap_ = snap_;
+    for (int64_t& b : regler_bis_) b = 0;
+  }
   offen_aus_bis(s0 + m);   // fällige Offs zuerst, vor den Ons desselben Samples
   if (!snap_ || (status_ != ArrStatus::wartet && status_ != ArrStatus::spielt)) {
     stufen_lauf(k, s0, m);   // strand 7 task 1.3: a held live key arpeggiates on a stopped transport too
@@ -274,11 +282,7 @@ void Arrangement::noten_block(const Karte& k, int64_t s0, int m) {
   for (int i = 0; i < ARR_SPUREN; ++i) {
     ArrSenke* se = senke_fuer(snap_, i);
     if (!se) continue;
-#ifdef CYPHERDJ_MUTATION_ARR_OHNE_VORAUSBLICK
-    const int64_t v = 0;   // Fehlerfall: Noten erst im Block ihres Samples, der Wirt-Rundweg fehlt
-#else
     const int64_t v = se->vorhalt();
-#endif
     // Grenze (Review K2b F6): steigt das Quantum, wächst der Vorhalt der Wirt-Senke (2n) und von springt über
     // gesendet_bis hinaus. Note-Ein im übersprungenen Fenster [gesendet_bis, s0 + v) fallen weg (Probe 256 -> 512: 598
     // statt 600 gesendet); node.lock-quantum verhindert den Fall im Betrieb. Sinkt das Quantum, geht nichts verloren, die
@@ -298,6 +302,13 @@ void Arrangement::noten_block(const Karte& k, int64_t s0, int m) {
       noten_fenster(k, i, se, mitte, bis);
       fx_fenster(k, i, se, mitte, bis);
       snap_ = jetzt;
+    }
+    if (const int64_t lv = se->regler_vorlauf(); lv > 0 && !vor && snap_->spur[i].bk_rastet != 0) {   // strand F: the per-note device values of the NEXT window, now
+      const int64_t a = std::max(bis, regler_bis_[i]);
+      if (bis + lv > a) {
+        noten_fenster(k, i, se, a, bis + lv, true);
+        regler_bis_[i] = bis + lv;
+      }
     }
     gesendet_bis_[i] = std::max(gesendet_bis_[i], bis);
   }
@@ -588,11 +599,6 @@ void Arrangement::live_note(int spur0, int64_t ziel, uint8_t ton, uint8_t vel, b
   ton &= 0x7f;
   ArrSenke*& h = live_[spur0][ton];
   if (an) {
-#ifdef CYPHERDJ_MUTATION_LIVE_NOTE_VERWORFEN
-    (void)ziel;
-    (void)vel;
-    return;   // error case: the live note is never sent, the key is silent
-#endif
     ArrSenke* se = senke_fuer(snap_, spur0);
     if (!se) return;   // an empty track or none loaded: nothing to play, nothing to hold
     if (h) {   // retrigger: the old note ends at the new onset
@@ -607,12 +613,7 @@ void Arrangement::live_note(int spur0, int64_t ziel, uint8_t ton, uint8_t vel, b
     return;
   }
   if (!h) return;   // an off with no on (a key held before the arm, a track without a sink)
-#ifdef CYPHERDJ_MUTATION_LIVE_AUS_NEUE_SENKE
-  ArrSenke* ziel_senke = senke_fuer(snap_, spur0);   // error case: the off goes to the sink of the track now, not to the one that got the on
-  if (ziel_senke) note_raus(spur0, ziel_senke, ziel, ton, 0, false, 0);
-#else
   note_raus(spur0, h, ziel, ton, 0, false, 0);
-#endif
   h = nullptr;
   --n_live_;
 }
@@ -637,10 +638,6 @@ void Arrangement::live_stift(int spur0, int satz, int zeile, int spalte, float w
 
 void Arrangement::live_spur_aus(int spur0, int64_t ziel) noexcept {
   if (spur0 < 0 || spur0 >= ARR_SPUREN) return;
-#ifdef CYPHERDJ_MUTATION_LIVE_ALLE_AUS_LEER
-  (void)ziel;
-  return;   // error case: nothing is closed, the keys stay held in the table and on the sink (a hanging note)
-#endif
   for (int ton = 0; ton < 128; ++ton) {
     ArrSenke*& h = live_[spur0][ton];
     if (!h) continue;
@@ -664,11 +661,7 @@ void Arrangement::live_tauschen(const ArrSnapshot* neu, int64_t s) {
     for (int ton = 0; ton < 128; ++ton) {
       ArrSenke*& h = live_[i][ton];
       if (!h || h == nach) continue;
-#ifdef CYPHERDJ_MUTATION_LIVE_AUS_NEUE_SENKE
-      if (nach) note_raus(i, nach, s + nach->vorhalt(), static_cast<uint8_t>(ton), 0, false, 0);   // error case: the off goes to the new sink, the old one keeps the note
-#else
       note_raus(i, h, s + h->vorhalt(), static_cast<uint8_t>(ton), 0, false, 0);
-#endif
       h = nullptr;
       --n_live_;
     }
@@ -680,9 +673,6 @@ void Arrangement::live_tauschen(const ArrSnapshot* neu, int64_t s) {
 // own Off would then be dropped for want of an entry). It stays held; the all-off of the sinks at s precedes its On, so it sounds from its onset on and the player's Off ends it.
 void Arrangement::live_aus_bis(int64_t s) noexcept {
   if (n_live_ == 0) return;
-#ifdef CYPHERDJ_MUTATION_LIVE_ALLE_AUS_LEER
-  return;   // error case: nothing is closed, the keys stay held in the table and on the sink (a hanging note)
-#endif
   for (int i = 0; i < ARR_SPUREN; ++i)
     for (int ton = 0; ton < 128; ++ton) {
       ArrSenke*& h = live_[i][ton];
@@ -712,9 +702,6 @@ void Arrangement::noten_tauschen(const ArrSnapshot* neu, int64_t s) {
     const ArrNote* n2 = neu ? finde_note(neu->spur[o.spur], o.id) : nullptr;
     const bool bleibt = n2 && senke_fuer(neu, o.spur) == o.senke && n2->ton == o.ton &&
                         std::fabs(n2->beat + n2->laenge - o.ende_beat) < EPS;
-#ifdef CYPHERDJ_MUTATION_ARR_TAUSCH_OHNE_NOTE_AUS
-    if (!bleibt) continue;   // Fehlerfall: die Note fällt aus der Liste, ihr Off geht nie hinaus (hängender Ton)
-#endif
     if (bleibt) {
       offen_[w++] = o;
       continue;

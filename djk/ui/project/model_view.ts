@@ -1,4 +1,5 @@
 import { platzVonGruppe, rackSicht } from './model_ids.ts';
+import { istSurgeCcZiel } from './surge_cc.ts';
 import {
   type Geraet, type GliedGeraet, type Insert, type InsertSchluessel, type InsertSorte, type Lane, type Projekt, type Spur, glieder,
   istHalten,
@@ -25,6 +26,8 @@ const ohnePreset = (g: Geraet | undefined): Geraet | undefined => {
   const { preset: _p, ...rest } = g;
   return rest as Geraet;
 };
+// the envelopes that change what the host plays (transpose, the Surge CC controllers) sit in the MIDI clip entry, the others only in the playback view
+const imClipEintrag = (ziel: string): boolean => ziel === 'transpose' || istSurgeCcZiel(ziel);
 export function spurSicht(s: Spur, mitFreeze = true): unknown {
   return {
     nr: s.nr, art: s.art, ...(s.strom !== undefined ? { strom: s.strom } : {}), geraet: ohnePreset(s.geraet) ?? null,
@@ -43,8 +46,8 @@ export function spurSicht(s: Spur, mitFreeze = true): unknown {
       ? { automation: s.automation.map((l) => ({ ziel: l.ziel, punkte: l.punkte.map((q) => [q.beat, q.wert, q.form ?? 'linear']) })) } : {}),
     // 1.12 slice 5 (D14): gain and modulation envelopes change the playback, not a freeze; transpose envelopes sit in the MIDI clip entry below (they
     // change the host notes, so they also drop a freeze). Absent envelopes add no key: the view stays byte for byte the same
-    ...(mitFreeze && s.clips.some((c) => (c.huellkurven ?? []).some((h) => h.ziel !== 'transpose'))
-      ? { huellkurven: s.clips.flatMap((c) => (c.huellkurven ?? []).filter((h) => h.ziel !== 'transpose').map((h) => ({ clip: c.id, ...h }))) } : {}),
+    ...(mitFreeze && s.clips.some((c) => (c.huellkurven ?? []).some((h) => !imClipEintrag(h.ziel)))
+      ? { huellkurven: s.clips.flatMap((c) => (c.huellkurven ?? []).filter((h) => !imClipEintrag(h.ziel)).map((h) => ({ clip: c.id, ...h }))) } : {}),
     // loop deck cells: only what the snapshot is built from (sha, kind, beats, gain, the slot); a rename or a recolour is no new playback. Absent adds no key.
     // `filter` is a control row (spur/<n>/filter), not playback
     // S1b: the editor fields change the snapshot too (added only when present, so a cell without them keeps its view); bpm only where it stands in for a
@@ -66,7 +69,9 @@ export function spurSicht(s: Spur, mitFreeze = true): unknown {
         warp: c.warp?.an ? c.warp : null, ...(c.stumm ? { stumm: true } : {}) }   // Paket 1.13: ein Warp an ändert den Klang, ein Warp aus nicht
       : { id: c.id, art: c.art, start_beat: c.start_beat, laenge_beats: c.laenge_beats, loop_beats: c.loop_beats ?? null, noten: c.ruht ? [] : c.noten,
         ...(c.zeilen ? { zeilen: c.zeilen } : {}),   // row settings change the unrolling; absent: the view stays byte for byte the same
-        ...(c.huellkurven?.some((h) => h.ziel === 'transpose') ? { transpose: c.huellkurven.find((h) => h.ziel === 'transpose') } : {}) })),
+        ...(c.huellkurven?.some((h) => h.ziel === 'transpose') ? { transpose: c.huellkurven.find((h) => h.ziel === 'transpose') } : {}),
+        // strand F: the Surge CC envelopes put controllers in front of the host's notes, so they drop a freeze like transpose (absent: no key)
+        ...(c.huellkurven?.some((h) => istSurgeCcZiel(h.ziel)) ? { cc: c.huellkurven.filter((h) => istSurgeCcZiel(h.ziel)) } : {}) })),
   };
 }
 // 1.12 slice 6: the lanes of a group, return or the master change the playback like those of a track (spurSicht); absent lanes add no key

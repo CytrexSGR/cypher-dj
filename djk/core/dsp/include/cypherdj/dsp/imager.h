@@ -150,7 +150,6 @@ public:
     }
 
     int latenz_samples() const { return 0; }
-    int rampe_samples() const { return ramp_samples_; }
 
 private:
     struct Rampe {

@@ -5,8 +5,8 @@
 import { raumKopfHtml, raumNameAusPanel, raumTauschBefehle } from '../panel_kopf.js';
 import { straenge } from '../production/inserts.js';
 import { listenUrl, zeilenModell, krumen } from '../werkbank/regal_samples.js';
+import { esc } from '../util.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const fehlerText = (r) => r?.j?.text ?? r?.j?.fehler ?? `HTTP ${r?.status ?? 'none'}`;
 
 /** Draws the Space header into `kz`. host: the dock host (projekt, aendere, melde, holeGet, holeJson); strangId, insertId: the stage; panel: the panel file of its graph;

@@ -4,12 +4,10 @@ Settings are given in physical units and turned into knob positions with the ran
 the one the panel shows; Input and Output in dB).
 Usage:  python3 build_reverb_stereoraum_presets.py   then   node ui/presets/tool.ts bauen   (from djk/) to regenerate presets/register.json.
 """
-import json
 import math
-import pathlib
 
-HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
+from presets_basis import schreibe_presets
+
 DATUM = "2026-12-05T00:00:00.000Z"
 
 
@@ -43,32 +41,8 @@ P = {
 }
 
 
-def slug(name):
-    return name.lower().replace(" / ", "-").replace(" ", "-")
-
-
 def main():
-    for geraet, (art, unterart, liste) in P.items():
-        g = json.load(open(HIER / "demos" / f"{geraet}.json"))
-        erste = {}
-        for k in g["knoten"]:
-            if k["art"] == "regler":
-                erste.setdefault(k["nr"], k)   # the first node of a number is the one the panel shows
-        namen = {v: int(k) for k, v in g["regler_namen"].items()}
-        for name, werte, charakter, genre, einsatz, energie, text in liste:
-            assert len(text) <= 160, (name, len(text))
-            assert set(werte) == set(namen), (name, set(namen) ^ set(werte))
-            d = {
-                "schema": 1, "name": name, "geraet_typ": "instrument", "geraet": "baukasten", "graph": geraet,
-                "werte": {f"knob{namen[n]}": knopf_von(erste[namen[n]], v) for n, v in sorted(werte.items(), key=lambda kv: namen[kv[0]])},
-                "beschreibung": {"art": art, "unterart": unterart, "charakter": charakter, "genre": genre, "einsatz": einsatz,
-                                 "energie": energie, "text": text},
-                "tags": [geraet],
-                "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
-                "angelegt": DATUM, "geaendert": DATUM,
-            }
-            (AUS / f"{geraet}-{slug(name.split(' / ')[1])}.preset.json").write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n")
-            print("wrote", geraet, name)
+    schreibe_presets(P, DATUM, "Set by the knob ranges of the graph, not yet heard (2026-12-05).", erste=True, sortiert=True, knopf=knopf_von)
 
 
 if __name__ == "__main__":

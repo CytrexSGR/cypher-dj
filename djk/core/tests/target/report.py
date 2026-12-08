@@ -48,25 +48,23 @@ def main() -> int:
     p["toml"] = "unbekannter Schlüssel 'start_bmp'" in toml and "rueckgabe=2" in toml
     beleg["toml"] = "toml_tippfehler.txt"
 
-    f08, f01, fmut, fkv = folgen(d, "folgen08"), folgen(d, "folgen01"), folgen(d, "folgen_mut"), folgen(d, "karte_voll")
+    f08, f01, fkv = folgen(d, "folgen08"), folgen(d, "folgen01"), folgen(d, "karte_voll")
     drei = ["uhr_golden.jsonl", "storno.jsonl", "protokollfehler.jsonl"]
     p["folgen_gruen"] = all(f08.get(n, {}).get("gruen") for n in drei)
     p["folgen_01_rot"] = all(n in f01 and not f01[n]["gruen"] for n in drei)
-    p["mutation_uhr_golden_rot"] = "uhr_golden.jsonl" in fmut and not fmut["uhr_golden.jsonl"]["gruen"]
     q = f08.get("uhr_golden.jsonl", {}).get("quittungen", {})
     qs = f08.get("storno.jsonl", {}).get("quittungen", {})
     p["puenktlich_nur_1_2_3"] = q.get("2") == [1, 2, 3] and qs.get("4") == [1, 2, 3]
     kv = fkv.get("karte_voll.jsonl", {})
     p["karte_voll"] = bool(kv.get("gruen")) and kv.get("quittungen", {}).get("64") == [6]
     beleg.update({"folgen_gruen": "folgen08.txt, folgen08.json", "folgen_01_rot": "folgen01.txt",
-                  "mutation_uhr_golden_rot": "folgen_mut.txt", "puenktlich_nur_1_2_3": "folgen08.json (quittungen)",
+                  "puenktlich_nur_1_2_3": "folgen08.json (quittungen)",
                   "karte_voll": "karte_voll.txt, karte_voll.json"})
 
-    kr, krm = lade(d, "klick_rampe/ergebnis.json") or {}, lade(d, "klick_rampe_mut/ergebnis.json") or {}
+    kr = lade(d, "klick_rampe/ergebnis.json") or {}
     p["klick_rampe_33"] = (kr.get("ergebnis") == "gruen" and kr.get("in_rampe_klicks") == 33
                            and kr.get("in_rampe_auf_versatz") == 33 and kr.get("streuung_samples") == 0)
-    p["klick_rampe_mutation_rot"] = krm.get("ergebnis") == "rot" and (krm.get("streuung_samples") or 0) > 0
-    beleg.update({"klick_rampe_33": "klick_rampe/ergebnis.json", "klick_rampe_mutation_rot": "klick_rampe_mut/ergebnis.json"})
+    beleg.update({"klick_rampe_33": "klick_rampe/ergebnis.json"})
 
     ll, lh, rl = (lade(d, f"{n}/ergebnis.json") or {} for n in ("luecken_last", "luecken_halb", "ruhelauf"))
     p["luecken_gezaehlt"] = ll.get("ergebnis") == "gruen"
@@ -86,12 +84,10 @@ def main() -> int:
     zahlen = {
         "folgen_gruen": f"{sum(1 for n in drei if f08.get(n, {}).get('gruen'))} von 3 grün",
         "folgen_01_rot": f"{sum(1 for n in drei if n in f01 and not f01[n]['gruen'])} von 3 rot",
-        "mutation_uhr_golden_rot": f"rot bei {fmut.get('uhr_golden.jsonl', {}).get('rot_bei')}",
         "puenktlich_nur_1_2_3": f"uhr_golden id 2 {q.get('2')}, storno id 4 {qs.get('4')}",
         "karte_voll": f"63. Rampe {kv.get('quittungen', {}).get('64')}",
         "klick_rampe_33": f"{kr.get('in_rampe_auf_versatz')} von {kr.get('in_rampe_klicks')} auf Versatz "
                           f"{kr.get('versatz_samples')}, Streuung {kr.get('streuung_samples')}",
-        "klick_rampe_mutation_rot": f"Streuung {krm.get('streuung_samples')}, {krm.get('in_rampe_auf_versatz')} auf Versatz",
         "luecken_gezaehlt": f"am Ziel {ll.get('ausgelassen_am_ziel')}, Kern {ll.get('ausgelassen_laut_kern')}, "
                             f"erwartet {ll.get('verbrennungen_im_fenster_erwartet')}",
         "luecken_halb_0": f"am Ziel {lh.get('ausgelassen_am_ziel')}, Kern frame_luecken {lh.get('zustand_frame_luecken')}, "

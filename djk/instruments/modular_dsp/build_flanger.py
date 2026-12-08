@@ -20,11 +20,9 @@ Input and Output are gains in dB (a `transponiere` block turns dB into a factor:
 Run after changing the tables:  python3 build_flanger.py   (writes demos/ and paneele/, deterministic).
 """
 import math
-import pathlib
 
-from build_modulation import graph, knob, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, regler, wahl_steuerung
 
-HIER = pathlib.Path(__file__).parent
 NAME = "fx-flanger-klassik"
 
 LANGSAM_MS = 8.0      # delay of the Aux line at p = 0
@@ -169,10 +167,7 @@ def baue():
 
 
 def main():
-    g, p = baue()
-    schreibe(HIER / "demos" / f"{NAME}.json", g)
-    schreibe(HIER / "paneele" / f"{NAME}.json", p)
-    print(f"wrote {NAME}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus({NAME: baue})
 
 
 if __name__ == "__main__":

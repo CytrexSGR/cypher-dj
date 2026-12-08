@@ -1,6 +1,7 @@
 import type { AudioNotenFeld } from './notes_contract.ts';
 import type { BkKanal } from './modular.ts';
 import type { Huellkurve } from './envelope.ts';
+import { istSurgeCcZiel, istSurgeGeraet } from './surge_cc.ts';
 import { INSERT_ARTEN } from './insert_key.ts';
 import type { Punkt } from './lane.ts';
 import type { SeqDeck, SeqSicht } from './seq.ts';
@@ -159,7 +160,8 @@ export const RB_ZIELE: readonly Ziel[] = ['geraet.lautstaerke', 'geraet.cutoff',
 export const BK_ZIELE: readonly Ziel[] = Array.from({ length: 64 }, (_, i) => `geraet.k${i + 1}` as Ziel);
 // does the device lane `ziel` belong to the device of this track? (a track without lanes of that kind never asks)
 export const passtGeraetZiel = (ziel: string, geraet: unknown): boolean =>
-  istRbGeraet(geraet) ? (RB_ZIELE as readonly string[]).includes(ziel) : istBkGeraet(geraet) ? (BK_ZIELE as readonly string[]).includes(ziel) : false;
+  istRbGeraet(geraet) ? (RB_ZIELE as readonly string[]).includes(ziel) : istBkGeraet(geraet) ? (BK_ZIELE as readonly string[]).includes(ziel)
+    : istSurgeGeraet(geraet) ? istSurgeCcZiel(ziel) : false;   // strand F: a Surge track owns the CC targets of surge_cc.ts
 export const AUTO_FORMEN = ['linear', 's', 'sprung'] as const;
 export const MAX_LANES_PRO_SPUR = 12;
 // 1.12 slice 6: chain lanes in the whole project = ARR_KLANES_MAX in arr_playback.h (the core refuses more: zu_gross)

@@ -45,6 +45,7 @@ py-tools 0 tests/test_serial_times_off_run.py
 py-tools 0 tests/test_cost_lane.py
 py-tools 0 tests/test_tour_brake.py
 py-tools 0 tests/test_tour_journeys.py::TestSpitze
+py-tools 0 tests/test_ffi_kopf.py
 mock_core 35 tests/vorlage.test.mjs
 mock_core 19 tests/server.test.mjs
 mock_core 15 tests/invariants.test.mjs
@@ -85,7 +86,7 @@ mock_core 0 tests/contract.test.mjs
 mock_core 0 tests/osc.test.mjs
 mock_core 0 tests/clock.test.mjs
 mock_core 0 tests/config.test.mjs
-py-contract 484 tests/test_name_lists.py
+py-contract 438 tests/test_name_lists.py
 py-contract 56 tests/test_insert_contract.py
 py-contract 23 tests/test_golden.py
 py-contract 10 tests/test_schemas.py

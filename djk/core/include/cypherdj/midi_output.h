@@ -19,10 +19,8 @@ AllAusPlan::Ergebnis midi_zyklus(AllAusPlan& plan, int64_t jetzt_ns, const uint8
   const AllAusPlan::Ergebnis r = plan.zyklus(jetzt_ns, [&](int i) { return schreibe(0u, allaus[i]); });
   int idx[ERZ_MIDI_EV];
   for (int i = 0; i < m.n; ++i) idx[i] = i;
-#ifndef CYPHERDJ_MUTATION_MIDI_UNSORTIERT
   for (int i = 1; i < m.n; ++i)  // Einfügesortierung, stabil
     for (int j = i; j > 0 && m.ev[idx[j]].t < m.ev[idx[j - 1]].t; --j) std::swap(idx[j], idx[j - 1]);
-#endif
   for (int i = 0; i < m.n; ++i) {
     const MidiAus::Ev& ev = m.ev[idx[i]];
     if (ev.t < n) schreibe(ev.t, ev.b);

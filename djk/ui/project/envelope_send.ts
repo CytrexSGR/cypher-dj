@@ -7,12 +7,12 @@ import { hkStrecke, type Huellkurve } from './envelope.ts';
 import { MAX_LANE_PUNKTE, type Clip, type Spur } from './model.ts';
 import { WiedergabeFehler, type WAuto } from './playback.ts';
 
-const FORM_NR: Record<string, number> = { linear: 0, s: 1, sprung: 2 };
-const FORM_NAME = ['linear', 's', 'sprung'] as const;
+export const FORM_NR: Record<string, number> = { linear: 0, s: 1, sprung: 2 };
+export const FORM_NAME = ['linear', 's', 'sprung'] as const;
 const SEND = /^send\.([A-Za-z][A-Za-z0-9_-]{0,31})$/;
-type Kopie = { a: number; k0: number; laenge: number; hk: Huellkurve; loop: number | null | undefined };
+export type Kopie = { a: number; k0: number; laenge: number; hk: Huellkurve; loop: number | null | undefined };
 
-const kopienVon = (c: Clip): [number, number][] => (c.loop_beats == null ? [[0, c.laenge_beats]]
+export const kopienVon = (c: Clip): [number, number][] => (c.loop_beats == null ? [[0, c.laenge_beats]]
   : Array.from({ length: Math.ceil(c.laenge_beats / c.loop_beats - 1e-9) },
     (_, k): [number, number] => [k * c.loop_beats!, Math.min(c.loop_beats!, c.laenge_beats - k * c.loop_beats!)]));
 
@@ -29,9 +29,11 @@ function verdichte(liste: Punkt[]): Punkt[] {
   return aus;
 }
 
-function falte(kopien: Kopie[], basis: Punkt[], statisch: number, ziel: string): Punkt[] {
+// halten (Surge CC, strand F): there is no base; outside the copies the lane holds the end value of the copy before (before the first copy: its first value)
+export function falte(kopien: Kopie[], basis: Punkt[], statisch: number, ziel: string, halten = false): Punkt[] {
   kopien.sort((x, y) => x.a - y.a);
-  const grund = (b: number): number => (basis.length ? laneWert(basis, b, ziel) : statisch);
+  let halt = statisch;
+  const grund = (b: number): number => (halten ? halt : basis.length ? laneWert(basis, b, ziel) : statisch);
   const liste: Punkt[] = [];
   let ende = 0;
   const luecke = (bis: number | null): void => {
@@ -43,7 +45,10 @@ function falte(kopien: Kopie[], basis: Punkt[], statisch: number, ziel: string):
     const laenge = i + 1 < kopien.length ? Math.min(voll, kopien[i + 1].a - a) : voll;
     if (!(laenge > 1e-12) || a < ende - 1e-12) return;   // a copy cut to nothing, or inside the one before it
     if (a > ende + 1e-12 || !liste.length) luecke(a);
-    hkStrecke(hk, k0, laenge, loop).forEach((q, j) => liste.push({ ...q, beat: a + q.beat, ...(j === 0 ? { form: 'sprung' as const } : {}) }));
+    hkStrecke(hk, k0, laenge, loop).forEach((q, j) => {
+      liste.push({ ...q, beat: a + q.beat, ...(j === 0 ? { form: 'sprung' as const } : {}) });
+      halt = q.wert;
+    });
     ende = a + laenge;
   });
   luecke(null);

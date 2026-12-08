@@ -36,12 +36,10 @@ def routing_regler_listen(q: Quelle) -> tuple[int, dict[str, list[str]]]:
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
         "const k=await import('file://@@/djk/ui/public/curves.js');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
         "const s=(m)=>[...m].filter((p)=>(p.startsWith('grp/')&&!p.includes('/send/'))||p==='pm/fader');"
-        "console.log(JSON.stringify({a:s(v.REGLER.keys()),z:s(k.ZIELE),l:s(l.REGLER.keys())}))")
+        "console.log(JSON.stringify({a:s(v.REGLER.keys()),z:s(k.ZIELE)}))")
     return n, {"R01 Kern controls.cpp": alle(felder), "R02 INTERFACES §1.5": alle(zeilen),
-               "R03 Attrappe REGLER": sorted(aus["a"]), "R04 curves.js ZIELE": sorted(aus["z"]),
-               "R05 controls_info.ts": sorted(aus["l"])}
+               "R03 Attrappe REGLER": sorted(aus["a"]), "R04 curves.js ZIELE": sorted(aus["z"])}
 
 
 def routing_fader_bereiche(q: Quelle) -> dict[str, tuple[float, float, float]]:
@@ -54,14 +52,11 @@ def routing_fader_bereiche(q: Quelle) -> dict[str, tuple[float, float, float]]:
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
         "const k=await import('file://@@/djk/ui/public/curves.js');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
-        "const p='pm/fader',a=v.REGLER.get(p),r=l.REGLER.get(p);"
-        "console.log(JSON.stringify({a:[a.min,a.max,a.vorgabe],l:[r.min,r.max,r.vorgabe],"
-        "k:[k.wertAusMidi(p,0),k.wertAusMidi(p,1),k.vorgabe(p)]}))")
+        "const p='pm/fader',a=v.REGLER.get(p);"
+        "console.log(JSON.stringify({a:[a.min,a.max,a.vorgabe],k:[k.wertAusMidi(p,0),k.wertAusMidi(p,1),k.vorgabe(p)]}))")
     return {"R01 Kern controls.cpp": (_db(m.group(1)), _db(m.group(2)), _db(m.group(3))),
             "R02 INTERFACES §1.5": (_db(z.group(1)), _db(z.group(2)), _db(z.group(3))),
-            "R03 Attrappe REGLER": tuple(aus["a"]), "R04 curves.js (Griff 0 und 1, Vorgabe)": tuple(aus["k"]),
-            "R05 controls_info.ts": tuple(aus["l"])}
+            "R03 Attrappe REGLER": tuple(aus["a"]), "R04 curves.js (Griff 0 und 1, Vorgabe)": tuple(aus["k"])}
 
 
 def _pruefe_routing_regler(q: Quelle, befunde: list[str]) -> None:
@@ -160,18 +155,16 @@ def return_regler_listen(q: Quelle) -> tuple[dict[str, list[str]], dict[str, dic
     aus = q.node_json(
         "const v=await import('file://@@/djk/contract/mock_core/contract.mjs');"
         "const k=await import('file://@@/djk/ui/public/curves.js');"
-        "const l=await import('file://@@/djk/conductor/src/controls_info.ts');"
         "const s=(m)=>[...m].filter((p)=>/^(spur|grp)\\/[0-9]+\\/send\\/[0-9]+$/.test(p)||p.startsWith('ret/'));"
         f"const ps={json.dumps(probe)};"
         "const b=(m)=>Object.fromEntries(ps.map((p)=>[p,[m.get(p)?.min,m.get(p)?.max,m.get(p)?.vorgabe]]));"
         "const kb=Object.fromEntries(ps.map((p)=>[p,[k.wertAusMidi(p,0),k.wertAusMidi(p,1),k.vorgabe(p)]]));"
-        "console.log(JSON.stringify({a:s(v.REGLER.keys()),z:s(k.ZIELE),l:s(l.REGLER.keys()),ab:b(v.REGLER),lb:b(l.REGLER),kb}))")
+        "console.log(JSON.stringify({a:s(v.REGLER.keys()),z:s(k.ZIELE),ab:b(v.REGLER),kb}))")
     listen = {"R01 Kern controls.cpp": kern, "R02 INTERFACES §1.5": sorted(spec_pfade), "R03 Attrappe REGLER": sorted(aus["a"]),
-              "R04 curves.js ZIELE": sorted(aus["z"]), "R05 controls_info.ts": sorted(aus["l"])}
+              "R04 curves.js ZIELE": sorted(aus["z"])}
     bereiche = {"R01 Kern controls.cpp": kbereich, "R02 INTERFACES §1.5": sbereich,
                 "R03 Attrappe REGLER": {p: tuple(w) for p, w in aus["ab"].items()},
-                "R04 curves.js (Griff 0 und 1, Vorgabe)": {p: tuple(w) for p, w in aus["kb"].items()},
-                "R05 controls_info.ts": {p: tuple(w) for p, w in aus["lb"].items()}}
+                "R04 curves.js (Griff 0 und 1, Vorgabe)": {p: tuple(w) for p, w in aus["kb"].items()}}
     return listen, bereiche
 
 

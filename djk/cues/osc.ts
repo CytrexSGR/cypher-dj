@@ -1,6 +1,8 @@
 // OSC-Kodierung/Dekodierung für den Vorhörer-Vertrag (docs/architecture/stand/vorhoerer.md, §OSC-Vertrag).
 // Portierung von djk/previewer/vfern.py (kodiere/dekodiere), Typen nach OSC 1.0, Big Endian. Nur die Typen, die
 // der Vorhörer benutzt: i (int32), h (int64, für jack_frame_time), f (float32), d (float64), s (string).
+import { dienstPort, instanzK } from '../contract/ports.ts';
+
 export type OscWert = number | string;
 
 function textBlock(s: string): Buffer {
@@ -49,10 +51,10 @@ export function dekodiere(b: Buffer): { adr: string; werte: OscWert[] } {
   return { adr, werte };
 }
 
-// Port-Berechnung wie vfern.py: 47740 + 1000·k, k aus CYPHERDJ_INSTANZ (a..i → 1..9), leer → Basis.
+// Port calculation as in vfern.py: previewer base (docs/interfaces/ports.json) + 1000·k, k from CYPHERDJ_INSTANZ (a..i -> 1..9), empty -> base.
 export function vorhoererPort(instanz: string | undefined): number {
   const inst = instanz ?? '';
-  if (inst === '') return 47740;
-  if (inst.length === 1 && inst >= 'a' && inst <= 'i') return 47740 + 1000 * (inst.charCodeAt(0) - 'a'.charCodeAt(0) + 1);
-  throw new Error(`CYPHERDJ_INSTANZ ungültig: ${inst}`);
+  const k = instanzK(inst);
+  if (k === null) throw new Error(`CYPHERDJ_INSTANZ ungültig: ${inst}`);
+  return dienstPort('vorhoerer', k);
 }

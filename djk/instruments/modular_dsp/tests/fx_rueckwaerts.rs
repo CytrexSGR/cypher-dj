@@ -4,28 +4,14 @@
 //! real-time path (knob sweep and a reset mid-run), reset renders like fresh, and the stored render fingerprints at three settings (start,
 //! all knobs 0.2, all knobs 0.8) guard against drift of the node's sound.
 use baukasten_dsp::{uebersetze, Programm, REGLER};
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 
 mod common;
 mod render_hilfe;
 
-struct Zaehler;
-thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
-fn anforderungen() -> usize { ANFORDERUNGEN.with(|c| c.get()) }
-unsafe impl GlobalAlloc for Zaehler {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { System.dealloc(p, l) }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.realloc(p, l, n)
-    }
-}
-#[global_allocator]
-static A: Zaehler = Zaehler;
+mod alloc_counter;
+use alloc_counter::echtzeitpfad_ohne_allokation;
+mod signals;
+use signals::{rauschen_seed as rauschen, rms, run_two_channel as lauf};
 
 const SR: f32 = 48_000.0;
 const RUECK: &str = include_str!("../demos/fx-rueckwaerts.json");
@@ -36,19 +22,6 @@ fn lade(k: &[(usize, f32)]) -> Programm {
     for &(n, v) in k { p.setze_regler(n, v); }
     p
 }
-
-fn rauschen(n: usize, amp: f32, seed: u32) -> Vec<f32> {
-    let mut s: u32 = seed;
-    (0..n).map(|_| { s ^= s << 13; s ^= s >> 17; s ^= s << 5; amp * 2.0 * ((s as f32 / u32::MAX as f32) - 0.5) }).collect()
-}
-
-fn lauf(p: &mut Programm, l: &[f32], r: &[f32]) -> Vec<(f32, f32)> {
-    let y: Vec<(f32, f32)> = l.iter().zip(r).map(|(&a, &b)| { p.setze_eingang(a, b); p.sample_stereo() }).collect();
-    assert!(y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) && p.rettungen == 0, "not finite or rescued");
-    y
-}
-
-fn rms(y: &[(f32, f32)]) -> f32 { (y.iter().map(|(l, r)| l * l + r * r).sum::<f32>() / (2 * y.len()) as f32).sqrt() }
 
 #[test]
 fn grundpruefung() {
@@ -96,22 +69,7 @@ fn impuls_kommt_als_rueckwaertiger_schwell() {
 }
 
 fn ohne_allokation() {
-    let x = rauschen(96_000, 0.5, 51);
-    let vor = anforderungen();
-    let mut p = lade(&[]);
-    assert!(anforderungen() > vor, "positive control: the translation must allocate");
-    let start = anforderungen();
-    let mut summe = 0.0f32;
-    for (i, v) in x.iter().enumerate() {
-        let i = i as u32;
-        if i % 64 == 0 { p.setze_regler(1 + (i / 64) as usize % 3, (i % 1000) as f32 / 1000.0); }
-        if i == 90_000 { p.zuruecksetzen(); }
-        p.setze_eingang(*v, -*v * 0.5);
-        let (l, r) = p.sample_stereo();
-        summe += l + r;
-    }
-    assert_eq!(anforderungen(), start, "the real-time path asked for memory");
-    assert!(summe.is_finite());
+    echtzeitpfad_ohne_allokation(&rauschen(96_000, 0.5, 51), || lade(&[]), 3, |v| -v * 0.5);
 }
 
 #[test]

@@ -113,7 +113,7 @@ block without drawing a wire. Formats 1 to 3 load; a graph without `modulation` 
 
 | Field | Meaning |
 |---|---|
-| `quelle` | `block.port`, `regler:k1` to `regler:k64`, `note.velocity`, `note.gate` or `note.hz` |
+| `quelle` | `block.port`, `regler:k1` to `regler:k64`, `takt:<beats>` (a bar-locked LFO from the host beat, e.g. `takt:1` or `takt:4:saege`), `note.velocity`, `note.gate` or `note.hz` |
 | `ziel` | `block.port` of a modulatable input (list below) |
 | `tiefe` | depth, -1 to 1; at depth 1 the source swing covers the target's full modulation range |
 | `polaritaet` | `bipolar` (default), `unipolar` or `invertiert` |
@@ -195,15 +195,17 @@ Entries that say "Built and measured" were checked for function and cost on synt
   filters, a tempo-synced second LFO, sample and hold, a second oscillator, key follow, warp, stack, phase modulation, chaos, drift, delay and reverb.
 - **Hydra** (`synth-hydra`): a six-operator FM synth with eight voices, built on the `fm` block: 48 algorithms, a global feedback knob, a decay, sustain and release envelope on
   every operator, a fixed frequency on operators 1 to 5 and feedback on operators 1 to 4 (each as a knob), a stereo stage and seven modulation slots. Sixteen
-  factory presets. The `fm` block can also draw operator waveforms and scale by key, but those are graph values without a knob and no preset uses them. Built and measured.
+  factory presets. The `fm` block can also draw operator waveforms and scale by key, but those are graph values without a knob and no preset uses them. Built
+  and measured; heard by Andreas on 2026-12-06.
 - **Sylphe** (`synth-sylphe`): a granular instrument with eight voices that can play its grains from a sample file (the starter sample is a
   short orchestral hit), the vowel wavetable or noise. Grain window, jitter per axis, a grain budget, and an output stage that removes DC
   and keeps the bass below 150 Hz mono. Ten factory presets. The source is a file of the sample folder; there is no live input. Built and
-  measured.
+  measured; heard by Andreas on 2026-12-06.
 - **Phoenix** (`synth-phoenix`): resynthesis. A sound analysed into partials plays on the keys, frozen at one moment or running as recorded,
   with a tilt, a spread of the overtones, a morph from one sound to a second one and a noise part. Sixteen knobs, five presets, four
   factory sounds made from our own instruments. In the cut view of STUDIO the `PHOENIX` button analyses your own cut into a partial file
-  and builds a device of the same kind from it. Built and measured.
+  and builds a device of the same kind from it. Built and measured; the shipped sounds were heard by Andreas on 2026-12-06 (the frozen
+  sound was retuned and darkened afterwards).
 - **TAKT voice** (`takt-stimme`): the sample voice of the TAKT-16 groove machine, one track per voice, with a one-shot, a grid and a slice
   mode, a bit reducer, overdrive, a sample rate reducer and six filter types.
 - **Drums 909 and Drums 808** (`drums-909`, `drums-808`): two drum machines built on the `trommeln` block.
@@ -233,15 +235,20 @@ Entries that say "Built and measured" were checked for function and cost on synt
   starts as designed wherever it is loaded, on the page, by a tool or as a new insert stage of a project. A value you give in the same
   request wins, and a stage that is already stored keeps its values. The bare middle position (every knob at 0.5) exists only for a graph
   loaded with `vorgaben: false`.
-  Ranges are chosen, not measured against any hardware. Built and measured for function and cost. Cost measured per
+  Ranges are chosen, not measured against any hardware. Built and measured for function and cost. Heard by Andreas on 2026-12-06: Nine
+  Rooms, Shimmer Hall, Diatonic Eight, Rotor, Triple Chorus, Torn Hall and Taps; the other 23 are not yet judged by a listener. Cost measured per
   device at 48 kHz on an idle machine, one core: from under 1 percent of one core (Four Band EQ, Time Align) to about 18 percent for the largest, Diatonic Eight (17.9 to 18.8 percent; Nine Rooms,
   Smooth Shifter Dual and Channel Strip XL are at about 14 percent).
   As an insert stage of a project a device costs that only while it has something to do: a stage with silence at its input, silence at
   its output and nothing left in its delay memories rests and is not computed. It waits at least two seconds and at least as long as its
   longest delay memory plus one second (Diatonic Eight 3.7 seconds, the longest hall 11.9 seconds), wakes on the first sample that arrives,
-  and its LFOs, envelopes and smoothers stand where they would stand had it run. 59 of the 75 effect devices can rest; a device with a
+  and its LFOs, envelopes and smoothers stand where they would stand had it run. 59 of the 76 effect devices can rest; a device with a
   convolution, a resonator, a free-running source of its own or a loop that sustains itself is computed all the time, as before. Render,
   freeze, resample and export compute every block. `CYPHERDJ_INSERT_RUHE=0` in the environment of the core turns the rest off.
+- **Chaos Filter** (`fx-filter-chaos`, 2026-12-08), three presets: the 24 dB low pass of Filter Wobble, but its cutoff is moved by the
+  Lorenz attractor of the `chaos` block instead of an LFO, so the sweep never repeats. Knobs: Rate, Depth (semitones), Cutoff, Resonance,
+  Mix and Stereo (the two sides can follow different curves of the attractor). At Depth 0 it is the plain static filter. Rate is free, not
+  locked to the beat. Built and measured, not yet heard.
 - **Cypher Labor** (`labor`, `fx-labor`): a two-channel feedback processor in one block: a model of a one-bit
   delay chip, a resonant filter whose resonance depends on the level, clipping, channel and cross feedback and one
   modulator, run sample by sample at twice the base rate. As an instrument a note pings both filters (key tracking,

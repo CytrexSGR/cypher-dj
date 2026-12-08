@@ -31,6 +31,7 @@
 #include "cypherdj/arr_kit_sink.h"
 #include "cypherdj/arr_rb_sink.h"
 #include "check.h"
+#include "measure.h"
 #include "alloc_intercept.h"   // last: replaces malloc and relatives. Exactly one translation unit per program includes it.
 
 using namespace arrtest;
@@ -62,11 +63,7 @@ uint64_t fnv(const std::vector<float>& v, uint64_t h) {
   return h;
 }
 
-double rms(const std::vector<float>& v, int64_t von, int64_t bis) {
-  double q = 0.0;
-  for (int64_t i = von; i < bis && i < static_cast<int64_t>(v.size()); ++i) q += static_cast<double>(v[i]) * v[i];
-  return std::sqrt(q / static_cast<double>(bis - von));
-}
+double rms(const std::vector<float>& v, int64_t von, int64_t bis) { return messen::rms_geklammert(v, von, bis); }
 
 // G_R: G_T with k1 latched
 std::string graph_r() {

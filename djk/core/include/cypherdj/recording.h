@@ -100,9 +100,6 @@ class Aufnahme {
   // Spuren dürfen nur wechseln und ein Take nur beginnen, wenn keiner läuft UND der Faden den letzten geschlossen hat (phase 0 oder 3): sonst ginge eine offene
   // Datei still verloren (Nachbesserung 1, m1; der Fehlerfall liegt zwischen dem Ende im Callback, phase 2, und dem Schließen im Faden).
   bool aendern_erlaubt() const noexcept {
-#ifdef CYPHERDJ_MUTATION_REC_AENDERN_NUR_STATUS
-    return status_ == 0;   // Fehlerfall (m1): nur der Zustand des Callbacks, nicht der des Fadens
-#else
     if (status_ != 0) return false;
     for (RecSpur* p : spur_) {
       if (!p) continue;
@@ -114,7 +111,6 @@ class Aufnahme {
       if (ph == 1 || ph == 2) return false;
     }
     return true;
-#endif
   }
 
   // Grund der Ablehnung oder nullptr (angenommen). frist: Samples bis zum Transportstart, 0 = Vorgabe (den Bereich prüft der Aufrufer).
@@ -175,13 +171,6 @@ class Aufnahme {
   // ein_1..4 (index paar - 1), m frames from s0, nullptr entry = silence; nullptr arrays = no external port at all (slice 1 callers).
   void block(int64_t s0, int m, const ArrLage& arr, const float* const* tl, const float* const* tr, const float* const* el = nullptr,
              const float* const* er = nullptr) noexcept {
-#ifdef CYPHERDJ_MUTATION_REC_ALLOC_IM_BLOCK
-    {   // mutation (S2a.5, positive control of the allocation guard test_kern_rec_alloc): one allocation per sub-block
-      volatile char* v = new char[1];
-      v[0] = 1;
-      delete[] v;
-    }
-#endif
     if (status_ == 0) return;
     const int64_t s1 = s0 + m;
     if (status_ == 2) {
@@ -195,17 +184,9 @@ class Aufnahme {
       }
       if (arr.status == 2) {
         if (ab_s_ >= 0) {
-#ifdef CYPHERDJ_MUTATION_REC_LAUFEND_BLOCKANFANG
-          start_s_ = s0;   // mutation (S4a.3): the take begins at the block start, not on the bar
-#else
           start_s_ = std::max(ab_s_, s0);   // never before the sub-block that holds it (the core asks for a bar at least one cycle ahead)
-#endif
         } else {
-#ifdef CYPHERDJ_MUTATION_REC_START_BLOCKANFANG
-        start_s_ = s0;   // Fehlerfall: Start am Blockanfang statt am Einsatz-Sample (AK5)
-#else
         start_s_ = arr.einsatz;
-#endif
         }
         ab_s_ = -1;
         for (RecSpur* p : spur_) {
@@ -226,11 +207,7 @@ class Aufnahme {
         }
         status_ = 3;
         melde(AufnahmeMeldung::EINSATZ, id_, start_s_, "");
-#ifdef CYPHERDJ_MUTATION_REC_FRIST_IMMER
-      } else if ((arr_gesehen_ && arr.status == 0) || s1 > frist_s_) {   // Fehlerfall (M1): die Frist gilt auch, während das Arrangement wartet
-#else
       } else if ((arr_gesehen_ && arr.status == 0) || (s1 > frist_s_ && !arr_gesehen_)) {   // die Frist gilt nur, bis das Arrangement wartet (Quant)
-#endif
         abbrechen(arr_gesehen_ ? "abbruch" : "zu_spaet");
         return;
       } else {
@@ -245,22 +222,12 @@ class Aufnahme {
     }
 #endif
     if (ende_ < 0) {
-#ifndef CYPHERDJ_MUTATION_REC_NAHT_IGNORIERT
       // Loop-Klammer (Spec 1.8 F2, Andreas „ein Durchgang“): der Take endet am ersten Wrap hinter dem Einsatz. Ohne Nachlauf: hinter der Naht klingt der
       // nächste Durchgang, kein Ausklang des Takes. Mit Nachlauf (S2a, D10: externe Eingänge) läuft der Take nachlauf_ Samples über die Naht hinaus. Die Naht kommt im selben Callback wie der Block (arr_->block läuft vor dem Abgriff), liegt also in [s0, s1).
-#ifdef CYPHERDJ_MUTATION_REC_NAHT_GLEICH_BEENDET
-      if (arr.status == 2 && arr.naht >= start_s_ && arr.naht >= s0) {   // mutation (S4a.3): the seam the take began on ends it at once
-#else
       if (arr.status == 2 && arr.naht > start_s_ && arr.naht >= s0) {   // S4a.3: a seam ON the start sample is the one the take began on (D8), it does not end it
-#endif
-#ifdef CYPHERDJ_MUTATION_REC_NAHT_OHNE_NACHLAUF
-        ende_ = arr.naht;   // mutation (S2a.4): the seam ends the take, the tail is ignored
-#else
         ende_ = arr.naht + nachlauf_;   // S2a.4 (D10): the tail runs past the seam; 0 = exactly at the seam
-#endif
       }
       else
-#endif
       if (arr.stopp >= 0 && arr.status == 2) ende_ = arr.stopp + nachlauf_;
       else if (arr.status != 2) ende_ = (arr.beendet >= 0 ? arr.beendet : s0) + nachlauf_;
     }
@@ -269,19 +236,11 @@ class Aufnahme {
     for (RecSpur* p : spur_) {
       if (!p || p->phase.load(std::memory_order_relaxed) != 1) continue;
       if (rec_extern(p->eingang)) {   // S2a: a pair of external ports in the channel mode of the track
-#ifdef CYPHERDJ_MUTATION_REC_EIN_PAAR_VERSETZT
-        const int q = p->eingang % REC_EXTERN;   // mutation: pair k reads pair k + 1 (4 wraps to 1)
-#else
         const int q = p->eingang - 1;
-#endif
         sammle(p, a, e, s0, el ? el[q] : nullptr, er ? er[q] : nullptr, p->modus);
         continue;
       }
-#ifdef CYPHERDJ_MUTATION_REC_ERZ6_ALS_5
-      const int k = rec_abgriff_slot(p->eingang == 16 ? 15 : p->eingang);   // mutation: erz/6 (16) reads the tap of erz/5 (15)
-#else
       const int k = rec_abgriff_slot(p->eingang);   // rec_tap: slot of the code in REC_CODES (S18: erz/1..3, 5..7, pad/1..2)
-#endif
       if (k < 0) continue;
       sammle(p, a, e, s0, tl[k], tr[k], 0);
     }
@@ -325,11 +284,7 @@ class Aufnahme {
         case 2: std::memcpy(cl, rs, nb); std::memcpy(cr, rs, nb); break;
         case 3:
           for (int32_t i = 0; i < n; ++i) {
-#ifdef CYPHERDJ_MUTATION_REC_SUMME_OHNE_HALB
-            const float v = ls[i] + rs[i];   // mutation: the sum without the 0.5
-#else
             const float v = (ls[i] + rs[i]) * 0.5f;
-#endif
             cl[i] = v;
             cr[i] = v;
           }
@@ -338,11 +293,7 @@ class Aufnahme {
       }
       c.n += n;
       pos += n;
-#ifdef CYPHERDJ_MUTATION_REC_OHNE_SAMMELN
-      schiebe_stage(p);   // Fehlerfall (m4): jeder Teilblock ein eigener Chunk, der Ring fasst bei 64 Frames nur 0,68 s
-#else
       if (c.n == REC_CHUNK) schiebe_stage(p);
-#endif
     }
   }
   void midi_schreiben(int64_t a, int64_t e) noexcept {

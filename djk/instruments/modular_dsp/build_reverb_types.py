@@ -22,11 +22,8 @@ Knobs: the 31 of the rebuild document without Comp Knee (the compressor block ta
 Variant selector: 35 in all. The ranges are chosen, not measured; the document gives none for most of them. Run after changing the tables:
 python3 build_reverb_types.py   (writes demos/ and paneele/, deterministic).
 """
-import pathlib
+from build_modulation import graph, knob, main_aus, panel, regler
 
-from build_modulation import graph, knob, panel, regler, schreibe
-
-HIER = pathlib.Path(__file__).parent
 
 # semitones per dB: 12 * log2(10) / 20, so `transponiere` (hz 1) is a gain of 10^(dB/20)
 DB_ZU_ST = 1.9931535
@@ -373,11 +370,7 @@ GERAETE = {"fx-hall-typen": hall_typen}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

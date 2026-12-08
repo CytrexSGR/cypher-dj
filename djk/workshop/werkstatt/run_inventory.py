@@ -9,7 +9,7 @@ Default for --bestand: the storage table (kind bestand), $CYPHERDJ_BESTAND wins.
 --quelle ORDNER: statt samples/bestand (und ohne die Kontrolle mfbass) jede Audiodatei unter ORDNER, rekursiv;
 fehlt ORDNER oder ist er eine Datei, endet der Aufruf mit Endcode 2. Titel: 'Artist – Title' aus den Tags, sonst
 relativer Pfad ohne Endung (eindeutig gemacht, siehe `sammle`); --nur trifft Titel, relativen Pfad oder Dateinamen.
-Formate: ENDUNGEN (mp3, flac, wav, aiff/aif/aifc, m4a, aac); dekodiert wird ueber ffmpeg wie in der Kette.
+Formate: ENDUNGEN (mp3, flac, wav, aiff/aif/aifc, m4a, aac, ogg, wma); dekodiert wird ueber ffmpeg wie in der Kette.
 Alles andere, versteckte Dateien und nicht dekodierbare Dateien werden mit Grund gezaehlt und gemeldet; ein Track,
 an dem `einlesen` scheitert, zaehlt als fehlgeschlagen, der Lauf geht weiter. Je Track stehen Dauer, Laufzeit und
 1-min-Last vor/nach im Bericht (Abschnitt "Dieser Lauf")."""
@@ -32,7 +32,7 @@ from .input import quelle_info
 HIER = Path(__file__).resolve().parent.parent
 
 
-ENDUNGEN = (".mp3", ".flac", ".wav", ".aiff", ".aif", ".aifc", ".m4a", ".aac")
+ENDUNGEN = (".mp3", ".flac", ".wav", ".aiff", ".aif", ".aifc", ".m4a", ".aac", ".ogg", ".wma")
 
 
 def dauer(p):

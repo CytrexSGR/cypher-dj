@@ -131,7 +131,7 @@ once per evening. It needs a prepared set (`set_vorbereiten` before the evening)
 | What | Tool |
 |---|---|
 | Set a pattern (from the next bar) | `strudel {strom: 1 DRUMS · 2 BASS · 3 MELODY, code}`; the streams 5, 6, 7, 9, 10 too, but they sound only through a Baukasten graph (`graph`) and need the extra generator, see "A Baukasten stream" |
-| Read patterns and AUTO | `studio` (or `lage.studio`); `status.taub` lists Strudel fields that do not sound in this studio (a lower bound, valid once `taub_muster` equals `nr`): do not rely on them, shape tone with `klang` |
+| Read patterns and AUTO | `studio` (or `lage.studio`); `status.taub` lists Strudel fields that do not sound in this studio, with its reason in `status.taub_gruende` (`kein_knopf`, `nur_kit`, `nur_instrument` or `kein_weg`; a lower bound, valid once `taub_muster` equals `nr`): do not rely on them |
 | Baukasten instrument or effect | `graphen` (read) · `graph {kanal, name}` (`name: ""` takes it off): see "A Baukasten stream" |
 | Surge sound (BASS, MELODY) | `klang {gruppe: bass\|melodie, aktion: liste\|lade\|setze\|fahre\|zeige\|speichere\|hoere}`, e.g. `fahre parameter:"volume" ziel:-16 sekunden:15 von:-40` |
 | Add instruments while running | `instrumente` (`melodie: surge\|fluegel`) |
@@ -164,9 +164,16 @@ Read `hinweise` in the answer of every `strudel` write: an empty list is clean, 
 something and the pattern plays unchanged there (the usual one is arithmetic with a plain string, see `references/strudel.md`).
 
 Pattern language: DRUMS (kit samples) understands `s n gain velocity begin end`; BASS and MELODY (MIDI to the
-instrument) take `note freq n velocity gain`. `speed lpf room shape pan` are swallowed: tone colour comes from the
-instrument (`klang setze/fahre`), not from the pattern. Use `stack(...)` for elements with their own `gain`, `{a ~ b}%16`
-for figures against the bar. **Samples (`s(...)`) only play on DRUMS.** Everything about the dialect (functions that work or
+instrument) take `note freq n velocity gain`. `speed shape pan` are swallowed: tone colour comes from the
+instrument (`klang setze/fahre`), not from the pattern. The exception is the knob roles, which play at every event on an instrument stream: `cutoff` (in Hz), `resonance`/`lpq`/`reso` (0..40, linear onto the knob) and, as the knob position 0..1, `lpenv`, `drive`,
+`wt`/`pos`, `attack`, `decay`, `release`, `level`, `tune`, `detune`, `room`, `delay`, `wobble` and `k1`..`k64`. On a graph stream they hit the graph knob with that label (the lowest number wins when several carry it).
+On Surge (streams 2 and 3, MIDI channel 1, through the CC table, 7-bit) only the roles that have a CC there sound, and only the CCs the host reports: `cutoff`, `resonance`, `lpenv`, `drive`, `wt`/`pos`, `detune`, `wobble`, `decay`, `release`, `room`, `delay`;
+`attack`, `level`, `tune` and `k<n>` have none. A role the instrument lacks shows up in `status.taub` as `kein_knopf` with the roles it has; at most 4
+controls per event, only latched knobs are sample-exact, see `references/strudel.md`
+"Which fields reach what". On a graph stream the pattern holds the knob while its notes carry the field; a note without it gives the knob back to the
+human, so does the human moving it or a new graph. On Surge nothing is given back: the last CC value stays until a patch load or the human, and the last writer wins against `fahre`, so do not `fahre` a parameter the pattern names; a running `klang fahre` on the Surge cutoff wins over the pattern until it ends. Use `stack(...)` for elements with their own `gain`, `{a ~ b}%16`
+for figures against the bar. The same role names work in a SEQ lane (`werte drive ...`, `kurve cutoff ...` in `seq`), all of them as knob positions 0..1 (also `cutoff` and `resonance`): they hit the graph knob with that label; in a jam or production clip `room` and `delay` go to a send of the track (`kein_send` without one) instead of a knob. An ambiguous
+role takes the lowest knob and the answer names the others in `hinweise`, an unknown one is refused with the roles of the graph. On a Surge track of the deck the roles of the Surge CC table are lanes too (`werte drive`, `kurve cutoff`; `cc103` or the `a_*` name work as well): the value is absolute 0..1 and goes out as a 7-bit CC one quantum before each note (steps of 1/127), the last value stays in Surge until another writer (a stream, a controller, `klang fahre`) moves it, and nothing restores it when the pattern stops. A role without a CC row is refused with the roles the table has. An existing Surge pattern is edited this way; a new Surge pattern is not created by text yet. **Samples (`s(...)`) only play on DRUMS.** Everything about the dialect (functions that work or
 are deaf, sounds, fields, ten patterns that play, the common mistakes): `references/strudel.md`.
 
 `velocity` takes as many steps as you write: `velocity("0 0.9 0.7 0.8")` over a 16-step line applies per QUARTER, and the

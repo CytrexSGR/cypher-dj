@@ -25,6 +25,7 @@ import { type Fassung, hatHandEins } from './deck_operation.ts';
 import { Vorhoeren } from './prelisten.ts';
 import type { MusterPlan, Fahrt } from './track.ts';
 import { MAX_SCHLEIFE_TAKTE, type Spur } from './track.ts';
+import type { AuftragStarter } from './vorbereitung_job.ts';
 import { reglerVonGraph } from './graphs.ts';
 import { startwerteVon } from './graph_startwerte.ts';
 
@@ -141,6 +142,7 @@ export interface ServerOptionen {
   samplerOrdner?: string;   // sampler A1: the cut store (Vorgabe $CYPHERDJ_SAMPLER / ~/.config/cypherdj/sampler); tests give their own
   analyse?: string;      // Slice 3a: Analyse-Ablage (Karten), Vorgabe nur im Betrieb: $CYPHERDJ_ANALYSE, sonst ~/werkstatt/cypher-dj-analyse
   einleserModul?: string;  // Mediathek T2: Python-Modul für POST /mediathek/vorbereiten (Vorgabe werkstatt.einzeln); Python selbst: `python`
+  auftragStart?: AuftragStarter | null;  // Library plan task 11: starter of the queue command; null starts nothing (tests), undefined is the real one
   vorhoeren?: Vorhoeren;   // S7: Vorhören als Kern-Eingang (Tests: Attrappe statt Vorhörer-Prozess)
   klangBefehl?: string;  // Task 3: Programm für POST /klang (Vorgabe djk/hosts/carla/djk-klang); Tests biegen es auf ein Stub-Skript um
 }

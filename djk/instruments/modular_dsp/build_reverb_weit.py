@@ -14,11 +14,9 @@ tail), Size, Predelay, Low, High, Mod depth, Mod rate, Feedback, Resonance, Free
 Run after changing the tables:  python3 build_reverb_weit.py   (writes demos/ and paneele/, deterministic).
 """
 import math
-import pathlib
 
-from build_modulation import graph, knob, mischung, panel, regler, schreibe
+from build_modulation import graph, knob, main_aus, mischung, panel, regler
 
-HIER = pathlib.Path(__file__).parent
 
 # Outer loop gain at Feedback 1 ("infinite"): just above the loss of the tail at 60 s, so the soft limit of the loop holds the tail (measured by
 # tests/fx_hall_weit.rs, `MESS ... hold`)
@@ -136,11 +134,7 @@ GERAETE = {"fx-hall-weit": hall_weit}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

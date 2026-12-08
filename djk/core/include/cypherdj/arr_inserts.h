@@ -209,9 +209,7 @@ class ArrInserts final : public ArrBkLeser {
   void lane_stufe(int strip, const ArrKette& k, int stufe, int param, float v);
   void lane_makro(int rack, int nr, float v);
   void lanen_loeschen() {
-#ifndef CYPHERDJ_MUTATION_ARR_KETTE_LANE_BLEIBT   // error case: the lane values of the block before stay (a lane that ends keeps driving)
     if (lane_aktiv_) { std::memset(lane_, 0, sizeof lane_); std::memset(lane_mk_, 0, sizeof lane_mk_); lane_aktiv_ = false; }
-#endif
     if (mod_aktiv_) {   // strand 6 task 4.1: the modulator offsets of the block before (outside the mutation guard: they are not lanes)
       for (int i = 0; i < mod_n_; ++i) mod_[mod_liste_[i] / INS_PARAM_MAX][mod_liste_[i] % INS_PARAM_MAX] = false;   // only the entries set (a full clear would be ~25 K flags per block)
       mod_n_ = 0;
@@ -360,9 +358,6 @@ class ArrInserts final : public ArrBkLeser {
   struct Wert {
     float w = 0.0f;
     const float* vl = nullptr;
-#ifdef CYPHERDJ_MUTATION_MAKRO_ROW_GEWINNT
-    bool geschrieben = false;   // error case: a row that was written wins over the macro
-#endif
   };
   float eff(int s, int p, int m) const {
     const float v = eff_stapel(s, p, m);
@@ -371,11 +366,7 @@ class ArrInserts final : public ArrBkLeser {
     return mn_[s][p] < mx_[s][p] ? (x < mn_[s][p] ? mn_[s][p] : (x > mx_[s][p] ? mx_[s][p] : x)) : x;
   }
   float eff_stapel(int s, int p, int m) const {
-#ifdef CYPHERDJ_MUTATION_MAKRO_ROW_GEWINNT
-    if (ueber_[s][p] && !p_[s][p].geschrieben) return ueber_w_[s][p];
-#else
     if (ueber_[s][p]) return ueber_w_[s][p];   // a rack macro drives the parameter: its own row is ignored (spec D13)
-#endif
     if (lane_[s][p]) return lane_w_[s][p];     // 1.12 slice 6: a lane drives the parameter for this block (one value per block, already clamped)
     const float* const vl = p_[s][p].vl;   // read once: a late lane unit (task 2.2) may read it while the callback resets it to null
     return vl ? vl[m - 1] : p_[s][p].w;
@@ -461,9 +452,6 @@ class ArrInserts final : public ArrBkLeser {
   Wert p_[ARR_INS_ALLE][INS_PARAM_MAX];
   ArrSlotMaske vl_maske_;                   // slots with a parameter course from verlauf() since the last nachfuehren() (the only writer of a non-null p_[][].vl); caller thread only
   Wert mk_[ARR_RACKS][ARR_MAKROS];          // the macro rows rack/<k>/m<n>
-#ifdef CYPHERDJ_MUTATION_MAKRO_SPAET
-  float mk_alt_[ARR_RACKS][ARR_MAKROS] = {};   // error case: the macro value of the block before
-#endif
   float mn_[ARR_INS_ALLE][INS_PARAM_MAX] = {};      // range of the row (0, 0 = unknown: a lane value is then not clamped)
   float mx_[ARR_INS_ALLE][INS_PARAM_MAX] = {};
   bool lane_[ARR_INS_ALLE][INS_PARAM_MAX] = {};    // 1.12 slice 6: a lane drives the parameter in this block (lane_w_), cleared by lanen_loeschen() at every block start

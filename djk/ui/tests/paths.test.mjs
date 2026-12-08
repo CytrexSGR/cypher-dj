@@ -65,8 +65,8 @@ const mitEnv = (kv, f) => { const alt = {}; for (const k of Object.keys(kv)) { a
 const ALT = (H) => ({ projekte: `${H}/cypherdj-projekte`, module: `${H}/.config/cypherdj/module`, sampler: `${H}/.config/cypherdj/sampler`, presets: `${H}/.config/cypherdj/presets`,
   klaenge: `${H}/.config/cypherdj/klaenge`, kollektionen: `${H}/.config/cypherdj/kollektionen`, raster: `${H}/.config/cypherdj/raster`, hotcues: `${H}/.config/cypherdj/hotcues`,
   kits: `${H}/.config/cypherdj/kits`, loops: `${H}/.config/cypherdj/loops`, geraete: `${H}/.config/cypherdj/baukasten`, loopsets: `${H}/.config/cypherdj/loopsets`,
-  bestand: `${P.REPO}/bestand`, sammlungen: `${P.REPO}/bibliothek/sets`, muster: `${P.REPO}/bibliothek/muster`, journal: `${P.REPO}/sets/djk`, importe: `${H}/.config/cypherdj/importe`, mitschnitte: `${H}/cypherdj/werke/mitschnitte`, inhalt: `${H}/cypherdj/inhalt` });
-const ENVS = ['CYPHERDJ_HEIM', 'CYPHERDJ_MODULE', 'CYPHERDJ_SAMPLER', 'CYPHERDJ_KLAENGE', 'CYPHERDJ_KIT_ORDNER', 'CYPHERDJ_BK_ORDNER', 'CYPHERDJ_LOOPSETS', 'CYPHERDJ_BESTAND', 'CYPHERDJ_SAMMLUNGEN', 'CYPHERDJ_MUSTER', 'CYPHERDJ_JOURNAL', 'CYPHERDJ_IMPORTE', 'CYPHERDJ_MITSCHNITTE', 'CYPHERDJ_INHALT'];
+  bestand: `${P.REPO}/bestand`, sammlungen: `${P.REPO}/bibliothek/sets`, muster: `${P.REPO}/bibliothek/muster`, journal: `${P.REPO}/sets/djk`, importe: `${H}/.config/cypherdj/importe`, mitschnitte: `${H}/cypherdj/werke/mitschnitte`, inhalt: `${H}/cypherdj/inhalt`, cdj: `${H}/cypherdj/werke/cdj` });
+const ENVS = ['CYPHERDJ_HEIM', 'CYPHERDJ_MODULE', 'CYPHERDJ_SAMPLER', 'CYPHERDJ_KLAENGE', 'CYPHERDJ_KIT_ORDNER', 'CYPHERDJ_BK_ORDNER', 'CYPHERDJ_LOOPSETS', 'CYPHERDJ_BESTAND', 'CYPHERDJ_SAMMLUNGEN', 'CYPHERDJ_MUSTER', 'CYPHERDJ_JOURNAL', 'CYPHERDJ_IMPORTE', 'CYPHERDJ_MITSCHNITTE', 'CYPHERDJ_INHALT', 'CYPHERDJ_CDJ', 'CYPHERDJ_VORBEREITUNG'];
 const ohneEnv = Object.fromEntries(ENVS.map((k) => [k, undefined]));
 const tmpHome = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ablage-home-'));
 const neuTabelle = () => ({ ...JSON.parse(fs.readFileSync(path.join(P.REPO, 'djk', 'config', 'ablage.json'), 'utf8')), vorgabe: 'neu' });
@@ -76,7 +76,7 @@ test('ablage: every kind resolves to its old place while vorgabe is alt', () => 
     const altTabelle = { ...neuTabelle(), vorgabe: 'alt' };
     const got = Object.fromEntries(P.ablageArten().map((a) => [a, P.ablageOrdner(a, { tabelle: altTabelle })]));
     assert.deepEqual(got, ALT(H));
-    assert.equal(P.ablageArten().length, 19);
+    assert.equal(P.ablageArten().length, 20);
   });
 });
 
@@ -119,6 +119,9 @@ test('ablage: CYPHERDJ_HEIM moves neu, relative is refused', () => {
     assert.equal(P.festerPfad('referenzen'), '/tmp/h/werke/referenzen');
     assert.equal(P.referenzOrdnerVorgabe(''), '/tmp/h/werke/referenzen');
     assert.equal(P.referenzOrdnerVorgabe('c'), '/dev/shm/cypherdj-c/referenzen');
+    assert.equal(P.festerPfad('vorbereitung'), '/tmp/h/werke/vorbereitung');
+    assert.equal(P.vorbereitungOrdnerVorgabe(''), '/tmp/h/werke/vorbereitung');
+    assert.equal(P.vorbereitungOrdnerVorgabe('j'), '/dev/shm/cypherdj-j/vorbereitung');
   });
   mitEnv({ ...ohneEnv, CYPHERDJ_HEIM: 'rel' }, () => assert.throws(() => P.ablageOrte('kits'), { message: 'CYPHERDJ_HEIM must be an absolute path' }));
   mitEnv({ ...ohneEnv, CYPHERDJ_HEIM: '  ' }, () => assert.throws(() => P.heimOrdner(), { message: 'CYPHERDJ_HEIM must be an absolute path' }));
@@ -241,8 +244,8 @@ test('ablage: an already moved home (old places are links) resolves every kind t
     const h = tmpHome();
     mitEnv({ HOME: h }, () => {
       // The four kinds with a place inside the checkout are left out: their old place is the repo root, never written by a test (storage_inventory.test.mjs covers them).
-      // mitschnitte and inhalt have no old place (empty alt), so there is nothing to move.
-      const arten = P.ablageArten().filter((a) => !['bestand', 'sammlungen', 'muster', 'journal', 'mitschnitte', 'inhalt'].includes(a));
+      // mitschnitte, inhalt and cdj have no old place (empty alt), so there is nothing to move.
+      const arten = P.ablageArten().filter((a) => !['bestand', 'sammlungen', 'muster', 'journal', 'mitschnitte', 'inhalt', 'cdj'].includes(a));
       for (const a of arten) {                                                              // state after the move: neu is real, alt is a link
         const o = P.ablageOrte(a);
         fs.mkdirSync(o.neu, { recursive: true }); fs.writeFileSync(path.join(o.neu, 'marker'), a);
@@ -271,6 +274,21 @@ test('ablage: inhalt (content store) has no old place: <heim>/inhalt under both 
     assert.equal(P.inhaltOrdnerVorgabe('c'), '/dev/shm/cypherdj-c/inhalt');   // rule 1b
   });
   mitEnv({ ...ohneEnv, CYPHERDJ_INHALT: '/tmp/i' }, () => { assert.equal(P.ablageOrdner('inhalt'), '/tmp/i'); assert.equal(P.inhaltOrdnerVorgabe('c'), '/tmp/i'); });
+});
+
+test('ablage: cdj (stick registry) has no old place: <heim>/werke/cdj under both vorgaben, env wins, a test instance gets its own shm folder', () => {
+  mitEnv({ ...ohneEnv, CYPHERDJ_INSTANZ: undefined }, () => {
+    assert.equal(P.ablageOrte('cdj').alt, '');
+    assert.equal(P.ablageOrte('cdj').kern, false);
+    assert.equal(P.ablageOrte('cdj').env, 'CYPHERDJ_CDJ');
+    assert.equal(P.ablageOrdner('cdj', { tabelle: neuTabelle() }), path.join(H, 'cypherdj/werke/cdj'));
+    assert.equal(P.ablageOrdner('cdj', { tabelle: { ...neuTabelle(), vorgabe: 'alt' } }), path.join(H, 'cypherdj/werke/cdj'));
+    assert.equal(P.ablageOrdner('cdj', { instanz: 'g' }), '/dev/shm/cypherdj-g/cdj');   // rule 1b
+  });
+  mitEnv({ ...ohneEnv, CYPHERDJ_CDJ: '/tmp/c' }, () => {
+    assert.equal(P.ablageOrdner('cdj'), '/tmp/c');
+    assert.equal(P.ablageOrdner('cdj', { instanz: 'g' }), '/tmp/c');
+  });
 });
 
 test('ablage: a CYPHERDJ_HEIM without marker file .cypherdj-heim refuses to resolve a place in it (UI server alone, no djk-start)', () => {

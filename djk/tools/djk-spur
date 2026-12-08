@@ -4,6 +4,7 @@
 // Quelle cypher (Kopf x-djk-quelle), außer mit --als-andreas: das ist für Andreas' eigenen Aufruf, nicht für Cypher.
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
+import { PORT_BASIS, PORT_SCHRITT, instanzK } from '../contract/ports.ts';
 
 const HILFE = 'usage: djk-spur [--instanz f] [--seite URL] [--als-andreas] start FILE [--ab takt|phrase] | stop NAME | show\n';
 let parsed;
@@ -17,8 +18,8 @@ try { parsed = parseArgs({ allowPositionals: true, options: {
 const { values: o, positionals: p } = parsed;
 if (o.hilfe) { process.stdout.write(HILFE); process.exit(0); }
 if (o.instanz && !/^[a-i]$/.test(o.instanz)) { process.stderr.write('djk-spur: --instanz a..i\n'); process.exit(2); }
-const V = o.instanz ? 1000 * (o.instanz.charCodeAt(0) - 96) : 0;   // wie djk-start
-const SEITE = o.seite ?? `http://127.0.0.1:${47300 + V}`;
+const V = PORT_SCHRITT * instanzK(o.instanz);   // wie djk-start; '' or a to i here
+const SEITE = o.seite ?? `http://127.0.0.1:${PORT_BASIS.seite + V}`;
 const kopf = { 'content-type': 'application/json', ...(o['als-andreas'] ? {} : { 'x-djk-quelle': 'cypher' }) };
 const takt = (beat) => Math.floor(beat / 4) + 1;
 const teilZeilen = (liste) => (Array.isArray(liste) ? liste : []).map((x) => `part ${x.teil} ${x.pfad} rejected: ${x.grund}\n`).join('');

@@ -14,10 +14,7 @@
 //   9 (1.10 Slice 1): Render mit Gruppen und PM-Fader aus der Regler-Datei;
 //   10 (1.10 Slice 2, AK18): --abgriff produktion trägt die ungebremste Spitze (ueber_decke), set hält die Decke; limiter_db_max meldet den Eingriff;
 //     leise: set ist der Abgriff durch den erz/4-Isolator (Nachzug N7), um den Vorhalt ausgerichtet, unter −90 dBFS.
-// Mutationen: RENDER_ERZ4_NICHT_NEUTRAL (Fall 6 rot: der Render bleibt still), ARR_OHNE_RB_SENKE (Fall 5 rot),
-// RENDER_OHNE_OBERGRENZE (Fall 1 rot, Fix L3), RING_OHNE_MARGE (Fall 4 rot, Fix L6), WAV_ERSETZT (Fall 3 rot, Fix L9:
-// ein vorhandenes Ziel wird nie ersetzt), WAV_GANZE_KOPIE (Fall 8 rot, Fix 2/P4: verschränkte Kopie des ganzen Exports).
-// Von Hand geprüft (Task 19, nicht in CMake): `if (pm)` → `if (false)` in der Kopierschleife macht Fall 10 rot; CYPHERDJ_MUTATION_RENDER_OHNE_VORHALT ebenso (Isolator-Vergleich).
+// Checked by hand (task 19): `if (pm)` -> `if (false)` in the copy loop turns case 10 red.
 #include <malloc.h>
 
 #include <algorithm>

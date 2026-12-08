@@ -12,11 +12,7 @@
 namespace cypherdj::stellwerk {
 
 // The pickup at a point where the step is certain to be applied. The mutation PICKUP_VOR_VERWURF moves it (see hand_anwenden).
-#ifdef CYPHERDJ_MUTATION_STELLWERK_PICKUP_VOR_VERWURF
-#define PICKUP_ANGEWENDET(r) ((void)0)
-#else
 #define PICKUP_ANGEWENDET(r) pickup(r)
-#endif
 
 void Stellwerk::hand(const Griff& g) {
   if (g.regler < 0 || g.regler >= tab_.anzahl()) return;
@@ -51,22 +47,10 @@ void Stellwerk::pickup(int r) {
 }
 
 void Stellwerk::markiere_griff(int r, int64_t sample, bool halter_gewechselt) {
-#ifdef CYPHERDJ_MUTATION_STELLWERK_GRIFF_NUR_HALTERWECHSEL
-  if (!halter_gewechselt) return;   // error case of the plan: a grip is only a change of the holder, so a second grip goes unseen
-#else
   (void)halter_gewechselt;
-#endif
   ReglerZustand& z = reg_[r];
-#ifdef CYPHERDJ_MUTATION_STELLWERK_GRIFF_LETZTER_ERSTER
-  if (!z.griff) z.griff_letzt = sample;   // error case: the last-grip sample stays with the first grip
-#else
   z.griff_letzt = sample;   // grips come in sample order: the last call of a cycle is the last grip
-#endif
-#ifndef CYPHERDJ_MUTATION_STELLWERK_GRIFF_SAMPLE_LETZTER
   if (z.griff) return;   // the first grip of the cycle keeps its sample
-#else
-  if (z.griff) { z.griff_sample = sample; return; }   // error case: the last grip wins
-#endif
   z.griff = true;
   z.griff_sample = sample;
   griff_r_[n_griff_++] = static_cast<int16_t>(r);
@@ -145,9 +129,6 @@ void Stellwerk::hand_anwenden(const Griff& g, int64_t sample, int i, double beat
     z.phys_bekannt = true;
     return;
   }
-#ifdef CYPHERDJ_MUTATION_STELLWERK_PICKUP_VOR_VERWURF
-  pickup(r);   // error case: the pickup runs before the discard checks, also for a dead-zone step and a release
-#endif
   if (g.art == GriffArt::freigabe) {   // §7.3 Punkt 4: Freigabe-Geste
     if (z.halter.art == HalterArt::mensch) {
       Halter h;
@@ -192,16 +173,11 @@ void Stellwerk::hand_anwenden(const Griff& g, int64_t sample, int i, double beat
       z.phys_bekannt = true;
       return;
     }
-#ifndef CYPHERDJ_MUTATION_STELLWERK_RESEND_GRIFF
     // 1.12 S3 (AK11 "bewegt"): exactly the known physical position again is a resend without movement. No grip, no pickup, no value, and also
     // no holder change, no hand_beat and no melde_hand: a resend neither takes the regulator over nor extends the 32 beats of the human holder.
     if (p == z.phys) return;
-#endif
     if (plan_haelt) {        // §7.3 Punkt 3: Totzone gegen den Übernahmepunkt
       if (std::fabs(p - z.anker) <= TOTZONE + 1e-9) {
-#ifdef CYPHERDJ_MUTATION_STELLWERK_GRIFF_IN_TOTZONE
-        markiere_griff(r, sample, true);   // error case: a discarded dead-zone step raises the signal
-#endif
         z.phys = p;
         return;
       }

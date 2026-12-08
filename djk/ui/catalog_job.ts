@@ -7,6 +7,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { schreibeAtomar } from './atomar.ts';
 
 export type Phase = 'ruht' | 'scan' | 'merkmale' | 'schreiben' | 'analyse';
 export interface LetzterBau { zeit: string; dateien: number; rc: number; grund?: string }
@@ -41,6 +42,8 @@ export interface FremdBau {
   wurzel: () => string;
   /** Wall-clock limit of one mediathek command (default 15 min). */
   fristMs?: number;
+  /** The quellen.toml the root scan reads (`scan --quellen`): the studio's own file, or the one of a test instance. Not set: the checkout's default. */
+  quellen?: () => string;
 }
 /** What `zeige --json` says, as far as this job reads it. */
 export interface Zeige {
@@ -76,6 +79,7 @@ export class KatalogJob {
   private analyseGrund: string | null = null;
   private kind: ChildProcess | null = null;
   private laeuft = false;
+  private wurzelScan = false;   // the running child is a root scan (scanneWurzel), not a build
   private nachlauf = false;
   private letzterOk = false;   // the last build of the run exited 0
   private timer: NodeJS.Timeout | null = null;
@@ -105,10 +109,37 @@ export class KatalogJob {
   starte(): { laeuft: true } {
     if (this.zu) return { laeuft: true };
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
-    if (this.laeuft) return { laeuft: true };
+    if (this.laeuft) { if (this.wurzelScan) this.nachlauf = true; return { laeuft: true }; }   // a root scan is no build: the asked build follows it
     this.laeuft = true;
     void this.lauf();
     return { laeuft: true };
+  }
+
+  /** Scans one root of quellen.toml (library plan task 2): `scan --nur <root path>` of the media library, then `katalog --wenn-alt`, as the one child at
+   *  nice 10. Waits for a running build first. A failed scan is `rc` not 0 with the last stderr line as `grund`; a failed catalogue step after a good scan is
+   *  only a `hinweis` (the rows are in the library, the next `--wenn-alt` build catches up). `phase` is told when the step changes; `ausgabe` is the scan's
+   *  summary line. A build asked for meanwhile (`anstoss`, `starte`) runs once after the scan. */
+  async scanneWurzel(pfad: string, fristMs: number = FREMD_FRIST_MS, phase?: (p: 'scan' | 'katalog') => void):
+    Promise<{ rc: number; grund?: string; hinweis?: string; ausgabe: string }> {
+    const f = this.o.fremdBau;
+    if (!f) return { rc: -1, grund: 'no media library checkout is configured', ausgabe: '' };
+    while (this.laeuft && !this.zu) await this.ruht();
+    if (this.zu) return { rc: -1, grund: 'the build job is closed', ausgabe: '' };
+    if (this.timer) { clearTimeout(this.timer); this.timer = null; this.nachlauf = true; }   // a debounced build waits for the scan instead of racing it
+    this.laeuft = true; this.wurzelScan = true; this.phase = 'scan'; this.fertig = 0; this.gesamt = null;
+    try {
+      phase?.('scan');
+      const scan = await this.kindLaufen(['--db', f.db, 'scan', ...(f.quellen ? ['--quellen', f.quellen()] : []), '--nur', pfad], 10, fristMs, 'mediathek');
+      if (scan.rc !== 0) return { rc: scan.rc, grund: scan.grund ?? 'the scan failed', ausgabe: scan.letzteStdout };
+      if (this.zu) return { rc: 0, ausgabe: scan.letzteStdout };
+      phase?.('katalog'); this.phase = 'schreiben';
+      const kat = await this.kindLaufen(['--db', f.db, 'katalog', '--wenn-alt'], 10, fristMs, 'mediathek');
+      return { rc: 0, ...(kat.rc !== 0 ? { hinweis: kat.grund ?? 'the catalogue step failed' } : {}), ausgabe: scan.letzteStdout };
+    } finally {
+      this.wurzelScan = false; this.phase = 'ruht';
+      if (this.nachlauf && !this.zu) void this.lauf();   // keeps `laeuft`; lauf() wakes the waiters at its end
+      else { this.laeuft = false; this.zeigeCache = null; for (const w of this.fertigWarten.splice(0)) w(); }
+    }
   }
 
   /** A debounced start request (default 3000 ms). During a build it sets exactly one follow-up run. */
@@ -328,10 +359,7 @@ export class KatalogJob {
     try { const j = JSON.parse(fs.readFileSync(datei, 'utf8')) as { pfade?: unknown }; if (Array.isArray(j.pfade)) pfade = j.pfade.filter((x): x is string => typeof x === 'string'); } catch { /* none yet */ }
     const neu = dazu ? (pfade.includes(pfad) ? pfade : [...pfade, pfad]) : pfade.filter((x) => x !== pfad);
     if (neu.length === pfade.length && neu.every((x, i) => x === pfade[i])) return;
-    fs.mkdirSync(path.dirname(datei), { recursive: true });
-    const tmp = `${datei}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ schema: 1, pfade: neu }));
-    fs.renameSync(tmp, datei);
+    schreibeAtomar(datei, JSON.stringify({ schema: 1, pfade: neu }), { endung: 'tmp' });
   }
 
   /** The sources as the command line knows them: `{ datei, quellen: [{ pfad, typ, fehlt }] }`. Always read afresh. */

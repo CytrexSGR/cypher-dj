@@ -6,11 +6,11 @@ hold eleven options, so option i sits at i / 10.
 Usage:  python3 build_reverb_schimmer_presets.py   then   node ui/presets/tool.ts bauen   (from djk/) to regenerate presets/register.json.
 """
 import json
-import math
 import pathlib
 
+from presets_basis import AUS, knopf_von, slug
+
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 DATUM = "2026-12-05T00:00:00.000Z"
 GERAET = "fx-hall-schimmer"
 
@@ -23,17 +23,6 @@ OPTIONEN = ["-2 oct", "-oct-P5", "-1 oct", "-P5", "-P4", "Off", "P4", "P5", "1 o
 
 def opt(text):
     return OPTIONEN.index(text) / 10
-
-
-def knopf_von(reglerknoten, wert):
-    """Inverse of the regler mapping (centre value at 0.5, each half linear or geometric)."""
-    lo, hi, log = reglerknoten["min"], reglerknoten["max"], bool(reglerknoten.get("log"))
-    mitte = reglerknoten.get("mitte", (lo + hi) / 2 if not log else math.sqrt(lo * hi))
-    if wert == mitte:
-        return 0.5
-    von, bis, off, span = (lo, mitte, 0.0, 0.5) if wert < mitte else (mitte, hi, 0.5, 0.5)
-    t = math.log(wert / von) / math.log(bis / von) if log else (wert - von) / (bis - von)
-    return round(off + span * min(max(t, 0.0), 1.0), 4)
 
 
 # (name, physical values and knob positions, charakter, genre, einsatz, energie, text)
@@ -54,10 +43,6 @@ LISTE = [
      ["wet", "dark", "thick"], ["ambient", "downtempo", "deep_house"], ["breakdown", "intro"], 2,
      "Tail that sinks an octave per round into a dark wash: decay 8 s, size 2, lows up, highs down, mix 30 %, made for a chord stab or a vocal."),
 ]
-
-
-def slug(name):
-    return name.lower().replace(" / ", "-").replace(" ", "-")
 
 
 def main():

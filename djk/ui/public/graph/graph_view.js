@@ -4,6 +4,7 @@
 import { layoutSchichten } from './layout.js';
 import { graphAblehnung } from '../graph_ablehnung.js';
 import { latenzGrund } from '../effects.js';
+import { esc } from '../util.js';
 
 export const GRAPH_TEXT = {
   pult: 'Console',
@@ -33,7 +34,6 @@ const MAX_ZOOM0 = 1.5;
 export const POLL_MS = 2000;
 const KNOPF_SPALTE = { b: 190, h: 30, luecke: 60 };   // the compact knob column of a block graph, left of the layered boxes
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const kurz = (s, n) => { const t = String(s ?? ''); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const zahl = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : '–');
 

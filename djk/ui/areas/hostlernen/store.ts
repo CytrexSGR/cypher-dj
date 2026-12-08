@@ -3,7 +3,7 @@
 // Written atomically; a file that does not parse is reported ("kaputt") and never overwritten.
 import fs from 'node:fs';
 import path from 'node:path';
-import { schreibeAtomar } from '../devices/edges.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 import { LernFehler } from '../learn/store.ts';
 
 export type HostArt = 'surge' | 'rb338' | 'vst3';

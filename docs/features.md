@@ -137,10 +137,10 @@ listed in [Labs](#labs) at the end of this page.
   -12 to +24 semitones and detune by ±50 cents work in the COMPLEX and TONES modes only. TARGET decides where the grid beat falls on
   a hit: As in the material plays the markers as stored, On the hit snaps every marker to the attack next to it. Quantize Audio pulls
   the transients onto a 1/16 grid
-- **Stems**: Separate Stems in a clip's menu splits it with BS-RoFormer on the GPU into drums, bass, other and vocals,
+- **Stems**: Separate Stems in a clip's menu splits it with BS-RoFormer on the GPU (htdemucs on the CPU when there is none, four stems) into drums, bass, other and vocals,
   plus guitar and piano when they carry signal (an empty stem is folded into other). Four to six tracks appear under the
   clip in a group, beat-exact, and the original is muted; one undo step takes it all back. The run shows its progress
-  and can be cancelled. It needs a CUDA GPU, there is no CPU path
+  and can be cancelled. Without a CUDA GPU it runs on the CPU with htdemucs (four stems, slow: about 30 s per minute of audio); the menu says so
 - **Note editor** for single-voice audio clips (a vocal, a lead, a bass line): Detect Notes finds the notes and shows
   them over the clip. Drag a note up or down to change its pitch (up to 24 semitones), drag it sideways to move it in
   time, or drag an edge to stretch it; time snaps to 1/16 of the clip grid, Alt frees it. A neighbour that touched the
@@ -416,16 +416,16 @@ Cypher Comp and Cypher Saturation also ship as VST3 plugins (built with nih-plug
   our 16, a global feedback knob, a decay, sustain and release envelope on every operator, a fixed frequency on operators 1 to 5 and
   feedback on operators 1 to 4 (each as a knob), a stereo stage and seven modulation slots. Sixteen factory presets. Operator waveforms and
   key scaling exist in the `fm` block but only as graph values: there is no knob for them and no preset uses them. It is a flagship: the instrument pickers list the
-  Flagship group first. Measured and tested; not yet heard by a person
+  Flagship group first. Measured and tested; heard by Andreas on 2026-12-06
 - **Sylphe** (`synth-sylphe`): a granular instrument with eight voices that plays its grains from a sample file (the starter sample is
   a short orchestral hit), the vowel wavetable or noise. A file moved up is read from a lower-resolution copy, so it does not alias.
   Window shape, a jitter per axis, a grain budget, and an output stage that removes DC and keeps the bass below 150 Hz mono. Ten
-  factory presets. It reads a file of the sample folder; there is no live input. Measured and tested; not yet heard by a person
+  factory presets. It reads a file of the sample folder; there is no live input. Measured and tested; heard by Andreas on 2026-12-06
 - **Phoenix** (`synth-phoenix`): resynthesis. A sound that was analysed into partials plays on the keys, frozen at one moment or
   running as recorded, with a tilt and a spread of the overtones, a morph from one sound to a second and a noise part per voice.
   Sixteen knobs, five presets and four factory sounds made from our own instruments; the starter installs them. The PHOENIX button on
-  the cut strip of the STUDIO workbench builds a device of the same kind from a cut of your own. Levels were measured; not yet heard
-  by a person
+  the cut strip of the STUDIO workbench builds a device of the same kind from a cut of your own. Levels were measured; the shipped sounds
+  were heard by Andreas on 2026-12-06 (the frozen sound was retuned and darkened afterwards), a sound you analyse yourself is not judged
 - **Drums 909 and Drums 808**: two complete drum machines in one graph each. One MIDI channel plays the whole kit, the
   note picks the drum, the knobs tune the kit, and one bus (drive and a DJ filter) closes it
 - **Filterbox**: an effect graph with six filter models (ladder, diode, comb, vowel and others), three modulation
@@ -443,7 +443,8 @@ Cypher Comp and Cypher Saturation also ship as VST3 plugins (built with nih-plug
   the tremolo doubles as an auto-pan; sixteen factory presets
 - **Thirty more effect devices** for Cypher Modular (equalisers and utilities, modulation, channel strips and delays, pitch
   and reverbs), three presets each, built from the existing blocks; the list is in [Cypher Modular](cypher-modular.md). Built and
-  measured, not yet judged by a listener
+  measured; seven of them (Nine Rooms, Shimmer Hall, Diatonic Eight, Rotor, Triple Chorus, Torn Hall, Taps) were heard by Andreas on
+  2026-12-06, the other 23 not yet judged by a listener
 
 ## More in the box
 
@@ -573,7 +574,7 @@ The lists above are the headline. Also in there:
 - **Extra pattern streams**: five more channels (erz/5 to erz/7, erz/9 and erz/10) can each carry a Cypher
   Modular graph, started with `djk-start --strudel --bk-stroeme`; they can be recorded onto production tracks. The
   graph knobs can be learned onto a MIDI controller, and a project remembers which graph sits on which channel
-- **The agent's side**: 135 tools in the MCP server. Besides playing it can measure a deck behind its
+- **The agent's side**: 146 tools in the MCP server. Besides playing it can measure a deck behind its
   closed fader, read the levels of the last seconds, wait on the master clock for a number of bars, run
   automation tracks and ramps over bars, and cancel everything it started. `maschine` plays and edits the groove machines, and `weiter` makes one move of a prepared set by voice: it picks the next unplayed set track that fits the running deck, loads it on a free closed deck, starts it on the next bar, listens for four bars and sets the trim. The MCP tools have no proposal call: a plan
   is offered as a proposal through the conductor (`djk-spiel plan`), and the human accepts or rejects it with one key.
@@ -679,8 +680,8 @@ mostly against a silent test sink. Not benchmarks.
 
 ## Known limits
 
-- **Link and MIDI clock are measured on a silent test instance and once on the silent production studio (0.14 ms), not yet with a second
-  device on a real network.** While the core
+- **Link is measured on a silent test instance and once on the silent production studio (0.14 ms), MIDI clock on the test instance only;
+  neither with a second device on a real network.** While the core
   keeps its cycle a Link follower sits within 0.4 ms of the studio's beat and bar one (see [Measured](#measured)); the test instance's
   core overran its cycle about once a second during the run, and in the second after such an overrun the error reached up to 32 ms
   and a MIDI clock tick can be lost (18 of about 8000). Finding each other was unreliable at first (two of the library's sockets could end up on
@@ -694,22 +695,30 @@ mostly against a silent test sink. Not benchmarks.
   deck event (start, jump, hotcue) a bridge of about 0.1 s plays in varispeed until the stretcher takes over.
   A deck started by hand does not start while a tempo change is pending or ramping: from the moment the tempo
   changes until the end of its one-bar ramp, which begins on the next downbeat.
-- Linux with PipeWire (JACK API) only, tested on Ubuntu 24.04 and 26.04 (the package smoke test runs on both). Pro-Audio device profiles cannot be
-  used as outputs yet.
+- Linux with PipeWire (JACK API) only, tested on Ubuntu 24.04 and 26.04 (the package smoke test runs on both, on a silent sink). A release
+  candidate of the package also played the demo for 15 minutes through the built-in sound card of a laptop (speakers muted, nobody
+  listened): no dropout reported by the studio, two counted by PipeWire at the card, no comparison run without cypher-dj. Pro-Audio device
+  profiles cannot be used as outputs yet.
 - The headphone path has been checked for signal and level on one USB DAC; its latency and unplugging and
   replugging a device have not been measured.
-- Bar one (the downbeat) is decided by a vote: where the track becomes audible, where the kick comes back after a break, the first kick, and the beat tracker. Against 292 grids and cue points set by hand in Traktor it matched 99 % (the earlier rule 92 %); about 1 in 100 tracks shows "downbeat?" and needs a look. Tracks that start with a pickup or never drop the kick have fewer witnesses.
+- Bar one (the downbeat) is decided by a vote: where the track becomes audible, where the kick comes back after a break, the first kick, and the beat
+  tracker. Against 292 grids and cue points set by hand in Traktor it matched 99 % (289 of 292; 98.6 % on the 215 of them that were not used to tune the
+  rule; the earlier rule 92 %); about 1 in 100 tracks shows "downbeat?" and needs a look. The sample is techno, tech house and house of one library, and the
+  reference is the owner's habit of setting a cue on the start of a phrase: breakbeat, drum and bass and live drums are not covered. Tracks that start with a
+  pickup or never drop the kick have fewer witnesses.
 - The instrument round trip (core to Surge XT and back, about 11 ms) is compensated by sending notes early;
   the value was measured against the real instrument at one audio buffer size (256 frames); the offset scales
   with the buffer size and has been checked in software at 128 and 512.
 - Human and agent are told apart by a label on localhost. That is a convention, not a security boundary.
-  Do not expose the ports to a network. The optional tablet access is the one exception: it listens on your
+  Do not expose the ports to a network. Since 2026-12-07 a web page open in your browser on another site is refused by the hub and the
+  cue server (Origin and Host are checked), and the page server refuses its POST requests; programs of your user are not stopped. The optional tablet access
+  is the one exception: it listens on your
   home-network address only when switched on, and every request except the one-time pairing link needs a pairing cookie.
 - Agent keys separate agents from each other, not from other programs of the same user: any program of that user can
   read the key file or act as the person at the machine.
 - The measurement rule covers decks; the pattern channels are deliberately exempt.
-- Stem separation needs an NVIDIA GPU with CUDA and about 4.5 GB of free video memory; there is no CPU path, and without
-  a GPU the request is refused. Up to 600 s of source per run. The weights of the model are downloaded from their
+- Stem separation is fast only on an NVIDIA GPU with CUDA and about 4.5 GB of free video memory (six stems); without a GPU it runs on the CPU
+  with four stems, about 30 s per minute of audio and about 1.6 GB plus 0.2 GB of free main memory per minute of audio, and a busy GPU is never replaced by the CPU on its own (the menu offers it). Up to 600 s of source per run. The weights of the model are downloaded from their
   Hugging Face repository (checked by sha256), which does not state a license for them: see
   [THIRD_PARTY.md](../THIRD_PARTY.md) before any commercial use.
 - Stems are not sample-identical to the warped original: summed after warping they left a residual of about -8 dB when
@@ -746,7 +755,6 @@ mostly against a silent test sink. Not benchmarks.
 - The mix tools are costly at their maximum: with every gate, utility, multiband and limiter switched on at once, with
   true peak, the callback did not hold its cost gate in most runs of 60 s (2026-11-03). With the tools off, with the limiters
   built, or with a typical setting it held the gate in every run.
-- The tracker view (TRACKER) is built and covered by its tests, but it is on none of the six journeys and a person has not yet judged its sound by ear.
 - The multi-core paths were measured on one 8-core machine. The channel limiters on the DJ buses are off by default.
 - Sounds saved from a loop into the pattern channels play at their recorded speed, and parameter rides on the
   hosted instrument keep their duration in seconds; neither follows tempo changes yet.
@@ -825,7 +833,7 @@ Labs features without a control in the page (hardware, operations, or only reach
 - Plugin parameter learning and panels: the panel is built automatically from the parameter list of the plugin, own panels are not built
 - Windows plugins through yabridge and Wine
 - Native Instruments (Kontakt) route
-- Stem separation of an audio clip (drums, bass, other, vocals; BS-RoFormer on the GPU): guitar and piano are placed as well when they carry signal
+- Stem separation of an audio clip (drums, bass, other, vocals; BS-RoFormer on the GPU, htdemucs on the CPU): guitar and piano are placed as well when they carry signal
 - Loudness per track, offline on request
 - Structure and cue suggestion pipeline
 - Stream bounce: record a Cypher Modular instrument into a project in one call

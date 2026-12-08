@@ -17,7 +17,7 @@ type OhneId = Omit<Note, 'id'>;
 // no target (`wendeMusterAn`). With `loopTakte` 0 (a scene order: the loop is decided by the evaluation) the answer is an object with `loop_takte`;
 // for a known loop a plain list of notes is enough. `spur` is the track the notes are for (a kit track maps sound names to its lanes).
 export type Auswertung = { noten: OhneId[]; loop_takte?: number; huellkurven?: Huellkurve[]; ohne_ziel?: string[];
-  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send' | 'kein_kit_parameter'> };
+  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send' | 'kein_kit_parameter' | 'kein_knopf'> };
 export type StrudelNoten = (code: string, loopTakte: number, spur?: Spur) => OhneId[] | Auswertung;
 
 const NAME_MAX = 80;

@@ -15,11 +15,9 @@ Choices that are not measured (the source gives no range): feedback 0..0.95, rev
 and In gain -60..+12 dB, pitch +-2400 cent.  The reverb's decay stops at 60 s (the `fdn` block clamps there).
 """
 import math
-import pathlib
 
-from build_modulation import graph, knob, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, regler, wahl_steuerung
 
-HIER = pathlib.Path(__file__).parent
 DB_ZU_ST = 1.9931535      # semitones per dB: 12 * log2(10) / 20, so `transponiere` (hz 1) is a gain of 10^(dB/20)
 
 # knob numbers (13 knobs)
@@ -181,11 +179,7 @@ GERAETE = {"fx-rueck-pitch": rueck_pitch}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

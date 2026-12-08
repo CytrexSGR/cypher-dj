@@ -7,8 +7,6 @@
 //             quittiert; ab dem Ring in jedem Zyklus keylock_hoerweg() = 1, Unterläufe 0, aufgegeben 0, Tonhöhe je 100-ms-Fenster
 //             ±2 ct, kein Null-Lauf (die Gegenprobe ist der Fehlerfall: ohne Antrieb spielt das Deck Varispeed, +90 ct)
 //   rueckfall keylock_maschine r3: derselbe Weg startet die Fäden (keylock_faeden_laufen() true), Bungee nicht
-// Fehlerfall (CMake test_mutation, WILL_FAIL): CYPHERDJ_MUTATION_KEIN_ANTRIEB (niemand treibt die Dehner: der Ring wird nie
-// hörbar, deck rot).
 #include <unistd.h>
 
 #include <algorithm>

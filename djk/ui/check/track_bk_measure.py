@@ -8,8 +8,6 @@ the magnitude weighted spectral centroid per bar (the cutoff barely moves the le
 
 Verdict "ok": the lowest bar is at most 0.7 of the level before the track AND the highest bar is at least 1.15 of it.
 A track that is acknowledged by the kern but does not reach the graph leaves the centroid flat: verdict "flach".
-Positive control for the instrument: run it against the kern built with CYPHERDJ_MUTATION_BK_RAMPE_TOTZONE
-(target cypherdj-kern-mutation-bk-rampe), it must say "flach" there and "ok" with the normal kern.
 
 Usage: track_bk_measure.py --instanz i [--kanal erz/3] [--knopf 1] [--graph lead] [--takte 2,2,1]
 Needs: numpy, parec (PipeWire), a running instance started with --strudel and an erzeuger3 with a MIDI target (--ziel midi:2:1).

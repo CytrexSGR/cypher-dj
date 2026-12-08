@@ -23,6 +23,7 @@ import {
   sliceZeilen, klickBefehle, wertBefehle, rueckBefehle, pitchZellen, pitchBefehle, knopfSpuren, knopfZellen, knopfBefehle, knopfZiel,
   PITCH_MIN, PITCH_MAX, SCHRITT, SCHRITTE_TAKT, MAX_TAKTE, musterZellen, fensterSpanne, weite,
 } from './grid.js';
+import { klemme } from '../util.js';
 
 export const RASTER_TEXT = {
   titel: 'NOTES',
@@ -69,7 +70,6 @@ const REIHEN_ART = (art) => art === 'drum' || art === 'slice';   // one row per 
 const LANE_REIHE = (art) => art === 'drum';
 const EPS = 1e-9;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const betontNr = (nr) => nr % 4 === 1;
 const klassen = (...k) => k.filter(Boolean).join(' ');
 

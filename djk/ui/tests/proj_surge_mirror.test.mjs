@@ -110,3 +110,23 @@ test('T5.2 slot 2: the entries of a track on slot 2 go to wirt-arr2.sock, not to
   assert.deepEqual(h2.fahrten(), [['a_filter1_cutoff', 9, 0]]);
   assert.deepEqual(h1.fahrten(), []);
 });
+
+// Regler überall, strand F: a parameter whose CC row has a geraet.cc<c> envelope on a clip of the track is driven by the core (CC into the host); the mirror
+// neither sends `fahre` for it nor takes an earlier value back (the CC is the only writer, last writer wins)
+test('F: a parameter with a cc envelope on a clip of the track is not mirrored (no fahre), the other entries are', async (t) => {
+  const { s, h } = await aufbau(t, { a_ws_drive: 0, a_filter1_cutoff: 3 });
+  await s.neu('W', 'andreas');
+  await s.aendern({ rev: 0, label: 'Lead', befehle: neueSpur({ a_ws_drive: 5, a_filter1_cutoff: 20 }) }, 'andreas');
+  assert.ok(await warteBis(() => h.fahrten().length >= 2));
+  h.befehle.length = 0;
+  await s.aendern({ rev: 1, label: 'Clip', befehle: [{ befehl: 'clip_neu', spur_id: 's1', art: 'midi', start_beat: 0, laenge_beats: 4, noten: [{ id: 'n1', beat: 0, laenge: 1, ton: 60, vel: 90 }] }] }, 'andreas');
+  const r = await s.aendern({ rev: 2, label: 'Env', befehle: [{ befehl: 'huellkurve_setzen', clip_id: 'c1', ziel: 'geraet.cc103', punkte: [{ beat: 0, wert: 0.5 }] }] }, 'andreas');
+  assert.equal(r.code, 200, JSON.stringify(r));
+  await s.wirtSpiegel();
+  h.befehle.length = 0;
+  const r2 = await s.aendern({ rev: 3, label: 'Map', befehle: [{ befehl: 'spur_aendern', spur_id: 's1', geraet: SURGE({ a_ws_drive: 6, a_filter1_cutoff: 21 }) }] }, 'andreas');
+  assert.equal(r2.code, 200, JSON.stringify(r2));
+  await s.wirtSpiegel();
+  assert.deepEqual(h.fahrten(), [['a_filter1_cutoff', 21, 0]], 'a_ws_drive (CC 103) is driven by the envelope: no fahre, and no take-back either');
+  assert.equal(h.werte.a_ws_drive, 5, 'the host value stays what it was');
+});

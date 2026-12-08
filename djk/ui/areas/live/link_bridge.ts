@@ -4,7 +4,7 @@
 // server sends it whenever the bridge says something else (bridge restarted, page server restarted). No file: off.
 import dgram from 'node:dgram';
 import fs from 'node:fs';
-import path from 'node:path';
+import { schreibeAtomar } from '../../atomar.ts';
 import { kodiere, lies } from '../../../conductor/src/osc.ts';
 
 export const FRAGE_MS = 500;
@@ -108,10 +108,7 @@ export class LinkBruecke {
     this.wunsch = an;
     try {
       const datei = this.o.datei();
-      fs.mkdirSync(path.dirname(datei), { recursive: true });
-      const tmp = `${datei}.${process.pid}.neu`;
-      fs.writeFileSync(tmp, JSON.stringify({ v: 1, an }));
-      fs.renameSync(tmp, datei);
+      schreibeAtomar(datei, JSON.stringify({ v: 1, an }), { endung: 'neu' });
     } catch (err) { this.o.log?.({ typ: 'link_nicht_gesichert', text: (err as Error).message }); }
   }
   private sende(adresse: string, typen: string, werte: number[]): void {

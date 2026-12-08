@@ -43,9 +43,7 @@ bool Arrangement::freeze(ArrFreeze* f, int quant, bool von_cypher, int64_t s, in
   freeze_ = f;
   freeze_gestartet_bei_ = -1;
   loop_gemerkt_ = loop_an_;
-#ifndef CYPHERDJ_MUTATION_ARR_FREEZE_LOOP_BLEIBT
   loop_an_ = false;   // linear von von_beat bis zum Ende des Nachlaufs
-#endif
   stopp_s_ = ende;
   return true;
 }
@@ -56,11 +54,7 @@ void Arrangement::freeze_abgriff(int64_t s0, int m) {
   const int i = f.spur - 1;
   const int64_t a = std::max(s0, f.start_s), e = std::min(s0 + m, f.start_s + f.frames);
   float* d = f.daten.data();
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_NACH_FADER
-  const float g = w_[i][0].w <= -120.0f ? 0.0f : std::pow(10.0f, w_[i][0].w / 20.0f);   // Fehlerfall: nach dem Fader
-#else
   const float g = 1.0f;
-#endif
   for (int64_t s = a; s < e; ++s) {
     const int64_t j = 2 * (s - f.start_s);
     d[j] = bus_l_[i][s - s0] * g;
@@ -86,10 +80,8 @@ void Arrangement::freeze_ende(int64_t s, int32_t status) {
   freeze_fertig_ = freeze_;
   freeze_ = nullptr;
   loop_an_ = loop_gemerkt_;
-#ifndef CYPHERDJ_MUTATION_ARR_FREEZE_START_BEAT_BLEIBT
   start_beat_ = start_gemerkt_;   // Fix L10 (vorher blieb von_beat stehen: gemessen 8,0 -> 2,0)
   klammer_vorn_ = klammer_vorn_gemerkt_;
-#endif
   geaendert_ = true;
 }
 

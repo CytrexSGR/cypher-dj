@@ -1,6 +1,7 @@
 // RB-338 face: pure conversion between a machine cell (spec 3.3, midi notes) and 16 step keys.
 // One step = 0.25 beat. No DOM. Slide = overlap of a note with the next one (the unroller emits a late off, art 2);
 // tie (`halten`) = the note continues over the following steps.
+import { klemme } from '../util.js';
 
 export const RB_BASIS = 36;          // pitch of key C at octave 0 (c1 in the page's note names)
 export const RB_VEL = 100;
@@ -11,7 +12,6 @@ export const AKZENT_AB = 111;               // accent band of the text notation
 const EPS = 1e-6;
 
 const schrittVon = (beat) => Math.floor(beat * 4 + EPS);
-const klemme = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const pause = () => ({ gate: 'pause', taste: 0, oktave: 0, akzent: false, slide: false });
 
 // Notes of the cell placed on a step: { i -> notes[] } plus the primary (lowest pitch) of each step.

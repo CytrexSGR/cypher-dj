@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { modellQuelle } from './support/model_source.mjs';
-import { element } from './support/dom_mock.mjs';
+import { element, installiereDomMitStil } from './support/dom_mock.mjs';
 import { bouncePunkte } from '../public/production/bounce.js';
 import { mergePunkte } from '../public/production/merge.js';
 import * as R from '../public/production/rack_device.js';
@@ -126,7 +126,7 @@ test('every visible string of the rack panel is English (printable ASCII, no Ger
 });
 
 function binde() {
-  globalThis.document = { createElement: (t) => Object.assign(element(t), { style: { setProperty() {} }, value: '', querySelector: () => Object.assign(element(), { style: { setProperty() {} }, value: '' }), querySelectorAll: () => [] }) };
+  installiereDomMitStil();
   const els = { koepfe: Object.assign(element(), { children: [], insertBefore(el) { this.children.push(el); } }) }; const $ = (k) => (els[k] ??= element());
   const beim = [], log = [];
   bindeSpuren({ st: {}, $, aendere: (l, b) => log.push([l, b]), aendereAus() {}, beimProjekt: beim, beimBild: [], beimEreignis: [] });

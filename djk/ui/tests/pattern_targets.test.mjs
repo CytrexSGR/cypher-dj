@@ -75,14 +75,15 @@ test('an unknown graph gives kein_filter', () => {
   assert.deepEqual(r.ohne_ziel_gruende, { cutoff: 'kein_filter', resonance: 'kein_filter' });
 });
 
-test('a kit and a Surge track give kein_filter', () => {
+test('a kit track gives kein_filter; a Surge track takes cutoff on the CC row (strand F)', () => {
   const kit = { id: 'sk', nr: 4, name: 'Kit', farbe: '#fff', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit: 'k' }, fader_db: 0, pan: 0, mute: false, solo: false, clips: [] };
   const klaenge = [{ name: 'bd:0', note: 0 }];
   const rk = wende(kit, 's("bd").cutoff(800)', klaenge);
   assert.deepEqual(rk.ohne_ziel_gruende, { cutoff: 'kein_filter' });
   const surge = specProjekt().spuren[2];
   const rs = wende(surge, 'note("c2").cutoff(800)');
-  assert.deepEqual(rs.ohne_ziel_gruende, { cutoff: 'kein_filter' });
+  assert.equal(rs.ohne_ziel_gruende, undefined);
+  assert.deepEqual(rs.huellkurven.map((h) => h.ziel), ['geraet.cc74'], 'absolute 0..1, no base');
 });
 
 test('RB-338 keeps its rows: the cutoff envelope is the one of the table', () => {

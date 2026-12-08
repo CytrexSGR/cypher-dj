@@ -242,3 +242,5 @@ server_deck_abschnitte.test.mjs
 server_cues_uebernehmen.test.mjs
 abschnitt_run.test.mjs
 clock_controls.test.mjs
+fields.test.mjs
+prepare_after_erfolg.test.mjs

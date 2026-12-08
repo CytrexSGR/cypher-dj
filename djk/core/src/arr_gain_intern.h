@@ -32,11 +32,7 @@ inline float hk_halten(AutoLane& lane, double clip_beat, float& db, float& lin) 
 // The glide after a swap that changed only the table: from `alt` (the factor played at the swap sample `ab`) to `lin` over ARR_NAHT samples, linear. ab < 0: no glide.
 inline float hk_gleiten(float lin, float alt, int64_t ab, int64_t t) {
   if (ab < 0 || t - ab >= ARR_NAHT) return lin;
-#ifdef CYPHERDJ_MUTATION_ARR_HK_TAUSCH_HART
-  return lin;   // error case: the new table takes effect at once, the gain jumps at the swap
-#else
   return alt + (lin - alt) * static_cast<float>(std::max<int64_t>(t - ab, 0)) / ARR_NAHT;
-#endif
 }
 
 }  // namespace cdj

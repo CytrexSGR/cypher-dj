@@ -12,7 +12,7 @@ import { GRAPH_NAME, graphenOrdner } from '../graphs.ts';
 import { geraetName } from './device.ts';
 import { SCHNITT_ID, SchnittFehler, liesSchnitt, samplerOrdner, type Ordner, type Schnitt } from './schnitt.ts';
 import { erkenneGrundton, grundVorschlag, type Erkannt } from './tone_hoehe.ts';
-import { pruefeBkSchreiben } from './bk_schutz.ts';
+import { pruefeBkSchreiben, schreibeBkAtomar } from './bk_schutz.ts';
 
 /** A cut id of at most this many characters goes into the graph name as it is. */
 export const TON_KURZ_MAX = 25;
@@ -115,12 +115,6 @@ const arg = (text: string): SchnittFehler => new SchnittFehler(400, 'argument_un
 const json = (x: unknown): string => `${JSON.stringify(x, null, 2)}\n`;
 const tmpName = (datei: string): string => `${datei}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
 
-const einsFile = (datei: string, inhalt: string): void => {
-  pruefeBkSchreiben(datei);
-  fs.mkdirSync(path.dirname(datei), { recursive: true });
-  const tmp = tmpName(datei);
-  try { fs.writeFileSync(tmp, inhalt); fs.renameSync(tmp, datei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
-};
 /** Writes `datei` only when it does not exist (temp file plus hard link, which fails with EEXIST): false when the name is taken. */
 const neuFile = (datei: string, inhalt: string): boolean => {
   pruefeBkSchreiben(datei);
@@ -203,8 +197,8 @@ export function legeTon(a: { schnitt_id: string; von: number; bis?: number; grun
     const f = dateien(kandidat, o);
     if (!neuFile(f.graph, json(tonGraph(datenVon(kandidat))))) continue;   // the name was taken meanwhile: the next number
     try {
-      einsFile(f.panel, json(tonPanel(datenVon(kandidat))));
-      einsFile(f.ton, json(kandidat));
+      schreibeBkAtomar(f.panel, json(tonPanel(datenVon(kandidat))));
+      schreibeBkAtomar(f.ton, json(kandidat));
     } catch (e) { entferne(f.graph, f.panel, f.ton); throw e; }
     t = kandidat;
   }
@@ -257,9 +251,9 @@ export function setzeGrund(graph: string, note: number, o: Ordner = {}): Ton {
   if (!alt) throw new SchnittFehler(404, 'ton_unbekannt', `tone ${String(graph)} does not exist`);
   const neu: Ton = { ...alt, grund: note, grund_quelle: 'hand' };
   const f = dateien(neu, o);
-  einsFile(f.graph, json(tonGraph(datenVon(neu))));
-  try { einsFile(f.ton, json(neu)); } catch (e) {
-    try { einsFile(f.graph, json(tonGraph(datenVon(alt)))); } catch { /* the original error is the one to report */ }
+  schreibeBkAtomar(f.graph, json(tonGraph(datenVon(neu))));
+  try { schreibeBkAtomar(f.ton, json(neu)); } catch (e) {
+    try { schreibeBkAtomar(f.graph, json(tonGraph(datenVon(alt)))); } catch { /* the original error is the one to report */ }
     throw e;
   }
   return neu;

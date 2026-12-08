@@ -77,15 +77,9 @@ struct DehnerSumme {
 // Einen Abschnitt von n Samples fortschreiben; f(j): der gehörte Faktor am Sample j des Abschnitts.
 template <class F>
 inline void dehner_summe_abschnitt(DehnerSumme& P, int n, F&& f) noexcept {
-#ifdef CYPHERDJ_MUTATION_DEHNER_P_JE_SAMPLE
-  double p = P.wert();  // Fehlerfall (Stand Task 5): je Sample in einem double, wie bis Task 5 (Test dehner_p_summe rot)
-  for (int j = 0; j < n; ++j) p += f(j);
-  P.setze(p);
-#else
   double s = 0.0;
   for (int j = 0; j < n; ++j) s += f(j);
   P.addiere(s);
-#endif
 }
 
 // Das Band einer Quelle (Deck-Material, Loop, Aufnahme). Vertrag für band():
@@ -155,14 +149,9 @@ struct AnsatzAuftrag {
 // die Nummern laufen 1, 2, ..., 0xFFFFFFFF, 1, ... (0 wird nie vergeben), über den Überlauf fehlt darum eine Stelle. letzte = 0:
 // noch nichts gelesen.
 inline uint32_t dehner_wechsel_luecke(uint32_t letzte, uint32_t nr) noexcept {
-#ifdef CYPHERDJ_MUTATION_DEHNER_LUECKE_ALT
-  const uint32_t l = nr - letzte - 1;  // Fehlerfall (Stand be2a7ef0): zählt am Überlauf ein Überschreiben zu viel
-  return l < 0x80000000u ? l : 0;
-#else
   uint32_t l = nr - letzte - 1;
   if (letzte != 0 && nr <= letzte) --l;  // über den Überlauf: die übersprungene 0 ist kein Auftrag
   return l < 0x80000000u ? l : 0;
-#endif
 }
 
 struct WechselAuftrag {

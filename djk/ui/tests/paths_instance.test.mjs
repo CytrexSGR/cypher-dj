@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import * as P from '../paths.ts';
 
-const FEST = ['mediathek', 'analyse', 'bibliothek_konfig', 'surge_werk', 'plugin_index', 'umgebung', 'pruefen', 'quellen', 'referenzen'];
+const FEST = ['mediathek', 'analyse', 'bibliothek_konfig', 'surge_werk', 'plugin_index', 'umgebung', 'pruefen', 'quellen', 'referenzen', 'vorbereitung'];
 // Kept on the real place on purpose (reason in the inventory): core kinds (the kern reads the one real folder, djk-start passes the env), read-only machine data.
 const BLEIBT_ECHT = new Set(['kits', 'loops', 'surge_werk', 'umgebung']);
 
@@ -16,11 +16,11 @@ const BETRIEB_ARTEN = { projekte: '<H>/cypherdj/werke/projekte', module: '<H>/cy
   presets: '<H>/cypherdj/werke/presets', klaenge: '<H>/cypherdj/werke/klaenge', kollektionen: '<H>/cypherdj/werke/sammlungen/kollektionen',
   raster: '<H>/cypherdj/werke/korrekturen/raster', hotcues: '<H>/cypherdj/werke/korrekturen/hotcues', kits: '<H>/.config/cypherdj/kits',
   loops: '<H>/.config/cypherdj/loops', geraete: '<H>/.config/cypherdj/baukasten', loopsets: '<H>/cypherdj/werke/loopsets', bestand: '<H>/cypherdj/werke/bestand',
-  sammlungen: '<R>/bibliothek/sets', muster: '<R>/bibliothek/muster', journal: '<H>/cypherdj/journal', importe: '<H>/cypherdj/werke/importe', mitschnitte: '<H>/cypherdj/werke/mitschnitte', inhalt: '<H>/cypherdj/inhalt' };
+  sammlungen: '<R>/bibliothek/sets', muster: '<R>/bibliothek/muster', journal: '<H>/cypherdj/journal', importe: '<H>/cypherdj/werke/importe', mitschnitte: '<H>/cypherdj/werke/mitschnitte', inhalt: '<H>/cypherdj/inhalt', cdj: '<H>/cypherdj/werke/cdj' };
 const BETRIEB_FEST = { mediathek: '<H>/.local/share/cypherdj/mediathek/mediathek.sqlite', analyse: '<H>/werkstatt/cypher-dj-analyse',
   bibliothek_konfig: '<H>/.config/cypherdj/bibliothek.json', surge_werk: '<H>/.local/share/cypherdj/surge-daten/usr/share/surge-xt/patches_factory',
   plugin_index: '<H>/.local/state/cypherdj/plugins/index.json', umgebung: '<H>/.config/cypherdj/umgebung.env', pruefen: '<H>/cypherdj/pruefen',
-  quellen: '<H>/cypherdj/quellen.toml', referenzen: '<H>/cypherdj/werke/referenzen' };
+  quellen: '<H>/cypherdj/quellen.toml', referenzen: '<H>/cypherdj/werke/referenzen', vorbereitung: '<H>/cypherdj/werke/vorbereitung' };
 
 function mitUmgebung(h, instanz, extra, f) {
   const alt = { ...process.env };
@@ -93,6 +93,7 @@ test('instanz paths: the stores that already lived in /dev/shm keep their folder
       assert.equal(P.rasterOrdnerVorgabe('e'), '/dev/shm/cypherdj-e/raster');
       assert.equal(P.hotcueOrdnerVorgabe('e'), '/dev/shm/cypherdj-e/hotcues');
       assert.equal(P.referenzOrdnerVorgabe('e'), '/dev/shm/cypherdj-e/referenzen');
+      assert.equal(P.vorbereitungOrdnerVorgabe('e'), '/dev/shm/cypherdj-e/vorbereitung');
       assert.equal(P.analyseVorgabe('e'), null);
     });
   } finally { fs.rmSync(h, { recursive: true, force: true }); }

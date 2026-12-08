@@ -31,44 +31,22 @@ void Mixer::spek_blockanfang(int n) noexcept {
   if (sel < 0 || sel > SPEK_MASTER) sel = 0;
   if (sel == spek_ist_) return;
   spek_ist_ = sel;
-#ifndef CYPHERDJ_MUTATION_SPEK_OHNE_UNGERADE   // error case: no odd phase (one bump after the stores): a reader between the stores sees the old generation
   spek_gen_.fetch_add(1, std::memory_order_relaxed);   // odd: a change is being written; ordered before the stores by their release
-#endif
   if (spek_fenster_haken_) spek_fenster_haken_(spek_fenster_ctx_, 0);
   spek_quelle_.store(sel, std::memory_order_release);
   if (spek_fenster_haken_) spek_fenster_haken_(spek_fenster_ctx_, 1);
-#ifdef CYPHERDJ_MUTATION_SPEK_SCHNITT_NULL   // error case: the cut is 0, nothing of the old source is dropped
-  spek_schnitt_.store(0, std::memory_order_release);
-#else
   spek_schnitt_.store(spek_->schreib_position(), std::memory_order_release);
-#endif
   if (spek_fenster_haken_) spek_fenster_haken_(spek_fenster_ctx_, 2);
-#ifndef CYPHERDJ_MUTATION_SPEK_GEN_STUMM   // error case: the generation is not bumped, the network thread never sees a change
-#ifdef CYPHERDJ_MUTATION_SPEK_OHNE_UNGERADE
-  spek_gen_.fetch_add(2, std::memory_order_release);   // the old code: one step per change, the same count as odd + even
-#else
   spek_gen_.fetch_add(1, std::memory_order_release);   // even again: source and cut belong together
-#endif
-#endif
 }
 
 void Mixer::spek_abgriff(int k, int n) noexcept {
-#ifdef CYPHERDJ_MUTATION_SPEK_IMMER_SCHREIBEN   // error case: the tap writes also while the selector is 0
-  if (spek_ist_ == 0 && k != 0) return;
-#elif defined(CYPHERDJ_MUTATION_SPEK_TAP_VERSCHOBEN)   // error case: the neighbour channel is tapped
-  if (spek_ist_ != k) return;
-#else
   if (spek_ist_ != k + 1) return;
-#endif
   spek_->schreibe(kz_[k]->abgriff(0), kz_[k]->abgriff(1), n);
 }
 
 void Mixer::spek_master(int n) noexcept {
-#ifdef CYPHERDJ_MUTATION_SPEK_MASTER_VERSETZT   // error case: the master tap answers to the selector one below (the last strip's number)
-  if (spek_ist_ != SPEK_MASTER - 1) return;
-#else
   if (spek_ist_ != SPEK_MASTER) return;
-#endif
   spek_->schreibe(sum_l_, sum_r_, n);
 }
 

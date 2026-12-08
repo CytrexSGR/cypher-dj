@@ -36,6 +36,7 @@ and start. A neutral start gives you no measure for the next decision.
 | what to start with when you begin from nothing; a 16-bar hat ramp; reverse crashes and riser devices | `references/arrangement.md` A22, A6, A11 |
 | a backbeat behind the beat ("hip"), or note length as part of the groove | `references/rhythm.md` R18, R19 |
 | keeping it alive over minutes: fills, variations, rides, takes instead of scene stitching | `references/motion.md` |
+| which knob of an instrument moves its sound, and which knobs do nothing | `references/knobs.md` (measured per instrument) |
 | choosing and shaping a sound (patch, envelope, filter, saturation) | `references/sound.md` |
 | which of the newer instruments and effects fits a sound (resynthesis, FM, grains, reverbs, EQs, detune), or a dub chord found by ear | `references/sound.md` K23, K24 |
 | levels, EQ, space, sidechain, loudness, "muddy", "thin" | `references/mix.md` |
@@ -43,6 +44,13 @@ and start. A neutral start gives you no measure for the next decision.
 | how big a fader, send or EQ move must be for a live change | `references/mix.md` X20 |
 | the bass and a stab answering each other; a slow blend in hypnotic techno | `references/motion.md` M8, M18 |
 | chords with a changing position, a chord from outside the key, a melody with a shape | `references/harmony.md` H20, H21, H22 |
+| swing, quantise strength, humanising a copy, choke pairs, polyrhythm layers, a tempo from the bass root | `references/rhythm.md` R20 to R31 |
+| movement inside a note or a bar (LFO fade-in, two LFO clocks, wobble rate, pan moves, swells, tempo bumps, a filter envelope of one bar) | `references/motion.md` M21 to M36 |
+| detune sized by register or tempo, layers by arrival time, a synth snare, FM, grains, a rotary speaker, a moving flanger | `references/sound.md` K26 to K38 |
+| depth moves, reverb length by role, cold or liquid reverb chains, a short hit that sounds quiet | `references/mix.md` X21 to X27 |
+| phrases and breath, voices on separate lines, voicing by register, chord strum, a pure-ratio chord stack | `references/harmony.md` H23 to H29 |
+| arpeggio stages and holes, articulation per step, small pitch gestures | `references/sequences.md` S16 to S20 |
+| the octave double of a bass | `references/bass.md` B17 |
 
 When the human describes a problem in their words, start here:
 
@@ -51,6 +59,7 @@ When the human describes a problem in their words, start here:
 | "stumbling", "off", "it trips" | a part sits on the wrong grid positions or its notes are too long for the gaps | `rhythm.md`, `harmony.md` (stabs) |
 | "stiff", "no groove" | every hit at the same velocity, no offbeat or syncopation, no swing on the hats | `rhythm.md` |
 | "boring", "gets old", "only a loop" | nothing changes at the end of 8 or 16 bars, no ride under the sections, a draft stitched from scenes | `motion.md`, `arrangement.md` |
+| "monotonous", "the bass line is always the same", "no filter movement" | the notes may be fine; the timbre never moves with the groove: no knob lane in the pattern | `motion.md` M20, `knobs.md` for the knob to move |
 | "cheesy", "too happy" | wide major intervals, too many notes; try minor, the flat second, fewer tones | `harmony.md`, `sequences.md` |
 | "muddy" | two parts share the low end, or reverb on the bass | `mix.md`, `bass.md` |
 | "too busy" | too many elements or every part plays every step | `arrangement.md`, `rhythm.md` |

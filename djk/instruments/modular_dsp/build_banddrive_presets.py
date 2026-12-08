@@ -12,6 +12,8 @@ import pathlib
 
 from build_banddrive import K
 
+from presets_basis import slug
+
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
 NAMEN = {k[2]: k for k in K}
 

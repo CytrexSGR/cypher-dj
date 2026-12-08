@@ -28,6 +28,7 @@
 #include "arr_file.h"
 #include "cypherdj/arr_playback.h"
 #include "check.h"
+#include "measure.h"
 #include "alloc_intercept.h"   // last: replaces malloc and relatives. Exactly one translation unit per program includes it.
 
 namespace cdj {
@@ -61,17 +62,7 @@ double hoechst_abs(const std::vector<float>& v, int64_t von, int64_t bis) {
   for (int64_t i = von; i < bis && i < static_cast<int64_t>(v.size()); ++i) m = std::max(m, static_cast<double>(std::fabs(v[i])));
   return m;
 }
-uint64_t fnv(const std::vector<float>& v, uint64_t h) {
-  for (float f : v) {
-    uint32_t u;
-    std::memcpy(&u, &f, 4);
-    for (int i = 0; i < 4; ++i) {
-      h ^= (u >> (8 * i)) & 0xff;
-      h *= 1099511628211ULL;
-    }
-  }
-  return h;
-}
+uint64_t fnv(const std::vector<float>& v, uint64_t h) { return messen::fnv_vh(v, h); }
 uint64_t hash_aus(const Treiber& t) {
   uint64_t h = 1469598103934665603ULL;
   for (const auto* v : {&t.l, &t.r, &t.ml, &t.mr, &t.cl, &t.cr, &t.pml, &t.pmr}) h = fnv(*v, h);

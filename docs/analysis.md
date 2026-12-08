@@ -15,8 +15,9 @@ them.
   removes is of that size. The grid after the correction has not been measured against Ableton, so no accuracy figure
   is claimed for it; the instrument itself was calibrated on synthetic kicks to a median error of 0.23 ms (header of
   `djk/workshop/werkstatt/phase.py`).
-- **Bar one** (the downbeat): detected, but unreliable. Set it by hand where it is wrong (Set 1.1.1 Here in the warp
-  editor, or the grid controls on a deck); a correction by hand always wins over a measurement.
+- **Bar one** (the downbeat): decided by a vote of four signals. On techno, tech house and house it matched hand-set cue points on 99 % of
+  292 tracks (see [Known limits](features.md#known-limits)); for other kinds of music there is no figure. Set it by hand where it is
+  wrong (Set 1.1.1 Here in the warp editor, or the grid controls on a deck); a correction by hand always wins over a measurement.
 - **Sections**: the stretches where loudness or bass share fall below the track's own full level (intro, break, outro)
   and the full stretch after a long break (drop). The deck shows them and offers them as cues (the `CUES` button puts
   them into the free pads; set pads stay as they are). They are found when a track is prepared and again after a bar one

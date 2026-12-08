@@ -111,7 +111,6 @@ void AufnahmeFaden::bearbeite(RecSpur* p) {
   }
   Lauf& l = it->second;
   AufnahmeChunk c;
-#ifndef CYPHERDJ_MUTATION_REC_FADEN_OHNE_LEEREN
 #ifdef REC_FADEN_BREMSE
   // 1.8 T11 negative control (build option CYPHERDJ_REC_FADEN_BREMSE, never in a product build): the record thread writes ONE chunk per track per pass and sleeps 50 ms after it
   // (one chunk per 50 ms against 188 produced per second), so the 512-chunk ring overflows within seconds and the take reports gaps. Taking one chunk per pass keeps the
@@ -120,15 +119,10 @@ void AufnahmeFaden::bearbeite(RecSpur* p) {
 #else
   while (p->ring.hole(c)) l.w->chunk(c);   // das laufende Leeren in Phase 1; ohne es liefe der Ring über (Lücken nach 2,73 s)
 #endif
-#endif
   if (ph == 2) {   // der Callback ist fertig; nach dem acquire sind alle Chunks im Ring sichtbar
     while (p->ring.hole(c)) l.w->chunk(c);
     std::string fehler;
-#ifdef CYPHERDJ_MUTATION_REC_FADEN_ENDE_FEHLT
-    const bool ok = l.w->schliessen(l.start_s + l.w->frames(), fehler);   // Fehlerfall: das Ende des Takes erreicht den Schreiber nicht, verlorene letzte Chunks fehlen still
-#else
     const bool ok = l.w->schliessen(p->ende_s, fehler) && l.offen_ok;
-#endif
     TakeMeldung m{p->spur, l.kennung, ok ? (l.w->luecken() > 0 ? 1 : 0) : 3, l.w->frames(), l.start_s, l.w->luecken()};
     begleitdatei(l, m.frames, ok ? (m.status == 0 ? "fertig" : "luecken") : "kein_platz", m.luecken);
     meldungen_.schiebe(m);

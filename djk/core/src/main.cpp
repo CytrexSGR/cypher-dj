@@ -71,7 +71,7 @@
 #include "programm/start.h"
 
 // The JACK callback process() and its globals live in programm/process.cpp, the start-up helpers (command line, rings,
-// port registration) in programm/start.cpp: program code, built only into cypherdj-kern and the kern_mutation() targets.
+// port registration) in programm/start.cpp: program code, built only into cypherdj-kern.
 using namespace programm;
 
 int main(int argc, char** argv) {
@@ -784,9 +784,7 @@ int main(int argc, char** argv) {
       naechster_wachhund = jetzt + wachhund.takt_us() * 1000;
     }
     if (jetzt >= naechster_verbinder) {
-#ifndef CYPHERDJ_MUTATION_HAND_VERBINDER_NUR_START  // Fehlerfall Plan 35 Task 7: nur der Versuch beim Start
       verbinde();
-#endif
       // MVP 2 Scheibe 3 (E4, Review Scheibe 2 Fund 1): verlorene Ereignisse im Betrieb sichtbar (Journal), nicht erst
       // beim Beenden. Nur lesen, Diagnose; höchstens eine Zeile je 500 ms.
       static uint64_t verloren_gemeldet = 0;

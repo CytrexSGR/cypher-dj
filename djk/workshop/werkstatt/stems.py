@@ -1,12 +1,18 @@
-"""Stems of a range (package 1.13 slice 6, G08; model since 2026-11-06: BS-RoFormer-SW on the GPU only, plan
-docs/superpowers/plans/2026-11-06-stems-roformer-gpu.md). Source: the .f32 of the decode cache (48 kHz, stereo interleaved, float32 LE).
+"""Stems of a range (package 1.13 slice 6, G08; model since 2026-11-06: BS-RoFormer-SW on the GPU, plan
+docs/superpowers/plans/2026-11-06-stems-roformer-gpu.md; CPU path since 2026-12-08: htdemucs, four stems).
+Source: the .f32 of the decode cache (48 kHz, stereo interleaved, float32 LE).
 Range [f0, f1) with 2 s margin on each side, zeros outside the source (D5); 48 -> 44.1 kHz, separator, 44.1 -> 48 kHz, cut to exactly
 n = f1 - f0 frames after the margin. Six stems (drums, bass, other, vocals, guitar, piano); guitar and piano are dropped when they are
 more than LEER_DB below the input and their signal goes to other (D4). One raw .f32 per placed stem in --aus.
-GPU only (D2, Andreas 2026-11-06: "vielleicht sollten wir grundsätzlich das nur zulassen wenn auch gpu verfügbar ist"): no CUDA ->
-keine_gpu, less than GPU_FREI_MB free or out of memory during the run -> gpu_belegt. There is no CPU path.
+Device (--geraet): auto (default) = BS-RoFormer on the GPU when CUDA is there, else htdemucs on the CPU; gpu = the GPU only (D2: no CUDA ->
+keine_gpu, less than GPU_FREI_MB free or out of memory during the run -> gpu_belegt, never a silent CPU run); cpu = htdemucs on the CPU, the
+explicit switch (also with a GPU present, e.g. while the GPU is busy). The CPU path places the four required stems only and is slow; it runs
+with STEMS_THREADS (2) like the GPU path unless --threads says otherwise, and a range that does not fit the free main memory ends with
+zu_wenig_speicher before the model is loaded.
 stdout: exactly one JSON line (status ok | fehler); stderr: @@fortschritt lines (stages laden, trennen, schreiben).
-Call: python -m werkstatt.stems --quelle Q --f0 F0 --f1 F1 --aus DIR [--gewichte PATH] [--threads 2] [--trenner roformer|identitaet|identitaet_vier|gpu_belegt|langsam|taub]"""
+Call: python -m werkstatt.stems --quelle Q --f0 F0 --f1 F1 --aus DIR [--geraet auto|gpu|cpu] [--gewichte PATH] [--gewichte-cpu PATH] [--threads N]
+      [--trenner modell|roformer|demucs|identitaet|identitaet_cpu|identitaet_vier|gpu_belegt|langsam|taub]
+      python -m werkstatt.stems --lage      (one JSON line {status, cuda, frei_mb}, nothing else)"""
 import argparse
 import json
 import os
@@ -28,7 +34,18 @@ IDENTITAET_ANTEILE = (0.05, 0.10, 0.15, 0.20, 0.22, 0.28)     # sum 1, all diffe
 STEMS_THREADS = 2   # D18, AK26, 2026-11-04: 4 threads raised the set p99.9 by ~600 us, 2 by 156 us (limit 200), Andreas: "Ok"
 GPU_FREI_MB = int(os.environ.get("CYPHERDJ_STEMS_GPU_FREI_MB", "4500"))   # free before the run: context ~250 MB + measured peak 3.4 GB + room
 GPU_DECKEL_MB = 4096                                          # torch cap; measured 2026-11-06: 2.9 GB allocated, 3.4 GB reserved (8 min track)
+STEMS_DEMUCS = ("drums", "bass", "other", "vocals")           # htdemucs sources, the CPU path (the same names and order as the first four of STEMS)
+# --threads 0 (explicit, no core next to it): the cores the mask leaves, up to this. Measured 2026-12-08: speed only (8 threads 11 s, 16 threads 14 s
+# per minute of audio); the effect of 8 threads on the real-time core is NOT measured.
+CPU_THREADS_MAX = 8
+# CPU path, main memory (RSS peak, 2026-12-08, real htdemucs, 2 threads): 30 s range 1.58 GB, 90 s 1.69 GB, so about 1.5 GB + 0.11 GB per minute;
+# the estimate rounds up (600 s: 3.6 GB; the identity separator at 600 s measured 3.15 GB; the real model at 600 s is extrapolated, not measured)
+SPEICHER_BASIS_MB = 1600
+SPEICHER_JE_MINUTE_MB = 200
+GERAETE = ("auto", "gpu", "cpu")
 GEWICHTE = Path(__file__).resolve().parent.parent / "gewichte" / "BS-Rofo-SW-Fixed.ckpt"
+GEWICHTE_CPU = Path(__file__).resolve().parent.parent / "gewichte" / "htdemucs-955717e8.th"
+SHA256_GEWICHTE_CPU = "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4"
 SHA256_GEWICHTE = "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e"
 THIRD_PARTY = Path(__file__).resolve().parents[2] / "third_party"
 
@@ -47,6 +64,88 @@ class GpuFehler(Exception):
     def __init__(self, grund, text):
         super().__init__(text)
         self.grund = grund
+
+
+def waehle_geraet(torch, wunsch):
+    """'cuda' or 'cpu' for the wish auto | gpu | cpu. gpu always stays cuda (pruefe_gpu then ends the run with keine_gpu or gpu_belegt, there
+    is no silent fallback); auto takes CUDA when it is there and the CPU otherwise; cpu is the explicit switch."""
+    if wunsch == "gpu":
+        return "cuda"
+    if wunsch == "cpu":
+        return "cpu"
+    if wunsch == "auto":
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    raise ValueError(f"geraet: {wunsch}")
+
+
+def threads_fuer(geraet, wunsch, frei=None):
+    """Threads of the run: --threads N when N > 0; both paths keep STEMS_THREADS by default (AK26: the server always has the core running, 4 demucs
+    threads broke it even pinned to other cores, only 2 held). --threads 0 on the CPU path is the explicit switch for a machine without a running
+    core: the cores the mask leaves (sched_getaffinity), at most CPU_THREADS_MAX."""
+    if wunsch:
+        return wunsch
+    if wunsch is None or geraet != "cpu":
+        return STEMS_THREADS
+    frei = len(os.sched_getaffinity(0)) if frei is None else frei
+    return max(1, min(CPU_THREADS_MAX, frei))
+
+
+class SpeicherFehler(Exception):
+    """Ends the CPU run with grund zu_wenig_speicher before anything is loaded; the project stays unchanged."""
+    def __init__(self, text):
+        super().__init__(text)
+        self.grund = "zu_wenig_speicher"
+
+
+def speicher_bedarf_mb(n):
+    """Main memory the CPU path needs for a range of n frames (at 48 kHz), in MB: a base plus a share per minute of range."""
+    return int(SPEICHER_BASIS_MB + SPEICHER_JE_MINUTE_MB * n / SR / 60)
+
+
+def _cgroup_pfad():
+    try:
+        for zeile in Path("/proc/self/cgroup").read_text().splitlines():
+            if zeile.startswith("0::"):
+                return zeile[3:]
+    except OSError:
+        pass
+    return None
+
+
+def speicher_frei_mb(cgroup_wurzel=Path("/sys/fs/cgroup"), cgroup_pfad=None, meminfo=Path("/proc/meminfo")):
+    """Main memory this process may still use, in MB: MemAvailable, or less when the cgroup (or a parent of it, e.g. a scope started with
+    MemoryMax) is limited. CYPHERDJ_STEMS_SPEICHER_FREI_MB overrides it. None when nothing can be read (no check then)."""
+    if os.environ.get("CYPHERDJ_STEMS_SPEICHER_FREI_MB"):
+        return int(os.environ["CYPHERDJ_STEMS_SPEICHER_FREI_MB"])
+    frei = None
+    try:
+        for zeile in Path(meminfo).read_text().splitlines():
+            if zeile.startswith("MemAvailable:"):
+                frei = int(zeile.split()[1]) // 1024
+    except (OSError, ValueError):
+        pass
+    pfad = cgroup_pfad if cgroup_pfad is not None else _cgroup_pfad()
+    if pfad:
+        teile = [t for t in pfad.split("/") if t]
+        for k in range(len(teile), -1, -1):
+            ordner = Path(cgroup_wurzel).joinpath(*teile[:k])
+            try:
+                grenze = (ordner / "memory.max").read_text().strip()
+                if grenze != "max":
+                    rest = (int(grenze) - int((ordner / "memory.current").read_text().strip())) // 2**20
+                    frei = rest if frei is None else min(frei, rest)
+            except (OSError, ValueError):
+                continue
+    return frei
+
+
+def pruefe_speicher(n):
+    """The CPU path's main memory check: a range that does not fit ends with zu_wenig_speicher instead of being killed (or freezing a small
+    machine) after the separation. Nothing is checked when the free memory cannot be read."""
+    frei = speicher_frei_mb()
+    bedarf = speicher_bedarf_mb(n)
+    if frei is not None and frei < bedarf:
+        raise SpeicherFehler(f"{frei} MB of main memory free, {bedarf} MB needed for {n / SR:.0f} s of audio on the CPU; choose a shorter range")
 
 
 def ausschnitt(quelle, f0, f1, rand=RAND):
@@ -69,13 +168,17 @@ def hinweg(x):
 
 
 def rueckweg(y, n, rand=RAND):
-    """(k, 2, m) at 44.1 kHz -> (k, 2, n) at 48 kHz: resample, then exactly n frames after the margin (D5)."""
+    """(k, 2, m) at 44.1 kHz -> (k, 2, n) at 48 kHz: resample, then exactly n frames after the margin (D5). One stem at a time into one
+    float32 array (the peak of a 600 s range was 6.9 GB when the whole array went through the resampler at once)."""
     import torch
     import torchaudio
-    z = torchaudio.functional.resample(y.contiguous(), SR_MODELL, SR)
-    if z.shape[-1] < rand + n:
-        z = torch.nn.functional.pad(z, (0, rand + n - z.shape[-1]))
-    return z[..., rand: rand + n].numpy()
+    aus = np.empty((y.shape[0], 2, n), dtype=np.float32)
+    for i in range(y.shape[0]):
+        z = torchaudio.functional.resample(y[i].contiguous(), SR_MODELL, SR)
+        if z.shape[-1] < rand + n:
+            z = torch.nn.functional.pad(z, (0, rand + n - z.shape[-1]))
+        aus[i] = z[..., rand: rand + n].numpy()
+    return aus
 
 
 def trenner_identitaet(x, melde, schritte=1, pause=0.0):
@@ -92,42 +195,80 @@ def _db(x):
     return None if e == 0.0 else 20 * np.log10(e)
 
 
-def falte(s, original, grenze_db=LEER_DB):
-    """D4: s (6, 2, n) in STEMS order. An optional stem whose RMS lies more than -grenze_db below the original is added to other and
-    dropped. Returns (placed names, their arrays (k, 2, n), dropped [{stem, db}]). The sum over the placed stems equals the sum over all six."""
+def falte(s, original, grenze_db=LEER_DB, modell=STEMS, kopie=True):
+    """D4: s (k, 2, n), its rows named by `modell` (default: the six of STEMS, in order; a four-stem model passes its four and needs no
+    six-row array). An optional stem whose RMS lies more than -grenze_db below the original is added to other and dropped. Returns (placed
+    names, their arrays (k, 2, n), dropped [{stem, db}]). The sum over the placed stems equals the sum over all rows. kopie=False works in
+    s itself (the caller does not need it afterwards) and returns s itself when nothing was dropped."""
     ref = _db(original)
-    s = np.array(s, dtype=np.float32, copy=True)
+    s = np.array(s, dtype=np.float32, copy=True) if kopie else s
     weg = []
-    for i, name in enumerate(STEMS):
+    for i, name in enumerate(modell):
         if name in PFLICHT:
             continue
         d = _db(s[i])
         rel = None if d is None or ref is None else d - ref
         if rel is None or rel < grenze_db:
-            s[STEMS.index("other")] += s[i]
+            s[modell.index("other")] += s[i]
             weg.append({"stem": name, "db": None if rel is None else round(rel, 1)})
-    namen = [n for n in STEMS if n not in {w["stem"] for w in weg}]
-    return namen, s[[STEMS.index(n) for n in namen]], weg
+    namen = [n for n in modell if n not in {w["stem"] for w in weg}]
+    return namen, (s[[modell.index(n) for n in namen]] if weg else s), weg
 
 
-def rest_db(stems, original):
-    """Residual of the stem sum against the original in dB (None for silence)."""
-    o = original.astype(np.float64)
-    e0 = float(np.sqrt(np.mean(o ** 2)))
+def rest_db(stems, original, block=1 << 20):
+    """Residual of the stem sum against the original in dB (None for silence). Computed in blocks of frames in float64 (the whole range
+    at once needed several GB on top of the stems)."""
+    e0 = r0 = 0.0
+    for a in range(0, original.shape[-1], block):
+        o = original[..., a: a + block].astype(np.float64)
+        r = stems[..., a: a + block].astype(np.float64).sum(axis=0) - o
+        e0 += float(np.sum(o ** 2))
+        r0 += float(np.sum(r ** 2))
     if e0 == 0.0:
         return None
-    r = stems.astype(np.float64).sum(axis=0) - o
-    return round(20 * np.log10(max(float(np.sqrt(np.mean(r ** 2))), 1e-12) / e0), 2)
+    return round(20 * np.log10(max(float(np.sqrt(r0 / original.size)), 1e-12) / float(np.sqrt(e0 / original.size))), 2)
+
+
+def trenner_identitaet_cpu(x, melde):
+    """Test separator of the CPU path: four stems with the shares of the first four of IDENTITAET_ANTEILE, no weights, no demucs."""
+    import torch
+    melde("trennen", 100.0)
+    return x.unsqueeze(0) * torch.tensor(IDENTITAET_ANTEILE[:4], dtype=x.dtype).reshape(4, 1, 1)
+
+
+trenner_identitaet_cpu.geraet = "cpu"
+trenner_identitaet_cpu.modell = "htdemucs"
+trenner_identitaet_cpu.stems = STEMS_DEMUCS
+
+
+def _modell_trenner(a):
+    """The production separator by --geraet: cuda -> BS-RoFormer (six stems), cpu -> htdemucs (four stems)."""
+    if a.geraet in ("gpu", "cpu"):                            # no torch import here: _roformer_trenner checks CUDA itself (keine_gpu)
+        dev = "cuda" if a.geraet == "gpu" else "cpu"
+    else:
+        import torch
+        dev = waehle_geraet(torch, a.geraet)
+    if dev == "cpu":
+        pruefe_speicher(a.f1 - a.f0)
+    threads = threads_fuer(dev, a.threads)
+    return _roformer_trenner(a.gewichte, threads) if dev == "cuda" else _demucs_trenner(a.gewichte_cpu, threads)
 
 
 def _lauf(a, melde):
     melde("laden")
     n = a.f1 - a.f0
     x = ausschnitt(a.quelle, a.f0, a.f1)
-    if a.trenner == "roformer":
-        trenne = _roformer_trenner(a.gewichte, a.threads)
+    if a.trenner == "modell":
+        trenne = _modell_trenner(a)
+    elif a.trenner == "roformer":
+        trenne = _roformer_trenner(a.gewichte, threads_fuer("cuda", a.threads))
+    elif a.trenner == "demucs":
+        pruefe_speicher(n)
+        trenne = _demucs_trenner(a.gewichte_cpu, threads_fuer("cpu", a.threads))
     elif a.trenner == "identitaet":
         trenne = trenner_identitaet
+    elif a.trenner == "identitaet_cpu":
+        trenne = trenner_identitaet_cpu
     elif a.trenner == "identitaet_vier":                      # test: guitar and piano silent, so D4 drops them (sum stays the input)
         def trenne(x441, m):
             y = trenner_identitaet(x441, m)
@@ -146,16 +287,20 @@ def _lauf(a, melde):
     x441 = hinweg(x)
     frames_modell = int(x441.shape[-1])                       # proof of the intermediate rate: ceil(m * 44100 / 48000)
     y = trenne(x441, melde)
+    del x441
     s = rueckweg(y, n)
+    del y
     original = x[:, RAND: RAND + n]
-    namen, s, weg = falte(s, original)
+    modell_stems = tuple(getattr(trenne, "stems", STEMS))     # a four-stem model: guitar and piano do not exist, not "empty"
+    namen, s, weg = falte(s, original, modell=modell_stems, kopie=False)
     melde("schreiben")
     aus = Path(a.aus)
     aus.mkdir(parents=True, exist_ok=True)
     for i, name in enumerate(namen):
         s[i].T.astype("<f4").tofile(aus / f"{name}.f32")
     return {"status": "ok", "frames": n, "stems": namen, "verworfen": weg, "rest_db": rest_db(s, original),
-            "frames_modell": frames_modell, "geraet": getattr(trenne, "geraet", "test"), "vram_mb": getattr(trenne, "vram_mb", None)}
+            "frames_modell": frames_modell, "geraet": getattr(trenne, "geraet", "test"), "vram_mb": getattr(trenne, "vram_mb", None),
+            "modell": getattr(trenne, "modell", "test")}
 
 
 def lade_modell(pfad, soll=SHA256_GEWICHTE):
@@ -244,7 +389,54 @@ def _roformer_trenner(gewichte, threads):
         trenne.vram_mb = round(torch.cuda.max_memory_reserved() / 2**20)
         return torch.stack([y[MODELL_STEMS.index(s)] for s in STEMS])
     trenne.geraet = "cuda"
+    trenne.modell = "bs-roformer-sw"
     trenne.vram_mb = None
+    return trenne
+
+
+class _TqdmMelder:
+    """Stand-in for the module tqdm in demucs.apply (apply.py: tqdm.tqdm(futures, ...)). The futures compute lazily on result()
+    (DummyPoolExecutor): after the yield the piece is done, then it is reported."""
+    def __init__(self, melde):
+        self.melde = melde
+
+    def tqdm(self, folge, **_):
+        folge = list(folge)
+        for i, x in enumerate(folge):
+            yield x
+            self.melde("trennen", 100.0 * (i + 1) / len(folge))
+
+
+def lade_modell_cpu(pfad, soll=SHA256_GEWICHTE_CPU):
+    """htdemucs offline: own sha256 check, torch.load, demucs.states.load_model(package), BagOfModels([m]) like get_model('htdemucs')."""
+    import torch
+    from demucs.apply import BagOfModels
+    from demucs.states import load_model
+    from werkstatt.weights import sha256
+    if sha256(pfad) != soll:
+        raise RuntimeError("gewichte_sha")
+    paket = torch.load(pfad, map_location="cpu", weights_only=False)   # the demucs package holds the model class and its kwargs
+    modell = BagOfModels([load_model(paket)])
+    modell.eval()
+    return modell
+
+
+def _demucs_trenner(gewichte, threads):
+    """The CPU path: htdemucs (four stems), split into pieces with 25 % overlap, no shifts; progress per piece."""
+    import torch
+    import demucs.apply as da
+    torch.set_num_threads(threads)
+    modell = lade_modell_cpu(gewichte)
+
+    def trenne(x441, melde):
+        da.tqdm = _TqdmMelder(melde)
+        with torch.no_grad():
+            y = da.apply_model(modell, x441[None], shifts=0, split=True, overlap=0.25, progress=True, device="cpu", num_workers=0)[0]
+        namen = list(modell.sources)
+        return torch.stack([y[namen.index(s)] for s in STEMS_DEMUCS]).cpu()
+    trenne.geraet = "cpu"
+    trenne.modell = "htdemucs"
+    trenne.stems = STEMS_DEMUCS
     return trenne
 
 
@@ -253,16 +445,43 @@ def _ergebnis(erg):
     sys.stdout.flush()
 
 
+def lage():
+    """What the server needs to know once: is there a CUDA device and how much memory is free on it."""
+    import torch
+    if not torch.cuda.is_available():
+        return {"status": "ok", "cuda": False, "frei_mb": None}
+    frei, _ = torch.cuda.mem_get_info()
+    return {"status": "ok", "cuda": True, "frei_mb": int(frei // 2**20)}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--quelle", required=True)
-    ap.add_argument("--f0", type=int, required=True)
-    ap.add_argument("--f1", type=int, required=True)
-    ap.add_argument("--aus", required=True)
+    ap.add_argument("--lage", action="store_true")
+    ap.add_argument("--quelle")
+    ap.add_argument("--f0", type=int)
+    ap.add_argument("--f1", type=int)
+    ap.add_argument("--aus")
+    ap.add_argument("--geraet", choices=GERAETE, default="auto")
     ap.add_argument("--gewichte", default=str(GEWICHTE))
-    ap.add_argument("--threads", type=int, default=STEMS_THREADS)
-    ap.add_argument("--trenner", choices=("roformer", "identitaet", "identitaet_vier", "gpu_belegt", "langsam", "taub"), default="roformer")
+    ap.add_argument("--gewichte-cpu", dest="gewichte_cpu", default=str(GEWICHTE_CPU))
+    ap.add_argument("--threads", type=int, default=None, help="default STEMS_THREADS (2); 0 = CPU path only: the cores of the mask, up to 8")
+    ap.add_argument("--trenner", choices=("modell", "roformer", "demucs", "identitaet", "identitaet_cpu", "identitaet_vier", "gpu_belegt",
+                                          "langsam", "taub"), default="modell")
     a = ap.parse_args(argv)
+    if a.lage:
+        sys.stdout.flush()
+        echt = os.dup(1)
+        os.dup2(2, 1)
+        try:
+            erg = lage()
+        finally:
+            sys.stdout.flush()
+            os.dup2(echt, 1)
+            os.close(echt)
+        _ergebnis(erg)
+        return 0
+    if None in (a.quelle, a.f0, a.f1, a.aus):
+        ap.error("--quelle, --f0, --f1 and --aus are required")
     if a.f1 <= a.f0:
         _ergebnis({"status": "fehler", "grund": "argument", "text": "f1 must be greater than f0"})
         return 2
@@ -273,7 +492,7 @@ def main(argv=None):
     os.dup2(2, 1)
     try:
         erg = _lauf(a, melde)
-    except GpuFehler as ex:
+    except (GpuFehler, SpeicherFehler) as ex:
         erg = {"status": "fehler", "grund": ex.grund, "text": str(ex)}
     except Exception as ex:                                   # noqa: BLE001 - every error becomes the result line
         erg = {"status": "fehler", "grund": str(ex)[:200] or type(ex).__name__}

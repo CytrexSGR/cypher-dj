@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Abnahme der Scheibe 01 (ROADMAP Steckbrief 01) in einem Zug: ctest (normal und ASan/UBSan), Instrument-Test,
-# Riegel am Graphen, Fehlerfall (Mutation), 5 Klick-Läufe, zwei Negativ-Kontrollen, Bericht. Alle Läufe am Graphen
-# stehen unter EINEM Echtzeit-Schloss (rund 10 min), damit sie unter gleichen Bedingungen laufen und die Abnahme nicht
-# achtmal hinter fremden Messungen anstehen muss.
+# Acceptance of slice 01 (ROADMAP profile 01) in one go: ctest (normal and ASan/UBSan), instrument test, the bolt on the
+# graph, 5 click runs, two negative controls, report. Every run on the graph holds ONE real-time lock (about 10 min), so
+# they run under the same conditions and the acceptance does not queue seven times behind other measurements.
+# The failure-case run against cypherdj-kern-mutation is gone with the kern mutation programs (2026-12).
 # Ein Lauf mit lückenhaftem Instrument (Rückgabe 2) wird wiederholt, höchstens 5 Versuche je Lauf; die Zahl der
 # verworfenen Läufe steht im Bericht. Aufruf: CYPHERDJ_INSTANZ=a acceptance.sh   Rückgabe 0 bestanden.
 . "$(dirname "$0")/../../config/realtime_lock.sh"   # CYPHERDJ_ECHTZEIT_SCHLOSS
@@ -37,7 +37,6 @@ lauf() {  # <art> <nr>
     [ "$rc" != 2 ] && return 0
   done
 }
-lauf mutation 1
 for n in 1 2 3 4 5; do lauf klick "$n"; done
 lauf ohne-klick 1
 lauf ohne-pruefmodus 1

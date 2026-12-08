@@ -1,31 +1,21 @@
-// TAKT euclid: the page copy equals the server generator; the face writes the euclid row of the selected track.
+// TAKT euclid: the generator (one source for page and server) has fixed values; the face writes the euclid row of the selected track.
 // Elements are compared with `a === b`, never with assert.equal.
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
-import { bjorklund as sBj, euklidMuster as sMuster } from '../project/machine_euklid.ts';
 import { bjorklund, euklidMuster, euklidTreffer, setzeEuklid } from '../public/maschine/bar_euklid.js';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
 
-const serverTreffer = (e, n) => sMuster(e, n).flatMap((an, i) => (an ? [i] : []));
+const zeige = (g) => g.map((x) => (x ? 'x' : '.')).join('');
 
-test('bjorklund equals the server function for n 8, 13, 16, 32 and every k 0..n', () => {
-  for (const n of [8, 13, 16, 32]) for (let k = 0; k <= n; k++) assert.deepEqual(bjorklund(k, n), sBj(k, n), `E(${k},${n})`);
-});
-
-test('euklidTreffer equals the server combination for 12 settings (each op, rotations, tro both ways)', () => {
-  const tabelle = [
-    [{ p1: 5, p2: 0, r1: 0, r2: 0, tro: 0, op: 'or' }, 16], [{ p1: 5, p2: 3, r1: 0, r2: 0, tro: 0, op: 'or' }, 16],
-    [{ p1: 5, p2: 3, r1: 0, r2: 0, tro: 0, op: 'xor' }, 16], [{ p1: 7, p2: 4, r1: 1, r2: 0, tro: 0, op: 'and' }, 16],
-    [{ p1: 7, p2: 4, r1: 1, r2: 2, tro: 0, op: 'sub' }, 16], [{ p1: 3, p2: 2, r1: -3, r2: 5, tro: 2, op: 'or' }, 8],
-    [{ p1: 9, p2: 5, r1: 20, r2: -20, tro: -4, op: 'xor' }, 13], [{ p1: 4, p2: 4, r1: 0, r2: 0, tro: 0, op: 'sub' }, 16],
-    [{ p1: 11, p2: 6, r1: 127, r2: -127, tro: 127, op: 'and' }, 32], [{ p1: 13, p2: 7, r1: 5, r2: 9, tro: -127, op: 'or' }, 32],
-    [{ p1: 20, p2: 0, r1: 0, r2: 0, tro: 3, op: 'sub' }, 16], [{ p1: 0, p2: 5, r1: 2, r2: 2, tro: -1, op: 'xor' }, 16]];
-  assert.equal(tabelle.length, 12);
-  for (const [e, n] of tabelle) {
-    assert.deepEqual(euklidMuster(e, n), sMuster(e, n), JSON.stringify(e));
-    assert.deepEqual(euklidTreffer(e, n), serverTreffer(e, n), JSON.stringify(e));
-  }
-  assert.deepEqual(euklidTreffer({ p1: 5, p2: 0, r1: 0, r2: 0, tro: 0, op: 'or' }, 16), [0, 3, 6, 9, 12]);
+test('bjorklund and euklidMuster give fixed values (E(3,8), E(5,8), op sub, tro, rotation)', () => {
+  assert.equal(zeige(bjorklund(3, 8)), 'x..x..x.');
+  assert.equal(zeige(bjorklund(5, 8)), 'x.xx.xx.');
+  assert.equal(zeige(bjorklund(0, 4)) + zeige(bjorklund(9, 4)) + bjorklund(3, 0).length, '....xxxx0');
+  const e = (o) => ({ p1: 5, p2: 3, r1: 0, r2: 0, tro: 0, op: 'or', ...o });
+  assert.equal(zeige(euklidMuster(e({ op: 'sub' }), 8)), '..x..x..');
+  assert.equal(zeige(euklidMuster(e({ op: 'sub', tro: 2 }), 8)), '....x..x');
+  assert.equal(zeige(euklidMuster(e({ p2: 0, r1: 1 }), 8)), '.x.xx.xx');
+  assert.deepEqual(euklidTreffer(e({ p2: 0 }), 16), [0, 3, 6, 9, 12]);
 });
 
 test('setzeEuklid sets, keeps other row fields, removes the entry when empty', () => {

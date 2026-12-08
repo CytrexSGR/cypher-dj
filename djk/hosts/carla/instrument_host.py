@@ -40,7 +40,7 @@ from carla_backend import (BINARY_NATIVE, PLUGIN_SFZ, ENGINE_OPTION_OSC_ENABLED,
 
 import instrument_build as instrument_bauen  # noqa: E402
 import vst3_klasse  # noqa: E402
-from host_control import EffektSteuerung, InstrumentSteuerung, NotenSteuerung, ParamSteuerung, Steuerung, Zeilenserver  # noqa: E402
+from host_control import EffektSteuerung, InstrumentSteuerung, NotenSteuerung, ParamSteuerung, Steuerung, Zeilenserver, cc_in_status  # noqa: E402
 from host_watch import JackVerbindungen, Wache  # noqa: E402
 
 
@@ -241,6 +241,7 @@ def main(argv=None) -> int:
                 status["klang"] = r["name"]
             else:
                 status["fehler"].append("aktiv-klang: " + r["fehler"])
+    cc_in_status(status, st)  # D6: `cc_zuordnung` (both CCs mapped) or the reasons in `fehler`; written with `bereit` below
     srv = None
     if a.sock:
         try:
@@ -276,6 +277,7 @@ def main(argv=None) -> int:
             schreibe()
         elif antwort.get("ok") and "name" in antwort:
             status["klang"] = antwort["name"]
+            cc_in_status(status, st)
             schreibe()
         return antwort
 
@@ -285,6 +287,8 @@ def main(argv=None) -> int:
     while laeuft[0]:
         host.engine_idle()
         st.takt(time.monotonic())
+        if cc_in_status(status, st):  # a timed setze reloaded the state and mapped again: the report follows
+            schreibe()
         if wache is not None:
             wache.takt(time.monotonic())
             if wache.fehler is not None:  # die Wache ist ausgefallen: sichtbar machen, der Wirt spielt weiter

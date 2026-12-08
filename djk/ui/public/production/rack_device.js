@@ -1,5 +1,6 @@
 // PRODUCTION 1.9 U7 T5 (spec E9, E11, 4.4): the instrument rack on the page, pure part. Member rows, the zone bars over a 128-key strip and the command
 // builders; no DOM here (rack_device_operation.js binds it). Limits equal project/model.ts (pinned by tests/production_rack_device.test.mjs).
+import { klemme } from '../util.js';
 export const MAX_GLIEDER = 4;        // members per rack
 export const MAX_RACK_GERAETE = 8;   // rack devices per project
 export const GLIED_GAIN_MIN = -60, GLIED_GAIN_MAX = 12;
@@ -59,7 +60,6 @@ export function gliedZeilen(s) {
 export const kannGliedHinzu = (s) => glieder(s).length > 0 && glieder(s).length < MAX_GLIEDER;
 
 const KANTEN = /^(ton|vel|kette)_(lo|hi)$/;
-const klemme = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // one member with one field changed: the whole member goes back (rack_glied_setzen replaces), absent fields stay absent
 const mitFeld = (m, feld, wert) => ({ ...m, [feld]: wert });
 const setzen = (spurId, glied) => ({ befehl: 'rack_glied_setzen', spur_id: spurId, glied });

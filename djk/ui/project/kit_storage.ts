@@ -5,6 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from '../atomar.ts';
 import { KIT_NAME } from './model.ts';
 import { kitsOrdnerVorgabe } from '../paths.ts';
 import { entpacke, packe, ZipFehler } from './zipwerk.ts';
@@ -326,8 +327,7 @@ function schreibeName(ordner: string, name: string): void {
   const datei = path.join(ordner, 'kit.json');
   const j = JSON.parse(fs.readFileSync(datei, 'utf8')) as Record<string, unknown>;
   j.name = name;
-  const tmp = `${datei}.${zufall()}.tmp`;
-  try { fs.writeFileSync(tmp, JSON.stringify(j, null, 1)); fs.renameSync(tmp, datei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  schreibeAtomar(datei, JSON.stringify(j, null, 1), { endung: 'tmp', schema: 'zufall', mkdir: false, aufraeumen: true });
 }
 
 /** Finds the kit: `quelle` names the folder to look in first (default global); without an explicit `quelle` the other one is

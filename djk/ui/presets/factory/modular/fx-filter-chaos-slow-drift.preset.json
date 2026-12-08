@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "Chaos Filter / slow drift",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-filter-chaos",
+ "werte": {
+  "knob1": 0.1834,
+  "knob2": 0.3889,
+  "knob3": 0.4445,
+  "knob4": 0.3333,
+  "knob5": 1.0,
+  "knob6": 0.7
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "soft",
+   "evolving",
+   "wide"
+  ],
+  "genre": [
+   "deep_house",
+   "downtempo",
+   "ambient"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "The cutoff drifts around 600 Hz over many seconds and never takes the same path twice, the two sides float apart; for pads and slow bass."
+ },
+ "tags": [
+  "fx-filter-chaos"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-08).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

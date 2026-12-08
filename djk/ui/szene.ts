@@ -3,6 +3,7 @@
 // File access is limited to the live scene folder of the open live project (<project>/szenen/<name>.json), written atomically (temp file + rename).
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from './atomar.ts';
 import type { Fahrt } from './track.ts';
 
 export const SZENE_NAME = /^[a-z0-9_-]{1,32}$/;
@@ -63,9 +64,7 @@ export function schreibeSzene(projektOrdner: string, name: string, s: Szene): vo
   const ordner = szenenOrdner(projektOrdner);
   fs.mkdirSync(ordner, { recursive: true });
   const ziel = szeneDatei(projektOrdner, name);
-  const tmp = `${ziel}.${process.pid}.neu`;
-  fs.writeFileSync(tmp, JSON.stringify(s));
-  fs.renameSync(tmp, ziel);
+  schreibeAtomar(ziel, JSON.stringify(s), { endung: 'neu', mkdir: false });
 }
 
 /** An automatic save (A3): the older generations move one step down (`<name>-1` to `<name>-2`, `<name>` to `<name>-1`), then the new one is written. */

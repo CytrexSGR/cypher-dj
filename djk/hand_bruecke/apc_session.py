@@ -21,8 +21,8 @@ import urllib.error
 import urllib.request
 
 from apc_production import FUNKTION, SZENEN
+from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
-SEITE = "http://127.0.0.1:47300"
 KOPF = {"x-djk-quelle": "andreas"}
 STOPP = 52
 GITTER = (53, 54, 55, 56, 57)               # the five clip rows of a column

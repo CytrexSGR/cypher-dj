@@ -48,12 +48,21 @@ import fast as schnell
 DJK = schnell.DJK
 REPO = schnell.REPO
 # test folder of the node packages -> suite name
-NODE_SUITE = {"hand": "hand", "conductor": "conductor", "cues": "cues", "loops": "loops", "player_cli": "player_cli",
+NODE_SUITE = {"hand": "hand", "conductor": "conductor", "cues": "cues", "cdj": "cdj", "loops": "loops", "sendung": "sendung", "player_cli": "player_cli",
               "generator": "generator", "contract/mock_core": "mock_core", "tools": "tools-node"}
 PY_SUITES = {"tools", "workshop", "contract", "carla", "bibliothek", "sound", "starter", "key_energy", "start", "generator",
-             "structure_suggestion", "testbench", "ablage", "inhalt", "hand_bruecke", "loops", "quellen", "third_party"}
+             "structure_suggestion", "testbench", "ablage", "inhalt", "hand_bruecke", "loops", "quellen", "vorbereitung", "third_party"}
 LOCK_NAMEN = {"package.json", "package-lock.json", "requirements.txt", "Cargo.lock", "pnpm-lock.yaml", "yarn.lock", "pytest.ini", "conftest.py"}
 KERN_KOPF = (".h", ".hpp", ".hh", ".inl", ".cmake")
+# Programs with a CMake project of their own (cmake -S djk/<name>, ctest there; the suite carries the folder's name). Nothing of djk/core links them, so a CMake
+# change in them reaches only their own suite. Their sources and tests are chosen by path prefix (djk/previewer/laeufe holds measurement runs, not tests).
+EIGENE_PROGRAMME = ("djk/link/", "djk/previewer/", "djk/fallback/")
+# What the standalone programs take from the core (found by their CMake files and includes): changed path prefix -> suites. link builds core/src/osc.cpp and
+# clock.cpp and includes core/include; previewer and fallback include core/include. (The generated osc_addresses.h reaches link through the VERTRAG rows.)
+# link's guard kern_ohne_link also reads all of core/src, core/CMakeLists.txt and the page's .ts/.js sources, so those select link too
+# (the suite takes ~15 s). Test lists and prose under djk/ui stay out (LINK_SEITE).
+KERN_ABNEHMER = (("djk/core/include/", {"link", "previewer", "fallback"}), ("djk/core/src/", {"link"}), ("djk/core/CMakeLists.txt", {"link"}))
+LINK_SEITE = ("djk/ui/", (".ts", ".js"))
 GATE = ("djk/tools/alles", "djk/tools/quarantaene.txt", "djk/tools/skips_decke.txt", "djk/ui/tests/serial", "djk/ui/tests/ruhig", "djk/generator/tests/ruhig",
         "djk/tools/betroffen", "djk/tools/schnell", "djk/tools/ci/", "third_party/", "djk/third_party/")
 # the CI workflow folder of the git host, whatever the host is called (.<host>/workflows/...)
@@ -66,8 +75,8 @@ TEST_DATEI_RX = re.compile(r"^[A-Za-z0-9_.-]+\.test\.(mjs|js|ts)$")
 RENDER_RX = re.compile(r"cypherdj-render|CYPHERDJ_RENDER|cypherdj-noten|CYPHERDJ_NOTEN")
 # Every program djk/core builds that a test outside djk/core starts (add_executable of the core CMake files, callers found by grep), and the
 # environment variables that point to them. A CMake or header change reaches all of them; a .cpp change keeps the narrower RENDER_RX above.
-KERN_PROGRAMM_RX = re.compile(r"cypherdj-(kern|render|noten|mitschnitt|setmitschnitt|pruef-ein|stimme|zustand|nulltest|latenz|aufnehmer4)"
-                              r"|CYPHERDJ_(KERN|RENDER|NOTEN)")
+KERN_PROGRAMM_RX = re.compile(r"cypherdj-(kern|render|noten|mitschnitt|setmitschnitt|pruef-ein|stimme|zustand|nulltest|latenz|aufnehmer4|abgriff)"
+                              r"|CYPHERDJ_(KERN|RENDER|NOTEN|ABGRIFF)")
 CODE_ENDUNG = (".ts", ".mjs", ".js", ".cjs", ".py", ".sh", ".cpp", ".c", ".h", ".rs", ".json", ".toml", ".cmake", ".txt")
 
 # Contract files and what reads them. One row per path pattern (fnmatch on the repo-relative path, first match wins):
@@ -85,13 +94,15 @@ _INSERT_OUT = ["djk/core/signalbox/src/insert_zeilen.inc", "djk/ui/project/inser
 _PULT_OUT = ["djk/contract/pult.ts", "djk/ui/public/pult.js", "djk/core/include/cypherdj/pult_table.h"]
 _OSC_OUT = ["djk/contract/osc_addresses.h", "djk/contract/osc_addresses.ts"]
 _SCHLUESSEL_OUT = ["djk/core/include/cypherdj/schluessel_regeln.inc", "djk/ui/project/key_table.ts"]
+_PORTS_OUT = ["djk/contract/ports.ts", "djk/contract/ports.py", "djk/start/ports.sh"]
 VERTRAG = [
-    ("djk/contract/osc.json", {PC, MC}, _OSC_OUT, None),
-    ("djk/contract/osc_adressen.*", {PC, MC}, [], None),
+    ("djk/contract/osc.json", {PC, MC, "link"}, _OSC_OUT, None),
+    ("djk/contract/osc_adressen.*", {PC, MC, "link"}, [], None),
     ("djk/contract/pult.json", {PC, MC}, _PULT_OUT, None),
     ("djk/contract/pult.ts", {PC}, [], None),
     ("docs/interfaces/insert_module.json", {PC, MC}, _INSERT_OUT, None),
     ("docs/interfaces/schluessel_regeln.json", {PC}, _SCHLUESSEL_OUT, None),
+    ("docs/interfaces/ports.json", {PC}, _PORTS_OUT, None),
     ("docs/interfaces/*.json", {PC}, [], None),
     ("djk/contract/schemas/*.json", {PC}, [], None),
     ("djk/contract/*.schema.json", {PC}, [], None),
@@ -99,15 +110,16 @@ VERTRAG = [
     ("djk/contract/cases/*", {PC, MC}, [], ["contract/cases", "arr_ki_stopp"]),
     ("djk/contract/demos/*", {PC}, [], None),
     ("djk/contract/sequences/*", {PC, MC}, [], ["sequences"]),
-    ("djk/contract/baender.json", {PC}, [], None),
+    ("djk/contract/baender.json", {PC, "core-dsp"}, [], None),
     ("djk/contract/mod_ref.json", {PC}, [], None),
     ("djk/contract/warp_referenz*.json", {PC}, [], None),
     ("djk/contract/zell_karte_referenz.json", {PC}, [], None),
-    ("djk/contract/generate_osc.py", {PC}, _OSC_OUT, None),
+    ("djk/contract/generate_osc.py", {PC, "link"}, _OSC_OUT, None),
     ("djk/contract/generate_pult.py", {PC}, _PULT_OUT, None),
     ("djk/contract/generate_insert.py", {PC, MC}, _INSERT_OUT, None),
     ("djk/contract/generate_key.py", {PC}, _SCHLUESSEL_OUT, None),
-    ("djk/contract/generate_bands.py", {PC}, ["djk/contract/baender.json"], None),
+    ("djk/contract/generate_ports.py", {PC}, _PORTS_OUT, None),
+    ("djk/contract/generate_bands.py", {PC, "core-dsp"}, ["djk/contract/baender.json"], None),
     ("djk/contract/generate_warp_reference.py", {PC}, ["djk/contract/warp_referenz.json"], None),
     ("djk/contract/*.py", {PC}, [], None),
     ("djk/contract/*.mjs", {PC, MC}, [], None),
@@ -311,7 +323,7 @@ def eskalation(rel):
     t = rel.split("/")
     if n in LOCK_NAMEN and not (n == "conftest.py" and "tests" in t):
         return f"{rel}: lockfile, manifest or test configuration"
-    if (n == "CMakeLists.txt" or n.endswith(".cmake")) and not rel.startswith("djk/core/"):
+    if (n == "CMakeLists.txt" or n.endswith(".cmake")) and not rel.startswith(("djk/core/",) + EIGENE_PROGRAMME):
         return f"{rel}: CMake"
     if rel.startswith(GATE) or CI_ORDNER_RX.match(rel):
         return f"{rel}: the gate itself"
@@ -331,7 +343,15 @@ def suite_von(rel):
         return "instruments"
     if t[1] == "start" and not rel.endswith(".md"):
         return "start-sh"
+    if f"djk/{t[1]}/" in EIGENE_PROGRAMME and (t[2] in ("src", "tests") or (len(t) == 3 and t[2] == "CMakeLists.txt")):
+        return t[1]
     return None
+
+
+def py_hilfe_suite(rel):
+    """Suite that a changed Python helper selects whole, or None. djk/cdj holds Python files (test oracle, descriptor writer, Kaitai dump) that only the
+    node tests call, as separate programs, by path: no test imports one, so they select the whole node suite instead of leaving a gap that escalates."""
+    return "cdj" if rel.startswith("djk/cdj/") and rel.endswith(".py") else None
 
 
 def _einstieg_rx(name):
@@ -565,6 +585,9 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
         if rel.endswith(schnell.JS_ENDUNG):
             for t in schnell.importeure([rel]):
                 extra_node.setdefault(schnell.wurzel_von(t), set()).add(t)
+    for rel in [r for r in dateien if py_hilfe_suite(r)]:
+        suites.add(py_hilfe_suite(rel))
+        dateien.remove(rel)
     kern_ein = [r for r in dateien if kern_eingabe(r)]
     if kern_ein:
         suites |= {"core", "hand", MC}
@@ -594,6 +617,8 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
             suites.add(s)
             if rel.startswith(("djk/core/hand/", "djk/core/signalbox/")):
                 suites.add("core-hand")   # the standalone hand build (cmake -S djk/core/hand) compiles both folders on its own
+            if rel.startswith("djk/core/dsp/"):
+                suites.add("core-dsp")    # the DSP tests exist only in the standalone build (cmake -S djk/core/dsp): the core suite never runs them
             if rel.startswith("djk/start/") and rel.endswith(".py"):
                 suites.add("py-start")
         elif schnell.bereich(rel) is None:
@@ -639,6 +664,11 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
     if any(namenslisten_quelle(r) for r in alle_pfade):
         # the names checker reads these by name, with no import edge: its ctest (core) and its python test (py-contract) turn red with them
         suites |= {"core", PC}
+    for prefix, sz in KERN_ABNEHMER:
+        if any(r.startswith(prefix) for r in alle_pfade):
+            suites |= sz
+    if any(r.startswith(LINK_SEITE[0]) and r.endswith(LINK_SEITE[1]) and "/node_modules/" not in r for r in alle_pfade):
+        suites.add("link")
     datei = {}
     ruhig_ui, shard_von = ui_einordnung(ui_shards)
     ruhig_gen = alles_verteilen.lies_ruhig(schnell.DJK / "generator/tests/ruhig.txt")

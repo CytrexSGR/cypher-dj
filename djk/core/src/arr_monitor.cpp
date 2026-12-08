@@ -25,23 +25,12 @@ bool Arrangement::spur_klingt(int i, const Karte& k, int64_t s0, int m) const {
 }
 
 void Arrangement::monitor_planen(const Karte& k, int64_t s0, int m) {
-#ifdef CYPHERDJ_MUTATION_MONITOR_ALLOC
-  {   // mutation (S3.4, positive control of the allocation guard): one allocation per block
-    volatile char* v = new char[1];
-    v[0] = 1;
-    delete[] v;
-  }
-#endif
   for (int i = 0; i < ARR_SPUREN; ++i) {
     MonQuelle& q = mon_[i];
     q.klingt = false;
     if (!q.l && !q.r) continue;                       // no port: silence, nothing to add
     if (q.monitor == 0) continue;                     // aus: never
-#ifdef CYPHERDJ_MUTATION_MONITOR_AUTO_IST_EIN
-    // mutation (AK15): auto behaves like ein, the input also sounds while a clip of the track plays back
-#else
     if (q.monitor == 1 && !q.aufnahme && spur_klingt(i, k, s0, m)) continue;   // auto: not while a clip plays back, unless a take records
-#endif
     q.klingt = true;
   }
 }

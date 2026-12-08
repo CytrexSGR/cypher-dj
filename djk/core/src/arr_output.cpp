@@ -84,12 +84,7 @@ void Arrangement::verlauf(int regler, const float* werte) {
 void Arrangement::ziele_pruefen() {
   if (!snap_) return;
   for (int i = 0; i < ARR_SPUREN; ++i) {
-#ifdef CYPHERDJ_MUTATION_ARR_ZIEL_IGNORIERT
-    const int8_t soll = 0;   // Fehlerfall: jede Spur bleibt auf master, die Gruppe bekommt nie ein Signal
-#else
     const int8_t soll = snap_->spur[i].ausgang;
-#endif
-#ifndef CYPHERDJ_MUTATION_ARR_ZIEL_BLENDE_IMMER   // Fehlerfall (Live-Module-Reload): jede Änderung blendet, auch eine neue oder weggefallene Spur (B leckt in den Master)
     if (snap_->spur[i].art == ArrArt::leer) {
       ziel_ok_[i] = false;
       continue;
@@ -100,22 +95,16 @@ void Arrangement::ziele_pruefen() {
       ziel_w_[i] = 1.0f;
       continue;
     }
-#endif
     if (soll == ziel_[i]) continue;
     ziel_alt_[i] = ziel_[i];
     ziel_[i] = soll;
-#ifdef CYPHERDJ_MUTATION_ARR_ZIEL_HART
-    ziel_w_[i] = 1.0f;   // Fehlerfall: Ziel-Wechsel ohne Blende (Knack)
-#else
     ziel_w_[i] = 0.0f;
-#endif
   }
   // Nested groups, decision 4: a group changes its target like a track, but the blend needs the old target to be open when the group adds, i.e. its level in the NEW order is higher than the
   // group's (the master always is). An old target on the same or a lower level has run already in the new order, a blend into it would lose the tail: a hard switch at the block start (at most
   // one block of discontinuity, only in these moves; A in B becoming B in A needs no blend into a cycle). A blend that runs on into a block whose order closed the old target ends the same way.
   for (int g = 0; g < ARR_GRUPPEN; ++g) {
     const int8_t soll = snap_->gruppe_ausgang[g];
-#ifndef CYPHERDJ_MUTATION_ARR_ZIEL_BLENDE_IMMER
     if (!grp_belegt_[g]) {   // nobody feeds the group (but the tail of tracks that just left): its target follows the snapshot at once. It must, the order of the passes (parents first) comes from the snapshot
       gziel_ok_[g] = false;
       gziel_[g] = soll;
@@ -130,7 +119,6 @@ void Arrangement::ziele_pruefen() {
       gziel_w_[g] = 1.0f;
       continue;
     }
-#endif
     if (soll != gziel_[g]) {
       const int alt = gziel_[g];
       gziel_alt_[g] = static_cast<int8_t>(alt);
@@ -255,12 +243,8 @@ void Arrangement::mischen(int m, float* aus_l, float* aus_r) {
       const bool mitglied_solo = solo_vl ? msolo_t_[g][t] : msolo_fest[g];
       const bool oben_solo = gp > 0 && (solo_vl ? vsolo_t_[gp - 1][t] : vsolo_fest[gp - 1]);   // an ancestor has solo: everything below it plays
       const float ziel = (stumm || (solo_irgendwo && !solo && !mitglied_solo && !oben_solo)) ? 0.0f : 1.0f;
-#ifdef CYPHERDJ_MUTATION_ARR_MUTE_HART
-      g_ms = ziel;
-#else
       if (g_ms < ziel) g_ms = std::min(ziel, g_ms + 1.0f / ARR_STUMM_BLENDE);
       else if (g_ms > ziel) g_ms = std::max(ziel, g_ms - 1.0f / ARR_STUMM_BLENDE);
-#endif
       gblende_[g][t] = g_ms;
     }
     ms_gain_[s] = g_ms;
@@ -289,12 +273,8 @@ void Arrangement::mischen(int m, float* aus_l, float* aus_r) {
     const float ziel = (snap_ && snap_->ret_pre[r]) ? 1.0f : 0.0f;
     float w = ret_pre_w_[r];
     for (int t = 0; t < m; ++t) {
-#ifdef CYPHERDJ_MUTATION_INS_PRE_SPRUNG
-      w = ziel;   // error case: the flag is a hard per-sample switch
-#else
       if (w < ziel) w = std::min(ziel, w + 1.0f / ARR_STUMM_BLENDE);
       else if (w > ziel) w = std::max(ziel, w - 1.0f / ARR_STUMM_BLENDE);
-#endif
       ret_pre_t_[r][t] = w;
     }
     ret_pre_w_[r] = w;
@@ -309,17 +289,11 @@ void Arrangement::mischen(int m, float* aus_l, float* aus_r) {
   // trimmed signal, like the trim of a container strip. A base value of 0 and no course is skipped (bit-equal). The gain is computed again only where the value changes. No allocation.
   for (int i = 0; i < ARR_SPUREN; ++i)
     if (!kette_einheit_.test(i)) trim_anwenden(i, m);
-#ifndef CYPHERDJ_MUTATION_INS_SC_NACH_KETTE
   ins_.schluessel_maske().je_bit([&](int t) { ins_.schluessel_sichern(t, bus_l_[t], bus_r_[t], m); });   // ascending, as the loop before
-#endif
   // 1.10 slice 5 U1: one pass per track in snap_->spur_ordnung: the chain, the delay compensation, then the fader loop of the track below. A track whose stage listens to the
   // post of another track runs after it (arr_key.h); the order is the identity without such keys, so the sums are formed in the order of the build before this slice.
   for (int ii = 0; ii < ARR_SPUREN; ++ii) {
-#ifdef CYPHERDJ_MUTATION_INS_SC_NACH_KETTE
-    const int i = ARR_SPUREN - 1 - ii;   // error case: the key is taken after the key track's own chain (high tracks run first so that it is there in time)
-#else
     const int i = snap_ ? static_cast<int>(snap_->spur_ordnung[ii]) : ii;
-#endif
     mischen_spur(L, i);   // arr_mischen_track.cpp
   }
   // 1.10 slice 4b T13: the sum of the tracks that went to the master is all that the PM sum holds now: it waits for the longest of the three arrivals (groups, returns).
@@ -340,59 +314,28 @@ void Arrangement::mischen(int m, float* aus_l, float* aus_r) {
   // 3. PM-Fader, dann in den Eingang von erz/4. Bei 0 dB ist die Multiplikation x · 1,0f (bitgleich zu vorher, AK1).
   // 1.10 slice 4a T3: the insert chain of the PM, a block-wise pass over the sum (tracks, groups, returns) before the PM fader, so the export tap carries it.
   if (abg_ziel(3, 0)
-#ifdef CYPHERDJ_MUTATION_ABGRIFF_VOR_FADER
-      || abg_ziel(3, 1)   // error case: the PM post is taken in front of the PM fader too
-#endif
   )
     abg_ernte(pm_l_, pm_r_, m);   // 1.10 slice 7: tap, PM pre = the sum of tracks, groups and returns in front of the PM chain
-#ifndef CYPHERDJ_MUTATION_INS_PM_NACH_FADER
   if (ins_.hat(ARR_KETTE_PM)) ins_.kette(ARR_KETTE_PM, snap_ ? &snap_->kette[ARR_KETTE_PM] : nullptr, pm_l_, pm_r_, m);
-#endif
   {
     const Wert& pf = w_[ARR_PM][0];
     float plin = db_lin(pf.w);
     float sp = spitze_[ARR_PM];
     for (int t = 0; t < m; ++t) {
       if (pf.vl) plin = db_lin(pf.vl[t]);
-#ifdef CYPHERDJ_MUTATION_ARR_PM_FADER_AUS
-      plin = 1.0f;   // Fehlerfall: der PM-Fader wirkt nicht
-#endif
       const float l = pm_l_[t] * plin;
       const float r = pm_r_[t] * plin;
       pm_l_[t] = l;
       pm_r_[t] = r;
-#ifndef CYPHERDJ_MUTATION_INS_PM_NACH_FADER
       aus_l[t] += l;
       aus_r[t] += r;
-#endif
       sp = std::max(sp, std::max(std::fabs(l), std::fabs(r)));
     }
     spitze_[ARR_PM] = sp;
   }
-#ifndef CYPHERDJ_MUTATION_ABGRIFF_VOR_FADER
   if (abg_ziel(3, 1)) abg_ernte(pm_l_, pm_r_, m);   // 1.10 slice 7: tap, PM post = the export tap (after chain and PM fader)
-#endif
   if (abg_) abg_blockende(m);
   if (exp_) export_blockende(m);   // plan 1.11 T12: the export run takes the PM post point (the same buffers the tap reads)
-#ifdef CYPHERDJ_MUTATION_INS_PM_NACH_FADER
-  {   // error case: the chain sits after the PM fader (tap and output both)
-    if (ins_.hat(ARR_KETTE_PM)) ins_.kette(ARR_KETTE_PM, snap_ ? &snap_->kette[ARR_KETTE_PM] : nullptr, pm_l_, pm_r_, m);
-    for (int t = 0; t < m; ++t) {
-      aus_l[t] += pm_l_[t];
-      aus_r[t] += pm_r_[t];
-    }
-  }
-#endif
-#ifdef CYPHERDJ_MUTATION_ARR_RET_NACH_PM_FADER
-  for (int r = 0; r < ARR_RETURNS; ++r)
-    if (ret_.rechnet(r, L.da(r)))
-      for (int t = 0; t < m; ++t) {
-        pm_l_[t] += ret_.ein_l(r)[t];
-        pm_r_[t] += ret_.ein_r(r)[t];
-        aus_l[t] += ret_.ein_l(r)[t];
-        aus_r[t] += ret_.ein_r(r)[t];
-      }
-#endif
 }
 
 // Production plan task 8: a pointer course becomes the written value; the pointer is good for one block (bk_ueber_melden takes it first, this catches the quiet path and a block without a sink).
@@ -452,11 +395,6 @@ bool Arrangement::huelle_wert(int streifen, int feld, float& w) const {
   return true;
 }
 
-bool Arrangement::regler_huelle(int regler, float& w) const {
-  if (!zell_an_ || regler < 0 || regler >= sw::MAX_REGLER || regler_spur_[regler] < 0) return false;
-  return huelle_wert(regler_spur_[regler], regler_feld_[regler], w);
-}
-
 void Arrangement::verlaeufe_nachfuehren(int m) {
   bk_ueber_nehmen(m);
   ins_.nachfuehren(m);
@@ -464,9 +402,6 @@ void Arrangement::verlaeufe_nachfuehren(int m) {
     for (int f = 0; f < ARR_FELDER; ++f) {
       Wert& w = w_[s][f];
       if (w.vl) {
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_GRUND_UEBERSCHRIEBEN
-        w.w = w.vl[m - 1];   // error case: the lane value becomes the base value of the fader
-#else
         // Automation Slice 1 (D5a point 4): w.w stays the stellwerk or base value, never a lane value; a stellwerk course that ran this block ends in w.w
         // the lane buffer of the strip: a track is its own slot, a return is slot ARR_SPUREN + r (fields 0 and 1), a group slot ARR_AUTO_GRP0 + g (field 0 only: the other
         // fields have no lane); the PM none
@@ -476,7 +411,6 @@ void Arrangement::verlaeufe_nachfuehren(int m) {
         } else {
           w.w = w.vl[m - 1];
         }
-#endif
         w.vl = nullptr;
       }
       w.sw_vl = nullptr;

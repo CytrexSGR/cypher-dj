@@ -55,9 +55,7 @@ void Kern::pegel_melden(int64_t n0, int n) {
   for (int s = 0; s < QP_STROEME; ++s) {   // K4 (F9): strom/<n> for every stream that is set, from its buffer (peak since the last report, -200 for none); no literal channel list
     const float sp = strom_spitze_[s];
     strom_spitze_[s] = 0.0f;
-#ifndef CYPHERDJ_MUTATION_PEGEL_STROM_ALLE   // error case: the unset streams report too
     if (!erz_->strom_gesetzt(s + 1)) continue;
-#endif
     Ereignis e{};
     e.art = Ereignis::PEGEL;
     e.sample = n0;
@@ -235,45 +233,19 @@ void Kern::pegel_melden(int64_t n0, int n) {
 // waits for the window to end (trailing value: the last value of a gesture always arrives). A stopped transport takes no new point but sends the pending one. A full
 // event ring keeps the point pending. Allocation-free.
 void Kern::auto_punkte_melden(int64_t s0, int m) {
-#ifndef CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_ARM
   if (auto_armiert_ == 0) return;
-#endif
   const int64_t ende = s0 + m;
-#ifdef CYPHERDJ_MUTATION_ARR_PUNKT_IM_STOPP   // error case: the stopped transport reports like a playing one
-  const bool spielt = true;
-#else
   const bool spielt = arr_->auto_spielt();
-#endif
   const Karte& karte = plan_.karte();
   for (int i = 0; i < ARR_SPUREN; ++i) {
-#if defined(CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_ARM)
-    // error case: armed or not, every track reports
-#elif defined(CYPHERDJ_MUTATION_ARR_PUNKT_ALLE_SPUREN)
-    // error case: one armed track arms them all (auto_armiert_ > 0 is checked above)
-#else
     if (!auto_arm_[i]) continue;
-#endif
     for (int f = 0; f < Arrangement::AUTO_FELDER; ++f) {
       AutoPunkt& p = auto_punkt_[i][f];
       const int r = arr_->auto_regler(i, f);
       int64_t gs;
-#ifdef CYPHERDJ_MUTATION_ARR_PUNKT_PAARUNG_ERSTER   // error case: the beat of the FIRST grip of the sub-block with the value at its END
-      if (spielt && r >= 0 && sw_->griff_im_zyklus(r, gs)) {
-        p.beat = arr_->projekt_beat_bei(karte, gs);
-        p.wert = sw_->wert_fest(r);
-        p.aus = true;
-      }
-#else
       if (spielt && r >= 0 && sw_->griff_letzter_im_zyklus(r, gs)) {
-#ifdef CYPHERDJ_MUTATION_ARR_PUNKT_NACHZUEGLER_ERSTER   // error case: a held point is never replaced, the first value of the window is sent
-        if (!p.aus)
-#endif
         {
-#ifdef CYPHERDJ_MUTATION_ARR_PUNKT_BEAT_JETZT   // error case: the beat is taken when the block ends, not at the grip sample
-          p.beat = arr_->projekt_beat_bei(karte, ende);
-#else
           p.beat = arr_->projekt_beat_bei(karte, gs);
-#endif
           // D12: beat and value of ONE sample, the last grip of the sub-block. After a grip the Stellwerk value stays where the hand put it until the next step (a plan part
           // cannot take a regulator the human holds, setze_direkt runs in the command phase), so the value after the sub-block IS the value at the last grip. A switch
           // (mute, solo) has the target of its ramp, which holds from the grip sample on (wert_fest).
@@ -281,25 +253,8 @@ void Kern::auto_punkte_melden(int64_t s0, int m) {
           p.aus = true;
         }
       }
-#endif
       if (!p.aus) continue;
-#ifdef CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_DROSSEL   // error case: no rate cap, every grip is sent
-      const bool frei = true;
-#else
       const bool frei = ende - p.gemeldet >= sw::REGLER_MELDUNG_ABSTAND;
-#endif
-#ifdef CYPHERDJ_MUTATION_ARR_PUNKT_STOPP_VERWIRFT   // error case: what is held when the transport stops is dropped
-      if (!spielt) {
-        p.aus = false;
-        continue;
-      }
-#endif
-#ifdef CYPHERDJ_MUTATION_ARR_PUNKT_OHNE_NACHZUEGLER   // error case: a point inside the window is dropped, nothing trails
-      if (!frei) {
-        p.aus = false;
-        continue;
-      }
-#endif
       if (!frei && spielt) continue;   // held until the window ends
       Ereignis x{};
       x.art = Ereignis::AUTO_PUNKT;
@@ -315,9 +270,6 @@ void Kern::auto_punkte_melden(int64_t s0, int m) {
         x.pfad[o] = '\0';
       }
       if (!ereignisse_->schiebe(x)) {   // the ring is full: the point stays pending and goes in the next sub-block that finds room (a newer grip replaces it, a disarm drops it: no other loss)
-#ifdef CYPHERDJ_MUTATION_ARR_PUNKT_VOLL_VERWIRFT   // error case: a point that finds the ring full is dropped
-        p.aus = false;
-#endif
         continue;
       }
       p.aus = false;
@@ -367,9 +319,7 @@ void Kern::teile_nachreichen() {
   ki_stopp_wieder_ = false;
   for (int i = 0; i < n_mensch_wieder_; ++i)
     sw_->hand(sw::Griff{s, mensch_wieder_[i], sw::GriffArt::beruehrung, 0.0f, nullptr});
-#ifndef CYPHERDJ_MUTATION_ARR_AUTO_UEBER_NACHREICHEN_GRIFF
   nachreichen_sperre_ = n_mensch_wieder_ > 0;   // 1.12 S3: these touches restore a holder, they are no grips (no pickup, no override)
-#endif
   n_mensch_wieder_ = 0;
   const sw::ReglerTabelle& tab = sw_->tabelle();
   for (int i = 0; i < TeilSchatten::MAX; ++i) {

@@ -40,6 +40,7 @@ pub struct Fahne {
     skal: f32,
     samen: u64,
     zufall: Zufall,
+    spitze: crate::spitze::Spitze,
 }
 
 impl Fahne {
@@ -86,6 +87,7 @@ impl Fahne {
             skal: 1.0 / n as f32,
             samen,
             zufall: Zufall::neu(samen),
+            spitze: Default::default(),
         }
     }
 
@@ -117,6 +119,18 @@ impl Fahne {
         }
     }
 
+    /// The host slept `n` samples of silence: the frame grid and both rings move on as in a twin that kept running
+    pub fn weiter(&mut self, n: u64) {
+        let m = self.n as u64;
+        self.ein_pos = ((self.ein_pos as u64 + n) % m) as usize;
+        self.aus_pos = ((self.aus_pos as u64 + n) % m) as usize;
+        self.zaehler = ((self.zaehler as u64 + n) % self.h as u64) as usize;
+    }
+
+    pub(crate) fn spitze_nehmen(&mut self) -> f32 { self.spitze.nehmen() }
+    pub(crate) fn spitze_zaehle(&mut self, ja: bool) { self.spitze.zaehle(ja) }
+    pub(crate) fn spitze_schalte(&mut self, an: bool) { self.spitze.schalte(an) }
+
     pub fn kill(&mut self) {
         self.p.iter_mut().for_each(|v| *v = 0.0);
         self.c.iter_mut().for_each(|v| *v = Complex::new(0.0, 0.0));
@@ -144,6 +158,7 @@ impl Fahne {
     /// Ein Sample rein (Eingang der Fahne `x`, unverzögerte Ducking-Quelle `d`), ein Sample raus.
     #[inline]
     pub fn sample(&mut self, x: f32, d: f32) -> f32 {
+        self.spitze.merke(x);
         self.ein[self.ein_pos] = x;
         self.trocken[self.ein_pos] = d;
         self.ein_pos = (self.ein_pos + 1) % self.n;
@@ -208,9 +223,12 @@ impl Fahne {
         self.spek[0].im = 0.0;
         self.spek[letzter].im = 0.0;
         let _ = self.inv.process_with_scratch(&mut self.spek, &mut self.rahmen, &mut self.kratz_i);
+        let messen = self.spitze.an();
         for i in 0..n {
             let j = (self.aus_pos + i) % n;
-            self.aus[j] += self.rahmen[i] * self.fenster[i] * self.skal;
+            let w = self.aus[j] + self.rahmen[i] * self.fenster[i] * self.skal;
+            if messen { self.spitze.merke(w); }
+            self.aus[j] = w;
         }
     }
 }

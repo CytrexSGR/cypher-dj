@@ -49,8 +49,6 @@
 //  13 keylock_fuellen_abbruch     Dehner-Füllschleife: verwirft die Quelle die alte Epoche, während der Thread füllt, kehrt
 //                                 fuelle_synchron() nach höchstens Ringgröße Abschnitten zurück und übernimmt den neuen
 //                                 Ansatz (vorher Livelock unter Last, task-02/tsan_haenger_beobachtet.txt); deterministisch gestellt
-// Fehlerfälle (CMake deck_keylock_mutation, WILL_FAIL): CYPHERDJ_MUTATION_KEYLOCK_OHNE_BRUECKE (Ring nach dem Einschwingen
-// ohne Blende) -> nur Test 3 rot; CYPHERDJ_MUTATION_KEYLOCK_NEUSTART_OHNE_ANSATZ (kein Ansatz nach dem Neustart) -> Test 8 rot.
 #include <signal.h>
 #include <sys/mman.h>
 #include <sys/wait.h>

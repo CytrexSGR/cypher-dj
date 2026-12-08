@@ -2,9 +2,11 @@
 
 Aufruf (aus djk/workshop):
   nice -n 19 ionice -c3 .venv/bin/python -m werkstatt.single --quelle DATEI [--titel T] [--bestand DIR] [--nur-analyse]
+                                                    [--ohne-abschnitte] [--faeden N]
 Default for --bestand: the storage table (kind bestand), $CYPHERDJ_BESTAND wins.
 --nur-analyse (Paket 1.13 Warp S3a): nur die Analyse in die Ablage (--bestand = Ablage), Status analysiert; keine Kopie,
 keine Fassung; Arbeitsordner a-<mid>.
+--ohne-abschnitte: the sections layer of the content store is not written (default: it is). --faeden N: torch threads (default 8).
 stdout: am Ende GENAU EINE JSON-Zeile {"status": "neu"|"vorhanden"|"analysiert"|"fehler", "material_id": "<16 hex>"|"",
 "grund": "..."} (grund nur bei fehler). Alles andere, auch Ausgaben von Bibliotheken und Kindprozessen, geht auf
 stderr. Endcode 0 bei neu/vorhanden/analysiert, 1 bei fehler. Gründe: format, datei_fehlt, sonst '<Ausnahmetyp>: <Kurztext>'.
@@ -34,7 +36,7 @@ def _kurz(ex):
     return f"{type(ex).__name__}: {text}" if text else type(ex).__name__
 
 
-def _lauf(quelle, bestand, titel, nur_analyse=False):
+def _lauf(quelle, bestand, titel, nur_analyse=False, abschnitte=True, faeden=FAEDEN):
     quelle = Path(quelle)
     if quelle.suffix.lower() not in ENDUNGEN:
         return {"status": "fehler", "material_id": "", "grund": "format"}
@@ -42,17 +44,25 @@ def _lauf(quelle, bestand, titel, nur_analyse=False):
         return {"status": "fehler", "material_id": "", "grund": "datei_fehlt"}
     try:
         import torch
-        torch.set_num_threads(FAEDEN)
+        torch.set_num_threads(faeden)
+        extra = {} if abschnitte else {"abschnitte": False}   # without the switch the call stays exactly as it was
         if nur_analyse:   # Ablage statt Bestand, nichts rendern, eigener Arbeitsordner (der Nachtlauf nutzt e-<mid> derselben Ablage)
             e = einlesen(quelle, bestand, basis_bpm=BASIS_BPM, titel=titel, melde=fortschritt.melder(), vorab=None, nur_analyse=True,
-                         auftrag_id="a-" + sha256_datei(quelle)[:16])
+                         auftrag_id="a-" + sha256_datei(quelle)[:16], **extra)
         else:
             e = einlesen(quelle, bestand, basis_bpm=BASIS_BPM, titel=titel, melde=fortschritt.melder(),
-                         vorab=standard_ablage(), nur_analyse=False, auftrag_id=None)   # liegt die Nachtanalyse vor, wird nur noch gerendert
+                         vorab=standard_ablage(), nur_analyse=False, auftrag_id=None, **extra)   # liegt die Nachtanalyse vor, wird nur noch gerendert
         return {"status": e["status"], "material_id": e["material_id"]}
     except Exception as ex:
         print(f"einzeln: {_kurz(ex)}", file=sys.stderr)
         return {"status": "fehler", "material_id": "", "grund": _kurz(ex)}
+
+
+def _positiv(text):
+    n = int(text)
+    if n < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return n
 
 
 def main(argv=None):
@@ -61,13 +71,15 @@ def main(argv=None):
     ap.add_argument("--titel", default=None)
     ap.add_argument("--bestand", default=None)
     ap.add_argument("--nur-analyse", action="store_true")
+    ap.add_argument("--ohne-abschnitte", action="store_true", help="do not write the sections layer of the content store")
+    ap.add_argument("--faeden", type=_positiv, default=FAEDEN, help="torch threads (default %(default)s)")
     a = ap.parse_args(argv)
     bestand = main_bestand(a.bestand)
     sys.stdout.flush()
     echt = os.dup(1)                      # stdout gehoert allein der Ergebniszeile
     os.dup2(2, 1)
     try:
-        erg = _lauf(a.quelle, bestand, a.titel, a.nur_analyse)
+        erg = _lauf(a.quelle, bestand, a.titel, a.nur_analyse, not a.ohne_abschnitte, a.faeden)
     finally:
         sys.stdout.flush()
         os.dup2(echt, 1)

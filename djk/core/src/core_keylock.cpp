@@ -68,11 +68,7 @@ void Kern::keylock_uebernehmen() noexcept {
   const bool an = w.keylock_soll;
   for (int d = 0; d < DECKS; ++d) {
     if (an && w.dehner[d]) w.deck[d].setze_keylock(w.dehner[d].get(), &w.post[d]);
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_UEBERNEHMEN_OHNE_KNOPF
-    w.deck[d].keylock(sample_, an);  // Fehlerfall: das späte Anhängen übersieht einen Knopf, der schon aus steht
-#else
     w.deck[d].keylock(sample_, an && w.knopf);  // Keylock Task 3: der Regler keylock gilt auch für das späte Anhängen
-#endif
   }
   w.keylock_vorgabe = an;
   if (an) w.keylock_ab = sample_;
@@ -194,11 +190,7 @@ bool Kern::keylock_bauen(int jack_prio, bool sperren) {
   bool ein_dehner = false;
   for (const auto& dh : w.dehner) ein_dehner = ein_dehner || dh != nullptr;
   const bool synchron = w.maschine == DehnerMaschine::Bungee;  // Bungee: der Callback fährt alles selbst, kein Faden
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_VORGABE_VOR_FAEDEN
-  const bool faeden = (keylock_faeden_starten(), true);  // Fehlerfall (Stand 2.5): Vorgabe auch ohne Fäden
-#else
   const bool faeden = ein_dehner && (synchron || keylock_faeden_starten());
-#endif
   if (!faeden) {
     decks_->faeden.stoppe();
     for (auto& dh : w.dehner) dh.reset();  // kein Faden liest mehr, kein Deck hält sie
@@ -248,11 +240,6 @@ int64_t kl_jetzt_ns() {
 
 // Warten auf den Wecker, höchstens ms; danach den Wecker leeren (mehrfach geweckt = einmal arbeiten).
 void kl_warte(sem_t* s, int ms) {
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_STOPP_OHNE_WECKEN
-  (void)ms;  // Fehlerfall: ohne Frist, und stoppe() weckt nicht: ohne Callback wartet der Faden für immer
-  while (sem_wait(s) != 0 && errno == EINTR) {
-  }
-#else
   timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);  // Prüfung F3: monoton, ein Sprung der Wanduhr verlängert das Warten nicht
   t.tv_nsec += static_cast<long>(ms) * 1000000L;
@@ -262,7 +249,6 @@ void kl_warte(sem_t* s, int ms) {
   }
   while (sem_clockwait(s, CLOCK_MONOTONIC, &t) != 0 && errno == EINTR) {
   }
-#endif
   while (sem_trywait(s) == 0) {
   }
 }
@@ -299,12 +285,6 @@ void kl_arbeiter(DeckWerk& w, int d) {
     kl_warte(&f.sem[1 + d], KEYLOCK_TAKT_MS);
     if (f.stop.load(std::memory_order_acquire)) break;
     if (f.halte[d].load(std::memory_order_acquire)) continue;  // nur Tests (keylock_test_halte)
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_FADEN_HAELT
-    if (d == 0 && f.herz[1].load(std::memory_order_relaxed) >= 200) continue;  // Fehlerfall: Deck 1 hält nach rund 1 s an
-#endif
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_FUELLE_NUR_LAUFEND
-    if (!f.spielt[d].load(std::memory_order_relaxed)) continue;  // Fehlerfall: Pflicht verletzt, im Stand kein fuelle
-#endif
     dh.fuelle_synchron();
     dh.fuelle_synchron();  // bricht die erste bei wartendem Ansatz ab (stretcher.cpp), übernimmt ihn die zweite gleich
     f.herz[1 + d].fetch_add(1, std::memory_order_relaxed);
@@ -330,7 +310,6 @@ void kl_waechter(DeckWerk& w) {
     kl_warte(&f.sem[KEYLOCK_FAEDEN - 1], KEYLOCK_WAECHTER_TAKT_MS);
     if (f.stop.load(std::memory_order_acquire)) break;
     f.herz[KEYLOCK_FAEDEN - 1].fetch_add(1, std::memory_order_relaxed);
-#ifndef CYPHERDJ_MUTATION_KEYLOCK_OHNE_WAECHTER
     const int64_t jetzt = kl_jetzt_ns();
     for (int d = 0; d < KEYLOCK_QUELLEN; ++d) {
       const DehnerBasis* dh = w.dehner[d].get();
@@ -371,7 +350,6 @@ void kl_waechter(DeckWerk& w) {
       std::fprintf(stderr, "Keylock-Wächter: Vorbereiter seit %lld ms ohne Durchgang; Ansätze aller Decks warten\n",
                    static_cast<long long>((jetzt - herz_seit) / 1000000LL));
     }
-#endif
   }
 }
 
@@ -447,10 +425,6 @@ int Kern::keylock_prioritaet(int jack_prio) {
   for (int i = 0; i <= KEYLOCK_QUELLEN; ++i) {
     if (!f.an[i]) continue;
     const int r = pthread_setschedparam(f.t[i], SCHED_FIFO, &sp);
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_PRIO_STILL
-    (void)r;  // Fehlerfall: das Scheitern wird verschluckt
-    continue;
-#endif
     if (r != 0) {
       ++fehl;
       char b[48];
@@ -496,10 +470,6 @@ void Kern::keylock_test_halte(int deck, bool an) noexcept {
 void Kern::keylock_wecken() noexcept {
   KeylockFaeden& f = decks_->faeden;
   if (!f.laeuft.load(std::memory_order_acquire)) return;
-#ifdef CYPHERDJ_MUTATION_KEYLOCK_FUELLE_NUR_LAUFEND
-  for (int d = 0; d < DECKS; ++d)
-    f.spielt[d].store(decks_->deck[d].laeuft() && decks_->deck[d].keylock_an(), std::memory_order_relaxed);
-#endif
   for (int i = 0; i <= KEYLOCK_QUELLEN; ++i) kl_wecke(&f.sem[i]);  // ohne Blick auf an[] (schreibt nur der startende Faden)
 }
 
@@ -515,9 +485,6 @@ static int64_t antrieb_ns() noexcept {
 void Kern::keylock_antrieb() noexcept {
   DeckWerk& w = *decks_;
   if (!w.keylock_vorgabe || !w.antrieb_sync) return;
-#ifdef CYPHERDJ_MUTATION_KEIN_ANTRIEB
-  return;  // Fehlerfall: niemand treibt die Dehner, der Ring wird nie hörbar
-#endif
   const int64_t t0 = antrieb_ns();
   int ansaetze = 0, angeboten = 0;  // übernommen / wartend angeboten (Kontrolle des Sturms: 6 im selben Zyklus)
   // Bungee S3: ein Ansatz kostet den ganzen Vorlauf auf einmal (reset, Preroll, Ring leer). Der Knopf keylock setzt alle sechs
@@ -529,9 +496,7 @@ void Kern::keylock_antrieb() noexcept {
     w.post[d].takt(*w.dehner[d]);
     if (w.dehner[d]->ansatz_wartet()) {
       ++angeboten;
-#ifndef CYPHERDJ_MUTATION_KEIN_ANSATZ_LIMIT
       if (ansaetze >= ANSATZ_JE_ZYKLUS) continue;
-#endif
       ++ansaetze;
     }
     w.dehner[d]->fuelle_synchron();

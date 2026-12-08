@@ -193,9 +193,6 @@ class DehnerBungee final : public DehnerBasis {
       req_.reset = true;
       req_.resampleMode = resampleMode_autoOut;
       st_.preroll(req_);
-#ifdef CYPHERDJ_MUTATION_BUNGEE_OHNE_RESET
-      req_.reset = false;  // Fehlerfall: Bungee erfährt den Sprung nicht und überblendet vom alten Stück
-#endif
       erstes_ = true;
     }
     quittiert_.store(akt_epoche_, std::memory_order_release);
@@ -232,11 +229,7 @@ class DehnerBungee final : public DehnerBasis {
     } else {
       gout_ += hop_;
     }
-#ifdef CYPHERDJ_MUTATION_BUNGEE_KORN_EINS_SPAET
-    const double m = static_cast<double>(akt_.s_h + gout_ + hop_);  // Fehlerfall: die Karte am Korn k+1
-#else
     const double m = static_cast<double>(akt_.s_h + gout_);
-#endif
     req_.position = kopf(m);
     geschw_ = geschwindigkeit(m);
     req_.speed = geschw_;

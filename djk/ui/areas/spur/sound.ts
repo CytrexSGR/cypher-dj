@@ -1,5 +1,5 @@
 // POST /klang of the page server: the sound request and its blocks (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';

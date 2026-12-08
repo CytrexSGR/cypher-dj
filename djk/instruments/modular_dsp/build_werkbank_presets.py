@@ -7,8 +7,9 @@ import json
 import math
 import pathlib
 
+from presets_basis import AUS, slug
+
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 DATUM = "2026-12-05T00:00:00.000Z"
 
 
@@ -47,10 +48,6 @@ P = {
          "Sixteenth and eighth note echoes at 125 BPM through a band-pass that an LFO sweeps and gates; the feedback and a 4 kHz high cut darken the tail."),
     ],
 }
-
-
-def slug(name):
-    return name.lower().replace(" / ", "-").replace(" ", "-")
 
 
 def main():

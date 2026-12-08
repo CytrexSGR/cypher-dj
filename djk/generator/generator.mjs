@@ -18,12 +18,15 @@ import { entscheide, ankerBeat, standNach, standVerpasst } from './src/landung.m
 import { NeustartRegel } from './src/generation.mjs';
 import { leseTaktart, TAKTART_DATEI } from './src/taktart_file.mjs';
 import { leseHarmonie, HARMONIE_DATEI } from './src/harmonie_file.mjs';
+import { leseFelder, FELDER_DATEI, FILTERZIEL_ALIAS } from './src/fields_file.mjs';
+import { taubGruende } from './src/fields_bekannt.mjs';
+import { PORT_BASIS, PORT_SCHRITT } from '../contract/ports.ts';
 
 const I = process.env.CYPHERDJ_INSTANZ ?? '';
-const V = I ? 1000 * (I.charCodeAt(0) - 96) : 0;
+const V = I ? PORT_SCHRITT * (I.charCodeAt(0) - 96) : 0;
 const { values: opt } = parseArgs({ options: {
-  'kern-port': { type: 'string', default: String(47100 + V) },
-  'abo-port': { type: 'string', default: String(47160 + V) },
+  'kern-port': { type: 'string', default: String(PORT_BASIS.kern + V) },
+  'abo-port': { type: 'string', default: String(PORT_BASIS.erzeuger + V) },
   'kit-ordner': { type: 'string', default: ablageOrdner('kits') },
   kit: { type: 'string', default: 'battery' },
   'kit-zusatz': { type: 'string', default: '' },  // MVP 2 Scheibe 3: Mitschnitte (rec), live nachgeladen
@@ -60,7 +63,9 @@ const msBisBeat = (b) => ((b - beatJetzt()) * 60000) / uhr.bpm;
 // Plan studio-taktart: beats per bar from the file `taktart` beside the pattern (absent = 4; the page server writes it only while the meter is not 4)
 const TAKTART_PFAD = path.join(path.dirname(opt.muster), TAKTART_DATEI);
 const planer = new Planer({ strom: STROM, kit, sende, jetztUs: () => Number(process.hrtime.bigint() / 1000n),
-  taktart: leseTaktart(path.dirname(opt.muster), 4), lane: leseHarmonie(path.dirname(opt.muster), []) });
+  taktart: leseTaktart(path.dirname(opt.muster), 4), lane: leseHarmonie(path.dirname(opt.muster), []), tabelle: leseFelder(path.dirname(opt.muster), null) });
+const FELDER_PFAD = path.join(path.dirname(opt.muster), FELDER_DATEI);   // spec regler-ueberall: field table of this stream folder
+const ALIAS_PFAD = path.join(path.dirname(opt.muster), FILTERZIEL_ALIAS);   // filterziel.json of spec stromfilter, read as an alias for one build
 const HARMONIE_PFAD = path.join(path.dirname(opt.muster), HARMONIE_DATEI);   // strand 7: harmony lane of this stream folder
 const neustartRegel = new NeustartRegel();   // S17: announce once per kern generation, not on the heartbeat repeat
 let id = BigInt(Date.now()) * 1000n;
@@ -105,18 +110,22 @@ function wecke() {  // kurz vor dem Taktanfang: die nächsten zwei Takte ersetze
 
 // Task 1.4: zuletzt geschriebener Stand; schreibeStatus ersetzt die ganze Datei, die Meldestelle ergänzt ihn nur
 let letzterStand = { taub: [], taub_muster: null };   // auch bei kaputtem ersten Muster vorhanden
-let gemeldet = { nr: 0, n: 0 };   // für welches Muster und wie viele Felder status.json schon taub trägt
+let gemeldet = { nr: 0, n: 0, u: 0, gen: 0 };   // für welches Muster, wie viele Felder, wie viele überzählige und welchen Tabellen-Stand (D4) status.json schon trägt
 
 // Nach jedem Takt: taub + taub_muster schreiben, sobald ein neues Muster einen Takt gespielt hat (auch leer: taub_muster
 // === nr heißt „geprüft“) und wenn ein späterer Takt ein weiteres Feld findet. Log nur bei Zuwachs.
 function felderMelden() {
   if (!planer.nr) return;
-  const gleich = gemeldet.nr === planer.nr;
+  const gleich = gemeldet.nr === planer.nr && gemeldet.gen === planer.zielGen;   // a changed table (D4) is a new report, also when the set shrank
   const zuwachs = planer.felder.size > (gleich ? gemeldet.n : 0);
-  if (gleich && !zuwachs) return;
-  gemeldet = { nr: planer.nr, n: planer.felder.size };
+  const mehrUeber = planer.ueberzaehlig.size > (gleich ? gemeldet.u : 0);
+  if (gleich && !zuwachs && !mehrUeber) return;
+  gemeldet = { nr: planer.nr, n: planer.felder.size, u: planer.ueberzaehlig.size, gen: planer.zielGen };
   if (zuwachs) log(`Muster ${planer.nr}: Strudel-Felder ohne Weg in den Kern (klingen nicht): ${[...planer.felder].join(', ')}`);
-  letzterStand = { ...letzterStand, taub: [...planer.felder], taub_muster: planer.nr };  // Task 1.4: Cypher sieht es über studio
+  if (mehrUeber) log(`Muster ${planer.nr}: mehr als 4 Steuerungen in einem Ereignis, gezählt und nicht geschickt: ${[...planer.ueberzaehlig].join(', ')}`);
+  const { ueberzaehlig, ...rest } = letzterStand;
+  letzterStand = { ...rest, taub: [...planer.felder], taub_gruende: taubGruende([...planer.felder], !!kit?.midi, planer.tabelle), taub_muster: planer.nr,
+    ...(planer.ueberzaehlig.size ? { ueberzaehlig: planer.ueberzaehlig.size } : {}) };  // Task 1.4: Cypher sieht es über studio
   status(letzterStand);
 }
 
@@ -143,6 +152,14 @@ function harmonieLesen() {
   if (JSON.stringify(neu) === JSON.stringify(planer.lane)) return;
   log(`harmony lane changed (${neu.length} entries)`);
   planer.setzeLane(neu, uhr ? beatJetzt() : -Infinity);
+}
+
+// The field table file (or its alias filterziel.json) changed: a broken file keeps the last table (fields_file.mjs).
+function felderLesen() {
+  const neu = leseFelder(path.dirname(opt.muster), planer.tabelle);
+  if (!planer.setzeFelder(neu, uhr ? beatJetzt() : -Infinity)) return;
+  log(`field table: ${neu ? neu.instrument.art : 'none'}`);
+  felderMelden();   // D4: the deaf fields follow the new table at once, not at the next bar
 }
 
 function musterLesen(erstes = false) {   // erstes: the read from the first /uhr after start (a stored landing beat is stale then)
@@ -220,6 +237,8 @@ sock.bind(Number(opt['abo-port']), '127.0.0.1', () => {
   fs.watchFile(opt.muster, { interval: 100 }, () => musterLesen());
   fs.watchFile(TAKTART_PFAD, { interval: 100 }, () => taktartLesen());
   fs.watchFile(HARMONIE_PFAD, { interval: 100 }, () => harmonieLesen());
+  fs.watchFile(FELDER_PFAD, { interval: 100 }, () => felderLesen());
+  fs.watchFile(ALIAS_PFAD, { interval: 100 }, () => felderLesen());
   status(letzterStand);   // S15: report the note mode at once, a restarted process must not leave the previous process's file
   log(`bereit: Kern udp ${KERN}, Abo udp ${abo}, Kit ${opt.kit} (${kit.note?.size ?? 'midi'} Klänge), Muster ${opt.muster}`);
 });

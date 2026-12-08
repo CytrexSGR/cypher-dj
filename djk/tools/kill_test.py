@@ -30,6 +30,9 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contract"))
+import ports  # noqa: E402
+
 SCHRITT_S = 0.25                 # poll step of every bounded wait
 BEREIT_FRIST_S = 30.0            # readiness wait per kill (instrument hosts restart after RestartSec=2)
 KNOPF_FRIST_KERN_S = 20.0        # knob refill poll after the core kill
@@ -542,7 +545,7 @@ class EchteUmgebung(Umgebung):
         self.ports = lies_ports(text)
         if not self.ports:
             raise Einrichtungsfehler(f"djk-start --zustand --instanz {instanz} shows no ports: instance not running?")
-        if self.ports["seite"] == 47300:
+        if self.ports["seite"] == ports.port("seite", 0):
             raise Einrichtungsfehler("refusing: the page port is the live studio's")
         self.url = f"http://127.0.0.1:{self.ports['seite']}"
         self.wurzel = f"/dev/shm/cypherdj-{instanz}"

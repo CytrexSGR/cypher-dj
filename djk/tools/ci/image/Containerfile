@@ -27,7 +27,7 @@ RUN curl --proto '=https' --tlsv1.2 --max-filesize 2000000 -sSf https://sh.rustu
 WORKDIR /work
 USER root
 RUN apt-sicher.sh libsndfile1 ffmpeg sox python3-dev \
-      fonts-dejavu-core fonts-dejavu-extra pipewire-jack rubberband-cli libfftw3-dev
+      fonts-dejavu-core fonts-dejavu-extra pipewire-jack rubberband-cli libfftw3-dev icecast2 psmisc
 # Python test packages, installed OFFLINE from the wheel folder of the cache (--no-index): pip can never fetch anything, so an uncommented
 # torch in requirements.txt fails with "no matching distribution" instead of downloading several GB. No torch here: the GPU build comes
 # from the cache below, a CPU build would be thrown away. The second list is the pure-python dependencies torch imports (without sympy
@@ -61,4 +61,33 @@ RUN --mount=type=bind,from=cache,source=chrome,target=/tmp/chrome \
     cp /tmp/chrome/google-chrome-stable_158.0.8127.36-1_amd64.deb /tmp/chrome.deb \
     && echo "4696bce00b128f385a870ba2eb6eede61698f22374ea0d8e09af8a1c6543d397  /tmp/chrome.deb" | sha256sum -c - \
     && apt-sicher.sh /tmp/chrome.deb && rm /tmp/chrome.deb && test -x /usr/bin/google-chrome
+USER root
+# Foreign readers for the CDJ export tests (suite cdj, djk/cdj/tests/fremd.mjs): test-only programs, run as separate processes, never linked,
+# vendored or listed in a manifest that ships. mtools: FAT image tools (djk/cdj tasks 8 and 25); the JRE runs the Kaitai compiler.
+RUN apt-sicher.sh mtools default-jre-headless
+# Kaitai Struct compiler 0.11 (deb) and the kaitaistruct 0.11 runtime (pure python wheel): both from the cache folder kaitai/, sha256 pinned (bump
+# file names, sums and the MANIFEST line together). crate-digger's two specs at a pinned commit (2026-09-11) are fetched as single files, checked
+# against their sha256 and compiled to python parsers in /opt/kaitai-rekordbox at build time: the generated code never enters the repository.
+RUN --mount=type=bind,from=cache,source=kaitai,target=/tmp/kaitai \
+    cp /tmp/kaitai/kaitai-struct-compiler_0.11_all.deb /tmp/ksc.deb \
+    && echo "28d6b6ec917e394ed41cb6f62169a8f6b584d9a5242cbe0785b0568d95e032ea  /tmp/ksc.deb" | sha256sum -c - \
+    && apt-sicher.sh /tmp/ksc.deb && rm /tmp/ksc.deb \
+    && cp /tmp/kaitai/kaitaistruct-0.11-py2.py3-none-any.whl /tmp/ \
+    && echo "5c6ce79177b4e193a577ecd359e26516d1d6d000a0bffd6e1010f2a46a62a561  /tmp/kaitaistruct-0.11-py2.py3-none-any.whl" | sha256sum -c - \
+    && pip install --break-system-packages --no-cache-dir --no-index /tmp/kaitaistruct-0.11-py2.py3-none-any.whl \
+    && rm /tmp/kaitaistruct-0.11-py2.py3-none-any.whl
+RUN set -e; mkdir -p /tmp/ksy /opt/kaitai-rekordbox; \
+    CD=https://raw.githubusercontent.com/Deep-Symmetry/crate-digger/7c9d5358d8a3ce663f566380f2dc79ab1393201e/src/main/kaitai; \
+    curl -fsSL --max-filesize 1000000 -o /tmp/ksy/rekordbox_pdb.ksy "$CD/rekordbox_pdb.ksy"; \
+    curl -fsSL --max-filesize 1000000 -o /tmp/ksy/rekordbox_anlz.ksy "$CD/rekordbox_anlz.ksy"; \
+    echo "cb2276c21a3fa9919983ab57e314d9f4d51bfe716f3d373cb5ee7713c2af386c  /tmp/ksy/rekordbox_pdb.ksy" | sha256sum -c -; \
+    echo "c0ee7c453063990c4229f5ef02b84012929f6f214e98b522db33aa568c570902  /tmp/ksy/rekordbox_anlz.ksy" | sha256sum -c -; \
+    kaitai-struct-compiler -t python --outdir /opt/kaitai-rekordbox /tmp/ksy/rekordbox_pdb.ksy /tmp/ksy/rekordbox_anlz.ksy >/dev/null; \
+    test -s /opt/kaitai-rekordbox/rekordbox_pdb.py && test -s /opt/kaitai-rekordbox/rekordbox_anlz.py; rm -rf /tmp/ksy
+ENV CYPHERDJ_KAITAI=/opt/kaitai-rekordbox
+# rekordcrate CLI (MPL-2.0) at a pinned commit (2026-09-06, version 0.3.0), built from source with its own Cargo.lock into /opt/rekordcrate.
+RUN install -d -o bau -g bau /opt/rekordcrate
 USER bau
+RUN cargo install --locked --git https://github.com/Holzhaus/rekordcrate --rev 14d54eded7b0d2f6fe67c7871533dca35a73e5fa --root /opt/rekordcrate rekordcrate \
+    && /opt/rekordcrate/bin/rekordcrate --version && rm -rf /home/bau/.cargo/registry/src /home/bau/.cargo/git/checkouts
+ENV CYPHERDJ_REKORDCRATE=/opt/rekordcrate/bin/rekordcrate

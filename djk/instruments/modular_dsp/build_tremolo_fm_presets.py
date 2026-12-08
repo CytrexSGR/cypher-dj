@@ -7,10 +7,10 @@ Usage:  python3 build_tremolo_fm_presets.py   then   node ui/presets/tool.ts bau
 import json
 import pathlib
 
-from build_multitap_presets import DATUM, knopf_von
+from build_multitap_presets import DATUM
+from presets_basis import AUS, knopf_von
 
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 GERAET = "fx-tremolo-fm"
 
 # knob names of the graph; shapes as index / 8: Sine 0, Triangle 1, Peak 2, Random 3, Ramp 4, Square 5, S&H 6, Envelope 7, ADSR 8

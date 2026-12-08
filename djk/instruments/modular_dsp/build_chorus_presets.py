@@ -6,10 +6,10 @@ Usage:  python3 build_chorus_presets.py   then   node ui/presets/tool.ts bauen  
 import json
 import pathlib
 
-from build_multitap_presets import DATUM, knopf_von
+from build_multitap_presets import DATUM
+from presets_basis import AUS, knopf_von
 
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 GERAET = "fx-chor-drei"
 
 # knob names of the graph; Mode 0 / 1 = Chorus / Chorale, Source 0 / 1/3 / 2/3 / 1 = General / Synth / Bass / Guitar (knob positions)

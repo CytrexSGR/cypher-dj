@@ -39,7 +39,7 @@ pub struct Graph {
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct ModSlot {
-    /// `block.port` of an output, `regler:k1`..`regler:k64`, or `note.velocity` / `note.gate` / `note.hz`
+    /// `block.port` of an output, `regler:k1`..`regler:k64`, `takt:<beats>[:form]` (bar-locked LFO), or `note.velocity` / `note.gate` / `note.hz`
     pub quelle: String,
     /// `block.port` of a modulatable input (see `modmatrix::ZIELE`)
     pub ziel: String,

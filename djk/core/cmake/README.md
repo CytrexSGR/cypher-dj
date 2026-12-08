@@ -1,21 +1,24 @@
-# Shared build of the mutation targets
+# Shared build of kern test programs with a flag of their own
 
-`djk/core/CMakeLists.txt` builds about 700 mutation programs (failure cases of the acceptances: the same sources with one
-`-DCYPHERDJ_MUTATION_...=1`, the test must go red). Before 2026-11-05 every one of them recompiled its whole source list
-(about 70 files), although its switch occurs in one or two of them: 16353 of 17175 objects of a full kern build, 46 minutes.
+**Status (2026-12-07):** the mutation programs are gone from the kern. They never ran in the gate or in the CI (`-E _mutation`),
+and the switches they needed sat in the sources. New acceptance tests get **no** mutation targets and no `CYPHERDJ_MUTATION_*`
+switch any more; the failure case is shown by the test itself (a counter-check, a seeded wrong input) or by a probe that is run
+by hand. `djk/tools/entmutiere.py` and `djk/tools/entmutiere_cmake.py` did the removal; the git tag `archiv/mutationen-vor-entfernung`
+keeps the state before it. Two switches of the family stay because a gate target builds them on purpose:
+`CYPHERDJ_MUTATION_RING_RELAXED` (option of the TSan probe of the command ring) and `CYPHERDJ_MUTATION_OHNE_LIMITER`
+(`test_mixer` and `kern_limiter_fassung_ohne`: the mixer without its master limiter).
+
+What is left of the mechanism below: `kern_mut_exe()` (`mutation_geteilt.cmake`) builds the few test programs that carry a
+compile flag of their own on top of `${KERN_QUELLEN}` (`deck_geplant_pruef`, `test_bk_attrappe`,
+`test_deck_geplant_vorlage_bis_einsatz_probe`, `test_arr_warp_lader_ohne_maschine`). Before 2026-11-05 about 700 mutation programs
+recompiled their whole source list each (16353 of 17175 objects of a full kern build, 46 minutes); the sharing cut that to 2317 objects.
 
 ## What happens now
 
-`kern_mut_exe()` (`mutation_geteilt.cmake`) is used by every helper that builds a mutation program (`kern_mutation`,
-`test_mutation`, `test_bk_attrappe`, `deck_keylock_mutation`, `box_keylock_mutation`, `kern_keylock_faeden_mutation`,
-`deck_geplant_mutation`, `deck_geplant_pruef`) and by the few direct calls that carry `${KERN_QUELLEN}`. The call
-signatures of the helpers did not change, so existing calls and calls added by other branches work unedited.
-
-- A source the switch cannot touch is compiled **once per flag signature** (include paths, definitions without the switch,
-  libraries) into an OBJECT library `kmg<signature>_<path>` and linked into every mutation target with that signature.
-- A source the switch can touch is compiled by the target itself, with its real flags including `-D<switch>=1`, as before.
-- The result links the same units with the same flags as the old per-target build.
-- A full kern build compiles 2317 objects instead of 16170 (measured on the configured trees, `ninja -t commands`).
+- A source the flag cannot touch is compiled **once per flag signature** (include paths, definitions without the switch,
+  libraries) into an OBJECT library `kmg<signature>_<path>` and linked into every target with that signature.
+- A source the flag can touch is compiled by the target itself, with its real flags including `-D<switch>=1`.
+- The result links the same units with the same flags as a per-target build.
 
 ## How "can touch" is decided (automatic, also for future switches)
 
@@ -29,7 +32,7 @@ the target compiles the unit itself (the old way): a switch name that does not m
 The configuration depends on every file the scan read (`CMAKE_CONFIGURE_DEPENDS`), so an edit to a source or to a header in
 its closure re-runs CMake and re-classifies. The cost is about 4 s of configure time.
 
-Adding a mutation target needs nothing new: call the usual helper. A switch used in a header is found through the closure.
+A new target with a switch needs nothing new: call `kern_mut_exe` (or `deck_geplant_pruef`). A switch used in a header is found through the closure.
 
 ## Proof
 
@@ -42,10 +45,3 @@ command (switch off) on every shared unit. A miss is a shared unit whose output 
 
 - `-DCYPHERDJ_MUTATION_GETEILT=OFF`: old build, every target compiles all its sources.
 - ccache: if `ccache` is on the PATH, `CMakeLists.txt` uses it as compiler launcher automatically; it is never required.
-
-## Not covered
-
-The small direct `add_executable` blocks with one or two sources (`test_netz_*_mutation`, `bk_lader_mutation`, ...) link
-`cypherdj_kernbib` and compile the mutated unit as their own object in front of the library. They compile 1 to 4 units each and
-stay as they were. The mutation targets of `dsp/`, `stellwerk/`, `hand/` and `dsp/meters/` do not exist in the kern build
-(their tests are built only when those directories are built alone).

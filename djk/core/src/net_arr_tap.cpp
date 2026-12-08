@@ -12,23 +12,16 @@
 #include <string>
 
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 
 namespace cdj {
 
 namespace v = cypherdj::osc;
 
+using netz_hilfe::kopiere;
+using netz_hilfe::quelle_ok;
+
 namespace {
-
-void kopiere(char* ziel, const char* quelle, size_t n) {
-  std::strncpy(ziel, quelle, n - 1);
-  ziel[n - 1] = '\0';
-}
-
-bool quelle_ok(const char* q) {
-  for (const auto& n : v::werte::quelle)
-    if (n == q) return true;
-  return false;
-}
 
 // highest strip number per kind (track, group, return, PM); the kern still refuses a number that does not exist in the playback (spur_bereich)
 int nr_max(int art) { return art == 0 ? ARR_SPUREN : art == 1 ? ARR_GRUPPEN : art == 2 ? ARR_RETURNS : 1; }

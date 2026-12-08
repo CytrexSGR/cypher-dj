@@ -5,6 +5,7 @@
 //   Wert = round(255 · sqrt(min(1, x))) mit x linear (Vollaussteuerung 1.0).
 // CLI (Vorrechnen im Hintergrund, vom Server mit nice -n 19 gestartet): node wave.ts <mp3> <ziel.welle>
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,6 +71,12 @@ export class Baender {
     this.schliesse();
     return { rahmen: this.rahmen.length / 6, dauer_s: this.samples / RATE, werte: Float32Array.from(this.rahmen) };
   }
+}
+
+// Name (without the .welle suffix) of a track's waveform in the cue cache: sha1 of "rel|groesse|mtimeMs". The key depends on the file's size and
+// modification time, so a changed or copied file misses the cache. Shared by the cue server and the CDJ export (which only reads the cache).
+export function welleCacheName(rel: string, groesse: number, mtimeMs: number): string {
+  return crypto.createHash('sha1').update(`${rel}|${groesse}|${mtimeMs}`).digest('hex');
 }
 
 export function quantisiere(v: number): number { return Math.round(255 * Math.sqrt(Math.min(1, Math.max(0, v)))); }

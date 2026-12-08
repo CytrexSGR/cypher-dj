@@ -87,6 +87,6 @@ The whole suite was also run with `-DCYPHERDJ_DSP_SANITIZE=ON`: all new tests pa
   object's lifetime. The kernel has to compensate it on the channel (and the cue) like the master limiter's
   `vorhalt_samples()` (ADR 008 point 3). Upper bound `KanalLimiter::kMaxLatenz` = 2062 samples.
 - Metering: `groesste_absenkung_db()` (since the last call, resets; for a gain-reduction meter in the 25 Hz
-  /pegel cycle) and `aktuelle_verstaerkung()`.
+  /pegel cycle).
 - Object size about 50 KB; construct outside the audio thread (`std::make_unique`).
 - No OSC addresses, enum numbers or kernel registration were added.

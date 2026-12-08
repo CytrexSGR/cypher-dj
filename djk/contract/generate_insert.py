@@ -2,10 +2,12 @@
 """Generates the insert vocabulary of package 1.10 slice 4 from docs/interfaces/insert_module.json.
 
 Outputs (checked in, never edited by hand):
-  djk/core/signalbox/src/insert_zeilen.inc          C++: the controller-table rows of the kinds with "tabelle": true, plus the
-                                                     path list of the whole vocabulary (all kinds, tables or not)
+  djk/core/signalbox/src/insert_zeilen.inc          C++: one template row per parameter of every kind and one row per kind (prefix, instances);
+                                                     controls.cpp expands them into the controller-table rows of the kinds with "tabelle": true
+                                                     and into the path list of the whole vocabulary (all kinds, tables or not)
   djk/ui/project/insert_key.ts      TypeScript: kinds, instances, parameters, paths
-  djk/conductor/src/insert_controls.ts                TypeScript: the control rows of the kinds with table rows (path, unit, min, max, default) for controls_info.ts
+  djk/conductor/src/insert_controls.ts                TypeScript: the control rows of the kinds with table rows (path, unit, min, max, default), as templates
+                                                     per kind expanded at load time, for controls_info.ts
   djk/contract/mock_core/insert_controls.mjs       the same rows for the Attrappe (contract.mjs)
   djk/core/signalbox/include/cypherdj/signalbox/insert_zahlen.h
                                                      C++: pool size, rows per instance, rows and start offset of every kind in the insert block of the
@@ -98,47 +100,76 @@ def pruefe(daten: dict) -> None:
             raise ValueError(f"{p}: kind has table rows but the parameter has no role")
 
 
+def vorlagen(art: dict) -> list[tuple[str, dict]]:
+    """The rows of one instance of a kind as (suffix, parameter), in table order. Instance 1 describes every instance: the suffix is
+    the path behind '<praefix>/1/'. Taken from ausfalten, so there is only one unfolding logic."""
+    return [(r["pfad"][len(art["praefix"]) + 3:], r["par"]) for r in ausfalten({"arten": [dict(art, instanzen=1)]})]
+
+
 def erzeuge_cpp(daten: dict) -> str:
-    zeilen = ausfalten(daten)
-    z = [f"// {KOPF}", "// Included once by controls.cpp (inside namespace cypherdj::stellwerk). Row order = table order.", ""]
-    z.append("struct InsertZeile {")
-    z.append("  const char* pfad;")
-    z.append("  Rolle rolle;")
+    z = [f"// {KOPF}", "// Included once by controls.cpp (inside namespace cypherdj::stellwerk). One template row per parameter of a kind and one",
+         "// kind row per kind; controls.cpp expands them: kind in file order, instance 1..instanzen, templates of the kind in file order.", ""]
+    z.append("struct InsertVorlage {")
+    z.append("  const char* suffix;   // the path behind '<praefix>/<n>/'")
+    z.append("  Rolle rolle;          // Rolle{} for the kinds without table rows")
     z.append("  float min, max, vorgabe;")
     z.append("  KurvenTyp kurve;")
     z.append("  int rampe_ms;   // switching ramp in ms, 0 for switches and steps")
     z.append("  bool ganz;")
     z.append("};")
     z.append("")
-    z.append("inline constexpr InsertZeile INSERT_ZEILEN[] = {")
-    for r in zeilen:
-        if not r["tabelle"]:
-            continue
-        p = r["par"]
-        z.append(f'    {{"{r["pfad"]}", Rolle::{p["rolle"]}, {cpp_zahl(p["min"])}, {cpp_zahl(p["max"])}, {cpp_zahl(p["vorgabe"])}, '
-                 f'KurvenTyp::{p["kurve"]}, {p["rampe_ms"]}, {"true" if p["ganz"] else "false"}}},')
+    z.append("struct InsertArt {")
+    z.append("  const char* praefix;")
+    z.append("  int instanzen;")
+    z.append("  bool tabelle;   // the kind has rows in the controller table (otherwise its paths only count in the vocabulary)")
+    z.append("  int erste;      // index of its first template in INSERT_VORLAGEN")
+    z.append("  int zahl;       // number of templates")
     z.append("};")
     z.append("")
-    z.append("// Every path of the vocabulary (all kinds), for the length and uniqueness test. Kinds without table rows are included.")
-    z.append("inline constexpr const char* INSERT_VERTRAG_PFADE[] = {")
-    for r in zeilen:
-        z.append(f'    "{r["pfad"]}",')
+    z.append("inline constexpr InsertVorlage INSERT_VORLAGEN[] = {")
+    arten = []
+    erste = 0
+    for art in daten["arten"]:
+        rows = vorlagen(art)
+        arten.append((art, erste, len(rows)))
+        erste += len(rows)
+        z.append(f"    // {art['art']}")
+        for suffix, p in rows:
+            rolle = f"Rolle::{p['rolle']}" if art["tabelle"] else "Rolle{}"
+            z.append(f'    {{"{suffix}", {rolle}, {cpp_zahl(p["min"])}, {cpp_zahl(p["max"])}, {cpp_zahl(p["vorgabe"])}, '
+                     f'KurvenTyp::{p["kurve"]}, {p["rampe_ms"]}, {"true" if p["ganz"] else "false"}}},')
+    z.append("};")
+    z.append("")
+    z.append("inline constexpr InsertArt INSERT_ARTEN[] = {")
+    for art, e, n in arten:
+        z.append(f'    {{"{art["praefix"]}", {art["instanzen"]}, {"true" if art["tabelle"] else "false"}, {e}, {n}}},')
     z.append("};")
     z.append("")
     return "\n".join(z)
 
 
 def erzeuge_regler_liste(daten: dict, mjs: bool) -> str:
-    """Rows [path, unit, min, max, default] of the kinds with table rows: for controls_info.ts (units schalter | linear | stufe) and the Attrappe (schalter | lin | stufe)."""
+    """Templates [suffix, unit, min, max, default] per kind with table rows, for controls_info.ts (units schalter | linear | stufe) and the Attrappe
+    (schalter | lin | stufe). INSERT_REGLER_ZEILEN is expanded at load time: [path, unit, min, max, default] in table order."""
     einheit = {"schalter": "schalter", "linear": "lin" if mjs else "linear", "stufen": "stufe"}
-    z = [f"// {KOPF}", "// The control rows ins/<art>/<n>/... of the kinds with \"tabelle\": true, in table order. Compared with insert_zeilen.inc by check_name_lists_wz.py (R03, R05).", ""]
-    z.append("export const INSERT_REGLER_ZEILEN" + ("" if mjs else ": readonly (readonly [string, 'schalter' | 'linear' | 'stufe', number, number, number])[]") + " = [")
-    for r in ausfalten(daten):
-        if not r["tabelle"]:
+    z = [f"// {KOPF}", "// The control rows ins/<art>/<n>/... of the kinds with \"tabelle\": true: one template list per kind, expanded in table order",
+         "// (kind, instance 1..instanzen, templates). Compared with insert_zeilen.inc by check_name_lists_wz.py (R03, R05).", ""]
+    if not mjs:
+        z += ["type Zeile = readonly [string, 'schalter' | 'linear' | 'stufe', number, number, number];",
+              "type Arten = readonly { readonly praefix: string; readonly instanzen: number; readonly zeilen: readonly Zeile[] }[];", ""]
+    z.append("export const INSERT_REGLER_VORLAGEN" + ("" if mjs else ": Arten") + " = [")
+    for art in daten["arten"]:
+        if not art["tabelle"]:
             continue
-        p = r["par"]
-        z.append(f"  ['{r['pfad']}', '{einheit[p['kurve']]}', {zahl(p['min'])}, {zahl(p['max'])}, {zahl(p['vorgabe'])}],")
+        z.append(f"  {{ praefix: '{art['praefix']}', instanzen: {art['instanzen']}, zeilen: [")
+        for suffix, p in vorlagen(art):
+            z.append(f"    ['{suffix}', '{einheit[p['kurve']]}', {zahl(p['min'])}, {zahl(p['max'])}, {zahl(p['vorgabe'])}],")
+        z.append("  ] },")
     z.append("];")
+    z.append("")
+    z.append("export const INSERT_REGLER_ZEILEN" + ("" if mjs else ": readonly Zeile[]") + " =")
+    z.append("  INSERT_REGLER_VORLAGEN.flatMap((a) => Array.from({ length: a.instanzen }, (_, i) => i + 1).flatMap((n) =>")
+    z.append("    a.zeilen.map(([s, e, lo, hi, v]) => [`${a.praefix}/${n}/${s}`, e, lo, hi, v]" + ("" if mjs else " as Zeile") + ")));")
     z.append("")
     return "\n".join(z)
 
@@ -217,11 +248,9 @@ def erzeuge_bindung(daten: dict) -> str:
         pruef.append((x, art["instanzen"], i))
     z.append("};")
     z.append("")
-    z.append("// The pool constants of the core equal \"instanzen\" of the contract (the mutation INS_POOL_PLUS_EINS raises them on purpose, test_arr_inserts_4b case 5).")
-    z.append("#ifndef CYPHERDJ_MUTATION_INS_POOL_PLUS_EINS")
+    z.append("// The pool constants of the core equal \"instanzen\" of the contract.")
     for x, n, _ in pruef:
         z.append(f'static_assert(ARR_INS_{x} == {n}, "ARR_INS_{x} must equal instanzen in insert_module.json");')
-    z.append("#endif")
     z.append("// The rows per stage of the core equal the rows per instance of the contract.")
     for x, _, je in pruef:
         z.append(f'static_assert(INS_{x}_PARAM == {je}, "INS_{x}_PARAM must equal the rows per instance in insert_module.json");')

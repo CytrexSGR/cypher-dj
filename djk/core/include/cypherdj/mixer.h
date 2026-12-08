@@ -123,7 +123,6 @@ class Mixer {
   static const char* kanal_name(int k);        // 0..17, sonst ""
 
   const MixZuweisung& zuweisung(int regler) const { return zuw_[regler]; }
-  int regler_anzahl() const { return n_regler_; }
 
   // Ohne Rampe und ohne Blende (Neustart-Zustand): nicht im Callback.
   void setze_sofort(int regler, float wert);
@@ -299,8 +298,6 @@ class Mixer {
   static constexpr int ROUTING_POST_FADER = 0, ROUTING_INSERT = 1;
   void fx_routing_setze(int routing) noexcept;
   int fx_routing() const noexcept { return routing_; }              // der Weg, der gerade klingt
-  int fx_routing_ziel() const noexcept { return routing_ziel_; }    // der gewünschte
-  bool fx_routing_wechselt() const noexcept { return routing_wechsel_; }
   // 1.15 A5b: the channel limiter on bus/1..4. vorhalt_ms 0 (the default, kern.toml kanal_limiter_vorhalt_ms) builds nothing: L = 0, the
   // bit-identical old paths, the lim/* rows do nothing. 0.1 .. 20 builds the four KanalLimiter objects here (never in the callback) and sets the
   // latency account to their latency_samples() (+ 12 with echtspitze): the buses then run through the limiter (lim/an 1) or an equal-latency
@@ -319,35 +316,13 @@ class Mixer {
   // (they read the DSP objects the same thread just ran, like komp_aktiv). Range contract: an index outside the tool's own range gives 0
   // and reads nothing.
   float gate_reduktion_db(int k) const {   // source channels 0..13 with a gate object (erz/8 has none); the gate must have run in the last block
-#if defined(CYPHERDJ_MUTATION_MIX_GATE_OHNE_GUARD)   // error case: no range check (an out-of-bounds read for k >= 14; shown under CYPHERDJ_SANITIZE)
-    if (!gate_lief_[k] || !gate_[k]) return 0.0f;
-#elif defined(CYPHERDJ_MUTATION_MIX_GATE_OBERKANTE)   // error case: off by one at the upper edge (pad/2 reads 0)
-    if (k < 0 || k >= MIX_QUELLEN - 1 || !gate_lief_[k] || !gate_[k]) return 0.0f;
-#elif defined(CYPHERDJ_MUTATION_MIX_GATE_OHNE_LIEF)   // error case: the gate counts as reading although it does not run
-    if (k < 0 || k >= MIX_QUELLEN || !gate_[k]) return 0.0f;
-#else
     if (k < 0 || k >= MIX_QUELLEN || !gate_lief_[k] || !gate_[k]) return 0.0f;
-#endif
     const float g = gate_[k]->gain_db();   // <= 0, kStummDb (-200) when closed completely
-#ifdef CYPHERDJ_MUTATION_MIX_GATE_VORZEICHEN   // error case: negative reduction
-    return g;
-#else
     return g < 0.0f ? -g : 0.0f;   // NaN fails the comparison: 0
-#endif
   }
   float mb_reduktion_db(int bus, int band) const {   // bus 0..3 (= channel 14..17), band 0..2 = low / mid / high
-#ifdef CYPHERDJ_MUTATION_MIX_MB_OHNE_GUARD   // error case: no range check on bus and band (out-of-bounds reads; shown under CYPHERDJ_SANITIZE)
-    if (!mb_lief_[bus] || !mb_akt(bus)) return 0.0f;
-#elif defined(CYPHERDJ_MUTATION_MIX_MB_OBERKANTE)   // error case: off by one at the upper edge (bus/4 reads 0)
-    if (bus < 0 || bus >= MIX_BUSSE - 1 || band < 0 || band > 2 || !mb_lief_[bus] || !mb_akt(bus)) return 0.0f;
-#else
     if (bus < 0 || bus >= MIX_BUSSE || band < 0 || band > 2 || !mb_lief_[bus] || !mb_akt(bus)) return 0.0f;
-#endif
-#ifdef CYPHERDJ_MUTATION_MIX_MB_BAND_VERSCHOBEN   // error case: the band index is one too high (mid reads high)
-    const int bb = band == 2 ? 2 : band + 1;
-#else
     const int bb = band;
-#endif
     const float g = mb_akt(bus)->aktuelle_absenkung_db(static_cast<cypherdj::dsp::Band>(bb));   // <= 0, a bypassed band shows 0
     return g < 0.0f ? -g : 0.0f;   // NaN fails the comparison: 0
   }
@@ -485,15 +460,7 @@ class Mixer {
   float pfl_l_[MIX_BLOCK] = {}, pfl_r_[MIX_BLOCK] = {};
   std::unique_ptr<cypherdj::dsp::MasterLimiter> limiter_;
   // PFL delayed by the limiter look-ahead vh plus the latency account L (ring; vh + L <= kMaxVorhalt + kMaxLatenz)
-#ifdef CYPHERDJ_MUTATION_LATENZ_PFL_RING_KLEIN   // error case: the ring keeps its old size, vh + L runs past its end
-  static constexpr int PFL_RING = cypherdj::dsp::MasterLimiter::kMaxVorhalt + 1;
-#else
-#ifdef CYPHERDJ_MUTATION_LATENZ_PFL_RING_VH84   // error case: sized for the vh of the default limiter (84) instead of the worst case
-  static constexpr int PFL_RING = 84 + 1 + KANAL_LATENZ_MAX;
-#else
   static constexpr int PFL_RING = cypherdj::dsp::MasterLimiter::kMaxVorhalt + 1 + KANAL_LATENZ_MAX;
-#endif
-#endif
   float pfl_verz_[2][PFL_RING] = {};
   int pfl_verz_pos_ = 0;
   float aus_l_[MIX_BLOCK] = {}, aus_r_[MIX_BLOCK] = {};

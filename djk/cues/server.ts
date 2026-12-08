@@ -9,9 +9,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import crypto from 'node:crypto';
 import { ladeBibliothek, ladeListen, ladeTraktor, verschiebeTraktor, traktorVersatz, type Liste, type Track, type TraktorEintrag } from './library.ts';
-import { dekodiereKopf, rechneUndCache } from './wave.ts';
+import { dekodiereKopf, rechneUndCache, welleCacheName } from './wave.ts';
 import { EingabeFehler, lade, sha1ErsteMib, speichere, zaehleAlle } from './store.ts';
 import { VorhoererKlient } from './previewer-client.ts';
 import { hostOk, herkunftOk } from '../contract/lokal_schutz.ts';
@@ -138,8 +137,7 @@ export class CueServer {
   }
 
   welleDatei(t: Track): string {
-    const h = crypto.createHash('sha1').update(`${t.rel}|${t.groesse}|${t.mtime}`).digest('hex');
-    return path.join(this.opt.cache, 'welle', `${h}.welle`);
+    return path.join(this.opt.cache, 'welle', `${welleCacheName(t.rel, t.groesse, t.mtime)}.welle`);
   }
 
   // Aus dem Cache oder frisch rechnen; gleichzeitige Anfragen für denselben Track teilen sich eine Rechnung

@@ -49,38 +49,22 @@ constexpr int64_t MRENDER_ID0 = 3;   // 1 = ARR_LADEN, 2 = ARR_START
 constexpr int64_t RENDER_EINSCHWINGEN = 48000;   // samples the stages run on silence before the transport starts (a second: the EQ smoothing has converged to double precision)
 
 static bool mixer_pfad(const std::string& p) {
-#ifdef CYPHERDJ_MUTATION_RENDER_OHNE_INS
-  const bool ins = false;   // error case: an insert row is no mixer control of the render, the export has no inserts
-#else
   const bool ins = p.compare(0, 4, "ins/") == 0;
-#endif
-#ifdef CYPHERDJ_MUTATION_RENDER_OHNE_RACK_PFAD
-  const bool rack = false;   // error case: a rack macro row is no mixer control of the render, the export refuses it with `regler`
-#else
   const bool rack = p.compare(0, 5, "rack/") == 0;   // 1.10 slice 4c: the macro rows rack/<k>/m<n>, the table knows which exist
-#endif
   return p.compare(0, 5, "spur/") == 0 || p.compare(0, 4, "grp/") == 0 || p.compare(0, 4, "ret/") == 0 || ins || rack || p == "pm/fader";
 }
 
 RenderErgebnis rendere(const RenderAuftrag& a) {
-#ifdef CYPHERDJ_MUTATION_RENDER_OHNE_OBERGRENZE
-  const bool zu_lang = false;   // Fehlerfall L3: keine Obergrenze, 1e9 Beats laufen bis zum bad_alloc
-#else
   const bool zu_lang = !(a.bis_beat - a.von_beat <= RENDER_MAX_BEATS);   // Fix L3
-#endif
   if (!(a.von_beat >= 0.0) || !(a.bis_beat - a.von_beat >= 1.0) || zu_lang || !(a.bpm >= 60.0 && a.bpm <= 200.0) ||
       a.quantum < 16 || a.quantum > MAX_BLOCK || a.nr < 0)
     return abbruch("aufruf", "von >= 0, bis - von 1..2048 Beats, bpm 60..200, quantum 16..8192, nr >= 0");
   SpeicherKonto konto(a.speicher_budget_bytes);
   ArrAudioCache cache(&konto, a.arr_budget_bytes, false);
   cache.setze_host_da(true);   // plan 1.11 T12: the loader takes a host stage (the render has no host to play it); a stage with `an` true is refused below as host_insert_echtzeit, one with `an` false runs on the dry path, aligned
-#ifndef CYPHERDJ_MUTATION_RENDER_OHNE_BK_ORDNER
   cache.setze_bk_ordner(a.bk_ordner);   // S20: graphs of the bk tracks, read by the loader (never in the callback)
-#endif
-#ifndef CYPHERDJ_MUTATION_RENDER_OHNE_KIT_ORDNER
   cache.setze_kit_ordner(a.kit_ordner);   // 1.9: kits of the kit tracks, read by the loader (never in the callback)
   cache.setze_kit_lader(&lade_kit);
-#endif
   ArrLadeErgebnis w = lade_wiedergabe(a.arr_ordner, a.nr, cache, true);   // offline: a linear-phase EQ stage keeps its FIR engine and latency here (real-time playback plays it as the IIR EQ)
   if (!w.snap) return abbruch(w.grund.c_str(), w.meldung);
   auto weg = [&](const char* fehler, std::string meldung) {
@@ -90,14 +74,11 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
   for (const ArrSpur& sp : w.snap->spur) {
     if (sp.art == ArrArt::wirt)
       return weg("wirt_nicht_eingefroren", "Spur " + std::to_string(sp.nr) + " ist eine Wirt-Spur (erst einfrieren)");
-#ifndef CYPHERDJ_MUTATION_RENDER_RACK_OHNE_SURGE_PRUEFUNG   // error case (1.9 U6): a rack track with a Surge member is not refused, the render would play it silent
     if (sp.art == ArrArt::rack)   // 1.9 U6: a rack with a Surge member is a Wirt track in disguise: the render has no host to play it
       for (int i = 0; i < sp.n_glieder; ++i)
         if (sp.glied[i].art == ArrArt::wirt)
           return weg("wirt_nicht_eingefroren", "Spur " + std::to_string(sp.nr) + " ist ein Rack mit Surge-Glied (erst einfrieren)");
-#endif
   }
-#ifndef CYPHERDJ_MUTATION_HOST_RENDER_OHNE_PRUEFUNG   // error case (plan 1.11 T12): the offline render takes a host stage with `an` true and renders it dry, not what the real-time export captures
   for (int i = 0; i < ARR_KETTEN; ++i)   // plan 1.11 T12 (D10): a host stage that is on is a live process the render cannot play: the project is exported in real time (/k/arr/export_lauf)
     for (int j = 0; j < w.snap->kette[i].n; ++j) {
       const ArrStufe& st = w.snap->kette[i].st[j];
@@ -108,7 +89,6 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
                                                      : "Return " + std::to_string(i - ARR_KETTE_RET0 + 1);
       return weg("host_insert_echtzeit", streifen + " has a host stage (slot " + std::to_string(st.slot + 1) + ") with an true: a foreign plugin plays only in real time (export in real time, /k/arr/export_lauf)");
     }
-#endif
   if (a.gegenprobe_spur != 0) {
     if (a.gegenprobe_spur < 1 || a.gegenprobe_spur > ARR_SPUREN)
       return weg("gegenprobe", "Spur 1.." + std::to_string(ARR_SPUREN));
@@ -117,16 +97,12 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
     for (int i = 0; i < sp.n_clips; ++i) {
       auto* c = const_cast<ArrClip*>(&sp.clips[i]);   // zeigt in w.snap->clips (veränderlich, noch nicht im Kern)
       if (c->warp) {   // Paket 1.13: ein gewarpter Clip liest nicht über offset_frames; alle Marker ein Frame weiter in der Quelle (BEATS: auch die Einheiten)
-#ifndef CYPHERDJ_MUTATION_RENDER_GEGENPROBE_WARP_BLIND   // Fehlerfall: die Gegenprobe fasst einen Warp nicht an, bleibt also gleich (blind)
         auto* wf = const_cast<double*>(c->warp->frame);   // zeigt in w.snap->warp_frame (ein Bereich je Clip)
         for (int j = 0; j < c->warp->n; ++j) wf[j] += 1.0;
-#endif
-#ifndef CYPHERDJ_MUTATION_RENDER_GEGENPROBE_BEATS_BLIND   // Fehlerfall (Slice 4): die Gegenprobe fasst die Einheiten eines BEATS-Clips nicht an (BEATS liest sie, nicht die Marker): blind
         if (c->warp->modus == ARR_WARP_BEATS) {
           auto* ef = const_cast<double*>(c->warp->e_frame);   // zeigt in w.snap->warp_frame hinter den Markern des Clips
           for (int j = 0; j < c->warp->e_n; ++j) ef[j] += 1.0;
         }
-#endif
         continue;
       }
       if (c->offset_frames + 1 >= c->audio->frames) return weg("gegenprobe", "Clip ohne Platz für 1 Frame");
@@ -135,10 +111,8 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
   }
   if (a.gegenprobe_auto) {
     if (w.snap->n_auto_lanes == 0) return weg("gegenprobe", "keine Lane");
-#ifndef CYPHERDJ_MUTATION_RENDER_GEGENPROBE_AUTO_BLIND   // error case (Automation Slice 1): the counter-check does not touch a lane, so it stays equal (blind)
     const double schritt = a.bpm / 60.0 / 48000.0;   // beats of one sample at the constant tempo of the render (with a tempo map: the tempo at von_beat; the counter-check only)
     for (ArrAutoPunkt& pt : w.snap->auto_punkte) pt.beat += schritt;   // the points are in w.snap (not yet in the core), changeable like warp_frame
-#endif
   }
   // 1.13 Slice 2: gewarpte Clips in COMPLEX oder TONES rechnet das Warp-Werk, im Render synchron (kein Faden): takt() füllt die Ringe im Zyklus, derselbe Strom wie
   // live (Spec 5.3 „Render“). Es entsteht vor dem Kern und stirbt nach ihm.
@@ -167,9 +141,6 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
   kern->verbinde_lader(lr.get());
   kern->setze_pruefmodus(false);
   kern->sperre_metronom(true);   // Spec 2.6: im Render immer aus
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_SCHRITT_NUR_LIVE
-  kern->setze_arr_auto_schritt(1);   // error case (Automation Slice 1): the render evaluates every sample, the live run holds 16
-#endif
   kern->setze_filter_guete(a.filter_guete);
   kern->setze_limiter_dbtp(a.limiter_dbtp);
   kern->setze_kanal_limiter(a.kanal_limiter_vorhalt_ms, a.kanal_limiter_echtspitze);   // 1.15 A5b: built like live, so the export has the same latency account
@@ -215,26 +186,15 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
     kern->setze_arr_nur_schluessel(streifen, suf != "ziel", suf != "sends");   // bare: both off; ":ziel" keeps the target; ":sends" keeps the sends
   }
   if (a.trocken_aus) kern->setze_arr_trocken_aus();   // 1.10 T10: the wet signal only (arr_mischen_track.cpp, arr_mischen_groups.cpp); the flag is the render's alone
-#ifndef CYPHERDJ_MUTATION_ARR_RENDER_OHNE_DJ_MASTER   // error case: the render does not set the switch (test_render_dj_kanal)
   kern->setze_arr_dj_als_master();   // DJ view places (decision 8): a DJ-channel output of a live project sums into the master offline (export, loudness, merge, bounce, the level offset of level.ts)
-#endif
   kern->setze_arr_lin_synchron();   // strand 13 slice 5: a linear-phase EQ stage is designed on this thread before its block runs, so an export does not depend on the design thread's timing
-#ifndef CYPHERDJ_MUTATION_ARR_RENDER_OHNE_HALL_SOFORT
   kern->hall_sofort();   // 1.10 slice 3 (P8 a): the return Halls start on the controls of the project, as playback does, before block 0
-#endif
-#ifdef CYPHERDJ_MUTATION_RENDER_OHNE_KANAL_LATENZ   // error case (1.15 A5b): the export is aligned with the master limiter's look-ahead only
-  e.vorhalt = kern->mixer().limiter_vorhalt();
-#else
   e.vorhalt = kern->mixer().limiter_vorhalt() + kern->mixer().kanal_latenz();   // the whole mix is L samples later when the bus limiters are built (D8)
-#endif
   // 1.10 slice 4b T14 (AK-S4-10): a project with insert stages is loaded some blocks before the transport starts, and the module smoothing of an EQ band (about 15 ms per time
   // constant) is still running when the music begins; how far depends on the quantum (3 blocks of 128 are shorter than 3 blocks of 256). The start waits for the smoothing to
   // settle: the stages run on silence for RENDER_EINSCHWINGEN samples first, so the file does not depend on the quantum. A project without a stage starts at once, as before.
   bool mit_stufen = false;
   for (const ArrKette& k : w.snap->kette) mit_stufen = mit_stufen || k.n > 0;
-#ifdef CYPHERDJ_MUTATION_RENDER_OHNE_EINSCHWINGEN
-  mit_stufen = false;   // error case: the transport starts a few blocks after the load whatever the stages are
-#endif
   const int64_t vorlauf_samples = mit_stufen ? RENDER_EINSCHWINGEN : 0;
   const ArrMStart mst = w.snap->mstart;   // machine offline render: copied before the snapshot goes to the core
   std::vector<MRenderSpur> mspur;
@@ -343,16 +303,8 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
       const double urs = k.beat_at(static_cast<double>(e.start_sample));
       e.frames = std::llround(k.sample_at(urs + (a.bis_beat - a.von_beat))) - e.start_sample;
       e.phase = static_cast<int>(e.start_sample % n);
-#ifdef CYPHERDJ_MUTATION_RENDER_OHNE_PDC_VORHALT
-      e.pdc_latenz = 0;   // error case: the export does not skip the latency of the insert chains, the music sits that many samples late in the file
-#else
       e.pdc_latenz = kern->arrangement().pdc_latenz();   // 1.10 slice 4b T13: the production sounds the largest path latency after the transport; the file starts there
-#endif
-#ifdef CYPHERDJ_MUTATION_RENDER_OHNE_VORHALT
-      ab = e.start_sample + e.pdc_latenz;   // Fehlerfall: Master ohne den Vorhalt des Limiters ausgerichtet
-#else
       ab = (pm ? e.start_sample : e.start_sample + e.vorhalt) + e.pdc_latenz;   // der PM-Abgriff liegt um den Vorhalt vor dem Ring-Master
-#endif
       e.l.assign(static_cast<size_t>(e.frames), 0.0f);
       e.r.assign(static_cast<size_t>(e.frames), 0.0f);
     }

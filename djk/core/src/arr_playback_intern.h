@@ -10,6 +10,7 @@
 #include "cypherdj/arr_key.h"
 #include "cypherdj/arr_inserts.h"
 #include "cypherdj/generator.h"
+#include "cypherdj/surge_cc.h"
 
 #include "cypherdj/cypher_bk_ffi.h"
 
@@ -59,7 +60,7 @@ struct AutoZiel {
   double min, max;
   bool nur_sprung;
   double rel_min, rel_max;
-  uint8_t geraet;   // ARR_AUTO_GERAET only: 1 = the RB-338 (param 0..3, ARR_GERAET_PARAM_NAME), 2 = the Baukasten device (param 0..63 = k1..k64)
+  uint8_t geraet;   // ARR_AUTO_GERAET only: 1 = the RB-338 (param 0..3, ARR_GERAET_PARAM_NAME), 2 = the Baukasten device (param 0..63 = k1..k64), 3 = a Wirt (Surge) track (param 0..23 = row of surge_cc.json, name geraet.cc<CC>)
 };
 constexpr AutoZiel AUTO_ZIELE[] = {
     {"fader", ARR_AUTO_FADER, 0, -200.0, 6.0, false, -60.0, 6.0, 0},
@@ -146,8 +147,33 @@ constexpr AutoZiel AUTO_ZIELE[] = {
     {"send.6", ARR_AUTO_SEND, 5, -200.0, 6.0, false, 0.0, 0.0, 0},
     {"send.7", ARR_AUTO_SEND, 6, -200.0, 6.0, false, 0.0, 0.0, 0},
     {"send.8", ARR_AUTO_SEND, 7, -200.0, 6.0, false, 0.0, 0.0, 0},
+    // Surge CC lanes (strand F): geraet.cc<c>, param = row of surge_cc.json (surge_cc.h), absolute only, on a Wirt track only; CC c goes to the host as a 7-bit controller
+    {"geraet.cc74", ARR_AUTO_GERAET, 0, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc71", ARR_AUTO_GERAET, 1, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc102", ARR_AUTO_GERAET, 2, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc103", ARR_AUTO_GERAET, 3, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc104", ARR_AUTO_GERAET, 4, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc105", ARR_AUTO_GERAET, 5, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc106", ARR_AUTO_GERAET, 6, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc107", ARR_AUTO_GERAET, 7, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc108", ARR_AUTO_GERAET, 8, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc109", ARR_AUTO_GERAET, 9, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc110", ARR_AUTO_GERAET, 10, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc111", ARR_AUTO_GERAET, 11, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc112", ARR_AUTO_GERAET, 12, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc113", ARR_AUTO_GERAET, 13, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc114", ARR_AUTO_GERAET, 14, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc115", ARR_AUTO_GERAET, 15, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc116", ARR_AUTO_GERAET, 16, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc117", ARR_AUTO_GERAET, 17, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc118", ARR_AUTO_GERAET, 18, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc119", ARR_AUTO_GERAET, 19, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc20", ARR_AUTO_GERAET, 20, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc21", ARR_AUTO_GERAET, 21, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc22", ARR_AUTO_GERAET, 22, 0.0, 1.0, false, 0.0, 0.0, 3},
+    {"geraet.cc23", ARR_AUTO_GERAET, 23, 0.0, 1.0, false, 0.0, 0.0, 3},
 };
-static_assert(2 * sizeof(AUTO_ZIELE) / sizeof(AUTO_ZIELE[0]) == ARR_AUTO_LANES_JE_SPUR, "one absolute and one relative lane per target and track: 2 x 80");
+static_assert(2 * sizeof(AUTO_ZIELE) / sizeof(AUTO_ZIELE[0]) == ARR_AUTO_LANES_JE_SPUR, "one absolute and one relative lane per target and track: 2 x 104");
 
 constexpr bool gleich(const char* a, const char* b) {
   while (*a && *a == *b) ++a, ++b;
@@ -160,6 +186,11 @@ constexpr bool geraet_namen_gebunden() {   // every RB-338 geraet.* entry carrie
       if (!(z.param < ARR_GERAET_LANE_PARAMS && z.name[7] == 'k')) return false;
       const int n = z.param + 1;
       if (n < 10 ? !(z.name[8] == '0' + n && z.name[9] == 0) : !(z.name[8] == '0' + n / 10 && z.name[9] == '0' + n % 10 && z.name[10] == 0)) return false;
+    }
+    if (z.ziel == ARR_AUTO_GERAET && z.geraet == 3) {   // "cc" + decimal CC number of row param (surge_cc.h), no leading zero
+      if (!(z.param < SURGE_CC_N && z.name[7] == 'c' && z.name[8] == 'c')) return false;
+      const int c = SURGE_CC[z.param];
+      if (c < 100 ? !(z.name[9] == '0' + c / 10 && z.name[10] == '0' + c % 10 && z.name[11] == 0) : !(z.name[9] == '0' + c / 100 && z.name[10] == '0' + c / 10 % 10 && z.name[11] == '0' + c % 10 && z.name[12] == 0)) return false;
     }
     if (z.ziel == ARR_AUTO_GERAET && z.geraet == 0) return false;
   }

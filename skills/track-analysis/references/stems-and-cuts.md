@@ -10,10 +10,13 @@ name, field and refusal below is the one the tool schema or its description give
   signal is in other). `von_beat`/`bis_beat` pick a range inside the clip, at most 600 s of source. The end is one project
   change and one undo step: the original part is muted, four to six new tracks lie under it in a group "Stems: <name>",
   warped like the original. The tool reports about 45 s for an 8-minute track.
-- **GPU only, no CPU path.** Less than 4.5 GB of free GPU memory ends with `gpu_belegt`, no GPU with `keine_gpu`, and the
-  project stays unchanged. The `geraet` field of the schema offers `cpu` and says "falls back to the CPU"; the server
-  refuses `cpu` with `stems_nur_gpu`. Trust the refusal, not the schema text, and when a run does not start read the
-  refusal code before you retry.
+- **GPU or CPU.** `geraet auto` (the default) takes the GPU when there is one (BS-RoFormer, up to six stems) and otherwise the CPU
+  (htdemucs, four stems: drums, bass, other, vocals; slow, about 30 s per minute of audio, so plan for it and give the call time; a range that does
+  not fit the free main memory
+  ends with `zu_wenig_speicher`: choose a shorter one).
+  `geraet gpu` never falls back: less than 4.5 GB of free GPU memory ends with `gpu_belegt`, no GPU with `keine_gpu`, and the project
+  stays unchanged. `geraet cpu` is the explicit switch, also on a machine with a GPU: use it after `gpu_belegt` when waiting is worse
+  than the slow run. The state `stems` of a finished run names `geraet` and `modell`. Read the refusal code before you retry.
 - **Other refusals:** `stems_laeuft` (one run at a time), `stems_loop` (a looped clip), `mehrere_clips` (more or less than
   one audio clip in the range), `zu_viele_spuren` (six free tracks are missing), `stems_zu_gross` (over 600 s),
   `kein_kernstand`, `ki_gestoppt`, and a track the human owns (`nur_andreas_spur`).
@@ -23,7 +26,7 @@ name, field and refusal below is the one the tool schema or its description give
   `proj_stems_abbrechen {auftrag_id}` ends it (`kein_auftrag` for an unknown or ended run, `zu_spaet` while the result is
   saved). If the project changed or closed meanwhile the run is cancelled and the answer is `unbekannt`: check `proj_lage`.
 - **A module of the studio:** `modul_stems {slot}` separates the stems of a module that has none (after `gpu_belegt` or
-  `stems_fehler`, a busy GPU or a server restart); `modul_stand` follows the run.
+  `stems_fehler`, a busy GPU or a server restart; on a machine without a GPU it separates on the CPU); `modul_stand` follows the run.
 - Verify the result: `proj_lage` shows the four to six tracks, `analyse_referenz {aktion: groove, gruppe_id}` measures the
   Drums and Bass stems of that group per bar (it needs a warped Drums clip: `stems_fehlen`, `raster_fehlt`).
 

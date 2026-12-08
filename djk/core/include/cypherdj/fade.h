@@ -21,11 +21,7 @@ class Blende {
       rest_ = 0;
       return;
     }
-#ifdef CYPHERDJ_MUTATION_BLENDE_ABBRUCH
-    von_ = ziel_;  // Fehlerfall der Abnahme (Klasse F27): die neue Rampe beginnt beim alten Ziel, nicht beim Ist-Wert
-#else
     von_ = g_;
-#endif
     ziel_ = z;
     n_ = rest_ = samples;
     form_ = f;

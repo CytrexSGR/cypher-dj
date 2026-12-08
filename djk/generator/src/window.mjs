@@ -2,8 +2,9 @@
 // 1 Zyklus = 1 Takt = proTakt Beats (4 ohne Angabe, wie archiv/vor-aufraeumen-2026-12-07:proben/06-erzeuger-muster/uhr/sender.mjs; Plan studio-taktart: n/4 -> n).
 import { noteFuer } from './kit.mjs';
 import { SCOPE } from './strudel.mjs';
-import { PARAMETER, PARAMETER_KIT, BEKANNT_MIDI, BEKANNT_KIT } from './fields_bekannt.mjs';
+import { PARAMETER, PARAMETER_KIT, BEKANNT_MIDI, BEKANNT_KIT, feldZiel } from './fields_bekannt.mjs';
 import { ERZ_PARAMETER } from '../../contract/osc_addresses.ts';
+import { feldParameter, alsTabelle } from './fields_file.mjs';
 
 // The Strudel fields the generator carries (and the rule that names the others deaf) live in fields_bekannt.mjs: the page server reads that file too.
 // Bundle-Rechnung in Bytes (§2: höchstens 1 400): Kopf 16, /erz/fenster 4 + 68, /erz/ev 4 + 56 + 10 je Paar
@@ -25,10 +26,15 @@ export function midiNote(v) {
 }
 
 // proTakt: default for plan entries without their own `proTakt` (an entry keeps the cycle it was planned with).
-export function ereignisse(plan, kit, a, b, proTakt = 4) {
+// tabelle: the field table of felder.json (fields_file.mjs; the old filterziel mapping is accepted and converted). On an instrument stream every field the table
+// reaches (role names, k<n>, surge.<param>) becomes a tail pair (knob or CC of the instrument) and is not deaf; at most 4 pairs per event, the fields after the
+// fourth are collected in `ueberzaehlig` (counted, not deaf). Without a table (null, art keins) they stay deaf as before.
+export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
+  tabelle = alsTabelle(tabelle);
   const evs = [];
   const unbekannt = new Set();
   const felder = new Set();
+  const ueberzaehlig = new Set();
   for (let k = 0; k < plan.length; k++) {
     const sa = Math.max(a, plan[k].ab);
     const sb = Math.min(b, k + 1 < plan.length ? plan[k + 1].ab : Infinity);
@@ -83,14 +89,17 @@ export function ereignisse(plan, kit, a, b, proTakt = 4) {
         // wave 26 V5: clip and legato set the length of the note on an instrument stream too (the core ends the note at beat + dauer); 0, negative or no number: as before
         const klipp = Number(v?.clip ?? v?.legato);
         if (Number.isFinite(klipp) && klipp > 0) dauer *= klipp;
+        const f = feldParameter(tabelle, v);
+        param.push(...f.paare);
+        for (const n of f.ueber) ueberzaehlig.add(n);
       }
-      if (v && typeof v === 'object') for (const f of Object.keys(v)) if (!bekannt.has(f) && !f.startsWith('_')) felder.add(f);  // _slices u. a.: Strudel-intern
+      if (v && typeof v === 'object') for (const f of Object.keys(v)) if (!bekannt.has(f) && !f.startsWith('_') && !(kit?.midi && feldZiel(tabelle, f))) felder.add(f);  // _slices u. a.: Strudel-intern
       evs.push({ beat, note, dauer,
         velocity: Math.min(1, Math.max(0, Number.isFinite(g) ? g : 1)), muster: plan[k].nr, param });
     }
   }
   evs.sort((x, y) => x.beat - y.beat || x.note - y.note);
-  return { evs, unbekannt, felder };
+  return { evs, unbekannt, felder, ueberzaehlig };
 }
 
 // [a, b) in lückenlose Teilfenster, deren /erz/ev zusammen höchstens budget Bytes haben; geschnitten wird nur zwischen

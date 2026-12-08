@@ -24,9 +24,10 @@ export type Umrechnung =
   | { art: 'gain_db'; min_db: number }
   | { art: 'log'; min: number; max: number };
 // basis_start: the base of an untouched knob (the graph's start position); absent = the track's value
-export interface Zuordnung { ziel: string; umrechnung: Umrechnung; basis?: 'spur'; basis_ziel?: string; basis_start?: number; nur_stetig?: boolean }
+export interface Zuordnung { ziel: string; umrechnung: Umrechnung; basis?: 'spur'; basis_ziel?: string; basis_start?: number; nur_stetig?: boolean;
+  /** A note for the answer when the target was chosen among several candidates (a role on several knobs). */ hinweis?: string }
 // The resolver of a track (project/pattern_targets.ts): a target, a refusal with its reason, or undefined = the table row
-export type MusterZiele = (feld: string) => Zuordnung | { grund: 'kein_filter' | 'kein_send'; text: string } | undefined;
+export type MusterZiele = (feld: string) => Zuordnung | { grund: 'kein_filter' | 'kein_send' | 'kein_knopf'; text: string } | undefined;
 export interface Tabelle { schema: 1; felder: Record<string, Zuordnung> }
 
 let tabelleGeladen: Tabelle | null = null;
@@ -37,7 +38,7 @@ export function ladeZuordnung(): Tabelle {
 
 // --- result -----------------------------------------------------------------------------------------------------------------------------
 export interface MusterNote { beat: number; laenge: number; ton: number; vel: number }
-export type OhneZielGrund = 'kein_filter' | 'kein_send' | 'kein_kit_parameter';
+export type OhneZielGrund = 'kein_filter' | 'kein_send' | 'kein_knopf' | 'kein_kit_parameter';
 export interface MusterClip {
   noten: MusterNote[]; huellkurven: Huellkurve[]; ohne_ziel: string[]; hinweise: string[];
   ohne_ziel_gruende?: Record<string, OhneZielGrund>;   // only the fields of ohne_ziel that have a reason
@@ -170,7 +171,8 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
   for (const e of erg.ereignisse) for (const k of Object.keys(e.werte)) if (!verbraucht.has(k)) felder.add(k);
   const huellkurven: Huellkurve[] = [];
   const belegt = new Set<string>();
-  for (const feld of [...felder].sort()) {
+  // in the order the fields first appear in the text, like the live stream (feldParameter): of two names for one knob the first one wins
+  for (const feld of felder) {
     if (kit && KIT_FELDER.has(feld)) { ohne.add(feld); gruende[feld] = 'kein_kit_parameter'; continue; }
     const wahl = ziele?.(feld);
     if (wahl && 'grund' in wahl) { ohne.add(feld); gruende[feld] = wahl.grund; hinweise.push(wahl.text); continue; }
@@ -178,7 +180,7 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
     if (!z || (z.nur_stetig && !stetig.has(feld))) { ohne.add(feld); continue; }
     if (!hkZielErlaubt(z.ziel, { art: 'midi', laenge_beats: erg.laenge_beats }, spur)) {
       ohne.add(feld);
-      hinweise.push(`${feld} has the target ${z.ziel}, which this track does not have (RB-338 tracks only)`);
+      hinweise.push(`${feld} has the target ${z.ziel}, which this track does not have (modular graph tracks and Surge tracks only)`);
       continue;
     }
     if (belegt.has(z.ziel)) { ohne.add(feld); hinweise.push(`${feld}: the target ${z.ziel} is already taken by another field`); continue; }
@@ -199,6 +201,7 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
     if (!punkte.length) { ohne.add(feld); continue; }
     if (punkte.length > MAX_LANE_PUNKTE) return { grund: 'zu_gross', text: `${feld}: ${punkte.length} envelope points, at most ${MAX_LANE_PUNKTE}` };
     belegt.add(z.ziel);
+    if (z.hinweis) hinweise.push(z.hinweis);
     huellkurven.push({ ziel: z.ziel, punkte });
   }
   const ohneZiel = [...ohne].sort();

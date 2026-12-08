@@ -18,11 +18,8 @@ Signal path (stereo in, stereo out; the loop is mono):
   hold value that keeps the tail standing (the `fdn` freeze value is a graph value, not a knob, so the hold is made by the loop).
 Ranges that the document leaves open (Size, Delay, band levels, crossover corners, Feedback scale, hold gain) are chosen, not measured.
 """
-import pathlib
+from build_modulation import graph, knob, main_aus, mischung, panel, regler, wahl_steuerung
 
-from build_modulation import graph, knob, mischung, panel, regler, schreibe, wahl_steuerung
-
-HIER = pathlib.Path(__file__).parent
 TEILER = [("1/16", 0.25), ("1/8", 0.5), ("1/8 dot", 0.75), ("1/4", 1), ("1/4 dot", 1.5), ("1/2", 2), ("1 bar", 4)]
 INTERVALLE = [-24, -19, -12, -7, -5, 0, 5, 7, 12, 19, 24]   # semitones, one selector position each
 FB_MAX = 4.0       # loop gain of the Feedback knob at its top, chosen so that knob 0.95 stays just below a growing loop (see the device doc)
@@ -165,11 +162,7 @@ GERAETE = {"fx-hall-schimmer": hall_schimmer}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

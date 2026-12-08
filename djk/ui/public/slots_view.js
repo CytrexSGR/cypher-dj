@@ -186,6 +186,17 @@ async function wechsle(platz, typ) {
   if (!r.ok) { melde(`Place ${platz}: ${r.j.text ?? r.j.fehler ?? 'refused'}`, true); zeigePlaetze(); return; }   // no optimistic head: the server said no
   await holeLage();   // the head follows the next /lage, not the answer
 }
+// A new machine or box needs an EMPTY or TRACK place. Anything else (SEQ, LOOPS, STRUDEL, STEMS, a machine) is parked first, as the EMPTY key
+// would do (wechsle; whether it worked is read from the places after its /lage); the returned zurueck() brings that very group back when the
+// server then refuses the machine.
+async function machePlatzFrei(platz) {
+  const typ = typVon(zustand.plaetze, platz), gruppe = gruppeVon(zustand.plaetze, platz);
+  if (typ === 'leer' || typ === 'track') return { ok: true, zurueck: null };
+  await wechsle(platz, 'leer');
+  if (typVon(zustand.plaetze, platz) !== 'leer') return { ok: false };
+  const koerper = gruppe ? { platz, typ, gruppe_id: gruppe } : { platz, typ };
+  return { ok: true, zurueck: () => fetch('/plaetze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(koerper) }).catch(() => undefined) };
+}
 export function bindePlaetze() {
   const oeffnen = $('#live-zu [data-live-oeffnen]');
   oeffnen?.addEventListener('click', async () => {
@@ -197,8 +208,9 @@ export function bindePlaetze() {
     const platz = Number(k.dataset.platzKopf);
     for (const b of $$('[data-platz-typ]', k)) b.addEventListener('click', () => {
       if (b.disabled) return;
-      // MACHINE opens the choice (RB-338, TAKT-16, parked machines) instead of switching; on a machine place the key is pressed and does nothing
-      if (b.dataset.platzTyp === 'maschine') { if (typVon(zustand.plaetze, platz) !== 'maschine') oeffneWahl(b, platz, holeLage); return; }
+      // MACHINE opens the choice (RB-338, TAKT-16, parked machines, boxes) instead of switching, on a machine place too: that is how a place
+      // changes from one machine to another (the old one is parked)
+      if (b.dataset.platzTyp === 'maschine') { oeffneWahl(b, platz, holeLage, () => machePlatzFrei(platz)); return; }
       schliesseWahl();
       wechsle(platz, b.dataset.platzTyp);
     });

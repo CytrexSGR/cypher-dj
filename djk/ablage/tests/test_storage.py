@@ -27,7 +27,7 @@ def test_gleiche_tabelle_wie_ts(tmp_path):
     r = subprocess.run(["node", "--input-type=module", "-e", js], cwd=REPO / "djk" / "ui", env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == {a: ablage.orte(a, env) for a in ablage.arten()}
-    assert len(ablage.arten()) == 19
+    assert len(ablage.arten()) == 20
 
 
 def test_env_leer_ist_ungesetzt():
@@ -99,6 +99,8 @@ def test_shell_ausgabe_quotiert(tmp_path):
     assert p.stdout.strip() == f"{heim}/quellen.toml"
     r2 = subprocess.run(["python3", "-m", "ablage", "pfad", "referenzen"], env=env, capture_output=True, text=True, timeout=60)
     assert r2.stdout.strip() == f"{heim}/werke/referenzen"
+    r3 = subprocess.run(["python3", "-m", "ablage", "pfad", "vorbereitung"], env=env, capture_output=True, text=True, timeout=60)
+    assert r3.stdout.strip() == f"{heim}/werke/vorbereitung"
 
 
 def _ohne_cypherdj():
@@ -111,7 +113,7 @@ def test_pruefinstanz_gleiche_antworten_wie_ts(tmp_path):
     env = _ohne_cypherdj()
     env.update(HOME=str(tmp_path), CYPHERDJ_INSTANZ="e")
     js = ("import * as P from './paths.ts'; const o={}; for (const a of P.ablageArten()) o[a]=P.ablageOrdner(a);"
-          " for (const n of ['mediathek','analyse','bibliothek_konfig','surge_werk','plugin_index','umgebung','pruefen','quellen','referenzen']) o[n]=P.festerPfad(n);"
+          " for (const n of ['mediathek','analyse','bibliothek_konfig','surge_werk','plugin_index','umgebung','pruefen','quellen','referenzen','vorbereitung']) o[n]=P.festerPfad(n);"
           " console.log(JSON.stringify(o));")
     r = subprocess.run(["node", "--input-type=module", "-e", js], cwd=REPO / "djk" / "ui", env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
@@ -151,3 +153,13 @@ def test_inhalt_ohne_alt_env_und_instanz():
     assert ablage.ordner("inhalt", {**env, "CYPHERDJ_INHALT": "/tmp/i"}) == Path("/tmp/i")
     assert ablage.ordner("inhalt", {**env, "CYPHERDJ_INSTANZ": "i"}) == Path("/dev/shm/cypherdj-i/inhalt")
     assert ablage.ordner("inhalt", {**env, "CYPHERDJ_INSTANZ": "i", "CYPHERDJ_INHALT": "/tmp/i"}) == Path("/tmp/i")
+
+
+def test_cdj_ohne_alt_env_und_instanz():
+    """cdj (the stick registry) is new: no old place, neu under every vorgabe, env wins, a test instance gets its own shm folder."""
+    env = {"HOME": "/tmp/h0"}
+    assert ablage.ordner("cdj", env, neu_tabelle()) == Path("/tmp/h0/cypherdj/werke/cdj")
+    assert ablage.ordner("cdj", env, {**neu_tabelle(), "vorgabe": "alt"}) == Path("/tmp/h0/cypherdj/werke/cdj")
+    assert ablage.ordner("cdj", {**env, "CYPHERDJ_CDJ": "/tmp/c"}) == Path("/tmp/c")
+    assert ablage.ordner("cdj", {**env, "CYPHERDJ_INSTANZ": "g"}) == Path("/dev/shm/cypherdj-g/cdj")
+    assert ablage.ordner("cdj", {**env, "CYPHERDJ_INSTANZ": "g", "CYPHERDJ_CDJ": "/tmp/c"}) == Path("/tmp/c")

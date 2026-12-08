@@ -6,7 +6,7 @@
 //
 // Result: { ok: true, takte, laenge_beats, loop_beats, periode_takte, ereignisse, stetig, komplex, hinweise }
 //      or { ok: false, grund, fehler: 'Line N: ...' }
-import { SCOPE, SCOPE_NAMEN, acorn } from './strudel.mjs';
+import { SCOPE, SCOPE_NAMEN, EIGENE_CONTROLS, acorn } from './strudel.mjs';
 import { midiNote } from './window.mjs';
 import { strudelOrdner } from '../../contract/orte.ts';
 
@@ -25,8 +25,10 @@ const r6 = (x) => Math.round(x * 1e6) / 1e6;
 // --- steady fields: a control whose argument is a continuous signal (no whole), found while the code is evaluated ---------------------------
 // The control functions of Strudel are wrapped once; the collector is only set during one evaluation, outside it they pass through unchanged.
 let sammler = null;
+// the controls of Strudel and the ones this build registers (k1..k64, the extra roles): both are wrapped and named the same way
+const alleControls = () => [...Object.keys(core.controls), ...Object.keys(EIGENE_CONTROLS)];
 const hauptName = (name) => {
-  try { return Object.keys(core.controls[name](0).queryArc(0, 1)[0].value)[0] ?? name; } catch { return name; }
+  try { return Object.keys((core.controls[name] ?? EIGENE_CONTROLS[name])(0).queryArc(0, 1)[0].value)[0] ?? name; } catch { return name; }
 };
 const istStetig = (arg) => {
   try {
@@ -56,7 +58,7 @@ function wickle() {
       return this;
     };
   }
-  for (const name of Object.keys(core.controls)) {
+  for (const name of alleControls()) {
     const alt = core.Pattern.prototype[name];
     if (typeof alt !== 'function') continue;
     core.Pattern.prototype[name] = function (value, ...rest) { pruefeArg(name, value); return alt.call(this, value, ...rest); };
@@ -74,7 +76,7 @@ for (const name of TEMPO_NAMEN) {
     return p === undefined ? (x) => x : p;
   };
 }
-for (const name of Object.keys(core.controls)) {
+for (const name of alleControls()) {
   const alt = SCOPE[name];
   if (typeof alt !== 'function') continue;
   SCOPE_GEWICKELT[name] = (value, ...rest) => { pruefeArg(name, value); return alt(value, ...rest); };

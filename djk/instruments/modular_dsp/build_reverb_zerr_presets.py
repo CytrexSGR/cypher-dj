@@ -5,11 +5,11 @@ Drive, Wobble and Tempo Sync drive several range nodes at once, so they are give
 Usage:  python3 build_reverb_zerr_presets.py   then   node ui/presets/tool.ts bauen   (from djk/) to regenerate presets/register.json.
 """
 import json
-import math
 import pathlib
 
+from presets_basis import AUS, knopf_von, slug
+
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 DATUM = "2026-12-05T00:00:00.000Z"
 GERAET = "fx-hall-zerr"
 
@@ -17,17 +17,6 @@ GERAET = "fx-hall-zerr"
 PHYSIK = {"Mix": "mix", "Decay": "decay", "Size": "size", "Pre-Delay": "pre_ms", "Lows": "lows", "Highs": "highs",
           "Level": "level", "Freq": "freq", "Mids": "mids"}
 POSITION = ("Drive", "Wobble", "Tempo Sync")
-
-
-def knopf_von(reglerknoten, wert):
-    """Inverse of the regler mapping (centre value at 0.5, each half linear or geometric)."""
-    lo, hi, log = reglerknoten["min"], reglerknoten["max"], bool(reglerknoten.get("log"))
-    mitte = reglerknoten.get("mitte", (lo + hi) / 2 if not log else math.sqrt(lo * hi))
-    if wert == mitte:
-        return 0.5
-    von, bis, off, span = (lo, mitte, 0.0, 0.5) if wert < mitte else (mitte, hi, 0.5, 0.5)
-    t = math.log(wert / von) / math.log(bis / von) if log else (wert - von) / (bis - von)
-    return round(off + span * min(max(t, 0.0), 1.0), 4)
 
 
 # (name, physical values and knob positions, charakter, genre, einsatz, energie, text)
@@ -48,10 +37,6 @@ LISTE = [
      ["aggressive", "dirty", "metallic"], ["techno", "hardstyle", "breaks"], ["drop", "mixdown"], 5,
      "A small hard room pushed into heavy overdrive: size 0.4, drive nearly full, highs up, mix 25 %, blended under a drum bus."),
 ]
-
-
-def slug(name):
-    return name.lower().replace(" / ", "-").replace(" ", "-")
 
 
 def main():

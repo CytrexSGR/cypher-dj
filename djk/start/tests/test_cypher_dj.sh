@@ -15,6 +15,7 @@ ROOT="$T/opt/cypher-dj"
 mkdir -p "$ROOT/djk/start" "$ROOT/djk/hand" "$T/bin" "$T/stubbin" "$T/home"
 cp "$LAUNCHER" "$ROOT/djk/start/cypher-dj" 2>/dev/null || true
 cp "$(dirname "$LAUNCHER")/orte.sh" "$ROOT/djk/start/orte.sh"   # the launcher sources it (package spec D4 to D6)
+cp "$(dirname "$LAUNCHER")/ports.sh" "$ROOT/djk/start/ports.sh"   # orte.sh sources it (the port rule)
 chmod +x "$ROOT/djk/start/cypher-dj" 2>/dev/null || true
 ln -s "$ROOT/djk/start/cypher-dj" "$T/bin/cypher-dj"
 LOG="$T/log"

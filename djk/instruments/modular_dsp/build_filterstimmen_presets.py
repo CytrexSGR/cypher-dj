@@ -7,24 +7,13 @@ frequencies 250/500/1000/2000 Hz, Q 4, level -6 dB, Delay scale 1, no frequency 
 Usage:  python3 build_filterstimmen_presets.py   then   node ui/presets/tool.ts bauen   (from djk/) to regenerate presets/register.json.
 """
 import json
-import math
 import pathlib
 
+from presets_basis import AUS, knopf_von
+
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 DATUM = "2026-12-05T00:00:00.000Z"
 TITEL = "Filter Voices"
-
-
-def knopf_von(k, wert):
-    """Inverse of the regler mapping (centre value at 0.5, each half linear or geometric)."""
-    lo, hi, log = k["min"], k["max"], bool(k.get("log"))
-    mitte = k.get("mitte", (lo + hi) / 2 if not log else math.sqrt(lo * hi))
-    if wert == mitte:
-        return 0.5
-    von, bis, off = (lo, mitte, 0.0) if wert < mitte else (mitte, hi, 0.5)
-    t = math.log(wert / von) / math.log(bis / von) if log else (wert - von) / (bis - von)
-    return round(off + 0.5 * min(max(t, 0.0), 1.0), 4)
 
 
 # the device start, by knob name

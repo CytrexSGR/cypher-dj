@@ -7,6 +7,8 @@ use baukasten_dsp::{uebersetze, Programm, REGLER};
 use realfft::RealFftPlanner;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+mod signals;
+use signals::schreibe_wav;
 
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/bass-banddrive.json");
@@ -168,17 +170,6 @@ fn tiefband(x: &[(f32, f32)], bis: f64) -> (f64, f64) {
     let d: Vec<f64> = x[von..von + n].iter().map(|(l, r)| *l as f64 - *r as f64).collect();
     let (ps, pd) = (leistung(&s, 1 << 17), leistung(&d, 1 << 17));
     (db(band(&pd, 1 << 17, 20.0, bis) / band(&ps, 1 << 17, 20.0, bis)), db(band(&ps, 1 << 17, 20.0, bis)))
-}
-
-fn schreibe_wav(pfad: &std::path::Path, x: &[(f32, f32)]) {
-    let n = x.len() as u32 * 4;
-    let mut b = Vec::new();
-    b.extend(b"RIFF"); b.extend((36 + n).to_le_bytes()); b.extend(b"WAVEfmt ");
-    b.extend(16u32.to_le_bytes()); b.extend(1u16.to_le_bytes()); b.extend(2u16.to_le_bytes());
-    b.extend(48_000u32.to_le_bytes()); b.extend((48_000u32 * 4).to_le_bytes()); b.extend(4u16.to_le_bytes()); b.extend(16u16.to_le_bytes());
-    b.extend(b"data"); b.extend(n.to_le_bytes());
-    for (l, r) in x { for v in [l, r] { b.extend(((v.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()); } }
-    std::fs::write(pfad, b).unwrap();
 }
 
 static MESSUNG: Mutex<()> = Mutex::new(());

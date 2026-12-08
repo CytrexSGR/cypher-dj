@@ -83,3 +83,15 @@ test('S6 HTTP (Nachzug F1): ein Bereich über 600 s → 409 stems_zu_gross mit e
   assert.doesNotMatch(s.j.text, /clips or notes/, 'nicht der Text des Kerns');
   assert.match(s.j.detail, /750 s of source/);
 });
+
+test('S6 HTTP (2026-12-08): GET /proj/stems/lage names the device of a run; geraet cpu is a valid request and stems_nur_gpu no longer exists', async (t) => {
+  const { url } = await stapel(t, { stems: { zusatzArgs: ['--trenner', 'identitaet_cpu'], lage: async () => ({ cuda: false, frei_mb: null }) } });
+  const l = await ruf(url, 'GET', '/proj/stems/lage');
+  assert.equal(l.code, 200);
+  assert.deepEqual([l.j.geraet, l.j.cuda, l.j.modell, l.j.stems], ['cpu', false, 'htdemucs', 4], JSON.stringify(l.j));
+  assert.match(l.j.text, /CPU, slow/);
+  await ruf(url, 'POST', '/proj/neu', { name: 'Leer' });
+  const g = await ruf(url, 'POST', '/proj/stems', { clip_id: 'c1', geraet: 'cpu' });
+  assert.notEqual(g.j.fehler, 'stems_nur_gpu');
+  assert.notEqual(g.j.fehler, 'argument_ungueltig');
+});

@@ -3,7 +3,8 @@
 // gegen den Vertragstext und gegen djk/contract/osc.json ab (tests/contract.test.mjs).
 
 import { INSERT_REGLER_ZEILEN } from './insert_controls.mjs';
-import { pultContainerPfad, pultBusPfad, pultBkN, pultStroeme } from '../pult.ts';   // container core V1: the one table of the containers
+import { pultContainerPfad, pultBusPfad, pultBkN } from '../pult.ts';   // container core V1: the one table of the containers
+import { reglerZeilen } from '../controls_lines.ts';
 
 export const PROTOKOLL = 1;
 export const KERN_VERSION = 'attrappe-13.1';
@@ -182,118 +183,16 @@ export const KANALZUG_KANAELE = [...SPIELKANAELE, ...BUSSE];
 export const containerVonPlayer = (n) => pultContainerPfad[n - 1];
 export const playerVonContainer = (k) => pultContainerPfad.indexOf(k) + 1;   // 0 when k is no container
 
-const DB = 'db', LIN = 'lin', SCHALTER = 'schalter', STUFE = 'stufe';
-const R = (einheit, min, max, vorgabe, nurHand = false) => ({ einheit, min, max, vorgabe, nurHand });
-
-function kanalzug(k) {
-  const bus = k.startsWith('bus/');
-  const m = {
-    fader: R(DB, -200, 0, -200), trim: R(DB, -24, 24, 0),
-    'eq/tief': R(DB, -200, 6, 0), 'eq/mitte': R(DB, -200, 6, 0), 'eq/hoch': R(DB, -200, 6, 0),
-    'kill/tief': R(SCHALTER, 0, 1, 0), 'kill/mitte': R(SCHALTER, 0, 1, 0), 'kill/hoch': R(SCHALTER, 0, 1, 0),
-    filter: R(LIN, -1, 1, 0),
-    'send/1': R(DB, -200, 0, -200), 'send/2': R(DB, -200, 0, -200), 'send/3': R(DB, -200, 0, -200), 'send/4': R(DB, -200, 0, -200),
-    xseite: R(STUFE, 0, 2, 1), pfl: R(SCHALTER, 0, 1, 0),
-  };
-  if (!bus) m.ziel = R(STUFE, 0, 4, 0);
-  if (!bus) Object.assign(m, {   // Kompressor je Quellkanal (2026-10-11), alle dürfen
-    'komp/an': R(SCHALTER, 0, 1, 0), 'komp/schwelle': R(LIN, -60, 0, -18), 'komp/ratio': R(LIN, 1, 20, 4), 'komp/attack': R(LIN, 0.1, 100, 10),
-    'komp/release': R(LIN, 10, 1000, 120), 'komp/makeup': R(LIN, 0, 24, 0), 'komp/mix': R(LIN, 0, 1, 1), 'komp/sc': R(STUFE, 0, 4, 0),
-  });
-  return m;
-}
-
+// The rows come from the one shared module (controls_lines.ts, expanded here in the order of this table); 'linear' is 'lin' in the stand-in. The insert
+// rows are generated from docs/interfaces/insert_module.json (insert_controls.mjs); the namenslisten checker compares the table with the core table.
 export const REGLER = new Map();
-for (let n = 1; n <= 4; n++) for (const s of ['drums', 'bass', 'vocals', 'other']) REGLER.set(`deck/${n}/stem/${s}`, { ...R(DB, -200, 6, 0), kanal: containerVonPlayer(n) });
-for (const k of KANALZUG_KANAELE) for (const [p, info] of Object.entries(kanalzug(k))) REGLER.set(`${k}/${p}`, { ...info, kanal: k });
-for (const [p, info] of Object.entries({
-  xfader: R(LIN, -1, 1, 0), 'master/pegel': R(DB, -200, 0, 0), 'master/kleber': R(LIN, 0, 1, 0), 'cue/mix': R(LIN, -1, 1, -1),
-  'cue/pegel': R(DB, -200, 0, -12, true), 'cue/split': R(SCHALTER, 0, 1, 0), 'master/pfl': R(SCHALTER, 0, 1, 0),
-  'fx/1/notenwert': R(LIN, 1 / 32, 4, 0.75), 'fx/2/notenwert': R(LIN, 1 / 32, 4, 0.75),
-  'fx/1/rueckkopplung': R(LIN, 0, 0.95, 0.5), 'fx/2/rueckkopplung': R(LIN, 0, 0.95, 0.5),
-  'fx/1/rueckweg': R(DB, -200, 0, 0), 'fx/2/rueckweg': R(DB, -200, 0, 0), 'fx/3/rueckweg': R(DB, -200, 0, 0), 'fx/4/rueckweg': R(DB, -200, 0, 0),
-  'duck/tiefe': R(DB, -24, 0, 0), 'duck/release': R(LIN, 50, 600, 200),
-  'color/art': R(STUFE, 0, 5, 0), 'color/param': R(LIN, 0, 1, 0.5),   // SOUND COLOR FX, alle dürfen
-  keylock: R(SCHALTER, 0, 1, 1),   // Keylock Task 3 (Fassung 4): EIN Knopf für alle Quellen, alle dürfen
-  clock: R(SCHALTER, 0, 1, 0),   // Link and clock task 8: the MIDI clock switch, one global row like keylock, default off
-})) REGLER.set(p, { ...info, kanal: null });
-for (let n = 1; n <= 128; n++) {   // D1 K1 (§1.5), E3: 128 Slots: Spur-Regler des Arrangements, global, alle dürfen; Fader bis +6 dB (Spec 6.16)
-  REGLER.set(`spur/${n}/fader`, { ...R(DB, -200, 6, 0), kanal: null });
-  REGLER.set(`spur/${n}/pan`, { ...R(LIN, -1, 1, 0), kanal: null });
-  REGLER.set(`spur/${n}/mute`, { ...R(SCHALTER, 0, 1, 0), kanal: null });
-  REGLER.set(`spur/${n}/solo`, { ...R(SCHALTER, 0, 1, 0), kanal: null });
-  REGLER.set(`spur/${n}/filter`, { ...R(LIN, -1, 1, 0), kanal: null });   // loop deck K7a: DJ filter of a track, -1 low-pass .. +1 high-pass
-  REGLER.set(`spur/${n}/pfl`, { ...R(SCHALTER, 0, 1, 0), kanal: null });   // container core K7: track cue switch
-  REGLER.set(`spur/${n}/trim`, { ...R(DB, -24, 24, 0), kanal: null });   // container core K7: gain before the strip
-  for (const b of ['tief', 'mitte', 'hoch']) REGLER.set(`spur/${n}/kill/${b}`, { ...R(SCHALTER, 0, 1, 0), kanal: null });   // container core K7
-  for (const u of [1, 2, 3]) REGLER.set(`spur/${n}/fx/${u}`, { ...R(SCHALTER, 0, 1, 0), kanal: null });   // loop lane strip K1: FX 1 2 3 assignment of a track
-  for (const b of ['tief', 'mitte', 'hoch']) REGLER.set(`spur/${n}/eq/${b}`, { ...R(DB, -200, 6, 0), kanal: null });   // loop deck channel strip KZ1: isolator band of a track, -200 = kill
+for (const { pfad, kanal, einheit, min, max, vorgabe, nurHand } of reglerZeilen('attrappe', INSERT_REGLER_ZEILEN)) {
+  REGLER.set(pfad, { einheit: einheit === 'linear' ? 'lin' : einheit, min, max, vorgabe, nurHand, kanal });
 }
-for (let n = 1; n <= 16; n++) {   // 1.10 Slice 1 (§1.5): Gruppen-Regler, global, alle dürfen
-  REGLER.set(`grp/${n}/fader`, { ...R(DB, -200, 6, 0), kanal: null });
-  REGLER.set(`grp/${n}/pan`, { ...R(LIN, -1, 1, 0), kanal: null });
-  REGLER.set(`grp/${n}/mute`, { ...R(SCHALTER, 0, 1, 0), kanal: null });
-  REGLER.set(`grp/${n}/solo`, { ...R(SCHALTER, 0, 1, 0), kanal: null });
-  REGLER.set(`grp/${n}/cue`, { ...R(SCHALTER, 0, 1, 0), kanal: null });   // live modules task 6: headphone cue of the group, everybody may
-}
-REGLER.set('pm/fader', { ...R(DB, -200, 6, 0), kanal: null });
-// 1.10 Slice 3 (§1.5): sends (post fader) from tracks and groups to the 4 returns, return strips and Cypher Hall values; global, everybody may.
-// Sends default to -200 (off). Hall values are normalised 0..1 (the unit mapping lives in the kernel, arr_returns.cpp); hall/an is a switch.
-const HALL_VORGABE = { pre: 0.04, decay: 0.5252, groesse: 0.282, tief: 0.5658, highcut: 0.8039, fahne: 0.66667 };
-for (let r = 1; r <= 8; r++) {   // container core K6: returns 1..8
-  for (let n = 1; n <= 128; n++) REGLER.set(`spur/${n}/send/${r}`, { ...R(DB, -200, 6, -200), kanal: null });
-  for (let n = 1; n <= 16; n++) REGLER.set(`grp/${n}/send/${r}`, { ...R(DB, -200, 6, -200), kanal: null });
-  REGLER.set(`ret/${r}/fader`, { ...R(DB, -200, 6, 0), kanal: null });
-  REGLER.set(`ret/${r}/pan`, { ...R(LIN, -1, 1, 0), kanal: null });
-  REGLER.set(`ret/${r}/mute`, { ...R(SCHALTER, 0, 1, 0), kanal: null });
-  REGLER.set(`ret/${r}/solo`, { ...R(SCHALTER, 0, 1, 0), kanal: null });
-  REGLER.set(`ret/${r}/hall/an`, { ...R(SCHALTER, 0, 1, 1), kanal: null });
-  for (const [f, v] of Object.entries(HALL_VORGABE)) REGLER.set(`ret/${r}/hall/${f}`, { ...R(LIN, 0, 1, v), kanal: null });
-}
-// 1.10 Slice 4a/4b (§1.5): the insert controls ins/komp|eq|saett/<n>/* of the arrangement strips, global, project-only, everybody may. The rows are generated
-// from docs/interfaces/insert_module.json (insert_controls.mjs); the namenslisten checker compares them with insert_zeilen.inc.
-for (const [pfad, e, lo, hi, v] of INSERT_REGLER_ZEILEN) REGLER.set(pfad, { ...R(e === 'lin' ? LIN : e === 'stufe' ? STUFE : SCHALTER, lo, hi, v), kanal: null });
-// §1.5 (container core): 64 graph knobs <container>/bk/<1..64> on the four containers (effect graph on the strip), and 64 knobs strom/<1..16>/bk/<1..64>
-// per stream buffer (instrument graph of that stream, F4); all everybody may, 0..1, default 0.5
+// §1.5 (container core): 64 graph knobs <container>/bk/<1..64> on the four containers (effect graph on the strip)
 export const BK_REGLER_N = pultBkN;   // knobs per strip: <k>/bk/1..64
 export const BK_KANAELE = [...pultContainerPfad];
-for (const k of BK_KANAELE) for (let n = 1; n <= BK_REGLER_N; n++) REGLER.set(`${k}/bk/${n}`, { ...R(LIN, 0, 1, 0.5), kanal: k });
-for (let s = 1; s <= pultStroeme; s++) for (let n = 1; n <= BK_REGLER_N; n++) REGLER.set(`strom/${s}/bk/${n}`, { ...R(LIN, 0, 1, 0.5), kanal: null });
-// live stream compressor: strom/<1..16>/komp/<field>, the fields and ranges of <container>/komp/* (sc: 0..16, 0 own signal, else the key stream); global, everybody may
-for (let s = 1; s <= pultStroeme; s++) {
-  for (const [f, info] of Object.entries({
-    an: R(SCHALTER, 0, 1, 0), schwelle: R(LIN, -60, 0, -18), ratio: R(LIN, 1, 20, 4), attack: R(LIN, 0.1, 100, 10),
-    release: R(LIN, 10, 1000, 120), makeup: R(LIN, 0, 24, 0), mix: R(LIN, 0, 1, 1), sc: R(STUFE, 0, pultStroeme, 0),
-  })) REGLER.set(`strom/${s}/komp/${f}`, { ...info, kanal: null });
-}
-// S14 (§1.5): 64 graph knobs fx/<n>/bk/<m> per send return fx/3, fx/4; global (no channel), alle dürfen, 0..1, default 0.5
-export const BK_SEND_KANAELE = ['fx/3', 'fx/4'];
-for (const k of BK_SEND_KANAELE) for (let n = 1; n <= BK_REGLER_N; n++) REGLER.set(`${k}/bk/${n}`, { ...R(LIN, 0, 1, 0.5), kanal: null });
-// Master insert graph (effect graph on the DJ master sum): 64 global knobs master/bk/<m>, everybody may, 0..1, default 0.5
-for (let n = 1; n <= BK_REGLER_N; n++) REGLER.set(`master/bk/${n}`, { ...R(LIN, 0, 1, 0.5), kanal: null });
-// 1.15 A2 (§1.5, the mix-tool rows): gate on the four containers, utility on those plus bus/1..4,
-// multiband and channel limiter on bus/1..4, one global spectrum row. All rows: everybody may. Ranges and defaults as the C++ table
-// (core/signalbox/include/cypherdj/signalbox/tool_controls.h); check_name_lists.py compares the path sets.
-const WZ_QUELLEN = [...pultContainerPfad];
-const WZ_BAND = [['schwelle', LIN, -60, 0, 0], ['ratio', LIN, 1, 20, 1], ['attack', LIN, 0.1, 500, 10], ['release', LIN, 1, 5000, 100],
-  ['knie', LIN, 0, 24, 0], ['makeup', LIN, -24, 24, 0], ['umgehen', SCHALTER, 0, 1, 0]];
-const WZ_REIHEN = [
-  [WZ_QUELLEN, [['gate/an', SCHALTER, 0, 1, 0], ['gate/schwelle', LIN, -90, 0, -40], ['gate/hysterese', LIN, 0, 24, 4], ['gate/ratio', LIN, 1, 100, 100],
-    ['gate/bereich', LIN, -120, 0, -80], ['gate/attack', LIN, 0.1, 500, 1], ['gate/hold', LIN, 0, 2000, 20], ['gate/release', LIN, 1, 5000, 100],
-    ['gate/sc', STUFE, 0, 4, 0]]],
-  [[...WZ_QUELLEN, ...BUSSE], [['util/balance', LIN, -1, 1, 0], ['util/breite', LIN, 0, 200, 100], ['util/bassmono', LIN, 0, 500, 0],
-    ['util/phase_l', SCHALTER, 0, 1, 0], ['util/phase_r', SCHALTER, 0, 1, 0], ['util/tausch', SCHALTER, 0, 1, 0], ['util/dc', SCHALTER, 0, 1, 0]]],
-  [BUSSE, [['mb/an', SCHALTER, 0, 1, 0], ['mb/grenze_tief', LIN, 20, 20000, 200], ['mb/grenze_hoch', LIN, 20, 20000, 2000],
-    ...['tief', 'mitte', 'hoch'].flatMap((b) => WZ_BAND.map(([f, e, lo, hi, v]) => [`mb/${b}/${f}`, e, lo, hi, v])),
-    ['lim/an', SCHALTER, 0, 1, 0], ['lim/decke', LIN, -60, 0, -0.3], ['lim/abklingen', LIN, 1, 2000, 80]]],
-];
-for (const [kanaele, zeilen] of WZ_REIHEN) for (const k of kanaele) for (const [f, e, lo, hi, v] of zeilen) REGLER.set(`${k}/${f}`, { ...R(e, lo, hi, v), kanal: k });
-REGLER.set('spektrum/kanal', { ...R(STUFE, 0, 9, 0), kanal: null });   // 0 off, 1..8 = mixer index + 1 (containers, then buses), 9 = master sum
-// strand 2 slice 2 (§1.5): plug/<h>/k<m>, knob m (1..16) of effect host h (1..8), appended last as in the core table; global, everybody may,
-// 0..1, default 0. No consumer in the core: the page server forwards /e/hand moves of these rows to the plugin.
-export const PLUG_HOSTS = 8;
-export const PLUG_KNOEPFE = 16;
-for (let h = 1; h <= PLUG_HOSTS; h++) for (let m = 1; m <= PLUG_KNOEPFE; m++) REGLER.set(`plug/${h}/k${m}`, { ...R(LIN, 0, 1, 0), kanal: null });
+export { BK_SEND_KANAELE, PLUG_HOSTS, PLUG_KNOEPFE } from '../controls_lines.ts';   // S14 send graph channels; plug rows plug/<h>/k<m>
 
 export const kanalVon = (pfad) => REGLER.get(pfad)?.kanal ?? null;
 export const istDeck = (k) => typeof k === 'string' && /^deck\/[1-4]$/.test(k);

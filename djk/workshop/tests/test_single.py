@@ -67,7 +67,7 @@ def test_titel_landet_im_material(echt):
 
 
 def test_falsche_endung_ist_fehler_format(tmp_path):
-    q = tmp_path / "a.ogg"
+    q = tmp_path / "a.txt"
     q.write_bytes(b"x")
     rc, out, _ = lauf("--quelle", q, "--bestand", tmp_path / "b")
     j = eine_zeile(out)
@@ -119,6 +119,18 @@ def test_nur_analyse_ruft_einlesen_ohne_render_ohne_vorab_und_mit_eigener_auftra
     assert gesehen["nur_analyse"] is True and gesehen["vorab"] is None
     assert gesehen["auftrag_id"] == "a-" + einzeln.sha256_datei(q)[:16], "eigener Arbeitsordner: nie e-<mid> (den nutzt der Nachtlauf)"
     assert gesehen["bestand"] == tmp_path / "ablage"
+
+
+@braucht_torch
+@pytest.mark.parametrize("name,opt", [("o.ogg", ["-c:a", "libvorbis"]), ("w.wma", ["-c:a", "wmav2"])])
+def test_ogg_und_wma_passieren_das_formattor_der_seite(tmp_path, monkeypatch, name, opt):
+    """ENDUNGEN is also the format gate of einzeln: the page accepts ogg and wma instead of answering `format`."""
+    q = tmp_path / name
+    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=2",
+                    "-ac", "2", *opt, str(q)], check=True)
+    monkeypatch.setattr(einzeln, "einlesen", lambda *a, **k: {"material_id": "0123456789abcdef", "status": "neu"})
+    assert einzeln._lauf(q, tmp_path / "bestand", None) == {"status": "neu", "material_id": "0123456789abcdef"}
+    assert einzeln._lauf(tmp_path / "x.opus", tmp_path / "bestand", None)["grund"] == "format"
 
 
 @braucht_torch

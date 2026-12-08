@@ -28,6 +28,7 @@
 #include "arr_file.h"
 #include "cypherdj/arr_playback.h"
 #include "check.h"
+#include "measure.h"
 #include "alloc_intercept.h"   // last: replaces malloc and relatives. Exactly one translation unit per program includes it.
 
 using namespace arrtest;
@@ -52,11 +53,7 @@ static void laden_start(Treiber& t, cdj::ArrSnapshot* s) {
   t.laden(s);
   t.arr.start(0.0, 0, false, 0, V, 256, t.k);   // quant 0: at once (quant 2 would wait for the next bar line)
 }
-static double rms(const std::vector<float>& v, int64_t von, int64_t bis) {
-  double q = 0.0;
-  for (int64_t i = von; i < bis; ++i) q += static_cast<double>(v[i]) * v[i];
-  return std::sqrt(q / static_cast<double>(bis - von));
-}
+static double rms(const std::vector<float>& v, int64_t von, int64_t bis) { return messen::rms_ungeklammert_q(v, von, bis); }
 static bool gleich_bits(const std::vector<float>& a, const std::vector<float>& b, int64_t von, int64_t bis) {
   return std::memcmp(a.data() + von, b.data() + von, sizeof(float) * static_cast<size_t>(bis - von)) == 0;
 }

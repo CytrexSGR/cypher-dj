@@ -48,9 +48,7 @@ void Kern::quellen_block(int64_t s0, int m, int off, ErzAusloeser& ausl) noexcep
       l = vorhoer_l_;
       r = vorhoer_r_;
     } else {
-#ifndef CYPHERDJ_MUTATION_ARR_RUECK_ERZ4
       if (e == 3) continue;   // D1 K1 (Spec 2.3), K3: rueck_erz_4 belongs to no stream, it does not sound
-#endif
       l = quell_.strom_l[e];
       r = quell_.strom_r[e];
     }
@@ -73,11 +71,7 @@ void Kern::quellen_block(int64_t s0, int m, int off, ErzAusloeser& ausl) noexcep
   }
   // K2: the duck starts AT the kick event, not delayed by the host round trip. Since Glanz 2.7 (F19) MIDI notes leave earlier by the round trip: a bass note with the kick arrives
   // together with it (before: ~545 samples later, acceptance 2026-09-30) and meets the duck in its attack (240 samples, duck.h:17), not in the level that is already lowered.
-#ifdef CYPHERDJ_MUTATION_DUCK_VERSATZ_NULL
-  for (int i = 0; i < ausl.n; ++i) mixer_->duck_ausloesen(0);   // mutation: duck at the block start, without the trigger sample
-#else
   for (int i = 0; i < ausl.n; ++i) mixer_->duck_ausloesen(ausl.sample[i] - s0);
-#endif
   mixer_->duck_quellen(quell_.strom_l, quell_.strom_r, DUCK_STROEME, 2, m);
   mixer_->strom_stufen(quell_.strom_l, quell_.strom_r, m);   // live stream compressors strom/<n>/komp/*: skipped while off, bit for bit
   for (int s = 0; s < QP_STROEME; ++s) {   // K4: the peak of a set stream for /pegel, taken from the final stream buffer (after the host return and the duck)

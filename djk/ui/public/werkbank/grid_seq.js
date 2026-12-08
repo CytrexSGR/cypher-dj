@@ -5,6 +5,7 @@
 import { SeqFehler } from '../seq_logic.js';
 import { SCHRITT, SCHRITTE_TAKT, AUFLOESUNGEN, VEL_VORGABE, imSchritt, musterSchritte, periodeZellen, quelleZelle, weite, deckung } from './grid.js';
 import { akkord, arpeggio, inTonart, transponiere, transponiereStufen, umkehrung, passendeTonarten, tonartOk, tonartText, ARP_MODI } from '../harmonie.js';
+import { klemme } from '../util.js';
 
 export const STEPS_WAHL = AUFLOESUNGEN;   // STEPS: cells per bar of the view (4, 8, 16); a view state, no command
 export const WERKZEUGE = ['draw', 'erase', 'fill'];
@@ -20,7 +21,6 @@ export const WERT_FELDER = {
 };
 export const SPANNE_PX = 120;
 const EPS = 1e-9;
-const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const runde = (x) => Math.round(x * 1e9) / 1e9;
 const fehler = (text, grund = 'argument_ungueltig') => { throw new SeqFehler(grund, text); };
 const schluessel = (z) => `${z.ton}:${z.quelle}`;

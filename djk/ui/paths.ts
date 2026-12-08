@@ -8,11 +8,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strudelOrdner } from '../contract/orte.ts';
+import { BUCHSTABEN_SEITENTESTS, PORT_BASIS as BASIS, PORT_SCHRITT, instanzK } from '../contract/ports.ts';
 
 export const HIER = path.dirname(fileURLToPath(import.meta.url));
 export const OEFFENTLICH = path.join(HIER, 'public');
 export const REPO = path.resolve(HIER, '..', '..');
-export const PORT_BASIS = { http: 47300, kern: 47100, abo: 47150, leitstandWs: 47200, link: 47175 } as const;
+// docs/interfaces/ports.json, read through djk/contract/ports.ts
+export const PORT_BASIS = { http: BASIS.seite, kern: BASIS.kern, abo: BASIS.seite_abo, leitstandWs: BASIS.leitstand_ws, link: BASIS.link } as const;
 export const REPO_PFADE = {
   musterSets: path.join(REPO, 'sets'),
   musterStarter: path.join(REPO, 'djk', 'starter', 'muster'),
@@ -26,9 +28,9 @@ export const REPO_PFADE = {
 
 export function instanz(): string { return process.env.CYPHERDJ_INSTANZ ?? ''; }
 export function versatz(i: string = instanz()): number {
-  if (i === '') return 0;
-  if (!/^[a-m]$/.test(i)) throw new Error(`CYPHERDJ_INSTANZ=${i}: erlaubt sind a bis m (ROADMAP Z2; j bis m nur für die Seiten-Tests)`);
-  return 1000 * (i.charCodeAt(0) - 96);
+  const k = instanzK(i, BUCHSTABEN_SEITENTESTS);
+  if (k === null) throw new Error(`CYPHERDJ_INSTANZ=${i}: erlaubt sind a bis m (ROADMAP Z2; j bis m nur für die Seiten-Tests)`);
+  return PORT_SCHRITT * k;
 }
 export function ports(i: string = instanz()): { port: number; kernPort: number; aboPort: number; leitstandWs: number; linkPort: number } {
   const k = versatz(i);
@@ -123,8 +125,8 @@ export function renderProgramm(): string { return process.env.CYPHERDJ_RENDER ||
 export function notenProgramm(): string { return process.env.CYPHERDJ_NOTEN || path.join(REPO, 'djk', 'core', 'build', 'cypherdj-noten'); }
 
 // ---- Storage table (djk/config/ablage.json), also read by the Python package djk/ablage; both must give the same paths. ----
-export type AblageArt = 'projekte' | 'module' | 'sampler' | 'presets' | 'klaenge' | 'kollektionen' | 'raster' | 'hotcues' | 'kits' | 'loops' | 'geraete' | 'loopsets' | 'bestand' | 'sammlungen' | 'muster' | 'journal' | 'importe' | 'mitschnitte' | 'inhalt';
-export type FestName = 'mediathek' | 'analyse' | 'bibliothek_konfig' | 'surge_werk' | 'plugin_index' | 'umgebung' | 'pruefen' | 'quellen' | 'referenzen';
+export type AblageArt = 'projekte' | 'module' | 'sampler' | 'presets' | 'klaenge' | 'kollektionen' | 'raster' | 'hotcues' | 'kits' | 'loops' | 'geraete' | 'loopsets' | 'bestand' | 'sammlungen' | 'muster' | 'journal' | 'importe' | 'mitschnitte' | 'inhalt' | 'cdj';
+export type FestName = 'mediathek' | 'analyse' | 'bibliothek_konfig' | 'surge_werk' | 'plugin_index' | 'umgebung' | 'pruefen' | 'quellen' | 'referenzen' | 'vorbereitung';
 type AblageTabelle = { vorgabe: string; arten: Record<string, { alt: string; neu: string; env: string | null; kern: boolean; kern_env?: boolean; grund_alt?: string }>; fest: Record<string, { pfad: string; env: string | null; shm: string | null }> };
 export type AblageOptionen = { tabelle?: AblageTabelle; log?: (e: { typ: 'ablage_beide'; art: string; alt: string; neu: string }) => void; gewarnt?: Set<string>; repo?: string; instanz?: string };
 let tabelleGelesen: AblageTabelle | null = null;
@@ -187,6 +189,9 @@ export function ablageOrdner(art: AblageArt, o: AblageOptionen = {}): string {
 }
 // ANALYZE slice 2: the stored reference curves. A test instance (a..i) keeps them in its own shm folder, never in the real home.
 export function referenzOrdnerVorgabe(i: string = instanz()): string { return i ? `${shmOrdner(i)}/referenzen` : festerPfad('referenzen'); }
+// Library preparation: queue, state file, journal, lock and pause file of the preparation run (djk/vorbereitung).
+// A test instance keeps them in its own shm folder.
+export function vorbereitungOrdnerVorgabe(i: string = instanz()): string { return i ? `${shmOrdner(i)}/vorbereitung` : festerPfad('vorbereitung'); }
 // The plugin folder list (plugin_pfade.txt, machine-wide for the live studio: null = <home>/.config/cypherdj/plugin_pfade.txt as before). A test instance gets its
 // own file in /dev/shm; CYPHERDJ_PLUGIN_PFADE_DATEI (non-empty) wins, and the Python scan (hosts/carla/plugin_scan.py) reads the same variable.
 export function pluginPfadeDatei(i: string = instanz()): string | null {

@@ -1,6 +1,6 @@
 // Panel header: preset picker, step buttons and SAVE for a channel front panel. Pure helpers first (tests/panel_kopf.test.mjs), then
 // baueKopf, which renders into a host element and talks to the app through callbacks (so the page's own fetch/melde stay in app.js).
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+import { esc } from './util.js';
 
 /** The preset tag of a graph name: the tag rule of the store is narrower than the graph name rule (lower case, a-z 0-9 space -, at most 24), so `_` becomes `-`
  *  and the name is cut to 24. '' when nothing valid is left. Two graphs whose names agree up to that cut share a tag (an apply then answers graph_anders). */

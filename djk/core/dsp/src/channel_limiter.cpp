@@ -72,7 +72,6 @@ void KanalLimiter::leeren() {
         for (float& v : k) v = 0.0f;
     verz_pos_ = 0;
     kleinste_verstaerkung_ = 1.0f;
-    letzte_verstaerkung_ = 1.0f;
 }
 
 float KanalLimiter::spitze(float xl, float xr) {
@@ -165,7 +164,6 @@ void KanalLimiter::verarbeite(const float* in_l, const float* in_r, float* out_l
         out_l[i] = verz_[0][lese] * g;
         out_r[i] = verz_[1][lese] * g;
         if (++verz_pos_ == ring) verz_pos_ = 0;
-        letzte_verstaerkung_ = g;
     }
 }
 

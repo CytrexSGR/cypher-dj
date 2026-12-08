@@ -14,7 +14,7 @@ def plan(*dateien):
 
 
 def test_cmake_header_contract_lockfile_escalate():
-    for rel in ("djk/previewer/CMakeLists.txt", "djk/contract/schema/x.json", "djk/instruments/Cargo.lock",
+    for rel in ("djk/testbench/CMakeLists.txt", "djk/contract/schema/x.json", "djk/instruments/Cargo.lock",
                 "djk/ui/package.json", "djk/requirements.txt", "djk/tools/alles.sh", "djk/ui/tests/serial.txt"):
         g, suites, dateien, _ = plan(rel)
         assert g and not suites and not dateien, rel
@@ -195,6 +195,24 @@ def test_core_change_in_the_note_program_selects_the_page_test_that_starts_it():
     assert not g and "tests/proj_notes_real.test.mjs" in gewaehlt, sorted(gewaehlt)
 
 
+def test_the_tap_program_counts_as_a_core_program_name():
+    # tests that start the master tap must be selected after a core change, like the recorders
+    assert b.KERN_PROGRAMM_RX.search("cypherdj-abgriff")
+    assert b.KERN_PROGRAMM_RX.search("process.env.CYPHERDJ_ABGRIFF")
+    assert not b.KERN_PROGRAMM_RX.search("cypherdj-abgleich")
+
+
+def test_a_cmake_change_of_the_tap_selects_the_sendung_test_that_names_it():
+    # paths.test.mjs names CYPHERDJ_ABGRIFF: a build change of the core programs (the tap's own cmake file included) must select it
+    g, suites, dateien, _ = plan("djk/core/src/tools/abgriff.cmake")
+    assert not g and "core" in suites
+    assert "tests/paths.test.mjs" in dateien.get("sendung", set()), sorted(dateien)
+
+
+def test_the_sendung_package_is_a_node_suite():
+    assert b.NODE_SUITE["sendung"] == "sendung"
+
+
 def _zeilen(tabelle):
     return lambda rel: tabelle.get(rel, [])
 
@@ -255,7 +273,7 @@ def test_core_cmake_and_cmake_module_select_the_core_suites_and_the_programs_tes
 
 
 def test_cmake_outside_the_core_and_third_party_still_escalate():
-    for rel in ("djk/previewer/CMakeLists.txt", "djk/testbench/CMakeLists.txt", "third_party/x/CMakeLists.txt", "djk/third_party/y/z.cmake"):
+    for rel in ("djk/testbench/CMakeLists.txt", "djk/tools/softcontroller/CMakeLists.txt", "third_party/x/CMakeLists.txt", "djk/third_party/y/z.cmake"):
         assert plan(rel)[0], rel
 
 
@@ -281,7 +299,7 @@ def test_the_gate_and_lockfiles_still_escalate_next_to_a_core_header():
 
 
 def test_contract_table_rows_match_the_files_they_name():
-    assert b.vertrag_zeile("djk/contract/osc.json")[0] == {"py-contract", "mock_core"}
+    assert b.vertrag_zeile("djk/contract/osc.json")[0] == {"py-contract", "mock_core", "link"}
     assert b.vertrag_zeile("djk/contract/schemas/defs.schema.json")[0] == {"py-contract"}
     assert b.vertrag_zeile("djk/contract/cases/noten/gruende.json")[2] == ["cases/noten"]
     assert b.vertrag_zeile("djk/contract/cases/arr_ki_stopp.json")[0] == {"py-contract", "mock_core"}
@@ -406,6 +424,54 @@ def test_a_data_file_no_area_owns_selects_the_code_that_names_it_and_escalates_o
     assert g and "no suite covers this path" in g[0]
     g, suites, dateien, nichts = plan("djk/config/kern.toml")
     assert g
+
+
+def test_a_change_under_the_dsp_selects_core_dsp_next_to_the_core_suites():
+    # the DSP tests exist only in the standalone build: the core suite builds the library but never runs them
+    for rel in ("djk/core/dsp/src/gate.cpp", "djk/core/dsp/tests/test_gate.cpp", "djk/core/dsp/include/cypherdj/dsp/gate.h", "djk/core/dsp/CMakeLists.txt"):
+        g, suites, _, _ = plan(rel)
+        assert not g and {"core-dsp", "core"} <= suites, rel
+    g, suites, _, _ = plan("djk/core/src/net.cpp")
+    assert not g and not {"core-dsp", "previewer", "fallback"} & suites
+    g, suites, _, nichts = plan("djk/core/dsp/REPORT-gate.md")
+    assert not g and "core-dsp" not in suites       # a report is prose
+    for rel in ("djk/contract/baender.json", "djk/contract/generate_bands.py"):
+        g, suites, _, _ = plan(rel)
+        assert not g and "core-dsp" in suites, rel      # the meters build their band table from it
+
+
+def test_a_change_in_link_previewer_or_fallback_selects_that_suite_and_nothing_wider():
+    # before: no suite covered them, so a change there ran the whole gate (or, for a python file, nothing)
+    for ordner in ("link", "previewer", "fallback"):
+        for rel in (f"djk/{ordner}/src/x.cpp", f"djk/{ordner}/tests/y.c", f"djk/{ordner}/CMakeLists.txt"):
+            g, suites, dateien, _ = plan(rel)
+            assert not g and suites == {ordner} and not dateien, rel
+    g, suites, dateien, _ = plan("djk/link/tests/test_channel.py")
+    assert not g and suites == {"link"} and not dateien
+    # what is not a source or a test of the program keeps its old rule: measurement runs and the remote tool are no suite's input
+    assert plan("djk/previewer/laeufe/20260926-a_naht/lauf.json")[0]
+    assert plan("djk/previewer/vfern.py")[0]
+    g, suites, _, nichts = plan("djk/link/README.md")
+    assert not g and not suites
+
+
+def test_core_inputs_of_the_standalone_programs_select_them():
+    # link builds core/src/osc.cpp and clock.cpp and includes core/include and
+    # (through osc.h) the generated osc_addresses.h; previewer and fallback include core/include
+    g, suites, _, _ = plan("djk/core/include/cypherdj/ring.h")
+    assert not g and {"link", "previewer", "fallback", "core"} <= suites
+    for rel in ("djk/core/src/osc.cpp", "djk/core/src/clock.cpp", "djk/contract/osc.json", "djk/contract/osc_addresses.h", "djk/contract/generate_osc.py"):
+        g, suites, _, _ = plan(rel)
+        assert not g and "link" in suites, rel
+    g, suites, _, _ = plan("djk/core/src/mixer.cpp")
+    assert not g and not {"previewer", "fallback"} & suites
+
+
+def test_every_path_the_link_guard_reads_selects_link():
+    # kern_ohne_link greps core/src, core/include, core/CMakeLists.txt and the page for the library's name
+    for rel in ("djk/core/src/core_arr.cpp", "djk/core/CMakeLists.txt", "djk/ui/areas/x.ts", "djk/core/include/cypherdj/ring.h"):
+        g, suites, _, _ = plan(rel)
+        assert not g and "link" in suites, rel
 
 
 def test_a_change_under_the_standalone_hand_build_selects_core_hand():
@@ -593,8 +659,8 @@ def test_folder_readers_need_readdirsync_and_a_file_of_that_folder(tmp_path):
     assert b.ordner_leser(["djk/core/src/gibt_es_nicht.cpp"], tests_fn=lambda: [liest]) == {}
 
 
-def test_ctest_listing_gives_the_ninja_targets_without_mutation_programs():
-    ausgabe = "Test project /x/build\n  Test  #1: test_anker\n  Test #12: test_klick\n  Test #13: test_klick_mutation\n  Test #14: test_anker\n\nTotal Tests: 4\n"
+def test_ctest_listing_gives_the_ninja_targets():
+    ausgabe = "Test project /x/build\n  Test  #1: test_anker\n  Test #12: test_klick\n  Test #14: test_anker\n\nTotal Tests: 3\n"
     assert sn.ziele_aus_ctest(ausgabe) == ["test_anker", "test_klick"]
     assert sn.ziele_aus_ctest("Total Tests: 0\n") == []
 
@@ -608,3 +674,62 @@ def test_ctest_names_map_to_targets_that_exist_in_ninja():
 
 def test_ninja_targets_listing_is_parsed():
     assert sn.ninja_ziele("test_anker: CXX_EXECUTABLE_LINKER__test_anker\nall: phony\nfoo.o: CXX_COMPILER__x\n") == {"test_anker", "all", "foo.o"}
+
+
+# ---- suite cdj (djk/cdj: TypeScript sources and tests, plus Python helpers called from the node tests) ----
+def _cdj_repo(tmp_path, monkeypatch):
+    """A scratch repo with a cdj package: a source a test imports, a test, and two Python helpers no test names by stem."""
+    for rel, text in {
+        "djk/cdj/source.ts": "export const q = 1;\n",
+        "djk/cdj/tests/source.test.mjs": "import { q } from '../source.ts';\n",
+        "djk/cdj/werkzeuge/zeitbasis_helfer.py": "x = 1\n",
+        "djk/cdj/tests/orakel/orakel_helfer.py": "y = 2\n",
+    }.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text)
+    for a in (("init", "-q"), ("config", "user.email", "t@t"), ("config", "user.name", "t"), ("add", "."), ("commit", "-qm", "base")):
+        subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True)
+    monkeypatch.setattr(sn, "REPO", tmp_path)
+    monkeypatch.setattr(sn, "DJK", tmp_path / "djk")
+    monkeypatch.setattr(b, "REPO", tmp_path)
+    monkeypatch.setattr(b, "DJK", tmp_path / "djk")
+    monkeypatch.setattr(b, "ui_einordnung", lambda *a, **k: (set(), {}))
+
+
+def test_a_cdj_source_that_a_test_imports_selects_the_cdj_suite_files_without_escalating(tmp_path, monkeypatch):
+    _cdj_repo(tmp_path, monkeypatch)
+    g, suites, dateien, nichts = plan("djk/cdj/source.ts")
+    assert not g and not suites and not nichts
+    assert dateien == {"cdj": {"tests/source.test.mjs"}}
+
+
+def test_a_changed_cdj_test_selects_itself(tmp_path, monkeypatch):
+    _cdj_repo(tmp_path, monkeypatch)
+    g, suites, dateien, nichts = plan("djk/cdj/tests/source.test.mjs")
+    assert not g and not suites and not nichts
+    assert dateien == {"cdj": {"tests/source.test.mjs"}}
+
+
+def test_a_cdj_python_helper_selects_the_whole_cdj_suite_and_is_no_py_suite_and_no_escalation(tmp_path, monkeypatch):
+    _cdj_repo(tmp_path, monkeypatch)
+    assert sn.bereich("djk/cdj/werkzeuge/zeitbasis_helfer.py") == ("node", sn.DJK / "cdj")
+    for rel in ("djk/cdj/werkzeuge/zeitbasis_helfer.py", "djk/cdj/tests/orakel/orakel_helfer.py"):
+        g, suites, dateien, nichts = plan(rel)
+        assert not g, (rel, g)
+        assert suites == {"cdj"} and not dateien and not nichts, (rel, suites, dateien, nichts)
+
+
+def test_the_py_exception_of_bereich_still_holds_for_other_node_packages():
+    # only ui and cdj keep their .py files in the node area; a .py helper under another node package stays a pytest area file
+    assert sn.bereich("djk/hand/zz_helfer.py")[0] == "py"
+    assert sn.bereich("djk/ui/zz_helfer.py")[0] == "node"
+
+
+def test_the_vorbereitung_package_is_a_py_suite_and_no_escalation():
+    # a module selects every test file of the package that imports it; the test file itself selects only itself
+    erwartet = {"djk/vorbereitung/paths.py": {"tests/test_paths.py", "tests/test_job.py", "tests/test_run.py"},
+                "djk/vorbereitung/tests/test_paths.py": {"tests/test_paths.py"}}
+    for rel, tests in erwartet.items():
+        g, suites, dateien, nichts = plan(rel)
+        assert not g and not suites and not nichts, (rel, g, suites, nichts)
+        assert dateien == {"py-vorbereitung": tests}, (rel, dateien)

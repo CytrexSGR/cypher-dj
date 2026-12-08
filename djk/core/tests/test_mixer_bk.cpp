@@ -278,7 +278,6 @@ int main() {
     cypher_bk_frei(f[0]); f[0] = nullptr;
     PRUEF(ein.frei(f) == 1);
     cypher_bk_frei(f[0]); f[0] = nullptr;
-#ifndef CYPHERDJ_MUTATION_BK_KANAL_DOPPEL_ALT   // alter Weg: h ginge in die Freigabe und liefe weiter (use-after-free, gemessen SegFault)
     // zurück auf den gehörten: HALB läuft, DURCH gesetzt und vor dem Block wieder HALB -> keine Blende, bitgleich
     Lauf r, s2;
     CypherBk* h = graph(HALB);
@@ -293,7 +292,6 @@ int main() {
     for (int k = 0; k < 4; ++k) anders += std::memcmp(r.block(), s2.block(), sizeof(float) * N) != 0;
     PRUEF(anders == 0);
     PRUEF(s2.frei(f) == 0);
-#endif
   }
   // (k) Ablage-Überlauf und gleicher Zeiger
   {

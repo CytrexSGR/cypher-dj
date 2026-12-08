@@ -24,6 +24,7 @@
 #include "cypherdj/arr_kit_sink.h"
 #include "cypherdj/arr_rb_sink.h"
 #include "check.h"
+#include "measure.h"
 #include "alloc_intercept.h"   // last: replaces malloc and relatives. Exactly one translation unit per program includes it.
 
 namespace cdj {
@@ -164,11 +165,7 @@ struct Sinken {
   cdj::ArrInternSenke intern;
   explicit Sinken(cdj::Arrangement& a) : rb(a), bk_h(std::make_unique<cdj::ArrBkSenke>(a)), bk(*bk_h), kit(a), intern(a, &rb, &bk, &kit) { a.setze_senke_intern(&intern); }
 };
-double rms(const std::vector<float>& v, int64_t von, int64_t bis) {
-  double q = 0.0;
-  for (int64_t i = von; i < bis && i < static_cast<int64_t>(v.size()); ++i) q += static_cast<double>(v[i]) * v[i];
-  return std::sqrt(q / static_cast<double>(bis - von));
-}
+double rms(const std::vector<float>& v, int64_t von, int64_t bis) { return messen::rms_geklammert(v, von, bis); }
 struct Bahn {
   int knopf;
   Punkte p;

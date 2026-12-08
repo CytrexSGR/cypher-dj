@@ -16,8 +16,7 @@ Status 2026-11-02, cloud session, branch `claude/1-15-gate-utility-9kezow`. Work
 - **Smooth gain:** the gain moves linearly in amplitude. Attack is the time for floor → 1 and release the time
   for 1 → floor. The largest step per sample is therefore (1 − floor) / (attack or release in samples), so the
   gate cannot click by construction.
-- `gain()` / `gain_db()` give the gain for a reduction meter, `gain_verlauf()` gives the gain per sample of the last
-  call, `offen()` gives the state.
+- `gain()` / `gain_db()` give the gain for a reduction meter, `offen()` gives the state.
 
 ## Tests
 `tests/test_gate.cpp`. The main input is DC 0.5 and the sidechain carries the test signal, so out / 0.5 is the gain

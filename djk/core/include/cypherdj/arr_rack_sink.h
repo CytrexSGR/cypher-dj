@@ -117,9 +117,6 @@ class ArrRackSenke final : public ArrSenke {
   Spur sp_[ARR_SPUREN];
   ArrZaehler verloren_;   // bumped from block() (rec_fuer) inside lane units: relaxed atomic
   uint64_t gesehen_ = 0;   // the generation of the snapshot abgaenge() last ran for (not its address: a freed snapshot's address can come back)
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_SNAP_ZEIGER
-  const ArrSnapshot* gesehen_zeiger_ = nullptr;   // error case: the snapshot is told by its address
-#endif
   uint64_t an_[ARR_GLIED_PLAETZE] = {};
   // gain targets of this block (glied_parameter on the caller, read and cleared by block_ of the same track inside its own unit): linear gain per member
   float gain_ueber_[ARR_SPUREN][ARR_RACK_GLIEDER] = {};

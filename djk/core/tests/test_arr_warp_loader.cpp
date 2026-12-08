@@ -127,7 +127,7 @@ int main() {
     PRUEF(grund(true, spur(clips)) == "zu_gross");
   }
   {  // 6 (Slice 2): complex und tones; ohne Maschine warp_maschine_fehlt, mit ihr geladen, samt Modus im Schnappschuss
-#if defined(CYPHERDJ_TEST_OHNE_MASCHINE) || defined(CYPHERDJ_MUTATION_ARR_WARP_MASCHINE_STILL) || !defined(CYPHERDJ_BUNGEE)
+#if defined(CYPHERDJ_TEST_OHNE_MASCHINE) || !defined(CYPHERDJ_BUNGEE)
     const std::string erwartet = "warp_maschine_fehlt";
 #else
     const std::string erwartet = "";

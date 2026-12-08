@@ -166,9 +166,8 @@ class ArrSpurLauf {
   void seriell_gemessen(int64_t dauer_ns, int m);
   void setze_test(const SpurTest& t) { test_ = t; }
   int64_t warte_max_us() const { return z.warte_max_ns / 1000; }
-  // The cost estimate of a track (or of every track) is forgotten: its sink or instrument changed. Callback thread, between phases (every worker idle).
+  // The cost estimate of a track is forgotten: its sink or instrument changed. Callback thread, between phases (every worker idle).
   void kosten_vergessen(int spur) { if (spur >= 0 && spur < ARR_SPUREN) kosten_ns_[spur].store(0, std::memory_order_relaxed); }
-  void kosten_alle_vergessen() { for (auto& k : kosten_ns_) k.store(0, std::memory_order_relaxed); }
 
   // One phase on the pool. `arbeit` points at BAHNEN lane structs. `rest` runs on the caller after its units, before the join. mxcsr: the caller's.
   // start_ns: the nominal start of the sub-block (CLOCK_MONOTONIC, 0 = unknown), m its length: the hard wait limit is start + GRENZE_PROZENT of the period.

@@ -1,0 +1,674 @@
+{
+  "format": 1,
+  "zweck": "Structure of a reference export, no user data. Rows of the constant tables are vendor content; the one history row is a template.",
+  "pdb": {
+    "kopf": {
+      "seitengroesse": 4096,
+      "tabellenzeiger_ab": "0x1c",
+      "zeiger_bytes": 16,
+      "zeiger": "The k-th table pointer (0-based, file order) has its index page at page 2k+1 and the page 2k+2 as first data page or empty candidate.",
+      "datenseite_kopf": 40,
+      "index_seite": "Every table starts with an index page that has flag 0x64 and no rows; an empty table is that one page.",
+      "flag_regel": "A data page has flag 0x34 when it has row slots without a present row (deleted rows), else 0x24.",
+      "daten_flag": "0x24",
+      "luecken_flag": "0x34"
+    },
+    "dateien": {
+      "export.pdb": {
+        "kopf": {"seitengroesse": 4096, "erstes_wort": 0, "unbekannt": 5, "tabellen": 20},
+        "tabellen": [
+          {
+            "typ": 0,
+            "art": "befuellt",
+            "index_flag": "0x64",
+            "daten_flags": ["0x24", "0x34"],
+            "index": {
+              "eintraege": true,
+              "form": "entry = (data page index << 3) | low bits",
+              "low_bits": [0, 5],
+              "zeigt_auf_datenseiten": true,
+              "alle_datenseiten": false,
+              "kapazitaet": 1004
+            }
+          },
+          {
+            "typ": 1,
+            "art": "befuellt",
+            "index_flag": "0x64",
+            "daten_flags": ["0x34"],
+            "index": {
+              "eintraege": true,
+              "form": "entry = (data page index << 3) | low bits",
+              "low_bits": [3],
+              "zeigt_auf_datenseiten": true,
+              "alle_datenseiten": true,
+              "kapazitaet": 1004
+            }
+          },
+          {"typ": 2, "art": "befuellt", "index_flag": "0x64", "daten_flags": ["0x24"], "index": {"eintraege": false}},
+          {"typ": 3, "art": "befuellt", "index_flag": "0x64", "daten_flags": ["0x24"], "index": {"eintraege": false}},
+          {"typ": 4, "art": "befuellt", "index_flag": "0x64", "daten_flags": ["0x24"], "index": {"eintraege": false}},
+          {"typ": 5, "art": "befuellt", "index_flag": "0x64", "daten_flags": ["0x24"], "index": {"eintraege": false}},
+          {
+            "typ": 6,
+            "art": "konstant",
+            "index_flag": "0x64",
+            "daten_flags": ["0x24"],
+            "index": {"eintraege": false},
+            "zeilen": 8,
+            "zeilen_hex": [
+              "00000000010100000b50696e6b000000",
+              "000000000202000009526564",
+              "00000000030300000f4f72616e676500",
+              "00000000040400000f59656c6c6f7700",
+              "00000000050500000d477265656e0000",
+              "00000000060600000b41717561000000",
+              "00000000070700000b426c7565000000",
+              "00000000080800000f507572706c6500"
+            ]
+          },
+          {
+            "typ": 7,
+            "art": "befuellt",
+            "index_flag": "0x64",
+            "daten_flags": ["0x34"],
+            "index": {
+              "eintraege": true,
+              "form": "entry = (data page index << 3) | low bits",
+              "low_bits": [0],
+              "zeigt_auf_datenseiten": true,
+              "alle_datenseiten": true,
+              "kapazitaet": 1004
+            }
+          },
+          {"typ": 8, "art": "befuellt", "index_flag": "0x64", "daten_flags": ["0x24"], "index": {"eintraege": false}},
+          {"typ": 9, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {"typ": 10, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {
+            "typ": 11,
+            "art": "leer",
+            "index_flag": "0x64",
+            "daten_flags": ["0x24"],
+            "index": {"eintraege": false},
+            "referenz_hat_zeilen": true,
+            "hinweis": "The reference holds user data here; the table is written empty."
+          },
+          {
+            "typ": 12,
+            "art": "leer",
+            "index_flag": "0x64",
+            "daten_flags": ["0x24"],
+            "index": {"eintraege": false},
+            "referenz_hat_zeilen": true,
+            "hinweis": "The reference holds user data here; the table is written empty."
+          },
+          {"typ": 13, "art": "befuellt", "index_flag": "0x64", "daten_flags": ["0x24"], "index": {"eintraege": false}},
+          {"typ": 14, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {"typ": 15, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {
+            "typ": 16,
+            "art": "konstant",
+            "index_flag": "0x64",
+            "daten_flags": ["0x24"],
+            "index": {"eintraege": false},
+            "zeilen": 27,
+            "zeilen_hex": [
+              "0100800090120000faff470045004e0052004500fbff0000",
+              "0200810090140000faff410052005400490053005400fbff",
+              "0300820090120000faff41004c00420055004d00fbff0000",
+              "0400830090120000faff54005200410043004b00fbff0000",
+              "05008500900e0000faff420050004d00fbff0000",
+              "0600860090140000faff52004100540049004e004700fbff",
+              "0700870090100000faff5900450041005200fbff",
+              "0800880090160000faff520045004d004900580045005200fbff0000",
+              "0900890090120000faff4c004100420045004c00fbff0000",
+              "0a008a0090260000faff4f0052004900470049004e0041004c002000410052005400490053005400fbff0000",
+              "0b008b00900e0000faff4b0045005900fbff0000",
+              "0c008d00900e0000faff430055004500fbff0000",
+              "0d008e0090120000faff43004f004c004f005200fbff0000",
+              "0e00920090100000faff540049004d004500fbff",
+              "0f00930090160000faff4200490054005200410054004500fbff0000",
+              "10009400901a0000faff460049004c00450020004e0041004d004500fbff0000",
+              "1100840090180000faff50004c00410059004c00490053005400fbff",
+              "1200980090200000faff48004f00540020004300550045002000420041004e004b00fbff",
+              "1300950090160000faff48004900530054004f0052005900fbff0000",
+              "1400910090140000faff530045004100520043004800fbff",
+              "1500960090180000faff43004f004d004d0045004e0054005300fbff",
+              "16008c00901c0000faff4400410054004500200041004400440045004400fbff",
+              "1700970090220000faff44004a00200050004c0041005900200043004f0055004e005400fbff0000",
+              "1800900090140000faff46004f004c00440045005200fbff",
+              "1900a10090160000faff440045004600410055004c005400fbff0000",
+              "1a00a20090180000faff41004c00500048004100420045005400fbff",
+              "1b00aa0090180000faff4d00410054004300480049004e004700fbff"
+            ]
+          },
+          {
+            "typ": 17,
+            "art": "konstant",
+            "index_flag": "0x64",
+            "daten_flags": ["0x24"],
+            "index": {"eintraege": false},
+            "zeilen": 22,
+            "zeilen_hex": [
+              "0100010063010000",
+              "0500060005010000",
+              "0600070063010000",
+              "0700080063010000",
+              "0800090063010000",
+              "09000a0063010000",
+              "0a000b0063010000",
+              "0d000f0063010000",
+              "0e00130004010000",
+              "0f00140006010000",
+              "1000150063010000",
+              "1200170063010000",
+              "0200020002000100",
+              "0300030003000200",
+              "0400040001000300",
+              "0b000c0063000400",
+              "1100050063000500",
+              "1300160063000600",
+              "1400120063000700",
+              "1b001a0063020800",
+              "1800110063000900",
+              "16001b0063000a00"
+            ]
+          },
+          {
+            "typ": 18,
+            "art": "konstant",
+            "index_flag": "0x64",
+            "daten_flags": ["0x24"],
+            "index": {"eintraege": false},
+            "zeilen": 17,
+            "zeilen_hex": [
+              "0100060001000000",
+              "1500070001000000",
+              "0e00080001000000",
+              "0800090001000000",
+              "09000a0001000000",
+              "0a000b0001000000",
+              "0f000d0001000000",
+              "0d000f0001000000",
+              "1700100001000000",
+              "1600110001000000",
+              "1900000000010000",
+              "1a00010000020000",
+              "0200020000030000",
+              "0300030000040000",
+              "0500040000050000",
+              "0600050000060000",
+              "0b000c0000070000"
+            ]
+          },
+          {
+            "typ": 19,
+            "art": "konstant",
+            "index_flag": "0x64",
+            "daten_flags": ["0x34"],
+            "index": {
+              "eintraege": true,
+              "form": "entry = (data page index << 3) | low bits",
+              "low_bits": [0],
+              "zeigt_auf_datenseiten": true,
+              "alle_datenseiten": true,
+              "kapazitaet": 1004
+            },
+            "zeile_vorlage": "80020000000000000000000017303030302d30302d3030191e0b3130303003000000000000000000",
+            "hinweis": "Row template of the live history row: slot 0, row fields below zeroed. Written once per export.",
+            "variable_felder": [
+              {"name": "index_shift", "offset": "0x02", "form": "u16", "regel": "slot * 0x20"},
+              {
+                "name": "zaehler",
+                "offset": "0x04",
+                "form": "u32",
+                "hinweis": "Differs between two exports; equals the number of track rows in the reference (unverified guess)."
+              },
+              {"name": "datum", "offset": "0x0d", "laenge": 10, "hinweis": "ASCII date, YYYY-MM-DD, differs between exports."}
+            ],
+            "zeilen": 1
+          }
+        ],
+        "zeiger_regel_gilt": true,
+        "flag_regel_gilt": true,
+        "seitenkopf": {
+          "daten": {"0x20": "variabel", "0x22": "variabel", "0x24": ["0x00"], "0x26": ["0x00"]},
+          "index": {"0x20": ["0x01", "0x1fff"], "0x22": ["0x00", "0x0b", "0x1fff"], "0x24": ["0x03ec"], "0x26": "variabel"}
+        }
+      },
+      "exportExt.pdb": {
+        "kopf": {"seitengroesse": 4096, "erstes_wort": 0, "unbekannt": 5, "tabellen": 9},
+        "tabellen": [
+          {"typ": 0, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {"typ": 1, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {"typ": 2, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {
+            "typ": 3,
+            "art": "leer",
+            "index_flag": "0x64",
+            "daten_flags": ["0x34"],
+            "index": {
+              "eintraege": true,
+              "form": "entry = (data page index << 3) | low bits",
+              "low_bits": [0],
+              "zeigt_auf_datenseiten": true,
+              "alle_datenseiten": true,
+              "kapazitaet": 1004
+            },
+            "referenz_hat_zeilen": true,
+            "hinweis": "The reference holds rows here; they are not constant between exports and are not copied (written empty, device experiment).",
+            "referenz_zeilen": 28
+          },
+          {"typ": 4, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {"typ": 5, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {"typ": 6, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}},
+          {
+            "typ": 7,
+            "art": "leer",
+            "index_flag": "0x64",
+            "daten_flags": ["0x24"],
+            "index": {"eintraege": false},
+            "referenz_hat_zeilen": true,
+            "hinweis": "The reference holds rows here; they are not constant between exports and are not copied (written empty, device experiment).",
+            "referenz_zeilen": 1
+          },
+          {"typ": 8, "art": "leer", "index_flag": "0x64", "daten_flags": [], "index": {"eintraege": false}}
+        ],
+        "zeiger_regel_gilt": true,
+        "flag_regel_gilt": true,
+        "seitenkopf": {
+          "daten": {"0x20": ["0x01", "0x1c"], "0x22": ["0x00"], "0x24": ["0x00"], "0x26": ["0x00"]},
+          "index": {"0x20": ["0x1fff"], "0x22": ["0x1fff"], "0x24": ["0x03ec"], "0x26": ["0x00", "0x01"]}
+        }
+      }
+    },
+    "track_zeile": {
+      "subtype": "0x24",
+      "skalare": [
+        {"name": "subtype", "offset": "0x00", "form": "u16"},
+        {"name": "index_shift", "offset": "0x02", "form": "u16"},
+        {"name": "bitmask", "offset": "0x04", "form": "u32"},
+        {"name": "sample_rate", "offset": "0x08", "form": "u32"},
+        {"name": "composer_id", "offset": "0x0c", "form": "u32"},
+        {"name": "file_size", "offset": "0x10", "form": "u32"},
+        {"name": "unknown2", "offset": "0x14", "form": "u32"},
+        {"name": "unknown3", "offset": "0x18", "form": "u16"},
+        {"name": "unknown4", "offset": "0x1a", "form": "u16"},
+        {"name": "artwork_id", "offset": "0x1c", "form": "u32"},
+        {"name": "key_id", "offset": "0x20", "form": "u32"},
+        {"name": "original_artist_id", "offset": "0x24", "form": "u32"},
+        {"name": "label_id", "offset": "0x28", "form": "u32"},
+        {"name": "remixer_id", "offset": "0x2c", "form": "u32"},
+        {"name": "bitrate", "offset": "0x30", "form": "u32"},
+        {"name": "track_number", "offset": "0x34", "form": "u32"},
+        {"name": "tempo", "offset": "0x38", "form": "u32"},
+        {"name": "genre_id", "offset": "0x3c", "form": "u32"},
+        {"name": "album_id", "offset": "0x40", "form": "u32"},
+        {"name": "artist_id", "offset": "0x44", "form": "u32"},
+        {"name": "id", "offset": "0x48", "form": "u32"},
+        {"name": "disc_number", "offset": "0x4c", "form": "u16"},
+        {"name": "play_count", "offset": "0x4e", "form": "u16"},
+        {"name": "year", "offset": "0x50", "form": "u16"},
+        {"name": "sample_depth", "offset": "0x52", "form": "u16"},
+        {"name": "duration", "offset": "0x54", "form": "u16"},
+        {"name": "unknown5", "offset": "0x56", "form": "u16"},
+        {"name": "color_id", "offset": "0x58", "form": "u8"},
+        {"name": "rating", "offset": "0x59", "form": "u8"},
+        {"name": "file_type", "offset": "0x5a", "form": "u16"},
+        {"name": "offset_magic", "offset": "0x5c", "form": "u16"}
+      ],
+      "string_zeiger": {
+        "offset": "0x5e",
+        "anzahl": 21,
+        "breite": 2,
+        "erster_string": "0x88",
+        "hinweis": "String pointers are relative to the row start; the 21 strings follow in slot order."
+      },
+      "string_slots": [
+        "isrc",
+        "texter",
+        "unbekannt_2",
+        "unbekannt_3",
+        "unbekannt_4",
+        "nachricht",
+        "track_info_veroeffentlichen",
+        "hotcues_laden",
+        "unbekannt_5",
+        "unbekannt_6",
+        "datum_hinzu",
+        "erscheinungsdatum",
+        "mix_name",
+        "unbekannt_7",
+        "analyse_pfad",
+        "analyse_datum",
+        "kommentar",
+        "titel",
+        "unbekannt_8",
+        "dateiname",
+        "dateipfad"
+      ],
+      "string_formen": {
+        "isrc": ["0x90", "kurz"],
+        "texter": ["kurz"],
+        "unbekannt_2": ["kurz"],
+        "unbekannt_3": ["kurz"],
+        "unbekannt_4": ["kurz"],
+        "nachricht": ["kurz"],
+        "track_info_veroeffentlichen": ["kurz"],
+        "hotcues_laden": ["kurz"],
+        "unbekannt_5": ["kurz"],
+        "unbekannt_6": ["kurz"],
+        "datum_hinzu": ["kurz"],
+        "erscheinungsdatum": ["kurz"],
+        "mix_name": ["kurz"],
+        "unbekannt_7": ["kurz"],
+        "analyse_pfad": ["kurz"],
+        "analyse_datum": ["kurz"],
+        "kommentar": ["kurz"],
+        "titel": ["0x90", "kurz"],
+        "unbekannt_8": ["kurz"],
+        "dateiname": ["0x90", "kurz"],
+        "dateipfad": ["0x40", "0x90", "kurz"]
+      },
+      "index_shift_regel": "slot * 0x20",
+      "konstanten": {"bitmask": "0x000c0700", "offset_magic": 3, "unknown5": 41, "color_id": 0, "disc_number": 0, "play_count": 0, "original_artist_id": 0},
+      "je_datenbank_konstant": {
+        "felder": ["unknown3", "unknown4"],
+        "wert_referenz": [25095, 47636],
+        "hinweis": "Constant inside one database, different between two databases: not a format constant, the writer picks one value."
+      }
+    },
+    "zeilenformen": {
+      "0x01": {"name": "genre", "felder": [{"name": "id", "offset": "0x00", "form": "u32"}, {"name": "name", "offset": "0x04", "form": "string"}]},
+      "0x02": {
+        "name": "artist",
+        "subtypes": ["0x60"],
+        "felder": [
+          {"name": "subtype", "offset": "0x00", "form": "u16"},
+          {"name": "index_shift", "offset": "0x02", "form": "u16"},
+          {"name": "id", "offset": "0x04", "form": "u32"},
+          {"name": "marker", "offset": "0x08", "form": "u8", "wert": 3},
+          {"name": "name_nah", "offset": "0x09", "form": "u8"},
+          {"name": "name_fern", "offset": "0x0a", "form": "u16", "nur_wenn": "subtype & 4"}
+        ]
+      },
+      "0x03": {
+        "name": "album",
+        "subtypes": ["0x80"],
+        "felder": [
+          {"name": "subtype", "offset": "0x00", "form": "u16"},
+          {"name": "index_shift", "offset": "0x02", "form": "u16"},
+          {"name": "unbekannt", "offset": "0x04", "form": "u32"},
+          {"name": "artist_id", "offset": "0x08", "form": "u32"},
+          {"name": "id", "offset": "0x0c", "form": "u32"},
+          {"name": "unbekannt_2", "offset": "0x10", "form": "u32"},
+          {"name": "marker", "offset": "0x14", "form": "u8", "wert": 3},
+          {"name": "name_nah", "offset": "0x15", "form": "u8"},
+          {"name": "name_fern", "offset": "0x16", "form": "u16", "nur_wenn": "subtype & 4"}
+        ]
+      },
+      "0x04": {"name": "label", "felder": [{"name": "id", "offset": "0x00", "form": "u32"}, {"name": "name", "offset": "0x04", "form": "string"}]},
+      "0x05": {
+        "name": "key",
+        "felder": [
+          {"name": "id", "offset": "0x00", "form": "u32"},
+          {"name": "id2", "offset": "0x04", "form": "u32", "regel": "equals id"},
+          {"name": "name", "offset": "0x08", "form": "string"}
+        ]
+      },
+      "0x07": {
+        "name": "playlist_tree",
+        "felder": [
+          {"name": "eltern", "offset": "0x00", "form": "u32"},
+          {"name": "unbekannt", "offset": "0x04", "form": "u32"},
+          {"name": "sort", "offset": "0x08", "form": "u32"},
+          {"name": "id", "offset": "0x0c", "form": "u32"},
+          {"name": "ordner", "offset": "0x10", "form": "u32"},
+          {"name": "name", "offset": "0x14", "form": "string"}
+        ],
+        "wurzel_eltern": [0]
+      },
+      "0x08": {
+        "name": "playlist_entry",
+        "felder": [
+          {"name": "eintrag", "offset": "0x00", "form": "u32"},
+          {"name": "track_id", "offset": "0x04", "form": "u32"},
+          {"name": "playlist_id", "offset": "0x08", "form": "u32"}
+        ]
+      },
+      "0x0d": {
+        "name": "artwork",
+        "felder": [{"name": "id", "offset": "0x00", "form": "u32"}, {"name": "pfad", "offset": "0x04", "form": "string"}],
+        "pfad_regel": "artwork path: /PIONEER/Artwork/%05d/a%d.jpg with %05d = id // 20 + 1"
+      }
+    },
+    "schluessel_notation": "camelot"
+  },
+  "anlz": {
+    "dat": {
+      "karten": [["PMAI", "PPTH", "PVBR", "PQTZ", "PWAV", "PWV2", "PCOB", "PCOB"]],
+      "abschnitte": [
+        {
+          "abschnitt": "PMAI#1",
+          "tag": "PMAI",
+          "kopf_laenge": 28,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "variabel": true, "haeufigster": "0x00000001"},
+            {"offset": "0x10", "breite": 4, "wert": "0x00010000"},
+            {"offset": "0x14", "breite": 4, "wert": "0x00010000"},
+            {"offset": "0x18", "breite": 4, "wert": "0x00000000"}
+          ]
+        },
+        {"abschnitt": "PPTH#1", "tag": "PPTH", "kopf_laenge": 16, "laenge": "variabel", "woerter": [{"offset": "0x0c", "breite": 4, "variabel": true}]},
+        {"abschnitt": "PVBR#1", "tag": "PVBR", "kopf_laenge": 16, "laenge": 1620, "woerter": [{"offset": "0x0c", "breite": 4, "wert": "0x00000000"}]},
+        {
+          "abschnitt": "PQTZ#1",
+          "tag": "PQTZ",
+          "kopf_laenge": 24,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000000"},
+            {"offset": "0x10", "breite": 4, "wert": "0x00080000"},
+            {"offset": "0x14", "breite": 4, "variabel": true}
+          ]
+        },
+        {
+          "abschnitt": "PWAV#1",
+          "tag": "PWAV",
+          "kopf_laenge": 20,
+          "laenge": 420,
+          "woerter": [{"offset": "0x0c", "breite": 4, "wert": "0x00000190"}, {"offset": "0x10", "breite": 4, "wert": "0x00010000"}]
+        },
+        {
+          "abschnitt": "PWV2#1",
+          "tag": "PWV2",
+          "kopf_laenge": 20,
+          "laenge": 120,
+          "woerter": [{"offset": "0x0c", "breite": 4, "wert": "0x00000064"}, {"offset": "0x10", "breite": 4, "wert": "0x00010000"}]
+        },
+        {
+          "abschnitt": "PCOB#1",
+          "tag": "PCOB",
+          "kopf_laenge": 24,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000001"},
+            {"offset": "0x10", "breite": 4, "variabel": true},
+            {"offset": "0x14", "breite": 4, "wert": "0xffffffff"}
+          ]
+        },
+        {
+          "abschnitt": "PCOB#2",
+          "tag": "PCOB",
+          "kopf_laenge": 24,
+          "laenge": 24,
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000000"},
+            {"offset": "0x10", "breite": 4, "wert": "0x00000000"},
+            {"offset": "0x14", "breite": 4, "wert": "0xffffffff"}
+          ]
+        }
+      ]
+    },
+    "ext": {
+      "karten": [
+        ["PMAI", "PPTH", "PWV3", "PCOB", "PCOB", "PCO2", "PCO2", "PQT2", "PWV5", "PWV4"],
+        ["PMAI", "PPTH", "PWV3", "PCOB", "PCOB", "PCO2", "PCO2", "PWV5", "PWV4"]
+      ],
+      "abschnitte": [
+        {
+          "abschnitt": "PMAI#1",
+          "tag": "PMAI",
+          "kopf_laenge": 28,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "variabel": true, "haeufigster": "0x00000001"},
+            {"offset": "0x10", "breite": 4, "wert": "0x00010000"},
+            {"offset": "0x14", "breite": 4, "wert": "0x00010000"},
+            {"offset": "0x18", "breite": 4, "wert": "0x00000000"}
+          ]
+        },
+        {"abschnitt": "PPTH#1", "tag": "PPTH", "kopf_laenge": 16, "laenge": "variabel", "woerter": [{"offset": "0x0c", "breite": 4, "variabel": true}]},
+        {
+          "abschnitt": "PWV3#1",
+          "tag": "PWV3",
+          "kopf_laenge": 24,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000001"},
+            {"offset": "0x10", "breite": 4, "variabel": true},
+            {"offset": "0x14", "breite": 4, "wert": "0x00960000"}
+          ]
+        },
+        {
+          "abschnitt": "PCOB#1",
+          "tag": "PCOB",
+          "kopf_laenge": 24,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000001"},
+            {"offset": "0x10", "breite": 4, "variabel": true},
+            {"offset": "0x14", "breite": 4, "wert": "0xffffffff"}
+          ]
+        },
+        {
+          "abschnitt": "PCOB#2",
+          "tag": "PCOB",
+          "kopf_laenge": 24,
+          "laenge": 24,
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000000"},
+            {"offset": "0x10", "breite": 4, "wert": "0x00000000"},
+            {"offset": "0x14", "breite": 4, "wert": "0xffffffff"}
+          ]
+        },
+        {
+          "abschnitt": "PCO2#1",
+          "tag": "PCO2",
+          "kopf_laenge": 20,
+          "laenge": "variabel",
+          "woerter": [{"offset": "0x0c", "breite": 4, "wert": "0x00000001"}, {"offset": "0x10", "breite": 4, "variabel": true}]
+        },
+        {
+          "abschnitt": "PCO2#2",
+          "tag": "PCO2",
+          "kopf_laenge": 20,
+          "laenge": 20,
+          "woerter": [{"offset": "0x0c", "breite": 4, "wert": "0x00000000"}, {"offset": "0x10", "breite": 4, "wert": "0x00000000"}]
+        },
+        {
+          "abschnitt": "PQT2#1",
+          "tag": "PQT2",
+          "kopf_laenge": 56,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000000"},
+            {"offset": "0x10", "breite": 4, "wert": "0x01000002"},
+            {"offset": "0x14", "breite": 4, "wert": "0x00000000"},
+            {"offset": "0x18", "breite": 4, "variabel": true},
+            {"offset": "0x1c", "breite": 4, "variabel": true},
+            {"offset": "0x20", "breite": 4, "variabel": true},
+            {"offset": "0x24", "breite": 4, "variabel": true},
+            {"offset": "0x28", "breite": 4, "variabel": true},
+            {"offset": "0x2c", "breite": 4, "variabel": true},
+            {"offset": "0x30", "breite": 4, "wert": "0x00000000"},
+            {"offset": "0x34", "breite": 4, "wert": "0x00000000"}
+          ]
+        },
+        {
+          "abschnitt": "PWV5#1",
+          "tag": "PWV5",
+          "kopf_laenge": 24,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000002"},
+            {"offset": "0x10", "breite": 4, "variabel": true},
+            {"offset": "0x14", "breite": 4, "wert": "0x00960305"}
+          ]
+        },
+        {
+          "abschnitt": "PWV4#1",
+          "tag": "PWV4",
+          "kopf_laenge": 24,
+          "laenge": 7224,
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000006"},
+            {"offset": "0x10", "breite": 4, "wert": "0x000004b0"},
+            {"offset": "0x14", "breite": 4, "wert": "0x00000000"}
+          ]
+        }
+      ]
+    },
+    "ex2": {
+      "karten": [["PMAI", "PPTH", "PWV7", "PWV6", "PWVC"]],
+      "abschnitte": [
+        {
+          "abschnitt": "PMAI#1",
+          "tag": "PMAI",
+          "kopf_laenge": 28,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000001"},
+            {"offset": "0x10", "breite": 4, "wert": "0x00010000"},
+            {"offset": "0x14", "breite": 4, "wert": "0x00010000"},
+            {"offset": "0x18", "breite": 4, "wert": "0x00000000"}
+          ]
+        },
+        {"abschnitt": "PPTH#1", "tag": "PPTH", "kopf_laenge": 16, "laenge": "variabel", "woerter": [{"offset": "0x0c", "breite": 4, "variabel": true}]},
+        {
+          "abschnitt": "PWV7#1",
+          "tag": "PWV7",
+          "kopf_laenge": 24,
+          "laenge": "variabel",
+          "woerter": [
+            {"offset": "0x0c", "breite": 4, "wert": "0x00000003"},
+            {"offset": "0x10", "breite": 4, "variabel": true},
+            {"offset": "0x14", "breite": 4, "wert": "0x00960000"}
+          ]
+        },
+        {
+          "abschnitt": "PWV6#1",
+          "tag": "PWV6",
+          "kopf_laenge": 20,
+          "laenge": 3620,
+          "woerter": [{"offset": "0x0c", "breite": 4, "wert": "0x00000003"}, {"offset": "0x10", "breite": 4, "wert": "0x000004b0"}]
+        },
+        {"abschnitt": "PWVC#1", "tag": "PWVC", "kopf_laenge": 14, "laenge": 20, "woerter": [{"offset": "0x0c", "breite": 2, "wert": "0x0000"}]}
+      ]
+    },
+    "hinweis": "Header words: u32, or u16 when the header length is not a multiple of 4. Words 0 to 2 (tag, header length, section length) omitted.",
+    "pmai": "PMAI: the second word is the file size and the step to the next section is the header length.",
+    "pwvc_haeufigstes_tripel": [80, 100, 100],
+    "wellen": {
+      "hinweis": "Wave section facts, measured on the reference; maxima are per byte position over all .EXT and .2EX files, numbers only.",
+      "baender": ["low", "mid", "high"],
+      "pwv3_byte": "PWV3 byte: (whiteness << 5) | height, height 0..31, whiteness 0..7.",
+      "pwv5_wort": "PWV5 word, u16 big-endian: red bits 15..13 (low band), green 12..10 (mid), blue 9..7 (high), height 6..2, bits 1..0 unused.",
+      "pwv4_spalte": "PWV4 column, 6 bytes: b0 and b1 whiteness (formula not derived), b2 lower half band, b3 low, b4 mid, b5 high.",
+      "pwv7_eintrag": "PWV7 entry, 3 bytes in the order of baender, 7 bits used; the public text names another order, the measurement wins.",
+      "pwv6_eintrag": "PWV6 entry, 3 bytes in the order of baender, 0..127 on a different non-linear scale than PWV7.",
+      "maxima": {"pwv4": [255, 255, 127, 127, 127, 127], "pwv6": [88, 106, 118], "pwv7": [127, 127, 127]}
+    }
+  }
+}

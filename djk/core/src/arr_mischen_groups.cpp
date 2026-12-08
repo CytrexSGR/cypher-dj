@@ -30,13 +30,8 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
   const bool grp_sep = d_gruppen > 0 || pdc_.kreuzt(PDC_PM_GRP, d_gruppen);
   bool grp_benutzt = false;
   for (int g = 0; g < ARR_GRUPPEN; ++g) grp_benutzt = grp_benutzt || benutzt[g];
-#ifdef CYPHERDJ_MUTATION_HOST_PM_NICHT_GEFUETTERT
-  float* gfl = nullptr;   // error case: the place PM_GRP is fed only while delayed (the state of fix round 1)
-  float* gfr = nullptr;
-#else
   float* gfl = (!grp_sep && grp_benutzt) ? pdcs_l_ : nullptr;   // the side sum (null: nothing to feed)
   float* gfr = (!grp_sep && grp_benutzt) ? pdcs_r_ : nullptr;
-#endif
   if (grp_sep) {
     gpm_l = pdcs_l_;
     gpm_r = pdcs_r_;
@@ -55,34 +50,22 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
     while (k1 < ARR_GRUPPEN && L.g_ebene(L.g_ordnung(k1)) == ee) ++k1;
     // 1.10 slice 5 U2a: the key `pre` of a group = the sum of its members (tracks and child groups) before ANY chain of the groups of its level. Copied for all groups of the level before the first
     // chain runs, so a group keyed by another group (or a return, or the PM) sees the sum, not the chain output. An unused group has no signal and no capture: its key buffer stays at the zero of the block start.
-#ifndef CYPHERDJ_MUTATION_SC_GRUPPE_NACH_KETTE   // error case: the copy sits behind the chains (below)
     for (int k = k0; k < k1; ++k) {
       const int g = L.g_ordnung(k);
       if (benutzt[g]) ins_.kopiere(ARR_SCHL_GRP, ARR_SCHL_PRE, g + 1, grp_l_[g], grp_r_[g], m);
     }
-#endif
     for (int k = k0; k < k1; ++k) {
       const int g = L.g_ordnung(k);
       if (abg_ziel(1, 0) && abg_->nr == g + 1 && benutzt[g])   // 1.10 slice 7: tap, group pre = the sum of the members in front of any chain
         abg_ernte(grp_l_[g], grp_r_[g], m);
     }
     // 1.10 slice 4a: the insert chains of the groups, over the sum of the members, before the group fader and the group sends. An unused group has no signal and no pass.
-#ifndef CYPHERDJ_MUTATION_INS_GRUPPE_UEBERSPRUNGEN   // error case: the group pass is skipped
     for (int k = k0; k < k1; ++k) {
       const int g = L.g_ordnung(k);
       if (!ins_.hat(ARR_SPUREN + g)) continue;
       if (benutzt[g]) ins_.kette(ARR_SPUREN + g, snap_ ? &snap_->kette[ARR_SPUREN + g] : nullptr, grp_l_[g], grp_r_[g], m);
-#ifndef CYPHERDJ_MUTATION_INS_GRUPPE_LEER_LAEUFT
       else ins_.schweige(ARR_SPUREN + g);   // no member, no signal, no pass: the stages are cleared and report nothing (review echtzeit-3)
-#endif
     }
-#endif
-#ifdef CYPHERDJ_MUTATION_SC_GRUPPE_NACH_KETTE
-    for (int k = k0; k < k1; ++k) {
-      const int g = L.g_ordnung(k);
-      if (benutzt[g]) ins_.kopiere(ARR_SCHL_GRP, ARR_SCHL_PRE, g + 1, grp_l_[g], grp_r_[g], m);   // error case: the group pre key is the chain output
-    }
-#endif
     for (int k = k0; k < k1; ++k) {   // 1.10 slice 4b T13: the group is aligned with the group of the longest arrival (T_G); its sends are taken from the aligned sum
       const int g = L.g_ordnung(k);
       if (benutzt[g]) pdc_.verzoegere(PDC_GRP0 + g, L.pd(PDC_GRP0 + g), grp_l_[g], grp_r_[g], m);
@@ -90,7 +73,6 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
     // Live modules task 6, headphone cue per group: the group signal behind its chain and its delay alignment, in front of fader, balance and the mute/solo fade (so the cue is
     // independent of mute and solo, like the PFL of a DJ channel with the fader down), goes to the PFL input of the mixer. A parent's signal already holds its children. Two cued
     // groups add. Only a used group has a signal. With every row at 0 nothing is written: the master and the cue bus stay bit-identical to a project without the rows.
-#if !defined(CYPHERDJ_MUTATION_ARR_GRUPPE_CUE_AUS) && !defined(CYPHERDJ_MUTATION_ARR_GRUPPE_CUE_NACH_FADER)   // error cases: the tap is skipped / taken behind the fader (below)
     if (cue_l_ && cue_r_) {
       for (int k = k0; k < k1; ++k) {
         const int g = L.g_ordnung(k);
@@ -100,14 +82,9 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
         for (int t = 0; t < m; ++t) {
           cue_l_[t] += bl[t];
           cue_r_[t] += br[t];
-#ifdef CYPHERDJ_MUTATION_ARR_GRUPPE_CUE_MASTER   // error case: the tap also lands on the master (input erz/4)
-          aus_l[t] += bl[t];
-          aus_r[t] += br[t];
-#endif
         }
       }
     }
-#endif
     // 2. Gruppen → target (PM sum, or the sum of the parent group). Eine Gruppe ohne Mitglieder rechnet nicht, ihre Blende steht sofort auf dem Ziel (es klingt nichts).
     for (int k = k0; k < k1; ++k) {
       const int g = L.g_ordnung(k);
@@ -133,11 +110,7 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
       // DJ view places (decision 7): a top group with a DJ output adds into the DJ pair of its channel instead of the PM sum, unless the offline switch sends it to the master or the pair is not
       // there (a caller without dj_ausgang): then it is a master group as before. The DJ pair is not the PM: no PM chain, no PM fader, no production master tap, no PM-group delay place.
       const int dn = snap_ ? (snap_->gruppe_dj[g] ? snap_->gruppe_dj[g] : (dj_rest_gilt ? dj_rest_[g] : 0)) : 0;
-#ifdef CYPHERDJ_MUTATION_ARR_DJ_OFFLINE_AUS
-      const bool dj_ziel = dn > 0 && zg == 0 && dj_aus_l_[dn - 1] && dj_aus_r_[dn - 1];   // error case: the offline switch is ignored
-#else
       const bool dj_ziel = dn > 0 && zg == 0 && !dj_master_ && dj_aus_l_[dn - 1] && dj_aus_r_[dn - 1];
-#endif
       float* dpl = dj_ziel ? dj_aus_l_[dn - 1] : nullptr;
       float* dpr = dj_ziel ? dj_aus_r_[dn - 1] : nullptr;
       float* zl = dj_ziel ? dpl : zg == 0 ? gpm_l : grp_l_[zg - 1];
@@ -181,40 +154,18 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
         const float g_ms = gblende_[g][t];
         const float l = bl[t] * lin * gl * g_ms;
         const float r = br[t] * lin * gr * g_ms;
-#ifdef CYPHERDJ_MUTATION_ARR_GRUPPE_CUE_NACH_FADER   // error case: the group cue is taken behind fader, balance and mute fade
-        if (cue_l_ && cue_r_ && w_[s][ARR_F_CUE].w >= 0.5f) {
-          cue_l_[t] += l;
-          cue_r_[t] += r;
-        }
-#endif
         if (abg_post) {
-#ifdef CYPHERDJ_MUTATION_ABGRIFF_VOR_FADER
-          abg_l_[t] = bl[t];   // error case: the group tap is taken in front of the group fader
-          abg_r_[t] = br[t];
-#else
           abg_l_[t] = l;
           abg_r_[t] = r;
-#endif
         }
         for (int q = 0; q < nk; ++q) {   // the capture point of the group post: what the group sends on to its target after its fader, balance and mute/solo fade
-#ifdef CYPHERDJ_MUTATION_NUR_SCHLUESSEL_STUMM
-          kpl[q][t] = l * gz;   // error case (T9): the render mask zeroes the key as well
-          kpr[q][t] = r * gz;
-#else
           kpl[q][t] = l;
           kpr[q][t] = r;
-#endif
         }
         const float lz = l * gz, rz = r * gz;
         if (!blende) {
           zl[t] += lz;
           zr[t] += rz;
-#ifdef CYPHERDJ_MUTATION_ARR_DJ_INS_MASTER
-          if (dj_ziel) {   // error case: the DJ group is also in the production master
-            gpm_l[t] += lz;
-            gpm_r[t] += rz;
-          }
-#endif
           if (gfl && z_pm) {
             gfl[t] += lz;
             gfr[t] += rz;
@@ -242,11 +193,7 @@ void Arrangement::mischen_gruppen(const MischLage& L, [[maybe_unused]] float* au
           for (int q = 0; q < ARR_RETURNS; ++q) {
             if (!sd[q].aktiv) continue;
             if (sd[q].vl && (t == 0 || sd[q].vl[t] != sd[q].vl[t - 1])) sd[q].lin = db_lin(sd[q].vl[t]);
-#ifdef CYPHERDJ_MUTATION_INS_GRUPPE_PRE_NACH_FADER
-            const float pl = l, pr = r;   // error case: the pre tap of a group is taken after its fader
-#else
             const float pl = bl[t] * g_ms, pr = br[t] * g_ms;   // pre tap of a group: the chain output times its mute/solo fade
-#endif
             if (gs_verz) {   // the delayed pre signal; the post signal is it times fader and balance
               const float dpl = gsd_l_[t], dpr = gsd_r_[t];
               ret_.ein_l(q)[t] += L.pre_post(dpl * lin * gl, dpl, ret_pre_t_[q][t]) * sd[q].lin * gs * ka;

@@ -307,12 +307,6 @@ class Kern {
   void ins_aus(int h, float* l, float* r) noexcept {
     if (h >= 1 && h <= ARR_INS_HOST) { ins_aus_[h - 1][0] = l; ins_aus_[h - 1][1] = r; }
   }
-  const float* ins_rueck_zeiger(int h, int seite) const noexcept {
-    return h >= 1 && h <= ARR_INS_HOST && (seite == 0 || seite == 1) ? ins_rueck_[h - 1][seite] : nullptr;
-  }
-  float* ins_aus_zeiger(int h, int seite) const noexcept {
-    return h >= 1 && h <= ARR_INS_HOST && (seite == 0 || seite == 1) ? ins_aus_[h - 1][seite] : nullptr;
-  }
   // Strand 2 task 3.3: the writable key ports arr_inskey_<h>_L/R of this cycle (main.cpp has zeroed them), nullptr = not registered (their own all-or-none set: a core without them
   // runs its host stages without key). Callback thread only, a pointer store.
   void ins_schluessel(int h, float* l, float* r) noexcept {
@@ -348,13 +342,6 @@ class Kern {
   // Die Ereignisse aller Ports teilen sich die MAX_MIDI und werden stabil nach versatz einsortiert (ein Port liefert schon geordnet), so
   // bleiben die Stempel in Ring und Aufnahme innerhalb eines Zyklus monoton. Echtzeit: einfaches Einfügen, keine Allokation, keine Sperre.
   void midi_ein(const uint8_t* daten, size_t groesse, uint32_t versatz, int port = 0) noexcept {
-#ifdef CYPHERDJ_MUTATION_EIN_MIDI_BLOCKANFANG
-    versatz = 0;  // Fehlerfall: Versatz im Zyklus fällt weg
-#endif
-#ifdef CYPHERDJ_MUTATION_EIN_MIDI_ALTE_ACHSE
-    midi_ein_.schiebe(sample_, versatz, daten, groesse);  // Fehlerfall: gestempelt vor dem Einsortieren, also mit der alten Achse
-    return;
-#endif
     if (groesse == 0 || port < 0 || port >= MIDI_EIN_PORTS) return;
     if (n_midi_ein_ >= MAX_MIDI) { midi_ein_.ueberlauf(); return; }
     int i = n_midi_ein_++;

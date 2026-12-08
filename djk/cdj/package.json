@@ -1,0 +1,11 @@
+{
+  "name": "djk-cdj",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "USB sticks in the classic Device Library format for Pioneer players, written from the studio's catalog",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+  }
+}

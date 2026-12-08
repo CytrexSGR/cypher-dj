@@ -56,7 +56,8 @@
       {"id": "sub", "type": "knob", "label": "Sub", "bind": {"param": "k8"}, "format": "percent", "default": 0.5},
       {"id": "split", "type": "knob", "label": "Crossover", "bind": {"param": "k20"}, "format": "hz", "default": 0.5},
       {"id": "width", "type": "knob", "label": "Width", "bind": {"param": "k21"}, "format": "percent", "default": 0.5},
-      {"id": "on", "type": "label", "span": 3, "text": "Below the crossover stays mono"}
+      {"id": "subclean", "type": "selector", "label": "Sub clean", "span": 3, "bind": {"param": "k57"}, "options": ["Off", "On"], "default": 0},
+      {"id": "on", "type": "label", "span": 3, "text": "Below the crossover stays mono; Sub clean also filters the dirt path behind the ceiling"}
     ]},
     { "id": "osc2", "title": "OSC 2 / MIXER", "cols": 4, "controls": [
       {"id": "o2lv", "type": "knob", "label": "Osc 2 level", "bind": {"param": "k28"}, "format": "percent", "default": 0, "scale": {"labels": ["off", "max"]}},

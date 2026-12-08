@@ -24,14 +24,10 @@ void Kern::arr_alt_melden(const ArrSnapshot* s) {
   x.art = Ereignis::ARR_ALT;
   x.sample = sample_;
   x.zeiger = s;
-#ifdef CYPHERDJ_MUTATION_ARR_ALT_OHNE_PLATZ
-  melde(x);   // Fehlerfall: bei vollem Ring verloren, Audio bleibt gesperrt
-#else
   if (arr_alt_offen_ || !ereignisse_->schiebe(x)) {   // der Platz ist frei (arr_befehl_wartet hält Laden zurück)
     if (!arr_alt_offen_) arr_alt_offen_ = s;
     else ++verloren_;   // abgelehntes Laden bei vollem Wartepuffer (Fix 10): gezählt, /zustand/kern ereignisse_verloren
   }
-#endif
 }
 
 // Am Zyklusanfang vor den neuen Befehlen: die wartende Rückgabe erneut, dann die wartenden /k/arr/*-Befehle, bis ein
@@ -59,14 +55,9 @@ void Kern::arr_nachreichen() {
 }
 
 bool Kern::arr_befehl_wartet(const Befehl& c) {
-#ifdef CYPHERDJ_MUTATION_ARR_ALT_OHNE_PLATZ
-  (void)c;
-  return false;
-#else
   // real-time headroom task 2.2: a load also waits while a pool worker of the track phase still computes a unit of the snapshot in force (Arrangement::tausch_frei
   // collects it when it is done and counts tausch_verschoben otherwise); the commands behind it keep their order
   if (arr_warte_n_ == 0 && !(c.art == Befehl::ARR_LADEN && (arr_alt_offen_ || !arr_->tausch_frei(sample_)))) return false;
-#ifndef CYPHERDJ_MUTATION_ARR_WARTE_VORZIEHEN
   if (arr_warte_n_ == ARR_WARTE) {   // K1-Fix 10: voll: abgelehnt, nicht vorgezogen (die Reihenfolge bleibt)
     quittung(c.id, c.quelle, 4, sample_, plan_.karte().beat_at((double)sample_), "zu_spaet");
     if (c.art == Befehl::ARR_LADEN) arr_alt_melden(static_cast<const ArrSnapshot*>(c.zeiger));   // zurück oder gezählt
@@ -78,12 +69,8 @@ bool Kern::arr_befehl_wartet(const Befehl& c) {
       static_cast<ArrExportLauf*>(const_cast<void*>(c.zeiger))->verwerfen("zu_spaet");
     return true;
   }
-#else
-  if (arr_warte_n_ == ARR_WARTE) return false;   // Fehlerfall: voll: sofort ausführen (überholt die wartenden)
-#endif
   arr_warte_[arr_warte_n_++] = c;
   return true;
-#endif
 }
 
 void Kern::einsortieren_arr(const Befehl& c, double beat0) {
@@ -109,20 +96,14 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
       const int64_t vorhalt = erz_midi_vorhalt(zyklus_n_);
       // 1.8 S4a.4 (D7): a recording that waits for its Einsatz brings its count-in: the entry moves 4 * bars core beats behind the first quant point. Any other start (a recording that
       // runs, no recording, the arrangement already waits) has none.
-#ifdef CYPHERDJ_MUTATION_REC_VORZAEHLER_NICHT_GEREICHT
-      const int vorzaehl_beats = 0;   // mutation (S4a.4): the count-in of the run never reaches Arrangement::start
-#else
       const int vorzaehl_beats = aufnahme_.status() == 2 && arr_->status() == ArrStatus::steht ? takt_beats_ * aufnahme_.vorzaehler() : 0;
-#endif
       if (!arr_->start(c.ab_beat, c.politik, ist_cypher(c.quelle), sample_, vorhalt, zyklus_n_, k, vorzaehl_beats))
         return ab("nicht_geladen");
       if (const int64_t s = arr_->hole_gestoppt(); s >= 0 && arr_stopp_id_) {   // ein laufender endete hier
         quittung(arr_stopp_id_, arr_stopp_quelle_, 3, s, beat0);
         arr_stopp_id_ = 0;
       }
-#ifndef CYPHERDJ_MUTATION_ARR_START_ID_UEBERSCHRIEBEN
       arr_start_abbrechen(sample_, beat0, "abbruch");   // ein noch wartender Start endet hier ohne Einsatz
-#endif
       arr_start_id_ = c.id;
       std::memcpy(arr_start_quelle_, c.quelle, sizeof arr_start_quelle_);
       quittung(c.id, c.quelle, 1, sample_, beat0);
@@ -137,9 +118,7 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
         return;
       }
       arr_->stopp(c.politik, sample_, k);
-#ifndef CYPHERDJ_MUTATION_ARR_STOPP_ID_UEBERSCHRIEBEN
       if (arr_stopp_id_) quittung(arr_stopp_id_, arr_stopp_quelle_, 7, sample_, beat0, "abbruch");   // ersetzt: endet hier
-#endif
       arr_stopp_id_ = c.id;
       std::memcpy(arr_stopp_quelle_, c.quelle, sizeof arr_stopp_quelle_);
       if (const int64_t s = arr_->hole_gestoppt(); s >= 0) {   // vor dem Einsatz gestoppt: schon jetzt
@@ -149,9 +128,7 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
       }
       return;
     case Befehl::ARR_LOOP:
-#ifndef CYPHERDJ_MUTATION_ARR_KI_NUR_LADEN_START
       if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");   // Spec 6.27, §4.7
-#endif
       if (!std::isfinite(c.arr_von) || !std::isfinite(c.arr_bis) || c.arr_von < 0.0 || c.arr_bis - c.arr_von < 1.0 ||
           (c.an != 0 && c.an != 1))
         return ab("ausserhalb_bereich");
@@ -160,9 +137,7 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
       quittung(c.id, c.quelle, 3, sample_, beat0);
       return;
     case Befehl::ARR_METRONOM:
-#ifndef CYPHERDJ_MUTATION_ARR_KI_NUR_LADEN_START
       if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");   // Spec 6.27, §4.7
-#endif
       if (!(c.wert >= -60.0f && c.wert <= 0.0f) || c.nr < 0 || c.nr > 1 || (c.an != 0 && c.an != 1))
         return ab("ausserhalb_bereich");
       arr_->metronom(c.an == 1, c.wert, c.nr);
@@ -175,9 +150,7 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
       if (c.nr < 0 || c.nr > ARR_SPUREN || (c.an != 0 && c.an != 1)) return ab("format");
       if (c.politik < 0 || c.politik >= Arrangement::AUTO_FELDER) return ab("auto_ziel_unbekannt");
       if (c.nr == 0 && c.an == 0) return ab("format");
-#ifndef CYPHERDJ_MUTATION_ARR_AUTO_CYPHER_UEBERSTEUERT   // error case: cypher may override
       if (cy && c.an == 0) return ab("nur_andreas");   // D9
-#endif
       quittung(c.id, c.quelle, 1, sample_, beat0);
       if (c.nr == 0) arr_->auto_alle_freigeben(sample_);
       else auto_uebersteuern(auto_spur_index(c.nr), c.politik, c.an == 0);   // false (no lane, stopped, no change) is no refusal: acknowledged, nothing happens (D5)
@@ -188,9 +161,7 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
       if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");
       if (c.nr < 0 || c.nr > ARR_SPUREN || (c.an != 0 && c.an != 1) || c.politik < 0 || c.politik > 2) return ab("format");
       if (c.nr == 0 && c.an == 1) return ab("format");   // spur 0 only disarms
-#ifndef CYPHERDJ_MUTATION_ARR_ARM_CYPHER   // error case: any source may arm
       if (std::strcmp(c.quelle, "andreas")) return ab("nur_andreas");   // D11: only Andreas arms
-#endif
       quittung(c.id, c.quelle, 1, sample_, beat0);
       const int von = c.nr == 0 ? 0 : auto_spur_index(c.nr), bis = c.nr == 0 ? ARR_SPUREN : von + 1;
       for (int i = von; i < bis; ++i) {
@@ -198,11 +169,7 @@ void Kern::einsortieren_arr(const Befehl& c, double beat0) {
         if (!auto_arm_[i] != !neu) auto_armiert_ += neu ? 1 : -1;
         auto_arm_[i] = neu;
         if (c.an == 0) {   // disarmed: a held point is stale and goes; the rate window stays, so a quick re-arm cannot send inside 960 samples (an arm that repeats the mode changes nothing)
-#ifdef CYPHERDJ_MUTATION_ARR_ARM_AUS_FENSTER_NEU   // error case: the disarm forgets the window too
-          for (AutoPunkt& p : auto_punkt_[i]) p = AutoPunkt{};
-#elif !defined(CYPHERDJ_MUTATION_ARR_ARM_AUS_BEHAELT)   // error case: the held point stays and comes out at the next arm
           for (AutoPunkt& p : auto_punkt_[i]) p.aus = false;
-#endif
         }
       }
       quittung(c.id, c.quelle, 3, sample_, beat0);
@@ -257,7 +224,6 @@ void Kern::auto_melden(int64_t n0) {
     return true;
   };
   ArrAutoEreignis a;
-#ifndef CYPHERDJ_MUTATION_ARR_AUTO_OHNE_ABGLEICH   // error case: lost events are never re-reported
   const uint32_t verloren = arr_->auto_ereignis_verloren();
   if (verloren != auto_verloren_gesehen_) {
     auto_verloren_gesehen_ = verloren;
@@ -265,15 +231,12 @@ void Kern::auto_melden(int64_t n0) {
     while (arr_->auto_ereignis_holen(a)) {
     }
   }
-#endif
   while (auto_abgleich_ < 0 && arr_->auto_ereignis_holen(a)) {
     if (a.spur < 0 || a.spur >= ARR_SPUREN || a.feld < 0 || a.feld >= Arrangement::AUTO_FELDER) continue;
     if (!push(a.sample, a.spur, a.feld, a.zustand)) {   // the event ring is full: this one is lost
-#ifndef CYPHERDJ_MUTATION_ARR_AUTO_OHNE_ABGLEICH
       auto_abgleich_ = 0;
       while (arr_->auto_ereignis_holen(a)) {
       }
-#endif
       break;
     }
   }
@@ -282,11 +245,7 @@ void Kern::auto_melden(int64_t n0) {
     const int spur = auto_abgleich_ / Arrangement::AUTO_FELDER, feld = auto_abgleich_ % Arrangement::AUTO_FELDER;
     const bool ist = arr_->auto_uebersteuert(spur, feld);
     if (!ist && !auto_gemeldet_[spur][feld] && !arr_->auto_lane_da(spur, feld)) continue;
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_ABGLEICH_VERGISST   // error case: a full event ring ends the re-report, the rest is forgotten
-    if (!push(n0, spur, feld, ist ? 1 : 0)) { auto_abgleich_ = -1; return; }
-#else
     if (!push(n0, spur, feld, ist ? 1 : 0)) return;   // continue in the next cycle
-#endif
   }
   auto_abgleich_ = -1;
 }
@@ -307,11 +266,7 @@ bool Kern::arr_hand_start_stopp(int64_t s) noexcept {
     wirkung = true;
   } else if (arr_->snapshot()) {
     const int64_t vorhalt = erz_midi_vorhalt(zyklus_n_);
-#ifdef CYPHERDJ_MUTATION_ARR_HAND_IMMER_SOFORT
-    wirkung = arr_->start(arr_->start_beat(), 0, false, s, vorhalt, zyklus_n_, k);   // Fehlerfall: ohne DJ-Quant
-#else
     wirkung = arr_->start(arr_->start_beat(), dj_laeuft() ? 2 : 0, false, s, vorhalt, zyklus_n_, k);
-#endif
   }
   Ereignis x{};
   x.art = Ereignis::HAND;
@@ -338,12 +293,10 @@ void Kern::einsortieren_freeze(const Befehl& c, double beat0) {
     freeze_melden(f, ARR_FREEZE_ABGELEHNT);
   };
   if (ist_cypher(c.quelle) && sw_->ki_gestoppt()) return ab("ki_gestoppt");   // Spec 2.12
-#ifndef CYPHERDJ_MUTATION_ARR_FREEZE_OHNE_RAMPENPRUEFUNG
   // Spec 6.33: eine offene Tempo-Rampe (angenommen, Einsatz an der nächsten Takt-Eins noch aus, oder laufend) veränderte
   // die Datei. Der Tempo-Plan hält jeden Eintrag bis zu seinem Ende; nur der Kern weiß das verlässlich. Tempo map 2 task 1: the map's own ramps
   // ("projekt") do not count, the run arms them itself; one that still runs on the clock after a stop does.
   if (plan_.eintraege_ausser("projekt") > 0 || plan_.karte().k_at(static_cast<double>(sample_)) != 0.0) return ab("tempo_rampe");
-#endif
   const int64_t vorhalt = erz_midi_vorhalt(zyklus_n_);
   const char* grund = "";
   if (!arr_->freeze(f, dj_laeuft() ? 2 : 0, ist_cypher(c.quelle), sample_, vorhalt, zyklus_n_, plan_.karte(), grund))
@@ -391,25 +344,8 @@ bool schiebe_freeze(Ereignisring& r, ArrFreeze* f, int32_t status, int64_t s) {
 // 99 MB Puffer belegt, kein /e/freeze).
 void Kern::freeze_melden(ArrFreeze* f, int32_t status) {
   freeze_nachreichen();   // Reihenfolge: Wartendes zuerst
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_VERLIERBAR
-  if (!schiebe_freeze(*ereignisse_, f, status, sample_)) ++verloren_;   // Fehlerfall: bei vollem Ring verloren (Leck)
-  return;
-#endif
   if (!freeze_kopf_ && schiebe_freeze(*ereignisse_, f, status, sample_)) return;
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_RUECKGABE_VERWERFEN
-  if (freeze_wartend_ >= 4) {   // Fehlerfall (Stand fix1): vier Plätze, die nächste Rückgabe geht verloren
-    ++verloren_;
-    return;
-  }
-#endif
   f->rueck_status = status;
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_LIFO
-  f->rueck_naechster = freeze_kopf_;   // Fehlerfall (Re-Review Fix 2, M2): vorn eingehängt, die jüngste geht zuerst hinaus
-  freeze_kopf_ = f;
-  if (!freeze_schwanz_) freeze_schwanz_ = f;
-  ++freeze_wartend_;
-  return;
-#endif
   f->rueck_naechster = nullptr;
   if (freeze_schwanz_) freeze_schwanz_->rueck_naechster = f;
   else freeze_kopf_ = f;
@@ -541,9 +477,7 @@ void Kern::arr_quittungen(const Karte& k) {
   if (const int64_t s = arr_->hole_gestoppt(); s >= 0) {
     if (arr_stopp_id_) quittung(arr_stopp_id_, arr_stopp_quelle_, 3, s, k.beat_at((double)s));
     arr_stopp_id_ = 0;
-#ifndef CYPHERDJ_MUTATION_ARR_START_ID_UEBERSCHRIEBEN
     arr_start_abbrechen(s, k.beat_at((double)s), sw_->ki_gestoppt() && arr_->von_cypher() ? "ki_stopp" : "abbruch");
-#endif
   }
 }
 

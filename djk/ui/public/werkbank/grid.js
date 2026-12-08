@@ -6,6 +6,7 @@ import { musterLaenge, reglerBasis, SeqFehler } from '../seq_logic.js';
 import { tonName } from '../production/pianoroll.js';
 import { inSkala, istGrundton, tonartOk } from '../harmonie.js';
 import { jamQuelle } from './jam_logic.js';
+import { klemme } from '../util.js';
 
 export const SCHRITT = 0.25;                 // beats per step
 export const SCHRITTE_TAKT = 16;             // steps per bar (the default resolution; the model stays in sixteenths)
@@ -23,7 +24,6 @@ export const PITCH_MIN = -12;               // the PITCH lane of a slice grid: w
 export const PITCH_MAX = 12;
 const RUECK = 64;                            // a slice grid: slice i plays on note i, reversed on note i + 64
 const EPS = 1e-9;
-const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const runde = (x) => Math.round(x * 1e9) / 1e9;
 const fehler = (text, grund = 'argument_ungueltig') => { throw new SeqFehler(grund, text); };
 const noten = (clip) => clip?.noten ?? [];

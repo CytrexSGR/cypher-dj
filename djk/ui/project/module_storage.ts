@@ -13,6 +13,7 @@ import path from 'node:path';
 import { MAX_BK_SPUREN, MAX_GRUPPEN, MAX_KIT_GERAETE, MAX_SPUREN, istBlendZiel, istKettenZiel, neueId, ersterFreierPlatz } from './model.ts';
 import type { Gruppe, Herkunft, ModulHerkunft, Projekt, Spur } from './model.ts';
 import { slotPlatz, type Slot } from './live.ts';
+import { schreibeAtomar } from '../atomar.ts';
 
 export const MODUL_FORMAT = 1;
 
@@ -128,8 +129,7 @@ export function speichereModul(projekt: Projekt, gruppeId: string, o: AblageOpti
   const inhalt = { format: MODUL_FORMAT, id, gespeichert: new Date().toISOString(), herkunft: modul,
     gruppen: structuredClone(baum.gruppen), spuren, audio: kopiert, ...(fehlt.length ? { audio_fehlt: fehlt } : {}) };
   const pfad = path.join(ordner, 'modul.json');
-  fs.writeFileSync(`${pfad}.tmp-${process.pid}`, JSON.stringify(inhalt, null, 2));
-  fs.renameSync(`${pfad}.tmp-${process.pid}`, pfad);
+  schreibeAtomar(pfad, JSON.stringify(inhalt, null, 2), { endung: 'tmp', schema: 'endung-pid', mkdir: false });
   if (!ordnerKarte.has(basis)) baueKarte(basis); else ordnerKarte.get(basis)!.set(id, path.basename(ordner));
   return { id, pfad };
 }

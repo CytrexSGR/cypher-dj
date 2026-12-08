@@ -4,10 +4,10 @@
 import { GERAET_TYP, geraetNutzlast, instrumentBefehl, effektBefehl } from './drag.js';
 import { stufenGruppen, stufenGruppeVon, nebenText, ohneVerborgene, sortiere, leseAchse, beiAchse } from '../instrument_groups.js';
 import { FAVORITEN_SLUG as FAVORITEN, ZULETZT_SLUG } from '../usage.js';
+import { esc as html } from '../util.js';
 
 const FILTER_SPEICHER = 'djk-geraete-filter';   // the chosen filter chip, per browser (a convenience)
 
-const html = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** The instruments in display order: RB-338 and Surge (the rows without a graph) first, then the graphs grouped by the axis (inside a group by the other axis, then by name). */
 export function instrumenteGeordnet(k, achse = 'prinzip') {
   const alle = k?.instrumente ?? [];

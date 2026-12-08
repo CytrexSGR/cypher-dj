@@ -1,5 +1,5 @@
 // POST /regler and the sequencer helpers of the page server: acknowledgements, bar maths, alias inserts (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import http from 'node:http';
 import path from 'node:path';
 import { type Bereich } from '../../http/router.ts';

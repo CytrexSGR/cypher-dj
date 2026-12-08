@@ -85,22 +85,13 @@ inline int ins_latenz(ArrInsArt art) {
 // Plan 1.11 (D4): the latency of a stage as a function of the stage. Native kinds: the kind's latency. Host: the value the playback file carries (ArrStufe::latenz, samples).
 // Strand 13 slice 5: an eq stage with ArrStufe::linear counts EQ_LIN_LATENZ (2048), bypassed or not. Only an offline-render snapshot has linear set (2026-12-02); a real-time snapshot counts the normal EQ.
 inline int ins_latenz(const ArrStufe& st) {
-#ifdef CYPHERDJ_MUTATION_HOST_LATENZ_NULL
-  return ins_latenz(st.art);   // error case: the stage's own value is ignored, a host stage counts as 0 (the click of the host strip arrives late by its latency)
-#else
-#ifndef CYPHERDJ_MUTATION_INS_LIN_OHNE_LATENZ   // error case: the arrangement does not know the delay of a linear stage, the other tracks are not compensated
   if (st.art == ArrInsArt::eq && st.linear) return EQ_LIN_LATENZ;   // strand 13 slice 5: a linear-phase EQ stage, the engine's fixed latency (the loader writes the same number into latenz), whatever the bands
-#endif
   return st.art == ArrInsArt::host || st.art == ArrInsArt::bk ? static_cast<int>(st.latenz) : ins_latenz(st.art);   // arr-bk: a Baukasten stage carries the latency of its graph, measured by the loader
-#endif
 }
 
 inline int arr_kette_latenz(const ArrKette& k) {
   int n = 0;
   for (int j = 0; j < k.n && j < ARR_KETTE; ++j) {
-#ifdef CYPHERDJ_MUTATION_PDC_NUR_BEI_AN
-    if (!k.st[j].an) continue;   // error case: a stage switched off in the project does not count (a bypass shifts the path)
-#endif
     n += ins_latenz(k.st[j]);
   }
   return n;
@@ -108,10 +99,6 @@ inline int arr_kette_latenz(const ArrKette& k) {
 
 // Fills s.pdc from the chains and the routing of the snapshot (see the model above). Returns false when a delay would not fit a ring (the loader refuses the playback).
 inline bool arr_pdc_rechnen(ArrSnapshot& s) {
-#ifdef CYPHERDJ_MUTATION_PDC_FEHLT_TABELLE
-  s.pdc = ArrPdcTabelle{};   // error case: the table stays empty, nothing is compensated (the core and the tests see a project without compensation)
-  return true;
-#endif
   ArrPdcTabelle t{};
   for (int c = 0; c < ARR_KETTEN; ++c)   // plan 1.11 (D5): the dry ring of a host stage holds ARR_HOST_LAT_MAX - 1 samples; a stage that reports more is refused here (also when no other place would need a delay)
     for (int j = 0; j < s.kette[c].n && j < ARR_KETTE; ++j)
@@ -221,17 +208,8 @@ class ArrPdc {
   // must not share it; after the call it holds the output of the right channel. Per-key state (rings, h_, ha_, fr_, wp_, valid_, rest_, zuletzt_) is not shared.
   void verzoegere(int key, int d, float* l, float* r, int m, bool signal = true) { verzoegere(key, d, l, r, m, tmp_, signal); }
   void verzoegere(int key, int d, float* l, float* r, int m, float* tmp, bool signal = true) {
-#ifdef CYPHERDJ_MUTATION_SPUR_PDC_GEMEINSAM
-    tmp = tmp_;   // error case: the shift scratch ignores the lane
-#endif
     if (m <= 0 || m > PDC_BLOCK_MAX) return;
     d = std::clamp(d, 0, ARR_PDC_RING - 1);
-#ifdef CYPHERDJ_MUTATION_PDC_ALLOKATION
-    { void* a = std::malloc(8); __asm__ volatile("" : : "r"(a) : "memory"); std::free(a); }   // error case: the callback allocates (test_arr_pdc case 9 must see it)
-#endif
-#ifdef CYPHERDJ_MUTATION_PDC_BLOCK_NEU
-    valid_[key] = 0;   // error case: the history is dropped at every block
-#endif
     if (zuletzt_[key] + 1 != blk_) {   // not asked in the block before: a clean start (no history, no fade, the delay is the asked one)
       valid_[key] = 0;
       h_[key] = d;
@@ -241,11 +219,7 @@ class ArrPdc {
     if (d != h_[key]) {   // the delay in force differs from the asked one (a reload with another host latency, a stage added or removed): cross over from the old tap to the new
       ha_[key] = h_[key];   // a change inside a running fade restarts from the old target (one small step at most; a second change inside 480 samples does not happen in practice)
       h_[key] = d;
-#ifdef CYPHERDJ_MUTATION_HOST_PDC_OHNE_BLENDE
-      fr_[key] = 0;   // error case: the change is not faded, the new tap starts at once
-#else
       fr_[key] = PDC_BLENDE;
-#endif
     }
     const int fr0 = fr_[key];
     const int valid0 = valid_[key];

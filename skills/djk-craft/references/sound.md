@@ -222,6 +222,15 @@ on a graph: `geraet_param_setzen` on the knob, one step per call, at most about 
 **Check:** `spektrum` in bar 1 and bar 8: energy above 1 kHz rises. The human listens for steps or clicks in the ride.
 
 **Pitfall:** swapping the pattern while the filter is open. Close it over two bars, swap at the bottom, open it again.
+`.cutoff()` and `.resonance()` reach the filter in a jam track or clip (an RB-338, or a graph with a knob named Cutoff /
+Resonance) and in a live stream whose instrument has a filter target: a graph with a Cutoff / Resonance knob, or Surge on
+stream 2 or 3. There the step filter works in the text itself: `note("c2*16").cutoff("300 1200 500 900")` moves the filter at
+every event, `.cutoff(sine.range(250,1300).slow(0.75))` is a curve against the bar. The pattern holds the knob while its notes carry the field: the first note without `.cutoff()` (a new pattern without it, for
+example), the human moving the knob, or another graph on the stream gives the knob back to the human's value. On Surge this works on MIDI
+channel 1 only, and a running `klang fahre` on the Surge cutoff wins over the pattern until it ends. On a kit stream, the grand piano, a
+graph without those knobs and a Surge stream on another channel they stay deaf
+(`studio` lists them under taub): write the ride as a SEQ lane (`kurve k1 sinus .2 .8 je 8bar`) or move the knob with `regler` /
+`klang fahre`. A ride is the long arc; the part also needs a lane that repeats with the groove (`motion.md` M20).
 
 ## K11: The acid line on the RB-338
 
@@ -664,3 +673,374 @@ says nothing about how it sounds in this mix.
 
 **Pitfall:** copying the table into a track because it is there. A name that is not in `graphen` is refused; the list is a
 set of examples to start a search from.
+
+## K26: Detune is a beat rate: size the cents for the register
+
+**When:** a pad or lead is "thin" or "flat" and a second voice is available, or a detune knob changed nothing you could hear.
+
+**Play:** pick the beat you want in Hz first, then the cents for the note you play: cents = 1200 x log2(1 + beat / f), beat in
+Hz = f x (2^(cents/1200) - 1). A slow pad wants about 0.3 to 1 Hz, a lead 2 to 8 Hz. The three-saw recipe of the book is one voice
+in tune, one a few cents sharp, one a few cents flat (about +2 and -5 in the example, always under 50 cents).
+
+| Note | f | 1 cent | 10 cents | 0.5 Hz needs |
+|---|---|---|---|---|
+| A2 | 110 Hz | 0.06 Hz | 0.64 Hz | 8 cents |
+| A3 | 220 Hz | 0.13 Hz | 1.3 Hz | 4 cents |
+| A4 | 440 Hz | 0.25 Hz | 2.5 Hz | 2 cents |
+
+**Why it works:** two copies of one wave inside a critical band are heard as a slow vibrato-like beating at the Hz difference (440
+against 441 Hz is 1 Hz), and every harmonic beats at its own rate, which is why a detuned saw sounds fuller than one. A fixed
+cent value gives a beat that doubles with every octave, so the same detune is a slow shimmer on a low chord and a fast wobble on a
+high lead.
+
+**Vary:** set the cents per register (small on the high notes, larger on the low chord notes, never on the bass: `sound.md` K16).
+Where the instrument has no working Detune (`knobs.md`: lead-supersaw k1, bass-reese k2, wavetable-reese k3, bass-wobble-mod k3 and
+bass-wobble k3 show no effect), play the same notes on a second track and put a `modulation` slot on its `osc.hz`, or detune
+that second track through its own tune knob if it has one.
+
+**Check:** `spektrum` on a held chord shows the peaks widen or split; `oszilloskop` shows an envelope breathing at the beat rate. Count
+the breaths in four seconds: about 1 to 4 for a pad.
+
+**Pitfall:** trusting a Detune knob without hearing it; 520 of the 1072 knobs measured nothing at the test phrase. Beyond about 50
+cents (12.9 Hz at A4) the beat turns into two pitches.
+
+Source: Pejrolo/Metcalfe 2017, beating and detuned oscillators.
+
+## K27: Layers by arrival time: opposite envelopes, a late top, a static and a scanning layer
+
+**When:** two parts in the same range mask each other, or a pad "just sits there" after the chord has started.
+
+**Play:** the same chord on two tracks, the first fast and short, the second slow in and long out. The pluck is heard at the onset,
+the pad takes over after it:
+
+```strudel
+// key: F:minor
+// bars: 1
+n("0 ~ 2 ~ 4 ~ 2 ~").scale("F3:minor").clip(0.3)
+```
+
+```strudel
+// key: F:minor
+// bars: 2
+n("<[0,2,4] [1,3,5]>").scale("F3:minor").clip(1)
+```
+
+Pad attack: pad-atmosphere k3 Attack (strong, D 9.6), granular-pad k6 Attack (strong, D 4.1), granular-textur k6 (clear). Set it to
+300 to 800 ms (half a beat to a beat at 128 BPM), the pluck stays short.
+
+**Why it works:** masking is worst when two sounds are loud in the same band at the same moment; giving them very different volume
+envelopes lets each own its own part of the note (the book: timbre A fast attack and medium decay, timbre B much slower attack and a
+tail that outlasts A). A late arrival also makes a pad evolve: the book's pad has one very high harmonic with a slow attack and a slow
+release so that it peaks long after the body, and a spectrogram shows the highs growing after the key press.
+
+**Vary:** (1) a late top: a third track one or two octaves up on a thin bright graph (keys-bell, fm-glocke), 12 dB under the body,
+brought in with a slow `fader` lane or an ADSR on `filter.cutoff` (attack 1 to 3 s). (2) static plus scanning: one layer on a fixed
+`Position` (granular-pad k1) for the attack colour, a second layer with a lane on its position or `wt.pos` for the sustain; start
+the second 6 to 12 dB under the first (`sound.md` K17). The static layer decides the attack, the moving one the body.
+
+**Check:** `proj_analyse` with `alle_paare` shows the two strips no longer mask each other; `spektrum` 1 to 3 s after a chord
+starts shows 4 to 10 kHz grown, not present from the first moment.
+
+**Pitfall:** a slow attack on both layers. The onset then belongs to nobody and the chord arrives late against the kick.
+
+Source: Pejrolo/Metcalfe 2017, masking and layering, evolving pads.
+
+## K28: A synth snare is a falling body plus short noise
+
+**When:** the kit snare is flat or there is no snare for an unusual tempo, and `drums-snare` Tune and Decay change nothing
+(`knobs.md`: k1 only below 100 Hz, k3 no effect).
+
+**Play:** two tracks on the same steps. The noise on `drums-snare` (k4 Noise decay short, k2 Snares clear), the body as a pitched
+voice that falls: the book uses a triangle at about 220 Hz with a pitch envelope of attack 0 and decay 250 to 300 ms, sustain 0,
+the noise through about 2.5 kHz with the filter closing in 1 to 2 ms, and an amp decay of about 150 ms.
+
+```strudel
+// kit
+// bars: 1
+s("~ sd ~ ~ ~ sd ~ sd")
+```
+
+```strudel
+// key: A:minor
+// bars: 1
+note("~ a3 ~ ~ ~ a3 ~ a3").clip(0.2)
+```
+
+Body: `drums-kick` (k1 Tune strong, D 8.2; k2 Pitch drop strong, D 5.8; k7 Pitch decay strong, D 8.6) tuned up to about A3 (220 Hz;
+the knob value for 220 Hz is not in the map, find it with `spektrum`). `percussion-tom` has k1 Tune (strong) and k3 Decay (clear)
+but its k2 Pitch drop and k4 Env amount are only "leise" (D 1.1, 1.0).
+
+**Why it works:** the falling pitch is what makes the body read as a drum; the noise gives the rattle and decays faster than the body.
+
+**Vary:** the filter closing in 1 to 2 ms is the click, a longer value is a rim-shot to clap colour; layer a second noise from `drums-clap`.
+
+**Check:** `spektrum` shows a peak near 220 Hz in the first 100 ms and noise above 2 kHz; `pegel` of body and noise track within 6 dB.
+
+**Pitfall:** the body at the pitch of the bass; tune it to a note of the key, one octave above the kick.
+
+Source: Pejrolo/Metcalfe 2017, synthesised snare.
+
+## K29: FM: feedback as a ladder of timbres, ratio as the colour
+
+**When:** an FM sound is "always the same bell" or a build needs a change of character, not only of brightness.
+
+**Play:** put one lane on a measured feedback knob and ramp it over 8 to 16 bars. Rising self-feedback walks the timbre from gritty and
+brassy, to a square quality, to metallic, and at the extreme to pitchless noise (about 40 percent on one operator is already close
+to a saw):
+
+```text
+folge fb bk:rueckkopplung 2bar
+noten line 1/8  c1 . c1 . d#1 . c1 .  | c1 . c1 . g0 . a#0 .
+kurve k4 dreieck .1 .9 je 8bar
+```
+
+`rueckkopplung` k4 Rückkopplung (strong, D 19.5), k3 Biss (strong, D 24.3); `labor` k5 Feedback 1 (strong). The Feedback knob of
+fm-bass k2, fm-lead k2, fm-glocke k3 and fm-glocke-hoch k3 does nothing (`knobs.md`): do not put the lane there.
+
+**Why it works:** more feedback adds sidebands, so the spectrum goes from few partials to all of them to a smear. Ratios: a modulator
+at 1:1 with a modulation level of about 20 to 25 percent gives a saw-like spectrum, modulator at 2x the carrier with about 30 percent a
+square (odd harmonics), a carrier at 4x the modulator with 20 to 28 percent a reed or organ colour. Integer ratios stay harmonic (bell,
+electric piano), non-integer ratios add inharmonic metal. The index is the brightness knob (sidebands at C +/- n x M).
+
+**Vary:** the index knobs that do exist (`bass-fm` k1 FM depth, `lead-fm` k1 Index, `keys-bell` k1 Index, `fm-glocke` k1 Brightness) as
+the per-bar colour lane. The ratio itself is not an exposed knob and no tool edits an operator ratio, but it is a modulation target:
+`modulation {aktion: "hinzu", name: "fm-bass", als: "fm-bass-ratio", slot: {quelle: "regler:k8", ziel: "fm.o2_verh", tiefe: 0.5}}` writes a copy, then a lane `geraet.k8`
+on the track moves the ratio (range 2 octaves at depth 1). Measured on that copy: k8 0 is the original, k8 0.5 gives ratio x1.41 (inharmonic lines at 54 and 316 Hz around a 131 Hz note),
+k8 1 gives x2 (line at 392 Hz). The graph needs no k8 knob of its own. Without `als` the write replaces the graph file (no undo).
+
+**Check:** `spektrum` while the lane runs: upper partials rise with the knob; stop the ramp before the noise point unless the drop wants it.
+
+**Pitfall:** a lane on a dead knob; the answer of the `seq` write names an unknown knob, a dead one writes without complaint.
+
+Source: Pejrolo/Metcalfe 2017, FM synthesis, feedback and ratios.
+
+## K30: Pick and strike position as a timbre lane for plucks
+
+**When:** a plucked or struck riff has the right notes but one colour, and the cutoff lane (M20) is already in use or the graph has none.
+
+**Play:** a lane on the position knob, a few values per bar:
+
+```text
+folge karp bk:saite-karplus 2bar
+noten line 1/8  c2 . c2 . d#2 . c2 g2 | c2 . c2 . g1 . a#1 .
+werte k4 1/8  .2 .7 .4 .9 .3 .8 .5 .6 | .2 .7 .4 .9 .3 .8 .5 .6
+```
+
+Rows: `saite-karplus` k4 Pick position (clear, D 3.4: 3 dB quieter, brighter), `saite-klavier` k4 Hammer position, `resonator-marimba`
+k3 Strike position (strong, D 4.1), `resonator-glocke` k3, `resonator-metall` k3. On `saite-gitarre` and `saite-harfe` the position
+knob is only "leise" (D 1.5, 1.0): use k3 Brightness there.
+
+**Why it works:** the book: moving the driver away from the pickup gives thinner sounds; the spectrum changes, pitch and decay stay. The
+colour then moves per note group without a filter.
+
+**Vary:** `resonator-glocke` k1 Material (strong, D 6.7, about 8 dB level change: compensate) for a slower move; strike position only on
+the accents.
+
+**Check:** `spektrum` on two bars: the harmonic balance differs between the .2 and .9 steps.
+
+**Pitfall:** random jumps at every step sound like a broken patch; keep a repeating shape (M20).
+
+Source: Pejrolo/Metcalfe 2017, physical modelling of strings and bars.
+
+## K31: Grain size and density as a controlled-to-chaotic dial
+
+**When:** a texture or granular pad stays one cloud for the whole section.
+
+**Play:** `granular-textur` k2 Density (strong, D 5.4) and k1 Grain size (strong, D 4.8; it also lowers the pitch by about 30 ct, retune
+with k3 Pitch). Verse: density low, grains larger; build and drop: density up, grains smaller.
+
+```text
+kurve k2 zufall .3 .9 stufen 8 saat 4 je 1bar
+```
+
+or automation lanes `geraet.k1` and `geraet.k2` over 8 to 16 bars. `granular-pad`: k1 Position (clear, D 3.6) and k3 Density (clear); its
+k4 Pitch jitter has no effect.
+
+**Why it works:** very short grains make a pitch from their repetition rate; medium grains keep the source pitch and stay
+recognisable but not too recognisable; few grains stay near the original, many grains make a chaotic cloud. The book puts grain
+duration on the mod wheel to morph a layer live from controlled to chaotic.
+
+**Vary:** one layer sparse and rhythmic (one grain), a second sustained (many grains); grain sizes in the book run 3 to 5 ms for true
+granular and 10 to 100 ms for wavetable grains (the knob scale here is not in ms).
+
+**Check:** `spektrum` over the section: noise floor and density rise with the lane; `pegel` changes by about 6 dB at the extremes (table).
+
+**Pitfall:** moving both knobs at once so that you cannot tell which did it (`motion.md` M33 does it deliberately, bounded).
+
+Source: Pejrolo/Metcalfe 2017, granular synthesis.
+
+## K32: Velocity layers with an overlap, and takes that rotate
+
+**When:** a sampled part sounds "like a loop" because every hit is the same sample at a different level.
+
+**Play:** give a sampler instrument two or three dynamic layers with overlapping velocity ranges (for example p 1 to 80 and f 50 to 127, or
+p 1 to 39, mf 40 to 90, f 91 to 127), then let a velocity lane move the timbre:
+
+```strudel
+// kit
+// bars: 1
+s("~ sd ~ sd*2").velocity("[0.35 0.9 0.5 0.7]")
+```
+
+```text
+werte vel 1/16  40 . . 90 . . 110 . . . 55 . 127 . . .
+```
+
+`sampler` `blenden {id, vel_blende: 40}` (0..127, whole number, 0 = off) cross-fades the layers over that many velocity steps.
+For rotating takes: `sfz_import` reads `seq_length` and `seq_position` per region (round robin, written back by `sfz_export`);
+needs real alternate recordings.
+
+**Why it works:** the velocity changes the sample, not only its level, so ghost notes sound soft and accents sound hard; the book
+recommends an overlap so the move from piano to forte has no switch. Repeating the identical sample is the sampler's giveaway; three or
+four takes per dynamic fix it, random for stick on snare or cymbal, a fixed order for alternating articulations.
+
+**Vary:** `werte vel` at 40 to 60 (ghost), 80 to 100, 110 to 127 (accent); four takes against 16 steps drift against the bar if the
+take order is fixed at a length that does not divide it.
+
+**Check:** `sampler` answer lists the regions; hear the cross-fade by sweeping a `kurve vel dreieck`; without `seq_position` overlapping regions play one
+per note (the `hinweise` say so).
+
+**Pitfall:** random selection (`lorand`/`hirand`) is not supported (it is returned in `ignoriert`); do not promise random takes.
+
+Source: Pejrolo/Metcalfe 2017, sampling: velocity layers, cross-fades, round robin.
+
+## K33: Rotary speaker on held chords
+
+**When:** a pad, organ or electric piano is a flat block and a filter sweep is already used elsewhere.
+
+**Play:** the insert graph `fx-rotor` on the chord track, Mix about 0.4, Rotor Speed k3 and Horn Speed k4
+slow. Speed up into the drop, `Brake` as the break; automate the speed knob with an `insert.<stage id>.k3` lane.
+
+**Why it works:** a Leslie makes vibrato from the Doppler shift of rotating horns and drum: pitch and level swirl, and the two
+microphones pan the sound. The device splits at 800 Hz (rotor below, horn above), each with its own speed 0.1 to 20 Hz, and its second
+source (Envelope) speeds the cabinet up on loud input, so a stab track spins on its accents.
+
+**Vary:** Slow divides both speeds by four; Brake stops the cabinet in about a second and it picks up from its phase.
+
+**Check:** `oszilloskop` shows level and pan swirling at the speed you set; `mischung` mono sum should not cancel.
+
+**Pitfall:** on the bass (the rotor pans the lows) or the kick.
+
+Source: Pejrolo/Metcalfe 2017, Doppler and the rotary speaker.
+
+## K34: A moving comb: tempo-synced flanger by section
+
+**When:** a held pad or the top layer of a lead has the right notes but sits still.
+
+**Play:** `fx-flanger-sync` as an insert: Rate mode k1 at 1 bar (5/7) or 2 bars (6/7), Depth k3 near 0.5 (1.5 ms),
+Manual k4 near 0.5 (1 ms), Feedback k5 0.6 to 0.7, Mix k6 0.3 to 0.5. Move Manual k4 or Mix k6 per section with an arrangement lane
+`insert.<stage id>.k<n>` so the comb opens at the drop.
+
+**Why it works:** two copies of a sound at a short offset cancel and reinforce harmonics at regular spacing; that is colour. The book
+says to change the delay over time, repeating (LFO) or once (envelope), which turns a static tone into a moving one. One foot of path is
+about 1 ms; 0 degrees is a doubling, 180 degrees a cancellation.
+
+**Vary:** put the modulation after the reverb so the tail is liquefied too: `fx-flanger-sync` as an insert on the hall return (`insert_setzen` with the return's id;
+inserts on a return sit after the built-in Hall and before the return fader), light and fast, about 50 percent feedback. A second return fed from the hall return is
+not possible: `send_setzen` takes a track or group as source only.
+
+**Check:** `spektrum` shows notches travelling across the sweep period.
+
+**Pitfall:** on kick or sub; the comb thins the low end in mono.
+
+Source: Pejrolo/Metcalfe 2017, comb filtering and flanging.
+
+## K35: Convolve with a sound that is not a room
+
+**When:** a line should take on the sound of a voice or an object instead of a space.
+
+**Play:** `fx-federhall` as a send or insert: its `faltung` node `tank` convolves with a spring impulse response (`feder-ir.f32`), the one shipped impulse that is not a room
+(k1 Spring, k2 Dwell, k3 Tone). Mix 15 to 40 percent. The other shipped impulses are rooms (space-halle, raum, kammer, platte).
+
+**Why it works:** the book suggests putting aside the deconvolved room samples and loading any audio, a voice or an instrument
+recording, so the dry signal takes on that sound: a speaking or ringing texture.
+
+**Vary:** the book's own idea, a voice, a percussion hit or a vowel as the impulse, is not playable here: the `faltung` node reads a raw stereo float32 48 kHz `.f32` file from the
+sample root and no tool sets its `datei`, so an arbitrary WAV cannot be loaded.
+
+**Check:** `pegel` before using it in a take. Measured on `fx-federhall`: a tail at -48 dB in a gap where the dry signal is silent.
+
+**Pitfall:** a long impulse with high feedback elsewhere in the chain; keep the send low and the mix small.
+
+Source: Pejrolo/Metcalfe 2017, convolution beyond reverb.
+
+## K36: Cutoff as a harmonic number: warm up to the 6th, harsh from the 7th
+
+**When:** a bass or pad is "dull" or "harsh" and you only know the cutoff as a number of Hz that is right for one note and wrong for the next.
+
+**Play:** think of the cutoff as a multiple of the note, N x f0. The book: when the fundamental and the harmonics up to the sixth are the loudest the sound is rich and warm,
+when the seventh and above are louder it turns harsh and metallic. So N = 4 to 6 is round, N = 8 to 12 is bright. On a bass that holds one root the knob value follows from N:
+
+| Root | N | cutoff | `bass-reese` k1 (250 to 1440 Hz, log) |
+|---|---|---|---|
+| A1, 55 Hz | 6 | 330 Hz | 0.16 |
+| A1, 55 Hz | 8 | 440 Hz | 0.32 |
+| A1, 55 Hz | 12 | 660 Hz | 0.55 |
+
+```text
+folge bass bk:bass-reese 1bar
+noten bass 1/16  a1 ~ . . a1 . . . a1 ~ . . a1 . a1 .
+werte k1 1/16  .16 . . . .16 . . . .32 . . . .55 . . .
+```
+
+The k1 numbers follow from the range in the graph file (cutoff 250 to 1440 Hz, log, driven by the knob alone, no keytrack in `bass-reese`). Measured on a render with k1 0.32: the harmonics of A1 stay strong up to about the 8th, those of A2 up to the 4th, those of A3 up to the 2nd. Read `spektrum` before you trust the table for another sound.
+
+**Why it works:** the timbre of an acoustic or analogue sound is the volume ladder of its harmonics; a low-pass at N x f0 fixes which rung is the last loud one, whatever the note is. A fixed 440 Hz is N = 8 on A1 but N = 2 on A3, which is why the same patch sounds bright low and muffled high.
+
+**Vary:** let the line move N instead of Hz. For a bass that changes notes, write a copy of the graph with a keytrack slot: `modulation {aktion: "hinzu", name: "bass-reese", als: "<copy>", slot: {quelle: "note.hz", ziel: "lp.cutoff", tiefe: 1}}`. Without `als` the write replaces the graph file (no undo); `lp` is the filter block of `bass-reese`, other graphs name theirs differently (`modulation zeige`). Play the copy on a track instead of the original.
+Measured: `note.hz` counts semitones from middle C (261.6 Hz) and `tiefe` 1 moves the cutoff one semitone per semitone of the note, so N stays the same on every note (with k1 0.82 the edge sat at the 4th to 5th harmonic on A1, A2 and A3). The knob then sets the cutoff at middle C, that is N x 261.6 Hz, so the table above no longer applies: k1 0.65 is N 3, 0.82 is N 4, 0.95 is N 5, and the knob tops out at 1440 Hz, N 5.5. A lane on k1 then moves N between 3 and 5 per bar.
+
+**Check:** `spektrum` on a held A1 and a held A2 with the same k1: the last strong harmonic should be the same number on both once the keytrack is set; without it the higher note is duller.
+
+**Pitfall:** treating N as exact. The filter slope and the resonance move the audible edge by a harmonic or two; take the table as a start, not a result. On the sub (K3) there is nothing above the first harmonic to filter.
+
+Source: van Heerden 2016, harmonics and timbre, harmonic series and warmth.
+
+## K37: Detune locked to the tempo: beat = bpm / 60 x note value
+
+**When:** a pad or lead is detuned for width and its shimmer rubs against the groove, or you want the wobble to sit on the beat.
+
+**Play:** the beat of two tones is the difference of their frequencies (100 Hz against 108 Hz beats 8 times a second). Pick the beat as a note value of the tempo, then give the cents for the register
+(K26: cents = 1200 x log2(1 + beat / f)). The book's stereo detuner shifts the left channel down and the right up by the same number of Hz, so a dial of N Hz makes a beat of 2N Hz.
+
+| Tempo | Beat per quarter | per eighth | per side, quarter | shift at 220 Hz |
+|---|---|---|---|---|
+| 124 BPM | 2.067 Hz | 4.133 Hz | 1.033 Hz | +-8.1 cents |
+| 120 BPM | 2.000 Hz | 4.000 Hz | 1.000 Hz | +-7.9 cents |
+
+Put the `fx-micropitch` insert on the pad track or on a send (`insert_setzen`, art "bk", graph "fx-micropitch"): k1 Detune is 0 to 50 cent (0.5 = 12 cent, the curve between is not listed: find the
+value for 8.1 cents with `oszilloskop`), k4 Wobble to 0 so that the beat stays locked, k5 Mix 0.5.
+
+**Why it works:** a free-running chorus beats at a rate that has nothing to do with the bar, so it smears against the hats. A beat on the quarter is one swell per beat, on the eighth two: the shimmer becomes part of the groove. The book also moves the two sides in opposite directions so the average pitch stays put (a one-sided detune sounds flat or sharp).
+
+**Vary:** a rate per section: the quarter in the break, the eighth in the drop (`insert.<stage id>.k1` lane or two scenes); the beat doubles when the cents double.
+
+**Check:** `oszilloskop` on a held note: the level breathes once per quarter at the set tempo; count four breaths in four beats. `mischung`: mono sum should not cancel.
+
+**Pitfall:** one cents value for a whole chord. The beat in Hz grows with the pitch (K26), so the chord's top note beats faster than its root; size the cents for the root or put only the pad's body through the stage. Never the bass.
+
+Source: van Heerden 2016, beating tones and tempo-derived detune.
+
+## K38: Primal sound: slow a recording down together with its pitch
+
+**When:** a pad or hit sounds like a synth in a drawer and you want something big, familiar and a little uncanny under it.
+
+**Play:** take a small natural sound (a bird, a click, a breath, a heartbeat) and play it far lower with speed and pitch coupled, as a record slows down: the book turns small birds into giant dinosaurs. Cut the recording with `sampler`
+(`ton {id, von, bis?, grund?}` makes a playable tone that sounds at the pitch of the note you play relative to its root note, `grund` is the root as a MIDI note, 60 = C3), then play it 12 to 24 semitones below the root:
+
+```text
+folge urtier bk:<the graph that ton returned> 2bar
+noten urtier 1/4  c1 ~ ~ ~ | . . . .
+```
+
+Put it low and quiet under a pad (start at about -12 to -18 dB against it; my starting value, not measured, set it with `pegel` and the ear) with a long hall send (`mix.md` X9 for the tail).
+
+**Why it works:** coupled speed and pitch keeps the harmonic intervals of the source and adds no processing artefacts; the sound stays recognisable but its scale changes. The book insists on this over a duration-preserving pitch shift for exactly that reason (artefacts).
+
+**Vary:** two copies, one at -12 and one at -24, as a pair of octaves; a recorded heartbeat at -12 for a slow pulse under a drone.
+
+**Check:** `spektrum`: the energy sits where the transposed note says, and the length of a one-shot has grown by the same factor (a note an octave down lasts twice as long: the sampler reads at the played frequency divided by the root frequency, limited to 1/16 to 8 times, so 12 to 24 semitones down is inside the limit of 48).
+
+**Pitfall:** `proj_warp` is not the tool for this. `transpose_st` and `detune_ct` act only in the `complex` and `tones` modes, which keep the length and add the artefacts the book avoids; in `repitch` the pitch follows the project tempo, not a per-clip setting.
+
+Source: van Heerden 2016, primal sound.

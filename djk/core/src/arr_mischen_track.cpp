@@ -15,14 +15,9 @@ namespace {
 
 inline void pan_gain(float pan, float& gl, float& gr) {
   const float p = std::clamp(pan, -1.0f, 1.0f);
-#ifdef CYPHERDJ_MUTATION_ARR_PAN_LINEAR
-  gl = 0.5f * (1.0f - p);   // Fehlerfall: lineares Gesetz, −6 dB in der Mitte
-  gr = 0.5f * (1.0f + p);
-#else
   const float th = (p + 1.0f) * 0.78539816339744830962f;
   gl = std::cos(th);
   gr = std::sin(th);
-#endif
 }
 
 }  // namespace
@@ -33,15 +28,6 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
   const bool* vsolo_fest = L.vsolo_fest;
   const float* const* gsend = L.gsend;
   if (ins_.hat(i) && !kette_einheit_.test(i)) {   // strand 12 B2: a track of kette_einheit_ ran its chain in its unit
-#ifdef CYPHERDJ_MUTATION_INS_NACH_FADER
-    {   // error case: the chain sits after the fader (the base value of the fader is applied first, the loop below then multiplies by 1)
-      const float f0 = db_lin(w_[i][0].w);
-      for (int t = 0; t < m; ++t) {
-        bus_l_[i][t] *= f0;
-        bus_r_[i][t] *= f0;
-      }
-    }
-#endif
     ins_.kette(i, snap_ ? &snap_->kette[i] : nullptr, bus_l_[i], bus_r_[i], m);
   }
   // 1.10 slice 4b T13: the track is aligned with the track of the longest chain (arrival T_trk); its sends are taken from the aligned signal
@@ -54,9 +40,6 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
   // track (dead zone over the whole block, no tail, states clear) skips the work. With the art FILTER nothing of this runs and the DjFilter path below is what it was.
   {
     const Wert fi = wert_ueber(i, ARR_F_FILTER);   // S1b K5: a cell envelope wins over the knob
-#ifdef CYPHERDJ_MUTATION_ARR_COLOR_ART_STARR
-    const int col_art_ = 0;   // error case: the colour art is never taken over, the track always runs the DjFilter
-#endif
     if (col_art_ != col_lage_[i]) {   // the art changed since this track last ran its filter stage
       if (col_lage_[i] == 0) filt_[i].leeren();
       col_[i].setze(col_art_, col_param_, col_spb_);   // an art change clears the instance (back to FILTER: idle, nothing runs)
@@ -150,9 +133,6 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
         }
         // Container core K7: the kill (spur/<n>/kill/<band>, 0/1) scales the band gain by (1 - kill), as Kanalzug does; the eq value itself is never touched, so the stored eq returns on release.
         const Wert& fk = w_[i][ARR_F_KILL0 + b];
-#ifdef CYPHERDJ_MUTATION_SPUR_KILL_OHNE_RUECKKEHR
-        if ((fk.vl ? fk.vl[0] : fk.w) > 0.5f) w_[i][ARR_F_EQ0 + b].w = -200.0f;   // error case: the kill overwrites the stored eq value, nothing brings it back
-#endif
         if (fk.vl) {
           for (int t = 0; t < m; ++t) {
             const float v = fk.vl[t];
@@ -189,13 +169,8 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
     }
     iso_lage_[i] = lage;
   }
-#ifndef CYPHERDJ_MUTATION_MONITOR_NACH_FADER
   // 1.8 T1 (slice 3b-lite): the dry monitor of an external input joins the track here, after the chain and the delay (no latency of the chains), before the fader loop below
   if (mon_[i].klingt) monitor_spur_addieren(i, m, bus_l_[i], bus_r_[i]);
-#endif
-#ifdef CYPHERDJ_MUTATION_INS_SC_NACH_KETTE
-  if (ins_.schluessel_maske().test(i)) ins_.schluessel_sichern(i, bus_l_[i], bus_r_[i], m);
-#endif
   // Container core K7: the track pfl (spur/<n>/pfl, rides on the cue field) puts the track signal as it stands here (behind trim, chain, filter, EQ and kill, in front of fader, pan and the mute fade, like the
   // group cue and the PFL of a container strip) into the cue sum; the master path is not touched. With the row at 0 nothing is written: the cue bus stays bit-identical.
   if (cue_l_ && cue_r_) {
@@ -219,12 +194,7 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
   const Wert& mu = w_[i][2];
   const Wert& so = w_[i][3];
   float lin = db_lin(fa.w), gl = 0.0f, gr = 0.0f;
-#ifdef CYPHERDJ_MUTATION_INS_NACH_FADER
-  const bool fader_schon = ins_.hat(i);   // error case: the fader was applied before the chain
-  if (fader_schon) lin = 1.0f;
-#else
   constexpr bool fader_schon = false;
-#endif
   pan_gain(pa.w, gl, gr);
   float sp = spitze_[i];
   float g_ms = ms_gain_[i];
@@ -260,11 +230,7 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
         fx_auf_[u][fx_s] = auf;
         b.setze(fx_art_[u], fx_beats_[u], fx_wet_[u], fx_p1_[u], fx_an_[u] && auf);
       }
-#ifdef CYPHERDJ_MUTATION_ARR_FX_OHNE_SCHWANZ
-      fx_weg = fx_weg || (auf && b.klingt());   // error case: closing the input drops the instance at once, the tail is cut
-#else
       fx_weg = fx_weg || b.klingt();
-#endif
     }
   }
   // Loop lane strip K4: spur/<n>/fx/3 with a graph on fx/3 sends what the track adds into its target into the fx/3 bus input instead (scaled by the container strip in the core); assign and release blend over
@@ -300,36 +266,17 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
     const bool solo = (so.vl ? so.vl[t] : so.w) >= 0.5f;
     const bool gruppe_solo = gso_t ? gso_t[t] : gso_f;
     const float ziel = (stumm || (solo_irgendwo && !solo && !gruppe_solo)) ? 0.0f : 1.0f;
-#ifdef CYPHERDJ_MUTATION_ARR_MUTE_HART
-    g_ms = ziel;   // Fehlerfall: Mute und Solo ohne Blende (Knack)
-#else
     if (g_ms < ziel) g_ms = std::min(ziel, g_ms + 1.0f / ARR_STUMM_BLENDE);
     else if (g_ms > ziel) g_ms = std::max(ziel, g_ms - 1.0f / ARR_STUMM_BLENDE);
-#endif
     const float l = bl[t] * lin * gl * g_ms;
     const float r = br[t] * lin * gr * g_ms;
     if (abg_post) {   // tap, track post: the same sample the track sends on (the monitor joined the bus before this loop, so it is part of it)
-#ifdef CYPHERDJ_MUTATION_ABGRIFF_VOR_FADER
-      abg_l_[t] = bl[t];   // error case: the tap is taken in front of the fader, pan and mute fade
-      abg_r_[t] = br[t];
-#else
       abg_l_[t] = l;
       abg_r_[t] = r;
-#endif
     }
     for (int q = 0; q < nk; ++q) {   // the capture point of the track post: what the track sends on to its target after fader, pan and mute/solo fade
-#ifdef CYPHERDJ_MUTATION_SC_POST_VOR_FADER
-      kpl[q][t] = bl[t];   // error case: the post key is the chain output, before fader, pan and mute
-      kpr[q][t] = br[t];
-#else
-#ifdef CYPHERDJ_MUTATION_NUR_SCHLUESSEL_STUMM
-      kpl[q][t] = l * gz;   // error case (T9): the render mask zeroes the key as well
-      kpr[q][t] = r * gz;
-#else
       kpl[q][t] = l;
       kpr[q][t] = r;
-#endif
-#endif
     }
     const float lz = l * gz, rz = r * gz;   // what the track adds into its target (the key above is taken before the mask)
     if (puffer) {   // loop lane strip K3/K4: held back, the second pass below runs the fx chain and splits off the fx/3 share (the target blend advances as in the cases below)
@@ -352,26 +299,10 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
       blende = zw < 1.0f;
     }
     if (n_sends) {   // post fader, pan and mute/solo of the track (P5), times the fade of its group (P14)
-#ifdef CYPHERDJ_MUTATION_ARR_SEND_OHNE_GRUPPEN_BLENDE
-      const float gb = 1.0f;   // error case: a muted group does not silence the sends of its members
-#else
       const float gb = gbl ? gbl[t] : 1.0f;
-#endif
       // pre tap: the chain output times the mute/solo fade, without fader and pan (spec D6)
-#if defined(CYPHERDJ_MUTATION_INS_PRE_NACH_FADER)
-      const float pl = l, pr = r;   // error case: the pre tap is taken after the fader
-#elif defined(CYPHERDJ_MUTATION_INS_PRE_OHNE_MUTE)
-      const float pl = bl[t], pr = br[t];   // error case: the pre tap ignores mute and solo
-#else
       const float pl = bl[t] * g_ms, pr = br[t] * g_ms;
-#endif
-#ifdef CYPHERDJ_MUTATION_ARR_SEND_PRE
-      const float sl = bl[t], sr = br[t];   // error case: send before fader, pan and mute
-#elif defined(CYPHERDJ_MUTATION_ARR_SEND_OHNE_MUTE)
-      const float sl = bl[t] * lin * gl, sr = br[t] * lin * gr;   // error case: send before the mute/solo fade
-#else
       const float sl = l, sr = r;
-#endif
       for (int q = 0; q < ARR_RETURNS; ++q) {
         if (!sd[q].aktiv) continue;
         if (sd[q].rampe) {   // send lane: part one over [0, ts), after a loop seam part two
@@ -418,19 +349,11 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
       if (fx3) {
         float a = fx3_zuw_[i] ? 1.0f : 0.0f;
         if (fx3_rest_[i] > 0) {
-#ifdef CYPHERDJ_MUTATION_ARR_FX3_OHNE_BLENDE
-          fx3_rest_[i] = 0;   // error case: the assignment jumps, no blend
-#else
           const float v = 1.0f - static_cast<float>(fx3_rest_[i]) / ARR_FX3_BLENDE;
           a = fx3_von_[i] + (a - fx3_von_[i]) * (v * v * (3.0f - 2.0f * v));
           --fx3_rest_[i];
-#endif
         }
         fx3_gew_[i] = a;
-#ifdef CYPHERDJ_MUTATION_ARR_FX3_KOPIE
-        d3l[t] += nl * a;   // error case: the share stays on the normal path as well (copy, not insert)
-        d3r[t] += nr * a;
-#else
         float gk = 1.0f;   // the group gain of the send: fader of the group and its ancestors times the fade product
         if (g3b) {
           gk = g3b[t];
@@ -443,7 +366,6 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
         d3r[t] += nr * a * gk;
         nl *= 1.0f - a;
         nr *= 1.0f - a;
-#endif
       }
       if (!al) {
         zl[t] += nl;
@@ -462,9 +384,6 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
   ziel_w_[i] = zw;
   if (nk) ins_.post_fertig(i, m);
   if (abg_post) abg_ernte(abg_l_, abg_r_, m);
-#ifdef CYPHERDJ_MUTATION_MONITOR_NACH_FADER
-  if (mon_[i].klingt) monitor_spur_addieren(i, m, zl, zr);   // error case (1.8 T1): the monitor joins the target after the fader loop, so fader, pan, mute and solo do not act on it
-#endif
 }
 
 }  // namespace cdj

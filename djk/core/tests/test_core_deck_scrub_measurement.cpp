@@ -6,7 +6,6 @@
 //   rückwärts   Energie im Rückwärtsstück gegenüber dem normalen Spiel
 //   Stillstand  Spitze, solange die Hand hält
 // Mit CDJ_SCRUB_WAV=<Ordner> schreibt der Test scrub.wav und normal.wav (float32, stumm, nur Datei) und druckt die Zahlen.
-// Fehlerfall: CYPHERDJ_MUTATION_SCRUB_OHNE_GLAETTUNG (die Position springt je Zyklus auf die Hand) muss R sprengen (WILL_FAIL).
 #include <unistd.h>
 
 #include <cmath>

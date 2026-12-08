@@ -30,9 +30,6 @@ inline float lin_db_(float g) { return 20.0f * std::log10(std::max(g, 1e-10f)); 
 static_assert(ARR_AUTO_FADER == 0 && ARR_AUTO_PAN == 1 && ARR_AUTO_MUTE == 2 && ARR_AUTO_SOLO == 3, "lane target = mixer field");
 // The lane of a track for field 0..3 (fader, pan, mute, solo), or nullptr. Never by position: a pan lane may sit before the fader lane.
 const ArrAutoLane* feld_lane(const ArrSpur& sp, int feld) {
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_LANE_NULL   // error case: lane 0 by position is taken as the fader lane (a pan lane in front plays as gain)
-  if (feld == ARR_AUTO_FADER) return sp.n_auto > 0 ? sp.auto_lanes : nullptr;
-#endif
   for (int k = 0; k < sp.n_auto; ++k)
     if (sp.auto_lanes[k].ziel == feld && !sp.auto_lanes[k].relativ) return &sp.auto_lanes[k];   // ARR_AUTO_FADER..SOLO = field 0..3
   return nullptr;
@@ -68,42 +65,22 @@ const ArrAutoLane* slot_lane(const ArrSnapshot& sn, int slot, int feld) {
   if (slot < ARR_SPUREN) return feld_lane(sn.spur[slot], feld);
   if (slot >= ARR_AUTO_GRP0) {
     if (feld != ARR_AUTO_FADER) return nullptr;
-#ifdef CYPHERDJ_MUTATION_ARR_GRP_FADER_SLOT_VERSATZ   // error case: a group reads the fader lane of the next group
-    const int g = (slot - ARR_AUTO_GRP0 + 1) % ARR_GRUPPEN;
-#else
     const int g = slot - ARR_AUTO_GRP0;
-#endif
     return sn.grp_fader_da[g] ? &sn.grp_fader[g] : nullptr;
   }
   const int r = slot - ARR_SPUREN;
-#ifdef CYPHERDJ_MUTATION_ARR_RET_PAN_ALS_FADER   // error case: on a return slot the pan lane is served for the fader field and nothing for pan
-  return feld == ARR_AUTO_FADER && sn.ret_pan_da[r] ? &sn.ret_pan[r] : nullptr;
-#endif
   if (feld == ARR_AUTO_PAN) return sn.ret_pan_da[r] ? &sn.ret_pan[r] : nullptr;
   if (feld != ARR_AUTO_FADER) return nullptr;
-#ifdef CYPHERDJ_MUTATION_ARR_RET_FADER_SLOT_VERSATZ   // error case: a return reads the fader lane of the next return
-  const int rf = (r + 1) % ARR_RETURNS;
-#else
   const int rf = r;
-#endif
   return sn.ret_fader_da[rf] ? &sn.ret_fader[rf] : nullptr;
 }
 const ArrAutoLane* slot_rel(const ArrSnapshot& sn, int slot, int feld) { return slot < ARR_SPUREN ? feld_rel(sn.spur[slot], feld) : nullptr; }
 // The end of the value stack: the sum is clamped to the range of the target (the ranges of the absolute lanes: fader -200..6 dB, pan -1..1, device 0..1).
 inline float stapel_klemme(int feld, float v) {
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_REL_OHNE_KLEMME   // error case: the stack is not clamped
-  (void)feld;
-  return v;
-#else
   return feld == ARR_AUTO_PAN ? std::clamp(v, -1.0f, 1.0f) : std::clamp(v, -200.0f, 6.0f);
-#endif
 }
 inline float stapel_klemme_geraet(float v) {
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_REL_OHNE_KLEMME
-  return v;
-#else
   return std::clamp(v, 0.0f, 1.0f);
-#endif
 }
 
 // The value stack of one device parameter at project beat p: the absolute lane (`ab`, cursor `al`), the relative lane (`rel`, cursor `rl`), either may be nullptr. Cursors are searched anew
@@ -135,14 +112,7 @@ inline bool geraet_stapel(const ArrAutoLane* ab, AutoLane* al, const ArrAutoLane
 void Arrangement::auto_segment(const Karte& k, int64_t a, int64_t b, int64_t s0) {
   if (!snap_ || (snap_->n_auto_lanes == 0 && snap_->n_klanes == 0 && snap_->n_mod == 0) || b <= a) return;   // 1.12 slice 6: an insert or rack lane needs the project beat too; strand 6: a modulator too (D4)
   const int von = static_cast<int>(a - s0), bis = static_cast<int>(b - s0);
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_BEAT_LINEAR
-  {   // error case: the project beat is linear between the two ends of the sub-block (wrong inside a tempo ramp)
-    const double pa = projekt_beat(k, static_cast<double>(s0 + von)), pb = projekt_beat(k, static_cast<double>(s0 + bis));
-    for (int t = von; t < bis; ++t) ap_[t] = pa + (pb - pa) * static_cast<double>(t - von) / static_cast<double>(bis - von);
-  }
-#else
   for (int t = von; t < bis; ++t) ap_[t] = projekt_beat(k, static_cast<double>(s0 + t));
-#endif
   if (auto_bis_ > auto_von_ && von == auto_bis_) {
     auto_bis_ = bis;   // the next sub-block of the same run (seam, or the block was split)
   } else {
@@ -161,11 +131,7 @@ void Arrangement::auto_tausch(const ArrSnapshot* neu, int64_t s) {
       const ArrAutoLane* nr = neu ? slot_rel(*neu, i, f) : nullptr;
       const bool ue = auto_ueber_[i][f];
       // D6: deleting the lane clears the override, checked here at the swap (also while stopped); the state is reported. A swap that keeps the lane keeps it.
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_UEBER_TAUSCH_LOESCHT
-      if (ue) {   // error case: every swap clears the override
-#else
       if (ue && !neu_lane) {
-#endif
         auto_ueber_loeschen(i, f, s);
       }
       if (neu_lane) {
@@ -205,11 +171,7 @@ void Arrangement::auto_tausch(const ArrSnapshot* neu, int64_t s) {
 // [auto_von_, auto_bis_)). Without a running sample (transport stands, waits) there is no call; the sink treats a missing call as "lane gone".
 void Arrangement::auto_geraet() {
   if (!snap_ || snap_->n_auto_lanes == 0 || auto_bis_ <= auto_von_) return;
-#ifdef CYPHERDJ_MUTATION_ARR_GERAET_ERSTES_SAMPLE
-  const double p = ap_[auto_von_];   // error case: the value at the FIRST running sample of the block
-#else
   const double p = ap_[auto_bis_ - 1];
-#endif
   for (int i = 0; i < ARR_SPUREN; ++i) {
     const ArrSpur& sp = snap_->spur[i];
     if (sp.n_auto == 0) continue;
@@ -407,13 +369,6 @@ void Arrangement::auto_ueber_loeschen(int i, int f, int64_t sample) {
 // The state change itself, called only for a real change. The hand (or the lane) takes over at `sample`: auto_block plays the old source before it and the new one from it.
 void Arrangement::auto_ueber_setzen(int i, int f, bool an, int64_t sample) {
   int8_t& n = auto_ueber_n_[i][f];
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_UEBER_ZWEI_UEBERSCHREIBT
-  if (n >= 1) {   // error case: a second change in the block takes the first as passed, and its blend start is overwritten
-    auto_ueber_alt_[i][f] = auto_ueber_[i][f];
-    n = 0;
-    --auto_ueber_offen_;
-  }
-#endif
   if (n == 0) {
     auto_ueber_alt_[i][f] = auto_ueber_[i][f];
     auto_ueber_s_[i][f] = sample;
@@ -429,11 +384,7 @@ void Arrangement::auto_ueber_setzen(int i, int f, bool an, int64_t sample) {
   }
   auto_ueber_[i][f] = an;
   auto_pickup_[i][f] = false;   // the pickup of this override start is used up (or was not needed)
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_UEBER_ZWEI_UEBERSCHREIBT
-  if (f < AUTO_BLENDE_FELDER) blende_s_[i][f] = sample;
-#elif !defined(CYPHERDJ_MUTATION_ARR_AUTO_UEBER_OHNE_BLENDE)
   if (f < AUTO_BLENDE_FELDER) blende_vormerken(i, f, sample);   // D7: the source changes between lane and hand, 480 samples (mute and solo jump, the mixer fade applies)
-#endif
   auto_ereignis_melden(i, f, an, sample);
 }
 
@@ -451,11 +402,7 @@ bool Arrangement::auto_kann_uebersteuern(int spur, int feld) const {
 
 bool Arrangement::auto_uebersteuern(int spur, int feld, bool an, int64_t sample) {
   if (spur < 0 || spur >= ARR_AUTO_SLOTS || feld < 0 || feld >= AUTO_FELDER) return false;
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_FREIGABE_IM_STOPP
-  if (status_ != ArrStatus::spielt) return false;   // error case: the re-enable is refused while stopped as well
-#elif !defined(CYPHERDJ_MUTATION_ARR_AUTO_UEBER_IM_STOPP)
   if (an && status_ != ArrStatus::spielt) return false;   // D5: while the transport does not play, no override starts
-#endif
   if (!snap_ || !slot_lane(*snap_, spur, feld)) return false;   // nothing to override
   if (auto_ueber_[spur][feld] == an) return false;
   if (!an && status_ != ArrStatus::spielt) {   // D6: re-enable while stopped just clears the state (nothing plays, no blend), like auto_alle_freigeben
@@ -491,10 +438,8 @@ bool Arrangement::auto_lane_wert(int regler, float& wert) {
   // only spur/1..128/{fader,pan,mute,solo}, ret/<r>/fader and grp/<g>/fader (spur_regler_ holds exactly those, regler_binden)
   if (sp < 0 || fe < 0 || fe >= AUTO_FELDER || spur_regler_[sp][fe] != regler) return false;
   if (!slot_lane(*snap_, sp, fe)) return false;
-#ifndef CYPHERDJ_MUTATION_ARR_AUTO_UEBER_PICKUP_IMMER
   if (auto_ueber_[sp][fe] || auto_pickup_[sp][fe] || !auto_war_[sp][fe]) return false;   // overridden, already picked up, or the lane has not played yet
   auto_pickup_[sp][fe] = true;
-#endif
   wert = auto_lane_v_[sp][fe];
   return true;
 }
@@ -513,11 +458,7 @@ void Arrangement::auto_ueber_abschluss(int64_t s_ende) {
 
 void Arrangement::auto_stopp(int64_t s) {
   if (!snap_) return;
-#ifdef CYPHERDJ_MUTATION_ARR_RET_STOPP_HART   // error case: a return takes the Stellwerk value back at once at the stop (no blend)
-  for (int i = 0; i < ARR_SPUREN; ++i)
-#else
   for (int i = 0; i < ARR_AUTO_SLOTS; ++i)
-#endif
     for (int f = 0; f < AUTO_BLENDE_FELDER; ++f)
       if ((slot_lane(*snap_, i, f) || slot_rel(*snap_, i, f)) && !auto_ueber_[i][f]) blende_vormerken(i, f, s);   // an overridden field plays the hand on: no source change
 }
@@ -560,11 +501,7 @@ void Arrangement::auto_block(int64_t s0, int m) {
       const int t_ue = ue_n >= 1 ? static_cast<int>(std::clamp<int64_t>(auto_ueber_s_[i][f] - s0, 0, m)) : 0;
       const int t_ue2 = ue_n >= 2 ? static_cast<int>(std::clamp<int64_t>(auto_ueber_s2_[i][f] - s0, 0, m)) : 0;
       const bool ue_ganz = ue_n == 0 ? ue_neu : (ue_n == 1 && ue_alt && ue_neu);   // the hand plays the whole block
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_REL_BEI_UEBERSTEUERUNG
-      const bool ue_stapel = ue_ganz && !rel;   // error case: a relative lane stays on the hand value
-#else
       const bool ue_stapel = ue_ganz;           // D9: the hand yields the whole stack
-#endif
       if ((!(lane || rel) || ue_stapel) && blende_n_[i][f] <= 0 && blende_s_[i][f] == KEIN) {   // no lane, or the hand plays the whole block: the Stellwerk course stands
         auto_war_[i][f] = false;
         continue;
@@ -587,11 +524,7 @@ void Arrangement::auto_block(int64_t s0, int m) {
         const bool ue = ue_n == 0 ? ue_neu : (t < t_ue ? ue_alt : (ue_n == 1 || t >= t_ue2 ? ue_neu : !ue_alt));   // the hand plays this sample (override)
         const bool im_lauf = t >= auto_von_ && t < auto_bis_;
         const bool abs_spielt = lane && !ue && im_lauf;
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_REL_BEI_UEBERSTEUERUNG
-        const bool rel_spielt = rel && im_lauf;   // error case: the relative lane is added to the hand value as well
-#else
         const bool rel_spielt = rel && !ue && im_lauf;
-#endif
         [[maybe_unused]] float rel_nach = 0.0f;   // only the mutation ARR_AUTO_REL_OHNE_BLENDE: the summand that is added after the blend
         if (abs_spielt || rel_spielt) {
           const double p = ap_[t];
@@ -604,11 +537,7 @@ void Arrangement::auto_block(int64_t s0, int m) {
           p_vorher = p;
           v = abs_spielt ? al.wert_bei(p) : quelle;   // the stack: absolute lane, else the base value ...
           if (rel_spielt) {                            // ... plus the relative lane, clamped
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_REL_OHNE_BLENDE
-            rel_nach = rl.wert_bei(p);   // error case: added after the blend below
-#else
             v = stapel_klemme(f, v + rl.wert_bei(p));
-#endif
           }
           if (fader || pan) {   // mute and solo are 0/1 jumps: taken exactly, no hold
             if (anfang && (t != auto_von_ || !auto_war_[i][f])) auto_halt_n_[i][f] = 0;   // a new run (start, seam) takes the exact value first
@@ -633,12 +562,6 @@ void Arrangement::auto_block(int64_t s0, int m) {
           if (t == t0) blende_s_[i][f] = KEIN;
           if (t == t1) blende_s2_[i][f] = KEIN;
         }
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_BLENDE_HART
-        if (fader) blende_n_[i][f] = 0;   // error case: no blend, the fader jumps in one sample
-#endif
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_PAN_BLENDE_HART
-        if (pan) blende_n_[i][f] = 0;   // error case: no blend, pan jumps in one sample
-#endif
         if (blende_n_[i][f] > 0) {   // 1.12 slice 5: v is the whole stack here, so the blend ends on it
           const int k = ARR_STUMM_BLENDE - blende_n_[i][f] + 1;   // 1..480
           const float anteil = static_cast<float>(k) / static_cast<float>(ARR_STUMM_BLENDE);
@@ -651,9 +574,6 @@ void Arrangement::auto_block(int64_t s0, int m) {
           }
           --blende_n_[i][f];
         }
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_REL_OHNE_BLENDE
-        if (rel_nach != 0.0f) v = stapel_klemme(f, v + rel_nach);
-#endif
         buf[t] = v;
         vorher = v;
         // Skip ahead inside a running hold. The samples t+1..t+r would each evaluate the lane only to find the exact value within the tolerance
@@ -663,22 +583,14 @@ void Arrangement::auto_block(int64_t s0, int m) {
         // At most one try per hold window, and none in a window that began because the lane left the tolerance (auto_probe_aus_): if the try fails
         // (the lane leaves the tolerance, another segment, an s-curve), the rest of the window runs per sample up to the next latch. Latches by expiry are
         // at least auto_schritt_ samples apart, so the worst case is one extra evaluation per hold step (17/16 of the per-sample cost), however steep the lane.
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_REL_OHNE_BLENDE
-        const bool stapel_voraus = !rel;   // the mutation adds the summand after the hold: no skipping with a relative lane
-#else
         const bool stapel_voraus = true;
-#endif
         if (gehalten_lane && stapel_voraus && auto_vorausschau_ && auto_schritt_ > 1 && auto_halt_n_[i][f] > 1 && blende_n_[i][f] == 0 && !auto_probe_aus_[i][f]) {
           int r = std::min({auto_halt_n_[i][f], auto_bis_ - 1 - t, m - 1 - t});
           if (t0 > t) r = std::min(r, t0 - t - 1);   // the source change at t0 is a per-sample step
           if (t1 > t) r = std::min(r, t1 - t - 1);
           if (ue_n >= 1 && t_ue > t) r = std::min(r, t_ue - t - 1);   // the hand takes over (or gives back) at t_ue and t_ue2 (mute and solo have no blend, so no t0)
           if (ue_n >= 2 && t_ue2 > t) r = std::min(r, t_ue2 - t - 1);
-#ifdef CYPHERDJ_MUTATION_ARR_AUTO_VORAUS_NAHT
-          if (r >= 2) {   // error case: the loop seam is not looked for
-#else
           if (r >= 2 && abfall > t + r) {
-#endif
             float v_ende = 0.0f;
             bool ok = true;
             if (lane) {
@@ -690,16 +602,12 @@ void Arrangement::auto_block(int64_t s0, int m) {
             }
             // The stack: on the segment each cursor stays on, an allowed form (0 linear, 2 jump) is affine in the beat, so the sum of the absolute and the relative lane is
             // affine too, hence monotone; the clamp is monotone as well. The tolerance test at the end of the look-ahead then covers every sample in between.
-#ifndef CYPHERDJ_MUTATION_ARR_AUTO_REL_VORAUS_OHNE   // error case: the relative lane is left out of the look-ahead (the held value runs on while the sum leaves the tolerance)
             if (ok && rel) {
               float v_rel = 0.0f;
               ok = rl.vorausschau(ap_[t + r], v_rel);
               v_ende = stapel_klemme(f, v_ende + v_rel);
             }
-#endif
-#ifndef CYPHERDJ_MUTATION_ARR_AUTO_VORAUS_TOL
             ok = ok && !(std::fabs(v_ende - auto_halt_v_[i][f]) > halt_schwelle);   // (error case without this: a lane that left the tolerance is held)
-#endif
             if (ok) {
               std::fill(buf + t + 1, buf + t + r + 1, auto_halt_v_[i][f]);
               auto_halt_n_[i][f] -= r;

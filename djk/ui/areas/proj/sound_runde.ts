@@ -14,15 +14,16 @@ import { sucheSpur, type Projekt, type Spur } from '../../project/model.ts';
 import { STILLE_DB } from '../../project/sound_contract.ts';
 import type { Teilmessung } from '../../project/sound_measurement.ts';
 import {
-  ZIELE, KEIN_KNOPF_TEXT, UEBERSCHUSS, VERGLEICH_PLAN, VERGLEICH_TOTMANN_MS, MAX_MESSUNGEN, MAX_MESSUNGEN_LEER, STAPEL, MAX_BEATS, istPlatz, istSchritt,
+  ZIELE, KEIN_KNOPF_TEXT, gebundenText, UEBERSCHUSS, VERGLEICH_PLAN, VERGLEICH_TOTMANN_MS,
+  MAX_MESSUNGEN, MAX_MESSUNGEN_LEER, STAPEL, MAX_BEATS, istPlatz, istSchritt,
   type Merkmale, type Messung, type Platz, type PlatzName, type RundeLage, type RundePlan, type RundeZustand, type Schritt, type Stammbaum,
 } from '../../project/sound_runde_contract.ts';
 import {
   annehmbar, auffuellen, aufgeloest, ausgleichDb, deckelWeg, imDeckel,
-  bauePlatz, baumGilt, bildVon, hoerDiff, kandidaten, merkmale, platzA, schluesselVon, stammbaumNachWahl,
+  bauePlatz, baumGilt, bildVon, hoerDiff, kandidaten, knopfBindungen, merkmale, platzA, schluesselVon, stammbaumNachWahl,
   einsatzZurueck, stammbaumZurueck, taugt, wegVon, weiter, zielZurueck, zurueckBefehle,
   wirkung,
-  type Gemessen, type Kandidat,
+  type Gemessen, type Kandidat, type KnopfBindungen,
 } from '../../project/sound_runde.ts';
 
 type Quelle = 'andreas' | 'cypher';
@@ -91,7 +92,7 @@ interface Gedaechtnis {
 
 interface Runde {
   nr: number; slug: string; spurId: string; spurName: string; graph: string; rev: number; schritt: Schritt; schwelle: number; von: number; bis: number;
-  tabelle: Parameter[]; basis: Werte; gesperrt: Set<string>; kand: Kandidat[]; hoechstens: number;
+  tabelle: Parameter[]; basis: Werte; gesperrt: Set<string>; bindungen: KnopfBindungen; kand: Kandidat[]; hoechstens: number;
   zustand: RundeZustand; grund?: string; text?: string; hinweis?: string;
   a: Messung | null; gemessen: Gemessen[]; angenommen: Gemessen[]; gewaehlt: Gemessen[]; plaetze: Platz[]; aktiv: PlatzName;
   gedaechtnis: Gedaechtnis; lauf: Promise<void>;
@@ -107,15 +108,6 @@ const werteDer = (s: Spur): Werte => ((s.geraet as { parameter?: Werte } | undef
 const graphDer = (s: Spur): string => (s.geraet as { graph: string }).graph;
 const istBk = (s: Spur | undefined): s is Spur => s?.geraet?.art === 'intern' && s.geraet.name === 'bk';
 const basisSchluessel = (b: Werte): string => Object.entries(b).sort(([x], [y]) => knopfNr(x) - knopfNr(y)).map(([k, v]) => `${k}=${v.toFixed(6)}`).join(',');
-// the knobs a lane or a clip envelope of the track drives: they are never measured and never a place
-function gesperrteKnoepfe(s: Spur): Set<string> {
-  const aus = new Set<string>();
-  const ziel = (z: unknown): void => { const m = typeof z === 'string' ? /^geraet\.(k[1-9][0-9]?)$/.exec(z) : null; if (m) aus.add(m[1]); };
-  for (const l of s.automation ?? []) ziel(l.ziel);
-  for (const c of s.clips) for (const h of c.huellkurven ?? []) ziel(h.ziel);
-  return aus;
-}
-
 export class KlangRunde {
   private readonly a: KlangRundeAbhaengig;
   private r: Runde | null = null;
@@ -308,19 +300,19 @@ export class KlangRunde {
     this.r = null;
     if (alt) void this.beendeVergleich(alt, true);
     void this.st.ende();
-    const basis = this.werteVon(s, tabelle), gesperrt = gesperrteKnoepfe(s);
+    const basis = this.werteVon(s, tabelle), bindungen = knopfBindungen(o.projekt, s), gesperrt = bindungen.gesperrt;
     const loop = o.projekt.loop;
     const von = loop.an ? loop.von_beat : 0, bis = loop.an ? Math.min(loop.bis_beat, von + MAX_BEATS) : MAX_BEATS;
     const g = this.gedaechtnisVon(`${o.slug}|${s.id}|${graph}`, basis, schritt);
     const roh = (nicht: Set<string>): Kandidat[] => kandidaten({ tabelle, werte: basis, schwelle: ZIELE[schritt], gesperrt, nicht,
-      vorwissen: g.vorwissen, versatz: g.versatz });
+      vorwissen: g.vorwissen, versatz: g.versatz, moduliert: bindungen.moduliert });
     // what was offered on the same basis is not offered again; when that would leave nothing, everything is allowed again
     const alle = roh(g.nicht).length ? roh(g.nicht) : roh(new Set());
     g.versatz++;
     const hoechstens = Math.min(MAX_MESSUNGEN, alle.length);
     const r: Runde = {
       nr: ++this.nummer, slug: o.slug, spurId: s.id, spurName: s.name, graph, rev: o.projekt.rev, schritt, schwelle: ZIELE[schritt], von, bis, tabelle, basis,
-      gesperrt,
+      gesperrt, bindungen,
       kand: alle, hoechstens, zustand: 'misst', a: null, gemessen: [], angenommen: [], gewaehlt: [], plaetze: [], aktiv: 'A',
       gedaechtnis: g, lauf: Promise.resolve(), ueber: new Set(), faderUeber: false,
       vergleich: { an: false, platz: null, abBeat: null, marke: 0, letztesAb: -Infinity, quelle: this.quelle() },
@@ -442,9 +434,20 @@ export class KlangRunde {
     this.setzePlaetze(r, fertig);
     const rang = Object.keys(ZIELE).indexOf(r.schritt);
     for (const g of fertig) { const k = this.angebotsKey(g); r.gedaechtnis.angeboten.set(k, Math.min(rang, r.gedaechtnis.angeboten.get(k) ?? rang)); }
-    if (r.gemessen.length && !r.gemessen.some((g) => taugt(g, ZIELE.fein))) r.hinweis = KEIN_KNOPF_TEXT;
+    if (r.gemessen.length && !r.gemessen.some((g) => taugt(g, ZIELE.fein))) r.hinweis = this.hinweisText(r);
     r.zustand = 'fertig';
     return 'ende';
+  }
+
+  // The finished round found nothing: the general text, or (when a lane, an envelope or a project modulator binds a knob) the knobs and why.
+  private hinweisText(r: Runde): string {
+    const name = (k: string): string => r.tabelle.find((t) => t.name === k)?.label ?? k, m = this.a.zugang.offen()?.projekt.modulatoren ?? [];
+    const art = (k: string): string =>
+      m.find((x) => x.an !== false && x.ziele.some((z) => z.strang_id === r.spurId && z.ziel === `geraet.${k}`))?.art === 'folger' ? 'follower' : 'LFO';
+    const liste = [...r.bindungen.gesperrt].map((k) => ({ knopf: k, label: name(k), bindung: r.bindungen.gruende.get(k) ?? 'lane' as const })),
+      mod = [...r.bindungen.moduliert].filter(([k]) => !r.bindungen.gesperrt.has(k))
+        .map(([k, t]) => ({ knopf: k, label: name(k), bindung: 'modulator' as const, tiefe: t, art: art(k) }));
+    return liste.length + mod.length ? gebundenText([...liste, ...mod]) : KEIN_KNOPF_TEXT;
   }
 
   // The level of the candidate is beyond what the level match can make up (fader cap +6 dB): COMPARE would be unequally loud, so it is not a place.

@@ -45,10 +45,6 @@ ArrReturns::ArrReturns(bool mit_hall) {
 }
 
 ArrReturns::~ArrReturns() {
-#ifdef CYPHERDJ_MUTATION_HALL_OHNE_JOIN
-  for (int w = 0; w < HallPool::MAX_W; ++w)
-    if (offen_[w] && pool_ && !pool_->hole_zurueck(w)) pool_->warte(w);   // error case only: the pool may not be destroyed with a job outstanding (the test must end red, not hang)
-#endif
   for (Hall* h : hall_) delete h;
 }
 
@@ -72,13 +68,6 @@ void ArrReturns::hall_sofort(const float (*x)[ARR_HALL_PARAM]) {
 
 void ArrReturns::hall_vorlauf(int m, const float (*x)[ARR_HALL_PARAM], const bool* an, const bool* rechnet) {
   setze_block_ = 0;
-#ifdef CYPHERDJ_MUTATION_ARR_RET_ALLOC
-  {
-    std::vector<float>* v = new std::vector<float>(64);   // error case: an allocation in the return loop of every block
-    asm volatile("" : : "r"(v->data()) : "memory");
-    delete v;
-  }
-#endif
   bool wollen[ARR_RETURNS] = {};
   for (int r = 0; r < ARR_RETURNS; ++r) {
     laeuft_[r] = false;
@@ -101,30 +90,18 @@ void ArrReturns::hall_vorlauf(int m, const float (*x)[ARR_HALL_PARAM], const boo
   // 1. returns that wake with a pending target: applied at once (no debounce, P8 a); no credit left = the Hall runs one block on its old setting
   for (int r = 0; r < ARR_RETURNS; ++r) {
     if (!wollen[r] || wach_[r] || !speist_[r] || !ausstehend(r)) continue;
-#ifdef CYPHERDJ_MUTATION_ARR_HALL_ERSTE_ENTPRELLT
-    if (ruhig_[r] < 1 || seit_[r] < HALL_SETZE_BLOECKE) {   // error case: the debounce also holds for the first application
-      ++start_alt_;
-      continue;
-    }
-#endif
-#ifndef CYPHERDJ_MUTATION_ARR_HALL_KEIN_KREDIT
     if (!kredit) {
       ++start_alt_;
       continue;
     }
-#endif
     anwenden(r);
     kredit = false;
   }
   // 2. awake Halls: debounced (one still block, at most every HALL_SETZE_BLOECKE blocks), in the order 1 to 4
   for (int r = 0; r < ARR_RETURNS; ++r) {
     if (!wollen[r] || !wach_[r] || !ausstehend(r)) continue;
-#ifndef CYPHERDJ_MUTATION_ARR_HALL_SETZE_JEDEN_BLOCK
     if (ruhig_[r] < 1 || seit_[r] < HALL_SETZE_BLOECKE) continue;
-#endif
-#ifndef CYPHERDJ_MUTATION_ARR_HALL_KEIN_KREDIT
     if (!kredit) continue;
-#endif
     anwenden(r);
     kredit = false;
   }
@@ -138,35 +115,12 @@ void ArrReturns::hall_block(int r, int m) {
     std::memset(nass_r_[r], 0, bytes);
     return;
   }
-#ifdef CYPHERDJ_MUTATION_ARR_HALL_TOT
-  std::memset(nass_l_[r], 0, bytes);   // error case: the Hall never computes
-  std::memset(nass_r_[r], 0, bytes);
-  return;
-#endif
   if (speist_[r]) {
     wach_[r] = true;
     ruhe_[r] = 0;
   }
-#ifdef CYPHERDJ_MUTATION_ARR_HALL_OHNE_AUSKLANG
-  if (!speist_[r]) {   // error case: the tail is cut as soon as the input stops
-    hall_[r]->leeren();
-    wach_[r] = false;
-    std::memset(nass_l_[r], 0, bytes);
-    std::memset(nass_r_[r], 0, bytes);
-    return;
-  }
-#endif
   hall_[r]->block(ein_l_[r], ein_r_[r], nass_l_[r], nass_r_[r], m);
   ++hall_n_[r];
-#ifdef CYPHERDJ_MUTATION_ARR_HALL_ZUFALL_UHR
-  {   // error case: the result depends on the clock (as a random state seeded from the clock would)
-    const float f = 1.0f + 1e-6f * static_cast<float>(std::chrono::steady_clock::now().time_since_epoch().count() % 1000) / 1000.0f;
-    for (int i = 0; i < m; ++i) {
-      nass_l_[r][i] *= f;
-      nass_r_[r][i] *= f;
-    }
-  }
-#endif
   if (!speist_[r] && ruhe_[r] < ARR_HALL_RUHE_MAX) ruhe_[r] += m;   // counted only while awake, saturated
   float spitze = 0.0f;
   bool endlich = true;
@@ -202,14 +156,6 @@ void ArrReturns::hall_parallel(int m) {
   // returns 1..MAX_W map to the workers (return r on worker r - 1), return 0 stays with the caller; MAX_W = ARR_RETURNS - 1, so the pool can carry all eight returns in parallel (review I4)
   for (bool& b : vorab_) b = false;
   if (!pool_) return;
-#ifdef CYPHERDJ_MUTATION_HALL_OHNE_JOIN
-  static_assert(sizeof(offen_) / sizeof(offen_[0]) >= HallPool::MAX_W, "offen_ covers every worker");
-  for (int w = 0; w < HallPool::MAX_W; ++w)
-    if (offen_[w]) {   // the jobs of the last block are collected only now (a held worker's job is dropped, not waited for: the test must end red, not hang)
-      if (!pool_->hole_zurueck(w)) pool_->warte(w);
-      offen_[w] = false;
-    }
-#endif
   // block_anfang() runs once per block in Arrangement::block (mehrkern 3.1), before phase Q; all workers are frei here (every job of the last block was joined)
   bool lauf[ARR_RETURNS];   // the set of running Halls, read once: laeuft_ is not read again in this call
   int n = 0;
@@ -221,18 +167,13 @@ void ArrReturns::hall_parallel(int m) {
   m_job_ = m;
   uint32_t mxcsr = 0;   // the caller's MXCSR, read once per phase: the workers run the Hall jobs under it (the callback has no FTZ/DAZ, the Halls wrap their DSP in DenormalSchutz)
 #if defined(__x86_64__) || defined(__i386__)
-#ifdef CYPHERDJ_MUTATION_HALL_OHNE_MXCSR
-  mxcsr = 0;   // error case: no hand-over, the workers keep their own FTZ|DAZ
-#else
   mxcsr = _mm_getcsr();
-#endif
 #endif
   bool gesandt[HallPool::MAX_W] = {};
   for (int r = 1; r < ARR_RETURNS; ++r)
     if (lauf[r] && r - 1 < pool_->faeden()) gesandt[r - 1] = pool_->schicke(r - 1, &ArrReturns::job, this, r, HallPool::HALL, mxcsr);
   for (int r = 0; r < ARR_RETURNS; ++r)
     if (lauf[r] && (r == 0 || r - 1 >= HallPool::MAX_W || !gesandt[r - 1])) hall_block(r, m);   // the caller's share: return 0 and every Hall the pool did not take
-#ifndef CYPHERDJ_MUTATION_HALL_OHNE_JOIN
   for (int w = 0; w < HallPool::MAX_W; ++w) {
     if (!gesandt[w]) continue;
     if (!pool_->fertig(w)) {
@@ -244,9 +185,6 @@ void ArrReturns::hall_parallel(int m) {
     }
     pool_->warte(w);   // started or done: wait for the end, the job is never abandoned
   }
-#else
-  for (int w = 0; w < HallPool::MAX_W; ++w) offen_[w] = gesandt[w];   // error case: no wait
-#endif
   for (int r = 0; r < ARR_RETURNS; ++r) vorab_[r] = lauf[r];
 }
 

@@ -12,6 +12,7 @@ import { bindeModule } from './module_library.js';   // plan live-module task 10
 import { ladeInDeck, setzeGrossHaken } from './loopdeck/view.js';   // the MODULES tab loads module sources into a loop deck cell
 import { bindeLoopdeckGross } from './loopdeck/gross.js';   // the loop deck pop-up
 import { bindeHandLog } from './hand_log.js';
+import { oeffneFensterRoh, FENSTER_GESPERRT } from './window_open.js';
 import { bindeKopplung } from './coupling.js';   // task 10: pair a tablet (main page only)
 import { bindeMitschnitt } from './capture_button.js';   // journey tours task 2: REC MIX
 import { DECKS } from './curves.js';
@@ -111,6 +112,9 @@ if (!geraetFensterAn && !controllerFenster && !remixFenster) fetch('/controller/
 bindePhonesKnopf();   // header: the PHONES key of a narrow window
 { const knopf = $('#mitschnitt-knopf'); if (knopf) bindeMitschnitt({ knopf }); }   // journey tours task 2: REC MIX
 { const knopf = $('#t-agentlog'), fenster = $('#agentlog'); if (knopf && fenster) bindeHandLog({ knopf, fenster }); }   // agent log popover
+{ const knopf = $('#cdj-knopf');   // the CDJ page: USB sticks
+  if (knopf) knopf.addEventListener('click', () => oeffneFensterRoh({ adresse: '/cdj/index.html', name: 'cdj', breite: 1280, hoehe: 900,
+    melde: (t, f) => melde(t, f), meldung: FENSTER_GESPERRT })); }
 { const knopf = $('#kopplung-knopf'), dialog = $('#kopplung'); if (knopf && dialog) bindeKopplung({ knopf, dialog }); }   // task 10: the QR code of a one-time pairing link
 bindeFx();
 bindeFxZuweisung();

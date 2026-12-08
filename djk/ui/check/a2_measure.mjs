@@ -8,7 +8,7 @@ export function panGesetz(pan) {
   const p = Math.min(1, Math.max(-1, pan)), th = (p + 1) * Math.PI / 4;
   return { l: Math.cos(th), r: Math.sin(th) };
 }
-// The linear law that the core's pan mutation uses (CYPHERDJ_MUTATION_ARR_PAN_LINEAR); only for the calibration of the instrument
+// A linear pan law; only for the calibration of the instrument
 export function panLinear(pan) {
   const p = Math.min(1, Math.max(-1, pan));
   return { l: 0.5 * (1 - p), r: 0.5 * (1 + p) };

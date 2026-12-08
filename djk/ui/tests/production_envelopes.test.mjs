@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HK_ANZEIGE, hkAnzeige, HK_TEXT, hkZiele, hkGeste, hkBefehl, verknuepftBefehl, loopBefehl, loopText, HkWahl, normiert, hkPfad } from '../public/production/envelopes.js';
+import { HK_ANZEIGE, SURGE_CC_SEITE, hkAnzeige, HK_TEXT, hkZiele, hkGeste, hkBefehl, verknuepftBefehl, loopBefehl, loopText, HkWahl, normiert, hkPfad } from '../public/production/envelopes.js';
 import { HK_BEREICH, HK_ZIELE, hkWert } from '../project/envelope.ts';
+import { SURGE_CC_TABELLE, SURGE_CC_ZIELE } from '../project/surge_cc.ts';
 import { laneWert } from '../public/production/lanes.js';
 import { fuehreAus } from '../project/commands.ts';
 import { neuesProjekt } from '../project/model.ts';
@@ -18,11 +19,16 @@ const audioSpur = { art: 'audio' };
 const zeile = { y: 0, h: 100 };
 const bx = (b) => b * 10, xb = (x) => x / 10;
 
-test('U10 T10.1 targets: audio -> Gain, Track Volume, Track Pan; MIDI on RB-338 -> 7 targets; other MIDI -> 3', () => {
+test('U10 T10.1 targets: audio -> Gain, Track Volume, Track Pan; MIDI on RB-338 -> 7 targets; MIDI on Surge -> 3 plus the 24 CC targets', () => {
   const label = (z) => HK_ANZEIGE[z].label;
   assert.deepEqual(hkZiele(audio, audioSpur).map(label), ['Gain', 'Track Volume', 'Track Pan']);
   assert.deepEqual(hkZiele(midi, rb).map(label), ['Transpose', 'Track Volume', 'Track Pan', 'Cutoff', 'Resonance', 'Env Mod', 'Device Volume']);
-  assert.deepEqual(hkZiele(midi, wirt).map(label), ['Transpose', 'Track Volume', 'Track Pan']);
+  assert.deepEqual(hkZiele(midi, wirt), ['transpose', 'spur_fader', 'spur_pan', ...SURGE_CC_ZIELE]);
+  assert.equal(HK_ANZEIGE['geraet.cc74'].label, 'CC 74 filter1_cutoff');
+  // another host track (a foreign plugin) gets no CC targets: the CC table is Surge's
+  assert.deepEqual(hkZiele(midi, { ...wirt, geraet: { art: 'wirt', name: 'fremd', slot: 1 } }), ['transpose', 'spur_fader', 'spur_pan']);
+  // the page copy of the CC table is the server table
+  assert.deepEqual(SURGE_CC_SEITE, SURGE_CC_TABELLE.map(([, cc, param]) => [cc, param]));
   // the page table is a copy of the server ranges (project/envelope.ts HK_BEREICH)
   assert.deepEqual(Object.keys(HK_ANZEIGE).sort(), [...HK_ZIELE].sort());
   for (const z of HK_ZIELE) assert.deepEqual({ min: HK_ANZEIGE[z].min, max: HK_ANZEIGE[z].max }, HK_BEREICH(z), z);
@@ -32,7 +38,7 @@ test('a send envelope is listed with the return\'s name and does not throw', () 
   const returns = [{ id: 'r1', name: 'Hall' }, { id: 'r2', name: 'Echo' }];
   const spur = { ...wirt, sends: [{ id: 'r1', db: -12 }, { id: 'gone', db: -6 }] };
   const ziele = hkZiele(midi, spur, returns);
-  assert.deepEqual(ziele.slice(3), ['send.r1'], 'only a send into an existing return');
+  assert.deepEqual(ziele.slice(3 + SURGE_CC_ZIELE.length), ['send.r1'], 'only a send into an existing return');
   assert.deepEqual(hkZiele(midi, spur), hkZiele(midi, wirt), 'without returns nothing is added');
   assert.equal(hkAnzeige('send.r1', returns).label, 'Send Hall');
   assert.equal(hkAnzeige('send.zz', returns).label, 'Send zz');

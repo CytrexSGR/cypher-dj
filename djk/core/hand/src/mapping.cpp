@@ -107,13 +107,11 @@ bool ziel_aufloesen(const char* z, const stellwerk::ReglerTabelle& tab, Eintrag*
     e->ziel_art = ZielArt::tempo;
     return true;
   }
-#ifndef CYPHERDJ_MUTATION_HAND_OHNE_ARR  // Fehlerfall: die Zielart fehlt im Leser (unbekanntes_ziel)
   if (std::strcmp(z, "arr/start_stopp") == 0) {  // D1 K1 (§7.2): Transport des Arrangements
     e->ziel_art = ZielArt::arr;
     e->arr_aktion = ArrAktion::start_stopp;
     return true;
   }
-#endif
   if (std::strncmp(z, "taste/", 6) == 0) {
     e->ziel_art = ZielArt::taste;
     return taste_aus_text(z + 6, &e->taste);
@@ -445,12 +443,10 @@ bool lade(const char* text, const stellwerk::ReglerTabelle& tab, Mapping* m, Feh
       return p.fehl(FehlerArt::zu_viele, v.zeile, "höchstens " + std::to_string(MAX_EINTRAEGE) + " Einträge");
     if (v.art == Wert::objekt) {   // ADR 043: an alias entry is skipped (the page server resolves it), the rest of the map loads
       const Wert::Feld* z = v.feld("ziel");
-#ifndef CYPHERDJ_MUTATION_HAND_ALIAS_ABGELEHNT   // failure case: an alias entry leaves the kern without any controller again
       if (z && z->wert.art == Wert::text && ist_alias(z->wert.s) && tab.suche(z->wert.s.c_str()) < 0) {   // a table that still has the row (simulation) keeps it
         ++m->n_alias;
         continue;
       }
-#endif
     }
     Eintrag& e = m->eintrag[m->n_eintraege];
     if (!eintrag_lesen(p, v, tab, m, &e)) return false;

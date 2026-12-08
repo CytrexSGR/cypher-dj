@@ -15,6 +15,7 @@ const HINWEIS_ENTWURF = 'The module is still open and keeps playing. Open the dr
 const GRUND_SATZ: Record<string, string> = {
   kein_send: 'the track has no send to a hall or delay return, so the effect cannot sound (a workbench module has no returns of its own); give the track a send to a hall or delay return in the mixer, then write the pattern again',
   kein_kit_parameter: 'per-note sample settings play only on live streams; set pitch, start, end, envelope and choke on the sound (kits klang_einstellen) or cut the sample into pads',
+  kein_knopf: 'the instrument of the track has no knob for this control (the hinweise name the roles it has and the closest one); use .k<n> for a knob by number, or another instrument',
   kein_filter: 'the track has no filter knob that the text can drive (RB-338 tracks and Baukasten graphs with a Cutoff or Resonance knob have one); use such a track or instrument',
 };
 const HINWEIS_FAHRTEN = 'The list hinweise names rides that were thinned, dropped or not recorded: tell the person.';
@@ -224,7 +225,7 @@ export const WERKZEUGE_JAM: Werkzeug[] = [
     + '{start: true} / {stopp: true} start and stop the transport of the module (start waits for the next bar). '
     + '{zurueck: bar, take?} brings back what every track played at that bar of a take (default the running or last take) at the next bar line, like a scene launch; answers takt_ab, sofort, spuren, take, takt; '
     + 'it brings back the tracks, not the mixer (faders, sends and knobs keep their values; a tempo change inside a take is not carried either; refused with takt_ungueltig, kein_take, muster_fehler). '
-    + 'The text controls room and delay play only on a send of the track to a hall or delay return (a workbench module has none of its own: without one the answer lists ohne_ziel_saetze with kein_send); cutoff and resonance need an RB-338 track or a Baukasten graph with a Cutoff or Resonance knob. '
+    + 'The text controls room and delay play only on a send of the track to a hall or delay return (a workbench module has none of its own: without one the answer lists ohne_ziel_saetze with kein_send); cutoff and resonance need an RB-338 track or a Baukasten graph with a Cutoff or Resonance knob; on a Baukasten graph the other role names of its knobs (drive, lpenv, wt, attack, decay, release, level, tune, detune, wobble) and k1..k64 work too (value = knob position 0..1), and a name the graph has no knob for is listed in ohne_ziel_saetze with kein_knopf. '
     + 'Faders, sends, inserts and sound parameters stay with regler, proj_aendern and klang. Refusals carry a reason and a next step: kein_modul, spur_voll, spur_unbekannt, muster_fehler, szene_unbekannt, szenen_voll, kein_take, takt_ungueltig, '
     + 'handarbeit_vorhanden, wirt_fehlt, ki_gestoppt, live_laeuft, argument_ungueltig.',
     inputSchema: { type: 'object', additionalProperties: false, properties: {

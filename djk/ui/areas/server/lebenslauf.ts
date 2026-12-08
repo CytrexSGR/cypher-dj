@@ -1,5 +1,5 @@
 // Start and stop of the page server: servers, tablet listener, hand and coupling route tables (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -13,7 +13,7 @@ import { raeumeAuf } from '../../working_inventory.ts';
 import { raeumeImportReste } from '../../loop_import.ts';
 import { instanz } from '../../paths.ts';
 import { pruefeKatalogBeiStart } from '../../catalog_job.ts';
-import { modulBasisVon } from '../../server_kopf.ts';
+import { modulBasisVon, KLANG_GRUPPEN } from '../../server_kopf.ts';
 import type { Eintrag } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 
@@ -22,6 +22,21 @@ export async function starte(this: Oberflaeche): Promise<void> {
   // note editor B4: the render service knows the engine version and the cache before the first project opens; every stand then goes through it
   await this.notenRender.start();
   this.harmonie.lade();   // the live lane comes back from the folder of stream 2
+  // spec stromfilter: felder.json into every stream folder now (a file of an earlier instrument must not stay) and again whenever a Surge host reports
+  // another state (the tool instrumente runs outside this process). Not persistent: the watchers never keep the process alive.
+  this.felderDatei.veroeffentliche();
+  for (const g of KLANG_GRUPPEN) {
+    const datei = path.join(this.wirtBasis(), `wirt-${g}.json`), hoere = () => this.felderDatei.veroeffentliche();
+    fs.watchFile(datei, { interval: 1000, persistent: false }, hoere);
+    this.felderWacht.push(() => fs.unwatchFile(datei, hoere));
+  }
+  // D5: the generator of a Surge stream announces its MIDI target in lebt.json (once per bar); a target on another channel than 1 turns the filter off
+  // (the CC mapping holds on channel 1 only), so a change of that file is watched too. veroeffentliche writes nothing while the content is unchanged.
+  for (const st of [2, 3]) {
+    const datei = path.join(this.musterOrdner(st), 'lebt.json'), hoere = () => this.felderDatei.veroeffentliche();
+    fs.watchFile(datei, { interval: 1000, persistent: false }, hoere);
+    this.felderWacht.push(() => fs.unwatchFile(datei, hoere));
+  }
   this.proj.zugang.beiStand((p) => this.notenRender.beiStand(p));
   this.proj.sitzung.setzeNotenRender(this.notenRender);
   this.proj.sitzung.beiOffen((slug) => this.merkeOffenesProjekt(slug));
@@ -164,6 +179,7 @@ export function routenKopplung(this: Oberflaeche): Route[] {
 export async function stoppe(this: Oberflaeche): Promise<void> {
   if (this.gestoppt) return;   // zweimal (Test-Neustart und Aufräumen) darf nichts werfen
   this.gestoppt = true;
+  for (const stopp of this.felderWacht.splice(0)) stopp();
   const planWartete = this.offenerPlanTimer !== null, wiederLief = this.wiederTimer !== null;   // what the last write below must still know
   if (this.planTimer) { clearTimeout(this.planTimer); this.planTimer = null; this.sichereNeustartStand(); }   // what was changed in the last 300 ms
   this.aufnahme.aufnahme.schliesse();

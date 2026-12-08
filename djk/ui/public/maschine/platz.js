@@ -159,8 +159,10 @@ async function boxenLaden() {
     return (Array.isArray(j?.boxen) ? j.boxen : []).filter((b) => typeof b?.slug === 'string' && typeof b?.name === 'string');
   } catch { return []; }
 }
-/** Opens (or closes, when already open for this key) the menu under `anker` for `platz`. `nachher()` re-reads the places after a successful write. */
-export function oeffneWahl(anker, platz, nachher) {
+/** Opens (or closes, when already open for this key) the menu under `anker` for `platz`. `nachher()` re-reads the places after a successful write.
+ *  `freimachen()` (optional) parks what the place holds before a new machine or a box is created there, since both need an EMPTY or TRACK place;
+ *  it resolves `{ ok, zurueck }`, and `zurueck()` puts the parked content back when the server refuses the machine. */
+export function oeffneWahl(anker, platz, nachher, freimachen) {
   const war = offen?.anker === anker;
   schliesseWahl();
   if (war) return;
@@ -168,17 +170,20 @@ export function oeffneWahl(anker, platz, nachher) {
   menue.setAttribute('role', 'menu');
   baueMaschinenPlaetze();
   const sende = (pfad, daten) => knoten.get(platz).schreiber.sende(pfad, daten);
-  const eintrag = (text, attr, wert, pfad, daten) => {
+  const eintrag = (text, attr, wert, pfad, daten, frei = false) => {
     const b = el('button', 'ma-wahl-eintrag', text);
     b.setAttribute('type', 'button'); b.setAttribute('role', 'menuitem'); b.setAttribute(attr, wert);
     b.addEventListener('click', async () => {
       schliesseWahl();
+      const f = frei && freimachen ? await freimachen() : { ok: true, zurueck: null };
+      if (!f.ok) return;   // the place could not be parked; freimachen said why
       const r = await sende(pfad, daten);
-      if (r.ok) await nachher?.();
+      if (!r.ok && f.zurueck) await f.zurueck();
+      if (r.ok || f.zurueck) await nachher?.();
     });
     menue.append(b);
   };
-  for (const typ of ['rb338', 'takt16']) eintrag(TYP_WORT[typ], 'data-ma-typ', typ, '/maschine/neu', { platz, typ });
+  for (const typ of ['rb338', 'takt16']) eintrag(TYP_WORT[typ], 'data-ma-typ', typ, '/maschine/neu', { platz, typ }, true);
   for (const g of geparkteMaschinen()) {
     eintrag(`${TYP_WORT[g.maschine.typ] ?? g.maschine.typ} (parked: ${g.name ?? g.id})`, 'data-ma-gruppe', g.id, '/plaetze',
       { platz, typ: 'maschine', gruppe_id: g.id });
@@ -186,7 +191,7 @@ export function oeffneWahl(anker, platz, nachher) {
   // the boxes (saved modules with a machine) below the types; they arrive after the menu is open, a menu closed by then gets nothing
   boxenLaden().then((boxen) => {
     if (offen?.wurzel !== menue) return;
-    for (const b of boxen) eintrag(`${b.name} (box)`, 'data-ma-box', b.slug, '/maschine/modul', { slug: b.slug, platz });
+    for (const b of boxen) eintrag(`${b.name} (box)`, 'data-ma-box', b.slug, '/maschine/modul', { slug: b.slug, platz }, true);
   });
   const taste = (e) => { if (e.key === 'Escape') schliesseWahl(); };
   const aussen = (e) => { if (menue.contains(e.target) || anker.contains(e.target)) return; schliesseWahl(); };

@@ -24,11 +24,12 @@ a message when a part of it is missing; it does not fall back to the internet.
 | `mik-modelle/` | the Jamendo/Discogs models of key_energy | 25 MB | `/opt/mik/modelle` |
 | `wheels/` | the wheels of `djk/requirements.txt` and the torch helper packages (cp312 manylinux), 95 MB | 0.1 GB | offline `pip install --no-index --find-links` |
 | `chrome/` | `google-chrome-stable_158.0.8127.36-1_amd64.deb` from `https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/` (sha256 in the Containerfile) | 0.15 GB | `/usr/bin/google-chrome` for the page tests |
+| `kaitai/` | `kaitai-struct-compiler_0.11_all.deb` (from `https://github.com/kaitai-io/kaitai_struct_compiler/releases/download/0.11/`) and `kaitaistruct-0.11-py2.py3-none-any.whl` (PyPI); sha256 in the Containerfile | 8 MB | Kaitai parsers for the CDJ export tests |
 | `MANIFEST` | one line per folder: `name file-count bytes` | - | part of the image hash, so a changed cache gives a new tag |
 
 Write the manifest after filling the folders:
 
-    cd "$CI_IMAGE_CACHE" && for d in torch-gpu werkstatt-venv-sp mik-sp mik-modelle wheels chrome; do
+    cd "$CI_IMAGE_CACHE" && for d in torch-gpu werkstatt-venv-sp mik-sp mik-modelle wheels chrome kaitai; do
       echo "$d $(find $d -type f | wc -l) $(du -sb $d | cut -f1)"; done > MANIFEST
 
 Fill `wheels/` from inside the image (same python as the build): `podman run --rm -v REQ:/tmp/req.txt:ro -v $CI_IMAGE_CACHE/wheels:/w localhost/cypherdj-test:latest pip download --only-binary=:all: -d /w -r /tmp/req.txt six sympy==1.14.0 mpmath==1.3.0 networkx==3.7 Jinja2==3.1.6 fsspec filelock typing_extensions`. Fill the other folders from a machine that has a working set-up of the same versions (the development host has them under `djk/workshop/.venv` and
@@ -36,6 +37,13 @@ its python): copy the installed packages over the LAN, e.g. `rsync -a dev:.../si
 build; the version pins above are the ones the gate was green with. The GPU is passed into the container by `im_container.sh`
 (NVIDIA CDI, `/etc/cdi/nvidia.yaml` on the runner). The model weights of the Stems tests are not in the image: `im_container.sh` mounts
 `$CI_GEWICHTE` (default `$HOME/cypherdj-ci/gewichte`, 825 MB) read-only.
+
+## Foreign readers for the CDJ export tests
+
+Test-only programs of suite `cdj` (`djk/cdj/tests/fremd.mjs`), installed as separate programs and never part of a manifest that ships:
+`/opt/rekordcrate/bin/rekordcrate` (`CYPHERDJ_REKORDCRATE`, built with `cargo install --locked` at a pinned commit), the Kaitai parsers in
+`/opt/kaitai-rekordbox` (`CYPHERDJ_KAITAI`, generated at build time from two pinned crate-digger specs with the compiler from `kaitai/`, runtime
+`kaitaistruct` from the same folder) and `mtools`. A suite test skips per tool when its variable is unset; on the image both are set.
 
 ## Not in the image, mounted by `im_container.sh`
 

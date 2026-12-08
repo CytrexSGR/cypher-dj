@@ -1,6 +1,4 @@
-// I08: Text der Kanten-Datei <shm>/eingaenge-kanten (Kern liest sie bei Änderung, Format siehe edges.h lies_eingangs_kanten) und atomares Schreiben.
-import fs from 'node:fs';
-import path from 'node:path';
+// I08: Text der Kanten-Datei <shm>/eingaenge-kanten (Kern liest sie bei Änderung, Format siehe edges.h lies_eingangs_kanten). Writing: ../../atomar.ts.
 import type { Konfig } from './store.ts';
 import { istEchtesGeraet } from './lock.ts';
 
@@ -16,11 +14,4 @@ export function baueKantenText(k: Konfig, echte = true): string {
   if (k.midi.port && midi(k.midi.port)) z.push(`${k.midi.port}\tmidi_ein_1`);
   for (const c of k.controller ?? []) if (midi(c.port)) z.push(`${c.port}\tmidi_ein_${c.platz}`);   // one raw input per controller place
   return z.length ? `${z.join('\n')}\n` : '';
-}
-
-export function schreibeAtomar(pfad: string, text: string): void {
-  fs.mkdirSync(path.dirname(pfad), { recursive: true });
-  const tmp = `${pfad}.${process.pid}.teil`;
-  fs.writeFileSync(tmp, text);
-  fs.renameSync(tmp, pfad);
 }

@@ -48,6 +48,7 @@ import { neuerClipWaehler } from './clip_waehlen.js';
 import { bindeMasterMeter } from './master_meter.js';   // permanent master meter at the end of the transport bar
 import { bindeAnalyseProduktion } from './analysis_bindung.js';   // the ANALYZE window of the workbench, bound a second time (button before the master meter)
 import { registriereHost } from '../browser/host.js';   // browser plan 2: what the docked browser needs from this view
+import { neueHolen } from '../util.js';
 
 const BINDER = [bindeZeitachse, bindeProjektwahl, bindeSpuren, bindeMatrix, bindeInsertDienste, bindeDockProduktion, bindeAblage, bindeTransport, bindeMarker, bindeTempoSpur, bindeHarmonie, bindeInhalt, bindeVerlauf, bindeLanen, bindeComp, bindeClips, bindeEditWerkzeuge, bindeDetail, bindeAusgabe, bindeMidiImport, bindeMaschineArrangement, bindeSlicesSpur, bindeVariantenReihen, bindeGeraete, bindeAufnahme,
   bindeGeraeteBrowser, bindePresetHost, bindePresetMarken, bindeKollektionen, bindeEinklappen, bindeRecOptionen, bindeMasterMeter, bindeAnalyseProduktion];
@@ -192,9 +193,9 @@ export const FEHLER_TEXT = {
   veraltet: 'The clip changed while separating: nothing was placed',
   audio_fehlt: 'An audio clip is still being prepared: try again in a moment',
   stems_laeuft: 'A stem separation is already running',
-  stems_nur_gpu: 'Stems run on the GPU only',
-  gpu_belegt: 'The GPU is busy (4.5 GB free needed): nothing was changed, try again later',
-  keine_gpu: 'No GPU available for stems: nothing was changed',
+  gpu_belegt: 'The GPU is busy (4.5 GB free needed): nothing was changed. Try again later or separate on the CPU (slow, four stems)',
+  keine_gpu: 'No GPU available for this separation: nothing was changed',
+  zu_wenig_speicher: 'Not enough free memory for this range on the CPU: nothing was changed. Choose a shorter range or free some memory',
   stems_fehler: 'The stem separation failed: nothing was changed',
   stems_fehlen: 'The group needs its Drums (and for the groove Bass) stems, each as one audio clip with its file on disk',
   raster_fehlt: 'The Drums stem clip needs a warp that is on with at least 4 beats',
@@ -511,14 +512,7 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
   // D1 V2 Nachzug (7b): jede Antwort entscheidet über OFFLINE (load.js offlineNach): Ausfall setzt es, Erfolg nimmt es zurück,
   // eine Ablehnung mit Grund (auch 5xx mit Grund) lässt es, wie es ist
   const merkeAntwort = (r) => { const o = offlineNach(r); if (o !== null && o !== st.getrennt) setzeGetrennt(o); return r; };
-  async function holeJson(weg, koerper) {
-    try { const r = await post(weg, koerper); let j = null; try { j = await r.json(); } catch { /* leer */ } return merkeAntwort({ status: r.status, j }); }
-    catch (e) { return merkeAntwort({ status: 0, j: { fehler: 'netz', text: e.message } }); }
-  }
-  async function holeGet(weg) {
-    try { const r = await fetch(weg); let j = null; try { j = await r.json(); } catch { /* leer */ } return merkeAntwort({ status: r.status, j }); }
-    catch (e) { return merkeAntwort({ status: 0, j: { fehler: 'netz', text: e.message } }); }
-  }
+  const { holeJson, holeGet } = neueHolen({ post, nachAntwort: merkeAntwort });
   const ctx = { st, $, bpm, stoebern, melde, holeJson, holeGet, lies, merke, fehlerText, antwortText,
     beimProjekt: [], nachLaden: [], vorBild: [], beimBild: [], beimEreignis: [], beimSichtwechsel: [], beimMarken: [], beiGeraete: [], beiWahl: [],
     presetsZeigen, presetsNeu,   // 1.16 rest U7: app.js callbacks of the PRESETS panel (see preset_host.js)

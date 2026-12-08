@@ -9,32 +9,16 @@
 //! Cost: `kosten_synth_neuro` (ignored, run under the real-time lock).
 use baukasten_dsp::{uebersetze, Programm, REGLER};
 use realfft::RealFftPlanner;
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 
 /// Counts the allocation requests of the calling thread, for the real-time check at the end (the tests of this file run in parallel).
-struct Zaehler;
-thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
-fn anforderungen() -> usize { ANFORDERUNGEN.with(|c| c.get()) }
-unsafe impl GlobalAlloc for Zaehler {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { System.dealloc(p, l) }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.realloc(p, l, n)
-    }
-}
-#[global_allocator]
-static A: Zaehler = Zaehler;
+mod alloc_counter;
+use alloc_counter::anforderungen;
 
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/synth-neuro.json");
 /// Knobs 1..56 are defined (44 is free: no reverb decay knob; 57..64 are free); 7 is the filter type: i / 6 for the seven types (comb, notch, band-pass,
 /// low-pass, vowel, MS-20, diode)
-const KNOEPFE: usize = 56;
+const KNOEPFE: usize = 57;
 const FREI: usize = 44;
 /// The new knobs and their `vorgabe`: class G at 0 (bipolar 0.5), N at 0.5, F at a musical value (graph and panel agree)
 const NEUE: [(usize, f32); 31] = [
@@ -234,14 +218,14 @@ fn filtertyp_umschaltung_springt_hoechstens_3_db() {
     }
 }
 
-#[test]
-fn sub_bleibt_sauber_und_mittig() {
-    // Worst case for the sub: crossover at its top (the mid layer sits closest to the sub), every dirt knob up, width up.
-    // Measured on 1.4 s of a held A1: the energy between 20 and 100 Hz that is not the 55 Hz line, and side against mid below 100 Hz.
+/// Worst corner for the sub (crossover at its top, every dirt knob up, width up), `extra` knobs on top: for each of the 7 filter types the energy
+/// between 20 and 100 Hz that is not the 55 Hz line (dB re the line) and side against mid below 100 Hz; returns the worst of each.
+fn sub_ecke(extra: &[(usize, f32)]) -> (f64, f64) {
     let schlimm = [(20usize, 1.0f32), (4, 1.0), (5, 1.0), (15, 1.0), (6, 1.0), (21, 1.0), (9, 1.0), (17, 0.6), (2, 1.0)];
     let mut worst = (-200.0f64, -200.0f64);
     for t in 0..7 {
         let mut k = schlimm.to_vec();
+        k.extend_from_slice(extra);
         k.push((TYP, typ(t)));
         let mut p = lade(&k);
         let (y, _) = spiele(&mut p, &[(33, 2.5)], false, 0.0, 0.1);
@@ -258,6 +242,14 @@ fn sub_bleibt_sauber_und_mittig() {
         println!("MESS sub {:9}: non-55 Hz energy {neben:6.1} dB re the line, side/mid below 100 Hz {seite:6.1} dB", TYPEN[t]);
         worst = (worst.0.max(neben), worst.1.max(seite));
     }
+    worst
+}
+
+#[test]
+fn sub_bleibt_sauber_und_mittig() {
+    // Worst case for the sub: crossover at its top (the mid layer sits closest to the sub), every dirt knob up, width up.
+    // Measured on 1.4 s of a held A1: the energy between 20 and 100 Hz that is not the 55 Hz line, and side against mid below 100 Hz.
+    let worst = sub_ecke(&[]);
     assert!(worst.0 < -40.0, "non-55 energy {:.1} dB", worst.0);
     assert!(worst.1 < -40.0, "side energy {:.1} dB", worst.1);
     // positive control: the sub alone (dirt path high-passed away) is clean to -75 dB and exactly mono
@@ -275,6 +267,16 @@ fn sub_bleibt_sauber_und_mittig() {
     let seite = 10.0 * (ps[(20.0 / df) as usize..(100.0 / df) as usize].iter().sum::<f64>() / pm[(20.0 / df) as usize..(100.0 / df) as usize].iter().sum::<f64>()).log10();
     println!("MESS sub alone: side/mid below 100 Hz {seite:.1} dB");
     assert!(seite < -60.0, "the sub alone is mono: {seite:.1} dB");
+}
+
+#[test]
+fn sub_clean_schalter_haelt_die_ecke_unter_60_db() {
+    // Knob 57 "Sub clean" (0 = off, the default): a second crossover high-pass behind the soft ceiling removes its intermodulation floor.
+    let (aus, an) = (sub_ecke(&[(57, 0.0)]), sub_ecke(&[(57, 1.0)]));
+    println!("MESS sub clean off: non-55 {:.1} dB, side {:.1} dB; on: non-55 {:.1} dB, side {:.1} dB", aus.0, aus.1, an.0, an.1);
+    assert!(an.0 < -60.0, "sub clean on: non-55 energy {:.1} dB", an.0);
+    assert!(an.1 < -60.0, "sub clean on: side energy {:.1} dB", an.1);
+    assert!(aus.0 > an.0 + 10.0, "the switch must change the corner: off {:.1} dB, on {:.1} dB", aus.0, an.0);
 }
 
 #[test]

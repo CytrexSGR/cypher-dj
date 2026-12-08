@@ -3,27 +3,13 @@
 //! feedback and drive, ping-pong bounces the repeats left, right, ducking pulls the wet down while the input plays, Mix 0 returns the input,
 //! every knob but Free time moves the sound while Time sits on a division, latency 0, real-time path.
 use baukasten_dsp::{uebersetze, Programm, REGLER};
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 
 mod common;
 
-struct Zaehler;
-thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
-fn anforderungen() -> usize { ANFORDERUNGEN.with(|c| c.get()) }
-unsafe impl GlobalAlloc for Zaehler {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { System.dealloc(p, l) }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.realloc(p, l, n)
-    }
-}
-#[global_allocator]
-static A: Zaehler = Zaehler;
+mod alloc_counter;
+use alloc_counter::anforderungen;
+mod signals;
+use signals::{rauschen, spitze};
 
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/fx-echo.json");
@@ -57,11 +43,6 @@ fn lade(k: &[(usize, f32)]) -> Programm {
     p
 }
 
-fn rauschen(n: usize, amp: f32) -> Vec<f32> {
-    let mut s: u32 = 0x1234_5678;
-    (0..n).map(|_| { s ^= s << 13; s ^= s >> 17; s ^= s << 5; amp * 2.0 * ((s as f32 / u32::MAX as f32) - 0.5) }).collect()
-}
-
 fn lauf(p: &mut Programm, x: &[(f32, f32)]) -> Vec<(f32, f32)> {
     let y: Vec<(f32, f32)> = x.iter().map(|&(l, r)| { p.setze_eingang(l, r); p.sample_stereo() }).collect();
     assert!(y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) && p.rettungen == 0, "not finite or rescued");
@@ -69,7 +50,6 @@ fn lauf(p: &mut Programm, x: &[(f32, f32)]) -> Vec<(f32, f32)> {
 }
 
 fn mono(x: &[f32]) -> Vec<(f32, f32)> { x.iter().map(|&v| (v, v)).collect() }
-fn spitze(y: &[(f32, f32)]) -> f32 { y.iter().fold(0.0, |m, (l, r)| m.max(l.abs()).max(r.abs())) }
 fn rms(y: &[f32]) -> f32 { (y.iter().map(|v| v * v).sum::<f32>() / y.len().max(1) as f32).sqrt() }
 
 /// an impulse of amplitude `a` at sample 0 on the given sides, then `n - 1` zeros

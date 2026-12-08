@@ -46,12 +46,7 @@ bool Karte::rampe(double ab_beat, double ziel_bpm, double dauer_beats) {
   const double b0 = beat_at((double)s0);
   const double bpm0 = bpm_at((double)s0);
   const double b_ende = ab_beat + dauer_beats;  // Ende-Beat bleibt, wie bestellt
-#ifdef CYPHERDJ_MUTATION_RAMPE_IN_SAMPLES
-  // Fehlerfall der Abnahme (Scheibe 08): Dauer als feste Sample-Zahl beim Starttempo statt in Beats nach §1.3
-  const double T = (b_ende - b0) * 60.0 / bpm0;
-#else
   const double T = (b_ende - b0) * 60.0 / ((bpm0 + ziel_bpm) / 2.0);
-#endif
   const double k = (ziel_bpm - bpm0) / T;
   const int m = index_sample((double)s0);
   const int behalten = (seg_[m].s0 == s0) ? m : m + 1;

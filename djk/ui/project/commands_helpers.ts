@@ -8,7 +8,7 @@ import {
   VARIATION_NAME_MAX, type Rack, type RackZiel, BK_GRAPH_NAME, BK_PARAMETER, KIT_NAME, RB_PARAMETER, WIRT_SLOTS, SURGE_NAME, SURGE_PARAMETER_MAX,
   istPatchName, TAKE_NAME_MAX, type Take, istObjekt, neueId, notenNummer, notenZaehler, sucheClip, sucheSpur, warpPruefung, type AudioClip, type Clip,
   type Glied, type RackGeraet, type Gruppe, type Herkunft, type Geraet, type Insert, type InsertSchluessel, type InsertTraeger, type MidiClip,
-  type Note, type Projekt, type Return, type Gruppe, type Spur, type Warp, HOST_PFAD_ZEICHEN, HOST_UID_ZEICHEN, wirtSlots, EXTERN_MODI, type EingangExtern,
+  type Note, type Projekt, type Return, type Spur, type Warp, HOST_PFAD_ZEICHEN, HOST_UID_ZEICHEN, wirtSlots, EXTERN_MODI, type EingangExtern,
   type EingangIntern, type EingangMidi,
 } from './model.ts';
 import type { ReglerBereiche } from '../graphs.ts';
@@ -798,7 +798,7 @@ export interface ClipMeldung {
 export interface MusterMeldung {
   clip_id: string; spur_id: string; noten_zahl: number; takte: number; loop_beats: number | null;
   huellkurven: string[]; ohne_ziel: string[]; hinweise: string[];
-  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send' | 'kein_kit_parameter'>;   // the reason of each field of ohne_ziel that has one
+  ohne_ziel_gruende?: Record<string, 'kein_filter' | 'kein_send' | 'kein_kit_parameter' | 'kein_knopf'>;   // the reason of each field of ohne_ziel that has one
   periode_takte?: number | null; loop_takte?: number; naht?: boolean;   // only with jam: true (studio jam)
 }
 export interface PluginEintrag {

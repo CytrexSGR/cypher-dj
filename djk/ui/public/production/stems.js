@@ -9,7 +9,12 @@ export function stemsBereich(projekt, clip) {
 }
 // Nachzug F6: in der Stufe schreiben meldet der Server keinen Prozentwert (die Trennung ist fertig): voll statt 0
 const prozentVon = (stand) => (stand.prozent == null && stand.stufe === 'schreiben' ? 100 : stand.prozent);
-export function stemsPunkte(projekt, clip, stand) {
+// 2026-12-08: without a GPU the separation runs on the CPU (htdemucs, four stems, slow). The server says so (GET /proj/stems/lage → lage); the
+// menu item names it and its hint carries the measured duration. After gpu_belegt the CPU is a second, explicit item: never an automatic fallback.
+export async function stemsLageHolen(hole) {
+  try { const r = await hole(); return r?.status === 200 && r.j?.geraet ? r.j : null; } catch { return null; }
+}
+export function stemsPunkte(projekt, clip, stand, lage = null) {
   if (clip.art !== 'audio') return [];
   const laeuft = stand?.zustand === 'laeuft';
   if (laeuft && stand.clip_id === clip.id) {
@@ -18,7 +23,14 @@ export function stemsPunkte(projekt, clip, stand) {
   }
   const aus = laeuft || clip.loop_beats != null || clip.dekodiert !== 'fertig';
   const b = stemsBereich(projekt, clip), z = (x) => String(Math.round(x * 100) / 100);
-  return [{ id: 'stems', text: `Separate Stems (beats ${z(b.von_beat)}–${z(b.bis_beat)})`, aus, koerper: { clip_id: clip.id, ...b } }];
+  const bereich = `${z(b.von_beat)}–${z(b.bis_beat)}`, cpu = lage?.geraet === 'cpu';
+  const punkte = [{ id: 'stems', text: cpu ? `Separate Stems on the CPU, slow (beats ${bereich})` : `Separate Stems (beats ${bereich})`, aus, koerper: { clip_id: clip.id, ...b },
+    ...(cpu && lage.text ? { grund: lage.text } : {}) }];
+  // the GPU was busy for this clip: the CPU is the way out, chosen by the human
+  if (!cpu && lage?.cuda !== false && stand?.zustand === 'fehler' && stand.grund === 'gpu_belegt' && stand.clip_id === clip.id) {
+    punkte.push({ id: 'stems_cpu', text: `Separate Stems on the CPU, slow (GPU busy; beats ${bereich})`, aus, koerper: { clip_id: clip.id, ...b, geraet: 'cpu' } });
+  }
+  return punkte;
 }
 export function stemsBalken(kasten, stand, clipId) {
   if (stand?.zustand !== 'laeuft' || stand.clip_id !== clipId) return null;
@@ -47,7 +59,7 @@ export const stemsFuerProjekt = (stand, slug) => (stand && slug != null && stand
 export function stemsEndeMeldung(s, texte = {}) {
   if (!s || s.zustand === 'laeuft') return null;
   if (s.zustand === 'fertig') {
-    return { text: `Stems ready: four tracks under the clip${s.hinweis === 'stems_ohne_gruppe' ? ' (no free group)' : ''}`, fehler: false };
+    return { text: `Stems ready: four tracks under the clip${s.geraet === 'cpu' ? ' (CPU)' : ''}${s.hinweis === 'stems_ohne_gruppe' ? ' (no free group)' : ''}`, fehler: false };
   }
   if (s.zustand === 'abgebrochen' && s.grund === 'abbruch') return { text: 'Stems cancelled', fehler: false };
   return { text: texte[s.grund] ?? s.text ?? `Rejected: ${s.grund ?? s.zustand}`, fehler: true };
@@ -72,6 +84,6 @@ export function stemsEreignis(f, { slug, sichtbar }, texte) {
 }
 // Menüpunkt gewählt: Start oder Abbruch an den Server; ohne Erfolg der Text des Grunds (fehlerText), nie „Rejected: …“
 export async function stemsAktion(p, { holeJson, melde, fehlerText }) {
-  const r = p.id === 'stems' ? await holeJson('/proj/stems', p.koerper) : await holeJson('/proj/stems/abbrechen', { auftrag_id: p.auftrag_id });
+  const r = p.id === 'stems' || p.id === 'stems_cpu' ? await holeJson('/proj/stems', p.koerper) : await holeJson('/proj/stems/abbrechen', { auftrag_id: p.auftrag_id });
   if (r.status !== 200) melde(fehlerText(r), true);
 }

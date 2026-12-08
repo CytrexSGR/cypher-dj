@@ -70,7 +70,7 @@ project.
 
 ![A device page](docs/screens/device-page-mono-synth.png)
 
-**Let an agent play the studio.** The studio is an MCP server with 135 tools, so nearly
+**Let an agent play the studio.** The studio is an MCP server with 146 tools, so nearly
 everything you can click, the agent can do too, and anything it does shows up on your page. When it cannot do something it answers
 with a reason instead of guessing, and when you grab a fader your hand wins over its automation. [Journey 5](docs/journeys/j5-agent.md):
 connect an agent, see what it can do, take a control back, Stop Cypher.
@@ -160,7 +160,7 @@ Features without a control in the page (hardware, operations, or only reachable 
 - Plugin parameter learning and panels
 - Windows plugins through yabridge and Wine
 - Native Instruments (Kontakt) route
-- Stem separation of an audio clip (drums, bass, other, vocals; BS-RoFormer on the GPU)
+- Stem separation of an audio clip (drums, bass, other, vocals; BS-RoFormer on the GPU, htdemucs on the CPU)
 - Loudness per track, offline on request
 - Structure and cue suggestion pipeline
 - Stream bounce: record a Cypher Modular instrument into a project in one call
@@ -180,22 +180,29 @@ Features without a control in the page (hardware, operations, or only reachable 
 The main ones; the full list is in [docs/features.md](docs/features.md#known-limits).
 
 - Linux with PipeWire only. The package was installed from scratch on fresh Ubuntu 24.04 and 26.04 machines before the release (2026-12-06), each up
-  to the demo playing, without a real audio device; the studio is used on one machine.
-- Stem separation needs an NVIDIA GPU with CUDA and about 4.5 GB of free video memory; there is no CPU path.
-- Hydra, Sylphe, Phoenix, the newest effects and the groove machines were built and measured (levels, cost, bit-exact bypass) and
-  tested; a person has not yet listened to them.
+  to the demo playing, without a real audio device. A release candidate also ran the demo for 15 minutes through the built-in sound card of a
+  laptop (speakers muted, nobody listened): the studio reported no dropout, PipeWire counted two at the card, and no run without cypher-dj was
+  made to compare. The studio is used on one machine.
+- Stem separation is fast on an NVIDIA GPU with CUDA (about 4.5 GB of free video memory, six stems); without a GPU it runs on the CPU, slowly
+  (about 30 s per minute of audio) and with four stems.
+- Hydra, Sylphe, Phoenix, the RB-338 groove machine and seven of the thirty newest effects (Nine Rooms, Shimmer Hall, Diatonic Eight, Rotor,
+  Triple Chorus, Torn Hall, Taps) were listened to by Andreas on 2026-12-06, in one listening project of eleven sections. It found the frozen
+  sound of Phoenix 8.5 cents sharp (retuned and darkened since) and a crackle in Nine Rooms that came from an overloaded core (fixed).
+  The TAKT-16 groove machine, the other 23 of the thirty newest effects and the Chaos Filter were built and measured (levels, cost,
+  bit-exact bypass) and tested; a person has not yet listened to them.
 - Recording (audio input, MIDI keyboard, punch, overdub, takes) was measured with a software loop and a test client, not yet with a
   real audio interface and keyboard.
-- Link and MIDI clock were measured on a silent test instance and once on the production studio, not yet with a second device on a
-  real network.
+- Link was measured on a silent test instance and once on the production studio, MIDI clock on the test instance only; neither with a
+  second device on a real network.
 - Third-party plugins (VST3, LV2) run in their own host processes through Carla, at most eight effect hosts at a time; most
   commercial plugins have no Linux build and need yabridge and Wine.
-- The tracker view (TRACKER) is built and covered by its tests, but it is on none of the six journeys and a person has not yet judged its sound by ear.
 - Time signatures are n/4 only, 2/4 to 12/4. Eighth meters such as 6/8 are not built.
 - Human and agent are told apart by a label on localhost. That is a convention, not a security boundary: do not expose the ports to
-  a network.
-- Bar one (the downbeat) is right on about 99 of 100 tracks (a sample of 292 grids) measured against hand-set Traktor cue points; where the deck shows
-  "downbeat?", check it and set it by hand.
+  a network. Since 2026-12-07 a web page open in your browser on another site is refused by the hub and the cue server (Origin and Host
+  are checked), and the page server refuses its POST requests; any program of your user can still reach the studio.
+- Bar one (the downbeat) is right on about 99 of 100 tracks (289 of 292 grids; 98.6 % on the 215 not used to tune the rule) measured against
+  hand-set Traktor cue points. The sample is techno, tech house and house; breakbeat, drum and bass and live drums are not in it. Where
+  the deck shows "downbeat?", check it and set it by hand.
 - Code comments and some field names are in German. The interface and the docs are in English.
 
 ## What is coming

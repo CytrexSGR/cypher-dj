@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Abnahme der Scheibe 08 (ROADMAP Steckbrief 08) in einem Zug. Erst ohne Graph: ctest (normal, ASan/UBSan),
-# ThreadSanitizer am Befehlsring samt Mutation, Tests des Läufers, unbekannter TOML-Schlüssel. Dann alle Läufe am Graphen
-# unter EINEM Echtzeit-Schloss (rund 25 min): die drei Golden-Folgen gegen den Kern (grün) und gegen den Kern aus
-# Scheibe 01 (rot), uhr_golden gegen die Mutation „Rampe in Samples“ (rot), Karte voll, Prüfklick in der Rampe
-# (Kern grün, Mutation rot), Lückenzähler mit künstlicher Callback-Last (10 K1b), mit halber Last (Negativ-Kontrolle)
-# und 10 min Ruhelauf. Zum Schluss report.py.
+# ThreadSanitizer on the command ring, also against the CYPHERDJ_MUTATION_RING_RELAXED build (build-tsan-mut), the
+# runner's tests, an unknown TOML key. Then every run on the graph under ONE real-time lock (about 25 min): the three
+# golden sequences against the kern (green) and against the kern of slice 01 (red), map full, test click in the ramp
+# (green), gap counter with artificial callback load (10 K1b), with half load (negative control) and a 10 min idle run.
+# report.py last. The kern mutation programs are gone (2026-12), so the runs against them are gone as well.
 # Ein Lauf mit unbrauchbarem Instrument (Rückgabe 2) wird wiederholt, höchstens 3 Versuche.
 # Aufruf im Repo-Wurzelverzeichnis: CYPHERDJ_INSTANZ=a KERN01=<pfad> djk/core/tests/target/abnahme.sh
 #   KERN01: das Programm cypherdj-kern aus Scheibe 01 (Task 0 des Plans legt es nach ${TMPDIR:-/tmp}/djk08/kern01/).
@@ -54,10 +54,7 @@ Z=$K/tests/target
 "$Z/sequences_run.sh" "$K/build/cypherdj-kern" "$AUS" folgen08;                       echo "folgen08 $?" >> "$AUS/laeufe.txt"
 "$Z/sequences_run.sh" "$K/build/cypherdj-kern" "$AUS" karte_voll "$Z/karte_voll.jsonl"; echo "karte_voll $?" >> "$AUS/laeufe.txt"
 KERN_ARGS="" "$Z/sequences_run.sh" "$KERN01" "$AUS" folgen01;                         echo "folgen01 $?" >> "$AUS/laeufe.txt"
-"$Z/sequences_run.sh" "$K/build/cypherdj-kern-mutation-rampe" "$AUS" folgen_mut \
-  "$DJK/contract/sequences/uhr_golden.jsonl";                                            echo "folgen_mut $?" >> "$AUS/laeufe.txt"
 wiederhole klick_rampe "$Z/click_ramp_run.sh" "$K/build/cypherdj-kern" "$AUS" klick_rampe
-wiederhole klick_rampe_mut "$Z/click_ramp_run.sh" "$K/build/cypherdj-kern-mutation-rampe" "$AUS" klick_rampe_mut
 wiederhole luecken_last "$Z/gaps_run.sh" "$K/build/cypherdj-kern" "$AUS" luecken_last 120 einige \
   --test-last-alle 500 --test-last-perioden 1.5
 wiederhole luecken_halb "$Z/gaps_run.sh" "$K/build/cypherdj-kern" "$AUS" luecken_halb 120 keine \

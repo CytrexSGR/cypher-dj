@@ -19,16 +19,18 @@ import struct
 import sys
 import time
 
-PORT_BASIS = 47740
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "contract"))
+import ports  # noqa: E402
+
+PORT_BASIS = ports.PORT_BASIS["vorhoerer"]   # docs/interfaces/ports.json
 
 
 def port(inst=None):
     inst = os.environ.get("CYPHERDJ_INSTANZ", "") if inst is None else inst
-    if inst == "":
-        return PORT_BASIS
-    if len(inst) == 1 and "a" <= inst <= "i":
-        return PORT_BASIS + 1000 * (ord(inst) - ord("a") + 1)
-    raise ValueError(f"CYPHERDJ_INSTANZ ungültig: {inst!r}")
+    k = ports.instanz_k(inst)
+    if k is None:
+        raise ValueError(f"CYPHERDJ_INSTANZ ungültig: {inst!r}")
+    return ports.port("vorhoerer", k)
 
 
 def _text(s):

@@ -53,11 +53,7 @@ bool Arrangement::export_lauf(ArrExportLauf* a, int quant, bool von_cypher, int6
     grund = "zu_gross";
     return false;
   }
-#ifdef CYPHERDJ_MUTATION_HOST_EXPORT_OHNE_VERSATZ
-  a->start_s = start_s_;   // error case: the window is not shifted by the path latency, the file starts `ank` samples early (a click is late by that much)
-#else
   a->start_s = start_s_ + ank;
-#endif
   a->frames = frames;
   a->ende_s = -1;
   a->status = 0;

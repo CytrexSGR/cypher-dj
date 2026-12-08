@@ -1198,17 +1198,19 @@ const HOERPROBE: &[(&str, &str)] = &[
     ("drums-909", include_str!("../demos/drums-909.json")),
 ];
 
-/// Pinned verdict of every graph of the listening project: (graph, eligible, bound, longest, reason contains). Four may sleep; the others
+/// Pinned verdict of every graph of the listening project: (graph, eligible, bound, longest, reason contains). Five may sleep; the others
 /// name the kind that keeps them awake, nothing is forced eligible.
 #[test]
 fn hoerprobe_urteile_sind_festgehalten() {
     let soll: &[(&str, bool, u64, &str, &str)] = &[
         // the fm voice and its envelopes are driven by the voice alone; the chorus sits after the voice product (ring of 512)
         ("synth-hydra", true, 512, "chorus (chor)", ""),
-        ("synth-mono", false, 0, "", "block kind `hall` (node fx_hl0): audio memory unknown"),
-        ("pad-strings", false, 0, "", "block kind `wavetable` (node section): audio memory unknown"),
+        // the reverb and the wavetable no longer keep these two awake (instrument mode, task t_39cc74af); the next kind does
+        ("synth-mono", false, 0, "", "block kind `chaos` (node chaos_node): its time-driven state cannot be caught up after a sleep"),
+        ("pad-strings", false, 0, "", "block kind `phaser` (node phaser): its time-driven state cannot be caught up after a sleep"),
         ("synth-sylphe", false, 0, "", "block kind `granular` (node korn): audio memory unknown"),
-        ("pluck-stab", false, 0, "", "block kind `hall` (node hall): audio memory unknown"),
+        // the reverb reports its inner peak in instrument mode: the longest ring is the delay's (65536)
+        ("pluck-stab", true, 65536, "delay (delay)", ""),
         ("pad-analog", false, 0, "", "block kind `phaser` (node phaser): its time-driven state cannot be caught up after a sleep"),
         // a released voice runs on for `ausklang` (8 s): the step's inner peak shows it
         ("synth-phoenix", true, 1, "", ""),
@@ -1359,6 +1361,12 @@ struct InstrLauf {
     letzter_ton: usize,
     /// largest output of the twin after the first sleep (proof that the wake had something to play)
     spitze_danach: f32,
+    /// sum of squares of the sleeper's and of the twin's output (both channels) from the first wake to the end
+    energie_nach_wecken: (f64, f64),
+    /// largest difference between the two from the first wake to the end
+    abstand_nach_wecken: f32,
+    /// samples from the first wake to the first difference above 1e-6 (None: none)
+    erster_unterschied: Option<usize>,
 }
 
 /// The rule of the Baukasten sink (task 3.2) on an instrument, against a twin that computes every block: a block is loud when its
@@ -1373,13 +1381,16 @@ fn instrument_zwilling(a: Programm, b: Programm, grenze: u64, dauer: usize, note
 fn instrument_zwilling_mit(mut a: Programm, mut b: Programm, grenze: u64, dauer: usize, noten: &[NotenEreignis], knoepfe: &[Ereignis]) -> InstrLauf {
     let mut stufe = Stufe::neu(grenze);
     let (mut schlaeft, mut geschlafen) = (false, 0u64);
-    let mut l = InstrLauf { abstand: 0.0, erster_schlaf: None, schlafbloecke: 0, letzter_ton: 0, spitze_danach: 0.0 };
+    let mut l = InstrLauf { abstand: 0.0, erster_schlaf: None, schlafbloecke: 0, letzter_ton: 0, spitze_danach: 0.0, energie_nach_wecken: (0.0, 0.0), abstand_nach_wecken: 0.0, erster_unterschied: None };
+    let mut geweckt = false;
+    let mut seit_wecken = 0usize;
     let mut n = 0usize;
     while n < dauer {
         let ereignis = noten.iter().any(|(t, _, _)| (n..n + BLOCK).contains(t));
         if schlaeft && ereignis {
             b.schlaf_vorbei(geschlafen);
             (schlaeft, geschlafen, stufe.stille) = (false, 0, 0);
+            geweckt = true;
         }
         let mut pa = 0.0f32;
         for &(t, nr, w) in knoepfe {
@@ -1394,6 +1405,13 @@ fn instrument_zwilling_mit(mut a: Programm, mut b: Programm, grenze: u64, dauer:
             let ya = a.sample_stereo();
             let yb = if schlaeft { (0.0, 0.0) } else { b.sample_stereo() };
             l.abstand = l.abstand.max((ya.0 - yb.0).abs()).max((ya.1 - yb.1).abs());
+            if geweckt {
+                seit_wecken += 1;
+                if l.erster_unterschied.is_none() && ((ya.0 - yb.0).abs() > 1e-6 || (ya.1 - yb.1).abs() > 1e-6) { l.erster_unterschied = Some(seit_wecken); }
+                l.abstand_nach_wecken = l.abstand_nach_wecken.max((ya.0 - yb.0).abs()).max((ya.1 - yb.1).abs());
+                l.energie_nach_wecken.0 += (yb.0 as f64).powi(2) + (yb.1 as f64).powi(2);
+                l.energie_nach_wecken.1 += (ya.0 as f64).powi(2) + (ya.1 as f64).powi(2);
+            }
             let laut = yb.0.abs().max(yb.1.abs());
             pa = if laut.is_nan() { f32::NAN } else { pa.max(laut) };
             if l.erster_schlaf.is_some() { l.spitze_danach = l.spitze_danach.max(ya.0.abs()).max(ya.1.abs()); }
@@ -1545,4 +1563,181 @@ fn innere_spitze_nur_im_tauglichen_instrument() {
     let (aus, innen) = spitze(&untauglich);
     assert!(aus > 0.01, "the instrument must sound: {aus}");
     assert_eq!(innen, 0.0, "a graph that never sleeps must not watch its slots");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Census of the instrument graphs (kanban t_39cc74af, item 3): which shipped instrument may sleep, and the kind that keeps the rest up
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// Every shipped instrument graph (a `note` node, no host input) by path under `demos/`, sorted
+fn instrumente() -> Vec<(String, String)> {
+    let alle: std::collections::BTreeSet<String> = nicht_instrumente().into_iter().map(|(n, _)| n).collect();
+    fn sammle(dir: &std::path::Path, basis: &std::path::Path, v: &mut Vec<(String, String)>) {
+        let mut pfade: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+        pfade.sort();
+        for p in pfade {
+            if p.is_dir() { sammle(&p, basis, v); continue; }
+            if p.extension().and_then(|e| e.to_str()) != Some("json") { continue; }
+            let json = std::fs::read_to_string(&p).unwrap();
+            let Ok(j) = serde_json::from_str::<serde_json::Value>(&json) else { continue };
+            let Some(knoten) = j["knoten"].as_array() else { continue };
+            let hat = |art: &str| knoten.iter().any(|k| k["art"] == art);
+            if hat("note") && !hat("eingang") { v.push((p.strip_prefix(basis).unwrap().to_string_lossy().to_string(), json)); }
+        }
+    }
+    let basis = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("demos");
+    let mut v = vec![];
+    sammle(&basis, &basis, &mut v);
+    assert!(v.iter().all(|(n, _)| !alle.contains(n)));
+    v
+}
+
+/// Pinned verdicts of every instrument graph in `tests/daten/ruhe-urteile-instrument.tsv` (name, eligible, bound, longest, reason), so
+/// a change of the table shows as the graphs it frees. `RUHE_URTEILE_SCHREIBEN=1` rewrites it; the counts print as CENSUS lines.
+#[test]
+fn zensus_der_instrumentgraphen() {
+    let zeilen: Vec<String> = instrumente().iter().map(|(name, json)| {
+        let u = pruefe(json, SR);
+        format!("{name}\t{}\t{}\t{}\t{}", u.tauglich, u.grenze, u.laengster, u.grund)
+    }).collect();
+    let tauglich = zeilen.iter().filter(|z| z.split('\t').nth(1) == Some("true")).count();
+    let mut gruende: std::collections::BTreeMap<String, usize> = Default::default();
+    for z in &zeilen {
+        let f: Vec<&str> = z.split('\t').collect();
+        if f[1] == "false" { *gruende.entry(f[4].split(" (node").next().unwrap_or(f[4]).to_string()).or_default() += 1; }
+    }
+    println!("CENSUS\t{} instrument graphs\t{tauglich} eligible\t{} not", zeilen.len(), zeilen.len() - tauglich);
+    for (g, n) in &gruende { println!("CENSUS\t{n}\t{g}"); }
+    let pfad = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/daten/ruhe-urteile-instrument.tsv");
+    let ist = zeilen.join("\n") + "\n";
+    if std::env::var("RUHE_URTEILE_SCHREIBEN").as_deref() == Ok("1") { std::fs::write(&pfad, &ist).unwrap(); }
+    let soll = std::fs::read_to_string(&pfad).expect("pinned instrument verdicts missing");
+    let alt: Vec<&str> = soll.lines().collect();
+    let neu: Vec<&str> = ist.lines().collect();
+    let anders: Vec<String> = alt.iter().zip(&neu).filter(|(a, b)| a != b).map(|(a, b)| format!("was: {a}\n now: {b}")).collect();
+    assert!(zeilen.len() > 100, "only {} instrument graphs found", zeilen.len());
+    assert!(anders.is_empty() && alt.len() == neu.len(), "verdicts changed ({} against {} lines):\n{}", alt.len(), neu.len(), anders.join("\n"));
+}
+
+/// The graphs this task freed: eligible instruments with a `hall` or a `wavetable`, each against a twin that ran through the silence.
+/// A note, a pause of 16 s after the hold (the longest bell and reverb tails of the shipped graphs are long gone), the next note, two seconds after it.
+///
+/// Wavetable only: the sleeper plays bit for bit what the twin plays (a trig from the voice rebuilds every state a sleep left stale).
+/// With a reverb: the dry path, the early reflections, the smoothers and the frame grid are the twin's, the diffuse tail is another
+/// realisation of the same noise (the random phase of every bin is drawn per frame and a sleep draws none, hall_dsp `nach_schlaf`):
+/// not bit for bit, but the same energy. The distance is printed, the energy of the whole stretch after the wake is held within 10 %.
+#[test]
+fn frisch_freigegebene_graphen_schlafen_und_klingen_nach_dem_wecken_wie_der_zwilling() {
+    let wurzel = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("phoenix");
+    let mut n = 0;
+    for (name, json) in instrumente() {
+        let u = pruefe(&json, SR);
+        let j: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let hat = |art: &str| j["knoten"].as_array().unwrap().iter().any(|k| k["art"] == art);
+        if !u.tauglich || !(hat("hall") || hat("wavetable")) { continue; }
+        n += 1;
+        let lade = || uebersetze_mit_wurzel(&json, SR, Some(&wurzel)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let halte = halte_samples(u.grenze, SR) as usize;
+        let wieder = s(4.0) + halte + s(16.0);
+        // 3 s of note: the slow pads need that long to open
+        let noten = [(0, 48, 0.8), (s(3.0), 48, 0.0), (wieder, 55, 0.8), (wieder + s(3.0), 55, 0.0)];
+        let l = instrument_zwilling(lade(), lade(), u.grenze, wieder + s(2.0), &noten);
+        let andere_phasen = ["saege", "puls", "dreieck", "sinus", "filter", "ladder", "svf", "formant", "kamm", "allpass"].iter().any(|a| hat(a));
+        let (e_s, e_z) = l.energie_nach_wecken;
+        let verhaeltnis = e_s / e_z.max(1e-30);
+        println!("ZWILLING\t{name}\t{}\thold {:.1} s\tfirst sleep {:?}\tdistance after wake {:e}\tnext note peak {:.3}\tfirst difference {:?}\tenergy sleeper/twin {:.4}",
+            if hat("hall") { "hall" } else if andere_phasen { "wavetable+phases" } else { "wavetable" }, halte as f32 / SR, l.erster_schlaf.map(|t| t as f32 / SR), l.abstand_nach_wecken, l.spitze_danach, l.erster_unterschied, verhaeltnis);
+        // a graph that stays silent under this probe (pad-drone) says nothing about the wake
+        if l.spitze_danach < 1e-4 && l.erster_schlaf.is_none() { println!("ZWILLING-STUMM\t{name}"); continue; }
+        assert!(l.erster_schlaf.is_some_and(|t| t < wieder), "{name}: never slept before the next note");
+        assert!(l.spitze_danach > 1e-2, "{name}: the next note is silent");
+        // free phases of the other tone sources (saw, pulse, triangle, sine) or a stateful filter behind the wavetable start from another phase in the sleeper: the known class of
+        // the insert sleep (bass-analog above), energy held within 10 %
+        if hat("hall") || andere_phasen {
+            // a hall tail is the same noise process (15 % over one short note); free phases through a resonant filter move the energy of one short note
+            // more (bass-rolling 0.77, bass-analog 0.44 in the existing class)
+            let (lo, hi) = if hat("hall") && !andere_phasen { (0.85, 1.15) } else { (0.4, 1.6) };
+            assert!((lo..hi).contains(&verhaeltnis), "{name}: energy sleeper/twin {verhaeltnis}");
+        } else {
+            assert_eq!(l.abstand_nach_wecken, 0.0, "{name}: the wavetable sleeper differs from the twin");
+        }
+    }
+    assert!(n > 30, "only {n} freed graphs found");
+}
+
+/// The wavetable alone (a trig from the voice, times an envelope): the sleeper is the twin bit for bit, with one or four detuned copies
+/// and with the start phases at 0. Everything a sleep leaves stale (phases, the position smoother, the stack and warp latches) is
+/// rebuilt by the trig; the random stream of the start phases moves on only at a trig.
+#[test]
+fn wavetable_allein_schlaeft_gleich_dem_zwilling() {
+    for extra in ["", r#","kopien":4,"verstimmung":12"#, r#","kopien":7,"verstimmung":30,"breite":1,"zufall":0"#, r#","kopien":3,"pos":0.5,"glatt":200"#] {
+        let g = instr(&format!(r#"{{"id":"w","art":"wavetable","tabelle":4{extra}}},{{"id":"env","art":"adsr","a":0.001,"d":0.1,"s":0.5,"r":0.2}},{{"id":"vca","art":"mul"}}"#),
+            r#"{"von":"n.hz","nach":"w.hz"},{"von":"n.trig","nach":"w.trig"},{"von":"n.gate","nach":"env.gate"},{"von":"n.trig","nach":"env.trig"},{"von":"w.aus","nach":"vca.a"},{"von":"env.aus","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#);
+        let u = pruefe(&g, SR);
+        assert!(u.tauglich, "{extra}: {}", u.grund);
+        let wieder = s(1.0) + halte_samples(u.grenze, SR) as usize + s(2.0);
+        let noten = [(0, 48, 0.8), (s(0.5), 48, 0.0), (wieder, 55, 0.8), (wieder + s(0.5), 55, 0.0)];
+        let l = instrument_zwilling(uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap(), u.grenze, wieder + s(1.0), &noten);
+        println!("WAVETABLE\t{extra}\tfirst sleep {:?}\tdistance {:e}\tnext note peak {:.3}", l.erster_schlaf.map(|t| t as f32 / SR), l.abstand, l.spitze_danach);
+        assert!(l.erster_schlaf.is_some_and(|t| t < wieder), "{extra}: never slept");
+        assert!(l.spitze_danach > 0.05, "{extra}: the next note is silent");
+        assert_eq!(l.abstand, 0.0, "{extra}: the woken wavetable differs from the twin");
+    }
+}
+
+/// The wavetable is only admitted with a trig from the voice and without phase modulation (see `ruhe::TON`)
+#[test]
+fn wavetable_ohne_stimmen_trig_oder_mit_pm_ist_untauglich() {
+    let mit = |kanten: &str| pruefe(&instr(r#"{"id":"w","art":"wavetable"},{"id":"env","art":"adsr"},{"id":"vca","art":"mul"},{"id":"l","art":"lfo"}"#,
+        &format!(r#"{{"von":"n.hz","nach":"w.hz"}},{{"von":"n.gate","nach":"env.gate"}},{{"von":"n.trig","nach":"env.trig"}},{{"von":"w.aus","nach":"vca.a"}},{{"von":"env.aus","nach":"vca.b"}},{{"von":"vca.aus","nach":"o.x"}}{kanten}"#)), SR);
+    assert!(mit(r#",{"von":"n.trig","nach":"w.trig"}"#).tauglich);
+    let u = mit("");
+    assert!(!u.tauglich && u.grund.contains("trig"), "{u:?}");
+    let u = mit(r#",{"von":"n.gate","nach":"w.trig"}"#);
+    assert!(!u.tauglich && u.grund.contains("trig"), "{u:?}");
+    let u = mit(r#",{"von":"n.trig","nach":"w.trig"},{"von":"l.aus","nach":"w.pm"}"#);
+    assert!(!u.tauglich && u.grund.contains("phase modulation"), "{u:?}");
+}
+
+/// The reverb behind a deterministic voice (fm with a sync): a note, a long pause, the next note, with the mix knob turned while the
+/// device sleeps. Until the diffuse tail starts (pre-delay plus half the early span, 1920 samples at the defaults) the sleeper is the
+/// twin bit for bit: dry path, early reflections and the mix smoother (the twin glides to the new mix in 20 ms, the woken reverb takes
+/// it at once). The tail is another realisation of the same noise (energy within 10 %).
+#[test]
+fn hall_schlaeft_gleich_dem_zwilling_bis_der_schweif_einsetzt() {
+    let g = instr(r#"{"id":"f","art":"fm","algo":0,"o1_r":0.05,"o2_r":0.5,"o2_pegel":0.8,"o3_pegel":0,"o4_pegel":0},{"id":"km","art":"regler","nr":1,"min":0,"max":0.6},{"id":"h","art":"hall","decay":1.5}"#,
+        r#"{"von":"n.hz","nach":"f.hz"},{"von":"n.gate","nach":"f.gate"},{"von":"n.trig","nach":"f.trig"},{"von":"n.vel","nach":"f.vel"},{"von":"f.aus","nach":"h.x"},{"von":"km.aus","nach":"h.mix"},{"von":"h.l","nach":"o.l"},{"von":"h.r","nach":"o.r"}"#);
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    assert_eq!(u.laengster, "hall (h)");
+    let wieder = s(14.0);
+    let noten = [(0, 57, 0.8), (s(0.5), 57, 0.0), (wieder, 60, 0.9), (wieder + s(0.5), 60, 0.0)];
+    let knoepfe = [(0, 1, 0.2), (s(10.0), 1, 1.0)];
+    let l = instrument_zwilling_mit(uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap(), u.grenze, wieder + s(3.0), &noten, &knoepfe);
+    let (e_s, e_z) = l.energie_nach_wecken;
+    println!("HALL\tfirst sleep {:?}\tfirst difference {:?}\tdistance {:e}\tnext note peak {:.3}\tenergy sleeper/twin {:.4}",
+        l.erster_schlaf.map(|t| t as f32 / SR), l.erster_unterschied, l.abstand_nach_wecken, l.spitze_danach, e_s / e_z);
+    assert!(l.erster_schlaf.is_some_and(|t| t < s(10.0)), "never slept before the knob turned: {:?}", l.erster_schlaf);
+    assert!(l.spitze_danach > 0.01);
+    assert!(l.erster_unterschied.is_none_or(|t| t > 1920), "the sleeper differs from the twin before the tail: {:?}", l.erster_unterschied);
+    assert!((0.9..1.1).contains(&(e_s / e_z)), "energy sleeper/twin {}", e_s / e_z);
+}
+
+/// A reverb tail that still rings keeps the device awake although the dry output is silent (mix 0 closes the output on the dry
+/// signal alone; here the knob is 0.6 and the voice has gone): the inner peak shows the tail until it falls below the threshold.
+#[test]
+fn hall_schweif_haelt_wach_bis_er_unter_der_schwelle_ist() {
+    let g = instr(r#"{"id":"f","art":"fm","algo":0,"o1_r":0.05,"o2_r":0.5,"o2_pegel":0.8,"o3_pegel":0,"o4_pegel":0},{"id":"h","art":"hall","decay":6,"mix":0.6}"#,
+        r#"{"von":"n.hz","nach":"f.hz"},{"von":"n.gate","nach":"f.gate"},{"von":"n.trig","nach":"f.trig"},{"von":"n.vel","nach":"f.vel"},{"von":"f.aus","nach":"h.x"},{"von":"h.l","nach":"o.l"},{"von":"h.r","nach":"o.r"}"#);
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let noten = [(0, 57, 0.8), (s(0.5), 57, 0.0)];
+    let l = instrument_zwilling(uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap(), u.grenze, s(40.0), &noten);
+    let schlaf = l.erster_schlaf.expect("never slept");
+    println!("HALL-SCHWEIF\tlast sound {:.2} s\tfirst sleep {:.2} s", l.letzter_ton as f32 / SR, schlaf as f32 / SR);
+    // the tail is audible for seconds (decay 6 s to -60 dB from the note-off), the sleep begins after the last sound plus the hold
+    assert!(l.letzter_ton > s(4.0), "the tail ended at {}", l.letzter_ton);
+    assert!(schlaf >= l.letzter_ton + halte_samples(u.grenze, SR) as usize - BLOCK, "slept at {schlaf}, last sound {}", l.letzter_ton);
+    // the twin's tail is still a few 1e-8 when the sleeper stops (the threshold is -120 dB), so not exactly zero
+    assert!(l.abstand < 1e-6, "distance {}", l.abstand);
 }

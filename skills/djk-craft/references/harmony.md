@@ -537,3 +537,177 @@ leaves the chord under it to decide.
 **Check:** the four bars differ in their first note and in where they end; the lengths of each bar add up to 16; `periode_takte: 4`.
 
 **Pitfall:** four bars that all begin on the same note and end on the same note: that is repetition with other pitches (M17).
+
+## H23: Phrases sized by breath, with a gap after each
+
+**When:** a lead or a pad line runs on and on, and sounds like a keyboard, not a player.
+
+**Play:** write lines in phrases of two to four beats, with a rest of a sixteenth to a quarter after each, and shape each phrase.
+
+```strudel
+// key: C:minor
+// bars: 2
+note("<[c4 eb4 g4 bb4 g4 eb4 ~ ~] [ab3 c4 eb4 g4 eb4 c4 ~ ~]>").velocity("0.5 0.7 0.9 0.6 0.5 0.4 0.4 0.4")
+```
+
+Test: breathe in at the start and out while playing; if you run out of air in the middle, the phrase is too long. A lane on `fader`
+or the cutoff with one hump per phrase (`kurve ... dreieck je 1bar`) does the shaping on a pad.
+
+**Why it works:** a keyboard player forgets that wind players breathe, which gives very long unrealistic lines. Source:
+Pejrolo 2011, phrasing and breath.
+
+**Vary:** the gap after the second phrase is longer; the contour falls instead of rising.
+
+**Check:** `jam {}` events: every phrase end has a gap, and no run of continuous sound is longer than about two bars.
+H22 shapes the line; this card sizes it. M19 rests a hook, this one rests every phrase.
+
+**Pitfall:** a rest in a part whose reverb tail then fills it; check the tail ends.
+
+## H24: Voices as separate lines on separate tracks
+
+**When:** a progression is one block, and its weight cannot shift between voices.
+
+**Play:** in a project (live streams are limited to 8), split a three or four-note progression into one track per voice, with
+slightly different graph presets, its own fader and pan (-0.2, 0, +0.2), then an `auto_neu` fader or filter lane on the inner
+voice only, or a SEQ `kurve fader` per voice track.
+
+**Why it works:** think horizontally, in lines each section would play, not vertically; separate tracks give separate volume and
+pan. Source: Pejrolo 2011, voice lines on separate tracks.
+
+**Vary:** the inner voice swells over a bar (M24) while the outer ones hold; the top voice gets a drift (M22).
+
+**Check:** `pegel` per voice track moves while the sum stays steady; the chord tones stay in key (H8, H16, H20 write the voice
+leading itself).
+
+**Pitfall:** four tracks on one graph with identical sound; the voices fuse again.
+
+## H25: Voicing by register: fifths low, no clusters below
+
+**When:** a chord is muddy or beats in the low octaves.
+
+**Play:** write chords as absolute notes: a pad under c3 as an open voicing instead of a close triad on a low root; a bass double stop as a tenth instead of a third:
+
+```strudel
+// key: C:minor
+// bars: 2
+note("<[c2,g2,eb3,bb3] [ab1,eb2,c3,g3]>").clip(0.95)
+```
+
+The bass double stop is `[c2,eb3]`; fourths on top (`[f4,bb4,eb5]`) give a bigger sound.
+
+**Why it works:** intervals have register rules; a major or minor third is more realistic as a tenth in the bass. The book
+states the low-register rule for brass. Source: Pejrolo 2011, voicing by register.
+
+**Vary:** the open voicing on the verse, the close one on the chorus.
+
+**Check:** `spektrum`: the low band does not beat. H-cards that keep chords above the bass say where; this card says how the
+bottom is voiced.
+
+**Pitfall:** applying the brass rule to every instrument without listening.
+
+## H26: One note to a chord, and harmonise keeping the original
+
+**When:** a clip has one note per chord and should play stabs or a pad; or a line needs a second voice in key.
+
+**Play:** `midi_stufe_setzen akkord {intervalle: [3, 7]}` adds those semitones to every key and the original stays; then
+`skala {quelle: projekt}` fits the added voices to the key (the chain order is chord, then scale, so this is a diatonic harmony).
+[4, 7] and [3, 7] switch the colour between major and minor; [12] or [-12] is an octave layer. Strudel has the same with
+stacked `.add(note(n))` lines:
+
+```strudel
+// key: C:minor
+// bars: 1
+stack(note("c3 ~ ~ c3 ~ ~ c3 ~"), note("c3 ~ ~ c3 ~ ~ c3 ~").add(note(3)), note("c3 ~ ~ c3 ~ ~ c3 ~").add(note(7)))
+```
+
+**Why it works:** harmonising means transposing the selected notes and keeping the original pitches at the same time; a chord
+memoriser plays a whole chord from one key. Source: Pejrolo 2011, chorder and harmonise.
+
+**Vary:** the interval list per section; a third voice at [12].
+
+**Check:** `proj_lage` midi `kette` shows akkord before skala; every sounding note is in the key.
+
+**Pitfall:** H5 to H10 write voicings by hand and can use inversions; the stage only adds fixed intervals.
+
+## H27: Chord strum: stagger the notes by a few milliseconds
+
+**When:** a plucked or keyboard chord sounds like one block.
+
+**Play:** stack the voices with small `late` offsets (in bars; 0.003 bar is about 5.5 ms at 130 BPM):
+
+```strudel
+// key: C:minor
+// bars: 1
+stack(note("c3 ~ ~ ~"), note("eb3 ~ ~ ~").late(0.003), note("g3 ~ ~ ~").late(0.006), note("bb3 ~ ~ ~").late(0.009))
+```
+
+In a clip: `noten_aendern wahl` on the chord notes with `verschiebe {beat: 0.01..0.03}` per note. Keep 5 to 20 ms; a down strum on
+a downbeat chord, an up strum (reverse order) on a pickup.
+
+**Why it works:** the notes of a played chord lie a few milliseconds apart, which gives the peculiar guitar sound. Source:
+Pejrolo 2011, chord timing.
+
+**Vary:** the offsets in reverse order for an up strum.
+
+**Check:** `jam {}` events: the onsets of one chord differ by milliseconds, not beats. H10 writes the chord as one stab; this
+card spreads it.
+
+**Pitfall:** offsets above 30 ms turn the strum into an arpeggio.
+
+## H28: Piano: hold chords as a pedal would
+
+**When:** a keys part sounds choppy like a synth stab, not like a piano.
+
+**Play:** set the note length to the chord length instead of a stab clip, and a longer Release knob on the instrument
+(`ins-grand-piano-ab80` k5):
+
+```strudel
+// key: C:minor
+// bars: 2
+note("<[c3,eb3,g3] [ab2,eb3,c4]>").clip(0.95)
+```
+
+For soft passages lower the velocity and close the cutoff a little (k6).
+
+**Why it works:** a piano part without a sustain pedal is a mistake to avoid. Source: Pejrolo 2011, piano and pedal.
+
+**Vary:** a shorter clip on the last chord before a break. Lifting the pedal on a chord change is our extension, not the
+book's rule.
+
+**Check:** `oszilloskop`: no gap between chords; no overlap of the old chord into the new one beyond the release.
+
+**Pitfall:** holding across a chord change on a dense mix; the low notes blur (H25).
+
+## H29: Pure-ratio chord stack by oscillator offsets: 4:5:6 and 4:5:6:7
+
+**When:** a pad or stab on equal temperament sounds "sweet but ordinary" and you want a major chord with no beating between its notes, from a single played root.
+
+**Play:** the major chord sits at harmonics 4, 5 and 6: a major third of 5/4 on the root, a fifth of 3/2. Equal temperament is about 14 cents sharp on the third and 2 cents flat on the fifth. A patch with three oscillators can play the exact ratios as fixed offsets from the root:
+
+| Interval | ratio | cents | semitones to enter | ET value |
+|---|---|---|---|---|
+| major third | 5/4 | 386.31 | +3.8631 | 400 |
+| fifth | 3/2 | 701.96 | +7.0196 | 700 |
+| harmonic seventh | 7/4 | 968.83 | +9.6883 | 1000 |
+| minor third | 6/5 | 315.64 | +3.1564 | 300 |
+
+On Surge XT: osc 1 at the root, osc 2 `a_osc2_pitch` at +3.8631, osc 3 `a_osc3_pitch` at +7.0196 (add +12 for an octave higher; for the 4:5:6:7 chord of the book put the 7/4 on a fourth voice or an octave
+copy). The pitch parameters take semitones (measured on the Surge host: `a_osc1_pitch` 12 sounded at 523.3 Hz against 261.5 Hz at 0, and 3.8631 at 327.1 Hz, a ratio of 1.2508; the -7 to +7 in `surge_bereiche.json` is the raw plugin range, not the unit you enter; osc 2 and 3 are the same parameter type). Check: the peak of osc 2 sits at 1.25 x the root frequency.
+
+For the comparison with the equal-tempered chord, the same stab played as written notes:
+
+```strudel
+// key: C:major
+// bars: 1
+n("<[0,2,4]>").scale("C3:major").clip(0.9)
+```
+
+**Why it works:** a pure 5/4 against the root beats at an octave of the root frequency (192 Hz and 240 Hz beat at 48 Hz), so the interval is stable and sweet; the same holds for 3/2. The book recommends the 4:5:6:7 chord as a whole: the 7/4 is odd as an interval by itself but a powerful sound inside the chord.
+
+**Vary:** the 6/5 minor third in place of 5/4 for the minor version; one octave copy of the root in a second oscillator for more weight; hold the chord and let one oscillator drift by 5 to 10 cents (K26) to hear what the exact ratio buys.
+
+**Check:** `hoeren` the stack against the ET chord on the same root: the pure one has a steadier, glassier third. `spektrum`: peaks at 1.00, 1.25 and 1.50 times the root.
+
+**Pitfall:** claiming just intonation for the whole piece. This is a fixed stack on the root of each played note; there is no tuning file or per-note tuning in the studio (no hit in `djk/hand` or `djk/hosts`), so a bass in equal temperament and a pure stab above it differ by a few cents. Use on a pad or stab, not as the tuning of the key. The 7/4 is 31 cents flat of the ET minor seventh, which clashes with any ET instrument holding that note.
+
+Source: van Heerden 2016, the harmonic series and its chords.

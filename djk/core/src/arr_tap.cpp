@@ -59,11 +59,7 @@ bool Arrangement::abgriff(ArrAbgriff* a, int quant, bool von_cypher, int64_t s, 
   start(a->von_beat, quant, von_cypher, s, vorhalt, n, k);
   const int64_t ank = abgriff_ankunft(a->art, a->nr, a->punkt);
   const int64_t ende = std::llround(k.sample_at(ursprung_ + (a->bis_beat - a->von_beat)));   // the range end on the timeline
-#ifdef CYPHERDJ_MUTATION_ABGRIFF_NACHLAUF
-  const int64_t frames = std::llround(k.sample_at(ursprung_ + (a->bis_beat - a->von_beat) + ARR_FREEZE_NACHLAUF)) - start_s_;   // error case: the tail of the freeze is added to the length
-#else
   const int64_t frames = ende - start_s_;   // the range length exactly, no tail
-#endif
   if (frames > a->kap) {   // no tempo below 60 BPM exists; protection in case the buffer does not reach
     stopp(0, s, k);        // still waiting: off at once, nothing sounded
     start_beat_ = start_gemerkt_;
@@ -71,11 +67,7 @@ bool Arrangement::abgriff(ArrAbgriff* a, int quant, bool von_cypher, int64_t s, 
     grund = "zu_gross";
     return false;
   }
-#ifdef CYPHERDJ_MUTATION_ABGRIFF_OHNE_ANKUNFT
-  a->start_s = start_s_;   // error case: the window is not shifted by the path latency, the file starts `ankunft` samples early
-#else
   a->start_s = start_s_ + ank;
-#endif
   a->frames = frames;
   a->ende_s = -1;
   a->status = 0;

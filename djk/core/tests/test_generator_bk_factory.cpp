@@ -2,7 +2,7 @@
 // 1) Ohne Wechsel ist der Kanalpuffer bitgleich: ohne Werk, Werk mit 0 Fäden (synchron) und mit 2 Fäden (1 ms Schlaf
 //    zwischen den Blöcken, damit die Fäden rechnen statt dass der Callback stiehlt).
 // 2) Wechsel G1 -> G2 im Block T: G1 spielt T mit der Ausklang-Rampe ab 0 (gegen eine Referenzrechnung), G2 klingt ab T+1,
-//    kein Sprung am Blockrand, G1 kommt über bk_frei() zurück. Fehlerfall CYPHERDJ_MUTATION_BK_WERK_RAMPE_SPAET.
+//    kein Sprung am Blockrand, G1 kommt über bk_frei() zurück.
 // 3) Unter dem Allokationswächter allokiert block() mit Werk (2 Fäden) nicht.
 #include <algorithm>
 #include <chrono>
@@ -12,6 +12,7 @@
 #include <cstring>
 #include <fstream>
 #include <sstream>
+#include <string>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -29,6 +30,9 @@ constexpr int64_t SPB = 22500;  // 128 BPM bei 48 kHz
 constexpr int ERZ2 = 1, ERZ3 = 2;   // output indices of streams 2 and 3 (stream - 1)
 const char* G = R"({"format":"baukasten/2","name":"t","stimmen":2,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"v","art":"mul"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"v.a"},{"von":"n.gate","nach":"v.b"},{"von":"v.aus","nach":"o.x"}]})";
 const char* GA = R"({"format":"baukasten/2","name":"t","stimmen":2,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"e","art":"adsr","a":0.001,"d":0.1,"s":1,"r":1.0},{"id":"v","art":"mul"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"e.gate"},{"von":"s.aus","nach":"v.a"},{"von":"e.aus","nach":"v.b"},{"von":"v.aus","nach":"o.x"}]})";
+
+// Graph with one knob (regler nr 1) that scales the voices:: the level of the stream is the knob value times the voice.
+const char* GR = R"({"format":"baukasten/2","name":"r","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"v","art":"mul"},{"id":"r","art":"regler","nr":1,"min":0,"max":1},{"id":"w","art":"mul"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"v.a"},{"von":"n.gate","nach":"v.b"},{"von":"v.aus","nach":"w.a"},{"von":"r.aus","nach":"w.b"},{"von":"w.aus","nach":"o.x"}]})";
 
 CypherBk* neu(const char* json) {
   char f[256] = {};
@@ -160,6 +164,50 @@ Wechsel128 wechsel128(int faeden, int bn, bool zweiter) {
     for (int i = 0; i < nf; ++i) cypher_bk_frei(f[i]);
   e.aus = w.erz2;
   return e;
+}
+
+// Instrument controls under the Werk (D1, D2): the real FFI, the real Werk, the Stellwerk row of stream 2 (index 1) is `wert`.
+float wert[cdj::MIX_KANAELE][cypherdj::stellwerk::BK_REGLER_N];
+void wert_setzen(float v) {
+  for (auto& z : wert) for (float& x : z) x = v;
+}
+CypherBk* knobgraph(bool rastet) {
+  std::string g = GR;
+  if (rastet) g.replace(g.find("\"nr\":1,"), 7, "\"nr\":1,\"rastet\":1,");
+  return neu(g.c_str());
+}
+float spitze_bis(const std::vector<float>& x, int64_t von, int64_t bis) {
+  float m = 0.0f;
+  for (int64_t i = von; i < bis; ++i) m = std::max(m, std::abs(x[(size_t)i]));
+  return m;
+}
+float abw_bis(const std::vector<float>& a, const std::vector<float>& b, int64_t von, int64_t bis) {
+  float m = 0.0f;
+  for (int64_t i = von; i < bis; ++i) m = std::max(m, std::abs(a[(size_t)i] - b[(size_t)i]));
+  return m;
+}
+cdj::ErzEv mit_ctl(double beat, int note, double dauer, float k1) {
+  cdj::ErzEv e = ev(beat, note, 1.0f, dauer);
+  e.n_ctl = 1;
+  e.ctl[0] = {cdj::ERZ_CTL_REGLER, 1, k1};
+  return e;
+}
+void alles_frei(Welt& w) {   // graph off, ring out, free every graph the stream gave back
+  w.erz.setze_bk(2, nullptr);
+  w.bis(w.s + 4 * N);
+  CypherBk* f[8];
+  for (int nf; (nf = w.erz.bk_frei(f, 8)) > 0;) for (int i = 0; i < nf; ++i) cypher_bk_frei(f[i]);
+}
+// One graph on stream 2, Stellwerk `sw`, the given events; runs to sample `bis`; returns the left channel of stream 2.
+std::vector<float> knob_lauf(int faeden, bool rastet, float sw, std::initializer_list<cdj::ErzEv> evs, int64_t bis) {
+  wert_setzen(sw);
+  Welt w(faeden);
+  w.erz.setze_bk_wert(wert);
+  w.erz.setze_bk(2, knobgraph(rastet));
+  w.erz.fenster(fenster(2, evs), 0.0);
+  w.bis(bis);
+  alles_frei(w);
+  return w.erz2;
 }
 
 }  // namespace
@@ -362,6 +410,99 @@ int main() {
     PRUEF(spitze(w.erz2, 3 * SPB + 512, 4 * SPB - 512) > 0.1f);
     PRUEF(spitze(w.erz2, 4 * SPB + 512, 6 * SPB) == 0.0f);
     PRUEF(w.raeumen() == 1);
+  }
+  for (int faeden : {0, 2}) {  // Instrument controls under the Werk (review finding 1; D1, D2): ctl_bk in bk_noten, the hold in bk_regler_melden, the clear in bk_wechsel
+    const cdj::ErzEv ohne = ev(1.0, 57, 1.0f, 0.5);
+    for (bool rastet : {true, false}) {
+      // the control of an event reaches the graph before its note: latched = sample exact (no glide from the Stellwerk 0.5), else target + glide
+      const auto a = knob_lauf(faeden, rastet, 0.5f, {mit_ctl(1.0, 57, 0.5, 0.2f)}, 2 * SPB);
+      const auto r = knob_lauf(faeden, rastet, 0.5f, {mit_ctl(1.0, 57, 0.5, 1.0f)}, 2 * SPB);
+      const auto n = knob_lauf(faeden, rastet, 0.5f, {ohne}, 2 * SPB);
+      const float anfang = spitze_bis(a, SPB, SPB + 48) / spitze_bis(r, SPB, SPB + 48);
+      const float spaet = spitze_bis(a, SPB + 3000, SPB + 6000) / spitze_bis(r, SPB + 3000, SPB + 6000);
+      const float ohne_ctl = spitze_bis(n, SPB + 3000, SPB + 6000) / spitze_bis(r, SPB + 3000, SPB + 6000);
+      std::printf("werk ctl faeden=%d rastet=%d: onset ratio %.3f, late ratio %.3f, no-control ratio %.3f\n", faeden, (int)rastet, anfang, spaet, ohne_ctl);
+      PRUEF(spitze_bis(r, 0, SPB) == 0.0f && spitze_bis(r, SPB, SPB + 48) > 0.1f);   // silent before the note, positive control
+      PRUEF(spaet > 0.17f && spaet < 0.23f);                                          // the pattern's value 0.2 arrived (not the Stellwerk 0.5)
+      PRUEF(ohne_ctl > 0.45f && ohne_ctl < 0.55f);                                    // control run: without a control the Stellwerk 0.5 plays
+      if (rastet) PRUEF(anfang > 0.17f && anfang < 0.23f);                            // latched: the first samples already carry 0.2
+      else PRUEF(anfang > 0.5f);                                                      // not latched: the glide has not arrived at the onset
+    }
+    // hold: the pattern's 1.0 against an unchanged Stellwerk 0.5 plays 1.0 (twice the Stellwerk run), then the human moves the knob to 0.25 -> 0.25 plays
+    for (bool rastet : {true, false}) {
+      wert_setzen(0.5f);
+      Welt w(faeden);
+      w.erz.setze_bk_wert(wert);
+      w.erz.setze_bk(2, knobgraph(rastet));
+      w.erz.fenster(fenster(2, {mit_ctl(1.0, 57, 3.0, 1.0f)}), 0.0);
+      w.bis(2 * SPB);
+      const float gehalten = spitze_bis(w.erz2, SPB + 3000, 2 * SPB);
+      wert[ERZ2][0] = 0.25f;
+      w.bis(3 * SPB);
+      const float mensch = spitze_bis(w.erz2, 2 * SPB + 8000, 3 * SPB);
+      const float stellwerk = spitze_bis(knob_lauf(faeden, rastet, 0.5f, {ev(1.0, 57, 1.0f, 3.0)}, 2 * SPB), SPB + 3000, 2 * SPB);
+      std::printf("werk ctl hold faeden=%d rastet=%d: held %.4f (Stellwerk run %.4f), human moved %.4f (ratio %.3f)\n", faeden, (int)rastet, gehalten,
+                  stellwerk, mensch, mensch / gehalten);
+      PRUEF(gehalten > 0.1f);
+      PRUEF(gehalten / stellwerk > 1.8f && gehalten / stellwerk < 2.2f);   // held against the unchanged Stellwerk value
+      PRUEF(mensch / gehalten > 0.21f && mensch / gehalten < 0.29f);      // the human's move released the hold
+      alles_frei(w);
+    }
+    // D1: the pattern owns the knob while its events carry a control. An event that plays a note WITHOUT it releases the hold at its sample:
+    // the Stellwerk value (0.5) plays from there (latched: from the very first sample of that note).
+    for (bool rastet : {true, false}) {
+      const auto a = knob_lauf(faeden, rastet, 0.5f, {mit_ctl(1.0, 57, 0.25, 1.0f), ev(3.0, 57, 1.0f, 1.0), ev(5.0, 57, 1.0f, 1.0)}, 6 * SPB + N);
+      const float erst = spitze_bis(a, SPB + 3000, SPB + SPB / 4);
+      const float zweit_anfang = spitze_bis(a, 3 * SPB, 3 * SPB + 48);
+      const float zweit_spaet = spitze_bis(a, 3 * SPB + 3000, 3 * SPB + SPB / 2);
+      const float dritt = spitze_bis(a, 5 * SPB + 3000, 5 * SPB + SPB / 2);
+      std::printf("werk ctl release by an event without it faeden=%d rastet=%d: first %.4f, second onset %.4f late %.4f, third %.4f\n", faeden, (int)rastet,
+                  erst, zweit_anfang, zweit_spaet, dritt);
+      PRUEF(erst > 0.1f);
+      PRUEF(zweit_spaet / erst > 0.45f && zweit_spaet / erst < 0.55f);   // 0.5 plays again (the hold would give 1.0)
+      PRUEF(dritt / erst > 0.45f && dritt / erst < 0.55f);               // and stays released
+      const auto ref = knob_lauf(faeden, rastet, 0.5f, {mit_ctl(1.0, 57, 0.25, 1.0f), mit_ctl(3.0, 57, 1.0, 0.5f), mit_ctl(5.0, 57, 1.0, 0.5f)}, 6 * SPB + N);   // the same with an explicit 0.5
+      const float ref_anfang = spitze_bis(ref, 3 * SPB, 3 * SPB + 48);
+      if (rastet) PRUEF(zweit_anfang / ref_anfang > 0.95f && zweit_anfang / ref_anfang < 1.05f);   // sample exact: even the first samples of the note carry 0.5, not 1.0
+      PRUEF(zweit_spaet / spitze_bis(ref, 3 * SPB + 3000, 3 * SPB + SPB / 2) > 0.95f && zweit_spaet / spitze_bis(ref, 3 * SPB + 3000, 3 * SPB + SPB / 2) < 1.05f);
+    }
+    // D1, documented consequence: the human's move releases the hold, but the next event WITH a control (here beat 3) takes the knob back.
+    {
+      wert_setzen(0.5f);
+      Welt w(faeden);
+      w.erz.setze_bk_wert(wert);
+      w.erz.setze_bk(2, knobgraph(true));
+      w.erz.fenster(fenster(2, {mit_ctl(1.0, 57, 3.0, 1.0f), mit_ctl(3.0, 57, 2.0, 1.0f)}), 0.0);
+      w.bis(SPB * 2 + SPB / 5);
+      wert[ERZ2][0] = 0.25f;
+      w.bis(5 * SPB);
+      const float vor = spitze_bis(w.erz2, SPB + 3000, 2 * SPB), mensch = spitze_bis(w.erz2, 2 * SPB + 8000, 3 * SPB - 500),
+                  nach = spitze_bis(w.erz2, 3 * SPB + 3000, 4 * SPB);
+      std::printf("werk ctl retake faeden=%d: before %.4f, human %.4f, after the next event with a control %.4f\n", faeden, vor, mensch, nach);
+      PRUEF(mensch / vor > 0.21f && mensch / vor < 0.29f);
+      PRUEF(nach / vor > 0.9f && nach / vor < 1.1f);
+      alles_frei(w);
+    }
+    // D1: a graph swap through bk_wechsel releases all holds. The new graph already sounds a note of its own (no event of the stream is needed to
+    // make the knob audible); it plays the Stellwerk value 0.25, not the old graph's held 1.0.
+    for (bool rastet : {true, false}) {
+      wert_setzen(0.25f);
+      Welt w(faeden);
+      w.erz.setze_bk_wert(wert);
+      w.erz.setze_bk(2, knobgraph(rastet));
+      w.erz.fenster(fenster(2, {mit_ctl(0.5, 57, 6.0, 1.0f)}), 0.0);
+      w.bis(SPB);
+      const float alt = spitze_bis(w.erz2, SPB / 2 + 3000, SPB);
+      CypherBk* neu_g = knobgraph(rastet);
+      PRUEF(cypher_bk_note_an(neu_g, 0, 57, 1.0f) == 0);
+      w.erz.setze_bk(2, neu_g);
+      w.bis(2 * SPB);
+      const float neu_pegel = spitze_bis(w.erz2, SPB + 3000, 2 * SPB);
+      std::printf("werk ctl swap faeden=%d rastet=%d: old graph held %.4f, new graph %.4f (ratio %.3f, want 0.25)\n", faeden, (int)rastet, alt, neu_pegel, neu_pegel / alt);
+      PRUEF(alt > 0.1f);
+      PRUEF(neu_pegel / alt > 0.21f && neu_pegel / alt < 0.29f);
+      alles_frei(w);
+    }
   }
   PRUEF_ENDE();
 }

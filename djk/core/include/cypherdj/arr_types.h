@@ -97,6 +97,10 @@ class ArrSenke {
     (void)wert;
     (void)relativ;
   }
+  // Surge lanes (`geraet.cc<c>`, strand F): how many samples BEFORE the earliest sample a note-on can be sent the per-note value must be handed over (the Arrangement looks one window ahead
+  // for it). 0 (default): no look-ahead, note_regler comes right before note() as before. The Wirt sink returns its cycle size: a CC in the same JACK quantum as the note-on is heard by Surge
+  // partly one quantum late, one quantum earlier it is exact.
+  virtual int64_t regler_vorlauf() const noexcept { return 0; }
   // Tracker task 16: a pitch (pegel false: bend in semitones) or level (pegel true: factor) event of the track at sample `ziel`, handed by the Arrangement like note() (same sample rule, same
   // lead). `gleit_samples` 0 jumps to `wert`, above 0 the value is reached linearly after that many samples from the value in force at `ziel`. Only for a bk track with events; never from a
   // lane unit. Default: ignored (only the Baukasten sink has a pitch and a level).

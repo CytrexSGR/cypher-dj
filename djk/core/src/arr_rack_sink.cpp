@@ -11,11 +11,7 @@ namespace cdj {
 namespace {
 
 bool in_zone(const ArrGlied& g, uint8_t ton, uint8_t vel, int kette) noexcept {
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_ZONE_EXKLUSIV
-  const bool ton_ok = ton >= g.ton_lo && ton < g.ton_hi;   // error case: the upper bound of the key zone is exclusive (a zone ending at 59 loses key 59)
-#else
   const bool ton_ok = ton >= g.ton_lo && ton <= g.ton_hi;
-#endif
   return ton_ok && vel >= g.vel_lo && vel <= g.vel_hi && kette >= g.kette_lo && kette <= g.kette_hi;
 }
 
@@ -29,16 +25,12 @@ bool ist_kit(const ArrSnapshot* s, const ArrGlied& g) noexcept {
 }  // namespace
 
 int64_t ArrRackSenke::vorhalt() const noexcept {
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_OHNE_VORHALT
-  return 0;   // error case: the Surge member gets its notes at the sample, they sound one round trip late
-#else
   const ArrSnapshot* s = arr_.snapshot();
   if (!s || s->rack_wirt <= 0) return 0;
   int64_t v = 0;
   for (const ArrSenke* w : wirt_)
     if (w) v = std::max(v, w->vorhalt());
   return v;
-#endif
 }
 
 int ArrRackSenke::glieder(int spur) const {
@@ -136,12 +128,8 @@ void ArrRackSenke::note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool a
   for (Rec& r : p.rec) {
     if (r.art == 0) continue;
     const uint64_t bit = 1ULL << (ton & 63);
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_OFF_AN_ALLE
-    r.klingt[ton >> 6] &= ~bit;   // error case: the off goes to every member, also to those that never got the note on
-#else
     if (!(r.klingt[ton >> 6] & bit)) continue;
     r.klingt[ton >> 6] &= ~bit;
-#endif
     sende(p, spur, r, ziel, ton, 0, 1);
   }
 }
@@ -223,9 +211,7 @@ bool ArrRackSenke::spur_weg(int spur, int64_t, bool) noexcept {
   bool da = false;
   for (const Rec& r : p.rec) da = da || r.art != 0;
   p.weg = da;   // the next block() of this track fades the members out (the snapshot of that block says what became of them)
-#ifndef CYPHERDJ_MUTATION_SPUR_RACK_WEG_QUEUE_BLEIBT   // the queue of a track that leaves stays (case 12 must go red)
   if (!da) p.n = 0;   // no record, no fade block follows: the queued events of members that are gone sound nowhere, and nothing may stay behind (see block_)
-#endif
   return da;
 }
 
@@ -266,12 +252,6 @@ void ArrRackSenke::abgaenge(const ArrSnapshot* snap, int64_t s0) noexcept {
       if (x.art == 0 || aktuell_in(sp, x)) continue;
       if (x.art == 1) {
         const bool besetzt = snap && snap->platz(x.platz).art != ArrArt::leer;   // false: nobody owns the slot any more, the block fades and resets it
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_ABGANG_OHNE_OFF   // error case: the record is freed with its notes, they hang under the new owner
-        if (!besetzt) continue;
-#else
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_ABGANG_UMZUG_NUR_BESETZT
-        if (!besetzt) continue;   // error case: a member that moved on takes its queued events along only when its old slot has a new owner (else its note on is lost)
-#endif
         // the same member (id) under another slot number: its events that are still queued follow it (a note on queued for the old slot would otherwise
         // be lost, or sound on the slot of a stranger), whether or not another member took the old slot over; the queue is kept in order, an off whose on was
         // already delivered is replaced by the off below
@@ -310,11 +290,7 @@ void ArrRackSenke::abgaenge(const ArrSnapshot* snap, int64_t s0) noexcept {
           x.klingt[0] = x.klingt[1] = 0;   // (its keys went to the successor above; a second off to the old slot is not needed)
           continue;
         }
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_ABGANG_NACH_KLINGT
-        const uint64_t* halt = x.klingt;   // error case: the notes the member "holds" by the queue, not by the sink (an off still queued is lost, an on still queued gets an off)
-#else
         const uint64_t* halt = x.geliefert;
-#endif
         int n = 0;
         for (int k = 0; k < 2; ++k)
           for (uint64_t b = halt[k]; b; b &= b - 1) ++n;
@@ -323,21 +299,12 @@ void ArrRackSenke::abgaenge(const ArrSnapshot* snap, int64_t s0) noexcept {
         } else if (intern_) {
           for (int ton = 0; ton < 128; ++ton)
             if (halt[ton >> 6] & (1ULL << (ton & 63))) intern_->note(x.platz, s0, static_cast<uint8_t>(ton), 0, false);
-#ifndef CYPHERDJ_MUTATION_ARR_RACK_ABGANG_KIT_NUR_OFFS   // error case: a kit leaver with few keys gets offs only, the kit ignores them and its one-shots ring into the new owner's bus
           if (x.kit) intern_->alle_aus(x.platz, s0);   // the kit sink ignores offs: its voices end by an all-off, at any key count (above 32 keys the all-off is already sent)
-#endif
         }
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_ABGANG_AUS_FUER_ALLE
-        if (intern_ && x.kit && sp)   // error case: the all-off goes to every member of the track, the voices of the members that stay are cut
-          for (int i = 0; i < sp->n_glieder; ++i)
-            if (sp->glied[i].art != ArrArt::wirt) intern_->alle_aus(sp->glied[i].platz, s0);
-#endif
-#endif
         x = Rec{};
         continue;
       }
       // Surge: the sink is addressed by track and Surge slot, the member slot number is only part of the identity of the record
-#ifndef CYPHERDJ_MUTATION_ARR_RACK_SURGE_OHNE_UEBERNAHME   // error case: a Surge member with a new member slot starts a new record, the old one frees its notes
       if (sp)
         for (int i = 0; i < sp->n_glieder; ++i) {
           const ArrGlied& g = sp->glied[i];
@@ -355,7 +322,6 @@ void ArrRackSenke::abgaenge(const ArrSnapshot* snap, int64_t s0) noexcept {
           break;
         }
       if (x.art == 0) continue;
-#endif
       if (slot_gespielt(snap, x.slot, spur)) {   // the Surge slot goes on under another member: the notes of this one end now
         if (ArrSenke* w = x.slot >= 1 && x.slot <= ARR_WIRT_SLOTS ? wirt_[x.slot - 1] : nullptr)
           for (int ton = 0; ton < 128; ++ton)
@@ -370,20 +336,12 @@ void ArrRackSenke::block(int spur, int64_t s0, int m, float* l, float* r) noexce
 
 void ArrRackSenke::block_bahn(int spur, int64_t s0, int m, float* l, float* r, ArrArbeit& a) noexcept {
   ++a.rack_einheiten;   // counted on the lane struct that ran the unit, also under the mutation
-#ifdef CYPHERDJ_MUTATION_SPUR_RACK_SCRATCH_GEMEINSAM
-  block_(spur, s0, m, l, r, sl_, sr_, &a);   // error case: the member scratch ignores the lane, every lane renders its members into the sink's own pair
-#else
   block_(spur, s0, m, l, r, a.rack_l, a.rack_r, &a);
-#endif
 }
 
 // Does a record or a queued event of any track name a member slot that is not a current internal member of that same track? Surge records do not count here (they
 // touch the Wirt sinks, which parallel_faehig keeps out through the member check and the Surge record check).
 bool ArrRackSenke::sauber_(const ArrSnapshot* snap) const noexcept {
-#ifdef CYPHERDJ_MUTATION_SPUR_RACK_OHNE_SAUBER
-  (void)snap;
-  return true;   // error case: no scan, a stale record or event of one rack can hit the member slot of another rack that renders on another lane
-#else
   for (int t = 0; t < ARR_SPUREN; ++t) {
     const Spur& p = sp_[t];
     const ArrSpur* st = snap->spur[t].art == ArrArt::rack ? &snap->spur[t] : nullptr;
@@ -399,7 +357,6 @@ bool ArrRackSenke::sauber_(const ArrSnapshot* snap) const noexcept {
       if (!aktuell(p.ev[i].platz)) return false;
   }
   return true;
-#endif
 }
 
 bool ArrRackSenke::parallel_faehig(int spur) const noexcept {
@@ -409,9 +366,7 @@ bool ArrRackSenke::parallel_faehig(int spur) const noexcept {
   const ArrSpur& sp = snap->spur[spur];
   const Spur& p = sp_[spur];
   if (sp.n_glieder < 1 || p.weg) return false;
-#ifndef CYPHERDJ_MUTATION_SPUR_RACK_ABGANG_IN_BAHN
   if (abgaenge_faellig_()) return false;   // the first block of this snapshot has not run abgaenge() yet (vor_phase does, on the caller): a lane unit must not
-#endif
   for (const Rec& r : p.rec)
     if (r.art == 2) return false;   // a Surge record (a member that left, or one the snapshot still has): block() would call the Wirt sink
   for (int i = 0; i < sp.n_glieder; ++i) {
@@ -424,20 +379,11 @@ bool ArrRackSenke::parallel_faehig(int spur) const noexcept {
 // Caller, start of phase Q of every block, before any lane unit or serial track runs: the work of the first rack block of a new snapshot (abgaenge) that touches
 // other tracks' records, queues and member slots. true: it ran, the plan is to be rebuilt (the records it freed make racks clean again).
 bool ArrRackSenke::vor_phase(int64_t s0) noexcept {
-#if defined(CYPHERDJ_MUTATION_SPUR_RACK_ABGANG_IN_BAHN) || defined(CYPHERDJ_MUTATION_ARR_RACK_ABGANG_NACH_NEU)
-  (void)s0;
-  return false;   // error case: no hook, the lazy call inside block() / block_bahn() runs it (after the queued events, or in a lane)
-#else
   const ArrSnapshot* snap = arr_.snapshot();
   if (!snap || !abgaenge_faellig_()) return false;
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_SNAP_ZEIGER
-  gesehen_zeiger_ = snap;
-#else
   gesehen_ = arr_.snapshot_generation();
-#endif
   abgaenge(snap, s0);
   return true;
-#endif
 }
 
 void ArrRackSenke::glied_parameter(int spur, int glied, int param, float wert) noexcept {
@@ -451,18 +397,6 @@ void ArrRackSenke::glied_parameter(int spur, int glied, int param, float wert) n
   const bool intern = g.art == ArrArt::intern && dev && dev->art == ArrArt::intern;
   const bool rb = intern && std::strcmp(dev->geraet, "rb338") == 0;
   const bool bk = intern && std::strcmp(dev->geraet, "bk") == 0;
-#ifdef CYPHERDJ_MUTATION_MAKRO_GLIED_ROW_GEWINNT
-  {   // error case: a value the member's own snapshot holds wins over the macro (the gain of the snapshot only when it is not 0 dB)
-    bool eigen = false;
-    if (gain) eigen = g.gain != 1.0f;
-    for (int i = 0; dev && !gain && i < dev->n_param; ++i) {
-      const char* name = dev->param[i].name;
-      if (rb && param >= 0 && param < ARR_GERAET_PARAMS && std::strncmp(name, ARR_GERAET_PARAM_NAME[param], sizeof dev->param[i].name) == 0) eigen = true;
-      if (const int kn = arr_glied_bk_knopf(param); bk && kn >= 0 && name[0] == 'k' && std::atoi(name + 1) == kn + 1) eigen = true;
-    }
-    if (eigen) return;
-  }
-#endif
   if (gain) {
     if (!intern) return;   // a Surge member takes no macro target (the loader refuses it; a table made by hand is ignored here too)
     const float db = wert < static_cast<float>(ARR_GLIED_GAIN_DB_MIN) ? static_cast<float>(ARR_GLIED_GAIN_DB_MIN)
@@ -480,11 +414,7 @@ void ArrRackSenke::glied_parameter(int spur, int glied, int param, float wert) n
 }
 
 bool ArrRackSenke::abgaenge_faellig_() const noexcept {
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_SNAP_ZEIGER
-  return arr_.snapshot() != gesehen_zeiger_;
-#else
   return arr_.snapshot_generation() != gesehen_;
-#endif
 }
 
 void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float* sl, float* sr, ArrArbeit* a) noexcept {
@@ -494,25 +424,14 @@ void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float
   // abgaenge() reads and rewrites the records and queues of EVERY track and sends offs to member slots of other racks: it must never run inside a lane unit. The
   // Arrangement runs it on the caller before phase Q (vor_phase); block() keeps the lazy call for callers without that hook (sink tests, the serial weg path), where
   // it finds nothing left to do after the hook. A lane unit (a != nullptr) never runs it: parallel_faehig() is false while one is due.
-#ifdef CYPHERDJ_MUTATION_SPUR_RACK_ABGANG_IN_BAHN
-  const bool lazy = true;   // error case: the first lane unit of the new snapshot runs abgaenge() on its worker, beside the units of the other racks
-#else
   const bool lazy = a == nullptr;
-#endif
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_SNAP_ZEIGER
-  const bool neu_gesehen = lazy && snap != gesehen_zeiger_;   // error case: a snapshot allocated at the address of the one seen last is taken for the same one
-  auto gesehen_setzen = [&]() { gesehen_zeiger_ = snap; };
-#else
   const uint64_t gen = arr_.snapshot_generation();
   const bool neu_gesehen = lazy && gen != gesehen_;
   auto gesehen_setzen = [&]() { gesehen_ = gen; };
-#endif
-#ifndef CYPHERDJ_MUTATION_ARR_RACK_ABGANG_NACH_NEU   // error case: the old owner's offs come after the events of the new owner in the swap block
   if (neu_gesehen) {
     gesehen_setzen();
     abgaenge(snap, s0);
   }
-#endif
   const ArrSpur* sp = snap && snap->spur[spur].art == ArrArt::rack ? &snap->spur[spur] : nullptr;
   for (Rec& x : p.rec) x.aktuell = false;
   Rec* je_glied[ARR_RACK_GLIEDER] = {};
@@ -525,12 +444,6 @@ void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float
       }
     }
   faelliges_weitergeben(p, s0 + m);   // internal events whose target sample lies in this block go to their sink now
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_ABGANG_NACH_NEU
-  if (neu_gesehen) {
-    gesehen_setzen();
-    abgaenge(snap, s0 + m);
-  }
-#endif
   // one member: render into the scratch buffers, add with the gain (a changed gain ramps over the block)
   auto addiere = [&](Rec& x, float g1, bool rampe) {
     std::fill(sl, sl + m, 0.0f);
@@ -543,11 +456,7 @@ void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float
     } else if (ArrSenke* w = x.slot >= 1 && x.slot <= ARR_WIRT_SLOTS ? wirt_[x.slot - 1] : nullptr) {
       w->block(spur, s0, m, sl, sr);   // a Surge member: the rack is never a lane unit then, a == nullptr
     }
-#ifdef CYPHERDJ_MUTATION_ARR_RACK_GAIN_SPRUNG
-    const float g0 = g1;   // error case: a gain change is a step at the start of the block
-#else
     const float g0 = rampe && x.gain_da ? x.gain : g1;
-#endif
     if (g0 == g1) {
       for (int i = 0; i < m; ++i) {
         l[i] += sl[i] * g1;
@@ -582,9 +491,7 @@ void ArrRackSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float
   // The track is no rack any more: this is its fade block, the last call the sink gets for it (senke_fuer names another sink from now on). Events that wait for a target
   // beyond this block (the lead of a Surge member in the snapshot queues the internal members' events up to vorhalt() samples ahead) would stay in p.ev for good: nobody
   // delivers them, and sauber_ would see them as stale and keep every rack out of the lane lists. Their members are gone, they sound nowhere.
-#ifndef CYPHERDJ_MUTATION_SPUR_RACK_WEG_QUEUE_BLEIBT
   if (!sp) p.n = 0;
-#endif
   p.weg = false;
 }
 

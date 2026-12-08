@@ -23,6 +23,7 @@
 
 #include "arr_run.h"
 #include "cypherdj/arr_maske.h"
+#include "measure.h"
 
 bool g_waechter = false;
 using k35::N;
@@ -36,11 +37,7 @@ namespace {
 
 const char* RB = "{\"nr\":2,\"art\":\"intern\",\"geraet\":\"rb338\",\"parameter\":{\"cutoff\":0.6,\"resonanz\":0.3},\"noten\":[]}";
 
-float spitze(const std::vector<float>& v, int64_t a, int64_t b) {
-  float m = 0.0f;
-  for (int64_t i = std::max<int64_t>(a, 0); i < b && i < static_cast<int64_t>(v.size()); ++i) m = std::max(m, std::fabs(v[i]));
-  return m;
-}
+float spitze(const std::vector<float>& v, int64_t a, int64_t b) { return messen::spitze_f_geklammert_a(v, a, b); }
 
 struct Rig {
   arr35::Lauf x;

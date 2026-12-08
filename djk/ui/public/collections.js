@@ -15,8 +15,8 @@ import { FAVORITEN_SLUG, ZULETZT_SLUG } from './usage.js';
 import { eintraege as geraeteZeilen } from './production/devices_browser.js';   // the device rows in the order the browser shows them
 import { leseAchse } from './instrument_groups.js';
 import { LADE_PLAETZE, ladeBox } from './browser/sektion_boxes.js';   // a box row loads like in BOXES (groovebox plan 1 task 10)
+import { esc as html } from './util.js';
 
-const html = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const SHA = /^[0-9a-f]{64}$/;
 const REGISTER_ID = /^(werk|nutzer):([a-z0-9-]+)\/([a-z0-9][a-z0-9-]{0,47})$/;
 const GRAPH = /^[a-z0-9_-]{1,32}$/;

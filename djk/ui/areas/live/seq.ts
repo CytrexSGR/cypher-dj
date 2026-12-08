@@ -44,8 +44,13 @@ import { ProjFehler, type Antwort } from '../proj/session.ts';
 import { aendereStand, StandFehler } from '../../project/state.ts';
 import { BefehlFehler } from '../../project/commands.ts';
 import { NachSeqFehler, setzeModulNachSeq, type BefehlsKontext } from '../../project/module_after_seq.ts';
-import { findeGraph } from '../../graphs.ts';
+import { findeGraph, reglerVonGraph } from '../../graphs.ts';
+import { ALIASSE, felderVon } from '../../../generator/src/fields_table.mjs';
 import { kitDa } from '../proj/kits.ts';
+import { leseSurgeZeilen, type SurgeZeile } from './fields.ts';
+import { REPO_PFADE } from '../../paths.ts';
+import path from 'node:path';
+import { SURGE_CC_TABELLE } from '../../project/surge_cc.ts';
 
 type Quelle = 'andreas' | 'cypher';
 // SEQ scenes: what the scene launch needs of the core. server.ts passes KernLage.zielLage and KernWeg.szenenTeile / abbruchPlan; tests inject a double.
@@ -120,8 +125,20 @@ function schnittVon(graph: string, o: Ordner = {}): { klaenge: { ton: number; na
 export function geraetInfo(g: Geraet | undefined, o: Ordner = {}): FolgeInfo {
   if (g?.art === 'intern' && g.name === 'bk') {
     const schnitt = schnittVon(g.graph, o);
-    return { art: 'bk', klaenge: schnitt ? schnitt.klaenge : [...(TROMMEL_KARTEN[g.graph] ?? [])], ...(schnitt ? { schnitt: schnitt.schnitt } : {}), regler: parameterTabelle({ art: 'bk', graph: g.graph })
-      .map((p) => ({ nr: Number(p.name.slice(1)), name: p.label, vorgabe: p.vorgabe })).filter((r) => Number.isInteger(r.nr)) };
+    // the role names of the field table (spec regler-ueberall 5): the knob that wins a role carries the role and its aliases, `auch` the other knobs of the role
+    const bereiche = reglerVonGraph(g.graph);
+    const tabelle = bereiche ? felderVon({ art: 'graph', id: g.graph, namen: findeGraph(g.graph)?.regler_namen ?? {}, bereiche }) : undefined;
+    const rollenVon = (nr: number): { rollen?: string[]; auch?: number[] } => {
+      const gewonnen = Object.entries((tabelle?.felder ?? {}) as Record<string, { knopf: number; auch: number[] }>).filter(([, z]) => z.knopf === nr);
+      if (!gewonnen.length) return {};
+      const rollen = gewonnen.flatMap(([rolle]) => [rolle, ...Object.entries(ALIASSE as Record<string, string>).filter(([, r]) => r === rolle).map(([a]) => a)]);
+      const auch = [...new Set(gewonnen.flatMap(([, z]) => z.auch))].sort((a, b) => a - b);
+      return { rollen, ...(auch.length ? { auch } : {}) };
+    };
+    return { art: 'bk', klaenge: schnitt ? schnitt.klaenge : [...(TROMMEL_KARTEN[g.graph] ?? [])], ...(schnitt ? { schnitt: schnitt.schnitt } : {}), ...(tabelle ? { tabelle } : {}),
+      regler: parameterTabelle({ art: 'bk', graph: g.graph })
+        .map((p) => ({ nr: Number(p.name.slice(1)), name: p.label, vorgabe: p.vorgabe })).filter((r) => Number.isInteger(r.nr))
+        .map((r) => ({ ...r, ...rollenVon(r.nr) })) };
   }
   if (g?.art === 'intern' && g.name === 'rb338') {
     return { art: 'rb338', klaenge: [], regler: parameterTabelle({ art: 'rb338' })
@@ -130,7 +147,25 @@ export function geraetInfo(g: Geraet | undefined, o: Ordner = {}): FolgeInfo {
   if (g?.art === 'intern' && g.name === 'kit') {
     return { art: 'kit', regler: [], klaenge: (kitKlaenge(g.kit) ?? []).map((k) => ({ ton: k.note, name: k.name })) };
   }
+  if (g?.art === 'wirt' && g.name === 'surge') return surgeInfo();
   return { art: 'anderes', regler: [], klaenge: [] };
+}
+
+// Regler überall, strand F: the 24 CC rows of hosts/carla/surge_cc.json are the knobs of a Surge pattern (envelope target geraet.cc<c>, absolute 0..1, no base value).
+// The knob number is the string `cc<c>`; the roles (and their aliases) come from the same field table the live stream reads (felderVon over the rows). A row without
+// a role is reachable by `cc<c>` or by its a_* parameter name.
+function surgeInfo(): FolgeInfo {
+  const datei = path.join(path.dirname(REPO_PFADE.surgeBereiche), 'surge_cc.json');
+  const zeilen: SurgeZeile[] = leseSurgeZeilen(datei) ?? SURGE_CC_TABELLE.map(([zeile, cc, param]) => ({ zeile, cc, param }));
+  const tabelle = felderVon({ art: 'surge', zeilen });
+  const rollen = (cc: number): string[] => {
+    const r = Object.entries((tabelle.felder ?? {}) as Record<string, { cc: number }>).filter(([, f]) => f.cc === cc).map(([rolle]) => rolle);
+    return r.flatMap((rolle) => [rolle, ...Object.entries(ALIASSE as Record<string, string>).filter(([, x]) => x === rolle).map(([a]) => a)]);
+  };
+  return { art: 'surge', klaenge: [], tabelle, regler: zeilen.map((z) => {
+    const rl = rollen(z.cc);
+    return { nr: `cc${z.cc}`, name: z.param, vorgabe: 0.5, ...(rl.length ? { rollen: rl } : {}) };
+  }) };
 }
 
 // one character per cell of a note lane: '.' empty; trigger lane o/x/X by velocity band (the characters of the text notation); pitched lane x where a note starts
@@ -178,7 +213,8 @@ export class SeqBereich {
     if (!o) throw new ProjFehler(409, 'kein_projekt');
     const s = o.projekt.spuren.find((x) => x.id === spurId);
     if (!s) throw new ProjFehler(404, 'spur_unbekannt', { text: `no track ${String(spurId)}` });
-    return { code: 200, j: this.info(s.geraet) };
+    const { tabelle: _nurFuerHinweise, ...j } = this.info(s.geraet);   // the field table serves the hints inside the server; no client reads it
+    return { code: 200, j };
   }
 
   async anlege(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
@@ -272,8 +308,13 @@ export class SeqBereich {
     this.brauchLive();
     const folgen = leseFolgeText(d.text as string, takteProLive(this.zugang.offen()?.projekt.taktart));
     if (!Array.isArray(folgen)) throw new ProjFehler(400, folgen.grund, { text: folgen.text });
-    return this.schreibe(platz, quelle, `SEQ ${platz}: text`, (p) => folgeBefehle(p, this.brauchDeck(p, platz).id, folgen,
-      { stumm: quelle === 'cypher', geraetInfo: (g) => this.info(g) }));
+    let hinweise: string[] = [];
+    const r = await this.schreibe(platz, quelle, `SEQ ${platz}: text`, (p) => {
+      hinweise = [];   // the plan runs again after rev_veraltet: only the hints of the run that wrote
+      return folgeBefehle(p, this.brauchDeck(p, platz).id, folgen, { stumm: quelle === 'cypher', geraetInfo: (g) => this.info(g), hinweise });
+    });
+    if (hinweise.length && r.code === 200) { const j = r.j as { hinweise?: string[] }; j.hinweise = [...(j.hinweise ?? []), ...hinweise]; }
+    return r;
   }
 
   async befehle(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {

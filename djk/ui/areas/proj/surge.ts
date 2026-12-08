@@ -6,6 +6,7 @@ import { REPO_PFADE } from '../../paths.ts';
 import { wirtRuf } from '../../track.ts';
 import type { Projekt } from '../../project/model.ts';
 import { surgePatchDatei } from './surge_patches.ts';
+import { SURGE_CC_TABELLE, surgeCcVon } from '../../project/surge_cc.ts';
 
 let bereiche: Map<string, [number, number]> | null = null;
 function lade(): Map<string, [number, number]> {
@@ -33,6 +34,19 @@ export interface SpiegelOptionen {
 }
 export interface SpiegelErgebnis { gesendet: number; zurueck: number; fehler: string[] }
 const SCHLUESSEL = (slot: number, name: string): string => `${slot}:${name}`;
+// the Surge parameters of a track that have a cc envelope (geraet.cc<c>) on one of its MIDI clips: the table row of that CC names the parameter
+function ccParameter(s: Projekt['spuren'][number]): Set<string> {
+  const aus = new Set<string>();
+  for (const c of s.clips) {
+    if (c.art !== 'midi') continue;
+    for (const hk of c.huellkurven ?? []) {
+      const cc = surgeCcVon(hk.ziel);
+      const zeile = cc === null ? undefined : SURGE_CC_TABELLE.find(([, n]) => n === cc);
+      if (zeile) aus.add(zeile[2]);
+    }
+  }
+  return aus;
+}
 
 export class SurgeSpiegel {
   private readonly opt: SpiegelOptionen;
@@ -119,11 +133,19 @@ export class SurgeSpiegel {
   }
 
   // the wanted state of a project: "slot:name" -> value over all Surge tracks
-  private soll(p: Projekt | null): Map<string, { slot: number; name: string; wert: number }> {
+  // `fremd`: the entries a cc envelope drives (strand F). The core writes that CC into the host, so the mirror is not the writer of that parameter: it sends no
+  // `fahre` for it and does not take an earlier value back (last writer wins, no restore).
+  private soll(p: Projekt | null, fremd?: Set<string>): Map<string, { slot: number; name: string; wert: number }> {
     const m = new Map<string, { slot: number; name: string; wert: number }>();
     for (const s of p?.spuren ?? []) {
       if (s.geraet?.art !== 'wirt' || s.geraet.name !== 'surge') continue;   // a plugin instrument has no Surge map
-      for (const [name, wert] of Object.entries(s.geraet.parameter ?? {})) m.set(SCHLUESSEL(s.geraet.slot, name), { slot: s.geraet.slot, name, wert });
+      const cc = ccParameter(s);
+      for (const [name, wert] of Object.entries(s.geraet.parameter ?? {})) {
+        const k = SCHLUESSEL(s.geraet.slot, name);
+        if (cc.has(name)) { fremd?.add(k); continue; }
+        m.set(k, { slot: s.geraet.slot, name, wert });
+      }
+      if (fremd) for (const name of cc) fremd.add(SCHLUESSEL(s.geraet.slot, name));
     }
     return m;
   }
@@ -144,7 +166,8 @@ export class SurgeSpiegel {
   // A patch that does not load (not in the library, host error) is an error and its slot's map entries stay pending.
   gleiche(projekt: Projekt | null, voll = false, patchNeu: boolean = voll): Promise<SpiegelErgebnis> {
     if (!this.an) return Promise.resolve({ gesendet: 0, zurueck: 0, fehler: [] });
-    const soll = this.soll(projekt);
+    const fremd = new Set<string>();
+    const soll = this.soll(projekt, fremd);
     const patches = this.sollPatch(projekt);
     return this.reihe(async () => {
       const slots = new Set<number>([...patches.keys(), ...[...soll.values()].map((e) => e.slot)]);
@@ -177,7 +200,7 @@ export class SurgeSpiegel {
       };
       // 1. the entries that left the map go back to the original value
       for (const k of [...this.zuletzt.keys()]) {
-        if (soll.has(k)) continue;
+        if (soll.has(k) || fremd.has(k)) continue;                 // fremd: a cc envelope drives it, nothing to take back
         const [slotText, ...rest] = k.split(':');
         const slot = Number(slotText), name = rest.join(':');
         const alt = this.original.get(k);

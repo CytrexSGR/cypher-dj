@@ -18,6 +18,8 @@ mod gemeinsam;
 use baukasten_dsp::{uebersetze_mit_wurzel, Programm, REGLER};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+mod signals;
+use signals::parallel;
 
 const SR: f32 = 48_000.0;
 const DC_GRENZE_DBFS: f32 = -50.0;
@@ -76,16 +78,6 @@ fn alle_graphen() -> Vec<(String, String)> {
     }
     v.sort();
     v
-}
-
-/// run `f` over `items` on all cores, results in order
-fn parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let n = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(items.len().max(1));
-    let teile: Vec<&[T]> = items.chunks(items.len().div_ceil(n).max(1)).collect();
-    std::thread::scope(|s| {
-        let h: Vec<_> = teile.iter().map(|t| s.spawn(|| t.iter().map(&f).collect::<Vec<R>>())).collect();
-        h.into_iter().flat_map(|h| h.join().unwrap()).collect()
-    })
 }
 
 /// A sample root holding the generated probe, for the sampler example (nothing is stored in the repo).

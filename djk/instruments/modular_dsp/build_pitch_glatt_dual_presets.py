@@ -6,7 +6,8 @@ Usage:  python3 build_pitch_glatt_dual_presets.py   then   node ui/presets/tool.
 import json
 
 from build_pitch_glatt_presets import MODI
-from build_pitch_roh_presets import AUS, DATUM, HIER, knopf_von
+from build_pitch_roh_presets import DATUM
+from presets_basis import AUS, HIER, knopf_von
 
 GERAET = "fx-pitch-glatt-dual"
 # the selectors store position i of n as i / (n - 1)

@@ -131,5 +131,6 @@
   {"name": "fx-drei-mikro", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-drei-mikro.md"},
   {"name": "fx-hall-zerr", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-hall-zerr.md"},
   {"name": "fx-hall-schimmer", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-hall-schimmer.md"},
-  {"name": "fx-feder-physik", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-feder-physik.md"}
+  {"name": "fx-feder-physik", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-feder-physik.md"},
+  {"name": "fx-filter-chaos", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-filter-chaos.md"}
 ]

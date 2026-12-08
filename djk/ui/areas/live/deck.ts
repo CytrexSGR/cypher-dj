@@ -1,5 +1,5 @@
 // Deck state of the page server: grid, seek, scrub, loop, hotcues, start and stop (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -18,6 +18,7 @@ import { type Zeile } from '../../catalog.ts';
 import { pultContainerPfad } from '../../../contract/pult.ts';
 import { GRAPH_ABGELEHNT, leseBestand, OFFENE_DECKS, istOffenesDeck } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 
 // ---------- Plan E9: Deck-Bedienung (Sprung, Hotcues SHOT/LOOP, Loop) über /k/deck/* mit Quelle andreas ----------
 // Review E9 F3: je Instanz ein eigener Ordner (Prüfinstanz in /dev/shm wie die Loops), sonst teilen Prüfung und Betrieb
@@ -150,10 +151,7 @@ export function setzeAktivenLoop(this: Oberflaeche, deck: number, l: { schluesse
 export function aktiveLoopsDatei(this: Oberflaeche): string { return path.join(this.hotcueOrdner(), 'aktive_loops.json'); }
 export function sichereAktiveLoops(this: Oberflaeche): void {
   try {
-    fs.mkdirSync(this.hotcueOrdner(), { recursive: true });
-    const tmp = `${this.aktiveLoopsDatei()}.${process.pid}.neu`;
-    fs.writeFileSync(tmp, JSON.stringify(this.aktiverLoop));
-    fs.renameSync(tmp, this.aktiveLoopsDatei());
+    schreibeAtomar(this.aktiveLoopsDatei(), JSON.stringify(this.aktiverLoop), { endung: 'neu' });
   } catch (err) { this.opt.log?.({ typ: 'aktive_loops_nicht_gesichert', text: (err as Error).message }); }
 }
 export function ladeAktiveLoops(this: Oberflaeche): void {

@@ -14,6 +14,8 @@ import sys
 
 from build_greif import K
 
+from presets_basis import slug
+
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
 NAMEN = {k[2]: k for k in K}
 GRAPH = "synth-greif2" if "--greif2" in sys.argv else "synth-greif"

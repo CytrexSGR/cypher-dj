@@ -8,8 +8,13 @@ import json
 import os
 import socket
 import struct
+import sys
 import threading
 import time
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "contract"))
+import ports  # noqa: E402
 
 QUELLE = "pruefstand"
 
@@ -17,11 +22,10 @@ QUELLE = "pruefstand"
 def instanz_k(inst=None):
     """k aus CYPHERDJ_INSTANZ (leer: 0, a..i: 1..9); ValueError bei anderem Wert."""
     inst = os.environ.get("CYPHERDJ_INSTANZ", "") if inst is None else inst
-    if inst == "":
-        return 0
-    if len(inst) == 1 and "a" <= inst <= "i":
-        return ord(inst) - ord("a") + 1
-    raise ValueError(f"CYPHERDJ_INSTANZ ungültig: {inst!r}")
+    k = ports.instanz_k(inst)
+    if k is None:
+        raise ValueError(f"CYPHERDJ_INSTANZ ungültig: {inst!r}")
+    return k
 
 
 def _text(s):
@@ -71,8 +75,8 @@ class Hoerer:
 
     def __init__(self, log_pfad, inst=None, mit_kern=False, herzschlag_s=1.0, name="pruefstand"):
         k = instanz_k(inst)
-        self.kern = ("127.0.0.1", 47100 + 1000 * k)
-        self.port = 47140 + 1000 * k
+        self.kern = ("127.0.0.1", ports.port("kern", k))
+        self.port = ports.port("pruefstand", k)
         self.name = name
         self.mit_kern = mit_kern
         self.herzschlag_s = herzschlag_s

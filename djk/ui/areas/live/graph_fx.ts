@@ -1,5 +1,5 @@
 // Graphs and beat FX of the page server: load and set graphs, FX units, assignments, latch (methods of Oberflaeche).
-// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; the class keeps one-line delegations.
+// Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -60,6 +60,7 @@ export function fragGraphen(this: Oberflaeche, grund: string): void {
 export function setzeGraphenGeladen(this: Oberflaeche, neu: Record<string, string>): void {
   this.stand.graphen_geladen = neu;
   this.verteile({ a: 'graphen', f: { geladen: neu } });
+  this.felderDatei.veroeffentliche();   // spec regler-ueberall: the instrument of a stream changed, so did where its fields go
 }
 // POST /graph {kanal, name, vorgaben?}: put a Baukasten graph on a channel or take it off (name ""). Instruments: erz/2, erz/3 through
 // /erz/strom (bk:<name>, "bk:" removes: the kern replays the stream's last kit/midi target). Effects: deck/1..4, fx/3, fx/4, master,

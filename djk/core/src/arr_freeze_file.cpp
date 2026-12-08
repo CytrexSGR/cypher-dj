@@ -73,15 +73,8 @@ bool schreibe_freeze(const std::string& ordner, const ArrFreeze& f, std::string&
   if (passt && !geschrieben) nr = errno;
   const bool zu = std::fclose(d) == 0;   // schreibt den Rest aus dem Puffer: auch hier kann EFBIG kommen
   if (!zu && nr == 0) nr = errno;
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_OHNE_ERRNO
-  nr = 0;   // Fehlerfall L12: der Grund geht verloren
-#endif
   geschrieben = geschrieben && zu;
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_ERSETZT
-  const bool benannt = geschrieben && std::rename(teil.c_str(), ziel.c_str()) == 0;   // Fehlerfall: ersetzt still
-#else
   const bool benannt = geschrieben && umbenennen_ohne_ersetzen(teil, ziel);
-#endif
   if (!benannt) {
     const int e = geschrieben ? errno : nr;
     if (!passt) fehler = ziel + ": Puffer kürzer als frames";

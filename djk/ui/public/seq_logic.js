@@ -12,16 +12,17 @@ const ID_MUSTER = /^[a-z][a-z0-9]{0,7}$/;
 const EPS = 1e-9;
 const LOOP_MIN = 1 / 16;                             // LOOP_MIN of project/model.ts
 import { proTaktJetzt } from './bar_live.js';
+import { klemme } from './util.js';
 const KLIPP_BEATS = 64;                              // spec 4: a pattern clip is 64 beats long (the live region)
 const VORGABE_LAENGE = 4;                            // spec 4: the first edit creates a clip with loop_beats 4
 const VORGABE_TON = 48;                              // a new note of a pitched lane that came without a pitch
 const VEL_VORGABE = 100;                             // spec 4: the grid writes velocity 100
 const FORMEN = ['linear', 's', 'sprung'];            // AUTO_FORMEN of project/model.ts
 const RB_REGLER = ['lautstaerke', 'cutoff', 'resonanz', 'env_mod'];   // RB_ZIELE of project/model.ts
+const SURGE_CC = [74, 71, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 20, 21, 22, 23];   // project/surge_cc.ts
 const BK_REGLER_MAX = 64;                            // BK_ZIELE of project/model.ts (k1..k64)
 
 const runde = (x, f = 1e9) => { const r = Math.round(x * f) / f; return r === 0 ? 0 : r; };   // no -0
-const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const zahlOk = (x) => typeof x === 'number' && Number.isFinite(x);
 
 export class SeqFehler extends Error {
@@ -37,6 +38,7 @@ export function speicherBereich(ziel) {
   if (ziel === 'transpose') return { min: -48, max: 48 };
   if (ziel === 'spur_fader') return { min: -60, max: 6 };
   if (ziel === 'spur_pan') return { min: -2, max: 2 };
+  if (istCcZiel(ziel)) return { min: 0, max: 1 };   // Surge CC: absolute, no base
   return { min: -1, max: 1 };
 }
 // geraet.k3 -> 3, geraet.cutoff -> 'cutoff', anything else -> null (not a device target)
@@ -44,9 +46,13 @@ export function reglerSchluessel(ziel) {
   if (typeof ziel !== 'string') return null;
   const k = /^geraet\.k([1-9][0-9]?)$/.exec(ziel);
   if (k) return Number(k[1]) <= BK_REGLER_MAX ? Number(k[1]) : null;
+  const c = /^geraet\.(cc(?:0|[1-9][0-9]{0,2}))$/.exec(ziel);
+  if (c) return SURGE_CC.includes(Number(c[1].slice(2))) ? c[1] : null;
   const r = /^geraet\.([a-z_]+)$/.exec(ziel);
   return r && RB_REGLER.includes(r[1]) ? r[1] : null;
 }
+// a Surge CC target (`geraet.cc103`): its stored value IS the absolute value 0..1, there is no base value to add (strand F)
+const istCcZiel = (ziel) => /^geraet\.cc\d+$/.test(ziel) && typeof reglerSchluessel(ziel) === 'string';
 export const reglerZiel = (nr) => `geraet.${typeof nr === 'number' ? `k${nr}` : nr}`;
 const istGeraetZiel = (ziel) => reglerSchluessel(ziel) !== null;
 // the range a lane shows: a device target is shown absolute on 0..1, vel 1..127, the other targets in their own range
@@ -66,6 +72,7 @@ export function zielErlaubt(ziel, spur, info) {
   const nr = reglerSchluessel(ziel);
   if (nr === null) return false;
   const art = geraetArt(spur, info);
+  if (istCcZiel(ziel)) return art === 'surge';
   return typeof nr === 'number' ? art === 'bk' : art === 'rb338';
 }
 export function reglerBasis(spur, nr, info) {
@@ -91,6 +98,7 @@ const keinRegler = (ziel, info) => { const nr = reglerSchluessel(ziel); return n
 function anzeige(spur, ziel, gespeichert, info) {
   const nr = reglerSchluessel(ziel);
   if (nr === null) return { wert: gespeichert, roh: gespeichert, geklemmt: false };
+  if (istCcZiel(ziel)) return { wert: klemme(gespeichert, 0, 1), roh: gespeichert, geklemmt: gespeichert < -EPS || gespeichert > 1 + EPS };
   const roh = runde(reglerBasis(spur, nr, info) + gespeichert);
   return { wert: klemme(roh, 0, 1), roh, geklemmt: roh < -EPS || roh > 1 + EPS };
 }
@@ -99,7 +107,7 @@ function speichern(spur, ziel, gezeigt, info, ort) {
   const b = anzeigeBereich(ziel);
   if (!zahlOk(gezeigt) || gezeigt < b.min - EPS || gezeigt > b.max + EPS) fehler(`${ort}: ${zielName(ziel, info)} takes ${b.min}..${b.max}`);
   const nr = reglerSchluessel(ziel);
-  return nr === null ? gezeigt : runde(gezeigt - reglerBasis(spur, nr, info));
+  return nr === null || istCcZiel(ziel) ? gezeigt : runde(gezeigt - reglerBasis(spur, nr, info));
 }
 // a shown value of one target as a fraction of its range and back (for re-assigning an envelope to another target)
 const bruch = (ziel, gezeigt) => { const b = anzeigeBereich(ziel); return (gezeigt - b.min) / (b.max - b.min); };

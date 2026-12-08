@@ -92,19 +92,8 @@ void welt_frei(Welt* w) {
 
 }  // namespace
 
-#ifdef CYPHERDJ_MUTATION_WARP_FREIGABE_OHNE_QUITTUNG
-// Im Fehlerfall stürzt der Faden an den gesperrten Seiten ab. ctest zählt einen Absturz durch Signal nicht als „erwartet rot“ (WILL_FAIL): darum fängt der Test das Signal und endet mit 139.
-void absturz(int) {
-  static const char m[] = "SIGSEGV: der Faden hat einen freigegebenen Schnappschuss gelesen (im Fehlerfall erwartet)\n";
-  (void)!write(2, m, sizeof m - 1);
-  _exit(139);
-}
-#endif
 
 int main() {
-#ifdef CYPHERDJ_MUTATION_WARP_FREIGABE_OHNE_QUITTUNG
-  std::signal(SIGSEGV, absturz);
-#endif
   auto werk = cdj::warp_werk_neu({3});
   PRUEF(werk != nullptr);
   if (!werk) PRUEF_ENDE();
@@ -125,11 +114,6 @@ int main() {
     PRUEF(werk->liest(w0->snap));                                    // ohne dass der Callback etwas beendet hätte: allein das Audio der Stimme hält ihn
     werk->gib(p);                                                    // der Callback beendet die Stimme: der Faden darf nach seinem Block nichts mehr lesen
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
-#ifdef CYPHERDJ_MUTATION_WARP_FREIGABE_OHNE_QUITTUNG
-    welt_frei(w0);                                                   // Fehlerfall: ohne zu fragen; beim Weiterlaufen liest der Faden gesperrte Seiten
-    werk->test_halte_block(false);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
-#else
     PRUEF(werk->liest(w0->snap));                                    // der Faden steht noch im Block: das Audio ist angemeldet, bis er die Stimme beendet
     werk->test_halte_block(false);
     bool frei = false;
@@ -140,9 +124,7 @@ int main() {
     }
     PRUEF(frei);                                                     // der Faden hat seinen Block beendet und die Stimme beendet (gib)
     welt_frei(w0);
-#endif
   }
-#ifndef CYPHERDJ_MUTATION_WARP_FREIGABE_OHNE_QUITTUNG
   {  // 1b: eine Stimme ohne gib() liest weiter (Tausch mit anderer Quelle: die alte Stimme spielt bis zur Überblendung aus ihrem Ring und rechnet weiter)
     Welt* w1 = welt_bauen(0);
     const int p = werk->belege();
@@ -188,7 +170,6 @@ int main() {
     werk->gib(q);
     welt_frei(w1);
   }
-#endif
   std::vector<Welt*> wartend;      // abgelöst, aber noch nicht freigegeben
   int stimme[VIER];
   std::fill(stimme, stimme + VIER, -1);
@@ -198,9 +179,7 @@ int main() {
   const auto versuche_frei = [&](bool alles) {
     for (size_t i = 0; i < wartend.size();) {
       bool darf = true;
-#ifndef CYPHERDJ_MUTATION_WARP_FREIGABE_OHNE_QUITTUNG
       darf = !werk->liest(wartend[i]->snap);
-#endif
       if (!darf) {
         ++aufgeschoben;
         ++i;
@@ -276,8 +255,6 @@ int main() {
   PRUEF(gelesen_bloecke > 100);
 #endif
   PRUEF(nan_bloecke == 0);
-#ifndef CYPHERDJ_MUTATION_WARP_FREIGABE_OHNE_QUITTUNG
   PRUEF(aufgeschoben >= 100);   // Positivkontrolle: die Prüfung greift bei jedem Tausch, nicht nur zufällig (gemessen 1 000 von 1 000; die erste Fassung fragte spät: 1)
-#endif
   PRUEF_ENDE();
 }

@@ -815,7 +815,7 @@ enum class RollArt : std::int32_t { band_schatten = 0, puffer_keylock = 1 };
 inline constexpr std::array<std::string_view, 4> auto_ziel{"fader", "pan", "mute", "solo"};
 inline constexpr std::array<std::string_view, 1> urteil{"ok"};
 enum class LedZustand : std::int32_t { aus = 0, an = 1, blinkt = 2, blinkt_schnell = 3 };
-enum class ErzParameter : std::int32_t { begin = 0, end = 1, speed = 2, halbton = 3, cut = 4, attack = 5, release = 6, halten = 7, laenge_beats = 8 };
+enum class ErzParameter : std::int32_t { begin = 0, end = 1, speed = 2, halbton = 3, cut = 4, attack = 5, release = 6, halten = 7, laenge_beats = 8, regler = 16, cc = 128 };
 enum class ErzModus : std::int32_t { B = 66 };
 enum class Status : std::int32_t { angenommen = 1, gestartet = 2, fertig = 3, verspaetet_verworfen = 4, verspaetet_ausgefuehrt = 5, abgelehnt = 6, abgebrochen = 7, storniert = 8 };
 enum class StatusStand : std::int32_t { wartet = 1, laeuft = 2 };

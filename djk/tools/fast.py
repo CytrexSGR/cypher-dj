@@ -8,7 +8,7 @@ Selection per area, by name, no import graph:
 - a changed test file runs itself;
 - a changed source file runs every test file of its area whose text names the source's stem (`muster_lauf` for
   areas/proj/pattern_run.ts, `wirtsteuerung` for host_control.py), plus `<stem>`-named tests;
-- core (djk/core): ninja for the build, then ctest -R on the tests whose name contains a changed stem, mutations left out.
+- core (djk/core): ninja for the build, then ctest -R on the tests whose name contains a changed stem.
 Page tests listed in djk/ui/tests/serial.txt run one at a time after the others. Anything bigger belongs in the
 full gate (djk/tools/ci/sieb.sh). --zeige prints the selection without running it.
 Exit 0 green or nothing to run, 1 red, 2 usage.
@@ -20,7 +20,7 @@ REPO = Path(__file__).resolve().parents[2]
 DJK = REPO / "djk"
 PY = os.environ.get("CYPHERDJ_PYTHON", str(DJK / "workshop/.venv/bin/python"))
 PY_MIK = REPO / "cues/venv-mik/bin/python"
-NODE_PAKETE = ["ui", "hand", "conductor", "cues", "loops", "player_cli", "generator", "contract/mock_core", "tools"]
+NODE_PAKETE = ["ui", "hand", "conductor", "cues", "cdj", "loops", "sendung", "player_cli", "generator", "contract/mock_core", "tools"]
 
 
 def git(*a):
@@ -75,7 +75,7 @@ def bereich(rel):
         return ("py", DJK / "hosts/carla")
     for p in NODE_PAKETE:
         if rel.startswith(f"djk/{p}/"):
-            if rel.endswith((".py",)) and p not in ("ui",):
+            if rel.endswith((".py",)) and p not in ("ui", "cdj"):
                 break
             return ("node", DJK / p)
     if rel.endswith(".py") or (DJK / t[1] / "pytest.ini").exists():
@@ -184,9 +184,9 @@ def auswahl(dateien):
 
 def ziele_aus_ctest(ausgabe, vorhanden=None):
     """Ninja targets of a `ctest -N` listing. A shard `<name>_teilK` builds the target `<name>`; with `vorhanden` (the set of real ninja targets)
-    names without a target (python and text tests, keylock variants, probes) are dropped. Mutation programs are never targets: the run excludes them."""
+    names without a target (python and text tests, keylock variants, probes) are dropped."""
     namen = re.findall(r"^\s*Test\s+#\d+:\s*(\S+)\s*$", ausgabe, re.M)
-    ziele = {re.sub(r"_teil\d+$", "", n) if vorhanden is None or n not in vorhanden else n for n in namen if "_mutation" not in n}
+    ziele = {re.sub(r"_teil\d+$", "", n) if vorhanden is None or n not in vorhanden else n for n in namen}
     if vorhanden is not None:
         ziele = {z for z in ziele if z in vorhanden}
     return sorted(ziele)
@@ -247,12 +247,12 @@ def main(argv=None):
         sel = "|".join(sorted(kern))
         # Reconfigure first: tests and targets come from file(GLOB CONFIGURE_DEPENDS), so a new tests/test_*.cpp is only known after ninja re-ran cmake.
         gut &= lauf(["ninja", "-C", str(b), "build.ninja"], DJK, "core configure")
-        liste = subprocess.run(["ctest", "--test-dir", str(b), "-N", "-E", "_mutation", "-R", sel], capture_output=True, text=True)
+        liste = subprocess.run(["ctest", "--test-dir", str(b), "-N", "-R", sel], capture_output=True, text=True)
         vorhanden = ninja_ziele(subprocess.run(["ninja", "-C", str(b), "-t", "targets", "all"], capture_output=True, text=True).stdout)
         ziele = ziele_aus_ctest(liste.stdout, vorhanden)
-        print(f"  core build: {len(ziele)} targets of the selected tests (mutation programs are not built)")
+        print(f"  core build: {len(ziele)} targets of the selected tests")
         gut &= lauf(["ninja", "-C", str(b), *ziele], DJK, "core build") if ziele else True
-        gut &= lauf(["ctest", "--test-dir", str(b), "--no-tests=error", "-j6", "--timeout", "300", "-E", "_mutation", "-R", "|".join(sorted(kern))], DJK, "core ctest")
+        gut &= lauf(["ctest", "--test-dir", str(b), "--no-tests=error", "-j6", "--timeout", "300", "-R", "|".join(sorted(kern))], DJK, "core ctest")
     print("schnell: " + ("green" if gut else "RED"))
     return 0 if gut else 1
 

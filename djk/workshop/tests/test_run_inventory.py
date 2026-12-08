@@ -2,6 +2,7 @@
 Dauer und Last je Track im Bericht. Testdateien werden hier mit ffmpeg erzeugt (2 s Sinus), keine echten Tracks."""
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -26,7 +27,7 @@ def ordner(tmp_path_factory):
     q = tmp_path_factory.mktemp("quelle")
     for name, opt in FORMATE.items():
         erzeuge(q / name, opt)
-    erzeuge(q / "sub" / "h.ogg", ["-c:a", "libvorbis"])        # gueltiges Audio, Format nicht unterstuetzt
+    erzeuge(q / "sub" / "h.opus", ["-c:a", "libopus"])        # valid audio, unsupported format (ogg and wma are supported since the preparation work)
     (q / "notizen.txt").write_text("keine Musik\n")
     (q / "sub" / "kaputt.m4a").write_bytes(b"\x00" * 4096)      # richtige Endung, nicht dekodierbar
     (q / ".versteckt.mp3").write_bytes(b"x")
@@ -43,11 +44,11 @@ def test_sammle_rekursiv_alle_formate(ordner):
 
 
 def test_uebersprungen_wird_gezaehlt_und_begruendet(ordner):
-    """NEGATIV-KONTROLLE: nicht unterstuetztes Format (.ogg), Nicht-Audio und kaputte .m4a fallen nicht still."""
+    """NEGATIVE CONTROL: unsupported format (.opus), non-audio and a broken .m4a are not dropped silently."""
     _, weg = L.sammle(ordner)
     grund = {p.relative_to(ordner).as_posix(): g for p, g in weg}
-    assert set(grund) == {"sub/h.ogg", "notizen.txt", "sub/kaputt.m4a", ".versteckt.mp3"}
-    assert grund["sub/h.ogg"].startswith("unsupported format .ogg")
+    assert set(grund) == {"sub/h.opus", "notizen.txt", "sub/kaputt.m4a", ".versteckt.mp3"}
+    assert grund["sub/h.opus"].startswith("unsupported format .opus")
     assert grund["notizen.txt"].startswith("unsupported format .txt")
     assert grund["sub/kaputt.m4a"].startswith("not decodable")
     assert grund[".versteckt.mp3"] == "hidden file"
@@ -59,6 +60,17 @@ def test_nur_gueltiges_nichts_uebersprungen(tmp_path):
     erzeuge(tmp_path / "y" / "z.m4a", ["-c:a", "aac"])
     liste, weg = L.sammle(tmp_path)
     assert len(liste) == 2 and weg == []
+
+
+@pytest.mark.parametrize("name,opt", [("o.ogg", ["-c:a", "libvorbis"]), ("w.wma", ["-c:a", "wmav2"])])
+def test_ogg_und_wma_sind_unterstuetzt_und_dekodierbar(tmp_path, name, opt):
+    """ogg and wma belong to ENDUNGEN; ffmpeg decodes them like the other formats."""
+    assert Path(name).suffix in L.ENDUNGEN
+    erzeuge(tmp_path / name, opt)
+    liste, weg = L.sammle(tmp_path)
+    assert [p.name for p, _, _ in liste] == [name] and weg == []
+    x = lade_stereo48(tmp_path / name)
+    assert abs(x.shape[0] / 48000 - SEK) < 0.2 and abs(x).max() > 0.05
 
 
 @pytest.mark.parametrize("name", ["sub/d.aiff", "sub/tief/e.m4a", "f.aac", "sub/tief/g.m4a"])
@@ -89,7 +101,7 @@ def test_lauf_mit_quelle_meldet_dauer_last_und_uebersprungenes(ordner, tmp_path,
     q = j["quelle"]
     assert q["ordner"] == str(ordner)
     assert q["gefunden"] == 8 and q["eingelesen"] == 7 and q["fehlgeschlagen"] == 1 and q["uebersprungen"] == 4
-    assert {u["datei"] for u in q["uebersprungen_liste"]} == {"sub/h.ogg", "notizen.txt", "sub/kaputt.m4a",
+    assert {u["datei"] for u in q["uebersprungen_liste"]} == {"sub/h.opus", "notizen.txt", "sub/kaputt.m4a",
                                                               ".versteckt.mp3"}
     t = {e["titel"]: e for e in q["tracks"]}
     assert t["b"]["status"] == "failed" and "kaputt im Test" in t["b"]["fehler"]
@@ -97,7 +109,7 @@ def test_lauf_mit_quelle_meldet_dauer_last_und_uebersprungenes(ordner, tmp_path,
         assert e["dauer_s"] == pytest.approx(SEK, abs=0.1)
         assert len(e["last_vor_nach"]) == 2 and e["sekunden"] >= 0
     md = (berichte / "probe.md").read_text()
-    assert "Übersprungen: 4" in md and "sub/h.ogg" in md and "unsupported format .ogg" in md
+    assert "Übersprungen: 4" in md and "sub/h.opus" in md and "unsupported format .opus" in md
     assert "Fehlgeschlagen: 1" in md
     assert "| sub/tief/e | `id-sub/tief/e` | neu |" in md                          # Zeile je Track mit Dauer und Last
     aus = capsys.readouterr().out

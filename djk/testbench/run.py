@@ -23,6 +23,9 @@ PRUEF = Path(__file__).resolve().parent
 DJK = PRUEF.parent
 sys.path.insert(0, str(DJK))   # the storage table package `ablage`
 import ablage  # noqa: E402
+
+sys.path.append(str(DJK / "contract"))
+import ports  # noqa: E402
 def echtzeit_schloss():
     """Sperrdatei der Echtzeit-Läufe: CYPHERDJ_ECHTZEIT_SCHLOSS, sonst die Zeile in umgebung.env, sonst XDG_RUNTIME_DIR oder /tmp."""
     v = os.environ.get("CYPHERDJ_ECHTZEIT_SCHLOSS")
@@ -208,11 +211,11 @@ def ziel_pid(e, units):
 
 
 def instanz_belegt(inst, ring, mit_kern):
-    """Was von Instanz `inst` gerade ein anderer benutzt: Prüfstand-Port 47140 + 1000·k, beim Kern auch 47100 + 1000·k
-    (ROADMAP Z2), und der Ring (fuser). Leere Liste heißt frei."""
+    """What another process currently uses of instance `inst`: the pruefstand port, for the core also the kern port
+    (docs/interfaces/ports.json, per instance + 1000·k), and the ring (fuser). An empty list means free."""
     k = osc.instanz_k(inst)
     belegt = []
-    for port in ([47100 + 1000 * k] if mit_kern else []) + [47140 + 1000 * k]:
+    for port in ([ports.port("kern", k)] if mit_kern else []) + [ports.port("pruefstand", k)]:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             s.bind(("127.0.0.1", port))

@@ -387,7 +387,7 @@ impl<const N: usize> Programm<N> {
                     }
                     slots[*aus] = o;
                 }
-                Schritt::Mod { z } => z.prozess(n, slots, vorher, hz, gate, vel, regler),
+                Schritt::Mod { z } => z.prozess(n, slots, vorher, hz, gate, vel, regler, beat),
                 Schritt::Matrix { e, morph, a, m } => {
                     let mo = lese_spur(*morph, slots, vorher);
                     let mut o = [[0.0f32; N]; 16];

@@ -42,13 +42,8 @@
 //  13 dehner_versatz_null           4.6b: dehner_versatz() = 0 im Faktorbereich, Hann-Klick 96 BPM bei −96,2 ±3
 //  W1a bis W5 (Task 6b)           Wechsel des Bandes in der laufenden Epoche und Gegenwechsel (Plan Task 6, 3.2, 3.7, 7);
 //                                 Beschreibung je Test unten. `test_dehner wechsel`, `test_dehner wechsel_faeden [n]`.
-// Fehlerfälle (CMake test_mutation, WILL_FAIL), gemessen in der Fix-Runde (task-01-fix/mutation_*.txt):
-//   CYPHERDJ_MUTATION_DEHNER_FAKTOR_ANFANG: Tests 2, 5, 10 rot (vor 4.6 über (a), Test 2 +92,23; seit 4.6 über je Klick
-//   ±12 gegen das Soll, Test 2 max 167,09).
-//   CYPHERDJ_MUTATION_DEHNER_OHNE_REGLER: Tests 5 und 12 rot (Ansatz in einer laufenden Rampe; seit 4.6 Test 5 über je
-//   Klick ±12 gegen das Soll, Test 12 über das Mittel gegen das Ideal gleicher Klickform, 4.6b). Mit der Vorhalt-Vorgabe
-//   2400 bleibt der Regler in Rampen, die nach dem Ansatz beginnen, im Totband (Test 2 mit und ohne Regler gleich, (a)
-//   −0,37); er wirkt, wenn der Ansatz in eine laufende Rampe fällt (task-01-fix/f1c_regler_sweep.txt).
+// With the lead default 2400 the controller stays in its dead band in ramps that begin after the onset (test 2 equal with
+// and without it, (a) -0.37); it acts when the onset falls into a running ramp (task-01-fix/f1c_regler_sweep.txt).
 //
 // Geltungsgrenzen (Task 1b, Entscheidung der Hauptinstanz: nur festgehalten):
 //   - Die Versatz-Tabelle (bis c06b2b8) war an EINEM Fall eingepasst: Klick-Material Basis 128, Band-Start auf Quell-Beat 4,

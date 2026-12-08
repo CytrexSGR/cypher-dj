@@ -46,14 +46,10 @@ void TakeSchreiber::schreibe_frames(const float* l, const float* r, int n) {
 void TakeSchreiber::chunk(const AufnahmeChunk& c) {
   int skip = 0;
   if (c.s0 > erwartet_) {   // Sprungstelle: Stille für das Fehlende
-#ifndef CYPHERDJ_MUTATION_REC_LUECKE_STILL
     int64_t fehlt = c.s0 - erwartet_;
     luecken_frames_ += fehlt;
     ++luecken_;
     while (fehlt > 0) { const int k = static_cast<int>(std::min<int64_t>(fehlt, REC_CHUNK)); schreibe_frames(nullptr, nullptr, k); fehlt -= k; }
-#else
-    erwartet_ = c.s0;   // Fehlerfall: die Datei wird still um die Lücke verkürzt und nichts gezählt
-#endif
   } else if (c.s0 < erwartet_) {
     skip = static_cast<int>(std::min<int64_t>(erwartet_ - c.s0, c.n));   // Überlappung: das schon Geschriebene nicht noch einmal
   }

@@ -13,10 +13,14 @@
 // `<out>/<tag>_monitor.jsonl`. Run it only against a test instance (djk-start --instanz <a..i>), never against the live studio.
 import fs from 'node:fs';
 import { KernAnbindung } from '../conductor/src/core.ts';
+import { PORT_BASIS } from '../contract/ports.ts';
 
 const arg = (n, v) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? v : process.argv[i + 1]; };
 const PORT = Number(arg('port', 0));
-if (!PORT || PORT === 47300) { console.error('usage: seq_load_measure.mjs --port <page port of a test instance> --out DIR --tag NAME (47300 is the live studio and is refused)'); process.exit(2); }
+if (!PORT || PORT === PORT_BASIS.seite) {
+  console.error('usage: seq_load_measure.mjs --port <page port of a test instance> --out DIR --tag NAME (47300 is the live studio and is refused)');
+  process.exit(2);
+}
 const OUT = arg('out', ''), TAG = arg('tag', 'lauf'), SEK = Number(arg('sekunden', 60));
 const ZELLEN = arg('zellen', 'a,b,c').split(',');
 const DECKS = [[1, '08171164c669381d', 97], [3, '9fe420361439e5cb', 0]];   // track decks of the earlier runs (material id, source beat)

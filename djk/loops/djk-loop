@@ -14,6 +14,7 @@ import { parseArgs } from 'node:util';
 import { kodiere, dekodiere } from '../contract/mock_core/osc.mjs';
 import { ablageOrdner, loopOrdnerVorgabe } from '../ui/paths.ts';
 import { loopZuKlang } from './kit_write.mjs';
+import { PORT_BASIS, PORT_SCHRITT, instanzK } from '../contract/ports.ts';
 
 const AUFRUF = 'Aufruf: djk-loop [--instanz i] [--quelle cypher|andreas] liste | laden <box> <name> | start <box> | ' +
               'stopp <box> | rec <beats> <name> | kit <loop> [<klang>] [--kit battery] [--kit-zusatz rec]';
@@ -36,8 +37,8 @@ try {
 const I = opt.instanz;
 if (I && !/^[a-i]$/.test(I)) raus(`Instanz ${I}: erlaubt sind a bis i`, 2);
 if (opt.quelle !== 'cypher' && opt.quelle !== 'andreas') raus(`Quelle ${opt.quelle}: cypher oder andreas`, 2);
-const V = I ? 1000 * (I.charCodeAt(0) - 96) : 0;
-const KERN = Number(opt['kern-port'] ?? 47100 + V);
+const V = PORT_SCHRITT * instanzK(I);   // I is '' or a to i here
+const KERN = Number(opt['kern-port'] ?? PORT_BASIS.kern + V);
 const ORDNER = opt.ordner ?? loopOrdnerVorgabe(I);
 const [befehl, ...rest] = pos;
 

@@ -41,14 +41,8 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
         if (n >= 1 && n <= ERZ_STROEME) k = KERN_BK_STROM0 + n - 1;
       } else if (d.kanal >= 0) {
         k = Mixer::kanal_index(tab.kanal_name(d.kanal));
-#ifndef CYPHERDJ_MUTATION_BK_SEND_KERN_OHNE_ZEILE   // failure case S14: global knobs skipped as before
       } else if (!std::strncmp(d.pfad, "fx/", 3) && (d.pfad[3] == '3' || d.pfad[3] == '4') && d.pfad[4] == '/') {
-#ifdef CYPHERDJ_MUTATION_BK_SEND_KERN_ZEILE_FALSCH
-        k = MIX_BK_SEND_ZEILE + (d.pfad[3] - '4');   // failure case: off by one, fx/3 -> row 17 (bus/4), fx/4 -> row 18 (fx/3)
-#else
         k = MIX_BK_SEND_ZEILE + (d.pfad[3] - '3');   // S14: fx/3/bk/<n> -> row 18, fx/4/bk/<n> -> row 19
-#endif
-#endif
       } else if (!std::strncmp(d.pfad, "master/bk/", 10)) {
         k = MIX_BK_MASTER_ZEILE;   // master insert graph: master/bk/<n> -> row 20
       }
@@ -75,9 +69,7 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
   arr_bk_->setze_zweiten_leser(&arr_->inserts());   // arr-bk slice 3: the graph store asks one reader; it also covers the Baukasten insert stages
   arr_kit_ = std::make_unique<ArrKitSenke>(*arr_);   // 1.9: a Kit per internal track with device kit (before the dispatcher that holds it)
   arr_intern_ = std::make_unique<ArrInternSenke>(*arr_, arr_rb_.get(), arr_bk_.get(), arr_kit_.get());
-#ifndef CYPHERDJ_MUTATION_ARR_OHNE_RB_SENKE
   arr_->setze_senke_intern(arr_intern_.get());
-#endif
   for (int s = 0; s < ARR_WIRT_SLOTS; ++s) {   // D1 K2b: je Wirt-Slot eine Senke (MIDI und Rückweg über main.cpp)
     arr_wirt_[s] = std::make_unique<ArrWirtSenke>(s + 1, &zyklus_n_, &sample_);
     arr_->setze_senke_wirt(s + 1, arr_wirt_[s].get());
@@ -159,10 +151,8 @@ void Kern::einsortieren(const Befehl& c) {
       takt_letzt_ = takt_vorletzt_ = -1;  // Taktfelder der neuen Zeitachse beginnen bei Beat 0
       takt_wechsel_ = false;
       neue_zeitachse_ = true;
-#ifndef CYPHERDJ_MUTATION_EIN_ACHSE_OHNE_RESET  // I08 Review-Nachzug MINOR 4: Flanke und MIDI-Sample der alten Achse gelten nicht mehr
       midi_ein_.achse_neu();
       ein_bank_.achse_neu();
-#endif
       quittung(c.id, c.quelle, 1, 0, 0.0);
       quittung(c.id, c.quelle, 2, 0, 0.0);
       if (arr_->abgriff_laeuft()) {   // 1.10 slice 7: the tap aborts the same way
@@ -173,14 +163,12 @@ void Kern::einsortieren(const Befehl& c) {
         arr_->export_abbrechen(0, plan_.karte());
         arr_export_quittungen(plan_.karte());
       }
-#ifndef CYPHERDJ_MUTATION_ARR_FREEZE_SET_NEU_BLEIBT
       // Fix L1: ein wartender oder laufender Freeze bricht ab wie bei Start, Stopp, Laden und Rampe (Quittung 7 abbruch
       // und Rückgabe 1 am Sample 0 der neuen Achse); sonst liefe er auf ihr weiter und meldete sich als fertig
       if (arr_->freeze_laeuft()) {
         arr_->freeze_abbrechen(0, plan_.karte());
         arr_freeze_quittungen(plan_.karte());
       }
-#endif
       break;
     case Befehl::ERZ_STROM: {  // §4.8 /erz/strom mit kit:<name>, midi:<p>:<c> oder bk:<name> (Baukasten S3a, form = -1)
       const bool bk = c.form < 0;
@@ -262,10 +250,8 @@ void Kern::einsortieren(const Befehl& c) {
       }
       break;
     case Befehl::TEMPO_RAMPE:
-#ifndef CYPHERDJ_MUTATION_REC_RAMPE_ERLAUBT
       // 1.8 T9 (AK26): a tempo ramp would move the beat grid under a take that is waiting or running (status 2, 3 and the closing phase of 3)
       if (aufnahme_.status() != 0) { quittung(c.id, c.quelle, 6, sample_, beat0, "tempo_rampe"); break; }
-#endif
       if (tempo_karte_gilt(*arr_, tempo_karte_)) {   // tempo map task 3 (D7): the hand wins over the map, nobody else may ramp while it plays
         if (std::strcmp(c.quelle, "andreas")) { quittung(c.id, c.quelle, 6, sample_, beat0, "tempo_karte"); break; }
         tempo_karte_.zustand = 2;
@@ -274,11 +260,9 @@ void Kern::einsortieren(const Befehl& c) {
       }
       if (arr_->abgriff_laeuft()) arr_->stopp(0, sample_, plan_.karte());   // 1.10 slice 7: a tap aborts on a ramp too (not part of the freeze mutation)
       if (arr_->export_laeuft()) arr_->stopp(0, sample_, plan_.karte());    // plan 1.11 T12: and an export run
-#ifndef CYPHERDJ_MUTATION_ARR_FREEZE_RAMPE_OHNE_ABBRUCH
       // Spec 6.33: eine Rampe, gleich von welcher Quelle, bricht einen wartenden oder laufenden Freeze ab wie ein Stopp
       // (Quittung 7 abbruch und Rückgabe 1 in arr_freeze_quittungen); die Rampe selbst gilt wie immer
       if (arr_->freeze_laeuft()) arr_->stopp(0, sample_, plan_.karte());
-#endif
       // Welle 3 (ADR 028): laufende Decks folgen der Rampe im Varispeed (deck.cpp), bis Welle 2 hier kein_stretcher
       switch (plan_.rampe(c.id, c.quelle, c.ab_beat, c.ziel_bpm, c.dauer_beats, sample_)) {
         case Einsortiert::angenommen: quittung(c.id, c.quelle, 1, sample_, beat0); break;
@@ -314,11 +298,7 @@ void Kern::einsortieren(const Befehl& c) {
       einsortieren_arr(c, beat0);
       break;
     case Befehl::ARR_FREEZE:  // Paket K3 (core_arr.cpp); wartet wie die übrigen /k/arr/* hinter einem wartenden Laden
-#ifdef CYPHERDJ_MUTATION_ARR_FREEZE_UEBERHOLT
-      einsortieren_freeze(c, beat0);  // Fehlerfall: überholt ein wartendes Laden und läuft auf der alten Wiedergabe an
-#else
       if (!arr_befehl_wartet(c)) einsortieren_freeze(c, beat0);
-#endif
       break;
     case Befehl::ARR_ABGRIFF:  // 1.10 slice 7 (core_arr.cpp): waits behind a pending load like the freeze
       if (!arr_befehl_wartet(c)) einsortieren_abgriff(c, beat0);
@@ -353,29 +333,17 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   keylock_uebernehmen();  // Keylock (Prüfung m5): gestellte Vorgabe übernehmen, danach kein setze_keylock_vorgabe mehr
   // Glanz 2.7 (F19): MIDI-Ströme um den Wirt-Rundweg vorziehen; vor dem Einsortieren, damit ERZ_FENSTER ihn schon kennt.
   // Wechselt das Quantum, springt der Vorhalt mit (bekannte Grenze, Plan Glanz 2.7).
-#ifdef CYPHERDJ_MUTATION_MIDI_VORHALT_FEST
-  erz_->setze_midi_vorhalt(512);  // Fehlerfall Prüfung R5: Vorhalt fest für Quantum 256, unabhängig von n
-#else
   erz_->setze_midi_vorhalt(erz_midi_vorhalt(n));
-#endif
   // 1) Vergangene Segmente verwerfen, Befehle am Blockanfang einsortieren, Fälliges im Block melden (§1.3, §4.2)
   neue_zeitachse_ = false;
   plan_.verwerfe_vor(sample_);
   if (nachreichen_in_ > 0 && --nachreichen_in_ == 0) teile_nachreichen();  // Scheibe 25: zweiter Zyklus nach Neustart
   // D1 K2b: MIDI der Wirt-Slots leeren, bevor Start, Stopp und Tausch schreiben; auch vor arr_nachreichen() (Fix F1: ein
   // nachgereichter Tausch schickt dort das Note-Aus einer klingenden Wirt-Note)
-#if !defined(CYPHERDJ_MUTATION_ARR_MIDI_LEER_SPAET) && !defined(CYPHERDJ_MUTATION_ARR_MIDI_LEER_NACH_NACHREICHEN)
   for (auto& w : arr_wirt_) w->zyklus_anfang();
-#endif
   arr_nachreichen();  // D1 K1: wartende ARR_ALT-Rückgabe und dahinter wartende /k/arr/*-Befehle zuerst
-#ifdef CYPHERDJ_MUTATION_ARR_MIDI_LEER_NACH_NACHREICHEN
-  for (auto& w : arr_wirt_) w->zyklus_anfang();  // Fehlerfall F1: was ein nachgereichter Tausch schreibt, geht verloren
-#endif
   Befehl c;
   while (befehle_->hole(c)) einsortieren(c);
-#ifdef CYPHERDJ_MUTATION_ARR_MIDI_LEER_SPAET
-  for (auto& w : arr_wirt_) w->zyklus_anfang();  // Fehlerfall: was ein Neustart beim Einsortieren schreibt, geht verloren
-#endif
   decks_uebernehmen();  // Scheibe 31: Rückgaben an den Lader, Lade-Ergebnisse tauschen, KI-Stopp
   midi_ein_stempeln(n);     // I08: roher MIDI-Eingang, jetzt auf der Achse dieses Zyklus
   hand_zyklus(sample_, n);  // Scheibe 35: MIDI dieses Zyklus am Versatz (nach /k/set/neu: Blockanfang der neuen Achse)
@@ -414,11 +382,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   hall_zustand(n0, n);   // mehrkern Task 5: /zustand/hall_pool (§5.13)
 
   // 3) Takt-Anfänge in diesem Block (§5.3): Beats 4(t-1) mit llround(sample_at) in [n0, n0+n)
-#ifdef CYPHERDJ_MUTATION_TAKT_IMMER_VIER  // failure case (test_kern_taktart): the core ignores /k/taktart and counts 4 beats
-  const int takt_n = 4;
-#else
   const int takt_n = takt_beats_;
-#endif
   const double nd = (double)takt_n;
   const double b_lo = karte.beat_at((double)n0 - 0.5);
   const double b_hi = karte.beat_at((double)(n0 + n) - 0.5);
@@ -441,9 +405,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
 
   // 4) Scheibe 25: Stellwerk, Prüfklicks, Mixer (Kanalzüge, Master, Cue) in Teilblöcken (core_signalbox.cpp)
   audio(n0, n);
-#ifndef CYPHERDJ_MUTATION_KEIN_PEGEL  // Fehlerfall Scheibe 35: der Kern sendet kein /pegel
   pegel_melden(n0, n);  // Scheibe 35: /pegel (§5.6)
-#endif
   decks_frist(n0, n);  // Scheibe 31: /e/frist (§5.9)
   auto_melden(n0);     // 1.12 S3: /e/auto (§5.13), after the grips of this cycle
 
@@ -460,12 +422,7 @@ void Kern::zyklus(int n, int64_t mono_ns) {
   // Taktfelder aus den gemerkten Taktanfängen, nicht aus der Karte: deren vergangene Segmente sind verworfen (§1.3),
   // ein Takt, der in einer Rampe begann, ließe sich aus ihr nicht mehr rechnen (Scheibe 08, test_befehle Fall 7).
   int64_t s_takt, takt_frames;
-#ifdef CYPHERDJ_MUTATION_TAKT_AUS_KARTE
-  // Fehlerfall (Scheibe 08, test_befehle Fall 7): Taktfelder aus der Karte wie in Scheibe 01, trotz verworfener Segmente
-  if (false) {
-#else
   if (takt_letzt_ >= 0) {
-#endif
     s_takt = takt_letzt_;
     // Länge des zuletzt vollendeten Takts; im ersten Takt einer Zeitachse gibt es keinen, dann die des laufenden
     takt_frames = (takt_vorletzt_ >= 0) ? takt_letzt_ - takt_vorletzt_
@@ -496,10 +453,6 @@ void Kern::mitschnitt_melden(const Mitschnitt* mt, int32_t status) {  // MVP 2 S
   x.fassung = mt->beats;
   std::memcpy(x.pfad, mt->name, sizeof x.pfad);
   x.zeiger = mt;
-#ifdef CYPHERDJ_MUTATION_MITSCHNITT_VERLIERBAR
-  melde(x);  // Fehlerfall der Probe: wie vor Scheibe 3, voller Ring verliert die Meldung
-  return;
-#endif
   mitschnitt_nachreichen();  // Reihenfolge: Wartendes zuerst
   if (mitschnitt_wartend_ == 0 && ereignisse_->schiebe(x)) return;
   if (mitschnitt_wartend_ < 4) mitschnitt_wartet_[mitschnitt_wartend_++] = x;

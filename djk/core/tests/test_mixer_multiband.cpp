@@ -143,7 +143,6 @@ int main() {
     }
     // (M3b) the production default: a compressed band keeps its level (the automatic make-up is on in the Mixer, not a controller row).
     //       Mid band about 6 dB down (threshold -18 dB, ratio 2 on the -6 dBFS sine), level within 1 dB of the uncompressed run after 4 s.
-    //       Red with CYPHERDJ_MUTATION_MB_AUSGLEICH_AUS (the Mixer leaves the automatic make-up off).
     {
       Lauf ref(true), an(true);
       mb_ein(an, K);

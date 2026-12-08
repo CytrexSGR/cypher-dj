@@ -10,8 +10,9 @@ import json
 import math
 import pathlib
 
+from presets_basis import AUS
+
 HIER = pathlib.Path(__file__).parent
-AUS = HIER.parent.parent / "ui" / "presets" / "factory" / "modular"
 DATUM = "2026-12-05T00:00:00.000Z"
 TITEL = "Channel Strip XL"
 GRAPH = "fx-kanalzug-gross"

@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #include "cypherdj/signalbox/controls.h"
 #include "cypherdj/signalbox/types.h"
@@ -37,15 +39,24 @@ int send_nr(const char* pfad) {
 }
 
 namespace {
-#include "insert_zeilen.inc"   // 1.10 slice 4a T1: struct InsertZeile, INSERT_ZEILEN (komp rows), INSERT_VERTRAG_PFADE (whole vocabulary)
+#include "insert_zeilen.inc"   // 1.10 slice 4a T1: struct InsertVorlage/InsertArt, INSERT_VORLAGEN (one row per parameter of a kind), INSERT_ARTEN
+
+// Every path of the vocabulary (all kinds, tables or not), expanded once from the templates in table order.
+const std::vector<std::string>& insert_vertrag_pfade() {
+  static const std::vector<std::string> pfade = [] {
+    std::vector<std::string> v;
+    for (const InsertArt& a : INSERT_ARTEN)
+      for (int n = 1; n <= a.instanzen; n++)
+        for (int i = 0; i < a.zahl; i++) v.push_back(std::string(a.praefix) + "/" + std::to_string(n) + "/" + INSERT_VORLAGEN[a.erste + i].suffix);
+    return v;
+  }();
+  return pfade;
+}
 }  // namespace
 
-int insert_vertrag_anzahl() { return static_cast<int>(sizeof INSERT_VERTRAG_PFADE / sizeof INSERT_VERTRAG_PFADE[0]); }
+int insert_vertrag_anzahl() { return static_cast<int>(insert_vertrag_pfade().size()); }
 const char* insert_vertrag_pfad(int i) {
-#ifdef CYPHERDJ_MUTATION_INS_PFAD_ZU_LANG
-  if (i == 5) return "ins/komp/1/aaaaaaaaaaaaaaaaaaaaa";   // mutation: 32 characters, the length test must go red
-#endif
-  return INSERT_VERTRAG_PFADE[i];
+  return insert_vertrag_pfade()[static_cast<size_t>(i)].c_str();
 }
 
 namespace {
@@ -276,13 +287,17 @@ ReglerTabelle::ReglerTabelle() {
   // index moves (1258..1377). Generated from docs/interfaces/insert_module.json; the ranges equal the DJ-side komp/* rows (checked by
   // test_insert_vertrag). Curves: switch, steps or linear, as the DJ side. Global rows (channel -1): an insert belongs to a strip of the
   // arrangement, not to a mixer channel.
-  for (const InsertZeile& z : INSERT_ZEILEN) {
-    float mx = z.max;
-#ifdef CYPHERDJ_MUTATION_INS_BEREICH
-    if (z.rolle == Rolle::ins_komp_schwelle) mx = 6;   // mutation: threshold up to +6 dB, the range parity test must go red
-#endif
-    const Kurve kv{z.kurve, z.min, mx, false};
-    neu(z.pfad, -1, z.rolle, z.min, mx, z.vorgabe, z.ganz ? 0 : MS(z.rampe_ms), false, false, z.ganz, z.ganz, kv);
+  for (const InsertArt& a : INSERT_ARTEN) {
+    if (!a.tabelle) continue;
+    for (int n = 1; n <= a.instanzen; n++) {
+      for (int i = 0; i < a.zahl; i++) {
+        const InsertVorlage& z = INSERT_VORLAGEN[a.erste + i];
+        std::snprintf(p, sizeof p, "%s/%d/%s", a.praefix, n, z.suffix);
+        float mx = z.max;
+        const Kurve kv{z.kurve, z.min, mx, false};
+        neu(p, -1, z.rolle, z.min, mx, z.vorgabe, z.ganz ? 0 : MS(z.rampe_ms), false, false, z.ganz, z.ganz, kv);
+      }
+    }
   }
   // 32-knob widening (2026-11-11): the Baukasten knobs 9..32 of the channels and send returns. Appended after the insert block so that
   // no index of the rows above moves (the rows 1..8 stay at their old index; ins/bk/<n>/k9..k32 come with the generated block above).

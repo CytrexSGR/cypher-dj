@@ -272,6 +272,19 @@ async function starteErzeuger(t, { ziel = '', vorMuster = null } = {}) {
   return { tmp, muster, uhr, status, senden, eingang, log: () => log };
 }
 
+test('D4: a filterziel.json (alias of felder.json) that maps cutoff / resonance empties taub in status.json at once (stale list before)', { timeout: 30000 }, async (t) => {
+  const e = await starteErzeuger(t, { ziel: 'midi:1:1', vorMuster: 'note("c2*4").cutoff(300).resonance(5)' });
+  e.uhr(6.0);
+  for (let i = 0; i < 40 && !(e.status()?.taub?.length === 2); i++) await warte(50);
+  assert.deepEqual([...e.status().taub].sort(), ['cutoff', 'resonance'], e.log());
+  fs.writeFileSync(path.join(e.tmp, 'filterziel.json'), JSON.stringify({ art: 'bk', graph: 'g', felder: {
+    cutoff: { regler: 1, umrechnung: { art: 'log', min: 150, max: 1350 } },
+    resonance: { regler: 2, umrechnung: { art: 'linear', von: [0, 40], nach: [0, 1] } } } }));
+  for (let i = 0; i < 40 && e.status()?.taub?.length; i++) await warte(50);
+  assert.deepEqual(e.status().taub, [], e.log());
+  assert.match(e.log(), /field table: graph/);
+});
+
 test('status.json carries noten from the start: kit without --ziel, midi with midi:2:1 and bk:x', { timeout: 30000 }, async (t) => {
   const erwartet = [['', 'kit'], ['midi:2:1', 'midi'], ['bk:juno-pad', 'midi']];
   for (const [ziel, noten] of erwartet) {

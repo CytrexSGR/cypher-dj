@@ -1,9 +1,7 @@
-// 1.12 automation slice 4 (plan docs/b1-plaene/PLAN-1.12-slices4-5-7.md, unit U4, T4.1 and T4.7): the page copy of the lane tools
-// (public/production/lanes_tools.js) gives the same points as the server (project/lane_tools.ts), and the draft of a gesture
-// (draft.js) equals what the server stores for the same command.
+// 1.12 automation slice 4 (plan docs/b1-plaene/PLAN-1.12-slices4-5-7.md, unit U4, T4.1 and T4.7): the lane tools (public/production/lanes_tools.js,
+// the one source of page and server), and the draft of a gesture (draft.js) equals what the server stores for the same command.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as server from '../project/lane_tools.ts';
 import * as seite from '../public/production/lanes_tools.js';
 import { laneWert } from '../project/lane.ts';
 import { fuehreAus } from '../project/commands.ts';
@@ -19,41 +17,17 @@ const LANEN = {
 };
 const BEREICHE = [[2, 8], [0, 4], [3.5, 9.25], [10, 20]];
 
-test('U4 T4.1 mirror: dehne, neige, formPunkte, setzeForm, formBereich and the shape list are equal on page and server', () => {
-  assert.deepEqual([...seite.FORMEN_EINFUEGEN], [...server.FORMEN_EINFUEGEN]);
-  let n = 0;
-  for (const [ziel, p] of Object.entries(LANEN)) {
-    assert.deepEqual(seite.formBereich(ziel), server.formBereich(ziel), ziel);
-    for (const [von, bis] of BEREICHE) {
-      for (const neuBis of [von + 0.5, bis / 2 + von / 2, bis, bis * 1.5, bis + 13]) {
-        if (neuBis <= von) continue;
-        assert.deepEqual(seite.dehne(p, von, bis, neuBis, ziel), server.dehne(p, von, bis, neuBis, ziel), `dehne ${ziel} ${von} ${bis} ${neuBis}`); n++;
-      }
-      for (const f of [-1, -0.37, 0, 0.5, 1]) {
-        assert.deepEqual(seite.neige(p, von, bis, f, ziel), server.neige(p, von, bis, f, ziel), `neige ${ziel} ${f}`); n++;
-      }
-      for (const form of server.FORMEN_EINFUEGEN) {
-        for (const per of [1, 3, 64]) {
-          const { unten, oben } = server.formBereich(ziel);
-          const a = server.formPunkte(form, von, bis, per, unten, oben), b = seite.formPunkte(form, von, bis, per, unten, oben);
-          assert.deepEqual(b, a, `formPunkte ${form} ${per}`);
-          assert.deepEqual(seite.setzeForm(p, von, bis, b, ziel), server.setzeForm(p, von, bis, a, ziel), `setzeForm ${ziel} ${form}`); n += 2;
-        }
-      }
-    }
-  }
-  assert.ok(n > 500, `${n} comparisons`);
+test('U4 T4.1: the shape list; dehne with neuBis = bis is the identity (negative control)', () => {
+  assert.deepEqual([...seite.FORMEN_EINFUEGEN], ['rampe_auf', 'rampe_ab', 'sinus', 'dreieck', 'rechteck']);
   assert.deepEqual(seite.dehne(LANEN.pan, 0, 4, 4, 'pan'), LANEN.pan, 'identity (negative control)');
 });
 
-test('U4 T4.1 mirror, review fix: setzeForm with a point at von keeps the segment into it, equal on page and server', () => {
+test('U4 T4.1, review fix: setzeForm with a point at von keeps the segment into it, the lane keeps its values left of von', () => {
   const alt = [{ beat: 0, wert: -60 }, { beat: 4, wert: -20, form: 'linear' }, { beat: 8, wert: -10, form: 's' }];
   const jump = [{ beat: 0, wert: -60 }, { beat: 4, wert: -20, form: 's' }, { beat: 4, wert: -60, form: 'sprung' }, { beat: 8, wert: -10 }];
   for (const lane of [alt, jump]) {
-    for (const form of server.FORMEN_EINFUEGEN) {
-      const f = server.formPunkte(form, 4, 6, 1, -60, 0);
-      const a = server.setzeForm(lane, 4, 6, f, 'fader'), b = seite.setzeForm(lane, 4, 6, f, 'fader');
-      assert.deepEqual(b, a, `mirror ${form}`);
+    for (const form of seite.FORMEN_EINFUEGEN) {
+      const b = seite.setzeForm(lane, 4, 6, seite.formPunkte(form, 4, 6, 1, -60, 0), 'fader');
       for (const beat of [1, 2, 3, 3.9]) assert.ok(Math.abs(laneWert(b, beat, 'fader') - laneWert(lane, beat, 'fader')) < 1e-9, `${form} page at ${beat}`);
     }
   }
@@ -94,7 +68,6 @@ test('send lane tools: shape, stretch and skew of a send lane stay in -200..6 dB
   const p = LANEN['send.r1'];
   const { unten, oben } = seite.formBereich('send.r1');
   assert.deepEqual({ unten, oben }, seite.formBereich('fader'), 'a shape on a send lane spans the fader range');
-  assert.deepEqual(server.formBereich('send.r1'), server.formBereich('fader'));
   const alle = [];
   for (const form of seite.FORMEN_EINFUEGEN) alle.push(seite.setzeForm(p, 4, 12, seite.formPunkte(form, 4, 12, 2, unten, oben), 'send.r1'));
   alle.push(seite.dehne(p, 2, 8, 20, 'send.r1'), seite.neige(p, 2, 12, 1, 'send.r1'), seite.neige(p, 2, 12, -1, 'send.r1'));

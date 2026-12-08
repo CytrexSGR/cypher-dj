@@ -30,11 +30,7 @@ constexpr int ERZ_AUS = 96;         // F46/F50: Ausblende am Ende des gespielten
 constexpr int ERZ_AUSKLANG = 240;   // F16/F11: Ausklang einer abgelösten Stimme (5 ms, wie kit_build.py AUSBLENDE)
 // Plätze für Ausklänge. Ein Ausklang (240 Frames) endet im Block nach seiner Entstehung, aber ein Raub im Block B und ein
 // Kit-Tausch vor Block B+1 belegen zusammen bis zu 2 · ERZ_STIMMEN Plätze (Prüfung 06.10.: bei nur ERZ_STIMMEN harter Abbruch).
-#ifdef CYPHERDJ_MUTATION_ERZ_AUSKLANG_PLAETZE
-constexpr int ERZ_AUSKLAENGE = ERZ_STIMMEN;  // Fehlerfall der Abnahme: zu wenige Plätze
-#else
 constexpr int ERZ_AUSKLAENGE = 2 * ERZ_STIMMEN;
-#endif
 constexpr float ERZ_KANTE = 0.001f; // -60 dBFS: leiser ist keine Kante, keine Rampe, Ausgabe bitgleich
 // Baukasten S3a: Graphen, die nach einem Wechsel ausklingen oder auf Freigabe warten (je Strom einer im Ausklang, einer
 // sofort frei, wenn er während eines Ausklangs abgelöst wird).
@@ -66,6 +62,11 @@ struct MidiAus {
   }
 };
 
+// Instrument controls of one event (§4.8 tail codes 16..79 knob, 128..255 CC): applied at the sample of the event, before its note.
+constexpr int ERZ_CTL_MAX = 4;
+enum : uint8_t { ERZ_CTL_REGLER = 1, ERZ_CTL_CC = 2 };
+struct ErzCtl { uint8_t art = 0; uint8_t nr = 0; float wert = 0.0f; };   // art ERZ_CTL_*; nr knob 1..64 or CC 0..127; wert 0..1
+
 struct ErzEv {
   double beat;
   int32_t note;
@@ -81,6 +82,9 @@ struct ErzEv {
   float attack = -1.0f;        // 5: seconds, -1: the sound's attack_ms
   float release = -1.0f;       // 6: seconds, -1: the sound's release_ms
   float laenge_beats = 0.0f;   // 8: > 0: the window plays in this many beats (rate from the tempo map at the onset)
+  uint8_t n_ctl = 0;           // 16..255: instrument controls, at most ERZ_CTL_MAX (a fifth is ignored), reset per event
+  ErzCtl ctl[ERZ_CTL_MAX];
+  bool ctl_vorab = false;      // core only: the CC of this event already went out in the look-ahead one quantum ahead (never set by the net thread)
 };
 
 // Ein Fenster-Bundle, im Netz-Faden gebaut und geprüft: ev nach beat aufsteigend, jedes in [ab_beat, bis_beat).
@@ -138,7 +142,6 @@ class Erzeuger {
   // voll: Freigabeliste voll, Graph nicht freigegeben. verspaetet (S3b): Blöcke, in denen ein Faden den Graphen noch rechnete (Stille)
   struct BkStand { uint32_t verloren = 0, panik = 0, voll = 0, verspaetet = 0; };
   BkStand bk_stand() const { return bk_stand_; }
-  int64_t midi_vorhalt() const { return midi_vorhalt_; }
   // §4.8 „Fenster ersetzen“. jetzt_beat: Beat des ersten noch nicht gespielten Samples. Für MIDI-Ströme (Glanz 2.7) gilt als
   // "jetzt" das tatsächlich schon Gesendete (Strom::gesendet_bis, Sample + Vorhalt des letzten block()), nicht Sample + Vorhalt
   // des neuen Quantums (Re-Prüfung N2: das wäre bei wachsendem Quantum zu weit vorn, ein Ersatz noch nicht gesendeter Noten fiele aus).
@@ -208,6 +211,14 @@ class Erzeuger {
     // Mod wheel: the same bookkeeping (0 = rest, nothing to give back).
     int mod_wert = 0;
     uint8_t mod_port = 0, mod_kanal = 0;
+    // Pattern hold of graph knobs (bit = knob nr - 1), D1: the pattern owns a knob while its events carry a control for it. halt_wert is the
+    // last value an event set; halt_sw is the Stellwerk value seen at the FIRST event of the hold (later events do not refresh it).
+    // bk_regler_melden plays the held value instead of the Stellwerk value until the Stellwerk value differs from halt_sw (the human moved
+    // the knob). An event that plays a note without a control for a held knob releases it at that event (ctl_bk); a new graph on the
+    // stream (setze_bk, bk_wechsel) clears all holds.
+    uint64_t halt_maske = 0;
+    float halt_wert[cypherdj::stellwerk::BK_REGLER_N] = {};
+    float halt_sw[cypherdj::stellwerk::BK_REGLER_N] = {};
   };
   struct Stimme {
     const KitKlang* klang = nullptr;   // the sound whose data play (the source of a key-follow alias)
@@ -259,6 +270,9 @@ class Erzeuger {
   GraphWerk* werk_ = nullptr;
   const float (*bk_wert_)[cypherdj::stellwerk::BK_REGLER_N] = nullptr;
   void bk_regler_melden(CypherBk* bk, int strom);
+  // Instrument controls of event e at sample offset versatz of the graph's next block (graph) or at cycle offset t of the MIDI port (MIDI).
+  void ctl_bk(Strom& s, const ErzEv& e, int64_t versatz);
+  static void ctl_midi(const ErzEv& e, MidiAus& m, int64_t t, uint8_t ch);
   void bk_wechsel(Strom& s, CypherBk* bk);
   // Graph-Ereignisse mit Sample < bis an den Graphen (Versatz relativ zu von, frühere am Fensteranfang), dann die Offs bis bis.
   void bk_noten(Strom& s, const Karte& k, int64_t von, int64_t bis);

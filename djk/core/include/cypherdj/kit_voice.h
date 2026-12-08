@@ -101,9 +101,6 @@ struct KitLeser {
   }
   bool offen() const noexcept { return halten && los < 0; }
 
-  // Fast path only: is the window done?
-  bool schnell_fertig() const noexcept { return pos >= b; }
-
   // General path: the next output sample (no gain applied beyond the envelope); false when the voice has ended (nothing written).
   bool schritt(float& l, float& r) noexcept {
     if (schnell) {   // the same values as the integer loop (the sinks inline that loop themselves on the fast path)

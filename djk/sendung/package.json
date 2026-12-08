@@ -1,0 +1,9 @@
+{
+  "name": "cypherdj-sendung",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Live streaming of the studio master to Icecast and Shoutcast servers (sender, encoder, source clients)",
+  "engines": { "node": ">=22.18" },
+  "scripts": { "test": "node --test --test-concurrency=1 tests/*.test.mjs" }
+}

@@ -117,11 +117,7 @@ class Dehner final : public DehnerBasis {
       // Der Versatz entsteht beim Ansetzen (Startverzögerung bei Faktor f0) und bleibt danach stehen (gemessen 07.10.:
       // nach einer Rampe 128 -> 132 hält die Quelle ihren Start-Versatz von 128, nicht den von 132): darum je Ansatz fest.
       D.v_quell = opt_.versatz_anwenden ? dehner_versatz(D.f0) * D.f0 : 0.0;
-#ifdef CYPHERDJ_MUTATION_DEHNER_BANDSTART_8
-      D.p0 = std::round(kopf_h + D.v_quell) + 8;  // Fehlerfall (Keylock 7b.7): Bandstart 8 Frames daneben
-#else
       D.p0 = std::round(kopf_h + D.v_quell);
-#endif
       bereite_vor(inst_[r], D);
     }
     letzter_ = a;
@@ -158,23 +154,16 @@ class Dehner final : public DehnerBasis {
   void meldung_holen() {
     const WechselMeldung* m = nullptr;
     if (!wm_.hole(m)) return;
-#ifndef CYPHERDJ_MUTATION_DEHNER_ERNEUERUNG_ALTE_QUELLE  // Fehlerfall (W6): Erneuerung setzt mit dem alten Band an
     if (letzter_gueltig_ && m->epoche == letzter_epoche_) {
       letzter_.quelle = m->neu;
       w_bestaetigt_.store(m->nr, std::memory_order_release);
     }
-#endif
   }
 
   // ------------------------------------------------------------------------------------------------ Thread
   void fuelle_synchron() override {
-#ifdef CYPHERDJ_MUTATION_DEHNER_WECHSEL_VOR_UEBERNEHMEN  // Fehlerfall (W3, Prüfung X3): holen vor übernehmen
-    wechsel_holen();
-    uebernehmen();
-#else
     uebernehmen();
     wechsel_holen();  // nach uebernehmen(): ein Auftrag für die gerade wartende Epoche trifft sie schon aktiv an (W3)
-#endif
     const KartenStand* neu = nullptr;
     const bool hat_neu = kb_.hole(neu);
     if (aktiv_ < 0 || ans_[aktiv_].leer) return;
@@ -185,18 +174,12 @@ class Dehner final : public DehnerBasis {
     // ein langsamer Thread kam aus dieser Schleife nicht mehr zu uebernehmen() (Antwort Epoche 92, quittiert 91, 30 s;
     // deterministisch: test_deck_keylock Test 13, vorher band() 203 Mal in einem Aufruf, nachher 1, task-02/fuellen_*.txt).
     // Synchron gefahren (Tests) ändert das nichts: dort setzt niemand während der Schleife an.
-#ifdef CYPHERDJ_MUTATION_DEHNER_FUELLEN_OHNE_GRENZE
-    const std::size_t hoechstens = SIZE_MAX;  // Fehlerfall: keine Obergrenze (Test 13b)
-#else
     const std::size_t hoechstens = ring_.kapazitaet_frames() / abschnitt + 1;
-#endif
     for (std::size_t n = 0; n < hoechstens && ring_.frames_belegt() < vorlauf_ &&
                             ring_.frames_belegt() + abschnitt <= ring_.kapazitaet_frames();
          ++n) {
       chunk();
-#ifndef CYPHERDJ_MUTATION_DEHNER_FUELLEN_OHNE_ABBRUCH
       if (wartend_.load(std::memory_order_relaxed) >= 0) break;  // übernommen wird im nächsten Aufruf (Test 13a)
-#endif
     }
   }
 
@@ -210,22 +193,10 @@ class Dehner final : public DehnerBasis {
   uint32_t wechsel(const WechselAuftrag& a) override {
     const uint32_t nr = w_naechste_++;
     if (w_naechste_ == 0) w_naechste_ = 1;
-#ifdef CYPHERDJ_MUTATION_DEHNER_WECHSEL_ALLOKIERT
-    std::unique_ptr<WechselAuftrag> kopie(new WechselAuftrag(a));  // Fehlerfall (W4): Allokation im Callback
-    WechselAuftrag& p = *kopie;
-#else
     WechselAuftrag& p = wb_.platz();
-#endif
     p = a;
     p.nr = nr;
-#ifdef CYPHERDJ_MUTATION_DEHNER_WECHSEL_OHNE_DREIFACH
-    wb_roh_ = p;  // Fehlerfall (W5 unter TSan): Übergabe ohne Dreifachpuffer, Kennzeichen relaxed
-    wb_roh_neu_.store(true, std::memory_order_relaxed);
-#elif !defined(CYPHERDJ_MUTATION_DEHNER_WECHSEL_ALLOKIERT)
     wb_.veroeffentliche();
-#else
-    wb_.schreibe(p);
-#endif
     return nr;
   }
   uint32_t wechsel_gelesen() const override { return w_gelesen_.load(std::memory_order_acquire); }
@@ -258,11 +229,7 @@ class Dehner final : public DehnerBasis {
  private:
   // Karten-Tempo in der MITTE des nächsten 43er-Fensters plus Vorhalt (m4lauf.h:108)
   double faktor_mitte(const Karte& k, double basis_bpm, double m) const {
-#ifdef CYPHERDJ_MUTATION_DEHNER_FAKTOR_ANFANG
-    return k.bpm_at(m) / basis_bpm;  // Fehlerfall (Prüfer M1): Fensteranfang statt Mitte
-#else
     return k.bpm_at(m + DEHNER_REGEL_TAKT / 2.0 + opt_.vorhalt_samples) / basis_bpm;
-#endif
   }
   // ADR 020, M4 E4: der Stretcher bekommt nie einen Faktor näher als 1e-6 an 1,0
   static double nie_eins(double f) {
@@ -392,26 +359,15 @@ class Dehner final : public DehnerBasis {
   // hat der Callback überschrieben, bevor der Thread las (die Nummern sind fortlaufend, ein Schreiber).
   void wechsel_holen() {
     const WechselAuftrag* w = nullptr;
-#ifdef CYPHERDJ_MUTATION_DEHNER_WECHSEL_OHNE_DREIFACH
-    if (!wb_roh_neu_.exchange(false, std::memory_order_relaxed)) return;
-    w = &wb_roh_;
-#else
     if (!wb_.hole(w)) return;
-#endif
     const uint32_t nr = w->nr;
-#ifndef CYPHERDJ_MUTATION_DEHNER_WECHSEL_UEBERSCHRIEBEN_AUS  // Fehlerfall (W5): Überschriebene nicht gezählt
     const uint32_t luecke = dehner_wechsel_luecke(w_letzte_nr_, nr);  // stretcher.h: trägt auch den Überlauf
     if (luecke > 0) w_n_ueb_.fetch_add(luecke, std::memory_order_relaxed);
-#endif
     w_letzte_nr_ = nr;
     bool an = aktiv_ >= 0 && !ans_[aktiv_].leer && w->neu != nullptr && w->epoche == ans_[aktiv_].epoche;
-#ifndef CYPHERDJ_MUTATION_PLAN_WECHSEL_SPAET_ANNEHMEN  // Fehlerfall (W2): auch hinter p_gleich_bis angenommen
     an = an && inst_[aktiv_].quell_pos <= w->p_gleich_bis;
-#endif
     if (an) {
-#ifndef CYPHERDJ_MUTATION_DEHNER_WECHSEL_ZAEHLT_NUR  // Fehlerfall (W1b): nur gezählt, die Quelle bleibt
       ans_[aktiv_].quelle = w->neu;
-#endif
       w_n_ang_.fetch_add(1, std::memory_order_relaxed);
       w_ang_akt_ = nr;
       WechselMeldung& m = wm_.platz();
@@ -443,13 +399,9 @@ class Dehner final : public DehnerBasis {
         const double f_basis = faktor_mitte(stand_karte_, D.basis_bpm, static_cast<double>(m));
         // M4 Regler::stelle: Soll c = e / (f · H), H = Horizont in Samples, |c| <= CMAX
         const double H = DEHNER_HORIZONT_BEATS * FRAMES_JE_MINUTE / stand_karte_.bpm_at(static_cast<double>(m));
-#ifdef CYPHERDJ_MUTATION_DEHNER_OHNE_REGLER
-        c_ = 0.0;  // Fehlerfall: kein Phasenregler
-#else
         // Totband: liegt der Modellfehler unter DEHNER_E_TOTBAND, bleibt c = 0 (jede Faktoränderung kostet Phase, M4 E3;
         // nach einer Rampe ließen die kleinen Stellschritte die Quelle sonst weiterlaufen, gemessen 07.10.)
         c_ = std::fabs(e_) <= DEHNER_E_TOTBAND ? 0.0 : std::max(-DEHNER_CMAX, std::min(DEHNER_CMAX, e_ / (f_basis * H)));
-#endif
         // Jede Faktoränderung kostet R3 Phase, unabhängig von ihrer Größe (M4 E3). Ohne Totband (und ohne Schwelle)
         // ließen die kleinen Stellschritte des Reglers die Quelle in 400 Beats bei 132 BPM bis +99,8 Samples weglaufen
         // (Prüfung P13, task-01-pruefung/p13.txt). Das Totband allein hält das (P13: max 6,95, gleich wie mit beidem):
@@ -513,10 +465,6 @@ class Dehner final : public DehnerBasis {
   Dreifach<KartenStand> kb_;
   // Task 6b: Wechselaufträge, der Callback schreibt (wechsel), der Arbeits-Thread liest (fuelle_synchron)
   Dreifach<WechselAuftrag> wb_;
-#ifdef CYPHERDJ_MUTATION_DEHNER_WECHSEL_OHNE_DREIFACH
-  WechselAuftrag wb_roh_;
-  std::atomic<bool> wb_roh_neu_{false};
-#endif
   uint32_t w_naechste_ = 1;  // nur der Callback
   std::atomic<uint32_t> w_gelesen_{0}, w_verfehlt_{0};
   std::atomic<uint64_t> w_n_ang_{0}, w_n_verf_{0}, w_n_ueb_{0};

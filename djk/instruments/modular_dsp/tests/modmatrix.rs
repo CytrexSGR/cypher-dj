@@ -247,3 +247,69 @@ fn tonhoehe_und_eq_sind_modulationsziele() {
     let e = uebersetze(&graph_neu(r#"{"quelle":"regler:k1","ziel":"q.g1","tiefe":1}"#), SR).err().expect("a voice slot on a sum point is an error").to_string();
     assert!(e.contains("szene"), "{e}");
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Source `takt:<beats>[:form]`: phase from the host beat (same formula as the `lfo` block with `takt`).
+
+/// 1 beat = 12800 samples = 400 control blocks, so beats 0, 0.25 and 0.5 fall on a block start (3200 = 100 blocks).
+const BPS_TAKT: f64 = 1.0 / 12_800.0;
+
+/// konst 1 -> mul.a (+-24 dB at depth 1, glatt 0), konst 1 -> mul.b, mul -> ausgang. The factor is 10^(24 s / 20) for the source value s.
+fn graph_takt(quelle: &str) -> String {
+    format!(
+        r#"{{"format":"baukasten/3","name":"tk","stimmen":1,"knoten":[
+        {{"id":"c","art":"konst","wert":1}},{{"id":"d","art":"konst","wert":1}},{{"id":"m","art":"mul"}},{{"id":"o","art":"ausgang"}}],
+        "kanten":[{{"von":"c.aus","nach":"m.a"}},{{"von":"d.aus","nach":"m.b"}},{{"von":"m.aus","nach":"o.x"}}],
+        "modulation":[{{"quelle":"{quelle}","ziel":"m.a","tiefe":1,"glatt":0}}]}}"#
+    )
+}
+
+/// The source value s at every sample (the ramp reaches the goal of a block at its last sample), the host calling in `block`-sized pieces.
+fn takt_verlauf(quelle: &str, n: usize, block: usize) -> Vec<f32> {
+    let mut p = uebersetze(&graph_takt(quelle), SR).unwrap_or_else(|e| panic!("{quelle}: {e}"));
+    let mut aus = Vec::with_capacity(n);
+    while aus.len() < n {
+        p.setze_takt(aus.len() as f64 * BPS_TAKT, BPS_TAKT);
+        for _ in 0..block.min(n - aus.len()) { aus.push(p.sample_stereo().0); }
+    }
+    aus.iter().map(|f| f.max(1e-9).log10() * 20.0 / 24.0).collect()
+}
+
+#[test]
+fn takt_quelle_sinus_phase_0_90_180_grad_bei_jeder_blocklaenge() {
+    for block in [64, 480] {
+        let s = takt_verlauf("takt:1", 6432, block);
+        // the goal evaluated at sample 0 / 3200 / 6400 is reached at the last sample of that block
+        assert!(s[31].abs() < 1e-3, "block {block}: beat 0 = 0 degrees, sin 0 = {}", s[31]);
+        assert!((s[3231] - 1.0).abs() < 1e-3, "block {block}: beat 0.25 = 90 degrees, sin 1 = {}", s[3231]);
+        assert!(s[6431].abs() < 1e-3, "block {block}: beat 0.5 = 180 degrees, sin 0 = {}", s[6431]);
+    }
+    let (a, b) = (takt_verlauf("takt:1", 6432, 64), takt_verlauf("takt:1", 6432, 480));
+    assert!(a.iter().zip(&b).all(|(x, y)| (x - y).abs() < 1e-5), "the render must not depend on the host block length");
+}
+
+#[test]
+fn takt_quelle_formen_und_periode() {
+    // takt:2 is half the rate: beat 0.25 is 45 degrees and beat 0.5 is 90 degrees of a two beat period
+    let s = takt_verlauf("takt:2", 6432, 128);
+    assert!((s[3231] - 0.5f32.sqrt()).abs() < 1e-3 && (s[6431] - 1.0).abs() < 1e-3, "{} {}", s[3231], s[6431]);
+    // saw: -1 at the start of the period, 0 at half, triangle: -1, 1 at half
+    let saege = takt_verlauf("takt:1:saege", 6432, 128);
+    assert!((saege[31] + 1.0).abs() < 1e-3 && saege[6431].abs() < 1e-3, "{} {}", saege[31], saege[6431]);
+    let dreieck = takt_verlauf("takt:1:dreieck", 6432, 128);
+    assert!((dreieck[31] + 1.0).abs() < 1e-3 && (dreieck[6431] - 1.0).abs() < 1e-3, "{} {}", dreieck[31], dreieck[6431]);
+    let quadrat = takt_verlauf("takt:1:quadrat", 6432, 128);
+    assert!((quadrat[31] - 1.0).abs() < 1e-3 && (quadrat[6431] + 1.0).abs() < 1e-3, "{} {}", quadrat[31], quadrat[6431]);
+    // explicit sinus is the default
+    assert_eq!(takt_verlauf("takt:1:sinus", 700, 64), takt_verlauf("takt:1", 700, 64));
+}
+
+#[test]
+fn takt_quelle_ist_eine_szenenquelle_und_fehler_sind_klar() {
+    let szene = |q: &str| format!(r#"{{"quelle":"{q}","ziel":"q.g1","tiefe":1,"ebene":"szene"}}"#);
+    assert!(uebersetze(&graph_neu(&szene("takt:4:saege")), SR).is_ok(), "takt is a scene source");
+    for schlecht in ["takt:0", "takt:-1", "takt:257", "takt:", "takt:abc", "takt:1:rauschen", "takt:1:saege:x", "takt:1e2", "takt:nan"] {
+        let e = uebersetze(&graph_takt(schlecht), SR).err().unwrap_or_else(|| panic!("{schlecht} must be refused")).to_string();
+        assert!(e.contains("takt"), "{schlecht}: {e}");
+    }
+}

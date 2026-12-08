@@ -7,7 +7,6 @@
 //           no step larger than a ramp over ARR_NAHT) and the level at later beats still follows the line of the table (-12 + 12 * b / 16 dB) minus 6.02 dB
 //   case 2: gain 1 -> 0.5 and the table becomes flat -6 dB in the same swap: after the glide the level is -6.02 - 6.02 dB = -12.04 dB (the new table, not the old line)
 // Negative control: the run without any edit holds the line of the table (0.05 dB).
-// Mutation CYPHERDJ_MUTATION_ARR_GAIN_HK_BINDUNG_OHNE (the in-place gain branch leaves the cursor on the table of the old snapshot): case 2 goes red.
 #include <algorithm>
 #include <cmath>
 #include <cstdint>

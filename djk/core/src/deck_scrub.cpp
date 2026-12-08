@@ -51,9 +51,6 @@ void Deck::scrub_ziel(int64_t s, double delta_f) noexcept {
   scrub_t_ziel_ = delta_f;
   scrub_t_v_ = (delta_f - scrub_t_) / static_cast<double>(L);
   scrub_t_rest_ = L;
-#ifdef CYPHERDJ_MUTATION_SCRUB_OHNE_GLAETTUNG
-  scrub_t_ = delta_f;  // Fehlerfall: die Handstufe gilt sofort (Treppe), nur die Geschwindigkeit bleibt (siehe scrub_block)
-#endif
   scrub_s_zuletzt_ = s;
 }
 
@@ -91,24 +88,14 @@ void Deck::scrub_block(int64_t s, int n, float* l, float* r, int vl_off) noexcep
   float g[STEM_ANZAHL] = {stem_lin_[0], stem_lin_[1], stem_lin_[2], stem_lin_[3]};
   constexpr double RAND = 4096.0;  // Spielraum hinter den Materialgrenzen (dort ist Stille), dann klemmt die Position
   for (int i = 0; i < n; ++i) {
-#ifdef CYPHERDJ_MUTATION_SCRUB_OHNE_GLAETTUNG
-    if (scrub_t_rest_ > 0) --scrub_t_rest_;  // Fehlerfall: die Strecke bleibt die Treppe der Hand
-#else
     if (scrub_t_rest_ > 0) {
       scrub_t_ += scrub_t_v_;
       if (--scrub_t_rest_ == 0) scrub_t_ = scrub_t_ziel_;
     }
-#endif
     const double z = std::clamp(scrub_basis_ + scrub_t_, 0.0, frames);
     const double vz = (scrub_t_rest_ > 0 ? scrub_t_v_ : 0.0) + folge;
     const double soll = std::clamp(vz + (z - scrub_pos_) / SCRUB_TAU, -SCRUB_RATE_MAX, SCRUB_RATE_MAX);
-#ifdef CYPHERDJ_MUTATION_SCRUB_OHNE_GLAETTUNG
-    if (i == 0) scrub_pos_ = z;  // Fehlerfall: die Position springt am Blockanfang auf die Hand (Sägezahn), die Rate ist die der Hand
-    scrub_rate_ = std::clamp(vz, -SCRUB_RATE_MAX, SCRUB_RATE_MAX);
-    (void)soll;
-#else
     scrub_rate_ += std::clamp(soll - scrub_rate_, -SCRUB_BESCHL, SCRUB_BESCHL);
-#endif
     scrub_basis_ += folge;
     if (verlauf)
       for (int k = 0; k < STEM_ANZAHL; ++k)

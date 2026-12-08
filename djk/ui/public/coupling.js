@@ -2,6 +2,7 @@
 // (qr.js, drawn in the page, no library) and as text. Paired devices are listed and can be revoked. The server refuses all of this on the tablet listener.
 import { qrSvg } from './qr.js';
 import { datumText } from './format_text.js';
+import { standardRuf } from './util.js';
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const TABLET_AUS_TEXT = 'Tablet access is off. Turn it on with {"an": true} in ~/.config/cypherdj/tablet.json, then restart the page server.';
@@ -30,10 +31,7 @@ export function schluesselZeile(s) {
 
 /** Binds the button and the dialog. ruf(methode, pfad, body?) -> {code, j}; defaults to fetch. Returns { oeffne, schliesse }. */
 export function bindeKopplung({ knopf, dialog, ruf, jetzt = () => Date.now() }) {
-  const http = ruf ?? (async (methode, pfad, body) => {
-    const r = await fetch(pfad, { method: methode, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-    return { code: r.status, j: await r.json().catch(() => ({})) };
-  });
+  const http = ruf ?? standardRuf;
   const koerper = dialog.querySelector('[data-kopplung-inhalt]');
   let bis = 0, uhr = null, liste = null, aus = false, bereit = false;
   // schluessel: null loading, false route not there (section hidden), else the rows

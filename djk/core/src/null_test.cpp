@@ -29,11 +29,7 @@ const char* null_urteil_text(NullUrteil u) {
 NullErgebnis null_vergleich(const float* live_l, const float* live_r, int64_t n_live, const float* ren_l,
                             const float* ren_r, int64_t n_ren, int64_t frames) {
   NullErgebnis e;
-#ifdef CYPHERDJ_MUTATION_NULL_OHNE_NAHTRAND
-  e.fenster = frames;   // Fehlerfall: bis an die Naht gemessen, wo live die Kurzblende liegt
-#else
   e.fenster = frames - NULL_NAHT_RAND;
-#endif
   if (e.fenster <= 0 || n_ren < e.fenster) {
     e.ursache = "fenster";
     return e;

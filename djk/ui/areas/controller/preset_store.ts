@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { schreibeAtomar } from '../devices/edges.ts';
+import { schreibeAtomar } from '../../atomar.ts';
 import { LernFehler } from '../learn/store.ts';
 
 export const WERK_VORGABE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'werk');

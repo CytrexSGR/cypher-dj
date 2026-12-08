@@ -94,13 +94,13 @@ pip install -r djk/requirements.txt
 for t in core fallback previewer link; do
   cmake -S djk/$t -B djk/$t/build -G Ninja -DCMAKE_BUILD_TYPE=Release
 done
-ninja -C djk/core/build cypherdj-kern cypherdj-render cypherdj-setmitschnitt cypherdj-stimme cypherdj-mitschnitt cypherdj-noten
+ninja -C djk/core/build cypherdj-kern cypherdj-render cypherdj-setmitschnitt cypherdj-abgriff cypherdj-stimme cypherdj-mitschnitt cypherdj-noten
 ninja -C djk/fallback/build
 ninja -C djk/previewer/build
 ninja -C djk/link/build cypherdj-link
 ```
 
-That builds only the programs. The core's build folder also defines about 4,000 test and mutation targets; to run
+That builds only the programs. The core's build folder also defines several hundred test targets; to run
 the core's tests (section 3), build everything first with `ninja -C djk/core/build`.
 
 This gives `cypherdj-kern` (the real-time core), `cypherdj-notbahn` (a fallback path that keeps audio
@@ -185,8 +185,13 @@ PyTorch cu128 index. It installs Essentia, beat_this, soundfile, soxr and the ru
 700 MB, checked by sha256; `python -m werkstatt.weights_stems --von <file>` takes a local copy instead of the network)
 for stem separation in PRODUCTION. The model code itself is in `djk/third_party/bs_roformer/`.
 
-Stem separation runs on the GPU only. It needs a CUDA GPU with about 4.5 GB of free video memory (the threshold is
-`CYPHERDJ_STEMS_GPU_FREI_MB`, default 4500); without one, Separate Stems is refused and there is no CPU fallback.
+Stem separation on a GPU needs a CUDA GPU with about 4.5 GB of free video memory (the threshold is
+`CYPHERDJ_STEMS_GPU_FREI_MB`, default 4500). Without a GPU it runs on the CPU with htdemucs: four stems (drums, bass, other, vocals), about
+30 s per minute of audio (two threads, so the real-time core stays safe) and about 1.6 GB of free main memory plus 0.2 GB per minute of audio (a 600 s range
+about 3.6 GB; less ends with `zu_wenig_speicher` before the model is loaded). For that, `setup.sh` also installs the packages of
+`anforderungen-stems-cpu.txt` (demucs 4.0.1 and its
+small runtime set) and fetches the htdemucs weights (84 MB, checked by sha256; `python -m werkstatt.weights_stems_cpu --von <file>` takes
+a local copy).
 
 The workshop also installs SwiftF0 and onnxruntime (`anforderungen-noten.txt`). SwiftF0 is MIT licensed; its model (about 135 kB)
 is inside the pip package, and both packages are listed in [THIRD_PARTY.md](THIRD_PARTY.md). With them the note detection

@@ -23,7 +23,7 @@ import { analysiereDateien, baueZonenTabelle, MIN_NOTEN, noteVon, ordnerAlsInstr
 import { liesSchleife, schleifeImPack } from './schleifen.ts';
 import { SchnittFehler, samplerOrdner, type Ordner } from './schnitt.ts';
 import { erkenneGrundton, TON_SCHWELLE } from './tone_hoehe.ts';
-import { pruefeBkSchreiben } from './bk_schutz.ts';
+import { schreibeBkAtomar } from './bk_schutz.ts';
 import { gleicheAnPegel } from './loudness.ts';
 import type { Huelle } from './sfz.ts';
 
@@ -70,12 +70,7 @@ export type Instrument = {
 export const arg = (text: string): SchnittFehler => new SchnittFehler(400, 'argument_ungueltig', text);
 export const json = (x: unknown): string => `${JSON.stringify(x, null, 2)}\n`;
 export const tmpName = (datei: string): string => `${datei}.${process.pid}.${crypto.randomBytes(3).toString('hex')}.tmp`;
-export const einsFile = (datei: string, inhalt: string): void => {
-  pruefeBkSchreiben(datei);
-  fs.mkdirSync(path.dirname(datei), { recursive: true });
-  const tmp = tmpName(datei);
-  try { fs.writeFileSync(tmp, inhalt); fs.renameSync(tmp, datei); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
-};
+export const einsFile = schreibeBkAtomar;
 
 export const speicher = (o: Ordner): string => path.join(o.ordner ?? samplerOrdner(), 'instrumente');
 const bkOrdner = (o: Ordner): string => o.bk ?? graphenOrdner();

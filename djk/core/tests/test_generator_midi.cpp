@@ -103,6 +103,53 @@ int main() {
     }
     PRUEF(w.max_erz2 == 0.0f);  // das Kit schweigt, solange MIDI gilt
   }
+  {  // instrument controls: CC codes are written as 0xB0|ch one quantum BEFORE the note-on (Surge hears a CC of the same JACK quantum as the note-on partly one quantum late, strand H); knob controls are ignored on a MIDI stream
+    Welt w;
+    w.erz.setze_strom(2, nullptr);
+    w.erz.setze_midi(2, 1, 3);
+    cdj::ErzEv e = ev(1.0, 40, 1.0f, 0.5);
+    e.n_ctl = 3;
+    e.ctl[0] = {cdj::ERZ_CTL_CC, 74, 0.5f};
+    e.ctl[1] = {cdj::ERZ_CTL_REGLER, 1, 0.9f};
+    e.ctl[2] = {cdj::ERZ_CTL_CC, 71, 1.0f};
+    w.erz.fenster(fenster2(0.0, 8.0, {e}), 0.0);
+    w.bis(3 * SPB);
+    PRUEF(w.evs.size() == 4);
+    if (w.evs.size() == 4) {
+      PRUEF(w.evs[0].sample == SPB - N && w.evs[0].s == 0xB2 && w.evs[0].d1 == 74 && w.evs[0].d2 == 64);   // round(0.5 * 127)
+      PRUEF(w.evs[1].sample == SPB - N && w.evs[1].s == 0xB2 && w.evs[1].d1 == 71 && w.evs[1].d2 == 127);
+      PRUEF(w.evs[2].sample == SPB && w.evs[2].s == 0x92 && w.evs[2].d1 == 40);                         // the note-on follows one quantum later
+      PRUEF(w.evs[3].s == 0x82 && w.evs[3].d1 == 40);
+    }
+  }
+  {  // instrument controls close to the start: no quantum of lead left, the CC goes out as early as possible (cycle start), still before the note
+    Welt w;
+    w.erz.setze_strom(2, nullptr);
+    w.erz.setze_midi(2, 1, 3);
+    cdj::ErzEv e = ev(100.0 / SPB, 40, 1.0f, 0.5);
+    e.n_ctl = 1;
+    e.ctl[0] = {cdj::ERZ_CTL_CC, 74, 0.5f};
+    w.erz.fenster(fenster2(0.0, 8.0, {e}), 0.0);
+    w.bis(2 * N);
+    PRUEF(w.evs.size() >= 2);
+    if (w.evs.size() >= 2) {
+      PRUEF(w.evs[0].sample == 0 && w.evs[0].s == 0xB2 && w.evs[0].d1 == 74);
+      PRUEF(w.evs[1].sample == 100 && w.evs[1].s == 0x92 && w.evs[1].d1 == 40);
+    }
+  }
+  {  // instrument controls: sent exactly once (the look-ahead and the playing pass must not both write them)
+    Welt w;
+    w.erz.setze_strom(2, nullptr);
+    w.erz.setze_midi(2, 1, 3);
+    cdj::ErzEv e = ev(1.0, 40, 1.0f, 0.5);
+    e.n_ctl = 1;
+    e.ctl[0] = {cdj::ERZ_CTL_CC, 74, 0.5f};
+    w.erz.fenster(fenster2(0.0, 8.0, {e}), 0.0);
+    w.bis(3 * SPB);
+    int cc = 0;
+    for (const auto& x : w.evs) cc += (x.s == 0xB2 && x.d1 == 74) ? 1 : 0;
+    PRUEF(cc == 1);
+  }
   {  // 2) Port umhängen mitten in der Note: Off auf dem ALTEN Port im nächsten Block, Kanal 3 → Status 0x92
     Welt w;
     w.erz.setze_strom(2, nullptr);

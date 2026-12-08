@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "name": "Chaos Filter / nervous",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "fx-filter-chaos",
+ "werte": {
+  "knob1": 0.8248,
+  "knob2": 0.7222,
+  "knob3": 0.6033,
+  "knob4": 0.75,
+  "knob5": 0.85,
+  "knob6": 1.0
+ },
+ "beschreibung": {
+  "art": "filter",
+  "unterart": "sweep",
+  "charakter": [
+   "aggressive",
+   "bright",
+   "dirty"
+  ],
+  "genre": [
+   "electro",
+   "breaks",
+   "idm"
+  ],
+  "einsatz": [
+   "drop",
+   "transition"
+  ],
+  "energie": 4,
+  "text": "A fast attractor, 26 semitones deep around 1.4 kHz, resonant, each side with its own curve and 15 % dry: a jittery filter that never settles."
+ },
+ "tags": [
+  "fx-filter-chaos"
+ ],
+ "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-08).",
+ "angelegt": "2026-12-04T00:00:00.000Z",
+ "geaendert": "2026-12-04T00:00:00.000Z"
+}

@@ -1,0 +1,165 @@
+{
+ "hotcues_neu": [
+  "mkdirSync(<T>/h, {\"recursive\":true})",
+  "writeFileSync(<T>/h/x.json.<PID>.neu, str7)",
+  "renameSync(<T>/h/x.json.<PID>.neu, <T>/h/x.json)",
+  "ok",
+  "rest h h/x.json"
+ ],
+ "hotcues_neu!rename": [
+  "mkdirSync(<T>/h, {\"recursive\":true})",
+  "writeFileSync(<T>/h/x.json.<PID>.neu, str7)",
+  "renameSync(<T>/h/x.json.<PID>.neu, <T>/h/x.json)",
+  "throws boom",
+  "rest h h/x.json.<PID>.neu"
+ ],
+ "hotcues_kaputt": [
+  "mkdirSync(<T>, {\"recursive\":true})",
+  "renameSync(<T>/x.json, <T>/x.json.kaputt-<MS>)",
+  "writeFileSync(<T>/x.json.<PID>.neu, str7)",
+  "renameSync(<T>/x.json.<PID>.neu, <T>/x.json)",
+  "ok",
+  "rest x.json x.json.kaputt-<MS>"
+ ],
+ "raster": [
+  "mkdirSync(<T>/r, {\"recursive\":true})",
+  "writeFileSync(<T>/r/x.json.<PID>.neu, str20)",
+  "renameSync(<T>/r/x.json.<PID>.neu, <T>/r/x.json)",
+  "ok",
+  "rest r r/x.json"
+ ],
+ "raster!rename": [
+  "mkdirSync(<T>/r, {\"recursive\":true})",
+  "writeFileSync(<T>/r/x.json.<PID>.neu, str20)",
+  "renameSync(<T>/r/x.json.<PID>.neu, <T>/r/x.json)",
+  "throws boom",
+  "rest r r/x.json.<PID>.neu"
+ ],
+ "szene": [
+  "mkdirSync(<T>/szenen, {\"recursive\":true})",
+  "writeFileSync(<T>/szenen/eins.json.<PID>.neu, str13)",
+  "renameSync(<T>/szenen/eins.json.<PID>.neu, <T>/szenen/eins.json)",
+  "ok",
+  "rest szenen szenen/eins.json"
+ ],
+ "szene!rename": [
+  "mkdirSync(<T>/szenen, {\"recursive\":true})",
+  "writeFileSync(<T>/szenen/eins.json.<PID>.neu, str13)",
+  "renameSync(<T>/szenen/eins.json.<PID>.neu, <T>/szenen/eins.json)",
+  "throws boom",
+  "rest szenen szenen/eins.json.<PID>.neu"
+ ],
+ "zuletzt": [
+  "mkdirSync(<T>/z, {\"recursive\":true})",
+  "writeFileSync(<T>/z/.zuletzt.json.<PID>.teil, str37)",
+  "renameSync(<T>/z/.zuletzt.json.<PID>.teil, <T>/z/.zuletzt.json)",
+  "ok",
+  "rest z z/.zuletzt.json"
+ ],
+ "zuletzt!rename": [
+  "mkdirSync(<T>/z, {\"recursive\":true})",
+  "writeFileSync(<T>/z/.zuletzt.json.<PID>.teil, str37)",
+  "renameSync(<T>/z/.zuletzt.json.<PID>.teil, <T>/z/.zuletzt.json)",
+  "rmSync(<T>/z/.zuletzt.json.<PID>.teil, {\"force\":true})",
+  "throws boom",
+  "rest z"
+ ],
+ "register": [
+  "writeFileSync(<T>/reg.json.<PID>.tmp, str87)",
+  "renameSync(<T>/reg.json.<PID>.tmp, <T>/reg.json)",
+  "ok",
+  "rest reg.json"
+ ],
+ "register!rename": [
+  "writeFileSync(<T>/reg.json.<PID>.tmp, str87)",
+  "renameSync(<T>/reg.json.<PID>.tmp, <T>/reg.json)",
+  "throws boom",
+  "rest reg.json.<PID>.tmp"
+ ],
+ "wiedergabe": [
+  "mkdirSync(<T>, {\"recursive\":true})",
+  "writeFileSync(<T>/wiedergabe-1.json.<PID>.teil, str8)",
+  "renameSync(<T>/wiedergabe-1.json.<PID>.teil, <T>/wiedergabe-1.json)",
+  "ok",
+  "rest wiedergabe-1.json"
+ ],
+ "wiedergabe!rename": [
+  "mkdirSync(<T>, {\"recursive\":true})",
+  "writeFileSync(<T>/wiedergabe-1.json.<PID>.teil, str8)",
+  "renameSync(<T>/wiedergabe-1.json.<PID>.teil, <T>/wiedergabe-1.json)",
+  "rmSync(<T>/wiedergabe-1.json.<PID>.teil, {\"force\":true})",
+  "throws boom",
+  "rest "
+ ],
+ "ab_marke": [
+  "mkdirSync(<T>/m/, {\"recursive\":true})",
+  "writeFileSync(<T>/m/master_ab.json.<PID>.tmp, str26)",
+  "renameSync(<T>/m/master_ab.json.<PID>.tmp, <T>/m/master_ab.json)",
+  "ok",
+  "rest m m/master_ab.json"
+ ],
+ "ab_marke!rename": [
+  "mkdirSync(<T>/m/, {\"recursive\":true})",
+  "writeFileSync(<T>/m/master_ab.json.<PID>.tmp, str26)",
+  "renameSync(<T>/m/master_ab.json.<PID>.tmp, <T>/m/master_ab.json)",
+  "throws boom",
+  "rest m m/master_ab.json.<PID>.tmp"
+ ],
+ "geraete": [
+  "mkdirSync(<T>/g, {\"recursive\":true})",
+  "writeFileSync(<T>/g/geraete.json.<PID>.teil, str640)",
+  "renameSync(<T>/g/geraete.json.<PID>.teil, <T>/g/geraete.json)",
+  "ok",
+  "rest g g/geraete.json"
+ ],
+ "geraete!rename": [
+  "mkdirSync(<T>/g, {\"recursive\":true})",
+  "writeFileSync(<T>/g/geraete.json.<PID>.teil, str640)",
+  "renameSync(<T>/g/geraete.json.<PID>.teil, <T>/g/geraete.json)",
+  "throws boom",
+  "rest g g/geraete.json.<PID>.teil"
+ ],
+ "werksproben": [
+  "mkdirSync(<T>/w, {\"recursive\":true})",
+  "writeFileSync(<T>/w/amiga-quadrat.f32.<PID>.<RND>.tmp, buf256)",
+  "openSync(<T>/w/amiga-quadrat.f32.<PID>.<RND>.tmp, w, fd)",
+  "writeSync(fd, buf256, fd, fd)",
+  "closeSync(fd)",
+  "renameSync(<T>/w/amiga-quadrat.f32.<PID>.<RND>.tmp, <T>/w/amiga-quadrat.f32)",
+  "mkdirSync(<T>/w, {\"recursive\":true})",
+  "writeFileSync(<T>/w/amiga-dreieck.f32.<PID>.<RND>.tmp, buf256)",
+  "openSync(<T>/w/amiga-dreieck.f32.<PID>.<RND>.tmp, w, fd)",
+  "writeSync(fd, buf256, fd, fd)",
+  "closeSync(fd)",
+  "renameSync(<T>/w/amiga-dreieck.f32.<PID>.<RND>.tmp, <T>/w/amiga-dreieck.f32)",
+  "mkdirSync(<T>/w, {\"recursive\":true})",
+  "writeFileSync(<T>/w/amiga-saege.f32.<PID>.<RND>.tmp, buf256)",
+  "openSync(<T>/w/amiga-saege.f32.<PID>.<RND>.tmp, w, fd)",
+  "writeSync(fd, buf256, fd, fd)",
+  "closeSync(fd)",
+  "renameSync(<T>/w/amiga-saege.f32.<PID>.<RND>.tmp, <T>/w/amiga-saege.f32)",
+  "mkdirSync(<T>/w, {\"recursive\":true})",
+  "writeFileSync(<T>/w/amiga-rauschen.f32.<PID>.<RND>.tmp, buf32768)",
+  "openSync(<T>/w/amiga-rauschen.f32.<PID>.<RND>.tmp, w, fd)",
+  "writeSync(fd, buf32768, fd, fd)",
+  "closeSync(fd)",
+  "renameSync(<T>/w/amiga-rauschen.f32.<PID>.<RND>.tmp, <T>/w/amiga-rauschen.f32)",
+  "ok",
+  "rest w w/amiga-dreieck.f32 w/amiga-quadrat.f32 w/amiga-rauschen.f32 w/amiga-saege.f32"
+ ],
+ "eins_file": [
+  "mkdirSync(<T>/e, {\"recursive\":true})",
+  "writeFileSync(<T>/e/x.json.<PID>.<RND>.tmp, str3)",
+  "renameSync(<T>/e/x.json.<PID>.<RND>.tmp, <T>/e/x.json)",
+  "ok",
+  "rest e e/x.json"
+ ],
+ "eins_file!rename": [
+  "mkdirSync(<T>/e, {\"recursive\":true})",
+  "writeFileSync(<T>/e/x.json.<PID>.<RND>.tmp, str3)",
+  "renameSync(<T>/e/x.json.<PID>.<RND>.tmp, <T>/e/x.json)",
+  "rmSync(<T>/e/x.json.<PID>.<RND>.tmp, {\"force\":true})",
+  "throws boom",
+  "rest e"
+ ]
+}

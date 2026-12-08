@@ -229,7 +229,9 @@ int main() {
     Dauer d[3];
     long falsch = 0, runden = 0, zur = 0;
     const int64_t start = jetzt_ns();
-    for (long r = 1; r <= 200000 && jetzt_ns() - start < 3'000'000'000LL; ++r, ++runden) {
+    // 3 s of rounds, but at least 2000 whatever the machine does (seen at 1745 rounds in 3 s under 200 local busy loops):
+    // the end is a count, not only the clock. A hang is caught by the watchdog above, not by this bound.
+    for (long r = 1; r <= 200000 && (runden < 2000 || jetzt_ns() - start < 3'000'000'000LL); ++r, ++runden) {
       p.block_anfang();
       bool ok[3];
       for (int w = 0; w < 3; ++w) {
@@ -664,7 +666,7 @@ int main() {
       while (!x->frei.load(std::memory_order_acquire)) usleep(50);
       schreibe(&x->slot, arg);
     };
-    {  // (a) a started job held past a 2 ms limit: warte_bis returns false within limit + 1 ms, the worker is decoupled until block_anfang collects it
+    {  // (a) a started job held past a 2 ms limit: warte_bis returns false within limit + 20 ms, the worker is decoupled until block_anfang collects it
       HallPool p(ein(2, 5'000'000));
       p.block_anfang();
       Halt h;
@@ -680,7 +682,10 @@ int main() {
       const int64_t ueber_ns = jetzt_ns() - grenze;
       std::printf("16a: warte_bis returned %d, %lld us after the limit\n", ok ? 1 : 0, (long long)(ueber_ns / 1000));
       PRUEF(!ok);
-      PRUEF(ueber_ns <= 1'000'000);
+      // The job is held for up to 500 ms (safety net above), so a warte_bis that waited for it would be 500 ms late. The caller itself can be
+      // pre-empted between the limit and the clock read on a loaded machine (4 ms under 200 busy loops), so the bound is 20 ms: it still
+      // tells "left at the limit" from "waited for the job".
+      PRUEF(ueber_ns <= 20'000'000);
       PRUEF(h.gestartet.load() == 1 && p.abgekoppelt(0));
       PRUEF(p.n_abgekoppelt() == 1 && !p.abgekoppelt(1));
       PRUEF(p.haengt(HallPool::SPUR) == 1 && p.haengt() == 0);

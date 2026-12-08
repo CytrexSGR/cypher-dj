@@ -17,6 +17,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { kodiere, dekodiere } from '../contract/mock_core/osc.mjs';
 import { autonomAn } from './src/pattern_state.mjs';
+import { PORT_BASIS, PORT_SCHRITT, instanzK } from '../contract/ports.ts';
 
 const AUFRUF = 'Aufruf: djk-fx [--instanz i] [--einheit 1|2] <echo|flanger|phaser|filter|reverb|delay|pingpong|trans|roll|sliproll|vinyl|spiral> <beats> <depth 0..1> <param1 0..1> [param2] [param3] | zuweisen <A|B|L1|L2|M> <an|aus> | aus';
 const KANAL = { A: 'deck/1', B: 'deck/2', L1: 'pad/1', L2: 'pad/2', M: 'master' };   // the four containers and the master (the erz/1..3 channels are gone)
@@ -38,9 +39,9 @@ const I = opt.instanz;
 if (I && !/^[a-i]$/.test(I)) raus(`Instanz ${I}: erlaubt sind a bis i`, 2);
 const EINHEIT = Number(opt.einheit);
 if (EINHEIT !== 1 && EINHEIT !== 2) raus(`Einheit ${opt.einheit}: 1 oder 2`, 2);
-const V = I ? 1000 * (I.charCodeAt(0) - 96) : 0;
-const KERN = Number(opt['kern-port'] ?? 47100 + V);
-const SEITE = Number(opt['seite-port'] ?? 47300 + V);
+const V = PORT_SCHRITT * instanzK(I);   // I is '' or a to i here
+const KERN = Number(opt['kern-port'] ?? PORT_BASIS.kern + V);
+const SEITE = Number(opt['seite-port'] ?? PORT_BASIS.seite + V);
 const ERZ = opt['erzeuger-ordner'] ?? `/dev/shm/cypherdj${I ? `-${I}` : ''}/erzeuger`;
 const anteil = (x) => x >= 0 && x <= 1;
 

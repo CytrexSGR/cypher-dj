@@ -7,6 +7,7 @@ import {
 import type { Merkmale, MerkmalName, Messung, Platz, PlatzName, Stammbaum, StammKnoten } from './sound_runde_contract.ts';
 import type { Teilmessung } from './sound_measurement.ts';
 import { terzVon } from './sound_contract.ts';
+import type { Projekt, Spur } from './model.ts';
 
 type Fuehrend = Exclude<MerkmalName, 'pegel'>;
 const OHNE_PEGEL = MERKMALE.filter((n): n is Fuehrend => n !== 'pegel');
@@ -159,21 +160,51 @@ export function kosinus(x: Merkmale, y: Merkmale): number {
 
 /** One try of a knob: `jetzt` the project value, `wert` the value tried, `weg` the share of the travel between them, `stufe` the index of the rung
  *  (RUNGEN) it came from, `versuch` the number of the try of this key (1 = first). */
-export interface Kandidat { param: string; richtung: 1 | -1; wert: number; jetzt: number; weg: number; stufe: number; versuch: number }
+export interface Kandidat { param: string; richtung: 1 | -1; wert: number; jetzt: number; weg: number; stufe: number; versuch: number;
+  /** A project modulator swings this knob by +-hub: the ladder starts above it (see stufenWerte). Absent for a knob nothing modulates. */
+  hub?: number }
 export interface Gemessen extends Kandidat { merkmale: Merkmale; e: Merkmale; staerke: number; wort: string; anschlag?: boolean }
 
 /** The key of a candidate: 'k3+' or 'k3-'. */
 export const schluesselVon = (k: { param: string; richtung: 1 | -1 }): string => `${k.param}${k.richtung > 0 ? '+' : '-'}`;
 
 /** The ladder of one knob and direction: the distinct clamped values of the rungs (rounded to 1e-4), moves under MIN_WEG dropped. The last entry is the
- *  range end (empty when even that is under MIN_WEG). `stufe` is the first rung that gives the value. */
-export function stufenWerte(jetzt: number, richtung: 1 | -1): { wert: number; weg: number; stufe: number }[] {
+ *  range end (empty when even that is under MIN_WEG). `stufe` is the first rung that gives the value.
+ *  `hub` (a knob a project modulator swings by +-hub): the core adds the modulator offset after the knob and clamps to 0..1, so a pick that moves the
+ *  centre by less than the swing is mostly eaten by the modulator and the measured D stays under the target. Rungs that move less than `hub` are
+ *  dropped, except the range end, which stays as the last try. */
+export function stufenWerte(jetzt: number, richtung: 1 | -1, hub = 0): { wert: number; weg: number; stufe: number }[] {
   const aus: { wert: number; weg: number; stufe: number }[] = [];
   RUNGEN.forEach((rung, stufe) => {
     const wert = Math.round(clamp(jetzt + richtung * rung, 0, 1) * 1e4) / 1e4, weg = Math.round(Math.abs(wert - jetzt) * 1e4) / 1e4;
     if (weg >= MIN_WEG - 1e-9 && !aus.some((x) => x.wert === wert)) aus.push({ wert, weg, stufe });
   });
-  return aus;
+  if (hub <= 0) return aus;
+  const hoch = aus.filter((x, i) => x.weg > hub + 1e-9 || i === aus.length - 1);
+  return hoch;
+}
+
+/** What binds a knob of a track so that a round cannot treat it as free: `gesperrt` = knobs driven by an automation lane or a clip envelope (never
+ *  measured, never a place), `gruende` = which of the two, `moduliert` = knobs a project modulator (LFO or follower, not switched off, aimed at this
+ *  track) moves, with the summed absolute depth. A modulated knob stays in the round: a pick moves the centre of the swing, which is audible. */
+export interface KnopfBindungen { gesperrt: Set<string>; gruende: Map<string, 'lane' | 'huellkurve'>; moduliert: Map<string, number> }
+export function knopfBindungen(p: Pick<Projekt, 'modulatoren'>, s: Pick<Spur, 'id' | 'automation' | 'clips'>): KnopfBindungen {
+  const gesperrt = new Set<string>(), gruende = new Map<string, 'lane' | 'huellkurve'>(), moduliert = new Map<string, number>();
+  const knopf = (z: unknown): string | null => { const m = typeof z === 'string' ? /^geraet\.(k[1-9][0-9]?)$/.exec(z) : null; return m ? m[1] : null; };
+  for (const l of s.automation ?? []) { const k = knopf(l.ziel); if (k) { gesperrt.add(k); gruende.set(k, 'lane'); } }
+  for (const c of s.clips) for (const h of c.huellkurven ?? []) {
+    const k = knopf(h.ziel);
+    if (k) { gesperrt.add(k); if (!gruende.has(k)) gruende.set(k, 'huellkurve'); }
+  }
+  for (const m of p.modulatoren ?? []) {
+    if (m.an === false) continue;
+    for (const z of m.ziele) {
+      if (z.strang_id !== s.id) continue;
+      const k = knopf(z.ziel);
+      if (k) moduliert.set(k, (moduliert.get(k) ?? 0) + Math.abs(z.tiefe));
+    }
+  }
+  return { gesperrt, gruende, moduliert };
 }
 
 // A move of `weg` of the travel from `jetzt` in `richtung`, clamped and rounded like the ladder values; null when it is under MIN_WEG.
@@ -196,6 +227,8 @@ function engerWeg(jetzt: number, richtung: 1 | -1, weg: number, staerke: number,
 export function kandidaten(o: {
   tabelle: readonly { name: string; vorgabe: number }[]; werte: Readonly<Record<string, number>>; schwelle: number;
   gesperrt: ReadonlySet<string>; nicht: ReadonlySet<string>; vorwissen: ReadonlyMap<string, number>; versatz: number;
+  /** knob -> modulation depth (see knopfBindungen): its ladder starts above the swing */
+  moduliert?: ReadonlyMap<string, number>;
 }): Kandidat[] {
   const n = o.tabelle.length, aus: Kandidat[] = [];
   if (!n) return aus;
@@ -206,12 +239,12 @@ export function kandidaten(o: {
     for (let i = 0; i < n; i++) {
       const knopf = o.tabelle[(start + i) % n];
       if (o.gesperrt.has(knopf.name)) continue;
-      const jetzt = o.werte[knopf.name] ?? knopf.vorgabe;
+      const jetzt = o.werte[knopf.name] ?? knopf.vorgabe, hub = o.moduliert?.get(knopf.name) ?? 0;
       // a knob at its range end has one direction only: that one is measured in pass 0 (not behind every other knob in pass 1), and pass 1 skips it
       const erste = (i % 2 === 0 ? 1 : -1) as 1 | -1;
-      if (lauf === 1 && !stufenWerte(jetzt, erste).length) continue;
-      const richtung = (lauf === 0 && !stufenWerte(jetzt, erste).length ? -erste : lauf === 0 ? erste : -erste) as 1 | -1;
-      const leiter = stufenWerte(jetzt, richtung);
+      if (lauf === 1 && !stufenWerte(jetzt, erste, hub).length) continue;
+      const richtung = (lauf === 0 && !stufenWerte(jetzt, erste, hub).length ? -erste : lauf === 0 ? erste : -erste) as 1 | -1;
+      const leiter = stufenWerte(jetzt, richtung, hub), mod = hub > 0 ? { hub } : {};
       if (!leiter.length || o.nicht.has(schluesselVon({ param: knopf.name, richtung }))) continue;
       const sens = o.vorwissen.get(schluesselVon({ param: knopf.name, richtung }));
       let p: number;
@@ -225,9 +258,9 @@ export function kandidaten(o: {
         // even the smallest rung is predicted to overshoot: narrower than the ladder
         const eng = p === 0 && sens * leiter[0].weg > UEBERSCHUSS * o.schwelle
           ? engerWeg(jetzt, richtung, leiter[0].weg, sens * leiter[0].weg, o.schwelle) : null;
-        if (eng) { aus.push({ param: knopf.name, richtung, jetzt, versuch: 1, stufe: 0, ...eng }); continue; }
+        if (eng) { aus.push({ param: knopf.name, richtung, jetzt, versuch: 1, stufe: 0, ...eng, ...mod }); continue; }
       }
-      aus.push({ param: knopf.name, richtung, jetzt, versuch: 1, ...leiter[p] });
+      aus.push({ param: knopf.name, richtung, jetzt, versuch: 1, ...leiter[p], ...mod });
     }
   }
   const rang = (k: Kandidat): number => o.vorwissen.get(schluesselVon(k)) ?? VORWISSEN_UNBEKANNT;
@@ -238,21 +271,22 @@ export function kandidaten(o: {
  *  range end when it would be the last allowed try (MAX_STUFEN_KNOPF); after a narrowed try that stays under `schwelle` a wider one (same aim).
  *  Null when the try reached `schwelle`, was the range end or the last allowed try, or when it is silent or far quieter than A (wider is no better). */
 export function weiter(g: Gemessen, schwelle: number): Kandidat | null {
+  const mod = g.hub ? { hub: g.hub } : {};
   if (g.staerke > UEBERSCHUSS * schwelle * (1 + 1e-9)) {
     // too strong for the level: one narrower try (see UEBERSCHUSS); not when it is silent or far quieter than A, at three tries or at the smallest move
     const eng = g.versuch >= MAX_STUFEN_KNOPF || g.e.pegel * SKALA.pegel <= -PEGEL_WEG ? null : engerWeg(g.jetzt, g.richtung, g.weg, g.staerke, schwelle);
-    return eng ? { param: g.param, richtung: g.richtung, jetzt: g.jetzt, versuch: g.versuch + 1, stufe: g.stufe, ...eng } : null;
+    return eng ? { param: g.param, richtung: g.richtung, jetzt: g.jetzt, versuch: g.versuch + 1, stufe: g.stufe, ...eng, ...mod } : null;
   }
   if (g.staerke >= schwelle || g.versuch >= MAX_STUFEN_KNOPF || g.e.pegel * SKALA.pegel <= -PEGEL_WEG) return null;
-  const leiter = stufenWerte(g.jetzt, g.richtung), p = leiter.findIndex((x) => x.wert === g.wert);
+  const leiter = stufenWerte(g.jetzt, g.richtung, g.hub), p = leiter.findIndex((x) => x.wert === g.wert);
   if (p < 0) {
     // a narrowed try (not on the ladder) that stayed under the target: aim again from its D
     const s = schrittWert(g.jetzt, g.richtung, Math.ceil(100 * g.weg * ZIEL_FAKTOR * schwelle / Math.max(g.staerke, 1e-6) - 1e-9) / 100);
-    return s && s.weg > g.weg + 1e-9 ? { param: g.param, richtung: g.richtung, jetzt: g.jetzt, versuch: g.versuch + 1, stufe: g.stufe, ...s } : null;
+    return s && s.weg > g.weg + 1e-9 ? { param: g.param, richtung: g.richtung, jetzt: g.jetzt, versuch: g.versuch + 1, stufe: g.stufe, ...s, ...mod } : null;
   }
   if (p >= leiter.length - 1) return null;
   const versuch = g.versuch + 1, naechste = leiter[versuch >= MAX_STUFEN_KNOPF ? leiter.length - 1 : p + 1];
-  return { param: g.param, richtung: g.richtung, jetzt: g.jetzt, versuch, ...naechste };
+  return { param: g.param, richtung: g.richtung, jetzt: g.jetzt, versuch, ...naechste, ...mod };
 }
 
 /** A measured candidate is accepted when it is audible (D >= schwelle), on a new knob, points another way than every accepted one and gets a word

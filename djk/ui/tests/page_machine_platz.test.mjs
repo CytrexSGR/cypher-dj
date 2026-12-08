@@ -117,12 +117,6 @@ test('place menu lists boxes below the types; a box posts /maschine/modul, a ref
   modulAntwort = { j: { ok: true } };
 });
 
-test('the key on a machine place is pressed and opens no menu; a held group is not offered as parked', () => {
-  taste(2, 'maschine').click();
-  assert.ok(menue() === null);
-  assert.ok(platz.geparkteMaschinen().every((g) => g.id !== 'g1'));
-});
-
 test('place 2 shows the node with 16 bank keys; the states come from the stand', () => {
   const n = knoten(2);
   assert.ok(n !== undefined && !n.hidden);
@@ -419,4 +413,52 @@ test('place shows the running chain', async () => {
   assert.equal(sel(2, '.ma-kette')[0].textContent, '');
   assert.equal(attrappe.body.querySelectorAll('#meldung')[0].textContent, 'the chain stopped: the core refused its next launch');
   stand = vorher;
+});
+
+// like the server: a /plaetze write changes what the next /lage reads
+const setzt = (k) => {
+  const neu = lagePlaetze.map((x) => ({ ...x }));
+  neu[k.platz - 1] = k.gruppe_id ? { typ: k.typ, gruppe: k.gruppe_id } : { typ: k.typ };
+  lagePlaetze = neu;
+  return { j: { ok: true } };
+};
+
+test('the key on a machine place opens the menu too: TAKT-16 parks the RB-338 (EMPTY) and then creates the new machine', async () => {
+  attrappe.antworten['POST /plaetze'] = setzt;
+  assert.ok(platz.geparkteMaschinen().every((g) => g.id !== 'g1'), 'a held group is not offered as parked');
+  frisch(); taste(2, 'maschine').click(); await warte();
+  assert.ok(menue() !== null);
+  menue().querySelectorAll('[data-ma-typ="takt16"]')[0].click(); await warte();
+  assert.deepEqual(posts(), [['/plaetze', { platz: 2, typ: 'leer' }], ['/maschine/neu', { platz: 2, typ: 'takt16' }]]);
+  lagePlaetze = LEER; await ansicht.holeLage(); await warte();
+});
+
+test('a refused machine puts the parked content back; an EMPTY place is not parked first', async () => {
+  lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'seq', gruppe: 'g7' }];
+  await ansicht.holeLage(); await warte();
+  zustand.regler = {};
+  const alt = attrappe.antworten['POST /maschine/neu'];
+  attrappe.antworten['POST /maschine/neu'] = { code: 409, j: { fehler: 'zu_viele_bk', text: 'a takt16 machine takes 16 Cypher Modular tracks' } };
+  frisch(); taste(4, 'maschine').click(); await warte();
+  menue().querySelectorAll('[data-ma-typ="takt16"]')[0].click(); await warte();
+  assert.deepEqual(posts(), [['/plaetze', { platz: 4, typ: 'leer' }], ['/maschine/neu', { platz: 4, typ: 'takt16' }],
+    ['/plaetze', { platz: 4, typ: 'seq', gruppe_id: 'g7' }]]);
+  assert.ok(attrappe.body.querySelectorAll('#meldung')[0].textContent.includes('16 Cypher Modular tracks'));
+  attrappe.antworten['POST /maschine/neu'] = alt;
+  frisch(); taste(1, 'maschine').click(); await warte();
+  menue().querySelectorAll('[data-ma-typ="rb338"]')[0].click(); await warte();
+  assert.deepEqual(posts(), [['/maschine/neu', { platz: 1, typ: 'rb338' }]]);
+  lagePlaetze = LEER; await ansicht.holeLage(); await warte();
+});
+
+test('a place that does not become EMPTY (not silent) gets no machine and no restore', async () => {
+  lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'seq', gruppe: 'g7' }];
+  await ansicht.holeLage(); await warte();
+  attrappe.antworten['POST /plaetze'] = { code: 409, j: { fehler: 'nicht_still', text: 'place 4 is not silent' } };
+  frisch(); taste(4, 'maschine').click(); await warte();
+  menue().querySelectorAll('[data-ma-typ="takt16"]')[0].click(); await warte();
+  assert.deepEqual(posts(), [['/plaetze', { platz: 4, typ: 'leer' }]]);
+  assert.ok(attrappe.body.querySelectorAll('#meldung')[0].textContent.includes('place 4 is not silent'));
+  attrappe.antworten['POST /plaetze'] = { j: { ok: true } };
+  lagePlaetze = LEER; await ansicht.holeLage(); await warte();
 });

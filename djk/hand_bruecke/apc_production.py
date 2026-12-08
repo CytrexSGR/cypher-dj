@@ -24,8 +24,8 @@ import json
 import queue
 import threading
 import urllib.request
+from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
-SEITE = "http://127.0.0.1:47300"
 KANAL16 = 0x0F
 KANAL15 = 0x0E
 KANAL14 = 0x0D

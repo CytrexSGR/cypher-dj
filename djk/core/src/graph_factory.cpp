@@ -69,9 +69,7 @@ class WerkImpl final : public GraphWerk {
   bool auftrag(int platz, CypherBk* bk, int64_t s, int n) noexcept override {
     if (!gueltig(platz)) return false;
     Platz& p = pl(platz);
-#ifndef CYPHERDJ_MUTATION_GW_AUFTRAG_BESETZT   // Fehlerfall: auftrag fragt FREI nicht und überschreibt einen Platz, an dem ein Faden rechnet
     if (p.zustand.load(std::memory_order_acquire) != FREI) return false;
-#endif
     if (n <= 0 || n > MIX_BLOCK) return false;
     p.bk = bk;
     p.s = s;
@@ -99,42 +97,29 @@ class WerkImpl final : public GraphWerk {
       int z = p.zustand.load(std::memory_order_acquire);
       switch (z) {
         case AUFTRAG: {
-#ifdef CYPHERDJ_MUTATION_GW_OHNE_STEHLEN   // Fehlerfall: ein Auftrag, den kein Faden angefangen hat, gilt als verspätet statt vom Callback gerechnet
-          verspaetet_.fetch_add(1, std::memory_order_relaxed);
-          return Abholung::VERSPAETET;
-#else
           int e = AUFTRAG;
           if (!p.zustand.compare_exchange_strong(e, RECHNET, std::memory_order_acq_rel, std::memory_order_acquire)) continue;   // ein Faden war schneller: neu lesen
-#ifndef CYPHERDJ_MUTATION_GW_VERWERFEN_RECHNET   // Fehlerfall: auch ein Block für ein anderes s/n wird noch gerechnet (Rechenkosten, Graphzustand)
           if (p.s != s || p.n != n) {   // nicht der erwartete Block: gar nicht erst rechnen
             p.zustand.store(FREI, std::memory_order_release);
             verworfen_.fetch_add(1, std::memory_order_relaxed);
             return Abholung::VERWORFEN;
           }
-#endif
           gestohlen_.fetch_add(1, std::memory_order_relaxed);
           rechne_platz(p);
           continue;   // jetzt FERTIG
-#endif
         }
         case RECHNET:
           verspaetet_.fetch_add(1, std::memory_order_relaxed);
           if (p.war_rechnet) haengt_.fetch_add(1, std::memory_order_relaxed);
           p.war_rechnet = true;
-#ifdef CYPHERDJ_MUTATION_GW_SPAET_GUELTIG   // Fehlerfall: ein Puffer, der noch geschrieben wird, gilt als gültig
-          return Abholung::GUELTIG;
-#else
           return Abholung::VERSPAETET;
-#endif
         case FERTIG: {
           p.war_rechnet = false;
-#ifndef CYPHERDJ_MUTATION_GW_FALSCHES_S   // Fehlerfall: s und n werden nicht geprüft
           if (p.s != s || p.n != n) {
             p.zustand.store(FREI, std::memory_order_release);
             verworfen_.fetch_add(1, std::memory_order_relaxed);
             return Abholung::VERWORFEN;
           }
-#endif
           p.zustand.store(FREI, std::memory_order_release);
           return Abholung::GUELTIG;
         }
@@ -179,9 +164,7 @@ class WerkImpl final : public GraphWerk {
     }
     if (fehl > 0) {
       std::fprintf(stderr, "Graph-Werk: %d von %d Fäden ohne SCHED_FIFO: rechnet synchron im Callback\n", fehl, faeden_);
-#ifndef CYPHERDJ_MUTATION_GW_KEIN_RUECKFALL   // Fehlerfall: das Werk meldet den Fehler, bleibt aber bei den Fäden ohne Echtzeit-Recht
       rueckfall();
-#endif
     } else {
       std::fprintf(stderr, "Graph-Werk: %d Fäden SCHED_FIFO %d (JACK %d)\n", faeden_, sp.sched_priority, jack_prio);
     }

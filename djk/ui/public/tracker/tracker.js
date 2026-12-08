@@ -34,6 +34,7 @@ BINDER.push(bindeImport);
 
 // NEW MODULE (task 22, neu.js): its own block, appended after the list above
 import { bindeNeu } from './neu.js';
+import { neueHolen } from '../util.js';
 BINDER.push(bindeNeu);
 
 const GERUEST = `
@@ -65,14 +66,7 @@ export function bindeTracker({ post, wurzel = document.querySelector('#tracker')
     const m = $('meldung'); m.textContent = text; m.classList.toggle('fehler', fehler);
     clearTimeout(meldeUhr); meldeUhr = setTimeout(() => { m.textContent = ''; }, 6000); meldeUhr?.unref?.();
   }
-  async function holeJson(weg, koerper) {
-    try { const r = await post(weg, koerper); let j = null; try { j = await r.json(); } catch { /* empty */ } return { status: r.status, j }; }
-    catch (e) { return { status: 0, j: { fehler: 'netz', text: e.message } }; }
-  }
-  async function holeGet(weg) {
-    try { const r = await fetch(weg); let j = null; try { j = await r.json(); } catch { /* empty */ } return { status: r.status, j }; }
-    catch (e) { return { status: 0, j: { fehler: 'netz', text: e.message } }; }
-  }
+  const { holeJson, holeGet } = neueHolen({ post });
   const kopf = new Kopf();
   let arrZeit = null;
   const ctx = {

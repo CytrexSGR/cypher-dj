@@ -1,6 +1,7 @@
 // Piano roll tools: the arithmetic of quantise (grid, strength, swing) and humanise (seeded time and velocity offsets) on the notes of one clip.
 // Pure functions, browser and node, no DOM, no imports (like public/harmonie.js): the page of PRODUCTION and the project commands noten_quantisieren and
 // noten_humanisieren (project/commands_clip.ts) share this one calculation. Notes are project notes { id, beat, laenge, ton, vel }, beats are clip-relative.
+import { klemme } from '../util.js';
 
 // Grid values of the roll (own table; the arrangement table RASTER of timeline.js stays as it is). beats null = no fixed step (BAR follows the meter, OFF has none).
 export const ROLL_RASTER = Object.freeze([
@@ -13,7 +14,6 @@ export const rasterBeatsRolle = (id) => ROLL_RASTER.find((r) => r.id === id)?.be
 const EPS = 1e-9;
 const SECHZEHNTEL = 0.25;
 const runde = (x) => Math.round(x * 1e9) / 1e9;
-const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // the last place a humanised note may take below `grenze`: still inside the clip and audible
 const ENDE_ABSTAND = 1 / 64;
 const innen = (n, grenze) => n.beat >= 0 && n.beat < grenze;

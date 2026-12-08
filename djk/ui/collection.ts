@@ -2,6 +2,7 @@
 // der Leitstand „set_id" für eine Session-Journal-ID benutzt. Schreiben atomar (Temp-Datei, rename).
 import fs from 'node:fs';
 import path from 'node:path';
+import { schreibeAtomar } from './atomar.ts';
 import { nimmSperre, SperreBelegt } from './lock.ts';
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
@@ -66,10 +67,7 @@ export class Sammlungen {
 
   private schreibe(slug: string, s: Sammlung): void {
     const p = this.datei(slug);
-    fs.mkdirSync(path.dirname(p), { recursive: true });
-    const tmp = `${p}.tmp-${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify(s, null, 1) + '\n');
-    fs.renameSync(tmp, p);
+    schreibeAtomar(p, JSON.stringify(s, null, 1) + '\n', { endung: 'tmp', schema: 'endung-pid' });
   }
 
   // Lesen-ändern-Schreiben unter einer Sperre je Liste gegen fremde Prozesse (lock.ts; gemessen im S2b-Review: ohne sie kamen 263 von

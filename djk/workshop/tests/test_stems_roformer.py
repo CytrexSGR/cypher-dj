@@ -52,7 +52,7 @@ def test_zuordnung_dateien_tragen_den_namen(monkeypatch, tmp_path):
     _stub_trenner(monkeypatch)
     q = tmp_path / "q.f32"
     (0.01 * np.random.default_rng(4).standard_normal(2 * 6 * 48000)).astype("<f4").tofile(q)   # not silent: silence drops guitar and piano (D4)
-    assert stems.main(["--quelle", str(q), "--f0", "48000", "--f1", "240000", "--aus", str(tmp_path / "o")]) == 0
+    assert stems.main(["--quelle", str(q), "--f0", "48000", "--f1", "240000", "--aus", str(tmp_path / "o"), "--geraet", "gpu"]) == 0
     for s in stems.STEMS:                                      # stub output is loud everywhere: all six placed
         d = np.fromfile(tmp_path / "o" / f"{s}.f32", dtype="<f4")
         mitte = d[len(d) // 4: 3 * len(d) // 4]
@@ -97,7 +97,7 @@ def test_gpu_fehler_wird_ergebniszeile_ohne_dateien(monkeypatch, tmp_path, capsy
     monkeypatch.setattr(stems, "_roformer_trenner", trenner)
     q = tmp_path / "q.f32"
     np.zeros(2 * 3 * 48000, dtype="<f4").tofile(q)
-    assert stems.main(["--quelle", str(q), "--f0", "0", "--f1", "48000", "--aus", str(tmp_path / "o")]) == 1
+    assert stems.main(["--quelle", str(q), "--f0", "0", "--f1", "48000", "--aus", str(tmp_path / "o"), "--geraet", "gpu"]) == 1
     import json
     j = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert j["status"] == "fehler" and j["grund"] == "gpu_belegt" and not (tmp_path / "o").exists()

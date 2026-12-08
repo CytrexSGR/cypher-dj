@@ -36,24 +36,18 @@ class AutoLane {
 
   // binary search for the last point with beat <= the given beat (0 when the beat lies before the first point)
   void neu_suchen(double beat) noexcept {
-#if defined(CYPHERDJ_MUTATION_ARR_AUTO_CURSOR_ALT) || defined(CYPHERDJ_MUTATION_ARR_HK_CURSOR_ALT)   // (HK: the gain envelope of a voice; test_arr_huellkurve)
-    (void)beat;   // error case: the cursor is not searched anew after a backward jump
-#else
     int lo = 0, hi = n_ > 0 ? n_ - 1 : 0;
     while (lo < hi) {
       const int mid = (lo + hi + 1) >> 1;
       if (p_[mid].beat <= beat + EPS_BEAT) lo = mid; else hi = mid - 1;
     }
     i_ = lo;
-#endif
   }
 
   // lane value in dB at the project beat (-200 means mute)
   float wert_bei(double beat) noexcept {
     if (n_ <= 0 || p_ == nullptr) return 0.0f;
-#if !defined(CYPHERDJ_MUTATION_ARR_AUTO_CURSOR_ALT) && !defined(CYPHERDJ_MUTATION_ARR_HK_CURSOR_ALT)
     if (i_ > 0 && beat + EPS_BEAT < p_[i_].beat) neu_suchen(beat);   // a caller that forgot the seam still gets a right answer
-#endif
     if (!(beat + EPS_BEAT >= p_[0].beat)) return p_[0].wert;
     while (i_ + 1 < n_ && p_[i_ + 1].beat <= beat + EPS_BEAT) ++i_;
     const ArrAutoPunkt& a = p_[i_];
@@ -78,9 +72,7 @@ class AutoLane {
   bool vorausschau(double beat, float& wert) const noexcept {
     AutoLane kopie = *this;
     wert = kopie.wert_bei(beat);
-#ifndef CYPHERDJ_MUTATION_ARR_AUTO_VORAUS_CURSOR
     if (kopie.i_ != i_) return false;   // the cursor moved: another segment lies in between
-#endif
     if (i_ + 1 >= n_) return true;
     return p_[i_ + 1].form == 0 || p_[i_ + 1].form == 2;
   }

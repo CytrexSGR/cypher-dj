@@ -1,0 +1,308 @@
+{
+ "format": "baukasten/2",
+ "name": "fx-filter-chaos",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "Rate",
+  "2": "Depth",
+  "3": "Cutoff",
+  "4": "Resonance",
+  "5": "Mix",
+  "6": "Stereo"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "rate",
+   "art": "regler",
+   "nr": 1,
+   "min": 0.05,
+   "max": 20,
+   "log": 1,
+   "mitte": 1.0
+  },
+  {
+   "id": "tiefe",
+   "art": "regler",
+   "nr": 2,
+   "min": 0,
+   "max": 36
+  },
+  {
+   "id": "cutoff",
+   "art": "regler",
+   "nr": 3,
+   "min": 60,
+   "max": 12000,
+   "log": 1,
+   "mitte": 800
+  },
+  {
+   "id": "reso",
+   "art": "regler",
+   "nr": 4,
+   "min": 0,
+   "max": 0.6
+  },
+  {
+   "id": "mix",
+   "art": "regler",
+   "nr": 5,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "stereo",
+   "art": "regler",
+   "nr": 6,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "ch",
+   "art": "chaos",
+   "form": 0,
+   "saat": 1
+  },
+  {
+   "id": "tl",
+   "art": "mul"
+  },
+  {
+   "id": "tr",
+   "art": "mul"
+  },
+  {
+   "id": "nl",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "df",
+   "art": "add"
+  },
+  {
+   "id": "ds",
+   "art": "mul"
+  },
+  {
+   "id": "sr",
+   "art": "add"
+  },
+  {
+   "id": "hl",
+   "art": "transponiere"
+  },
+  {
+   "id": "hr",
+   "art": "transponiere"
+  },
+  {
+   "id": "fl",
+   "art": "svf",
+   "reso": 0.3,
+   "pole": 4
+  },
+  {
+   "id": "fr",
+   "art": "svf",
+   "reso": 0.3,
+   "pole": 4
+  },
+  {
+   "id": "nm",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "im",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "dl",
+   "art": "mul"
+  },
+  {
+   "id": "dr",
+   "art": "mul"
+  },
+  {
+   "id": "wl",
+   "art": "mul"
+  },
+  {
+   "id": "wr",
+   "art": "mul"
+  },
+  {
+   "id": "ol",
+   "art": "add"
+  },
+  {
+   "id": "or",
+   "art": "add"
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "rate.aus",
+   "nach": "ch.rate"
+  },
+  {
+   "von": "ch.aus",
+   "nach": "tl.a"
+  },
+  {
+   "von": "tiefe.aus",
+   "nach": "tl.b"
+  },
+  {
+   "von": "ch.aus2",
+   "nach": "tr.a"
+  },
+  {
+   "von": "tiefe.aus",
+   "nach": "tr.b"
+  },
+  {
+   "von": "tl.aus",
+   "nach": "nl.a"
+  },
+  {
+   "von": "tr.aus",
+   "nach": "df.a"
+  },
+  {
+   "von": "nl.aus",
+   "nach": "df.b"
+  },
+  {
+   "von": "df.aus",
+   "nach": "ds.a"
+  },
+  {
+   "von": "stereo.aus",
+   "nach": "ds.b"
+  },
+  {
+   "von": "tl.aus",
+   "nach": "sr.a"
+  },
+  {
+   "von": "ds.aus",
+   "nach": "sr.b"
+  },
+  {
+   "von": "cutoff.aus",
+   "nach": "hl.hz"
+  },
+  {
+   "von": "tl.aus",
+   "nach": "hl.st"
+  },
+  {
+   "von": "cutoff.aus",
+   "nach": "hr.hz"
+  },
+  {
+   "von": "sr.aus",
+   "nach": "hr.st"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "fl.reso"
+  },
+  {
+   "von": "reso.aus",
+   "nach": "fr.reso"
+  },
+  {
+   "von": "hl.aus",
+   "nach": "fl.cutoff"
+  },
+  {
+   "von": "hr.aus",
+   "nach": "fr.cutoff"
+  },
+  {
+   "von": "ein.l",
+   "nach": "fl.x"
+  },
+  {
+   "von": "ein.r",
+   "nach": "fr.x"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "nm.a"
+  },
+  {
+   "von": "nm.aus",
+   "nach": "im.a"
+  },
+  {
+   "von": "ein.l",
+   "nach": "dl.a"
+  },
+  {
+   "von": "im.aus",
+   "nach": "dl.b"
+  },
+  {
+   "von": "ein.r",
+   "nach": "dr.a"
+  },
+  {
+   "von": "im.aus",
+   "nach": "dr.b"
+  },
+  {
+   "von": "fl.tp",
+   "nach": "wl.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "wl.b"
+  },
+  {
+   "von": "fr.tp",
+   "nach": "wr.a"
+  },
+  {
+   "von": "mix.aus",
+   "nach": "wr.b"
+  },
+  {
+   "von": "dl.aus",
+   "nach": "ol.a"
+  },
+  {
+   "von": "wl.aus",
+   "nach": "ol.b"
+  },
+  {
+   "von": "dr.aus",
+   "nach": "or.a"
+  },
+  {
+   "von": "wr.aus",
+   "nach": "or.b"
+  },
+  {
+   "von": "ol.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "or.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

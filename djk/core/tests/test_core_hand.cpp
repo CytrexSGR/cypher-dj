@@ -4,8 +4,7 @@
 //   Abbruch der Rampe (Teil 7) und des wartenden Teils 8 derselben Gruppe b_rein mit Quittung 7 `hand` bei genau
 //   1 620 000, Halter mensch am selben Sample, Teil 9 (Gruppe echo) läuft weiter. Am Master steht der Pegel des
 //   Prüfklicks in deck/2 ab dem Griff still, vorher steigt er je Beat um 15/32 dB.
-// 1 620 000 liegt 32 Samples hinter einem Blockanfang (6 328 · 256 = 1 619 968). Derselbe Test gegen den Kern mit
-// -DCYPHERDJ_MUTATION_HAND_BLOCKANFANG (Griff am Blockanfang) muss scheitern (CTest WILL_FAIL, Fehlerfall der Abnahme).
+// 1 620 000 is 32 samples after a block start (6 328 · 256 = 1 619 968), so a grab placed at the block start would fail.
 #include <cstdio>
 
 #include "core25.h"

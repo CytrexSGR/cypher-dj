@@ -29,22 +29,7 @@ int HandEin::ereignis_ein(const uint8_t* daten, size_t groesse, uint32_t versatz
 int HandEin::wandle(hand::Ausgabe a, const hand::Mapping& m, const uint8_t* daten, size_t groesse, int64_t s0,
                     uint32_t n, const sw::Stellwerk& st, HandAktion* aus) {
   (void)n;
-#ifdef CYPHERDJ_MUTATION_HAND_FOLGEBLOCK
-  // Fehlerfall der Abnahme (Plan 35 E2): das Ereignis wirkt am Anfang des Folgeblocks statt an seinem Versatz (wie 19
-  // Mutation M01 blockgrenze, 09 Probe b naiv_block): sample = Zyklusanfang + n
-  a.sample = s0 + static_cast<int64_t>(n);
-#endif
   const hand::Eintrag& e = m.eintrag[a.eintrag];
-#ifdef CYPHERDJ_MUTATION_HAND_KODIERUNG
-  // Fehlerfall Plan 35 Task 3: Kodierung des Encoders vertauscht (zweierkomplement <-> versatz64), die Raste läuft in
-  // die falsche Richtung
-  if (a.art == hand::AusgabeArt::regler_relativ && groesse >= 3) {
-    const hand::Kodierung k = e.kodierung == hand::Kodierung::zweierkomplement ? hand::Kodierung::versatz64
-                                                                               : hand::Kodierung::zweierkomplement;
-    a.wert = hand::rasten(k, daten[2]);
-    a.x = static_cast<float>(a.wert * hand::SCHRITT_RELATIV);
-  }
-#endif
   *aus = HandAktion{};
   aus->sample = a.sample;
   aus->wert = a.wert;

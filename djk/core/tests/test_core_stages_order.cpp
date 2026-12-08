@@ -2,7 +2,7 @@
 // before stage 2 (arr_->block, which reads them), and stage 2 before the mixer. An impulse of stream 5 plays through a stream
 // track of a group on DJ output 3 (container C, art module) and must reach the master within the same cycle plus the fixed
 // latency of the limiter look-ahead; when quellen_block runs behind arr_->block the track reads the previous block and the
-// impulse arrives one block (256 samples) later. Mutation (CMakeLists.txt): CYPHERDJ_MUTATION_QUELLEN_NACH_ARR.
+// impulse arrives one block (256 samples) later.
 #include <cmath>
 #include <cstdio>
 #include <string>

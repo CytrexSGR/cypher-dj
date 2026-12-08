@@ -3,7 +3,6 @@
 // takt_frames, takt_anfang_w and sample_minus_w; per run one line with the number of bars, the last bar and an FNV-1a hash over everything.
 // The table tests/data/takt_golden.txt was written on the code BEFORE the core knew a time signature; without a /k/taktart the 4/4 numbers must
 // stay bit-identical. Usage: test_takt_golden [--schreibe <file>] writes the table, without arguments it compares against tests/data/takt_golden.txt.
-// Mutation CYPHERDJ_MUTATION_TAKT_IMMER_VIER is covered by test_kern_taktart (it ignores /k/taktart).
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

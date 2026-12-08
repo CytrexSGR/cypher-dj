@@ -5,13 +5,13 @@
 //   Ziehen: ohne Taste bleibt der Beat und die Quellzeit wandert; mit Umschalt bleibt die Quellzeit und der Beat wandert (D4)
 //   Rechtsklick: Warp From Here (Straight), Warp From Here (Start), Set 1.1.1 Here, Delete Marker
 import { beatBeiQuelle, quellSekunde, segmentBpm, segmentVon } from './warp.js';
+import { klemme } from '../util.js';
 
 export const TREFFER_PX = 6;                 // so nah an einem Marker greift die Maus ihn
 export const PX_PRO_S = { min: 2, max: 4000 };
 export const SEGMENT_BPM_MIN = 15, SEGMENT_BPM_MAX = 800;   // wie project/warp.ts: erlaubtes Segment-Tempo
 export const BEAT_RASTER = 1 / 16;           // Umschalt-Ziehen rastet den Beat auf Sechzehntel
 const rund6 = (x) => Math.round(x * 1e6) / 1e6;
-const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 export const sZuX = (a, s) => (s - a.s0) * a.pxProS;
 export const xZuS = (a, x) => a.s0 + x / a.pxProS;

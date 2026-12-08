@@ -1,6 +1,7 @@
 // MIDI FX strip of an instrument track (strand 7, task 1.5): pure part. Values of the controls from a track, the body of `midi_stufe_setzen`
 // for a control change. The strip edits the project field `Spur.midi` (project/model.ts, MidiStufe); the other stages of the object stay as they are.
 import { SKALEN, SKALA_TEXT, TON_NAMEN } from '../harmonie.js';
+import { klemme } from '../util.js';
 
 export const MIDI_STUFE_TEXT = {
   titel: 'MIDI FX',
@@ -55,7 +56,6 @@ export function stufeVonSpur(spur) {
   };
 }
 
-const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 /** The arp object of the values (the project shape: sync true with `rate`, or sync false with `hz`). */
 function arpVon(w) {

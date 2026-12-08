@@ -12,7 +12,6 @@ steht ab einem Beat vor dem Start auf −10 dB, Deck 1 startet auf einem ganzen 
 
 Arten:
   latenz    Softcontroller --mess N (CC 1/7 = deck/1/fader, Werte i mod 128, Pause 13 bis 47 ms), --log senden.jsonl
-  mutation  wie latenz mit dem Kern cypherdj-kern-mutation-folgeblock (Fehlerfall Plan 35 E2)
   ruhe      Softcontroller --sekunden lang verbunden, keine Taste (Negativ-Kontrolle: 0 /e/hand, 0 Sprünge, Überlauf 0)
   play      Play und Cue am Ziel (Tasten über den Softcontroller, /test/hand über OSC mit hand_osc = true), --mapping
   neustart  Hand über kill -9 des Kerns (Unit mit Restart=always): Wiederverbindung, erster Wert, Latenz danach (--n Griffe)
@@ -567,7 +566,7 @@ def art_osc_aus(a: Aufbau, arg):
     return {"b_start": b0, "soft_rc": p.returncode}
 
 
-ARTEN = {"latenz": art_latenz, "mutation": art_latenz, "ruhe": art_ruhe, "play": art_play, "osc_aus": art_osc_aus,
+ARTEN = {"latenz": art_latenz, "ruhe": art_ruhe, "play": art_play, "osc_aus": art_osc_aus,
          "neustart": art_neustart, "spaet": art_spaet, "mapping": art_mapping, "kaputt_start": art_kaputt_start,
          "betrieb": art_betrieb, "pegel": art_pegel}
 
@@ -580,11 +579,9 @@ def main(argv=None):
     ap.add_argument("--n", type=int, default=300)
     ap.add_argument("--sekunden", type=float, default=60.0)
     ap.add_argument("--mapping", default="mvp_voll", help="Mapping der Art play: mvp_voll (quant beat) oder softcontroller")
-    ap.add_argument("--p50-bezug", type=float, default=5.333)
     a = ap.parse_args(argv)
     name = a.lauf or a.art
-    kern = a.kern or str(DJK / "core" / "build" / ("cypherdj-kern-mutation-folgeblock" if a.art == "mutation"
-                                                   else "cypherdj-kern"))
+    kern = a.kern or str(DJK / "core" / "build" / "cypherdj-kern")
     o = HIER / "laeufe" / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}"
     o.mkdir(parents=True)
     toml = {"controller_geraet": "softcontroller"}
@@ -592,7 +589,7 @@ def main(argv=None):
         toml = {"controller_geraet": "kaputt_ziel"}
     if a.art == "play":
         toml = {"controller_geraet": a.mapping, "hand_osc": True}
-    sek = {"latenz": 40 + a.n * 0.035, "mutation": 40 + a.n * 0.035, "ruhe": a.sekunden + 40, "play": 45.0,
+    sek = {"latenz": 40 + a.n * 0.035, "ruhe": a.sekunden + 40, "play": 45.0,
            "osc_aus": 35.0, "spaet": 35.0, "mapping": 45.0, "kaputt_start": 35.0, "betrieb": 35.0, "pegel": 30.0, "neustart": 30 + a.n * 0.035 + 30}[a.art]
     lauf = {"art": a.art, "lauf": name, "kern": kern, "n": a.n, "start": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "last_vorher": last()}
@@ -621,8 +618,7 @@ def main(argv=None):
         f.write(f"last_nachher={lauf['last_nachher']}\n")
     (o / "lauf.json").write_text(json.dumps(lauf, indent=1, ensure_ascii=False))
     art = a.art
-    extra = ["--p50-bezug", str(a.p50_bezug)] if art == "mutation" else []
-    r = subprocess.run([sys.executable, str(HIER / "evaluation_hand.py"), str(o), "--art", art, *extra],
+    r = subprocess.run([sys.executable, str(HIER / "evaluation_hand.py"), str(o), "--art", art],
                        capture_output=True, text=True)
     (o / "auswertung.json").write_text(r.stdout)
     print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else "LEER", o)

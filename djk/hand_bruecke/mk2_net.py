@@ -7,8 +7,8 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
-SEITE = "http://127.0.0.1:47300"
 QUELLE = {"x-djk-quelle": "andreas"}
 POST_TIMEOUT = 1.0
 STALE = 2.0   # seconds after which the last /uhr event no longer counts

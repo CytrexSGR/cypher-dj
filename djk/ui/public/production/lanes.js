@@ -3,6 +3,7 @@
 // of a drag. The gestures live in lanes_operation.js.
 import { posVonDb, dbVonPos } from './fader_curve.js';
 import { ARTEN, parameterNamen, parameterVon, parameterLabel, makroFaehig, gemapptVon, hostName } from './inserts.js';
+import { klemme } from '../util.js';
 export const LANE_HOEHE = 48;
 export const WERT_MIN = -200, WERT_MAX = 6;          // project limits of the fader (dB); -200 is mute
 export const ANZEIGE_MIN = -60;                      // the fader row runs from off (bottom edge) to +6 dB on the fader taper (fader_curve.js); -60 dB sits at 5 % of the height
@@ -259,7 +260,6 @@ export function trefferPunkt(punkte, zeile, beatZuX, x, y, ziel) {
   return best;
 }
 
-const klemme = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const runde = (x, n = 1e6) => Math.round(x * n) / n;
 const gerastet = (beat, raster) => (raster > 0 ? Math.round(beat / raster) * raster : beat);
 

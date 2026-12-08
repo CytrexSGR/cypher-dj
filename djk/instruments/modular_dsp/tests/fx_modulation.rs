@@ -3,27 +3,13 @@
 //! default knobs, Mix 0 returns the input, the device-specific behaviour, and no allocation in the real-time path after the load.
 //! All four share the rate section: knob 1 `Rate mode` (index 0 Free, 1..7 note values 1/16 .. 4 bars), knob 2 `Rate` (Hz, Free only).
 use baukasten_dsp::{uebersetze, Programm, REGLER};
-use std::alloc::{GlobalAlloc, Layout, System};
-use std::cell::Cell;
 
 mod common;
 
-struct Zaehler;
-thread_local! { static ANFORDERUNGEN: Cell<usize> = const { Cell::new(0) }; }
-fn anforderungen() -> usize { ANFORDERUNGEN.with(|c| c.get()) }
-unsafe impl GlobalAlloc for Zaehler {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.alloc(l)
-    }
-    unsafe fn dealloc(&self, p: *mut u8, l: Layout) { System.dealloc(p, l) }
-    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
-        ANFORDERUNGEN.with(|c| c.set(c.get() + 1));
-        System.realloc(p, l, n)
-    }
-}
-#[global_allocator]
-static A: Zaehler = Zaehler;
+mod alloc_counter;
+use alloc_counter::anforderungen;
+mod signals;
+use signals::{rauschen, rms, run_antiphase as lauf, spitze};
 
 const SR: f32 = 48_000.0;
 /// host tempo of the tests: 120 BPM = 2 beats per second
@@ -42,21 +28,6 @@ fn lade(json: &str, k: &[(usize, f32)]) -> Programm {
     for &(n, v) in k { p.setze_regler(n, v); }
     p
 }
-
-fn rauschen(n: usize, amp: f32) -> Vec<f32> {
-    let mut s: u32 = 0x1234_5678;
-    (0..n).map(|_| { s ^= s << 13; s ^= s >> 17; s ^= s << 5; amp * 2.0 * ((s as f32 / u32::MAX as f32) - 0.5) }).collect()
-}
-
-fn lauf(p: &mut Programm, x: &[f32]) -> Vec<(f32, f32)> {
-    let y: Vec<(f32, f32)> = x.iter().map(|&v| { p.setze_eingang(v, -v); p.sample_stereo() }).collect();
-    assert!(y.iter().all(|(l, r)| l.is_finite() && r.is_finite()) && p.rettungen == 0, "not finite or rescued");
-    y
-}
-
-fn spitze(y: &[(f32, f32)]) -> f32 { y.iter().fold(0.0, |m, (l, r)| m.max(l.abs()).max(r.abs())) }
-
-fn rms(y: &[(f32, f32)]) -> f32 { (y.iter().map(|(l, r)| l * l + r * r).sum::<f32>() / (2 * y.len()) as f32).sqrt() }
 
 /// the shared checks of a device: load, 0.5 fill, names, latency, finite and audible at the defaults, Mix 0 returns the input, no allocation
 fn grundpruefung(json: &str, name: &str, namen: &[&str], mix_nr: usize, latenz: usize) {

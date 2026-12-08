@@ -4,6 +4,7 @@
 import { neuerLader, neuerNachlader, offlineNach } from './production/load.js';
 import { neuerSchreiber } from './production/writer.js';
 import { antwortText, meldeNachSchreiben } from './production/production.js';
+import { neueHolen } from './util.js';
 
 /**
  * opt: { post (POST helper, jsonPost), holeGet? (tests), zeitgeber? (setTimeout/clearTimeout), zeigeMeldung(text, fehler) (the message line of the window),
@@ -19,14 +20,9 @@ export function neuesFensterProjekt(opt) {
     zeitgeber.clearTimeout(meldeUhr); meldeUhr = zeitgeber.setTimeout(() => { opt.zeigeMeldung?.('', false); }, 6000);
   };
   const merkeAntwort = (r) => { const o = offlineNach(r); if (o !== null && o !== st.getrennt) { st.getrennt = o; beiAenderung(); } return r; };
-  const holeJson = async (weg, koerper) => {
-    try { const r = await post(weg, koerper); let j = null; try { j = await r.json(); } catch { /* empty */ } return merkeAntwort({ status: r.status, j }); }
-    catch (e) { return merkeAntwort({ status: 0, j: { fehler: 'netz', text: e.message } }); }
-  };
-  const holeGet = opt.holeGet ?? (async (weg) => {
-    try { const r = await fetch(weg); let j = null; try { j = await r.json(); } catch { /* empty */ } return merkeAntwort({ status: r.status, j }); }
-    catch (e) { return merkeAntwort({ status: 0, j: { fehler: 'netz', text: e.message } }); }
-  });
+  const holen = neueHolen({ post, nachAntwort: merkeAntwort });
+  const holeJson = holen.holeJson;
+  const holeGet = opt.holeGet ?? holen.holeGet;
   const ctx = { st, melde, holeJson, holeGet };
 
   const uebernimm = (slug, p) => {

@@ -21,6 +21,10 @@ import struct
 import sys
 import threading
 import time
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parents[2] / "contract"))
+import ports  # noqa: E402
 
 QUELLE = "pruefstand"
 
@@ -59,11 +63,11 @@ def lies(p):
 class Pruefer:
     def __init__(self, log_pfad):
         inst = os.environ.get("CYPHERDJ_INSTANZ", "")
-        if inst and not (len(inst) == 1 and "a" <= inst <= "i"):
+        k = ports.instanz_k(inst)
+        if k is None:
             raise SystemExit(2)
-        k = ord(inst) - ord("a") + 1 if inst else 0
-        self.kern = ("127.0.0.1", 47100 + 1000 * k)
-        self.port = 47140 + 1000 * k
+        self.kern = ("127.0.0.1", ports.port("kern", k))
+        self.port = ports.port("pruefstand", k)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
         self.sock.bind(("127.0.0.1", self.port))

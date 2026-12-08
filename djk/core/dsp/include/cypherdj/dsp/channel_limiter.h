@@ -53,7 +53,6 @@ public:
     int anstieg_samples() const { return anstieg_; }
     bool echtspitze() const { return echtspitze_; }
     float decke_db() const { return decke_db_; }
-    float aktuelle_verstaerkung() const { return letzte_verstaerkung_; }  // linear, last output sample
     float groesste_absenkung_db();   // since the last call, <= 0; resets
     void leeren();
 
@@ -92,7 +91,6 @@ private:
     int verz_pos_;
 
     float kleinste_verstaerkung_;
-    float letzte_verstaerkung_;
 };
 
 }  // namespace cypherdj::dsp

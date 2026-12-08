@@ -19,6 +19,7 @@
 #include "arr_file.h"
 #include "cypherdj/arr_playback.h"
 #include "check.h"
+#include "measure.h"
 #include "alloc_intercept.h"   // last: replaces malloc and relatives. Exactly one translation unit per program includes it.
 
 using namespace arrtest;
@@ -42,16 +43,8 @@ static void spiele(Treiber& t, cdj::ArrSnapshot* s, int64_t bis) {
   t.lauf(bis);
 }
 static double db(double x) { return 20.0 * std::log10(x); }
-static double rms(const std::vector<float>& v, int64_t von, int64_t bis) {
-  double q = 0.0;
-  for (int64_t i = von; i < bis; ++i) q += static_cast<double>(v[i]) * v[i];
-  return std::sqrt(q / static_cast<double>(bis - von));
-}
-static double spitze(const std::vector<float>& v, int64_t von, int64_t bis) {
-  double m = 0.0;
-  for (int64_t i = von; i < bis; ++i) m = std::max(m, static_cast<double>(std::fabs(v[i])));
-  return m;
-}
+static double rms(const std::vector<float>& v, int64_t von, int64_t bis) { return messen::rms_ungeklammert_q(v, von, bis); }
+static double spitze(const std::vector<float>& v, int64_t von, int64_t bis) { return messen::spitze_d_ungeklammert(v, von, bis); }
 static bool gleich_bits(const std::vector<float>& a, const std::vector<float>& b, int64_t von, int64_t bis) {
   return std::memcmp(a.data() + von, b.data() + von, sizeof(float) * static_cast<size_t>(bis - von)) == 0;
 }

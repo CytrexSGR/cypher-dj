@@ -5,7 +5,8 @@ Usage:  python3 build_pitch_glatt_presets.py   then   node ui/presets/tool.ts ba
 """
 import json
 
-from build_pitch_roh_presets import AUS, DATUM, HIER, knopf_von
+from build_pitch_roh_presets import DATUM
+from presets_basis import AUS, HIER, knopf_von
 
 GERAET = "fx-pitch-glatt"
 MODI = ["Pitch", "Micro", "Extend", "Delay", "Random", "Flange", "Reverse"]

@@ -12,6 +12,8 @@ import { leseLandung } from './group_storage.mjs';
 import { entscheide, ankerBeat, standNach, standVerpasst } from './landung.mjs';
 import { leseHarmonie, HARMONIE_DATEI } from './harmonie_file.mjs';
 import { leseTaktart, TAKTART_DATEI } from './taktart_file.mjs';
+import { leseFelder, FELDER_DATEI, FILTERZIEL_ALIAS } from './fields_file.mjs';
+import { taubGruende } from './fields_bekannt.mjs';
 
 export class StromLauf {
   /**
@@ -29,10 +31,13 @@ export class StromLauf {
     this.logRoh = log;
     this.taktartPfad = path.join(ordner, TAKTART_DATEI);
     this.harmoniePfad = path.join(ordner, HARMONIE_DATEI);
-    this.planer = new Planer({ strom, kit: { midi: true }, sende, jetztUs, taktart: leseTaktart(ordner, 4), lane: leseHarmonie(ordner, []) });
+    this.felderPfad = path.join(ordner, FELDER_DATEI);
+    this.filterzielPfad = this.felderPfad;   // name kept for generator_bk.mjs (it watches this path); the alias file is aliasPfad
+    this.aliasPfad = path.join(ordner, FILTERZIEL_ALIAS);
+    this.planer = new Planer({ strom, kit: { midi: true }, sende, jetztUs, taktart: leseTaktart(ordner, 4), lane: leseHarmonie(ordner, []), tabelle: leseFelder(ordner, null) });
     this.id = BigInt(Date.now()) * 1000n + BigInt(strom);   // per-stream ids stay distinct inside one process
     this.letzterStand = { taub: [], taub_muster: null };
-    this.gemeldet = { nr: 0, n: 0 };
+    this.gemeldet = { nr: 0, n: 0, u: 0, gen: 0 };   // pattern, deaf field count, over-count field count and table generation (D4) that status.json already carries
   }
 
   log(t) { this.logRoh(`stream ${this.strom}: ${t}`); }
@@ -104,6 +109,18 @@ export class StromLauf {
     return true;
   }
 
+  /** The file felder.json (or its alias filterziel.json) changed. Returns true when the table changed; a broken file keeps the old one. */
+  felderLesen() {
+    const neu = leseFelder(this.ordner, this.planer.tabelle);
+    const jetzt = this.beatJetzt();
+    if (!this.planer.setzeFelder(neu, jetzt === null ? -Infinity : jetzt)) return false;
+    this.log(`field table: ${neu ? neu.instrument.art : 'none'}`);
+    this.felderMelden();   // D4: the deaf fields follow the new table at once, not at the next bar
+    return true;
+  }
+
+  filterzielLesen() { return this.felderLesen(); }   // name of spec stromfilter (generator_bk.mjs)
+
   /** Write the clash count of the latest window into status.json when it changed (absent without a lane). */
   harmonieMelden() {
     const h = this.planer.harmonie ?? undefined;
@@ -127,12 +144,16 @@ export class StromLauf {
   felderMelden() {
     const p = this.planer;
     if (!p.nr) return;
-    const gleich = this.gemeldet.nr === p.nr;
+    const gleich = this.gemeldet.nr === p.nr && this.gemeldet.gen === p.zielGen;   // a changed table (D4) is a new report, also when the set shrank
     const zuwachs = p.felder.size > (gleich ? this.gemeldet.n : 0);
-    if (gleich && !zuwachs) return;
-    this.gemeldet = { nr: p.nr, n: p.felder.size };
+    const mehrUeber = p.ueberzaehlig.size > (gleich ? this.gemeldet.u : 0);
+    if (gleich && !zuwachs && !mehrUeber) return;
+    this.gemeldet = { nr: p.nr, n: p.felder.size, u: p.ueberzaehlig.size, gen: p.zielGen };
     if (zuwachs) this.log(`pattern ${p.nr}: Strudel fields without a way into the kern (they do not sound): ${[...p.felder].join(', ')}`);
-    this.letzterStand = { ...this.letzterStand, taub: [...p.felder], taub_muster: p.nr };
+    if (mehrUeber) this.log(`pattern ${p.nr}: more than 4 controls in one event, counted and not sent: ${[...p.ueberzaehlig].join(', ')}`);
+    const { ueberzaehlig, ...rest } = this.letzterStand;
+    this.letzterStand = { ...rest, taub: [...p.felder], taub_gruende: taubGruende([...p.felder], !!p.kit?.midi, p.tabelle), taub_muster: p.nr,
+      ...(p.ueberzaehlig.size ? { ueberzaehlig: p.ueberzaehlig.size } : {}) };
     this.status(this.letzterStand);
   }
 

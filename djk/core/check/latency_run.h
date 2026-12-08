@@ -33,12 +33,8 @@ struct LatenzLauf {
 
   // Pause vor dem nächsten Versuch: eine halbe Sekunde, damit der Nachlauf abklingt, dazu 0 bis 500 ms pseudozufällig.
   uint64_t naechste_pause(unsigned rate) {
-#ifdef CYPHERDJ_MUTATION_LATENZ_OHNE_JITTER
-    return rate / 2;
-#else
     lcg = lcg * 1664525u + 1013904223u;
     return rate / 2 + (lcg >> 8) % (rate / 2);
-#endif
   }
 
   void block(const float* ein, float* aus, unsigned nf, unsigned rate) {
@@ -49,33 +45,17 @@ struct LatenzLauf {
       if (std::fabs(ein[i]) >= LATENZ_SCHWELLE) { laut = true; break; }
     if (phase == 0) {
       // Ruheprüfung (R1): liegt die Quelle auf Pegel, ohne dass wir etwas gesendet haben, ist das keine Schleife.
-#ifdef CYPHERDJ_MUTATION_LATENZ_LAUT_BIS_FRAMES
-      if (laut) laut_bis = frames;
-#else
       if (laut) laut_bis = frames + nf;
-#endif
       if (frames >= pause_bis && fertig < versuche && fertig < 256) {
         if (leer_dran) {
-#ifdef CYPHERDJ_MUTATION_LATENZ_OHNE_LEER
-          leer_dran = false;
-#else
           suche_bis = frames + rate;                 // dasselbe Fenster wie beim Messversuch, aber ohne Impuls
           phase = 3;
-#endif
         } else {
-#ifdef CYPHERDJ_MUTATION_LATENZ_OHNE_RUHE
-          const bool unruhig = false;
-#elif defined(CYPHERDJ_MUTATION_LATENZ_RUHE_OHNE_FENSTER)
-          const bool unruhig = laut_bis > 0 && frames < laut_bis;
-#else
           const bool unruhig = laut_bis > 0 && frames < laut_bis + rate / 10;   // laut jetzt oder in den letzten 100 ms
-#endif
           if (unruhig) {
             ergebnis[fertig] = -1;
             leer_dran = true;
-#ifndef CYPHERDJ_MUTATION_LATENZ_UNRUHIG_OHNE_PAUSE
             pause_bis = frames + naechste_pause(rate);
-#endif
             n.fetch_add(1);
           } else {
             aus[0] = 1.0f;
@@ -89,11 +69,7 @@ struct LatenzLauf {
       int treffer = -1;
       for (unsigned i = 0; i < nf; ++i)
         if (std::fabs(ein[i]) >= LATENZ_SCHWELLE) {
-#ifdef CYPHERDJ_MUTATION_LATENZ_OHNE_I
-          treffer = static_cast<int>(frames - t_send);
-#else
           treffer = static_cast<int>(frames + i - t_send);
-#endif
           break;
         }
       if (treffer >= 0 || frames + nf >= suche_bis) {
@@ -121,12 +97,8 @@ struct LatenzLauf {
 inline LatenzErgebnis latenz_urteil(const LatenzLauf& l, int soll, unsigned rate) {
   LatenzErgebnis e = latenz_auswerten(std::vector<int>(l.ergebnis, l.ergebnis + l.n.load()), soll);
   if (!e.ok) return e;
-#ifndef CYPHERDJ_MUTATION_LATENZ_OHNE_LEER_URTEIL
   if (l.leer_treffer.load() > 0) { e.ok = false; e.grund = "quelle_unruhig"; return e; }
-#endif
-#ifndef CYPHERDJ_MUTATION_LATENZ_OHNE_STREUUNG
   if (e.max - e.min > static_cast<int>(rate / 1000)) { e.ok = false; e.grund = "quelle_unruhig"; return e; }
-#endif
   return e;
 }
 
@@ -138,9 +110,7 @@ inline LatenzWarte latenz_warten(const std::atomic<int>& n, int versuche, const 
   for (int t = 0;; t += takt_ms) {
     if (n.load() >= versuche || n.load() >= 256) return LatenzWarte::Fertig;
     if (ausfall.load()) return LatenzWarte::Ausfall;
-#ifndef CYPHERDJ_MUTATION_LATENZ_OHNE_FRIST
     if (t >= frist_ms) return LatenzWarte::Frist;
-#endif
     std::this_thread::sleep_for(std::chrono::milliseconds(takt_ms));
   }
 }

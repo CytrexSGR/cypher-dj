@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "arr_run.h"
+#include "measure.h"
 
 bool g_waechter = false;
 
@@ -101,11 +102,7 @@ std::string noten(const char* clip, std::initializer_list<std::pair<double, int>
   return s;
 }
 
-float spitze(const std::vector<float>& x, int64_t von, int64_t bis) {
-  float m = 0.0f;
-  for (int64_t i = von; i < bis && i < static_cast<int64_t>(x.size()); ++i) m = std::max(m, std::fabs(x[i]));
-  return m;
-}
+float spitze(const std::vector<float>& x, int64_t von, int64_t bis) { return messen::spitze_f_geklammert_x(x, von, bis); }
 
 // Fall 3: Spitze am Master nach einem Rückweg-Impuls bei Sample 40 000 + 10; spuren = Wiedergabe, slot = Rückweg-Slot
 float rueckweg(const std::string& ab, const std::string& spuren, int slot, bool mute, int64_t* erster = nullptr) {

@@ -220,8 +220,8 @@ int main() {
   dl.lade(&p.m, 1000);
   PRUEF(dl.rueckgabe() == &q.m);
 
-  // 8) Langlauf in 256er-Blöcken: nach 150 000 Samples genau Frame 149 999 (Drift 0; die Mutation
-  //    CYPHERDJ_MUTATION_DECK_DRIFT liest 1e-5 zu schnell und liegt dort 1,5 Frames daneben)
+  // 8) long run in blocks of 256: after 150 000 samples exactly frame 149 999 (drift 0; reading 1e-5 too fast would be
+  //    1.5 frames off there)
   cdj::Deck dd;
   dd.lade(&p.m, 0);
   dd.start(0, 0);

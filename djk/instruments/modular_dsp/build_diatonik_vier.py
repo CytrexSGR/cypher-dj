@@ -32,12 +32,10 @@ Mix 0..1, In and Out -12..+12 dB, Glide 0..500 ms, Crossfade 10..100 ms, Randomi
 position is an inaudible -100 dB, not a mute switch).
 """
 import math
-import pathlib
 
 from build_diatonik_acht import NOTEN, SKALEN, Diatonik
-from build_modulation import graph, knob, panel, regler, schreibe, wahl_steuerung
+from build_modulation import graph, knob, main_aus, panel, regler, wahl_steuerung
 
-HIER = pathlib.Path(__file__).parent
 STIMMEN = 4
 
 # knob numbers (the numbers of the design's control map k1..k36, Source added as k37): level v = v, pan 4 + v, delay 8 + v, feedback 12 + v,
@@ -238,11 +236,7 @@ GERAETE = {"fx-diatonik-vier": diatonik_vier}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

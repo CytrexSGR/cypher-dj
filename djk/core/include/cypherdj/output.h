@@ -13,11 +13,7 @@
 #define CDJ_EINBLENDE 256u
 
 static inline float cdj_riegel_wert(float x) {
-#ifdef CYPHERDJ_MUTATION_OHNE_RIEGEL
-  return x;
-#else
   return !isfinite(x) ? 0.0f : (x > 1.0f ? 1.0f : (x < -1.0f ? -1.0f : x));
-#endif
 }
 
 static inline void cdj_ausgang(const float* daten, uint64_t w0, int n, float* const* aus, uint64_t* eingeblendet) {

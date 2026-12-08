@@ -10,7 +10,7 @@ import { xZuBeat, rasterBeats, beatsProTakt, rasten, clipSekText } from './timel
 import { CLIP_KOPF, clipKasten, sichtbar, spurIndexBeiTabelle, spurZeile } from './layout.js';
 import { neueClipIds, neuerZugLauf, findeClip } from './draft.js';
 import { oeffneMenue } from './context_menu.js';
-import { stemsPunkte, stemsAktion } from './stems.js';
+import { stemsPunkte, stemsAktion, stemsLageHolen } from './stems.js';
 import { mergePunkte, mergeAktion } from './merge.js';
 import { bouncePunkte, bounceAktion, einfuegenBeiMaus } from './bounce.js';
 import { editMenuePunkte, EDIT_KANN } from './edit_tools.js';
@@ -55,6 +55,11 @@ export function bindeClips(ctx) {
   // a copy belongs to its project: track ids such as s1 repeat in every project, so after a switch the old copy would paste other tracks
   ctx.beimProjekt.push((_p, wechsel) => { if (wechsel) st.bounceAblage = null; });
   const BOUNCE_IDS = new Set(['an_ort', 'neue_spur', 'kopieren', 'einfuegen']);
+  // which device the stems run on (GPU or CPU, slow): asked once; a failed ask is repeated at the next right click, the menu then shows the plain text
+  st.stemsLage = null;
+  const holeLage = () => { if (st.stemsLage || st.stemsLageFrage) return; st.stemsLageFrage = true;
+    stemsLageHolen(() => ctx.holeGet('/proj/stems/lage')).then((l) => { st.stemsLage = l; st.stemsLageFrage = false; }); };
+  holeLage();
   const aktionVon = (p) => (p.id === 'merge' ? mergeAktion(p, ctx) : BOUNCE_IDS.has(p.id) ? bounceAktion(p, ctx) : stemsAktion(p, ctx));
   // Edit tools: the right click always opens the menu (the browser menu never shows on the arrangement). The edit entries come first, then the
   // stems, merge and bounce entries that apply. A clip outside the selection is selected first.
@@ -63,11 +68,12 @@ export function bindeClips(ctx) {
     e.preventDefault();
     const t = trefferClip(st.projekt, st.ansicht, e.offsetX, e.offsetY, ctx.zeilen());
     if (t && !st.auswahl.includes(t.clip.id)) ctx.setzeAuswahl([t.clip.id]);
+    holeLage();
     const lauf = ctx.laufJetzt?.();
     const ort = { beat: xZuBeat(st.ansicht, e.offsetX), spurIndex: spurIndexBeiTabelle(ctx.zeilen(), e.offsetY) };
     const edit = editMenuePunkte({ projekt: st.projekt, auswahl: st.auswahl, clip: t?.clip ?? null, ablage: st.clipAblage ?? null, kann: EDIT_KANN })
       .map((p) => ({ text: p.text, aus: p.aus, titel: p.titel, aktion: () => ctx.clipAktion(p.id, ort) }));
-    const punkte = t ? [...stemsPunkte(st.projekt, t.clip, st.stems), ...mergePunkte(st.projekt, st.auswahl, t.clip, lauf),
+    const punkte = t ? [...stemsPunkte(st.projekt, t.clip, st.stems, st.stemsLage), ...mergePunkte(st.projekt, st.auswahl, t.clip, lauf),
       ...bouncePunkte(st.projekt, st.auswahl, t.clip, lauf)]
       : [einfuegenBeiMaus(st.projekt, st.bounceAblage, ctx.zeilen(), st.ansicht, e.offsetX, e.offsetY, st.raster, lauf)].filter(Boolean);
     oeffneMenue([...edit, ...punkte.map((p) => ({ text: p.text, aus: p.aus, titel: p.grund, aktion: () => aktionVon(p) }))], e.clientX, e.clientY);

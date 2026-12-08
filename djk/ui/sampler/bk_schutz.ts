@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ablageOrte, instanz } from '../paths.ts';
+import { schreibeAtomar } from '../atomar.ts';
 import { SchnittFehler } from './schnitt.ts';
 
 const unter = (datei: string, ordner: string): boolean => { const r = path.relative(ordner, datei); return r !== '' && !r.startsWith('..') && !path.isAbsolute(r); };
@@ -16,6 +17,13 @@ export function pruefeBkSchreiben(datei: string): void {
   const d = path.resolve(datei);
   if (unter(d, path.resolve(echter)) || unter(echt(d), echt(echter)) || unter(path.join(echt(path.dirname(d)), path.basename(d)), echt(echter)))
     throw new SchnittFehler(409, 'bk_ordner_fehlt', `test instance ${instanz()} may not write into the owner's device folder ${echter}: set CYPHERDJ_BK_ORDNER to a folder of its own`);
+}
+
+/** The guarded atomic write of the sampler files: the check above, then a temp file `<datei>.<pid>.<random>.tmp` renamed onto the
+ *  target and removed on failure. */
+export function schreibeBkAtomar(datei: string, inhalt: string | Buffer, mkdir = true): void {
+  pruefeBkSchreiben(datei);
+  schreibeAtomar(datei, inhalt, { endung: 'tmp', schema: 'pid-zufall', mkdir, aufraeumen: true });
 }
 
 /** Reason text when a test instance is about to write kits into the owner's kit folder (the configured one or the old default), else null. A kit folder of the

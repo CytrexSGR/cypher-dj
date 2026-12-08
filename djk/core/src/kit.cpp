@@ -137,10 +137,8 @@ std::unique_ptr<Kit> lade_kit(const std::string& ordner, std::string* fehler) {
       if (z.frames > 0) return fail("tasten von " + q.name + " (note " + std::to_string(note) + ") decken note " + std::to_string(t) + " von " + z.name + " ab");
       if (z.quelle >= 0)
         return fail("tasten von " + q.name + " (note " + std::to_string(note) + ") und " + kit->klang[z.quelle].name + " (note " + std::to_string(z.quelle) + ") ueberlappen auf note " + std::to_string(t));
-#ifndef CYPHERDJ_MUTATION_KIT_TASTEN_IGNORIERT
       z.quelle = static_cast<int16_t>(note);
       z.folge = static_cast<float>(t - note);
-#endif
     }
   }
   return kit;

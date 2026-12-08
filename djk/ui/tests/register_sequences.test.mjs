@@ -2,6 +2,7 @@
 // and a page server that does not know the routes yet.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { registerElement as el, mitDokument as mitDom } from './support/dom_mock.mjs';
 import { tastenAnsicht, baueTasten, folgenAnsicht, praesetAnsicht, speicherAngebot, bauePresets, baueGeraete, geraeteZeilen, holeFolgenStand } from '../public/register_view.js';
 
 const plaetze = (o = {}) => [{ platz: 2, modell: 'lc3', folgen: true, preset: null, ...o }];
@@ -91,15 +92,6 @@ test('praesetAnsicht: the preset applied on the place is marked, the usable ones
 });
 
 // ---- DOM
-function el(tag) {
-  const e = { tag, kinder: [], klassen: new Set(), attr: {}, dataset: {}, ev: {}, textContent: '', value: '', disabled: false,
-    classList: { add: (c) => e.klassen.add(c), toggle: (c, an) => { if (an) e.klassen.add(c); else e.klassen.delete(c); } },
-    append(...k) { e.kinder.push(...k); }, replaceChildren(...k) { e.kinder = k; }, setAttribute(n, v) { e.attr[n] = String(v); if (n === 'disabled') e.disabled = true; },
-    addEventListener(n, f) { (e.ev[n] ??= []).push(f); },
-    alle(aus = []) { aus.push(e); for (const k of e.kinder) k.alle?.(aus); return aus; } };
-  return e;
-}
-const mitDom = (f) => { const dok = globalThis.document; globalThis.document = { createElement: el }; try { return f(); } finally { globalThis.document = dok; } };
 const knoepfe = (w) => w.alle().filter((x) => x.tag === 'button');
 const finde = (w, t) => knoepfe(w).find((x) => x.textContent === t);
 

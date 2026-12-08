@@ -328,7 +328,7 @@ export class AutoAufnahme {
     const p = this.w.projekt();
     const beschaffen: { f: Feld; spur: Spur }[] = [];
     const meldungen: Record<string, unknown>[] = [];
-    const posten: { f: Feld; spur: Spur; befehl: Record<string, unknown>; punkte: number }[] = [];
+    const posten: { f: Feld; spur: Spur; befehle: Record<string, unknown>[]; punkte: number }[] = [];
     const melde = (f: Feld, fehler: string, extra: Record<string, unknown> = {}): void => {
       meldungen.push({ spur_id: f.spurId, ziel: f.ziel, slug: f.slug, fehler, text: grundText(fehler), ...extra });
     };

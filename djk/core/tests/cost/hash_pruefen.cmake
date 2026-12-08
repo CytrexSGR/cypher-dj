@@ -1,9 +1,14 @@
 # One hash test of the arrangement lanes, run by ctest as `cmake -P hash_pruefen.cmake` (see kosten_hash_test in CMakeLists.txt).
 # Inputs (-D): EXE (kern_kosten_arr), LANE, BLOCK (256 or 128), ENVV (comma separated K=V of this variant, without KOSTEN_HASH and
 # KOSTEN_BLOCK), NACH (regex for the rest of the HASH line after "blocks=5000 ", may be empty), KONTROLLE (1: the control must NOT give the
-# reference bits), PINS (hash_pins.txt). KOSTEN_CPU_MODELL replaces the CPU model name (tests of this script).
+# reference bits), PINS (hash_pins.txt), KEIN_ABWURF (1: no pool unit may have been dropped or left behind, see below), ABWURF (1: at least one unit
+# must have been dropped, the control of KEIN_ABWURF). KOSTEN_CPU_MODELL replaces the CPU model name (tests of this script).
 #   Known host (an entry in PINS): the bits must equal the pin of this host for (lane, block).
 #   Unknown host: "no pin for this host" is logged and the variant must give the bits of the plain run of the same lane and block.
+# A unit that a track pool worker does not finish before the hard limit (75 % of the block period) is dropped on purpose: the track stays silent for a
+# few blocks (arr_track_phase.h, real-time headroom task 2.2). That is product behaviour, not a bit error, but it makes the hash depend on the clock, so
+# a lane that compares bits must run with the limits lifted (KOSTEN_SPUR_WARTE_US / KOSTEN_SPUR_GRENZE_US) and say so with KEIN_ABWURF: a drop then
+# reads "unit dropped" instead of "hash differs".
 cmake_minimum_required(VERSION 3.20)
 
 if(DEFINED ENV{KOSTEN_CPU_MODELL})
@@ -54,6 +59,23 @@ string(REGEX REPLACE "^,+" "" variante "${variante}")
 
 lauf("${variante}" pm out zeile)
 message(STATUS "${zeile}")
+
+string(REGEX MATCH "spur_haengt=([0-9]+)" m "${zeile}")
+set(haengt "${CMAKE_MATCH_1}")
+string(REGEX MATCH "spur_ausgesetzt=([0-9]+)" m "${zeile}")
+set(ausgesetzt "${CMAKE_MATCH_1}")
+string(REGEX MATCH "spur_verworfen=([0-9]+)" m "${zeile}")
+set(verworfen "${CMAKE_MATCH_1}")
+if((KEIN_ABWURF OR ABWURF) AND (haengt STREQUAL "" OR ausgesetzt STREQUAL "" OR verworfen STREQUAL ""))
+  message(FATAL_ERROR "the HASH line has no spur_haengt / spur_ausgesetzt / spur_verworfen counters:\n${zeile}")
+endif()
+if(KEIN_ABWURF AND NOT (haengt STREQUAL "0" AND ausgesetzt STREQUAL "0" AND verworfen STREQUAL "0"))
+  message(FATAL_ERROR "a track unit was dropped at the hard limit (spur_haengt=${haengt} spur_ausgesetzt=${ausgesetzt} spur_verworfen=${verworfen}): "
+                      "the run depends on the clock, not on the code. Lift KOSTEN_SPUR_WARTE_US / KOSTEN_SPUR_GRENZE_US in this lane.\n${zeile}")
+endif()
+if(ABWURF AND (haengt STREQUAL "0" OR ausgesetzt STREQUAL "0"))
+  message(FATAL_ERROR "no track unit was dropped (spur_haengt=${haengt} spur_ausgesetzt=${ausgesetzt}): the delay seam did not reach the hard limit\n${zeile}")
+endif()
 
 if(host STREQUAL "")
   message(STATUS "no pin for this host (CPU: ${cpu}): checking only that the variant agrees with the plain run of ${LANE} at block ${BLOCK}")

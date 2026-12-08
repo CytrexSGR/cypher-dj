@@ -1,0 +1,32 @@
+{
+ "v": 1,
+ "anker": [74, 71],
+ "zeilen": [
+  {"zeile": 0, "cc": 74, "param": "a_filter1_cutoff", "rolle": "cutoff"},
+  {"zeile": 1, "cc": 71, "param": "a_filter1_resonance", "rolle": "resonance"},
+  {"zeile": 2, "cc": 102, "param": "a_filter1_envmod", "rolle": "lpenv"},
+  {"zeile": 3, "cc": 103, "param": "a_ws_drive", "rolle": "drive"},
+  {"zeile": 4, "cc": 104, "param": "a_osc1_param0", "rolle": "wt"},
+  {"zeile": 5, "cc": 105, "param": "a_osc1_param1", "rolle": null},
+  {"zeile": 6, "cc": 106, "param": "a_osc2_param0", "rolle": null},
+  {"zeile": 7, "cc": 107, "param": "a_fm_depth", "rolle": null},
+  {"zeile": 8, "cc": 108, "param": "a_osc1_param5", "rolle": "detune"},
+  {"zeile": 9, "cc": 109, "param": "a_lfo0_rate", "rolle": null},
+  {"zeile": 10, "cc": 110, "param": "a_lfo0_magnitude", "rolle": "wobble"},
+  {"zeile": 11, "cc": 111, "param": "a_env2_decay", "rolle": null},
+  {"zeile": 12, "cc": 112, "param": "a_env1_decay", "rolle": "decay"},
+  {"zeile": 13, "cc": 113, "param": "a_env1_release", "rolle": "release"},
+  {"zeile": 14, "cc": 114, "param": "a_send_fx_1", "rolle": "room"},
+  {"zeile": 15, "cc": 115, "param": "a_send_fx_2", "rolle": "delay"},
+  {"zeile": 16, "cc": 116, "param": "a_send_fx_3", "rolle": null},
+  {"zeile": 17, "cc": 117, "param": "a_send_fx_4", "rolle": null},
+  {"zeile": 18, "cc": 118, "param": "a_lowcut", "rolle": null},
+  {"zeile": 19, "cc": 119, "param": "a_f_balance", "rolle": null},
+  {"zeile": 20, "cc": 20, "param": "a_filter2_cutoff", "rolle": null},
+  {"zeile": 21, "cc": 21, "param": "a_filter1_keytrack", "rolle": null},
+  {"zeile": 22, "cc": 22, "param": "a_level_o2", "rolle": null},
+  {"zeile": 23, "cc": 23, "param": "a_pan", "rolle": null}
+ ],
+ "gestrichen": [],
+ "geprueft": "Q7: the learn table (/k/lernen) and the controller mappings act on input only and never swallow CCs the core sends to a Surge host. Numeric overlaps with softcontroller.json (CC 20..23, ch 1) and pult.json (CC 20..23 on ch 13/14/16, CC 102..119 on ch 16) are harmless as long as no such controller is wired straight to a Surge events-in. No row struck."
+}

@@ -57,6 +57,25 @@ test('true claims of every kind pass (positive control)', () => {
   t.weg();
 });
 
+test('stream[bk] and stream[surge] state a filter target: cutoff / resonance reach a knob or a CC, stream[midi] still calls them deaf', () => {
+  const wahr = schreibe(['```strudel-check',
+    'note("c2*4").cutoff(800).resonance(10) // expect: stream[bk]=played ; stream[bk]=reaches:knob1,knob2 ; stream[surge]=played ; stream[surge]=reaches:cc74,cc71 ; stream[midi]=deaf:cutoff,resonance',
+    'note("c2*4").room(.4) // expect: stream[bk]=deaf:room ; stream[bk]=reaches:', '```']);
+  const falsch = schreibe(['```strudel-check',
+    'note("c2*4").cutoff(800) // expect: stream[midi]=played',
+    'note("c2*4").cutoff(800) // expect: stream[bk]=deaf:cutoff',
+    'note("c2*4").cutoff(800) // expect: stream[surge]=reaches:knob1', '```']);
+  try {
+    const a = lauf(wahr.f);
+    assert.equal(a.status, 0, a.stdout + a.stderr);
+    const b = lauf(falsch.f);
+    assert.equal(b.status, 1);
+    assert.match(b.stdout, /stream\[midi\] fields taub=cutoff/);
+    assert.match(b.stdout, /stream\[bk\] does not report cutoff as taub/);
+    assert.match(b.stdout, /stream\[surge\] first event reaches cc74, expected knob1/);
+  } finally { wahr.weg(); falsch.weg(); }
+});
+
 test('a false claim, an unknown block type, a claim-less line and an open fence fail (negative control)', () => {
   const t = schreibe([
     '```strudel-check',

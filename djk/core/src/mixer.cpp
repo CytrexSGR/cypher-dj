@@ -16,24 +16,17 @@ void Mixer::duck_quellen(float* const* l, float* const* r, const int* stroeme, i
   duck_.setze(duck_tiefe_.w, duck_release_.w);   // K2: Werte je Block (Rampen der Tiefe kommen über .w am Blockende)
   if (duck_.ruhig()) return;   // läuft auch nach dem Zurückdrehen auf 0 dB zu Ende (Erholung, endet am Boden 1e-4 in duck.h)
   duck_.block(duck_gain_, n);
-#ifndef CYPHERDJ_MUTATION_DUCK_AUS
   for (int j = 0; j < ns; ++j) {
     const int s = stroeme[j] - 1;
     if (s < 0 || s >= 16 || !l[s] || !r[s]) continue;
     for (int i = 0; i < n; ++i) { l[s][i] *= duck_gain_[i]; r[s][i] *= duck_gain_[i]; }
   }
-#endif
 }
 
 void Mixer::vorhoer_eingang(const float* l, const float* r, int n) noexcept {
   if (n > MIX_BLOCK) n = MIX_BLOCK;
-#ifdef CYPHERDJ_MUTATION_VORHOER_AUF_MASTER   // error case: the preview goes into the master sum in front of the limiter
-  float* zl = summe_ein_l_;
-  float* zr = summe_ein_r_;
-#else
   float* zl = pfl_ein_l_;
   float* zr = pfl_ein_r_;
-#endif
   for (int i = 0; i < n; ++i) {
     if (!std::isfinite(l[i]) || !std::isfinite(r[i])) { ++nan_treffer_; continue; }   // Review-Kern m4: a NaN of the preview stays with the preview, it must not empty the PFL guard (verarbeite) for every strip
     zl[i] += l[i];
@@ -43,13 +36,8 @@ void Mixer::vorhoer_eingang(const float* l, const float* r, int n) noexcept {
 
 void Mixer::produktion_eingang(const float* l, const float* r, int n) noexcept {
   if (n > MIX_BLOCK) n = MIX_BLOCK;
-#ifdef CYPHERDJ_MUTATION_PRODUKTION_OHNE_ZUG   // error case: the production sum bypasses its strip and goes into the master sum in front of the limiter
-  float* zl = summe_ein_l_;
-  float* zr = summe_ein_r_;
-#else
   float* zl = ein_l_[PRODUKTION_ZUG];
   float* zr = ein_r_[PRODUKTION_ZUG];
-#endif
   for (int i = 0; i < n; ++i) { zl[i] += l[i]; zr[i] += r[i]; }
 }
 
@@ -63,11 +51,7 @@ void Mixer::Leitung::leeren() noexcept {
 void Mixer::Leitung::block(float* xl, float* xr, int n, int latenz) noexcept {
   constexpr int CAP = KANAL_LATENZ_MAX + 1;
   for (int i = 0; i < n; ++i) {
-#ifdef CYPHERDJ_MUTATION_LATENZ_RING_PLUS_EINS   // error case: the read position is one sample too late, i.e. a delay of L - 1
-    int lese = pos - latenz + 1;
-#else
     int lese = pos - latenz;
-#endif
     if (lese < 0) lese += CAP;
     const float a = l[lese], b = r[lese];
     l[pos] = xl[i];
@@ -81,10 +65,6 @@ void Mixer::Leitung::block(float* xl, float* xr, int n, int latenz) noexcept {
 // In front of a delay line: a block that is not finite is cleared (it must not enter the line, where it would come out L samples later
 // and keep the master silent for another L). The caller flags the F01 guard of verarbeite() with it.
 bool Mixer::vor_leitung_endlich(float* l, float* r, int n) noexcept {
-#ifdef CYPHERDJ_MUTATION_LATENZ_F01_ERST_NACH_RING   // error case: no check in front of the lines, a NaN is found when it comes out
-  (void)l; (void)r; (void)n;
-  return true;
-#endif
   bool endlich = true;
   for (int i = 0; i < n; ++i) endlich = endlich && std::isfinite(l[i]) && std::isfinite(r[i]);
   if (!endlich) {
@@ -95,14 +75,8 @@ bool Mixer::vor_leitung_endlich(float* l, float* r, int n) noexcept {
 }
 
 void Mixer::setze_kanal_latenz(int samples) {
-#ifdef CYPHERDJ_MUTATION_LATENZ_KLEMME_AUS   // error case: no clamp, a value outside 0..kMaxLatenz is taken as it is
-  const int neu = samples;
-#else
   const int neu = std::min(std::max(samples, 0), KANAL_LATENZ_MAX);
-#endif
-#ifndef CYPHERDJ_MUTATION_LATENZ_GLEICHER_WERT_LEERT   // error case: the same value clears the lines and the PFL ring again
   if (neu == kanal_latenz_) return;   // no-op: the lines hold audio in flight
-#endif
   kanal_latenz_ = neu;
   for (auto& v : bus_verz_) v.leeren();
   summe_verz_.leeren();
@@ -175,13 +149,9 @@ void Mixer::route(int k, int n, const float* l, const float* r) {
     // assigned share also stays on the master, with the weight the slot's own blend gives the dry path, so the sum has no hole.
     float a = fx3_zuw_[k] ? 1.0f : 0.0f;
     if (fx3_rest_[k] > 0) {
-#ifdef CYPHERDJ_MUTATION_FX3_OHNE_BLENDE   // error case: the assignment jumps, no blend
-      fx3_rest_[k] = 0;
-#else
       const float u = s_kurve(1.0f - static_cast<float>(fx3_rest_[k]) / MIX_ZIEL_BLENDE);
       a = fx3_von_[k] + (a - fx3_von_[k]) * u;
       --fx3_rest_[k];
-#endif
     }
     fx3_gew_[k] = a;
     const bool slot = send_bk_[0] != nullptr || send_blende_[0] > 0;
@@ -194,18 +164,8 @@ void Mixer::route(int k, int n, const float* l, const float* r) {
       }
       wd = (send_bk_[0] ? 0.0f : 1.0f) * (1.0f - wa) + (send_bk_alt_[0] ? 0.0f : 1.0f) * wa;
     }
-#ifdef CYPHERDJ_MUTATION_FX3_OHNE_RUECKFALL   // error case: no fallback, assigned channels go silent while fx/3 has no graph
-    const float fa = a;
-    const float fd = 1.0f - a;
-    (void)wd; (void)slot;
-#elif defined(CYPHERDJ_MUTATION_FX3_KOPIE)    // error case: assigned channels stay on the master as well (copy, not insert)
-    const float fa = slot ? a : 0.0f;
-    const float fd = 1.0f;
-    (void)wd;
-#else
     const float fa = slot ? a : 0.0f;
     const float fd = (1.0f - a) + a * wd;
-#endif
     auto an_summe = [&](int ziel, float g) {
       if (ziel != 0) {   // the input of a group bus: FX3 does not touch it
         ziel_l(ziel)[i] += l[i] * g;
@@ -215,11 +175,7 @@ void Mixer::route(int k, int n, const float* l, const float* r) {
       bsl[i] += l[i] * g * fd;
       bsr[i] += r[i] * g * fd;
       if (fa > 0.0f) {
-#ifdef CYPHERDJ_MUTATION_FX3_OHNE_XFADER   // error case: the share of the bus ignores the crossfader weight
-        const float gb = g / (gs > 0.0f ? gs : 1.0f);
-#else
         const float gb = g;
-#endif
         fx_l_[2][i] += l[i] * gb * fa;
         fx_r_[2][i] += r[i] * gb * fa;
       }
@@ -265,15 +221,12 @@ bool Mixer::schlaf_schritt(int k, int n, bool komp_an, bool gate_an, bool util_a
   for (int i = 0; i < n; ++i)
     if (!(el[i] == 0.0f && er[i] == 0.0f)) return false;
   if (!schlaeft_[k] && !stumm_[k]) return false;
-#ifndef CYPHERDJ_MUTATION_SCHLAF_OHNE_RUHIG   // error case: no ruhig() and no holder checks, only the zero input decides
   if (!kz_[k]->ruhig()) return false;
   if (komp_an || gate_an || util_an || mb_laeuft || bk_an) return false;
   // komp_lief_, gate_lief_ and util_lief_ need no check of their own: kanal() has just reset compressor and gate when they are off
   // (their *_lief_ is false then), and util_an already contains util_lief_.
   if (blende_rest_[k] != 0) return false;
-#ifndef CYPHERDJ_MUTATION_FX3_SCHLAF_BLENDE_UEBERSEHEN   // error case: a sleeping strip holds an open FX3 blend still
   if (k < MIX_QUELLEN && fx3_rest_[k] != 0) return false;   // an FX3 blend only advances while route() runs
-#endif
   if (k < MIX_QUELLEN && ziel_[k].vl) return false;
   if (fzi >= 0)
     for (int u = 0; u < FX_EINHEITEN; ++u)
@@ -293,9 +246,6 @@ bool Mixer::schlaf_schritt(int k, int n, bool komp_an, bool gate_an, bool util_a
         if (!(v.l[i] == 0.0f && v.r[i] == 0.0f)) return false;
     }
   }
-#else
-  (void)komp_an; (void)gate_an; (void)util_an; (void)mb_laeuft; (void)bk_an; (void)fzi;
-#endif
   if (!schlaeft_[k]) {   // falling asleep: the tap reads silence from now on
     for (int c = 0; c < 2; ++c) std::memset(kz_[k]->abgriff_schreibbar(c), 0, sizeof(float) * dsp::kMaxFrames);
     schlaeft_[k] = true;
@@ -306,13 +256,6 @@ bool Mixer::schlaf_schritt(int k, int n, bool komp_an, bool gate_an, bool util_a
 void Mixer::kanal(int k, int n) {
   // SOUND COLOR FX: globale Art und PARAMETER (Werte am Blockende wie duck/*), Echozeit aus dem Tempo der Uhr
   kz_[k]->setze_color(ganz(color_art_.w), color_param_.w, fx_bps_ > 0.0 ? 1.0 / fx_bps_ : 0.0);
-#ifdef CYPHERDJ_MUTATION_LIM_VOR_FADER   // error case (1.15 A5b): the limiter runs on the strip input, so in front of the fader and the sends
-  if (ist_bus(k) && lim_[k - MIX_QUELLEN] && ganz(wz_wert(k, V_LIM + LM_AN, n)) == 1) {
-    lim_[k - MIX_QUELLEN]->setze_decke_db(wz_wert(k, V_LIM + LM_DECKE, n));
-    lim_[k - MIX_QUELLEN]->setze_abklingen_ms(wz_wert(k, V_LIM + LM_ABKLINGEN, n));
-    lim_[k - MIX_QUELLEN]->verarbeite(ein_l_[k], ein_r_[k], ein_l_[k], ein_r_[k], n);
-  }
-#endif
   dsp::KanalzugAusgang aus;
   aus.haupt_l = aus_l_;
   aus.haupt_r = aus_r_;
@@ -339,31 +282,17 @@ void Mixer::kanal(int k, int n) {
   const bool bk_an = k < MIX_GRAPH_KANAELE && (bk_[k] || bk_blende_[k] > 0);
   // 1.15 A3: gate (sources) and utility (sources and buses). Bypass = the object is not called, and it is reset on the way back (D6):
   // the gate on gate/an 0, the utility once its values are neutral and its ramps are over.
-#ifdef CYPHERDJ_MUTATION_GATE_OHNE_GUARD   // error case (the A3 first version): gate_[k] read for the buses too, i.e. util_[k - 14]
-  const bool gate_hat = gate_[k] != nullptr;
-#else
   const bool gate_hat = k < MIX_QUELLEN && gate_[k];   // kanal() also runs for the buses 14..17: gate_[] has MIX_QUELLEN elements
-#endif
   const bool gate_an = gate_hat && ganz(wz_wert(k, V_GATE + G_AN, n)) == 1;
-#ifndef CYPHERDJ_MUTATION_GATE_KEIN_RESET   // error case: the gate keeps its state when switched off
   if (gate_hat && !gate_an && gate_lief_[k]) {
     gate_[k]->leeren();
     gate_lief_[k] = false;
   }
-#endif
   dsp::UtilityParameter up;
   const bool util_nicht_neutral = util_[k] && util_gefordert(k, n, up);
-#ifdef CYPHERDJ_MUTATION_UTIL_IMMER   // error case: the utility is called although all its values are neutral
-  const bool util_an = util_[k] != nullptr;
-#else
   const bool util_an = util_nicht_neutral || (util_[k] && util_lief_[k]);
-#endif
   // 1.15 A4: multiband on the buses (k = 14..17); the guard keeps a source index away from mb_[] (k - MIX_QUELLEN would be negative)
-#ifdef CYPHERDJ_MUTATION_MB_OHNE_GUARD   // error case: mb_[] read for the sources too (manual UBSan demonstration only, not a registered test)
-  const bool mb_hat = mb_[k - MIX_QUELLEN] != nullptr;
-#else
   const bool mb_hat = ist_bus(k) && mb_[k - MIX_QUELLEN];
-#endif
   const bool mb_an = mb_hat && ganz(wz_wert(k, V_MB + M_AN, n)) == 1;
   const bool mb_laeuft = mb_hat && (mb_an || mb_pos_[k - MIX_QUELLEN] > 0);
   if (!a3 && schlaf_schritt(k, n, komp_an, gate_an, util_an, mb_laeuft, bk_an, fzi)) {
@@ -376,33 +305,13 @@ void Mixer::kanal(int k, int n) {
     // Utility, Gate (1.15 A3, D1), Kompressor (2026-10-11), Baukasten-Graph (S3c, D3) und Insert-FX (Ohr T17) sitzen vor dem Fader
     // auf dem Abgriff, in dieser Reihenfolge; die Teilung vor/nach ist bitgleich zu verarbeite (test_kanalzug_teilung)
     kz_[k]->verarbeite_vor(ein_l_[k], ein_r_[k], n);
-#ifdef CYPHERDJ_MUTATION_UTIL_NACH_GATE   // error case: the utility behind the gate
-    if (gate_an) gate_block(k, n);
     if (util_an) util_block(k, n, up, !util_nicht_neutral);
-    if (komp_an) komp_block(k, n);
-#elif defined(CYPHERDJ_MUTATION_GATE_NACH_KOMP)   // error case: the gate behind the compressor
-    if (util_an) util_block(k, n, up, !util_nicht_neutral);
-    if (komp_an) komp_block(k, n);
     if (gate_an) gate_block(k, n);
-#elif defined(CYPHERDJ_MUTATION_MB_VOR_UTIL)   // error case: the multiband in front of the utility
+    if (komp_an) komp_block(k, n);
     if (mb_laeuft) mb_block(k, n, mb_an, kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1));
-    if (util_an) util_block(k, n, up, !util_nicht_neutral);
-    if (gate_an) gate_block(k, n);
-    if (komp_an) komp_block(k, n);
-#else
-    if (util_an) util_block(k, n, up, !util_nicht_neutral);
-    if (gate_an) gate_block(k, n);
-    if (komp_an) komp_block(k, n);
-#endif
-#if !defined(CYPHERDJ_MUTATION_MB_VOR_UTIL) && !defined(CYPHERDJ_MUTATION_MB_NACH_FADER)
-    if (mb_laeuft) mb_block(k, n, mb_an, kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1));
-#endif
     if (bk_an) kanal_graph(k, kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1), n);
     if (fzi >= 0 && routing_ == ROUTING_INSERT) fx_kette(fzi, kz_[k]->abgriff_schreibbar(0), kz_[k]->abgriff_schreibbar(1), n);
     kz_[k]->verarbeite_nach(n, aus);
-#ifdef CYPHERDJ_MUTATION_MB_NACH_FADER   // error case: the multiband behind the fader (the tap and the cue do not hear it)
-    if (mb_laeuft) mb_block(k, n, mb_an, aus_l_, aus_r_);
-#endif
     if (fzi >= 0 && routing_ != ROUTING_INSERT) fx_kette(fzi, aus_l_, aus_r_, n);   // Post Fader wie unten
   } else {
     kz_[k]->verarbeite(ein_l_[k], ein_r_[k], n, aus);
@@ -441,13 +350,8 @@ void Mixer::kanal(int k, int n) {
       std::memcpy(lim_ein_l_, aus_l_, sizeof(float) * static_cast<size_t>(n));
       std::memcpy(lim_ein_r_, aus_r_, sizeof(float) * static_cast<size_t>(n));
     }
-#ifdef CYPHERDJ_MUTATION_LIM_AUS_OHNE_VERZOEGERUNG   // error case: lim/an 0 bypasses without the delay, so the bus is L samples early
-    if (ganz(wz_wert(k, V_LIM + LM_AN, n)) == 1)
-#endif
     bus_verz_[b].block(aus_l_, aus_r_, n, kanal_latenz_);
-#ifndef CYPHERDJ_MUTATION_LIM_VOR_FADER   // error case: the limiter sits in front of the strip (so in front of the fader and the sends), see the top of kanal()
     if (lim_laeuft) lim_block(k, n, lim_an, lim_ein_l_, lim_ein_r_, aus_l_, aus_r_);
-#endif
   }
   {   // sleep bookkeeping: did this awake block leave the tap and the final output exact zeros?
     bool still = true;
@@ -459,10 +363,6 @@ void Mixer::kanal(int k, int n) {
   }
   route(k, n, aus_l_, aus_r_);
   if (a3) {
-#ifdef CYPHERDJ_MUTATION_ARR_FX3_OHNE_FADER
-    std::memcpy(arr3_aus_l_, arr3_l_[k], sizeof(float) * static_cast<size_t>(n));   // error case: the share skips the strip's fader
-    std::memcpy(arr3_aus_r_, arr3_r_[k], sizeof(float) * static_cast<size_t>(n));
-#endif
     arr3_route(k, n);
     arr3_da_[k] = false;
   }
@@ -481,13 +381,8 @@ void Mixer::arr3_route(int k, int n) noexcept {
       ein_l_[MIX_QUELLEN + z - 1][i] += l;
       ein_r_[MIX_QUELLEN + z - 1][i] += r;
     } else if (slot) {
-#ifdef CYPHERDJ_MUTATION_ARR_FX3_OHNE_XFADER
-      fx_l_[2][i] += arr3_aus_l_[i];   // error case: the share ignores the crossfader weight
-      fx_r_[2][i] += arr3_aus_r_[i];
-#else
       fx_l_[2][i] += l;
       fx_r_[2][i] += r;
-#endif
     } else {   // no graph on fx/3: never silent, the share stays on the master sum
       sum_l_[i] += l;
       sum_r_[i] += r;
@@ -497,22 +392,12 @@ void Mixer::arr3_route(int k, int n) noexcept {
 
 // FX1 (u = 0) vor FX2 (u = 1), seriell, auf dem Signal in place
 void Mixer::fx_kette(int fzi, float* l, float* r, int n) noexcept {
-#ifdef CYPHERDJ_MUTATION_FX_EINHEITEN_VERTAUSCHT   // Fehlerfall Slice 2 Task 1: FX2 vor FX1
-  for (int u = FX_EINHEITEN - 1; u >= 0; --u)
-#else
   for (int u = 0; u < FX_EINHEITEN; ++u)
-#endif
     if (fx_kanal_[u][fzi].klingt()) fx_kanal_[u][fzi].block(l, r, n, fx_beat0_, fx_bps_);
 }
 
 void Mixer::fx_routing_setze(int routing) noexcept {
   routing = routing == ROUTING_INSERT ? ROUTING_INSERT : ROUTING_POST_FADER;
-#ifdef CYPHERDJ_MUTATION_FX_ROUTING_HART   // Fehlerfall: Weg sofort getauscht, Leitungen sofort leer, kein Gleiten
-  routing_ = routing_ziel_ = routing;
-  for (int u = 0; u < FX_EINHEITEN; ++u)
-    for (int i = 0; i < FX_ZIELE; ++i) fx_kanal_[u][i].leeren();
-  return;
-#endif
   if (routing == routing_ziel_) return;
   routing_ziel_ = routing;
   if (routing_wechsel_) return;   // die Blende läuft schon, sie endet auf dem neuen Ziel
@@ -604,12 +489,6 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
   for (int k = 0; k < MIX_QUELLEN; ++k) { kanal(k, n); spek_abgriff(k, n); }   // Quellen zuerst: sie füllen die Bus-Eingänge; 1.15 A7b: spectrum tap right after the channel
   kanal(PRODUKTION_ZUG, n);   // K9: the hidden production strip runs behind the containers and in front of the buses (it routes to the master only)
   for (int k = MIX_QUELLEN; k < MIX_KANAELE; ++k) { kanal(k, n); spek_abgriff(k, n); }
-#ifdef CYPHERDJ_MUTATION_LATENZ_MERGE_VOR_HALL   // error case: the merge sits in front of the hall and the send returns, so these arrive undelayed
-  if (kanal_latenz_ > 0) {
-    if (!vor_leitung_endlich(sum_l_, sum_r_, n)) latenz_nan_ = true;
-    summe_verz_.block(sum_l_, sum_r_, n, kanal_latenz_);
-  }
-#endif
   // K2 Slice 2: Rückweg fx/2 = Hall. Send 2 aller Kanäle (nach dem Fader) → Hall → mal fx/2/rueckweg → Summe.
   // Der Hall (bis 2026-10-11 Faust zita, rauschte bei Stille mit ~1e-20) darf erst rechnen und in die Summe, wenn
   // ein Send ihn gespeist hat (Vorgaben: Master bitgleich zu vorher), und läuft weiter, bis der Eingang länger still
@@ -617,7 +496,6 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
   // (−180 dBFS) liegt (sonst bräche ein laufender Nachhall ab).
   {
     const Wert& rw = fx_rueck_[1];
-#ifndef CYPHERDJ_MUTATION_HALL_TOT
     bool speist = false;
     for (int i = 0; i < n && !speist; ++i) speist = fx_l_[1][i] != 0.0f || fx_r_[1][i] != 0.0f;
     if (speist) {
@@ -639,42 +517,24 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
         hall_ruhe_ = 0;
       }
     }
-#endif
   }
-#ifndef CYPHERDJ_MUTATION_LATENZ_SEND_NACH_MERGE   // error case: the send-graph returns join after the merge, i.e. undelayed
   for (int s = 0; s < MIX_SENDS_GRAPH; ++s) send_rueckweg(s, n);   // S6: fx/3, fx/4 returns, after the hall, before the master FX
-#endif
   // 1.15 A5a (D8 b): the merge. Everything in sum_ so far (direct sources, hall return, send-graph returns) is delayed by L and the
   // buses (already delayed) are added, just before the master FX; the ear tap master_summe_l() reads after it.
   if (kanal_latenz_ > 0) {
-#ifndef CYPHERDJ_MUTATION_LATENZ_MERGE_VOR_HALL   // error case: the sum is delayed before the hall return joins it (see the loop over the channels)
     if (!vor_leitung_endlich(sum_l_, sum_r_, n)) latenz_nan_ = true;
     summe_verz_.block(sum_l_, sum_r_, n, kanal_latenz_);
-#endif
-#ifndef CYPHERDJ_MUTATION_LATENZ_BUS_SUM_UEBERSPRUNGEN   // error case: bus_sum_ is not added, the buses never reach the master
     addiere(sum_l_, bus_sum_l_, n, 1.0f);
     addiere(sum_r_, bus_sum_r_, n, 1.0f);
-#endif
   }
-#ifdef CYPHERDJ_MUTATION_LATENZ_SEND_NACH_MERGE
-  for (int s = 0; s < MIX_SENDS_GRAPH; ++s) send_rueckweg(s, n);
-#endif
   master_graph(sum_l_, sum_r_, n);   // master insert graph: on the sum, after the latency merge, before the master FX
-#ifdef CYPHERDJ_MUTATION_FX_EINHEITEN_VERTAUSCHT
-  for (int u = FX_EINHEITEN - 1; u >= 0; --u)
-#else
   for (int u = 0; u < FX_EINHEITEN; ++u)   // Master-Summe vor master/pegel, seriell FX1 vor FX2
-#endif
     if (fx_master_[u].klingt()) fx_master_[u].block(sum_l_, sum_r_, n, fx_beat0_, fx_bps_);
 
-#ifndef CYPHERDJ_MUTATION_LATENZ_METRO_OHNE   // error case: the metronome click is not delayed by L
   if (kanal_latenz_ > 0) {   // 1.15 A5a (D8 c): own delay of L
-#ifndef CYPHERDJ_MUTATION_LATENZ_METRO_OHNE_PRUEFUNG   // error case: a NaN in the metronome input enters its line and comes out L samples later
     if (!vor_leitung_endlich(summe_ein_l_, summe_ein_r_, n)) latenz_nan_ = true;
-#endif
     metro_verz_.block(summe_ein_l_, summe_ein_r_, n, kanal_latenz_);
   }
-#endif
   addiere(sum_l_, summe_ein_l_, n, 1.0f);   // D1 K1: Metronom, Ziel master, vor Kleber und Limiter
   addiere(sum_r_, summe_ein_r_, n, 1.0f);
   addiere(pfl_l_, pfl_ein_l_, n, 1.0f);     // D1 K1: Metronom, Ziel cue
@@ -696,43 +556,26 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
       std::memset(sum_r_, 0, b);
       std::memset(pfl_l_, 0, b);
       std::memset(pfl_r_, 0, b);
-#ifndef CYPHERDJ_MUTATION_LATENZ_F01_OHNE_RINGE   // error case: impulses in flight in the delay lines survive the guard
       for (auto& v : bus_verz_) v.leeren();
       summe_verz_.leeren();
       metro_verz_.leeren();
-#endif
-#ifndef CYPHERDJ_MUTATION_LATENZ_F01_OHNE_PFL_RING   // error case: the cue goes on playing up to vh + L samples of old material while the master is silent
-#ifdef CYPHERDJ_MUTATION_LATENZ_F01_PFL_RING_AUCH_L0   // error case: the PFL ring is cleared at L = 0 too (not bit-identical to before the account)
-      {
-#else
       if (kanal_latenz_ > 0) {   // at L = 0 the PFL ring stays as it was (bit-identical to before the account)
-#endif
         std::memset(pfl_verz_, 0, sizeof pfl_verz_);
         pfl_verz_pos_ = 0;
       }
-#endif
       for (auto& kz : kz_) kz->zustaende_leeren();
       for (auto& kp : komp_) kp->leeren();
-#ifndef CYPHERDJ_MUTATION_LIM_F01_OHNE   // error case: the limiters keep their gain reduction through the reset
       for (int b = 0; b < MIX_BUSSE; ++b) lim_zuruecksetzen(b);   // 1.15 A5b
-#endif
-#ifndef CYPHERDJ_MUTATION_F01_OHNE_WERKZEUGE   // error case: a NaN stays in the IIR states of the utility
       for (auto& u : util_) if (u) u->leeren();    // 1.15 A3: a NaN may sit in an IIR state of the tools
-#endif
-#ifndef CYPHERDJ_MUTATION_F01_OHNE_GATE   // error case: the gate keeps its state through the reset (closed stays closed, the open one is not restarted)
       for (int k = 0; k < MIX_QUELLEN; ++k)
         if (gate_[k]) {
           gate_[k]->leeren();
           gate_lief_[k] = false;   // the next gate_block() restarts it OPEN, as after switching on
         }
-#endif
-#ifndef CYPHERDJ_MUTATION_MB_F01_OHNE   // error case: the multiband keeps its envelope and its fade through the reset
       for (int b = 0; b < MIX_BUSSE; ++b)
         if (mb_[b]) {   // 1.15 A4: a NaN may sit in the filter states; fresh state, the crossfade starts again (D7, 480 samples)
           mb_[b]->leeren();
-#ifndef CYPHERDJ_MUTATION_MB_F01_NUR_ERSTES   // error case: only the first object is reset, the second one (when it is the active one) keeps its reduction
           mb2_[b]->leeren();
-#endif
           mb_lief_[b] = false;
           mb_pos_[b] = 0;
           mb_gb_an_[b] = false;
@@ -741,7 +584,6 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
           mb_gwarm_ges_[b] = 0;
           mb_gbasis_[b] = 0;
         }
-#endif
       hall_->leeren();
       hall_wach_ = false;
       hall_ruhe_ = 0;
@@ -770,13 +612,8 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
   const float a_kleber = master_kleber_.vl ? master_kleber_.vl[n - 1] : master_kleber_.w;
   const float* sl = sum_l_;
   const float* sr = sum_r_;
-#ifdef CYPHERDJ_MUTATION_KLEBER_SOFORT_AUS
-  const bool kleber_rechnet = a_kleber > 0.0f;   // Fehlerfall: bei 0 sofort überspringen (Gain-Stufe beim Handgriff)
-#else
   const bool kleber_rechnet = a_kleber > 0.0f || kleber_lief_;
-#endif
   if (kleber_rechnet) {
-#ifndef CYPHERDJ_MUTATION_KLEBER_AUS
     kleber_->setze_schwelle(a_kleber > 0.0f ? 6.0f - 36.0f * a_kleber : KLEBER_AUS_DB);
     std::memcpy(nk_l_, sum_l_, b);
     std::memcpy(nk_r_, sum_r_, b);
@@ -793,11 +630,6 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
       kleber_->leeren();
       kleber_lief_ = false;
     }
-#ifdef CYPHERDJ_MUTATION_KLEBER_IN_SUMME
-    std::memcpy(sum_l_, nk_l_, b);   // Fehlerfall der Review-Fixups: in place auf dem Ohr-Abgriff
-    std::memcpy(sum_r_, nk_r_, b);
-#endif
-#endif
   }
   nk_pl_ = sl;
   nk_pr_ = sr;
@@ -818,11 +650,7 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
   }
   // Voice channel (voice.h): music ducked, voice added, both in front of the master limiter, so the limiter ceiling holds
   // for the sum. Off (stimme_eingang 0, the default): skipped, the master stays bit-identical.
-#ifdef CYPHERDJ_MUTATION_STIMME_IMMER_AN
-  {   // error case: the voice path runs on input pair 4 even with stimme_eingang 0
-#else
   if (stimme_.an()) {
-#endif
     for (int i = 0; i < n; ++i) stimme_mg_[i] = lin(master_pegel_.vl ? master_pegel_.vl[i] : master_pegel_.w);
     stimme_.block(stimme_ein_l_, stimme_ein_r_, ml, mr, stimme_mg_, n);
   }
@@ -840,11 +668,7 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
     mr[i] += master_ein_r_[i] * g;
   }
   // PFL um denselben Vorhalt verzögern (ADR 008 Punkt 3: der Cue hört den Master so, wie der Saal ihn hört)
-#ifdef CYPHERDJ_MUTATION_LATENZ_PFL_OHNE_L   // error case: the cue is delayed by vh only, the master by vh + L
-  const int pfl_verz = vh;
-#else
   const int pfl_verz = vh + kanal_latenz_;   // 1.15 A5a (D8 d): the PFL delay is the master's, look-ahead plus latency account
-#endif
   if (pfl_verz > 0) {
     const int cap = PFL_RING;
     for (int i = 0; i < n; ++i) {
@@ -921,11 +745,9 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
   nachfuehren(color_param_);
   for (auto& kw : komp_w_)
     for (Wert& w : kw) nachfuehren(w);
-#ifndef CYPHERDJ_MUTATION_WZ_OHNE_NACHFUEHREN   // error case: the mix-tool slots keep their course pointer and their old value
   for (auto& kw : wz_w_)    // 1.15 A3 (review obligation A1b): the mix-tool slots are carried on like the compressor's
     for (Wert& w : kw) nachfuehren(w);
   nachfuehren(wz_spektrum_kanal_);
-#endif
   for (Wert& w : fx_rueck_) nachfuehren(w);
 }
 

@@ -63,11 +63,7 @@ class MitschnittAufnahme {
       return;
     }
     if (ab < ende) {
-#ifdef CYPHERDJ_MUTATION_MITSCHNITT_BLOCKANFANG
-      const int64_t von = n0;  // failure case of the acceptance: start at the block start instead of ab_sample
-#else
       const int64_t von = std::max(n0, ab);
-#endif
       // bis never beyond the end of the buffer: von + rest is the guard against a failure case like the mutation above
       const int64_t bis = std::min({ende, ab + mt.roh_frames, von + (mt.roh_frames - mt.gefuellt)});
       if (bis > von) {

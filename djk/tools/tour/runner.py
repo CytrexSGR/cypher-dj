@@ -32,6 +32,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HIER, ".."))
 sys.path.insert(0, os.path.join(HIER, "..", "..", "core", "tests", "restart"))
 import dauerlauf  # noqa: E402
+import ports  # noqa: E402  (the port reader, docs/interfaces/ports.json; dauerlauf puts djk/contract on the path)
 
 DJK = dauerlauf.DJK
 ERLAUBT = "bcdef"                      # the tours' instances; a, g, h, i belong to others (gate, reviewers, the owner's checks)
@@ -40,7 +41,7 @@ DC_GRENZE = 0.01                       # absolute mean above this on any channel
 STANDARD_STUFEN = ["graphen", "kits", "loops", "demo"]   # never bibliothek unless asked: J0 starts with an empty library
 LAGE_FRIST_S = 90
 STILLE_FENSTER_S = 0.05               # window of the silence scan in pruefe_datei
-LIVE_URL = "http://127.0.0.1:47300"   # the live studio: read only, one GET /pegel
+LIVE_URL = f"http://127.0.0.1:{ports.port('seite', 0)}"   # the live studio: read only, one GET /pegel
 URTEIL_REIHE = ("OK", "FEHL", "SKIP")
 
 

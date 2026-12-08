@@ -20,26 +20,14 @@ constexpr int ARR_ARBEIT_BAHNEN = 4;   // lane 0 (callback) + three pool workers
 class ArrZaehler {
  public:
   void erhoehe() noexcept {
-#ifdef CYPHERDJ_MUTATION_SPUR_RACK_ZAEHLER_PLAIN
-    ++w_;   // error case: a plain integer, two lanes bumping it at once is a data race (only a TSan build sees it)
-#else
     w_.fetch_add(1, std::memory_order_relaxed);
-#endif
   }
   uint64_t wert() const noexcept {
-#ifdef CYPHERDJ_MUTATION_SPUR_RACK_ZAEHLER_PLAIN
-    return w_;
-#else
     return w_.load(std::memory_order_relaxed);
-#endif
   }
 
  private:
-#ifdef CYPHERDJ_MUTATION_SPUR_RACK_ZAEHLER_PLAIN
-  uint64_t w_ = 0;
-#else
   std::atomic<uint64_t> w_{0};
-#endif
 };
 
 struct alignas(64) ArrArbeit {

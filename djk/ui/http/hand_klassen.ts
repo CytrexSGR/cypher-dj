@@ -48,6 +48,10 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   spektrum: { ...S, aktionen: { lesen: L } },
   // a live recording: a new file, never overwrites
   mix_aufnahme: { ...S, aktionen: { stand: L } },
+  // the live broadcast: reading targets and state is a read; start and stop are writes (the page's agent gate decides who may start which target)
+  sendung: { ...S, aktionen: { ziele: L, stand: L, verlauf: L } },
+  // OBS next to the studio: the state is a read; the stream, the recording and the scene are writes (the page's OBS switch gates an agent's stream start)
+  obs: { ...S, aktionen: { stand: L } },
   // the counter per voice: the read is a read, the four actions (rolle, gelobt, zu_viel, faktor) are writes of the class the stream write has
   gewissen: { ...S, aktionen: { stand: L } },
   // destructive: stops sound
@@ -135,8 +139,16 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   modulation: { ...ueberschreibt('replaces the modulation slots in a graph file of the graph folder, no undo (als writes a copy)'), aktionen: { zeige: L } },
   tags: { ...S, aktionen: { lesen: L, suchen: L, vokabular: L, gespeichert: L } },
   bibliothek_bauen: { ...S, aktionen: { stand: L, quellen: L } },
+  bibliothek_ordner: { ...S, aktionen: { quellen: L, stand: L } },
   jam: { ...S, aktionen: { stopp: stoppt('stops the transport of the module'), nach_produktion: S, takes: L, schritte: L } },
   vox: { ...S, aktionen: { regionen: L, woerter: L } },   // transkript stores a transcript in the cache, loop writes new loop files; regionen and woerter only read
+  // the CDJ export: sticks and reports are reads; planning posts to one path and only reads (the work runs in its own unit); naming and the assignment
+  // write the registry and the marker; the export copies music onto a stick and the wipe removes the studio-written library from it
+  cdj_sticks: L, cdj_stick_lesen: L, cdj_bericht: L,
+  cdj_plan: { ...L, lesendePost: ['/cdj/plan'] },
+  cdj_benennen: S, cdj_zuordnung: S,
+  cdj_export: exportiert('copies music and writes a USB stick database; runs in its own unit'),
+  cdj_leeren: loescht('removes the studio-written library from a stick'),
 };
 
 /** The class of a tool call: the aktion override if there is one, else the entry of the tool, else null (unknown tool). */

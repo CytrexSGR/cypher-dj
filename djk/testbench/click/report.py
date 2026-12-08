@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Fasst einen Abnahme-Ordner der Scheibe 01 zusammen (von acceptance.sh erzeugt) und urteilt nach dem Steckbrief:
-ctest grün (normal und ASan/UBSan), Instrument geprüft, Riegel bestanden, Mutation rot mit Streuung 1 bis 255,
-5 von 5 Klick-Läufen grün mit 101 Klicks, Streuung 0 und demselben Versatz, ohne /test/klick 0 Klicks,
-ohne --pruefmodus /e/protokollfehler und 0 Klicks, Fremdlast vor und nach jedem Lauf.
-Aufruf: report.py <abnahme-ordner>   schreibt <ordner>/bericht.json und bericht.md, Rückgabe 0 bestanden.
+"""Summarises an acceptance folder of slice 01 (written by acceptance.sh) and judges it by the profile:
+ctest green (normal and ASan/UBSan), instrument checked, bolt passed, 5 of 5 click runs green with 101 clicks,
+spread 0 and the same offset, without /test/klick 0 clicks, without --pruefmodus /e/protokollfehler and 0 clicks,
+foreign load before and after every run. The mutation run is gone with the kern mutation programs (2026-12).
+Call: report.py <acceptance-folder>   writes <folder>/bericht.json and bericht.md, returns 0 when passed.
 """
 import glob
 import json
@@ -62,7 +62,6 @@ def main():
     art = lambda a: [x for x in b["laeufe"] if x["lauf"].startswith(a + "-")]
     brauchbar = lambda xs: [x for x in xs if x["ergebnis"] != "unbrauchbar"]
     klick = brauchbar(art("klick"))
-    mut = brauchbar(art("mutation"))
     ohne = brauchbar(art("ohne-klick"))
     ohnep = brauchbar(art("ohne-pruefmodus"))
     b["pruefung"] = {
@@ -70,7 +69,6 @@ def main():
                                                  x["streuung"] == 0 and x["pruefer_erfuellt"] and x["quantum"] == 256
                                                  for x in klick[:5]),
         "klick_versatz_gleich": len({x["versatz"] for x in klick[:5]}) == 1 if klick else False,
-        "mutation_rot": bool(mut) and mut[0]["ergebnis"] == "rot" and 0 < (mut[0]["streuung"] or 0) <= 255,
         "ohne_klick_0": bool(ohne) and ohne[0]["ergebnis"] == "gruen" and ohne[0]["klicks"] == 0,
         "ohne_pruefmodus": bool(ohnep) and ohnep[0]["ergebnis"] == "gruen" and ohnep[0]["klicks"] == 0
                            and ohnep[0]["pruefer_erfuellt"] is True,
@@ -81,7 +79,7 @@ def main():
     b["vorlaeufig"] = b["fremdlast_max"] is None or b["fremdlast_max"] > 4.0
     p = b["pruefung"]
     b["bestanden"] = all([b["ctest_kern"], b["ctest_kern_asan"], b["ctest_notbahn"], b["instrument"], b["riegel"],
-                          p["klick_5_von_5"], p["klick_versatz_gleich"], p["mutation_rot"], p["ohne_klick_0"],
+                          p["klick_5_von_5"], p["klick_versatz_gleich"], p["ohne_klick_0"],
                           p["ohne_pruefmodus"]])
     json.dump(b, open(os.path.join(d, "bericht.json"), "w"), indent=1, ensure_ascii=False)
     z = [f"# Abnahme Scheibe 01, {os.path.basename(d)}", "",

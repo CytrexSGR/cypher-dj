@@ -6,11 +6,7 @@ threshold, the detector times and the two limits move while playing. The block h
 constant gain to compression and reversal. Function 0 passes the input bit-exactly.
 Run after changing the tables:  python3 build_curve.py   (writes demos/ and paneele/, deterministic).
 """
-import pathlib
-
-from build_modulation import graph, knob, panel, regler, schreibe
-
-HIER = pathlib.Path(__file__).parent
+from build_modulation import graph, knob, main_aus, panel, regler
 
 
 def kennlinie():
@@ -40,11 +36,7 @@ GERAETE = {"fx-kennlinie": kennlinie}
 
 
 def main():
-    for name, fn in GERAETE.items():
-        g, p = fn()
-        schreibe(HIER / "demos" / f"{name}.json", g)
-        schreibe(HIER / "paneele" / f"{name}.json", p)
-        print(f"wrote {name}: {len(g['knoten'])} nodes, {len(g['kanten'])} edges")
+    main_aus(GERAETE)
 
 
 if __name__ == "__main__":

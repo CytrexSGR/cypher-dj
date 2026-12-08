@@ -81,9 +81,6 @@ bool Stellwerk::ki_spur(int64_t id, Quelle quelle, const char* kanaele) {
     kanaele_da = true;
   }
   quittung_befehl(id, quelle, Status::angenommen, jetzt_, Grund::kein);
-#ifdef CYPHERDJ_MUTATION_KI_SPUR_ERSETZT_ALLES
-  kanaele_da = spuren_da = true;   // Fehlerfall: spur/0 allein leert die Kanal-Liste, S2 löscht die Kanäle des Leitstands
-#endif
   if (kanaele_da || !spuren_da) ki_spur_ = neu;   // leer oder mit Kanälen: Kanal-Liste
   quittung_befehl(id, quelle, Status::fertig, jetzt_, Grund::kein);
   return true;

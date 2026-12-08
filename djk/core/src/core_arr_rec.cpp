@@ -20,9 +20,6 @@ ArrLage Kern::rec_arr_lage() const {
 
 void Kern::rec_alt_melden(RecSpur* p) {   // der abgelöste oder abgelehnte RecSpur geht zur Freigabe an den Netz-Faden (nie im Callback freigeben)
   if (!p) return;
-#ifdef CYPHERDJ_MUTATION_REC_ALT_NICHT_ZURUECK
-  return;   // mutation: the unused or replaced RecSpur is never handed back, the net thread never frees it
-#endif
   Ereignis x{};
   x.art = Ereignis::REC_ALT;
   x.sample = sample_;
@@ -32,9 +29,6 @@ void Kern::rec_alt_melden(RecSpur* p) {   // der abgelöste oder abgelehnte RecS
 
 void Kern::rec_midi_alt_melden(RecMidi* p) {   // 1.8 T7a: the RecMidi that was not adopted, or the last one after the last MIDI bit went, goes back to the net thread
   if (!p) return;
-#ifdef CYPHERDJ_MUTATION_REC_ALT_NICHT_ZURUECK
-  return;
-#endif
   Ereignis x{};
   x.art = Ereignis::REC_ALT;
   x.fassung = 1;   // the tag: zeiger is a RecMidi*, no new event number (D21)
@@ -68,7 +62,6 @@ void Kern::einsortieren_rec(const Befehl& c, double beat0) {
       if (c.nr < 1 || c.nr > ARR_SPUREN) { rec_alt_melden(neu); return ab("spur_bereich"); }
       // 1.8 S3 (D12): the same input in the same mode only changes the monitor. That is done in place, in the callback, at any time (also while recording and while the
       // thread closes the last file); the armed set does not change, so neither aendern_erlaubt() nor zu_viele_scharf apply. The unused new RecSpur goes back to the net thread.
-#ifndef CYPHERDJ_MUTATION_REC_MONITOR_NICHT_VOR_ORT
       if (neu) {
         if (const RecSpur* live = aufnahme_.spur(c.nr); live && live->eingang == neu->eingang && live->modus == neu->modus) {
           const_cast<RecSpur*>(live)->monitor.store(neu->monitor.load(std::memory_order_relaxed), std::memory_order_relaxed);
@@ -78,13 +71,10 @@ void Kern::einsortieren_rec(const Befehl& c, double beat0) {
           return;
         }
       }
-#endif
       if (!aufnahme_.aendern_erlaubt()) { rec_alt_melden(neu); return ab("aufnahme_laeuft"); }   // auch solange der Faden die Datei des letzten Takes noch schließt (m1)
       if (neu && aufnahme_.scharf_ohne(c.nr) >= REC_MAX_ARM) { rec_alt_melden(neu); return ab("zu_viele_scharf"); }
       rec_alt_melden(aufnahme_.setze(c.nr, neu));
-#ifndef CYPHERDJ_MUTATION_LIVE_AUS_BEI_DISARM_FEHLT
       arr_->live_spur_aus(c.nr - 1, sample_);   // 1.8 T7b: the bit goes, a key held on this track gets its off now (the take is not running: aendern_erlaubt above)
-#endif
       rec_midi_alt_melden(aufnahme_.setze_midi(c.nr, false, nullptr));   // 1.8 T7a: one input per track, an audio arm or a disarm clears the MIDI bit of the track
       quittung(c.id, c.quelle, 1, sample_, beat0);
       quittung(c.id, c.quelle, 3, sample_, beat0);
@@ -102,17 +92,10 @@ void Kern::einsortieren_rec(const Befehl& c, double beat0) {
         const Karte& k = plan_.karte();
         const int64_t frueh = sample_ + zyklus_n_;
         const double p0 = arr_->projekt_beat_bei(k, frueh);
-#ifdef CYPHERDJ_MUTATION_REC_TAKT_VIER   // failure case (test_arr_taktart): the take waits for a bar of 4 beats, whatever the meter
-        const double nd = 4.0;
-#else
         const double nd = static_cast<double>(takt_beats_);
-#endif
         const double p = nd * std::ceil(p0 / nd);
         ab_sample = arr_->sample_bei_projekt_beat(k, p, frueh);
         if (const int64_t w = arr_->naht_bei(k, frueh); w >= 0 && ab_sample >= w) ab_sample = w;
-#ifdef CYPHERDJ_MUTATION_REC_LAUFEND_SOFORT
-        ab_sample = frueh;   // mutation: no wait for the bar, the take begins in the next cycle
-#endif
         if (ab_sample < frueh) ab_sample = frueh;   // rounding at the bar itself: never a start in the past
       }
       if (const char* g = aufnahme_.starte(c.id, c.nr, c.fassung, ist_cypher(c.quelle), sample_, rec_arr_lage(), c.versatz_f, ab_sample, c.politik)) return ab(g);
@@ -151,21 +134,11 @@ void Kern::rec_zustand_melden(int64_t n0, int n) {   // /zustand/rec: 10 Hz beim
   z.rec_scharf = aufnahme_.scharf();
   z.rec_midi_scharf = aufnahme_.midi_scharf();   // 1.8 T7a: eingang 30, next to the audio count
   z.rec_luecken = static_cast<int64_t>(aufnahme_.luecken());
-#ifdef CYPHERDJ_MUTATION_REC_VORHALT_NULL
-  z.fassung = 0;   // Fehlerfall (1.8 S0): der Ausgangsvorhalt fehlt im Bericht
-#elif defined(CYPHERDJ_MUTATION_REC_VORHALT_OHNE_PDC)
-  z.fassung = mixer_->limiter_vorhalt() + mixer_->kanal_latenz();   // error case (1.8 T2): the delay compensation of the insert chains is left out of the report
-#else
   // 1.8 S0 (D9): what the core delays its master against the timeline. 1.8 T2: plus the delay compensation of the playback in force (pdc_latenz), because the music
   // sounds that many samples after the transport (the export skips exactly that much); a take recorded against the sounding music has to be shifted by it too.
   z.fassung = mixer_->limiter_vorhalt() + mixer_->kanal_latenz() + arr_->pdc_latenz();
-#endif
   z.nframes = n;   // 1.8 S0: Zyklusgröße des Callbacks (quantum)
-#ifdef CYPHERDJ_MUTATION_REC_ARR_BEAT_KERN
-  z.arr_beat = arr_->status() == ArrStatus::spielt ? plan_.karte().beat_at(static_cast<double>(n0)) : 0.0;   // Fehlerfall (m2): der Kern-Beat statt des Projekt-Beats
-#else
   z.arr_beat = arr_->status() == ArrStatus::spielt ? arr_->zustand(plan_.karte(), n0).projekt_beat : 0.0;     // Projekt-Beat wie /zustand/arr (m2)
-#endif
   melde(z);
 }
 

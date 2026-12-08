@@ -47,15 +47,9 @@ inline int beats_einheit(const ArrWarp& w, double b) noexcept {
 
 // Index i des Segments [beat[i], beat[i+1]), in dem b liegt; vor dem ersten Marker 0, hinter dem letzten n − 2 (Randsegment).
 inline int warp_segment(const ArrWarp& w, double b) noexcept {
-#ifdef CYPHERDJ_MUTATION_ARR_WARP_ERSTES_SEGMENT
-  (void)w;
-  (void)b;
-  return 0;   // Fehlerfall: nur das erste Segment, die Abbildung ist eine Gerade durch die ersten beiden Marker
-#else
   const double* ende = w.beat + (w.n - 1);                    // der letzte Marker beginnt kein Segment
   const int i = static_cast<int>(std::upper_bound(w.beat, ende, b) - w.beat) - 1;
   return i < 0 ? 0 : i;
-#endif
 }
 
 // Quell-Frame (gebrochen) zum Clip-Beat b

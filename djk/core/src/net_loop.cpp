@@ -13,25 +13,14 @@
 
 #include "cypherdj/loop.h"
 #include "cypherdj/net.h"
+#include "cypherdj/net_help.h"
 
 namespace cdj {
 
 namespace v = cypherdj::osc;
 
-namespace {
-
-void kopiere(char* ziel, const char* quelle, size_t n) {
-  std::strncpy(ziel, quelle, n - 1);
-  ziel[n - 1] = '\0';
-}
-
-bool quelle_ok(const char* q) {
-  for (const auto& n : v::werte::quelle)
-    if (n == q) return true;
-  return false;
-}
-
-}  // namespace
+using netz_hilfe::kopiere;
+using netz_hilfe::quelle_ok;
 
 bool Netz::loop_paket(const v::Adresse* a, const osc::Nachricht& m) {
   const bool rec = a->pfad == v::k_loop_rec.pfad;
@@ -207,20 +196,14 @@ bool Netz::loop_ereignis(const Ereignis& e) {
   }
   if (e.art == Ereignis::MIX_ZUSTAND) {  // 1.15 A6, §5.5d /zustand/mix ,sfffff: gate, multiband low/mid/high, limiter reduction (>= 0)
     osc::Schreiber s(v::zustand_mix);
-#ifndef CYPHERDJ_MUTATION_MIX_FELDER_VERTAUSCHT
     s.s(e.pfad).f(e.pegel[0]).f(e.pegel[1]).f(e.pegel[2]).f(e.pegel[3]).f(e.pegel[4]);
-#else   // error case: low and high band swapped
-    s.s(e.pfad).f(e.pegel[0]).f(e.pegel[3]).f(e.pegel[2]).f(e.pegel[1]).f(e.pegel[4]);
-#endif
     an_alle(s);
     return true;
   }
   if (e.art == Ereignis::INS_GR) {  // 1.10 slice 4a, §5.5f /e/ins_gr ,sf: pfad = ins/komp/<n>, gain reduction of the pooled compressor stage (>= 0)
     osc::Schreiber s(v::e_ins_gr);
-#ifndef CYPHERDJ_MUTATION_INS_GR_NICHT_GEROUTET
     s.s(e.pfad).f(e.wert);
     an_alle(s);
-#endif  // error case: the event is dropped as before the route existed
     return true;
   }
   if (e.art == Ereignis::STUFE_PEGEL) {  // device faces T9, §5.5g /e/stufe_pegel ,sff: pfad = ins/komp/<n>, ins/lim/<n> or komp/<channel>, input and output peak in dBFS (-200 for none)

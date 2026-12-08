@@ -25,6 +25,7 @@
 #include "cypherdj/arr_instrument_host_sink.h"
 #include "cypherdj/spielhilfe.h"
 #include "check.h"
+#include "measure.h"
 #include "alloc_intercept.h"   // last: replaces malloc and relatives. Exactly one translation unit per program includes it.
 
 using namespace arrtest;
@@ -51,11 +52,7 @@ struct Sinken {
 // level proportional to the pitch: hz of the note x 0.001 x gate
 const char* G = R"({"format":"baukasten/2","name":"t","stimmen":2,"knoten":[{"id":"n","art":"note"},{"id":"m","art":"mul","b":0.001},{"id":"v","art":"mul"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"m.a"},{"von":"m.aus","nach":"v.a"},{"von":"n.gate","nach":"v.b"},{"von":"v.aus","nach":"o.x"}]})";
 
-float spitze(const std::vector<float>& v, int64_t a, int64_t b) {
-  float m = 0.0f;
-  for (int64_t i = std::max<int64_t>(a, 0); i < b && i < static_cast<int64_t>(v.size()); ++i) m = std::max(m, std::fabs(v[i]));
-  return m;
-}
+float spitze(const std::vector<float>& v, int64_t a, int64_t b) { return messen::spitze_f_geklammert_a(v, a, b); }
 
 struct BkLauf {
   std::unique_ptr<Treiber> tp{new Treiber()};

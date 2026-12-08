@@ -150,8 +150,7 @@ inline constexpr InsBindung INS_BINDUNG[] = {
     {sw::Rolle::ins_bild_mono_unter, ArrInsArt::bild, "ins/bild/", ARR_INS_BILD, 6, 0, 0, 0, 0, 0},
 };
 
-// The pool constants of the core equal "instanzen" of the contract (the mutation INS_POOL_PLUS_EINS raises them on purpose, test_arr_inserts_4b case 5).
-#ifndef CYPHERDJ_MUTATION_INS_POOL_PLUS_EINS
+// The pool constants of the core equal "instanzen" of the contract.
 static_assert(ARR_INS_KOMP == 160, "ARR_INS_KOMP must equal instanzen in insert_module.json");
 static_assert(ARR_INS_EQ == 160, "ARR_INS_EQ must equal instanzen in insert_module.json");
 static_assert(ARR_INS_SAETT == 32, "ARR_INS_SAETT must equal instanzen in insert_module.json");
@@ -163,7 +162,6 @@ static_assert(ARR_INS_GATE == 16, "ARR_INS_GATE must equal instanzen in insert_m
 static_assert(ARR_INS_MB == 8, "ARR_INS_MB must equal instanzen in insert_module.json");
 static_assert(ARR_INS_TRANS == 32, "ARR_INS_TRANS must equal instanzen in insert_module.json");
 static_assert(ARR_INS_BILD == 16, "ARR_INS_BILD must equal instanzen in insert_module.json");
-#endif
 // The rows per stage of the core equal the rows per instance of the contract.
 static_assert(INS_KOMP_PARAM == 12, "INS_KOMP_PARAM must equal the rows per instance in insert_module.json");
 static_assert(INS_EQ_PARAM == 86, "INS_EQ_PARAM must equal the rows per instance in insert_module.json");

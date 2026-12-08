@@ -36,9 +36,6 @@ int main() {
   o.sinus('c', 400000, 1000.0, 0.5f);   // the sha of the fixture clips is 64 times 'c'
   std::string text = text0;
   for (size_t at; (at = text.find("@AUDIO@")) != std::string::npos;) text.replace(at, 7, o.pfad + "/audio");
-#ifdef CYPHERDJ_MUTATION_NAHT_PM_UMBENANNT
-  for (size_t at; (at = text.find("\"pm\"")) != std::string::npos;) text.replace(at, 4, "\"master\"");   // the key the page wrote before the seam fix
-#endif
   o.roh(1, text);
   cdj::SpeicherKonto konto(100LL << 20);
   cdj::ArrAudioCache cache(&konto, 50LL << 20, false);

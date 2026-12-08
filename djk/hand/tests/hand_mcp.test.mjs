@@ -24,7 +24,8 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'live_oeffnen', 'modul_export', 'modul_leeren', 'modul_stems', 'modul_stand', 'modul_tonart', 'modul_blend',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
   'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'mix_runde', 'steckfeld', 'modulation', 'loopdeck', 'graph_studio', 'session',
-  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'vox', 'inhalt', 'maschine', 'ueberblick', 'gewissen', 'schritte'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
+  'cdj_sticks', 'cdj_stick_lesen', 'cdj_benennen', 'cdj_zuordnung', 'cdj_plan', 'cdj_export', 'cdj_bericht', 'cdj_leeren',
+  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'sendung', 'obs', 'vox', 'inhalt', 'maschine', 'ueberblick', 'gewissen', 'schritte', 'bibliothek_ordner'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
   //   // 1.16 rest U5; 1.9 T2.5 proj_kits; 1.14 comping S1 T9; D1 S2 (Spec 3.5), Paket 1.18 E-b, Paket 1.13 Warp, Slice 6 Stems
 
 async function aufbau(t, antworten, env) {
@@ -1025,6 +1026,9 @@ test('S6: Beschreibungen nennen die Gründe und das Feld stumm (Pin)', async (t)
   const { c } = await aufbau(t, () => undefined);
   const T = Object.fromEntries((await c.listTools()).tools.map((x) => [x.name, x.description]));
   for (const g of ['keine_gpu', 'nur_andreas_spur', 'ki_gestoppt', 'stems_loop']) assert.match(T.proj_stems, new RegExp(g), g);
+  assert.match(T.proj_stems, /htdemucs/, 'the CPU way is named');
+  assert.match(T.proj_stems, /geraet auto/, 'the device switch is named');
+  assert.doesNotMatch(T.proj_stems, /stems_nur_gpu/, 'the old refusal is gone');
   assert.match(T.proj_aendern, /clip_aendern \{[^}]*stumm\?/, 'clip_aendern nennt stumm');
   assert.match(T.proj_lage, /stems/, 'proj_lage nennt das Feld stems');
 });
@@ -1087,15 +1091,15 @@ test('S6 T9: Abfrage 409 beendet sofort mit unbekannt und detail', async (t) => 
 });
 
 test('S6 T9: Start: spur_id und geraet gehen an den Server; detail der Ablehnung kommt mit; Frist 20 min und geraet stehen in der Beschreibung', async (t) => {
-  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/proj/stems' ? [400, { fehler: 'argument_ungueltig', text: 'bad', detail: "geraet: 'cpu' or 'gpu'" }] : undefined));
+  const { c, gesehen } = await aufbau(t, (m, u) => (u === '/proj/stems' ? [400, { fehler: 'argument_ungueltig', text: 'bad', detail: "geraet: 'auto', 'gpu' or 'cpu'" }] : undefined));
   const r = await c.callTool({ name: 'proj_stems', arguments: { spur_id: 's2', geraet: 'gpu', von_beat: 1 } });
   assert.equal(r.isError, true);
-  assert.equal(JSON.parse(r.content[0].text).detail, "geraet: 'cpu' or 'gpu'");
+  assert.equal(JSON.parse(r.content[0].text).detail, "geraet: 'auto', 'gpu' or 'cpu'");
   assert.deepEqual(gesehen.find((g) => g.pfad === '/proj/stems').koerper, { spur_id: 's2', von_beat: 1, geraet: 'gpu' });
   const T = (await c.listTools()).tools.find((x) => x.name === 'proj_stems');
   assert.match(T.description, /up to 20 min \(DJK_HAND_FRIST_PROJ_STEMS_MS\)/);
   assert.match(T.description, /unbekannt/);
-  assert.deepEqual(T.inputSchema.properties.geraet.enum, ['cpu', 'gpu']);
+  assert.deepEqual(T.inputSchema.properties.geraet.enum, ['auto', 'gpu', 'cpu']);
 });
 
 // Slice 7: proj_zusammenfuehren posts the three fields with source cypher to /proj/zusammenfuehren?antwort=kurz,

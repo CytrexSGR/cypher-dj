@@ -22,7 +22,6 @@
 //  (13) schlaf_holder_bus_ring: a bus that was never fed, with a long delay, gets one block of NOISE colour (knob by setze_sofort, then back): the
 //      noise sits in the delay ring while the output, the tap and every filter state are exactly zero. The ring check keeps the bus awake: bit-equal
 //  Tests 9 and 10 compare block by block (the record is cleared after each comparison), so they stay linear.
-// Mutation CYPHERDJ_MUTATION_SCHLAF_OHNE_RUHIG (no ruhig() / holder checks) must turn (2) or (3) red.
 #include <cmath>
 #include <cstdint>
 #include <cstring>

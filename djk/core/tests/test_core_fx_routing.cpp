@@ -7,8 +7,7 @@
 //     (c) Hüllkurven-Ring von deck/2 zeigt das Echo-Fenster bei insert, bei post_fader nicht,
 //     und zurück auf post_fader: wieder wie (a).
 //   Fall 2 (d): Umschalten bei laufendem Deck und offenem Fader (Träger 200 Hz, Echo Wet 1): der größte Sample-Sprung im
-//     Umschaltfenster höchstens 1,5 mal der im Fenster gleicher Länge davor, in beide Richtungen. Die Mutation
-//     CYPHERDJ_MUTATION_FX_ROUTING_HART (Weg ohne Gleiten tauschen, Leitung sofort leer) macht diesen Fall rot.
+//     Umschaltfenster höchstens 1,5 mal der im Fenster gleicher Länge davor, in beide Richtungen.
 //   Fall 3 (e): source cypher gets 1, 2, 3 and the event (strand 11: no nur_hand), value 2 gets 6 ausserhalb_bereich;
 //     after Stop Cypher (KI_STOPP) cypher gets 6 ki_gestoppt and nothing changes; andreas still gets 1, 2, 3 and the event. (Die Vorgabe 0 nach /e/neustart meldet das Netz: test_netz_neustart.)
 #include <unistd.h>

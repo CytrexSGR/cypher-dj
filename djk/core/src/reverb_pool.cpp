@@ -149,12 +149,6 @@ void HallPool::spaet_zaehlen(Konto k) {
   spaet_[k].fetch_add(1, std::memory_order_relaxed);
   ++fenster_[k][fenster_pos_];
   if (++fenster_summe_[k] > SPAET_MAX) aus_faellig_[k] = true;
-#ifdef CYPHERDJ_MUTATION_SPUR_KONTO_GETEILT   // a track late event also counts in the HALL window (test_hall_pool case 8 must go red)
-  if (k == SPUR) {
-    ++fenster_[HALL][fenster_pos_];
-    if (++fenster_summe_[HALL] > SPAET_MAX) aus_faellig_[HALL] = true;
-  }
-#endif
 }
 
 bool HallPool::hole_zurueck(int w, bool als_spaet) {
@@ -164,12 +158,7 @@ bool HallPool::hole_zurueck(int w, bool als_spaet) {
   if (!x.st.compare_exchange_strong(erw, ZURUECK, std::memory_order_acq_rel)) return false;
   const Konto k = x.konto;
   zurueck_[k].fetch_add(1, std::memory_order_relaxed);
-#ifdef CYPHERDJ_MUTATION_SPUR_ZUERUECK_ZAEHLT_SPAET   // the track take-back counts late like the Hall one (test_hall_pool case 9 must go red)
-  (void)als_spaet;
-  spaet_zaehlen(k);
-#else
   if (k == HALL || als_spaet) spaet_zaehlen(k);
-#endif
   x.st.store(FREI, std::memory_order_release);   // the worker saw bereit at most as a stale value; its CAS now fails
   return true;
 }
@@ -177,15 +166,10 @@ bool HallPool::hole_zurueck(int w, bool als_spaet) {
 bool HallPool::bis_fertig(W& x, Konto k, int64_t grenze_ns, bool abkoppeln, bool& verpasst) {
   // true: stop waiting here (abkoppeln); the report itself happens at the moment the limit passes, a test thread may wait for it
   auto grenze_erreicht = [&]() -> bool {
-#ifndef CYPHERDJ_MUTATION_SPUR_GRENZE_BLIND   // warte never reports a missed limit (test_hall_pool case 13 must go red)
     verpasst = true;
     haengt_[k].fetch_add(1, std::memory_order_relaxed);
     if (k == SPUR) aus_faellig_[SPUR] = true;
     return abkoppeln;
-#else
-    grenze_ns = 0;   // as if there were no limit: wait on, nothing counted
-    return false;
-#endif
   };
   uint32_t s;
   const int64_t bis = mono_ns() + spin_ns_;
@@ -250,11 +234,7 @@ bool HallPool::warte_bis(int w, int64_t grenze_ns) {
   const Konto k = x.konto;
   const bool war_fertig = s == FERTIG;
   bool verpasst = false;
-#ifdef CYPHERDJ_MUTATION_POOL_ABKOPPELN_WARTET   // warte_bis keeps waiting past the limit like warte (test_hall_pool case 16 must go red)
-  const bool abkoppeln = false;
-#else
   const bool abkoppeln = true;
-#endif
   const bool fertig_ = war_fertig || bis_fertig(x, k, grenze_ns, abkoppeln, verpasst);
   // the late event of a HALL job is counted once: here when it is left behind (warte would count it on return), never again at einsammeln
   const bool spaet = k == HALL && !war_fertig && mono_ns() - x.t_schicke > frist_ns_.load(std::memory_order_relaxed);
@@ -315,10 +295,8 @@ bool HallPool::wieder_an(Konto k) {
 
 uint32_t HallPool::block_anfang() {
   uint32_t eingesammelt = 0;
-#ifndef CYPHERDJ_MUTATION_POOL_NICHT_EINSAMMELN   // a decoupled worker is never collected (test_hall_pool case 16 must go red)
   for (int i = 0; i < n_; ++i)
     if (w_[i].abgekoppelt.load(std::memory_order_relaxed) && einsammeln(i)) eingesammelt |= 1u << i;
-#endif
   for (int k = 0; k < N_KONTEN; ++k)
     if (aus_faellig_[k] && alle_frei()) {
       an_[k].store(false, std::memory_order_release);

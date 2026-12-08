@@ -41,3 +41,14 @@ test('route GET /graphen/modulation_katalog answers from the graph folder', asyn
   assert.ok(ja.j.ziele.length > 0);
   assert.equal((await ruf(url, 'GET', '/graphen/modulation_katalog?name=nix')).code, 404);
 });
+
+test('catalog: the takt source (bar-locked, phase from the host beat) is described and pinned to the Rust parser', () => {
+  const r = liesKatalog('g', ordner());
+  assert.deepEqual(r.j.takt_quelle.formen, ['sinus', 'dreieck', 'saege', 'quadrat']);
+  assert.equal(r.j.takt_quelle.beats_max, 256);
+  assert.equal(r.j.takt_quelle.bipolar, true);
+  const rust = fs.readFileSync(new URL('../../instruments/modular_dsp/src/modmatrix.rs', import.meta.url), 'utf8');
+  const formen = /const TAKT_FORMEN: \[&str; \d+\] = \[([^\]]*)\]/.exec(rust)[1].split(',').map((s) => s.trim().replace(/"/g, ''));
+  assert.deepEqual(r.j.takt_quelle.formen, formen, 'order = the lfo form number');
+  assert.equal(r.j.takt_quelle.beats_max, Number(/const TAKT_MAX: f32 = ([\d.]+);/.exec(rust)[1]));
+});

@@ -88,11 +88,7 @@ void ArrInserts::rechne_bk(int s, float* l, float* r, int m, ArrArbeit& a) {
     cypher_bk_takt(b.alt, takt_beat0_, takt_bps_);
     cypher_bk_effekt(b.alt, l, r, ol, orr, static_cast<size_t>(m));
     for (int t = 0; t < m; ++t) {
-#ifdef CYPHERDJ_MUTATION_INS_BK_WECHSEL_HART
-      const float g = 0.0f;   // error case: the old instance is cut at the first sample of the block (a step)
-#else
       const float g = static_cast<float>(m - 1 - t) / static_cast<float>(m);
-#endif
       nl[t] += g * (ol[t] - nl[t]);
       nr[t] += g * (orr[t] - nr[t]);
     }

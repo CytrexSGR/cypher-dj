@@ -75,6 +75,7 @@ def test_negativ_kontrolle_harmlose_aenderungen_bleiben_gruen(kopie):
 
 HAND_MJS = "djk/contract/mock_core/hand.mjs"
 VERTRAG_MJS = "djk/contract/mock_core/contract.mjs"
+REGLER_ZEILEN_TS = "djk/contract/controls_lines.ts"   # the one table both TS mirrors (Attrappe, controls_info.ts) expand
 NAMEN_CPP = "djk/core/hand/src/names.cpp"
 MAPPING_H = "djk/core/hand/include/hand/mapping.h"
 MAPPING_CPP = "djk/core/hand/src/mapping.cpp"
@@ -137,9 +138,9 @@ MUTATIONEN = [
     (NAMEN_CPP, '{"slip", DeckAktion::slip}', '{"slip", DeckAktion::slip}, {"pfl", DeckAktion::slip}',
      "Ausnahme veraltet (tritt nicht mehr auf, streichen): ('A03 names.cpp', 'pfl')"),
     # ---- Regler-Teil (REGLER, ZIELE, PFAD, Regler-Ziele der Mappings)
-    (VERTRAG_MJS, "'master/kleber': R(LIN, 0, 1, 0), ", "",
+    (REGLER_ZEILEN_TS, "['master/kleber', r('linear', 0, 1, 0)], ", "",
      "Regler: R04 curves.js ZIELE enthält master/kleber, attrappe REGLER nicht"),
-    (VERTRAG_MJS, "'cue/pegel': R(DB", "'cue/pegelx': R(DB",
+    (REGLER_ZEILEN_TS, "['cue/pegel', ", "['cue/pegelx', ",
      "Regler: attrappe REGLER kennt cue/pegelx, R06 hand_bedienung.PFAD lehnt es ab"),
     (KURVEN_JS, "'xfader', 'master/pegel',", "'xfader', 'master/pegelx',",
      "Regler: R04 curves.js ZIELE enthält master/pegelx, attrappe REGLER nicht"),
@@ -155,10 +156,8 @@ MUTATIONEN += [
     (KURVEN_JS, "...SPUREN.flatMap((n) => SPUR_ZIELE.map((p) => `spur/${n}/${p}`)),",
      "...SPUREN.flatMap((n) => SPUR_ZIELE.filter((p) => n !== 1 || p !== 'pan').map((p) => `spur/${n}/${p}`)),",
      "Spur-Regler=Kern: R04 curves.js ZIELE fehlt: spur/1/pan"),   # die Mutation aus Spec A11
-    (VERTRAG_MJS, "REGLER.set(`spur/${n}/solo`", "REGLER.set(`spur/${n}/soli`",
+    (REGLER_ZEILEN_TS, "['solo', SW], ['filter'", "['soli', SW], ['filter'",
      "Spur-Regler=Kern: R03 Attrappe REGLER fehlt: spur/1/solo"),
-    ("djk/conductor/src/controls_info.ts", "tabelle.set(`spur/${n}/mute`, { pfad: `spur/${n}/mute`",
-     "tabelle.set(`spur/${n}/mutx`, { pfad: `spur/${n}/mutx`", "Spur-Regler=Kern: R05 controls_info.ts fehlt: spur/1/mute"),
     ("docs/architecture/INTERFACES.md", "| `spur/<n>/solo` | Schalter |", "| `spur/<n>/solx` | Schalter |",
      "Spur-Regler=Kern: R02 INTERFACES §1.5 fehlt: spur/1/solo"),
     ("djk/core/signalbox/src/controls.cpp", '"spur/%d/pan"', '"spur/%d/balance"',
@@ -192,12 +191,8 @@ MUTATIONEN += [
 MUTATIONEN += [
     ("djk/ui/public/curves.js", "spur_fader: { typ: 'fader_db', min: -200, max: 6,",
      "spur_fader: { typ: 'fader_db', min: -200, max: 0,", "Spur-Fader-Bereich=Kern: R04 curves.js"),
-    (VERTRAG_MJS, "REGLER.set(`spur/${n}/fader`, { ...R(DB, -200, 6, 0)",
-     "REGLER.set(`spur/${n}/fader`, { ...R(DB, -200, 0, 0)", "Spur-Fader-Bereich=Kern: R03 Attrappe REGLER"),
-    ("djk/conductor/src/controls_info.ts",
-     "tabelle.set(`spur/${n}/fader`, { pfad: `spur/${n}/fader`, kanal: null, ...r('db', -200, 6, 0) });",
-     "tabelle.set(`spur/${n}/fader`, { pfad: `spur/${n}/fader`, kanal: null, ...r('db', -200, 0, 0) });",
-     "Spur-Fader-Bereich=Kern: R05 controls_info.ts"),
+    (REGLER_ZEILEN_TS, "const SPUR: Satz = [\n  ['fader', r('db', -200, 6, 0)]", "const SPUR: Satz = [\n  ['fader', r('db', -200, 0, 0)]",
+     "Spur-Fader-Bereich=Kern: R03 Attrappe REGLER"),
     ("docs/architecture/INTERFACES.md", "| `spur/<n>/fader` | dB | −200 bis +6 |", "| `spur/<n>/fader` | dB | −200 bis 0 |",
      "Spur-Fader-Bereich=Kern: R02 INTERFACES §1.5"),
 ]
@@ -208,16 +203,14 @@ MUTATIONEN += [
     (KURVEN_JS, "...GRUPPEN.flatMap((n) => SPUR_REGLER.map((p) => `grp/${n}/${p}`)),",
      "...GRUPPEN.flatMap((n) => SPUR_REGLER.filter((p) => n !== 1 || p !== 'pan').map((p) => `grp/${n}/${p}`)),",
      "Routing-Regler=Kern: R04 curves.js ZIELE fehlt: grp/1/pan"),
-    (VERTRAG_MJS, "REGLER.set(`grp/${n}/solo`", "REGLER.set(`grp/${n}/soli`", "Routing-Regler=Kern: R03 Attrappe REGLER fehlt: grp/1/solo"),
-    ("djk/conductor/src/controls_info.ts", "tabelle.set(`grp/${n}/mute`, { pfad: `grp/${n}/mute`",
-     "tabelle.set(`grp/${n}/mutx`, { pfad: `grp/${n}/mutx`", "Routing-Regler=Kern: R05 controls_info.ts fehlt: grp/1/mute"),
+    (REGLER_ZEILEN_TS, "['solo', SW], ['cue', SW]]", "['soli', SW], ['cue', SW]]", "Routing-Regler=Kern: R03 Attrappe REGLER fehlt: grp/1/solo"),
     ("docs/architecture/INTERFACES.md", "| `grp/<n>/solo` | Schalter |", "| `grp/<n>/solx` | Schalter |",
      "Routing-Regler=Kern: R02 INTERFACES §1.5 fehlt: grp/1/solo"),
     ("djk/core/signalbox/src/controls.cpp", '"grp/%d/pan"', '"grp/%d/balance"',
      "Routing-Regler=Kern: R03 Attrappe REGLER steht ohne Vertrag: grp/1/pan"),
     ("djk/ui/hand_operation.ts", "|^pm\\/fader$|^(spur", "|^(spur", "Routing-Regler: R06 hand_bedienung.PFAD lehnt pm/fader ab"),
     ("djk/contract/schemas/defs.schema.json", "|pm/fader|(spur/", "|pm/fadex|(spur/", "Routing-Regler: R07 defs.schema.json regler_pfad lehnt pm/fader ab"),
-    (VERTRAG_MJS, "REGLER.set('pm/fader', { ...R(DB, -200, 6, 0), kanal: null });", "REGLER.set('pm/fader', { ...R(DB, -200, 0, 0), kanal: null });",
+    (REGLER_ZEILEN_TS, "yield z('pm/fader', null, r('db', -200, 6, 0));", "yield z('pm/fader', null, r('db', -200, 0, 0));",
      "Routing-Fader-Bereich=Kern: R03 Attrappe REGLER"),
 ]
 
@@ -227,10 +220,10 @@ MUTATIONEN += [
     (KURVEN_JS, "...BK_KANAELE.flatMap((k) => Array.from({ length: 64 }, (_, i) => `${k}/bk/${i + 1}`)),",
      "...BK_KANAELE.filter((k) => !k.startsWith('pad/')).flatMap((k) => Array.from({ length: 64 }, (_, i) => `${k}/bk/${i + 1}`)),",
      "bk-Regler=Kern: R04 curves.js ZIELE fehlt: pad/1/bk/1"),
-    (VERTRAG_MJS, "for (const k of BK_KANAELE) for (let n = 1; n <= BK_REGLER_N; n++) REGLER.set(",
-     "for (const k of BK_KANAELE) for (let n = 1; n <= 63; n++) REGLER.set(", "bk-Regler=Kern: R03 Attrappe REGLER fehlt: deck/1/bk/64"),
-    ("djk/conductor/src/controls_info.ts", "for (let n = 1; n <= BK_REGLER_N; n++) setze(`${k}/bk/${n}`, k, BK_ZEILE);",
-     "for (let n = 2; n <= BK_REGLER_N; n++) setze(`${k}/bk/${n}`, k, BK_ZEILE);", "bk-Regler=Kern: R05 controls_info.ts fehlt: deck/1/bk/1"),
+    (REGLER_ZEILEN_TS, "for (const k of BK_KANAL_CONTAINER) for (const n of bis(pultBkN))",
+     "for (const k of BK_KANAL_CONTAINER) for (const n of bis(pultBkN - 1))", "bk-Regler=Kern: R03 Attrappe REGLER fehlt: deck/1/bk/64"),
+    (REGLER_ZEILEN_TS, "for (const k of BK_KANAL_CONTAINER) for (const n of bis(pultBkN))",
+     "for (const k of BK_KANAL_CONTAINER) for (const n of bis(pultBkN - 1))", "bk-Regler=Kern: R05 controls_info.ts fehlt: deck/1/bk/64"),
     ("docs/architecture/INTERFACES.md", "| all; only `<container>` = deck/1, deck/2, pad/1, pad/2 |", "| all; only `<container>` = deck/1, deck/2, pad/1 |",
      "bk-Regler=Kern: R02 INTERFACES §1.5 fehlt: pad/2/bk/1"),
     ("djk/ui/hand_operation.ts", "|^(deck\\/[12]|erz\\/(1|2|3|5|6|7|9|10)|pad\\/[12]|fx\\/[34]|master)\\/bk\\/([1-9]|[1-5][0-9]|6[0-4])$/;", "|^(deck\\/[12]|erz\\/(1|2|3|4|5|6|7|9|10)|pad\\/[12]|fx\\/[34]|master)\\/bk\\/([1-9]|[1-5][0-9]|6[0-4])$/;",
@@ -256,10 +249,8 @@ MUTATIONEN += [
      "bk-Regler: R06 hand_bedienung.PFAD nimmt fx/1/bk/1 an"),
     (KURVEN_JS, "  ...BK_SEND_KANAELE.flatMap((k) => Array.from({ length: 64 }, (_, i) => `${k}/bk/${i + 1}`)),", "",
      "bk-Regler=Kern: R04 curves.js ZIELE fehlt: fx/3/bk/1"),
-    (VERTRAG_MJS, "for (const k of BK_SEND_KANAELE) for (let n = 1; n <= BK_REGLER_N; n++) REGLER.set(",
-     "for (const k of BK_SEND_KANAELE) for (let n = 1; n <= 63; n++) REGLER.set(", "bk-Regler=Kern: R03 Attrappe REGLER fehlt: fx/3/bk/64"),
-    ("djk/conductor/src/controls_info.ts", "for (let m = 1; m <= BK_REGLER_N; m++) tabelle.set(`${k}/bk/${m}`",
-     "for (let m = 2; m <= BK_REGLER_N; m++) tabelle.set(`${k}/bk/${m}`", "bk-Regler=Kern: R05 controls_info.ts fehlt: fx/3/bk/1"),
+    (REGLER_ZEILEN_TS, "for (const k of BK_SEND_KANAELE) for (const n of bis(pultBkN))",
+     "for (const k of BK_SEND_KANAELE) for (const n of bis(pultBkN - 1))", "bk-Regler=Kern: R03 Attrappe REGLER fehlt: fx/3/bk/64"),
     ("docs/architecture/INTERFACES.md", "`fx/<n>/bk/<m>` (n = 3 and 4, m = 1 to 64)", "`fx/<n>/bk/<m>` (n = 3, m = 1 to 64)",
      "bk-Regler=Kern: R02 INTERFACES §1.5 fehlt: fx/4/bk/1"),
     ("djk/core/signalbox/src/controls.cpp", 'for (const char* bk_send_1 : {"fx/3", "fx/4"})', 'for (const char* bk_send_1 : {"fx/3"})',
@@ -276,10 +267,8 @@ MUTATIONEN += [
      "Return-Regler: R07 defs.schema.json regler_pfad lehnt ret/1/fader ab"),
     ("docs/architecture/INTERFACES.md", "| `ret/<r>/hall/decay` |", "| `ret/<r>/hall/decai` |",
      "Return-Regler=Kern: R02 INTERFACES §1.5 fehlt: ret/1/hall/decay"),
-    (VERTRAG_MJS, "REGLER.set(`ret/${r}/mute`, { ...R(SCHALTER, 0, 1, 0), kanal: null });", "REGLER.set(`ret/${r}/mutx`, { ...R(SCHALTER, 0, 1, 0), kanal: null });",
+    (REGLER_ZEILEN_TS, "['mute', SW], ['solo', SW], ['hall/an'", "['mutx', SW], ['solo', SW], ['hall/an'",
      "Return-Regler=Kern: R03 Attrappe REGLER fehlt: ret/1/mute"),
-    ("djk/conductor/src/controls_info.ts", "for (let n = 1; n <= 16; n++) tabelle.set(`grp/${n}/send/${ret}`",
-     "for (let n = 2; n <= 16; n++) tabelle.set(`grp/${n}/send/${ret}`", "Return-Regler=Kern: R05 controls_info.ts fehlt: grp/1/send/1"),
     ("djk/ui/hand_operation.ts", "|^ret\\/[1-8]\\/(fader|pan|mute|solo|hall", "|^ret\\/[1-9]\\/(fader|pan|mute|solo|hall",
      "Return-Regler: R06 hand_bedienung.PFAD nimmt ret/9/fader an"),
     ("djk/contract/schemas/defs.schema.json", "|(spur/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])|grp/([1-9]|1[0-6]))/send/[1-8]|",
@@ -289,7 +278,7 @@ MUTATIONEN += [
      "Return-Bereich=Kern: R03 Attrappe REGLER spur/1/send/1 (min, max, vorgabe)"),
     ("djk/core/signalbox/src/controls.cpp", '{"decay", Rolle::ret_hall_decay, 0.5252f}', '{"decay", Rolle::ret_hall_decay, 0.6f}',
      "Return-Bereich=Kern: R03 Attrappe REGLER ret/1/hall/decay (min, max, vorgabe)"),
-    (VERTRAG_MJS, "const HALL_VORGABE = { pre: 0.04,", "const HALL_VORGABE = { pre: 0.05,",
+    (REGLER_ZEILEN_TS, "Object.entries({ pre: 0.04,", "Object.entries({ pre: 0.05,",
      "Return-Bereich=Kern: R03 Attrappe REGLER ret/1/hall/pre (min, max, vorgabe)"),
     (KURVEN_JS, "const VORGABE_HALL = { an: 1, pre: 0.04,", "const VORGABE_HALL = { an: 1, pre: 0.05,",
      "Return-Bereich=Kern: R04 curves.js (Griff 0 und 1, Vorgabe) ret/1/hall/pre (min, max, vorgabe)"),
@@ -323,24 +312,21 @@ def test_spur_fader_bereich_wie_spec_6_16():
 
 
 # ---- 1.15 A2: the 345 mix-tool controls (gate, util, mb, lim, spektrum/kanal) in all locations. The four "one path dropped" mutations
-# (controls_info.ts, PFAD, schema, Attrappe) come first, each found by name.
+# (PFAD, schema, Attrappe) come first, each found by name. The Attrappe rows come from controls_lines.ts, the same table as controls_info.ts.
 WZ_KOPF = "djk/core/signalbox/include/cypherdj/signalbox/tool_controls.h"
 SCHEMA = "djk/contract/schemas/defs.schema.json"
 HAND_BED = "djk/ui/hand_operation.ts"
 SPEC = "docs/architecture/INTERFACES.md"
 MUTATIONEN += [
-    ("djk/conductor/src/controls_info.ts", "['gate/hold', 'linear', 0, 2000, 20], ", "", "Werkzeug-Regler=Kern: R05 controls_info.ts fehlt: deck/1/gate/hold"),
     (HAND_BED, "attack|hold|release|sc)$", "attack|release|sc)$", "Werkzeug-Regler: R06 hand_bedienung.PFAD lehnt deck/1/gate/hold ab"),
     (SCHEMA, "|tausch|dc)", "|dc)", "Werkzeug-Regler: R07 defs.schema.json regler_pfad lehnt deck/1/util/tausch ab"),
-    (VERTRAG_MJS, "['mb/grenze_tief', LIN, 20, 20000, 200], ", "", "Werkzeug-Regler=Kern: R03 Attrappe REGLER fehlt: bus/1/mb/grenze_tief"),
+    (REGLER_ZEILEN_TS, "['mb/grenze_tief', 'linear', 20, 20000, 200], ", "", "Werkzeug-Regler=Kern: R03 Attrappe REGLER fehlt: bus/1/mb/grenze_tief"),
     # too many: an extra channel or an extra path in a pattern, an extra row in a list
     (HAND_BED, "|^(deck\\/[12]|pad\\/[12])\\/gate\\/", "|^(deck\\/[12]|erz\\/[1-8]|pad\\/[12])\\/gate\\/",
      "Werkzeug-Regler: R06 hand_bedienung.PFAD nimmt erz/8/gate/an an"),
     (SCHEMA, "bus/[1-4]/lim/(an|decke|abklingen)", "bus/[1-4]/lim/(an|decke|abklingen|zz)", "Werkzeug-Regler: R07 defs.schema.json regler_pfad nimmt bus/1/lim/zz an"),
-    (VERTRAG_MJS, "['lim/an', SCHALTER, 0, 1, 0], ", "['lim/an', SCHALTER, 0, 1, 0], ['lim/zz', LIN, 0, 1, 0], ",
+    (REGLER_ZEILEN_TS, "['lim/an', 'schalter', 0, 1, 0], ", "['lim/an', 'schalter', 0, 1, 0], ['lim/zz', 'linear', 0, 1, 0], ",
      "Werkzeug-Regler=Kern: R03 Attrappe REGLER steht ohne Vertrag: bus/1/lim/zz"),
-    ("djk/conductor/src/controls_info.ts", "{ kanaele: WZ_QUELLEN, zeilen: [", "{ kanaele: [...WZ_QUELLEN, 'erz/8'], zeilen: [",
-     "Werkzeug-Regler=Kern: R05 controls_info.ts steht ohne Vertrag: erz/8/gate/an"),
     # the contract text and the header
     (SPEC, "| `<k>/util/dc` |", "| `<k>/util/dx` |", "Werkzeug-Regler=Kern: R02 INTERFACES §1.5 fehlt: deck/1/util/dc"),
     (SPEC, "| `<k>/gate/hold` | ms | 0 bis 2000 | 20 | 10 ms | all; containers only |",
@@ -348,8 +334,6 @@ MUTATIONEN += [
     (WZ_KOPF, '{WzTool::limiter, "lim/abklingen", 1, 2000, 80, KurvenTyp::linear, 10, false, WzKanalart::busse},\n',
      '{WzTool::limiter, "lim/abklingen", 1, 2000, 80, KurvenTyp::linear, 10, false, WzKanalart::busse},\n'
      '    {WzTool::limiter, "lim/zz", 0, 1, 0, KurvenTyp::linear, 10, false, WzKanalart::busse},\n', "Werkzeug-Regler=Kern: R01 Kern controls.cpp (tool_controls.h) steht ohne Vertrag: bus/1/lim/zz"),
-    (WZ_KOPF, '{WzTool::gate, "gate/hold", 0, 2000, 20,', '{WzTool::gate, "gate/hold", 0, 1999, 20,',
-     "Werkzeug-Regler: R05 controls_info.ts Bereich oder Vorgabe von deck/1/gate/hold"),
     (WZ_KOPF, '{WzTool::gate, "gate/hold", 0, 2000, 20,', '{WzTool::gate, "gate/hold", 0, 2000, 21,',
      "Werkzeug-Regler: R03 Attrappe REGLER Bereich oder Vorgabe von pad/2/gate/hold"),
     (WZ_KOPF, '{"deck/1", "deck/2", "pad/1", "pad/2"};', '{"deck/1", "deck/2", "pad/1", "pad/2", "pad/3"};', "Werkzeug-Regler=Kern: R01 Kern controls.cpp (tool_controls.h) steht ohne Vertrag: pad/3/gate/an"),
@@ -367,32 +351,32 @@ KOMP_AB_KNIE = "|".join(KOMP[KOMP.index("knie"):])          # |knie|attack|...: 
 KOMP_AB_MAKEUP = "|".join(KOMP[KOMP.index("makeup"):])      # |makeup|mix|...: the tail of the schema pattern
 KOMP_OHNE = lambda ganz, name: "|".join(n for n in ganz.split("|") if n != name)   # noqa: E731
 MUTATIONEN += [
-    (INS_TS, "  ['ins/komp/1/schp', 'linear', 0, 300, 0],\n", "", "Insert-Regler=Kern: R05 controls_info.ts fehlt: ins/komp/1/schp"),
+    (INS_TS, "    ['schp', 'linear', 0, 300, 0],\n", "", "Insert-Regler=Kern: R05 controls_info.ts fehlt: ins/komp/1/schp"),
     (HAND_BED, f"|{KOMP_AB_KNIE})$", f"|{KOMP_OHNE(KOMP_AB_KNIE, 'knie')})$", "Insert-Regler: R06 hand_bedienung.PFAD lehnt ins/komp/1/knie ab"),
     (SCHEMA, f"|{KOMP_AB_MAKEUP})|ins/eq/", f"|{KOMP_OHNE(KOMP_AB_MAKEUP, 'schp')})|ins/eq/", "Insert-Regler: R07 defs.schema.json regler_pfad lehnt ins/komp/1/schp ab"),
-    (INS_MJS, "  ['ins/komp/1/mix', 'lin', 0, 1, 1],\n", "", "Insert-Regler=Kern: R03 Attrappe REGLER fehlt: ins/komp/1/mix"),
+    (INS_MJS, "    ['makeup', 'lin', 0, 24, 0],\n    ['mix', 'lin', 0, 1, 1],\n", "    ['makeup', 'lin', 0, 24, 0],\n",
+     "Insert-Regler=Kern: R03 Attrappe REGLER fehlt: ins/komp/1/mix"),
     # too many: a 13th instance in a pattern or in a list, a sibling name
     (HAND_BED, "ins\\/komp\\/([1-9]|[1-9][0-9]|1[0-5][0-9]|160)\\/", "ins\\/komp\\/([1-9]|[1-9][0-9]|1[0-5][0-9]|161)\\/", "Insert-Regler: R06 hand_bedienung.PFAD nimmt ins/komp/161/an an"),
     (SCHEMA, "ins/komp/([1-9]|[1-9][0-9]|1[0-5][0-9]|160)/", "ins/komp/([1-9]|[1-9][0-9]|1[0-5][0-9]|161)/", "Insert-Regler: R07 defs.schema.json regler_pfad nimmt ins/komp/161/an an"),
     (SCHEMA, f"|{KOMP_AB_MAKEUP})|ins/eq/", f"|{KOMP_AB_MAKEUP}|zz)|ins/eq/", "Insert-Regler: R07 defs.schema.json regler_pfad nimmt ins/komp/1/zz an"),
     (SCHEMA, f"|{KOMP_AB_MAKEUP})|ins/eq/", f"|{KOMP_OHNE(KOMP_AB_MAKEUP, 'glue')})|ins/eq/", "Insert-Regler: R07 defs.schema.json regler_pfad lehnt ins/komp/1/glue ab"),   # strand 13 slice 1
-    (INS_MJS, "  ['ins/komp/160/sc', 'stufe', 0, 128, 0],\n", "  ['ins/komp/160/sc', 'stufe', 0, 128, 0],\n  ['ins/komp/161/an', 'schalter', 0, 1, 0],\n",
+    (INS_MJS, "{ praefix: 'ins/komp', instanzen: 160,", "{ praefix: 'ins/komp', instanzen: 161,",   # the 161st compressor exists in the Attrappe only
      "Insert-Regler=Kern: R03 Attrappe REGLER steht ohne Vertrag: ins/komp/161/an"),
-    (INS_TS, "  ['ins/komp/160/an', 'schalter', 0, 1, 0],\n", "", "Insert-Regler=Kern: R05 controls_info.ts fehlt: ins/komp/160/an"),
+    (INS_TS, "{ praefix: 'ins/komp', instanzen: 160,", "{ praefix: 'ins/komp', instanzen: 159,",
+     "Insert-Regler=Kern: R05 controls_info.ts fehlt: ins/komp/160/an"),
     # the contract text and the table
     (SPEC, "| `ins/komp/<n>/knie` |", "| `ins/komp/<n>/knx` |", "Insert-Regler=Kern: R02 INTERFACES §1.5 fehlt: ins/komp/1/knie"),
     (SPEC, "(n = 1 to 160; package 1.10 slice 4a", "(n = 1 to 159; package 1.10 slice 4a", "Insert-Regler=Kern: R02 INTERFACES §1.5 fehlt: ins/komp/160/an"),
     (SPEC, "| `ins/komp/<n>/schwelle` | dB | −60 to 0 | −18 |", "| `ins/komp/<n>/schwelle` | dB | −60 to 0 | −17 |",
      "Insert-Regler: R02 INTERFACES §1.5 Bereich oder Vorgabe von ins/komp/1/schwelle"),
-    (INS_INC, '{"ins/komp/1/ratio", Rolle::ins_komp_ratio, 1.0f, 20.0f, 4.0f,', '{"ins/komp/1/ratio", Rolle::ins_komp_ratio, 1.0f, 21.0f, 4.0f,',
+    (INS_INC, '{"ratio", Rolle::ins_komp_ratio, 1.0f, 20.0f, 4.0f,', '{"ratio", Rolle::ins_komp_ratio, 1.0f, 21.0f, 4.0f,',
      "Insert-Regler: R03 Attrappe REGLER Bereich oder Vorgabe von ins/komp/1/ratio"),
-    (INS_INC, '{"ins/komp/160/sc", Rolle::ins_komp_sc, 0.0f, 128.0f, 0.0f, KurvenTyp::stufen, 0, true},\n',
-     '{"ins/komp/160/sc", Rolle::ins_komp_sc, 0.0f, 128.0f, 0.0f, KurvenTyp::stufen, 0, true},\n'
-     '    {"ins/komp/161/an", Rolle::ins_komp_an, 0.0f, 1.0f, 0.0f, KurvenTyp::schalter, 0, true},\n',
+    (INS_INC, '{"ins/komp", 160, true, 0, 12},', '{"ins/komp", 161, true, 0, 12},',   # the 161st compressor exists in the template table only
      "Insert-Regler=Kern: R03 Attrappe REGLER fehlt: ins/komp/161/an"),
     # slice 4b: the eq (59 rows per instance, the band rows b<m>/...) and the saturator
-    (INS_TS, "  ['ins/eq/1/b8/platz', 'stufe', 0, 2, 0],\n", "", "Insert-Regler=Kern: R05 controls_info.ts fehlt: ins/eq/1/b8/platz"),
-    (INS_MJS, "  ['ins/saett/1/drive', 'lin', 0, 36, 12],\n", "", "Insert-Regler=Kern: R03 Attrappe REGLER fehlt: ins/saett/1/drive"),
+    (INS_TS, "    ['b8/platz', 'stufe', 0, 2, 0],\n", "", "Insert-Regler=Kern: R05 controls_info.ts fehlt: ins/eq/1/b8/platz"),
+    (INS_MJS, "    ['drive', 'lin', 0, 36, 12],\n", "", "Insert-Regler=Kern: R03 Attrappe REGLER fehlt: ins/saett/1/drive"),
     (HAND_BED, "b[1-8]\\/(an|typ|freq|gain|q|steil|platz)", "b[1-7]\\/(an|typ|freq|gain|q|steil|platz)", "Insert-Regler: R06 hand_bedienung.PFAD lehnt ins/eq/1/b8/an ab"),
     (HAND_BED, "ins\\/eq\\/([1-9]|[1-9][0-9]|1[0-5][0-9]|160)\\/", "ins\\/eq\\/([1-9]|[1-9][0-9]|1[0-5][0-9]|161)\\/", "Insert-Regler: R06 hand_bedienung.PFAD nimmt ins/eq/161/an an"),
     (SCHEMA, "ins/saett/([1-9]|[12][0-9]|3[0-2])/(an|drive|out|mix|kurve|decke|knie)", "ins/saett/([1-9]|[12][0-9]|3[0-2])/(an|drive|out|mix|kurve|decke|knie|zz)", "Insert-Regler: R07 defs.schema.json regler_pfad nimmt ins/saett/1/zz an"),
@@ -498,12 +482,19 @@ PARSERFEHLER += [
 
 
 PARSERFEHLER += [   # 1.10 slice 4a T6: the insert reader never turns a rebuilt source into an empty green
-    (INS_INC, "INSERT_ZEILEN[] = {", "INSERT_ZEILENX[] = {", "insert_zeilen.inc"),
-    (INS_INC, '{"ins/komp/1/mix", Rolle::ins_komp_mix, 0.0f, 1.0f, 1.0f, KurvenTyp::linear, 10, false},',
-     '{"ins/komp/1/mix", Rolle::ins_komp_mix, 0.0f, 1.0f, 1.0f, KurvenTyp::linear, 10, false, 99},', "Zeile nicht lesbar"),
-    (INS_INC, '{"ins/komp/1/mix", Rolle::ins_komp_mix, 0.0f, 1.0f, 1.0f, KurvenTyp::linear, 10, false},',
-     '{"ins/komp/1/ratio", Rolle::ins_komp_ratio, 1.0f, 20.0f, 4.0f, KurvenTyp::linear, 10, false},', "doppelt"),
+    (INS_INC, "INSERT_VORLAGEN[] = {", "INSERT_VORLAGENX[] = {", "insert_zeilen.inc"),
+    (INS_INC, "INSERT_ARTEN[] = {", "INSERT_ARTENX[] = {", "insert_zeilen.inc"),
+    (INS_INC, '{"mix", Rolle::ins_komp_mix, 0.0f, 1.0f, 1.0f, KurvenTyp::linear, 10, false},',
+     '{"mix", Rolle::ins_komp_mix, 0.0f, 1.0f, 1.0f, KurvenTyp::linear, 10, false, 99},', "Zeile nicht lesbar"),
+    (INS_INC, '{"mix", Rolle::ins_komp_mix, 0.0f, 1.0f, 1.0f, KurvenTyp::linear, 10, false},',
+     '{"ratio", Rolle::ins_komp_ratio, 1.0f, 20.0f, 4.0f, KurvenTyp::linear, 10, false},', "doppelt"),
+    (INS_INC, '{"ins/komp", 160, true, 0, 12},', '{"ins/komp", 160, true, 1, 11},', "beginnt bei Vorlage 1"),   # a gap in the template ranges
     ("djk/core/signalbox/src/controls.cpp", '#include "insert_zeilen.inc"', '#include "andere_zeilen.inc"', "controls.cpp"),
+    # the table loop skips the kinds without rows
+    ("djk/core/signalbox/src/controls.cpp",
+     "    if (!a.tabelle) continue;\n",
+     "    if (!a.zahl) continue;\n",
+     "controls.cpp"),
     (SPEC, "| `ins/komp/<n>/mix` | 0 (dry) to 1 (wet) | 0 to 1 | 1 | 10 ms | all |", "| `ins/komp/<n>/mix` | 0 to 1 | 1 |", "Insert-Zeile nicht lesbar"),
     (SPEC, "`ins/komp/<n>/*` (n = 1 to 160;", "`ins/komp/<n>/*` (n = twelve;", "INTERFACES"),
 ]
@@ -635,15 +626,14 @@ def test_strom_bk_zeilen(kopie):
     assert f"bk-Regler=Kern: {R02} fehlt: strom/16/bk/1" in f
 
 
-REGLER_INFO_TS = "djk/conductor/src/controls_info.ts"
 SC_ZEILEN = [   # (file, text of the landed row, row with the old wide range, row name)
     (WZ_KOPF, '"gate/sc", 0, 4, 0,', '"gate/sc", 0, 14, 0,', "gate/sc"),
     (WZ_KOPF, '"spektrum/kanal", 0, 9, 0,', '"spektrum/kanal", 0, 19, 0,', "spektrum/kanal"),
     (REGLER_CPP, "komp_sc, 0, 4, 0, 0, false, false, true, true, stufen(0, 4)", "komp_sc, 0, 14, 0, 0, false, false, true, true, stufen(0, 14)",
      "komp/sc"),
-    (REGLER_INFO_TS, "'komp/sc': r('stufe', 0, 4, 0)", "'komp/sc': r('stufe', 0, 14, 0)", "komp/sc"),
-    (REGLER_INFO_TS, "['gate/sc', 'stufe', 0, 4, 0]", "['gate/sc', 'stufe', 0, 14, 0]", "gate/sc"),
-    (REGLER_INFO_TS, "r('stufe', 0, 9, 0) });", "r('stufe', 0, 19, 0) });", "spektrum/kanal"),
+    (REGLER_ZEILEN_TS, "'komp/sc': r('stufe', 0, 4, 0)", "'komp/sc': r('stufe', 0, 14, 0)", "komp/sc"),
+    (REGLER_ZEILEN_TS, "['gate/sc', 'stufe', 0, 4, 0]", "['gate/sc', 'stufe', 0, 14, 0]", "gate/sc"),
+    (REGLER_ZEILEN_TS, "z('spektrum/kanal', null, r('stufe', 0, 9, 0))", "z('spektrum/kanal', null, r('stufe', 0, 19, 0))", "spektrum/kanal"),
 ]
 
 
@@ -664,7 +654,7 @@ def test_sc_bereiche(kopie):
 
 @pytest.mark.parametrize("datei,alt,neu,erwartet", [
     (SPEC, "| `<k>/util/dc` |", "| `<k>/util/dx` |", f"Werkzeug-Regler=Kern: {R02} fehlt: deck/1/util/dc"),
-    (VERTRAG_MJS, "['mb/grenze_tief', LIN, 20, 20000, 200], ", "", f"Werkzeug-Regler=Kern: {R03} fehlt: bus/1/mb/grenze_tief"),
+    (REGLER_ZEILEN_TS, "['mb/grenze_tief', 'linear', 20, 20000, 200], ", "", f"Werkzeug-Regler=Kern: {R03} fehlt: bus/1/mb/grenze_tief"),
     (SCHEMA, "|tausch|dc)", "|dc)", "Werkzeug-Regler: R07 defs.schema.json regler_pfad lehnt deck/1/util/tausch ab"),
 ], ids=["spec", "mock", "schema"])
 def test_v_fundorte_sind_strikt_rot(kopie, datei, alt, neu, erwartet):
@@ -735,7 +725,7 @@ def test_alias_suffixe_sind_der_volle_streifensatz():
 
 
 def test_attrappe_regler_gleich_pult(kopie):
-    mutiere(kopie, VERTRAG_MJS, "'komp/mix': R(LIN, 0, 1, 1), ", "")
+    mutiere(kopie, REGLER_ZEILEN_TS, "'komp/mix': r('linear', 0, 1, 1), ", "")
     f = pn.pruefe_roh(pn.Quelle(kopie))
     assert f"Regler=pult.json: {R03} fehlt: deck/1/komp/mix" in f
 
@@ -773,7 +763,7 @@ def test_cache_mutation_in_transitiv_importierter_datei_aendert_schluessel(kopie
     assert n0 > 0 and all(erste)
     z.schluessel.clear()
     # INS_MJS is imported by contract.mjs only through insert_controls.mjs: a transitive import of every expression that names contract.mjs
-    mutiere(kopie, INS_MJS, "  ['ins/komp/1/mix', 'lin', 0, 1, 1],\n", "")
+    mutiere(kopie, INS_MJS, "    ['makeup', 'lin', 0, 24, 0],\n    ['mix', 'lin', 0, 1, 1],\n", "    ['makeup', 'lin', 0, 24, 0],\n")
     f = pn.pruefe_roh(pn.Quelle(kopie))
     assert any("Insert-Regler=Kern: R03 Attrappe REGLER fehlt: ins/komp/1/mix" in x for x in f), f
     assert z.aufrufe > n0, "node did not run again although a transitively imported file changed"
