@@ -140,8 +140,9 @@ A double click on the name of a take renames it (Enter confirms, Esc cancels; En
 The tour step `j3.take` records two passes of two bars, comps bar 1 from the first take, auditions it, exports before and after the comp and
 undoes it. In the export the low band over the high band must differ by at least 12 dB between bar 1 (kick) and bar 2 (hats), and undo must give
 back the clips of the track as they were. The step needs a sound a production project can record: Strudel and the loop decks sit in the live
-container and are silent while a project is open, and the library of the tour instance is empty, so the step is skipped (the report names the cause `abhaengigkeit`, a missing dependency) until
-such a source exists.
+container and are silent while a project is open, and the library of the tour instance is empty. So the tour writes two generated tracks (a kick on every beat and a hat on every eighth note)
+into a folder under its output folder, adds the folder to the library, prepares both tracks in the workshop (which needs its model weights on the instance) and plays the one a pass needs on place C
+(`pad/1`), which the take records as an internal input. The comp is proven in the exported audio, not by ear.
 
 ## 16. A rack with two devices and a macro
 
@@ -159,10 +160,13 @@ A third-party plugin runs on a track as a host stage: it lives in its own proces
 the LSP stereo limiter (LV2) to a track from the plugin browser and wait until the stage reads `Ready`. Draw a lane on its threshold: the lane
 holds the limiter down in steps of 20 ms for as long as it runs. Delete the lane and the threshold is free again.
 
-The tour step `j3.plugin` builds a project of its own, exports it dry (A), adds the stage and waits at most 60 s for the host, draws a flat lane that puts
-the threshold 24 dB under the dry peak and exports again (B), deletes the lane and exports a third time (C). The peak of B must be at least 6 dB under A,
-and C must be at least 3 dB louder than B, so the lane did it and not a stuck value. A project with a plugin stage exports in real time, so the step
-takes as long as the song lasts, three times. Without Carla or without the LSP plugins the step is skipped (cause `abhaengigkeit`); it stays skipped until the instance has a plugin scan with the LSP plugins.
+The tour step `j3.plugin` first looks for the LSP limiter in the plugin index. A tour instance starts with an empty index, so the step presses what you
+would press, Rescan, on its own instance and waits for the scan to end (about a minute for the plugins of a normal installation). Then it builds a project
+of its own and exports it dry (A), adds the stage and waits at most 60 s for the host. The limiter's "Gain boost" is switched off, because with it a lower
+threshold lifts the signal again. A flat lane puts the threshold 24 dB under the dry peak and the project is exported again (B). The lane is deleted, the
+threshold goes back to its default by hand and a third export follows (C). The peak of B must be at least 6 dB under A, and C must be at least 3 dB louder
+than B, so the lane did it, and a deleted lane no longer holds the knob. A project with a plugin stage exports in real time, so the step takes as long as
+the song lasts, three times. Without Carla, or when the scan finds no LSP limiter, the step is skipped (cause `abhaengigkeit`).
 
 ## 18. Merge
 

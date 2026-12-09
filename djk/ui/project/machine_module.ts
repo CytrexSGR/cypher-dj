@@ -76,7 +76,7 @@ function kopiere(p0: Projekt, von: Projekt, vonPlatz: Platz, platz: Platz, o: { 
   if (spurenQ.length === 0 || spurenQ.length > MASCHINEN_ZELLEN) ab('maschine_fehlt', `the machine at place ${vonPlatz} has no tracks`);
   const voll = (was: string): BefehlFehler => new BefehlFehler('routing_grenze', was);
   let p: Projekt;
-  // a free box is made with the devices of its source tracks (graph names carried); rb338 and takt16 have their fixed layout
+  // a free box is made with the devices of its source tracks (graph names carried); rb338, takt16 and lowline have their fixed layout
   const typ = g.maschine!.typ;
   const neu = { befehl: 'maschine_neu', platz, typ, ...(typ === 'frei' ? { spuren: spurenQ.map((s) => geraetText(s.geraet)) } : {}) };
   try { p = fuehreListeAus(p0, [...vorher, neu], kontext).projekt; } catch (x) {

@@ -18,6 +18,7 @@ namespace cdj {
 
 constexpr int ERZ_STROEME = 16;     // §4.8 strom 1 bis 16
 constexpr int ERZ_FENSTER_EV = 64;  // /erz/ev je Bundle (der Erzeuger schickt höchstens 20, §2)
+constexpr int ERZ_FENSTER_CC = 64;  // /erz/cc per bundle (a 1400 byte packet holds fewer than 32; the net thread refuses a 65th)
 constexpr int ERZ_SCHLANGE = 1024;  // offene Ereignisse je Strom (zwei Takte Vorlauf mit großer Reserve)
 constexpr int ERZ_STIMMEN = 32;     // gleichzeitig klingende Einsätze aller Ströme
 constexpr int ERZ_MIDI_PORTS = 4;   // Studio S5: §7.1 midi_aus_1 bis _4
@@ -87,13 +88,19 @@ struct ErzEv {
   bool ctl_vorab = false;      // core only: the CC of this event already went out in the look-ahead one quantum ahead (never set by the net thread)
 };
 
+// One CC event of a stream window (/erz/cc, §4.8): MIDI controller `cc` (0..127) with `wert` (0..1, sent as round(wert * 127)) at `beat`.
+struct ErzCc { double beat = 0.0; uint8_t cc = 0; float wert = 0.0f; };
+
 // Ein Fenster-Bundle, im Netz-Faden gebaut und geprüft: ev nach beat aufsteigend, jedes in [ab_beat, bis_beat).
+// The CCs (n_cc, in arrival order, each in [ab_beat, bis_beat) too) are sorted by the core when it inserts them.
 struct ErzFenster {
   int32_t strom = 0, sendung = 0;
   double ab_beat = 0.0, bis_beat = 0.0;
   int32_t kappe = 0;  // Bug t_bffc3708 (stille): 1 = Noten des Stroms, die bei max(ab_beat, jetzt) noch klingen, enden dort (/erz/fenster, §4.8)
   int32_t n = 0;
   ErzEv ev[ERZ_FENSTER_EV];
+  int32_t n_cc = 0;
+  ErzCc cc[ERZ_FENSTER_CC];
 };
 
 struct ErzZaehler {  // Felder von /erz/quittung (§4.8) außer strom und sendung
@@ -123,6 +130,11 @@ class Erzeuger {
   // Glanz 2.7 (F19): Note-On/Off der MIDI-Ströme gehen um samples früher hinaus. Der Kern setzt das je Zyklus auf
   // erz_midi_vorhalt(n) = ERZ_MIDI_RUNDWEG_ZYKLEN · n; 0 (Vorgabe) = am Sample des Beats.
   void setze_midi_vorhalt(int64_t samples) { midi_vorhalt_ = samples > 0 ? samples : 0; }
+  // Rollslip task 11 (/k/latenz): the return latency a host declares for stream `strom` (0..48000 samples) is added to the lead of that stream's
+  // notes, CCs and tail CCs (2 * n + samples). Streams that play in the core (kit, graph) store it without effect. Callback thread only.
+  void setze_latenz(int strom, int samples) {
+    if (strom >= 1 && strom <= ERZ_STROEME) st_[strom - 1].latenz_extra = samples > 0 ? samples : 0;
+  }
   // Baukasten S3a: Strom als Baukasten-Graph (bk aus cypher_bk_neu, nullptr = keiner). Der Erzeuger
   // besitzt ihn bis bk_frei(). Solange ein Graph gilt, spielen Kit und MIDI dieses Stroms nicht; Noten gehen am Sample
   // des Beats ohne Vorhalt an den Graphen, das Off nach dauer. Ein abgelöster Graph klingt mit seinen gehaltenen Noten
@@ -200,6 +212,10 @@ class Erzeuger {
     bool kappe = false;
     double kappe_beat = 0.0;
     ErzEv ev[ERZ_SCHLANGE];  // nach beat aufsteigend
+    // Rollslip Task 9 (/erz/cc): the CC lane of the stream, sorted by beat, same capacity as the event queue; generator_cc.cpp
+    ErzCc cc[ERZ_SCHLANGE];
+    int n_cc = 0;
+    int32_t latenz_extra = 0;  // Rollslip task 11: declared return latency of the host behind this stream, samples (kept across setze_strom)
     // Task N2: keys held on this stream (bit = note), the sink they went to (taste_port 0 = graph, else the MIDI port and channel at the first key) and a
     // request to close them at the next safe point of the sink (taste_zu). All zero while no key is held.
     uint64_t taste[2] = {0, 0};
@@ -280,6 +296,8 @@ class Erzeuger {
   void bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r);
   uint64_t gezaehlt_ = 0;
   int64_t midi_vorhalt_ = 0;  // Glanz 2.7 (F19), im Callback gesetzt
+  // The lead of the events of a stream: the round trip plus the declared latency for a MIDI stream, none for kit and graph streams.
+  int64_t vorhalt(const Strom& s) const { return s.midi_port > 0 ? midi_vorhalt_ + s.latenz_extra : 0; }
   // Task N2: live keys
   struct TastenEv { int64_t smp; uint8_t note, vel; bool an; };
   TastenEv tev_[ERZ_TASTEN_EV];
@@ -297,6 +315,11 @@ class Erzeuger {
     return taste_gehalten(s, o.note) && o.port == s.taste_port && (o.port == 0 || o.kanal == s.taste_kanal);
   }
   void tasten_graph_weg(Strom& s);
+  // Rollslip Task 9 (generator_cc.cpp): the window's CCs replace the stream's CCs in [lo, bis) like the events (verworfen, eingefuegt, zu_spaet
+  // of z); cc_block writes the CCs due in this block to the MIDI port of a MIDI stream (lead as the notes, before a note of the same sample)
+  // and drops them on every other stream. No allocation.
+  static void cc_einsetzen(Strom& s, const ErzFenster& f, double lo, ErzZaehler& z);
+  void cc_block(Strom& s, const Karte& k, int64_t n0, int n, MidiAus* midi, int64_t zyklus_n0);
   void tasten_midi_zu(Strom& s, MidiAus* midi, int64_t n0, int64_t zyklus_n0);
   void tasten_spielen(Strom& s, int64_t von, int64_t bis, MidiAus* midi, int64_t zyklus_n0);
 };

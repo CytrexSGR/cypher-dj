@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "name": "Low Drone",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "lowline-stimme",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.3,
+  "knob3": 0.0,
+  "knob4": 0.6,
+  "knob5": 0.0,
+  "knob6": 1.0,
+  "knob7": 0.0,
+  "knob8": 0.2,
+  "knob9": 0.25,
+  "knob10": 0.3,
+  "knob11": 1.0,
+  "knob12": 0.0,
+  "knob13": 0.10368,
+  "knob14": 0.3,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.0,
+  "knob18": 0.0,
+  "knob19": 0.0,
+  "knob20": 0.0,
+  "knob21": 0.33333,
+  "knob23": 0.402,
+  "knob24": 0.5,
+  "knob25": 0.0
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "deep",
+   "dark",
+   "evolving"
+  ],
+  "genre": [
+   "ambient",
+   "downtempo"
+  ],
+  "einsatz": [
+   "intro",
+   "breakdown"
+  ],
+  "energie": 2,
+  "text": "Long notes through the ordinary note path with the amp decay at its maximum, a slow LFO on the cutoff and a little detune."
+ },
+ "tags": [
+  "lowline-stimme",
+  "bass-voice"
+ ],
+ "notiz": "Measured by render, not heard yet (2026-12-08).",
+ "angelegt": "2026-12-08T00:00:00.000Z",
+ "geaendert": "2026-12-08T00:00:00.000Z"
+}

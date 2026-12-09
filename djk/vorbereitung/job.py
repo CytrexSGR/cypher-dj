@@ -224,17 +224,18 @@ class Auftrag:
             con.close()
         return self._posten(z) if z else None
 
-    def fuege_hinzu(self, shas: Iterable[str], prioritaet, pruefung: Filter | None = None) -> dict:
+    def fuege_hinzu(self, shas: Iterable[str], prioritaet, pruefung: Filter | None = None, neu: bool = False) -> dict:
         """Adds tracks. A track already there keeps the better priority; rows `offen`, `ausgeschlossen` and `ohne_datei` are judged again when a check is
         given (a drive came back, a rule changed), rows `laeuft`, `fertig` and `fehler` keep their state. Answers the count of the asked tracks (`angefragt`),
-        of new rows (`neu`), per state and, for excluded and unreachable ones, per reason (`gruende`)."""
+        of new rows (`neu`), per state and, for excluded and unreachable ones, per reason (`gruende`). With `neu=True` a row in `fehler` is requeued:
+        its attempts and reason are cleared and, when a check is given, it is judged again like an open one; the count of those is `erneut`."""
         p = _prio(prioritaet)
         liste = list(dict.fromkeys(shas))
         for s in liste:
             if not _SHA.match(s):
                 raise ValueError(f"not a content sha: {s!r}")
         urteile = pruefung.urteile(liste) if pruefung is not None and liste else {}
-        neu = 0
+        angelegt = erneut = 0
         con = self._con()
         try:
             con.execute("BEGIN IMMEDIATE")
@@ -246,13 +247,18 @@ class Auftrag:
                         z = u or Urteil("offen", "", None)
                         con.execute("INSERT INTO posten(sha, pfad, prioritaet, zustand, grund, geaendert) VALUES(?,?,?,?,?,?)",
                                     (s, z.pfad, p, z.zustand, z.grund, jetzt()))
-                        neu += 1
+                        angelegt += 1
+                    elif neu and alt[1] == "fehler":
+                        z = u or Urteil("offen", None, None)
+                        con.execute("UPDATE posten SET prioritaet = ?, pfad = COALESCE(?, pfad), zustand = ?, grund = ?, versuche = 0, pid = NULL, "
+                                    "geaendert = ? WHERE sha = ?", (min(p, alt[0]), z.pfad, z.zustand, z.grund, jetzt(), s))
+                        erneut += 1
                     elif u is not None and alt[1] in ("offen", "ausgeschlossen", "ohne_datei"):
                         con.execute("UPDATE posten SET prioritaet = ?, pfad = ?, zustand = ?, grund = ?, geaendert = ? WHERE sha = ?",
                                     (min(p, alt[0]), u.pfad, u.zustand, u.grund, jetzt(), s))
                     elif p < alt[0]:
                         con.execute("UPDATE posten SET prioritaet = ?, geaendert = ? WHERE sha = ?", (p, jetzt(), s))
-                antwort: dict = {"angefragt": len(liste), "neu": neu}
+                antwort: dict = {"angefragt": len(liste), "neu": angelegt, **({"erneut": erneut} if erneut else {})}
                 gruende: dict[str, int] = {}
                 for i in range(0, len(liste), _BLOCK):
                     block = liste[i:i + _BLOCK]
@@ -314,6 +320,33 @@ class Auftrag:
             con.execute("UPDATE posten SET zustand = 'offen', pid = NULL, geaendert = ? WHERE sha = ? AND zustand = 'laeuft'", (jetzt(), sha))
         finally:
             con.close()
+
+    def zuruecksetzen_fehler(self, shas: Iterable[str]) -> int:
+        """Rows `fehler` among `shas` go back to `offen` with fresh attempts and no reason (the failure was the runner's, not the track's: the series
+        brake). They go behind every other row, in the order given: the worst priority and a rowid past the last one, so the next run works past them
+        instead of stopping on the same head of the queue again. Rows in any other state stay. Answers how many moved."""
+        shas = list(shas)
+        if not shas:
+            return 0
+        con = self._con()
+        try:
+            n = 0
+            con.execute("BEGIN IMMEDIATE")
+            try:
+                letzte = con.execute("SELECT COALESCE(MAX(rowid), 0) FROM posten").fetchone()[0]
+                for s in shas:
+                    c = con.execute("UPDATE posten SET zustand = 'offen', versuche = 0, grund = NULL, stufe = '', pid = NULL, prioritaet = ?, rowid = ?, "
+                                    "geaendert = ? WHERE sha = ? AND zustand = 'fehler'", (max(PRIORITAETEN.values()), letzte + 1, jetzt(), s)).rowcount
+                    if c:
+                        letzte += 1
+                    n += c
+                con.execute("COMMIT")
+            except BaseException:
+                con.execute("ROLLBACK")
+                raise
+        finally:
+            con.close()
+        return n
 
     def nimm(self, sha: str, pid: int | None = None, prioritaet=None) -> Posten | None:
         """Takes one named row for a runner (`laeuft`, the pid marks it), optionally with a better priority. Rows `offen`, `fehler`, `fertig` and
@@ -532,6 +565,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--reihenfolge", help="with --bestand: names (roots or folders) to take first, comma separated; default: reihenfolge.json "
                    "of the state folder")
     p.add_argument("--ohne-pruefung", action="store_true", help="skip the exclusion check (tests and tools that already checked)")
+    p.add_argument("--neu", action="store_true", help="also put tracks whose preparation failed back into the queue (attempts start again)")
     return p
 
 
@@ -591,7 +625,7 @@ def cli(argv: list[str]) -> int:
             print(f"vorbereitung auftrag: the media library or its root rules cannot be read, nothing queued: {e}", file=sys.stderr)
             return 3
     try:
-        antwort = Auftrag(pfade.dateien()["auftrag"]).fuege_hinzu(shas, a.prioritaet, pruefung)
+        antwort = Auftrag(pfade.dateien()["auftrag"]).fuege_hinzu(shas, a.prioritaet, pruefung, neu=a.neu)
     except BibliothekFehler as e:
         print(f"vorbereitung auftrag: media library: {e}", file=sys.stderr)
         return 3

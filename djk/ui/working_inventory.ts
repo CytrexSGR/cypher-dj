@@ -5,10 +5,14 @@
 // <arbeitsbestand>/.kopie-<pid>-<n>; jede Audiodatei wird beim Kopieren gegen Größe (frames · 2 · 4) und sha256 aus
 // fassung.json geprüft (§13.2); sichtbar wird die Fassung erst per rename des ganzen Ordners. Bei jedem Fehler wird der
 // .kopie-Ordner entfernt: es bleibt keine halbe Kopie liegen. Kein Entladen und kein Löschen fertiger Fassungen.
+// Pad shots (spec 3.7): the cutter adds schuesse/<nr>.f32 and a list entry to a version of the store at any time. They are copied
+// with the version, each checked against size and sha256 of its entry; a shot that is new to a version already in the working
+// stock is copied alone (shot file first, then the list, each by rename), and the copy of fassung.json follows the store's.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Transform } from 'node:stream';
+import { isDeepStrictEqual } from 'node:util';
 import { pipeline } from 'node:stream/promises';
 
 export type KopieCode = 'material_fehlt' | 'pruefung';
@@ -18,12 +22,14 @@ export class KopieFehler extends Error {
   constructor(code: KopieCode, text: string) { super(text); this.code = code; }
 }
 
-export interface KopieErgebnis { ordner: string; kopiert: boolean; bytes: number; dauer_ms: number; mit_stems: 0 | 1 }
+// kopiert: the version was copied now; schuesse_neu: shots copied in this call (also into a version that was already there)
+export interface KopieErgebnis { ordner: string; kopiert: boolean; bytes: number; dauer_ms: number; mit_stems: 0 | 1; schuesse_neu: number }
 
 interface Datei { rel: string; sha256: string; frames: number }
 interface FassungKopf {
   material_id: string; basis_bpm: number; fassung: number; datei: string; frames: number; sha256: string;
   analyse_quelle: string; stems: Record<string, { datei: string; sha256: string; frames: number }>;
+  schuesse?: { nr: number; datei: string; sha256: string; frames: number }[];
 }
 
 const STEMS = ['drums', 'bass', 'vocals', 'other'] as const;
@@ -66,6 +72,19 @@ function audioDateien(fj: FassungKopf): { mit_stems: 0 | 1; dateien: Datei[] } {
   return { mit_stems: 0, dateien: [{ rel: pruefePfad(fj.datei, 'datei'), sha256: fj.sha256, frames: fj.frames }] };
 }
 
+// The shots of a version: files below schuesse/ only, so that an entry can never point at basis.f32 or outside the folder.
+function schussDateien(fj: FassungKopf): Datei[] {
+  if (fj.schuesse === undefined) return [];
+  if (!Array.isArray(fj.schuesse)) throw new KopieFehler('pruefung', 'fassung.json: schuesse ist keine Liste');
+  return fj.schuesse.map((e, i) => {
+    const rel = pruefePfad(e?.datei, `schuesse[${i}].datei`);
+    if (!/^schuesse\/[0-9]+\.f32$/.test(rel)) {
+      throw new KopieFehler('pruefung', `fassung.json: Pfad schuesse[${i}].datei = ${JSON.stringify(rel)} liegt nicht unter schuesse/<nr>.f32`);
+    }
+    return { rel, sha256: e.sha256, frames: e.frames };
+  });
+}
+
 async function kopiereDatei(von: string, nach: string, soll: Datei): Promise<number> {
   const h = crypto.createHash('sha256');
   let n = 0;
@@ -105,14 +124,48 @@ function liesKopf(ordner: string, material_id: string, basis_bpm: number, fassun
   return { roh, fj };
 }
 
-// Liegt die Fassung schon im Arbeitsbestand? Nur wenn fassung.json bytegleich ist und jede Audiodatei die volle Größe hat.
-function schonDa(ziel: string, roh: Buffer, dateien: Datei[]): boolean {
+const groesseOk = (ziel: string, d: Datei): boolean => {
+  try { return fs.statSync(path.join(ziel, d.rel)).size === d.frames * 8; } catch { return false; }
+};
+function ohneSchuesse(roh: Buffer): Record<string, unknown> {
+  const { schuesse: _liste, ...rest } = JSON.parse(roh.toString('utf8')) as Record<string, unknown>;
+  return rest;
+}
+
+// Is the version already in the working stock? 'da': fassung.json byte-identical, every audio file and shot at full size.
+// 'schuesse': same version, but the shot list or shot files lag behind the store. Otherwise 'anders'.
+function stand(ziel: string, roh: Buffer, dateien: Datei[], schuesse: Datei[]): 'da' | 'schuesse' | 'anders' {
   try {
-    if (!fs.readFileSync(path.join(ziel, 'fassung.json')).equals(roh)) return false;
-    return dateien.every((d) => fs.statSync(path.join(ziel, d.rel)).size === d.frames * 8);
+    const alt = fs.readFileSync(path.join(ziel, 'fassung.json'));
+    const gleich = alt.equals(roh);
+    if (!gleich && !isDeepStrictEqual(ohneSchuesse(alt), ohneSchuesse(roh))) return 'anders';
+    if (!dateien.every((d) => groesseOk(ziel, d))) return 'anders';
+    return gleich && schuesse.every((d) => groesseOk(ziel, d)) ? 'da' : 'schuesse';
   } catch {
-    return false;
+    return 'anders';
   }
+}
+
+// A shot new to a copy that is already there: shot files verified in a .kopie folder first, then renamed into schuesse/, then the
+// list. Any error removes the .kopie folder; the copy in the stock stays as it was (a shot file renamed before a later failure is
+// complete and checked, and the old list does not mention it).
+async function ergaenze(quelle: string, ziel: string, arbeitsbestand: string, roh: Buffer, fehlen: Datei[]): Promise<number> {
+  const tmp = path.join(arbeitsbestand, `${PRAEFIX}${process.pid}-${++zaehler}`);
+  fs.mkdirSync(tmp, { recursive: true });
+  let bytes = 0;
+  try {
+    for (const d of fehlen) bytes += await kopiereDatei(path.join(quelle, d.rel), path.join(tmp, path.basename(d.rel)), d);
+    fs.writeFileSync(path.join(tmp, 'fassung.json'), roh);
+    fs.mkdirSync(path.join(ziel, 'schuesse'), { recursive: true });
+    for (const d of fehlen) fs.renameSync(path.join(tmp, path.basename(d.rel)), path.join(ziel, d.rel));
+    fs.renameSync(path.join(tmp, 'fassung.json'), path.join(ziel, 'fassung.json'));
+  } catch (e) {
+    if (e instanceof KopieFehler) throw e;
+    throw new KopieFehler('pruefung', `Schüsse nach ${ziel}: ${(e as Error).message}`);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  return bytes;
 }
 
 async function kopiere(bestand: string, arbeitsbestand: string, material_id: string, basis_bpm: number,
@@ -122,10 +175,15 @@ async function kopiere(bestand: string, arbeitsbestand: string, material_id: str
   const ziel = fassungsOrdner(arbeitsbestand, material_id, basis_bpm, fassung);
   const { roh, fj } = liesKopf(quelle, material_id, basis_bpm, fassung);
   const { mit_stems, dateien } = audioDateien(fj);
+  const schuesse = schussDateien(fj);
   const ms = () => Number((process.hrtime.bigint() - t0) / 1000000n);
   if (fs.existsSync(ziel)) {
-    if (schonDa(ziel, roh, dateien)) return { ordner: ziel, kopiert: false, bytes: 0, dauer_ms: ms(), mit_stems };
-    throw new KopieFehler('pruefung', `${ziel} liegt schon da, aber anders als ${quelle}`);
+    const st = stand(ziel, roh, dateien, schuesse);
+    if (st === 'da') return { ordner: ziel, kopiert: false, bytes: 0, dauer_ms: ms(), mit_stems, schuesse_neu: 0 };
+    if (st === 'anders') throw new KopieFehler('pruefung', `${ziel} liegt schon da, aber anders als ${quelle}`);
+    const fehlen = schuesse.filter((d) => !groesseOk(ziel, d));
+    const bytes = await ergaenze(quelle, ziel, arbeitsbestand, roh, fehlen);
+    return { ordner: ziel, kopiert: false, bytes, dauer_ms: ms(), mit_stems, schuesse_neu: fehlen.length };
   }
   fs.mkdirSync(arbeitsbestand, { recursive: true });
   const tmp = path.join(arbeitsbestand, `${PRAEFIX}${process.pid}-${++zaehler}`);
@@ -133,16 +191,18 @@ async function kopiere(bestand: string, arbeitsbestand: string, material_id: str
   let bytes = 0;
   try {
     fs.writeFileSync(path.join(tmp, 'fassung.json'), roh);
-    for (const d of dateien) bytes += await kopiereDatei(path.join(quelle, d.rel), path.join(tmp, d.rel), d);
+    for (const d of [...dateien, ...schuesse]) bytes += await kopiereDatei(path.join(quelle, d.rel), path.join(tmp, d.rel), d);
     fs.mkdirSync(path.dirname(ziel), { recursive: true });
     fs.renameSync(tmp, ziel);
   } catch (e) {
     fs.rmSync(tmp, { recursive: true, force: true });
     if (e instanceof KopieFehler) throw e;
-    if (fs.existsSync(ziel) && schonDa(ziel, roh, dateien)) return { ordner: ziel, kopiert: false, bytes: 0, dauer_ms: ms(), mit_stems };
+    if (fs.existsSync(ziel) && stand(ziel, roh, dateien, schuesse) === 'da') {
+      return { ordner: ziel, kopiert: false, bytes: 0, dauer_ms: ms(), mit_stems, schuesse_neu: 0 };
+    }
     throw new KopieFehler('pruefung', `Kopie nach ${ziel}: ${(e as Error).message}`);
   }
-  return { ordner: ziel, kopiert: true, bytes, dauer_ms: ms(), mit_stems };
+  return { ordner: ziel, kopiert: true, bytes, dauer_ms: ms(), mit_stems, schuesse_neu: schuesse.length };
 }
 
 // Eine Fassung in den Arbeitsbestand bringen; zwei gleichzeitige Aufrufe für dieselbe Fassung teilen sich eine Kopie.

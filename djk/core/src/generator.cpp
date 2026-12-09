@@ -234,6 +234,7 @@ ErzZaehler Erzeuger::fenster(const ErzFenster& f, double jetzt_beat) {
     ++s.n;
     ++z.eingefuegt;
   }
+  cc_einsetzen(s, f, lo, z);  // Rollslip Task 9: the CCs of the window replace the stream's CCs in [lo, bis) the same way
   return z;
 }
 
@@ -363,12 +364,13 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
     // Baukasten S3b: ein Strom ohne Graph übernimmt einen wartenden sofort, wenn seine Plätze frei sind (sonst nach dem Ausklang)
     if (werk_ && s.bk_neu_gesetzt && !s.bk && !bk_aus_[si].bk && werk_->frei(si) && werk_->frei(ERZ_STROEME + si))
       bk_wechsel(s, s.bk_neu);
+    cc_block(s, k, n0, n, midi, zyklus_n0);   // Rollslip Task 9: CCs due in this block, before the notes of the same sample
     if (werk_ && s.bk) {  // Baukasten S3b: Graph-Strom mit Werk, die Ereignisse entnimmt bk_noten fensterweise (Review F2 N6)
       if (midi) noten_aus(s, n0 + n, midi, n0, zyklus_n0, OffsWahl::OHNE_GRAPH);  // offene MIDI-Noten eines früheren MIDI-Stroms
       bk_vorlauf(s, si, k, n0, n, ein_l, ein_r);
       continue;
     }
-    const int64_t vor = s.midi_port > 0 ? midi_vorhalt_ : 0;  // Glanz 2.7 (F19): Wirt-Rundweg vorhalten
+    const int64_t vor = vorhalt(s);  // Glanz 2.7 (F19): Wirt-Rundweg vorhalten, plus the declared latency of the host (task 11)
     if (s.bk) bk_regler_melden(s.bk, si);  // D2: before the events of this block (as bk_vorlauf does), so a latched knob changes at its event's sample, not at block start
     tasten_spielen(s, n0, n0 + n, midi, zyklus_n0);   // Task N2: live keys of this block (graph without Werk and MIDI; with Werk bk_noten does it)
     int gespielt = 0;
@@ -837,6 +839,7 @@ void Erzeuger::tasten_spielen(Strom& s, int64_t von, int64_t bis, MidiAus* midi,
 void Erzeuger::leeren() {
   for (Strom& s : st_) {
     s.n = 0;
+    s.n_cc = 0;
     s.gesendet_bis = -HUGE_VAL;  // Prüfung R3: Beats der alten Zeitachse gelten nicht mehr
     for (int i = 0; i < s.n_offen; ++i) s.offen[i].aus = INT64_MIN;  // Offs gehen im nächsten block() hinaus
   }

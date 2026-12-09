@@ -337,6 +337,7 @@ def test_pad_quelle_ohne_meldung_von_deck_3_nennt_den_stand(monkeypatch):
 class _Antwort:
     def __init__(self, code, j):
         self.code, self.j = code, j
+        self.ok = code < 400
 
 
 class _SeiteStoebern:
@@ -364,3 +365,29 @@ def test_treffer_liest_den_katalog_der_seite(tmp_path):
 def test_treffer_ohne_zeile_oder_bei_fehler(tmp_path):
     assert TAKE._treffer(_SeiteStoebern([]), TAKE.KICK, tmp_path) is None
     assert TAKE._treffer(_SeiteStoebern([], code=503), TAKE.KICK, tmp_path) is None
+
+
+class _HandVorbereiten:
+    """A hand whose workshop answers `antwort` to vorbereiten."""
+    def __init__(self, antwort):
+        self.antwort = antwort
+
+    def rufe(self, n, a=None, **kw):
+        return self.antwort if n == "vorbereiten" else {}
+
+
+def test_quelle_suchen_nennt_den_grund_des_werkstattfehlers(tmp_path, monkeypatch):
+    class T:
+        ausgabe = tmp_path
+
+        def ruf(self, methode, pfad, *a, **kw):
+            if pfad.startswith("/stoebern"):
+                return _Antwort(200, {"treffer": [{"ordner": str(tmp_path / "take_quelle"), "name": f"takequelle_{x}", "material_id": x}
+                                                  for x in ("kick", "hat")]})
+            return _Antwort(200, {"ok": True})
+
+        def warte_bis(self, *a, **kw):
+            return True
+    h = _HandVorbereiten({"status": "fehler", "grund": "FileNotFoundError: weights missing"})
+    with pytest.raises(TAKE.QuelleFehler, match="kick track.*fehler.*FileNotFoundError: weights missing"):
+        TAKE.quelle_suchen(T(), h)

@@ -4,6 +4,7 @@
 // POST /sampler/instrument/loeschen {id} (refused while something plays it; the text names the places). Class names carry the prefix w-ins-.
 import { groesseText, mehrzahl } from './regal_samples.js';
 import { oeffneKarte } from './instrument_map.js';
+import { spurGesperrt, spurTitel } from './module_entsteht.js';
 
 export const INSTRUMENTE_TEXT = {
   hint: 'TO TRACK puts an instrument on a new track · DELETE removes an instrument that nothing plays',
@@ -60,8 +61,8 @@ export function bindeInstrumente(ctx, { host, setzeHinweis = () => {}, refusalTe
   const alle = (sel) => [liste, ...fremde].flatMap((h) => [...h.querySelectorAll(sel)]);
   const zeigeKnoepfe = () => {
     for (const b of alle('[data-w="instrument-spur"]')) {
-      b.disabled = !st.projekt || macht;
-      b.setAttribute('title', st.projekt ? INSTRUMENTE_TEXT.spurTitel : INSTRUMENTE_TEXT.keinModul);
+      b.disabled = spurGesperrt(st, macht);
+      b.setAttribute('title', spurTitel(st, INSTRUMENTE_TEXT.spurTitel, INSTRUMENTE_TEXT.keinModul));
     }
     for (const b of alle('[data-w="instrument-weg"]')) b.disabled = macht;
   };
@@ -135,10 +136,11 @@ export function bindeInstrumente(ctx, { host, setzeHinweis = () => {}, refusalTe
   }
   async function zuSpur(z) {
     if (macht) return;
-    if (!st.projekt) { ctx.melde(INSTRUMENTE_TEXT.keinModul, true); return; }
-    const slug = st.slug;
+    if (!st.projekt && !st.entsteht) { ctx.melde(INSTRUMENTE_TEXT.keinModul, true); return; }
     macht = true; zeigeKnoepfe();
     try {
+      if (st.entsteht && !(await ctx.warteAufModul())) return;   // the module did not come: its own message says why
+      const slug = st.slug;
       const r = await ctx.holeJson('/sampler/instrument/spur', { id: z.id });
       if (r.status !== 200 || !r.j?.projekt) { ctx.melde(refusalText(r), true); return; }
       if (st.slug !== slug) { ctx.melde('The track was added to the module you just left.'); return; }
@@ -157,6 +159,7 @@ export function bindeInstrumente(ctx, { host, setzeHinweis = () => {}, refusalTe
   }
 
   ctx.beimProjekt.push(() => { if (aktiv) zeigeKnoepfe(); });
+  ctx.beimEntsteht.push(() => { if (aktiv) zeigeKnoepfe(); });
   ctx.beimSichtwechsel.push((sichtbar) => { if (sichtbar && aktiv) lade(); });
   // a build that ended while this tab is shown adds a row (regal_samples.js calls it)
   const vorher = ctx.beiInstrumentGebaut;

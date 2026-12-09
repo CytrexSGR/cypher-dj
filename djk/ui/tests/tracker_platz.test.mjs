@@ -278,8 +278,11 @@ geraetTest('device.ts pruefen: a role needs a knob that exists and is latched in
     fs.writeFileSync(path.join(P.beispiele, 'synth-mono.json'), JSON.stringify(g2));
     const nicht = pruefen(dir);
     assert.deepEqual(nicht.rollen, ['synth-mono: rollen.start: knob 2 is not latched (rastet 1) in the graph']);
-    setzeRollen(P, { slot: 1, rueckwaerts: 64 }, [1]);
+    // a knob number past the last one the graph has (the family switch took k64, so a fixed number goes stale as the graph grows)
+    const g3 = JSON.parse(fs.readFileSync(path.join(P.beispiele, 'synth-mono.json'), 'utf8'));
+    const fern = Math.max(...g3.knoten.filter((k) => k.art === 'regler').map((k) => k.nr)) + 1;
+    setzeRollen(P, { slot: 1, rueckwaerts: fern }, [1]);
     const fehlt = pruefen(dir);
-    assert.deepEqual(fehlt.rollen, ['synth-mono: rollen.rueckwaerts: knob 64 does not exist in the graph']);
+    assert.deepEqual(fehlt.rollen, [`synth-mono: rollen.rueckwaerts: knob ${fern} does not exist in the graph`]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

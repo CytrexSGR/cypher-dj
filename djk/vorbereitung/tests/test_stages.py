@@ -105,8 +105,8 @@ def test_each_stage_has_a_cost_and_a_memory_figure():
 
 # --- fertig -------------------------------------------------------------------------------------------------------------------------
 
-def test_pruefen_is_a_stub_that_is_always_done(ctx):
-    assert _stufe("pruefen").fertig(SHA, PFAD, ctx) is True
+def test_pruefen_is_off_in_a_context_without_a_record_folder(ctx):
+    assert ctx.pruefung is None and _stufe("pruefen").fertig(SHA, PFAD, ctx) is True and _stufe("pruefen").befehl(SHA, PFAD, ctx) == []
 
 
 def test_analyse_is_done_when_material_json_exists(ctx):

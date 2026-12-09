@@ -275,5 +275,11 @@
  "drum-synth": {
   "einfuegen": true,
   "b": 1.25531
+ },
+ "lowline-stimme": {
+  "knoten": [
+   "volm"
+  ],
+  "b": 0.21255
  }
 }

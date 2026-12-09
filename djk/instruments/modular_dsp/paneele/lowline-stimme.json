@@ -1,0 +1,361 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "lowline-stimme"
+ },
+ "title": "LOWLINE bass",
+ "akzent": "orange",
+ "layout": {
+  "rows": [
+   [
+    "osc",
+    "filter"
+   ],
+   [
+    "farbe",
+    "amp"
+   ],
+   [
+    "mod"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "osc",
+   "title": "OSCILLATOR",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c7",
+     "type": "selector",
+     "label": "Wave",
+     "bind": {
+      "param": "k7"
+     },
+     "options": [
+      "Saw",
+      "Square",
+      "Triangle"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Sub level",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c15",
+     "type": "selector",
+     "label": "Sub mode",
+     "bind": {
+      "param": "k15"
+     },
+     "options": [
+      "Clean",
+      "True"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Noise level",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "filter",
+   "title": "FILTER",
+   "cols": 5,
+   "controls": [
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.4
+    },
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "c12",
+     "type": "selector",
+     "label": "Filter mode",
+     "bind": {
+      "param": "k12"
+     },
+     "options": [
+      "Low-pass",
+      "Band-pass"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c8",
+     "type": "knob",
+     "label": "Filter env amount",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c11",
+     "type": "knob",
+     "label": "Filter decay",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "raw",
+     "default": 0.134057,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "farbe",
+   "title": "COLOUR",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c1",
+     "type": "knob",
+     "label": "Drive mix",
+     "bind": {
+      "param": "k1"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c2",
+     "type": "knob",
+     "label": "Detune",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "FM depth",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "mod",
+   "title": "MOD",
+   "cols": 8,
+   "controls": [
+    {
+     "id": "c20",
+     "type": "knob",
+     "label": "Mod shape",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "scale": {
+      "labels": [
+       "Sine",
+       "Tri",
+       "Rise",
+       "Square",
+       "Step",
+       "Fall",
+       "Fall 3",
+       "Mix 3",
+       "Rise 3",
+       "Noise"
+      ]
+     },
+     "einheitlos": true
+    },
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Mod rate",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "hz",
+     "default": 0.348118
+    },
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Mod depth",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c21",
+     "type": "knob",
+     "label": "Mod division",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "raw",
+     "default": 0.333333,
+     "scale": {
+      "labels": [
+       "1/2",
+       "1",
+       "2",
+       "4",
+       "8",
+       "16",
+       "32",
+       "64",
+       "128",
+       "256"
+      ]
+     },
+     "unit": "beats"
+    },
+    {
+     "id": "c16",
+     "type": "selector",
+     "label": "Mod range",
+     "bind": {
+      "param": "k16"
+     },
+     "options": [
+      "Low",
+      "High"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c17",
+     "type": "selector",
+     "label": "Mod sync",
+     "bind": {
+      "param": "k17"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c18",
+     "type": "selector",
+     "label": "Mod retrig",
+     "bind": {
+      "param": "k18"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c19",
+     "type": "selector",
+     "label": "Mod phase",
+     "bind": {
+      "param": "k19"
+     },
+     "options": [
+      "0",
+      "45",
+      "90",
+      "135",
+      "180",
+      "225",
+      "270",
+      "315"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "amp",
+   "title": "AMP",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Amp decay",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "raw",
+     "default": 0.205486,
+     "unit": "s"
+    },
+    {
+     "id": "c23",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "c24",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c25",
+     "type": "switch",
+     "label": "Accent",
+     "bind": {
+      "param": "k25"
+     },
+     "default": 0
+    }
+   ]
+  }
+ ]
+}

@@ -112,6 +112,11 @@ class Netz {
   // Paket K3 (Spec 2.9, 6.14): Arbeitsordner der Instanz, derselbe wie der des Arrangement-Lade-Fadens (der schreibt dort
   // freeze-<spur>-<kennung>.f32). Vor dem Netz-Faden. Leer: /k/arr/freeze mit datei_fehlt abgelehnt.
   void setze_arr_ordner(std::string ordner) { arr_ordner_ = std::move(ordner); }
+  // rollslip task 16: the work stock (<ordner>/<material_id>/fassungen/...) where /k/schuss reads its shot files. Before the net thread. Empty: material_fehlt.
+  void setze_schuss_ordner(std::string ordner) { schuss_ordner_ = std::move(ordner); }
+  // rollslip task 19: the crate file (INTERFACES 6.5) and the set base that picks each entry's version. Before the net thread. Empty: /k/kiste is pruefung.
+  void setze_kiste(std::string datei, double set_basis_bpm) { kiste_datei_ = std::move(datei); kiste_basis_ = set_basis_bpm; }
+  void kiste_start();   // task 19: read the crate file once at start (a missing file is no event, a broken one is logged); after setze_kiste
   // Keylock Slice 4: Einstellungen des Render-Fadens der REC-Umrechnung (Test-Zugang: Render-Funktion, Priorität). Vor dem
   // ersten Auftrag; der Faden entsteht erst mit ihm.
   void setze_keylock(const KeylockOpt& o) { kl_opt_ = o; }
@@ -147,6 +152,15 @@ class Netz {
   // Scheibe 31 (net_deck.cpp): /k/deck/laden, entladen, start, stopp annehmen (false: keine dieser Adressen) und
   // /zustand/deck, /e/geladen, /e/frist senden (false: kein Deck-Ereignis)
   bool deck_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);
+  // rollslip task 0 (net_ai.cpp, net_schuss.cpp): /k/vorschlag_kanal, /k/kiste, /k/latenz and /k/schuss; false = not one of these addresses (stubs)
+  bool ki_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);
+  bool schuss_paket(const cypherdj::osc::Adresse* a, const osc::Nachricht& m);
+  // task 16: SCHUSS_FREI status 1 frees the shot buffer, task 19: status 2 the replaced KisteListe (true); other events false
+  bool schuss_ereignis(const Ereignis& e);
+  bool kiste_lesen(int64_t id, const char* quelle, bool still);   // task 19 (net_ai.cpp): read + check the crate file, enqueue KISTE (true: enqueued)
+  // task 19: a /k/set/neu moves the set base the crate picks its versions at, but only once the callback accepted it (receipt 2; receipt 6 drops it)
+  void set_neu_merken(int64_t id, const char* quelle, double bpm);
+  void set_neu_quittung(const Ereignis& e);   // QUITTUNG events pass here (net_ai.cpp): receipt 2 of a noted change sets the base, re-reads
   bool deck_ereignis(const Ereignis& e);
   // Plan 2026-09-27 (net_erz.cpp): /erz/strom annehmen (false: keine Erzeuger-Adresse), Fenster-Bundles prüfen und
   // weiterreichen, /erz/quittung senden und Freigaben erledigen (false: kein Erzeuger-Ereignis)
@@ -236,6 +250,11 @@ class Netz {
   bool pruefmodus_;
   bool hand_osc_ = false;
   std::string controller_ordner_;
+  std::string schuss_ordner_;
+  std::string kiste_datei_;      // task 19
+  double kiste_basis_ = 128.0;   // task 19
+  struct SetNeuOffen { int64_t id; char quelle[24]; double bpm; };   // task 19: /k/set/neu not yet answered by the callback (net thread only)
+  std::vector<SetNeuOffen> set_neu_offen_;
   int64_t frist_ns_;
   Befehlsring* befehle_;
   Ereignisring* ereignisse_;

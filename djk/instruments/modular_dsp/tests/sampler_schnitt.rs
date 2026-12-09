@@ -48,7 +48,9 @@ fn old_graph_renders_bit_equal() {
     assert!(out.iter().any(|v| v.0.abs() > 0.05), "silent fingerprint is blind");
     let h = fnv_bits(&out);
     println!("FINGERPRINT {h:#018x}");
-    assert_eq!(h, 0xd275_506a_7005_c24a, "fingerprint");
+    // Pinned again when a retrigger started its hit on its own sample (it started FADE samples late, first pin 0xd275_506a_7005_c24a):
+    // the output up to sample 21 000 is bit-identical to the old pin's run (checked piecewise), the first change is the retrigger at 21 000.
+    assert_eq!(h, 0x0da4_fd67_b8f0_c37e, "fingerprint");
 }
 
 /// Same for a looping graph with four equal slices and a slice chosen by a knob (the `scheibe` path).

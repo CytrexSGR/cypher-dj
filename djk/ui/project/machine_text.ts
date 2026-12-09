@@ -5,12 +5,14 @@
 //   spur 1  1bar  speed 1/2  kit cutoff .4 resonanz .2   ; track 1 (rb338: 1..2, takt16: 1..16); own length, tempo_faktor, kit
 //     (regler: RB names or k1..k64, 0..1)
 //   spur 1  shuffle 66                              ; the cell's own swing, whole percent 51..80 (absent: the machine swing)
+//   richtung pp2                                    ; play direction of the cell: fwd bwd rnd pp pp2 (fwd = absent, never written); a line of the spur block
 //   noten bass  1/16  c1! ~ . c1^ d#1 . . c2        ; pitched lane: ! accent (vel 127), ^ slide into the next note, ~ tie, a+b chord
 //   noten kick 36  1/16  x...x...x.o.x...           ; trigger lane of pitch 36: x 100, X 127, o 60
 //   werte vel|len  1/16  ...                        ; velocity 1..127 / length in cells per cell (as SEQ; `werte vel@bass` names the lane)
-//   werte k7  1/16  .2 . . .5                       ; lock lane (takt16): the absolute knob position 0..1 from that cell on
+//   werte k7  1/16  .2 . . .5                       ; lock lane (takt16, bass): the absolute knob position 0..1 from that cell on
+//   werte acc|slide|penv|penvd|mod|tune  1/16  1 . 3 ; step lanes of the bass voice (k25..k30), in the unit of the knob (BASS_BAHNEN); a value needs a note
 //   chance bass  1/16  50 . . 25 ...                ; 1..99 per cell
-//   bed bass  1/16  1:2 . !fill . pre ...           ; pre !pre nei !nei 1st !1st lst !lst fill !fill a:b !a:b
+//   bed bass  1/16  1:2 . !fill . 3/8 ...           ; pre !pre nei !nei 1st !1st lst !lst fill !fill a:b !a:b n/8 (n = 1..7)
 //   retrig bass  1/16  r9 . . r12v-32 ...           ; r<rate 0..16>[v<vfad -64..64>]
 //   euklid c2 3 8  r1 1  tro 2  op xor              ; row euclid of the pitch: p1 p2 [r1 n] [r2 n] [tro n] [op or|xor|and|sub]
 // A cell of the grid is one token (pitched, `werte`, chance, bed, retrig) or one character (trigger lane); `|` between cells is ignored; `.` is empty.
@@ -19,14 +21,19 @@
 // ends the note with art 2 at that start), a tie `~` is ONE longer note (never two overlapping notes of one pitch); on a takt16 a new trig cuts the old note,
 // so `^` is refused there. A slide note is held until the next note starts (it wraps over the pass seam into the first note). Lock lanes hold absolute knob
 // positions 0..1 (a `sprung` point per written cell; cell 0 always carries a point, a lane that starts later takes the value of its last point there).
+// A bass track (spec 3.5) has no step fields: accent, slide, pitch envelope, mod step and fine tune are the six lanes k25..k30, and the reader puts a
+// `sprung` point on EVERY note start in each of them (the neutral value where the text says nothing), so no step inherits a value of the one before.
 // Three jobs: `leseMaschinenText` (pure parse), `maschinenTextBefehle` (the command list that makes the project say what the text says: one
 // `maschine_zelle_setzen` per named track, all or nothing) and `schreibeMusterText` (a row as text). Cell numbers in messages count from 0, lines from 1.
 // The writer says what it cannot express (notes with wdh or versatz, off-grid notes, envelopes other than lock lanes) in `;` comment lines.
-import { artenVon, artVonTyp, SPUR_ART_WORT, type SpurArt } from './machine_kind.ts';
+import { artenVon, artVonTyp, hatKnoepfe, haeltUeberlappung, SPUR_ART_WORT, type SpurArt } from './machine_kind.ts';
+import { laneWert } from './lane.ts';
+import { BASS_BAHNEN } from './machine_bass_punkte.ts';
 import { ab } from './commands_helpers.ts';
 import { laengeTextTakt, bandVon, type Urteil, type Befehl } from './seq_text.ts';
 import { BED_FORMEN, EUKLID_OPS, MASCHINEN_ZELLEN, MZ_TEMPO_FAKTOREN, RB_PARAMETER, type Gruppe, type Maschine, type MaschinenTyp, type MaschinenZelle,
   type Note, type Projekt, type Spur } from './model.ts';
+import { BED_BRUCH, RICHTUNGEN, type Richtung } from './model_types.ts';
 // @ts-ignore plain JS module of the piano roll
 import { tonName } from '../public/production/pianoroll.js';
 
@@ -46,6 +53,17 @@ const TON_TOKEN = /^[a-gA-G][#b]?-?\d+(?:\+[a-gA-G][#b]?-?\d+)*[!^]{0,2}$/;
 const BED_AB = /^!?([1-8]):([1-8])$/;
 const LANE_ID = /^[A-Za-z][A-Za-z0-9_]{0,31}$/;
 const TEXT_MAX = 262144;
+const SLIDE_ZEIT_KNOPF = 31;
+
+export { BASS_BAHNEN };
+const BASS_ALIAS = BASS_BAHNEN.map((b) => b.alias).join('|');
+const bassNachK = (k: number) => BASS_BAHNEN.find((b) => b.k === k);
+const rund6 = (x: number): number => Math.round(x * 1e6) / 1e6;
+const positionVon = (b: (typeof BASS_BAHNEN)[number], wert: number): number => rund6((wert - b.lo) / (b.hi - b.lo));
+const wertVon = (b: (typeof BASS_BAHNEN)[number], pos: number): number => {
+  const w = b.lo + pos * (b.hi - b.lo);
+  return b.ganz ? Math.round(w) : Math.round(w * 1e4) / 1e4;
+};
 
 class TextFehler extends Error {}
 const wo = (zeile: number, zelle?: number): string => `line ${zeile}${zelle === undefined ? '' : `, cell ${zelle}`}`;
@@ -88,7 +106,7 @@ interface Bahn {
   noten: Entwurf[];
 }
 interface SpurBlock {
-  nr: number; zeile: number; laenge: number | null; speed: number | null; shuffle: number | null; kit: [string, number][];
+  nr: number; zeile: number; laenge: number | null; speed: number | null; shuffle: number | null; richtung: Richtung | null; kit: [string, number][];
   bahnen: Bahn[]; sperr: { k: number; grid: number; werte: (number | null)[]; zeile: number }[];
     euklid: { ton: number; e: { p1: number; p2: number; r1: number; r2: number; tro: number; op: string }; zeile: number }[];
   attribute: { art: 'chance' | 'bed' | 'retrig'; bahn: string; grid: number; tokens: string[]; zeile: number }[];
@@ -153,8 +171,9 @@ function bahnNoten(b: Bahn, L: number, typ: MaschinenTyp, art: SpurArt): void {
   b.tokens.forEach((k, j) => {
     let laenge = (k.bindung + 1) * b.grid;
     if (k.gleiten) {
-      if (art !== 'rb') {
-        fehler(k.zeile, (typ as string) === 'frei' ? `a slide ^ exists on an ${SPUR_ART_WORT.rb} only (on a ${SPUR_ART_WORT.bk} a new trig cuts the old note)`
+      if (!haeltUeberlappung(art)) {
+        fehler(k.zeile, (typ as string) === 'frei'
+          ? `a slide ^ exists on an ${SPUR_ART_WORT.rb} or a ${SPUR_ART_WORT.bass} only (on a ${SPUR_ART_WORT.bk} a new trig cuts the old note)`
           : 'a slide ^ exists on the RB-338 only (on a takt16 a new trig cuts the old note)', k.cell);
       }
       if (k.toene.length > 1) fehler(k.zeile, 'a chord cannot slide', k.cell);
@@ -179,10 +198,31 @@ function bahnVon(s: SpurBlock, name: string | null, zeile: number, was: string):
 }
 
 function bedPruefen(t: string, zeile: number, zelle: number): string {
-  if (BED_FORMEN.includes(t)) return t;
+  if (BED_FORMEN.includes(t) || BED_BRUCH.test(t)) return t;
   const m = BED_AB.exec(t);
   if (m && Number(m[1]) <= Number(m[2])) return t;
-  return fehler(zeile, `${t}: pre !pre nei !nei 1st !1st lst !lst fill !fill, a:b or !a:b (1 <= a <= b <= 8) expected`, zelle);
+  return fehler(zeile, `${t}: pre !pre nei !nei 1st !1st lst !lst fill !fill, a:b or !a:b (1 <= a <= b <= 8) or n/8 (1 <= n <= 7) expected`, zelle);
+}
+
+// The six step lanes of a bass cell: one `sprung` point on every distinct note start in each of them. A written value applies to the notes that start in
+// its cell, every other note carries the neutral value (spec 3.5: a step without a point would inherit the value of the one before). A value in a cell
+// without a note is refused; a cell without notes has no lanes.
+function bassBahnen(s: SpurBlock, geschrieben: SpurBlock['sperr'], L: number): { ziel: string; punkte: { beat: number; wert: number; form: 'sprung' }[] }[] {
+  const starts = [...new Set(s.bahnen.flatMap((b) => b.noten.map((x) => x.beat)))].sort((a, b) => a - b);
+  for (const h of geschrieben) {
+    const n = Math.max(1, Math.ceil(L / h.grid - EPS));
+    if (h.werte.length > n) fehler(h.zeile, `${h.werte.length} cells, the pattern has ${n} at this grid`);
+    h.werte.forEach((w, cell) => {
+      if (w !== null && !starts.some((t) => t >= cell * h.grid - EPS && t < (cell + 1) * h.grid - EPS)) fehler(h.zeile, 'no note starts in this cell', cell);
+    });
+  }
+  if (starts.length === 0) return [];
+  return BASS_BAHNEN.map((b) => {
+    const h = geschrieben.find((x) => x.k === b.k);
+    const neutral = positionVon(b, b.neutral);
+    const wert = (t: number): number => (h ? h.werte[Math.floor(t / h.grid + EPS)] ?? neutral : neutral);
+    return { ziel: `geraet.k${b.k}`, punkte: starts.map((t) => ({ beat: t, wert: wert(t), form: 'sprung' as const })) };
+  });
 }
 
 function baueZelle(s: SpurBlock, L: number, typ: MaschinenTyp, art: SpurArt): Omit<MaschinenZelle, 'id' | 'name' | 'farbe'> {
@@ -240,17 +280,20 @@ function baueZelle(s: SpurBlock, L: number, typ: MaschinenTyp, art: SpurArt): Om
   const z: Omit<MaschinenZelle, 'id' | 'name' | 'farbe'> = { art: 'midi', laenge_beats: L, noten };
   if (s.speed !== null && s.speed !== 1) z.tempo_faktor = s.speed;
   if (s.shuffle !== null) z.swing = s.shuffle;
-  if (s.sperr.length > 0) {
-    z.huellkurven = s.sperr.map((h) => {
-      const n = Math.max(1, Math.ceil(L / h.grid - EPS));
-      if (h.werte.length > n) fehler(h.zeile, `${h.werte.length} cells, the pattern has ${n} at this grid`);
-      const punkte: { beat: number; wert: number; form: 'sprung' }[] = [];
-      h.werte.forEach((w, cell) => { if (w !== null) punkte.push({ beat: cell * h.grid, wert: w, form: 'sprung' }); });
-      if (punkte.length === 0) fehler(h.zeile, `werte k${h.k}: at least one value expected`);
-      if (punkte[0].beat > EPS) punkte.unshift({ beat: 0, wert: punkte[punkte.length - 1].wert, form: 'sprung' });   // seam rule: cell 0 carries a point
-      return { ziel: `geraet.k${h.k}`, punkte };
-    });
-  }
+  if (s.richtung !== null && s.richtung !== 'fwd') z.richtung = s.richtung;
+  const bassSperr = art === 'bass' ? s.sperr.filter((h) => bassNachK(h.k)) : [];
+  const sperr = s.sperr.filter((h) => !bassSperr.includes(h));
+  const huell = sperr.map((h) => {
+    const n = Math.max(1, Math.ceil(L / h.grid - EPS));
+    if (h.werte.length > n) fehler(h.zeile, `${h.werte.length} cells, the pattern has ${n} at this grid`);
+    const punkte: { beat: number; wert: number; form: 'sprung' }[] = [];
+    h.werte.forEach((w, cell) => { if (w !== null) punkte.push({ beat: cell * h.grid, wert: w, form: 'sprung' }); });
+    if (punkte.length === 0) fehler(h.zeile, `werte k${h.k}: at least one value expected`);
+    if (punkte[0].beat > EPS) punkte.unshift({ beat: 0, wert: punkte[punkte.length - 1].wert, form: 'sprung' });   // seam rule: cell 0 carries a point
+    return { ziel: `geraet.k${h.k}`, punkte };
+  });
+  if (art === 'bass') huell.push(...bassBahnen(s, bassSperr, L));
+  if (huell.length > 0) z.huellkurven = huell;
   const steps = Math.round(L * 4);
   if (s.euklid.length > 0) {
     z.zeilen = {};
@@ -302,7 +345,8 @@ export function leseMaschinenText(text: string, typ: MaschinenTyp, spuren: numbe
       if (kw === 'spur') {
         const nr = ganz(w[1] ?? '', zeile, 'spur', 1, spuren);
         if (cur.bloecke.some((b) => b.nr === nr)) return fehler(zeile, `spur ${nr}: written twice in muster ${cur.m.nr}`);
-        const s: SpurBlock = { nr, zeile, laenge: null, speed: null, shuffle: null, kit: [], bahnen: [], sperr: [], euklid: [], attribute: [], werte: [] };
+        const s: SpurBlock = { nr, zeile, laenge: null, speed: null, shuffle: null, richtung: null, kit: [], bahnen: [], sperr: [], euklid: [],
+          attribute: [], werte: [] };
         for (let i = 2; i < w.length; i++) {
           if (w[i] === 'speed') {
             const t = w[++i];
@@ -332,18 +376,42 @@ export function leseMaschinenText(text: string, typ: MaschinenTyp, spuren: numbe
       if (!blk) return fehler(zeile, `${kw}: a spur <track> line has to come first`);
       const s: SpurBlock = blk;
       const L = s.laenge ?? cur.laenge ?? 4;
-      if (kw === 'noten') s.bahnen.push(leseBahn(w, zeile, L, s));
+      if (kw === 'richtung') {
+        if (s.richtung !== null) return fehler(zeile, 'richtung: twice in the track');
+        const r = w[1] as Richtung | undefined;
+        if (w.length !== 2 || r === undefined || !RICHTUNGEN.includes(r)) {
+          return fehler(zeile, `richtung: one of ${RICHTUNGEN.join(' ')} expected, got ${w.slice(1).join(' ')}`);
+        }
+        s.richtung = r;
+      } else if (kw === 'noten') s.bahnen.push(leseBahn(w, zeile, L, s));
       else if (kw === 'werte') {
-        const m = /^(vel|len)(?:@(.+))?$|^k([1-9]|[1-5]\d|6[0-4])$/.exec(w[1] ?? '');
-        if (!m) return fehler(zeile, 'werte: vel, len (vel@lane) or k1..k64 expected');
+        const m = new RegExp(`^(vel|len)(?:@(.+))?$|^k([1-9]|[1-5]\\d|6[0-4])$|^(${BASS_ALIAS})$`).exec(w[1] ?? '');
+        if (!m) return fehler(zeile, `werte: vel, len (vel@lane), k1..k64 or ${BASS_ALIAS.replaceAll('|', ' ')} expected`);
         const grid = gitterVon(w[2], zeile);
         const t = zellenVon(w.slice(3));
-        if (m[3] !== undefined) {
-          if (artVon(s.nr) !== 'bk') {
-            const nur = (typ as string) === 'frei' ? `a ${SPUR_ART_WORT.bk}` : 'a takt16';
+        if (m[4] !== undefined) {
+          if (artVon(s.nr) !== 'bass') {
+            return fehler(zeile, `werte ${m[4]}: the step lanes (${BASS_ALIAS.replaceAll('|', ' ')}) exist on a ${SPUR_ART_WORT.bass} only`);
+          }
+          const b = BASS_BAHNEN.find((x) => x.alias === m[4])!;
+          if (s.sperr.some((h) => h.k === b.k)) return fehler(zeile, `werte ${b.alias}: twice in the track`);
+          s.sperr.push({ k: b.k, grid, zeile, werte: t.map((x, cell) => {
+            if (x === '.') return null;
+            const v = zahl(x, zeile, `werte ${b.alias}`);
+            if (v < b.lo || v > b.hi || (b.ganz && !Number.isInteger(v))) {
+              return fehler(zeile, `${b.alias}: a ${b.ganz ? 'whole number' : 'number'} ${b.lo}..${b.hi} expected, got ${x}`, cell);
+            }
+            return positionVon(b, v);
+          }) });
+        } else if (m[3] !== undefined) {
+          if (!hatKnoepfe(artVon(s.nr))) {
+            const nur = (typ as string) === 'frei' ? `a ${SPUR_ART_WORT.bk} or a ${SPUR_ART_WORT.bass}` : 'a takt16';
             return fehler(zeile, `werte k<n>: lock lanes exist on ${nur} only`);
           }
           const k = Number(m[3]);
+          if (k === SLIDE_ZEIT_KNOPF && artVon(s.nr) === 'bass') {
+            return fehler(zeile, `werte k${k}: the slide time is written by the machine itself (derived from the gates), the text cannot set it`);
+          }
           if (s.sperr.some((h) => h.k === k)) return fehler(zeile, `werte k${k}: twice in the track`);
           s.sperr.push({ k, grid, zeile, werte: t.map((x, cell) => {
             if (x === '.') return null;
@@ -369,7 +437,7 @@ export function leseMaschinenText(text: string, typ: MaschinenTyp, spuren: numbe
         }
         if (s.euklid.some((x) => x.ton === ton)) return fehler(zeile, `euklid ${w[1]}: twice in the track`);
         s.euklid.push({ ton, e, zeile });
-      } else return fehler(zeile, `${kw}: unknown line (muster, spur, noten, werte, chance, bed, retrig, euklid)`);
+      } else return fehler(zeile, `${kw}: unknown line (muster, spur, richtung, noten, werte, chance, bed, retrig, euklid)`);
     }
     abschliessen();
     if (muster.length === 0) return { grund: 'argument_ungueltig', text: 'the text holds no muster' };
@@ -441,6 +509,7 @@ function schreibeSpur(nr: number, z: MaschinenZelle, art: SpurArt, musterLaenge:
   if (z.swing !== undefined) kopf.push(`shuffle ${z.swing}`);
   if (z.regler && Object.keys(z.regler).length > 0) kopf.push(`kit ${Object.entries(z.regler).map(([k, v]) => `${k} ${zahlText(v)}`).join(' ')}`);
   const zeilen: string[] = [kopf.join('  ')];
+  if (z.richtung !== undefined && z.richtung !== 'fwd') zeilen.push(`richtung ${z.richtung}`);
   const auslassen: string[] = [];
 
   // the notes the text can say: no wdh, no versatz, on the 1/16 grid (else the 1/32 grid when all of them sit on it)
@@ -459,7 +528,7 @@ function schreibeSpur(nr: number, z: MaschinenZelle, art: SpurArt, musterLaenge:
 
   const tone = [...new Set(notenOk.map((x) => x.ton))].sort((a, b) => a - b);
   const trigger = art === 'bk' && tone.length === 1;
-  const id = trigger ? `t${tone[0]}` : art === 'rb' ? 'bass' : 'notes';
+  const id = trigger ? `t${tone[0]}` : haeltUeberlappung(art) ? 'bass' : 'notes';
   if (notenOk.length > 0) {
     // one entry per cell: its notes sorted by pitch
     const proZelle: Note[][] = Array.from({ length: n }, () => []);
@@ -486,7 +555,7 @@ function schreibeSpur(nr: number, z: MaschinenZelle, art: SpurArt, musterLaenge:
         const naechster = naechsteC !== undefined ? naechsteC * grid : starts[0] * grid + L;
         const ziel = naechsteC !== undefined ? proZelle[naechsteC] : proZelle[starts[0]];
         const ueber = x.beat + x.laenge > naechster + EPS;
-        const gleitet = art === 'rb' && liste.length === 1 && ueber && !(ziel.length === 1 && ziel[0].ton === x.ton);
+        const gleitet = haeltUeberlappung(art) && liste.length === 1 && ueber && !(ziel.length === 1 && ziel[0].ton === x.ton);
         if (gleitet) marke += '^';
         let bindung = 0;
         if (!gleitet && x.laenge >= 1.5 * grid - EPS) {
@@ -521,8 +590,22 @@ function schreibeSpur(nr: number, z: MaschinenZelle, art: SpurArt, musterLaenge:
 
   function sperrZeilen(): string[] {
     const out: string[] = [];
+    const noteZellen = new Set(notenOk.map((x) => cell(x.beat)));
+    const bassZeilen: string[] = [];
     for (const h of z.huellkurven ?? []) {
       const m = /^geraet\.k([1-9]\d?)$/.exec(h.ziel);
+      const b = art === 'bass' && m ? bassNachK(Number(m[1])) : undefined;
+      if (art === 'bass' && m && Number(m[1]) === SLIDE_ZEIT_KNOPF) { auslassen.push(`the envelope ${h.ziel} (the machine writes it)`); continue; }
+      if (b) {   // a step lane of the bass voice: by its name and unit, at the cells that hold a note; neutral is a `.`, a neutral lane is left out
+        const w: (string | null)[] = Array.from({ length: n }, () => null);
+        for (const c of noteZellen) {
+          const v = wertVon(b, laneWert(h.punkte as never, c * grid, h.ziel));
+          if (v !== b.neutral) w[c] = String(v);   // a `.` says neutral
+        }
+        if (w.every((x) => x === null)) continue;
+        bassZeilen.push(`werte ${b.alias}  ${gt}  ${mitTakten(w.map((x) => x ?? '.'), proTakt, false)}`);
+        continue;
+      }
       const ok = m && h.punkte.every((q) => Math.abs(q.beat / grid - Math.round(q.beat / grid)) < 1e-6 && q.beat < L - EPS)
         && h.punkte.slice(1).every((q) => (q.form ?? 'linear') === 'sprung');
       if (!ok) { auslassen.push(`the envelope ${h.ziel}`); continue; }
@@ -530,7 +613,7 @@ function schreibeSpur(nr: number, z: MaschinenZelle, art: SpurArt, musterLaenge:
       for (const q of h.punkte) w[cell(q.beat)] = zahlText(q.wert);
       out.push(`werte k${m![1]}  ${gt}  ${mitTakten(w.map((x) => x ?? '.'), proTakt, false)}`);
     }
-    return out;
+    return [...out, ...bassZeilen];
   }
   for (const [ton, zl] of Object.entries(z.zeilen ?? {})) {
     const e = zl.euklid;

@@ -268,6 +268,18 @@ fn minimalgraph(art: &str) -> Option<String> {
         // drift: the saw through a multiplier driven by the drift block, so the wander state and the per-voice offset are audible in the output
         "drift" => um(r#",{"id":"p","art":"drift","rate":3,"fest":0.5,"saat":5},{"id":"m","art":"mul"},{"id":"k","art":"mul","b":0.5},{"id":"a","art":"add","b":1.0}"#,
                       r#",{"von":"p.aus","nach":"k.a"},{"von":"k.aus","nach":"a.a"},{"von":"s.aus","nach":"m.a"},{"von":"a.aus","nach":"m.b"},{"von":"m.aus","nach":"o.x"}"#),
+        // LOWLINE blocks (scaffold stubs, bodies in their own tasks): the saw through the filter with a resonance that is not 0; the
+        // envelope opens the VCA from the note; sub and clamp take the saw. A forgotten reset of a block state shows as a second run
+        "stromsvf" => durch(r#""art":"stromsvf","pos":0.6,"reso":0.4,"kurve":1,"os":2"#, "x", "aus"),
+        "rchuelle" => um(
+            r#",{"id":"p","art":"rchuelle","tau":0.05},{"id":"m","art":"mul"}"#,
+            concat!(
+                r#",{"von":"n.gate","nach":"p.gate"},{"von":"n.trig","nach":"p.trig"},{"von":"s.aus","nach":"m.a"},"#,
+                r#"{"von":"p.aus","nach":"m.b"},{"von":"m.aus","nach":"o.x"}"#
+            ),
+        ),
+        "subpumpe" => durch(r#""art":"subpumpe","pegel":0.7,"doppel":1"#, "x", "aus"),
+        "klemme" => durch(r#""art":"klemme","mix":0.6,"os":2,"anpass":-3"#, "x", "aus"),
         _ => return None,
     })
 }
@@ -513,7 +525,8 @@ fn arten_nur_angehaengt_sem() {
 #[test]
 fn arten_nur_angehaengt_wahl() {
     let i = ARTEN.iter().position(|a| a.art == "wahl").expect("wahl is in ARTEN");
-    assert!(i >= 38 && i + 30 >= ARTEN.len(), "wahl is one of the last entries of ARTEN (index {i} of {})", ARTEN.len());
+    // the window grows with every block appended behind it (40 since the four LOWLINE blocks)
+    assert!(i >= 38 && i + 40 >= ARTEN.len(), "wahl is one of the last entries of ARTEN (index {i} of {})", ARTEN.len());
 }
 /// The tonhoehe block is type 62, appended after notenwahl.
 #[test]
@@ -546,4 +559,78 @@ fn arten_nur_angehaengt_rueckwaerts() {
 fn arten_nur_angehaengt_phoenix() {
     let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
     assert!(pos("phoenix") > pos("takt"), "phoenix is appended after takt");
+}
+
+/// The LOWLINE blocks are appended directly after the last entry of the merge base (`phoenix`), in this order. Pinned by the name of that
+/// entry, not by a number, because parallel waves append at the end as well; the integrator re-checks the numbers after each rebase.
+#[test]
+fn arten_nur_angehaengt_lowline() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
+    let base = pos("phoenix");
+    for (i, n) in ["stromsvf", "rchuelle", "subpumpe", "klemme"].into_iter().enumerate() {
+        assert_eq!(pos(n), base + 1 + i, "{n} is appended directly after phoenix, in the order stromsvf, rchuelle, subpumpe, klemme");
+    }
+}
+
+/// LOWLINE task 8: the new inputs and values of `lfo` are accepted at the edge of their range and refused beyond it; a wired `takt` or `form`
+/// is not a fixed value, so the rule "versatz and einmal need takt > 0" does not fire for it.
+#[test]
+fn lfo_neue_eingaenge_und_werte() {
+    let lfo = |werte: &str, extra: &str, kanten: &str| {
+        um(&format!(r#",{{"id":"p","art":"lfo"{werte}}}{extra}"#), &format!(r#",{{"von":"p.aus","nach":"o.x"}}{kanten}"#))
+    };
+    let regler = |id: &str| format!(r#",{{"id":"{id}","art":"regler","nr":1,"min":0,"max":9}}"#);
+    for ok in [
+        r#","form":9"#, r#","form":0"#, r#","phase":0"#, r#","phase":1"#, r#","taktneustart":1"#, r#","bl":1"#, r#","takt":256,"taktneustart":1"#,
+        r#","takt":4,"phase":0.5,"bl":0"#,
+    ] {
+        uebersetze(&lfo(ok, "", ""), SR).unwrap_or_else(|e| panic!("{ok}: {e:?}"));
+    }
+    for (schlecht, name) in [
+        (r#","form":10"#, "form"), (r#","form":-1"#, "form"), (r#","form":2.5"#, "form"), (r#","takt":257"#, "takt"), (r#","phase":1.5"#, "phase"),
+        (r#","phase":-0.1"#, "phase"), (r#","taktneustart":2"#, "taktneustart"), (r#","bl":2"#, "bl"), (r#","bl":0.5"#, "bl"),
+    ] {
+        match uebersetze(&lfo(schlecht, "", ""), SR) {
+            Err(baukasten_dsp::Fehler::Wert { wert, .. }) => assert_eq!(wert, name, "{schlecht}"),
+            Err(e) => panic!("{schlecht}: expected Fehler::Wert {name}, got {e:?}"),
+            Ok(_) => panic!("{schlecht}: expected Fehler::Wert {name}, got Ok"),
+        }
+    }
+    // every new input can be wired
+    for eingang in ["form", "takt", "phase"] {
+        let g = lfo("", &regler("k"), &format!(r#",{{"von":"k.aus","nach":"p.{eingang}"}}"#));
+        uebersetze(&g, SR).unwrap_or_else(|e| panic!("wired {eingang}: {e:?}"));
+    }
+    // versatz / einmal need a fixed takt > 0 or a wired takt; a fixed takt of 0 and no edge still refuses them
+    let takt_kante = r#",{"von":"k.aus","nach":"p.takt"}"#;
+    uebersetze(&lfo(r#","versatz":4,"einmal":1"#, &regler("k"), takt_kante), SR).expect("a wired takt carries versatz and einmal");
+    assert!(uebersetze(&lfo(r#","versatz":4"#, "", ""), SR).is_err(), "no takt at all: versatz is refused as before");
+    assert!(uebersetze(&lfo(r#","einmal":1"#, &regler("k"), r#",{"von":"k.aus","nach":"p.phase"}"#), SR).is_err(), "a wired phase is no takt");
+}
+
+/// LOWLINE task 9: `glatt` gets the input `zeit` and the value `takt` (0 seconds, 1 beats). Both are accepted at the edge of their range, a wired
+/// `zeit` is accepted, the old rule (`zeit` >= 0) and the 0/1 rule of `takt` refuse the rest.
+#[test]
+fn glatt_neuer_eingang_und_wert() {
+    let glatt = |werte: &str, extra: &str, kanten: &str| {
+        um(&format!(r#",{{"id":"p","art":"glatt"{werte}}}{extra}"#), &format!(r#",{{"von":"s.aus","nach":"p.x"}},{{"von":"p.aus","nach":"o.x"}}{kanten}"#))
+    };
+    for ok in [r#""#, r#","zeit":0"#, r#","zeit":2.5"#, r#","takt":0"#, r#","takt":1"#, r#","takt":1,"zeit":0.25"#] {
+        uebersetze(&glatt(ok, "", ""), SR).unwrap_or_else(|e| panic!("{ok}: {e:?}"));
+    }
+    for (schlecht, name) in [(r#","zeit":-0.1"#, "zeit"), (r#","takt":2"#, "takt"), (r#","takt":-1"#, "takt"), (r#","takt":0.5"#, "takt")] {
+        match uebersetze(&glatt(schlecht, "", ""), SR) {
+            Err(baukasten_dsp::Fehler::Wert { wert, .. }) => assert_eq!(wert, name, "{schlecht}"),
+            Err(e) => panic!("{schlecht}: expected Fehler::Wert {name}, got {e:?}"),
+            Ok(_) => panic!("{schlecht}: expected Fehler::Wert {name}, got Ok"),
+        }
+    }
+    // the input can be wired, alone and with `takt`
+    let regler = r#",{"id":"k","art":"regler","nr":1,"min":0,"max":1}"#;
+    let kante = r#",{"von":"k.aus","nach":"p.zeit"}"#;
+    uebersetze(&glatt("", regler, kante), SR).expect("a wired zeit");
+    uebersetze(&glatt(r#","takt":1"#, regler, kante), SR).expect("a wired zeit in beats");
+    // the third input sits behind `x` and `setzen`
+    let def = ARTEN.iter().find(|a| a.art == "glatt").expect("glatt");
+    assert_eq!(def.ein, &["x", "setzen", "zeit"], "zeit is appended behind the old inputs");
 }

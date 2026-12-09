@@ -62,6 +62,21 @@ test('LED, Kiste, Mapping, Latenz, Stufe, Vorschlagskanal: angenommen; falsche N
   gruen(r);
 });
 
+test('/k/latenz (rollslip task 11): MIDI streams 1, 2, 3, 5, 6, 7, 9, 10 and fx/1..4 with 0..48000 samples are stored, else ausserhalb_bereich', () => {
+  const ok = [['erz/1', 0], ['erz/2', 480], ['erz/3', 1], ['erz/5', 2], ['erz/6', 3], ['erz/7', 4], ['erz/9', 5], ['erz/10', 48000],
+    ['fx/1', 100], ['fx/4', 7]];
+  const nein = [['erz/4', 10], ['erz/8', 10], ['erz/11', 10], ['erz/0', 10], ['fx/0', 10], ['fx/5', 10], ['erz/2', -1], ['erz/2', 48001],
+    ['erz/2x', 10], ['deck/1', 10]];
+  const r = fahre([
+    ...ok.map(([z, n], i) => sende(1000, ['/k/latenz', 'hssi', 100 + i, 'leitstand', z, n])),
+    ...nein.map(([z, n], i) => sende(1000, ['/k/latenz', 'hssi', 200 + i, 'leitstand', z, n])),
+    ...ok.map((_, i) => erwarte(1600, q(100 + i, 'leitstand', 3))),
+    ...nein.map((_, i) => erwarte(1600, q(200 + i, 'leitstand', 6, null, 'ausserhalb_bereich'))),
+  ], { cfg });
+  gruen(r);
+  assert.deepEqual(r.kern.latenz, Object.fromEntries(ok));
+});
+
 test('E3 P1: /k/ki/spur nimmt für Spuren nur spur/0; spur/1, spur/135, spur/10 gehen den Weg eines unbekannten Kanals; der Stopp senkt keine', () => {
   const r = fahre([
     sende(1000, ['/k/ki/spur', 'hss', 1, 'leitstand', 'deck/2']),

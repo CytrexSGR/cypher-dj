@@ -45,7 +45,10 @@ struct Msg { int64_t t; int port; uint8_t b0, b1, b2; };
 struct Welt {
   cdj::Karte karte{128.0, 0};
   std::unique_ptr<cdj::GraphWerk> werk;
-  cdj::Erzeuger erz;
+  // On the heap: an Erzeuger is several MB (16 streams of 1024 events and 1024 CCs), and a test body keeps up to five Welt alive at once,
+  // which overran the 8 MB stack as soon as the CC lane (Rollslip task 9) came in.
+  std::unique_ptr<cdj::Erzeuger> erz_p = std::make_unique<cdj::Erzeuger>();
+  cdj::Erzeuger& erz = *erz_p;
   std::vector<float> pl = std::vector<float>(cdj::MIX_KANAELE * N), pr = pl;
   float* l[cdj::MIX_KANAELE];
   float* r[cdj::MIX_KANAELE];

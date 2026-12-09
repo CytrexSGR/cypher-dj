@@ -132,7 +132,7 @@ Grund PrueferI3::vor_teilstart(const Sicht& s, const TeilSicht& t) {
   if (!text_gleich(sch->kanal, schluessel, sizeof(sch->kanal))) return Grund::hoerschein_anderer_kanal;
 
   if (!hat_inhalt || !text_gleich(akt.material_id, sch->inhalt.material_id, sizeof(akt.material_id)) ||
-      akt.bpm_milli != sch->inhalt.bpm_milli || akt.fassung != sch->inhalt.fassung) {
+      akt.bpm_milli != sch->inhalt.bpm_milli || akt.fassung != sch->inhalt.fassung || akt.schuss_nr != sch->inhalt.schuss_nr) {
     return Grund::hoerschein_anderer_inhalt;
   }
 
@@ -145,6 +145,26 @@ Grund PrueferI3::vor_teilstart(const Sicht& s, const TeilSicht& t) {
   }
 
   return Grund::kein;
+}
+
+bool PrueferI3::schuss_erlaubt(const Uhr& uhr, int pad, const Inhalt& inhalt, int64_t start_sample) const {
+  if (!an_) return true;   // off: nothing is checked (Rev. 2, Review B3)
+  char pad_name[24], spieler_name[24];
+  std::snprintf(pad_name, sizeof pad_name, "pad/%d", pad);
+  std::snprintf(spieler_name, sizeof spieler_name, "deck/%d", pad + 2);
+  const double bpm = uhr.bpm(start_sample), beat = uhr.beat(start_sample);
+  for (int i = 0; i < HoerscheinRegister::MAX; i++) {
+    const Schein* sch = reg_.platz(i);
+    if (!sch) continue;
+    if (!text_gleich(sch->kanal, pad_name, sizeof(sch->kanal)) && !text_gleich(sch->kanal, spieler_name, sizeof(sch->kanal))) continue;
+    if (!text_gleich(inhalt.material_id, sch->inhalt.material_id, sizeof(inhalt.material_id)) ||
+        inhalt.bpm_milli != sch->inhalt.bpm_milli || inhalt.fassung != sch->inhalt.fassung || inhalt.schuss_nr != sch->inhalt.schuss_nr)
+      continue;
+    if (!(sch->bpm > 0.0) || std::fabs(bpm / sch->bpm - 1.0) > 0.005) continue;
+    if (beat > sch->gueltig_bis + 1e-9) continue;
+    return true;
+  }
+  return false;
 }
 
 }  // namespace cypherdj::stellwerk

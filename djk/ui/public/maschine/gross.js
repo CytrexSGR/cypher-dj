@@ -8,6 +8,7 @@ import { maschineAnsicht, TYP_WORT } from './model.js';
 import { baueRahmen } from './frame.js';
 import { baueRbFace } from './rb338.js';
 import { baueTaktGehaeuse } from './bar_gehaeuse.js';
+import { baueLowlineGehaeuse } from './lowline_gehaeuse.js';
 import { ladeMaschinen, maschinenStand, maschinenSeite, maschinenSende, maschinenAenderung, maschinenBeat, maschinenBpm,
   setzeMaschineGrossPlatz } from './platz.js';
 
@@ -22,6 +23,7 @@ const tippFeld = (t) => { const tag = String(t?.tagName ?? '').toUpperCase(); re
 function faceFuer(typ) {
   if (typ === 'rb338') return baueRbFace;
   if (typ === 'takt16' || typ === 'frei') return baueTaktGehaeuse;   // a free box: the housing shows the face of each track's kind
+  if (typ === 'lowline') return baueLowlineGehaeuse;
   return null;
 }
 

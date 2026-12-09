@@ -12,6 +12,7 @@
 #include <memory>
 
 #include "cypherdj/deck.h"
+#include "cypherdj/deck_roll.h"
 #include "cypherdj/stretcher.h"
 #include "cypherdj/mixer.h"
 #include "cypherdj/stretch_source.h"
@@ -25,7 +26,8 @@ constexpr int DECK_ZUSTAND_ABSTAND = 960;  // §5.5: 50 Hz bei 48 kHz
 struct DeckAktion {
   bool belegt = false;
   uint8_t art = 0;         // 1 start, 2 stopp; Hand (Scheibe 35): 3 Position setzen, 4 stopp und danach zum Cue-Punkt;
-                           // Plan E9: 5 loop, 6 sprung, 7 hotcue; Welle 3: 8 basis_tausch (Material in tausch_m)
+                           // Plan E9: 5 loop, 6 sprung, 7 hotcue; Welle 3: 8 basis_tausch (Material in tausch_m);
+                           // rollslip: 9 roll; hand: 10 roll, 11 slip
   uint8_t politik = 0;     // §16.1: 0 musik, 1 zustand, 2 raster (Plan E9)
   bool verschoben = false; // Plan E9: Politik 2 hat das Ziel auf den nächsten Rasterpunkt gelegt (Quittung 5)
   bool verspaetet = false; // Politik 1, Ziel-Sample beim Einsortieren schon vorbei: am Blockanfang ausführen
@@ -136,6 +138,10 @@ struct DeckWerk {
   // leaves the strip trim alone. trim_auto_db: the dB the load derived (0 without material); auto_g: the same as a linear gain.
   float trim_auto_db[DECKS] = {};
   float auto_g[DECKS] = {1.0f, 1.0f, 1.0f, 1.0f};
+  // rollslip task 0: roll state (b0, q0 and the loop it replaced), slip switch and the slip shadow per deck (deck_roll.h); bodies in core_deck_roll.cpp
+  RollStand roll[DECKS];
+  bool slip[DECKS] = {};
+  Schatten schatten[DECKS];
   double hotcue[DECKS][8];            // Plan E9: Quell-Beat je Platz 1..8, NaN leer; Laden leert
   // Welle 3 (§4.4 /k/deck/basis_tausch): geladene Fassung, die bei ihrem Ziel-Beat (DeckAktion art 8) getauscht wird.
   // Höchstens eine je Deck; ein neuerer Tausch, Laden oder Entladen gibt sie zurück.

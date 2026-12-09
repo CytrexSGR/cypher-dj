@@ -284,13 +284,19 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "regler" if !w("mitte").is_nan() && !((w("min") < w("mitte") && w("mitte") < w("max")) || (w("max") < w("mitte") && w("mitte") < w("min"))) =>
                 return falsch("mitte", "strictly between min and max"),
             "regler" if w("log") == 1.0 && !(w("min") > 0.0 && w("max") > 0.0) => return falsch("min", "log needs min > 0 and max > 0"),
-            "lfo" if !ganz(w("form"), 0.0, 4.0) => return falsch("form", "0 sine, 1 triangle, 2 saw, 3 square, 4 random"),
+            "lfo" if !ganz(w("form"), 0.0, 9.0) =>
+                return falsch("form", "0 sine, 1 triangle, 2 rise, 3 square, 4 random, 5 fall, 6 fall3, 7 mix3, 8 rise3, 9 noise"),
             "lfo" if !ganz(w("neustart"), 0.0, 1.0) => return falsch("neustart", "0 or 1"),
             "lfo" if !(0.0..=256.0).contains(&w("takt")) => return falsch("takt", "0..256 beats"),
             "lfo" if !(0.0..=4096.0).contains(&w("versatz")) => return falsch("versatz", "0..4096 beats"),
             "lfo" if !ganz(w("einmal"), 0.0, 1.0) => return falsch("einmal", "0 or 1"),
             // offset and one-shot are defined against the host beat; a free-running lfo has none
-            "lfo" if w("takt") == 0.0 && (w("versatz") != 0.0 || w("einmal") == 1.0) => return falsch("takt", "versatz and einmal need takt > 0"),
+            // (a wired `takt` carries its value at run time, so the rule is for a fixed `takt` of 0 without an edge)
+            "lfo" if w("takt") == 0.0 && (w("versatz") != 0.0 || w("einmal") == 1.0) && !g.kanten.iter().any(|e| e.nach == format!("{}.takt", k.id)) =>
+                return falsch("takt", "versatz and einmal need takt > 0"),
+            "lfo" if !(0.0..=1.0).contains(&w("phase")) => return falsch("phase", "0..1 of a period"),
+            "lfo" if !ganz(w("taktneustart"), 0.0, 1.0) => return falsch("taktneustart", "0 or 1"),
+            "lfo" if !ganz(w("bl"), 0.0, 1.0) => return falsch("bl", "0 or 1"),
             "sh" if !(0.0..=256.0).contains(&w("takt")) => return falsch("takt", "0..256 beats"),
             "sh" if !(0.0..=crate::sh::GLATT_MAX_MS).contains(&w("glatt")) => return falsch("glatt", "0..10000 ms"),
             "drift" if !(0.0..=crate::drift::MAX_RATE).contains(&w("rate")) => return falsch("rate", "0..20 Hz"),
@@ -453,6 +459,21 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "phoenix" if !(0.0..=20_000.0).contains(&w("ausklang")) => return falsch("ausklang", "0..20000 ms"),
             "phoenix" if !ganz(w("schleife"), 0.0, 1.0) => return falsch("schleife", "0 or 1"),
             "phoenix" if !ganz(w("teiltoene"), 1.0, 64.0) => return falsch("teiltoene", "integer 1..64"),
+            // LOWLINE blocks (stromsvf.rs, rchuelle.rs, subpumpe.rs, klemme.rs)
+            "stromsvf" if !(0.0..=1.0).contains(&w("pos")) => return falsch("pos", "0..1"),
+            "stromsvf" if !(0.0..=1.0).contains(&w("reso")) => return falsch("reso", "0..1"),
+            "stromsvf" if !(0.0..=1.0).contains(&w("kurve")) => return falsch("kurve", "0..1"),
+            "stromsvf" if !ganz(w("modus"), 0.0, 1.0) => return falsch("modus", "0 low-pass, 1 band-pass"),
+            "stromsvf" | "klemme" if ![1.0, 2.0, 4.0].contains(&w("os")) => return falsch("os", "1, 2 or 4"),
+            "rchuelle" if !(w("tau") > 0.0) => return falsch("tau", "> 0 seconds"),
+            "rchuelle" if !ganz(w("modus"), 0.0, 1.0) => return falsch("modus", "0 ASR (VCA), 1 decay only (filter)"),
+            "subpumpe" if !(0.0..=1.0).contains(&w("pegel")) => return falsch("pegel", "0..1"),
+            "subpumpe" if !ganz(w("doppel"), 0.0, 1.0) => return falsch("doppel", "0 or 1"),
+            "klemme" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
+            "klemme" if !(w("pegel_ein") > 0.0) => return falsch("pegel_ein", "> 0"),
+            "klemme" if !(w("knie") > 0.0) => return falsch("knie", "> 0"),
+            "klemme" if !(w("gain") > 0.0) => return falsch("gain", "> 0"),
+            "klemme" if !(-24.0..=0.0).contains(&w("anpass")) => return falsch("anpass", "-24..0 dB"),
             "wavetable" if !ganz(w("tabelle"), 0.0, (TABELLEN.len() - 1) as f32) => return falsch("tabelle", "0 saege, 1 rechteck, 2 dreieck, 3 sinus, 4 analog, 5 vokale, 6 orgel"),
             "wavetable" if !ganz(w("kopien"), 1.0, crate::wavetable::MAX_KOPIEN as f32) => return falsch("kopien", "integer 1..7"),
             "wavetable" if !(0.0..=1.0).contains(&w("pos")) => return falsch("pos", "0..1"),
@@ -526,7 +547,8 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "wahl" if !(0.0..=crate::wahl::BLENDE_MAX_MS).contains(&w("blende")) => return falsch("blende", "0..5000 ms (0 = hard switch)"),
             "falter" if !(0.0..=1.0).contains(&w("ueber")) || w("ueber").fract() != 0.0 => return falsch("ueber", "0 base rate (no latency) or 1 oversampled 2x"),
             "labor" if !(0.0..=2.0).contains(&w("ueber")) || w("ueber").fract() != 0.0 => return falsch("ueber", "0 base rate, 1 oversampled 2x linear phase (latency) or 2 oversampled 2x without latency"),
-            "glatt" if !(w("zeit") >= 0.0) => return falsch("zeit", ">= 0 seconds"),
+            "glatt" if !(w("zeit") >= 0.0) => return falsch("zeit", ">= 0 (seconds, or beats with takt 1)"),
+            "glatt" if !ganz(w("takt"), 0.0, 1.0) => return falsch("takt", "0 zeit in seconds, 1 zeit in beats"),
             "trommeln" => if let Some((wert, grund)) = crate::trommeln::pruefe(&w) { return falsch(&wert, grund); },
             "fm" => if let Some((wert, grund)) = crate::fm::pruefe(&w) { return falsch(&wert, grund); },
             // hard sync: a fixed value would reset the phase in every sample
@@ -699,7 +721,11 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "dreieck" => Schritt::Dreieck { hz: q("hz"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Osz::default(); N], hart: hart_ein(k, &mut q)?, hart_aus: aus(k, "hart") },
             "sinus" => Schritt::Sinus { hz: q("hz"), fm: q("fm"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Sinus::default(); N], hart_aus: aus(k, "hart") },
             "rauschen" => Schritt::Rauschen { aus: aus(k, "aus"), r: std::array::from_fn(Rauschen::neu) },
-            "lfo" => Schritt::Lfo { rate: q("rate"), trig: q("trig"), aus: aus(k, "aus"), form: w("form") as u8, neustart: w("neustart") == 1.0, takt: w("takt"), versatz: w("versatz") as f64, einmal: w("einmal") == 1.0, l: std::array::from_fn(Lfo::neu) },
+            "lfo" => Schritt::Lfo {
+                rate: q("rate"), trig: q("trig"), form: q("form"), takt: q("takt"), phase: q("phase"), aus: aus(k, "aus"),
+                neustart: w("neustart") == 1.0, taktneustart: w("taktneustart") == 1.0, bl: w("bl") == 1.0, versatz: w("versatz") as f64,
+                einmal: w("einmal") == 1.0, l: std::array::from_fn(Lfo::neu),
+            },
             "sh" => Schritt::Sh { x: q("x"), trig: q("trig"), rate: q("rate"), glatt: q("glatt"), aus: aus(k, "aus"),
                                  x_ext: eingang.contains_key(&(k.to_string(), "x".to_string())),
                                  trig_ext: eingang.contains_key(&(k.to_string(), "trig".to_string())),
@@ -769,7 +795,8 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "lfsr" => Schritt::Lfsr { hz: q("hz"), aus: aus(k, "aus"), kurz: w("kurz") == 1.0, l: [Lfsr::default(); N] },
             "sem" => Schritt::Sem { x: q("x"), cutoff: q("cutoff"), reso: q("reso"), form: q("form"), aus: aus(k, "aus"), bp: aus(k, "bp"), f: [Sem::default(); N] },
             "saett" => Schritt::Saett { x: q("x"), antrieb: q("antrieb"), aus: aus(k, "aus"), a: [Adaa1::default(); N] },
-            "glatt" => Schritt::Glatt { x: q("x"), setzen: q("setzen"), aus: aus(k, "aus"), zeit: w("zeit"), z: [0.0; N], springen: false },
+            "glatt" => Schritt::Glatt { x: q("x"), setzen: q("setzen"), aus: aus(k, "aus"), zeit: q("zeit"), takt: w("takt") == 1.0,
+                                       z: [0.0; N], springen: false },
             "ladder" => Schritt::Ladder {
                 x: q("x"),
                 cutoff: q("cutoff"),
@@ -784,6 +811,34 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
                 zeiten: [q("a"), q("d"), q("s"), q("r")],
                 aus: aus(k, "aus"),
                 e: [Adsr::default(); N],
+            },
+            "stromsvf" => {
+                let mut f: Box<[crate::stromsvf::StromSvf; N]> = Box::new(std::array::from_fn(|_| crate::stromsvf::StromSvf::neu(sr)));
+                f.iter_mut().for_each(|v| v.setze(w("kurve"), w("os") as usize));
+                Schritt::Stromsvf { x: q("x"), pos: q("pos"), reso: q("reso"), modus: q("modus"), aus: aus(k, "aus"), tp: aus(k, "tp"), bp: aus(k, "bp"), f }
+            }
+            "rchuelle" => Schritt::Rchuelle {
+                gate: q("gate"),
+                trig: q("trig"),
+                tau: q("tau"),
+                aus: aus(k, "aus"),
+                legato: aus(k, "legato"),
+                e: Box::new(std::array::from_fn(|_| crate::rchuelle::RcHuelle::neu(sr, w("modus") as u8))),
+            },
+            "subpumpe" => Schritt::Subpumpe {
+                x: q("x"),
+                pegel: q("pegel"),
+                aus: aus(k, "aus"),
+                p: Box::new(std::array::from_fn(|_| crate::subpumpe::SubPumpe::neu(sr, w("doppel") == 1.0))),
+            },
+            "klemme" => Schritt::Klemme {
+                x: q("x"),
+                mix: q("mix"),
+                aus: aus(k, "aus"),
+                roh: aus(k, "roh"),
+                k: Box::new(std::array::from_fn(|_| {
+                    crate::klemme::Klemme::neu(sr, w("os") as usize, w("pegel_ein"), w("knie"), w("gain"), w("anpass"))
+                })),
             },
             "mul" => Schritt::Mul { a: q("a"), b: q("b"), aus: aus(k, "aus") },
             "add" => Schritt::Add { a: q("a"), b: q("b"), c: q("c"), d: q("d"), aus: aus(k, "aus") },

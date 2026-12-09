@@ -10,6 +10,10 @@ export const PARAMETER = [['begin', 0], ['end', 1]];
 export const PARAMETER_KIT = [['speed', 1], ['cut', null], ['attack', null], ['release', null]];
 // Fields of an instrument stream (midi or Baukasten graph): clip and legato set the length of the note (dauer), the core ends the note there.
 export const BEKANNT_MIDI = new Set(['s', 'n', 'gain', 'velocity', 'note', 'freq', 'clip', 'legato', ...PARAMETER.map(([k]) => k)]);
+// Rollslip Task 10: ccn/ccv (Strudel MIDI fields, ccv 0..127) become /erz/cc entries. They sound on an instrument stream that is not a graph (a host with
+// a MIDI port); a graph stream (the core counts the CC, no effect) and a kit stream keep them deaf.
+export const CC_FELDER = new Set(['ccn', 'ccv']);
+export const ccWirkt = (midi, tabelle = null) => !!midi && tabelle?.instrument?.art !== 'graph';
 export const BEKANNT_KIT = new Set([...BEKANNT_MIDI, ...PARAMETER_KIT.map(([k]) => k)]);
 
 /**
@@ -37,7 +41,9 @@ export function feldZiel(tabelle, name) {
  */
 export function taubeFelder(namen, midi, tabelle = null) {
   const bekannt = midi ? BEKANNT_MIDI : BEKANNT_KIT;
-  return [...new Set(namen)].filter((f) => !bekannt.has(f) && !f.startsWith('_') && !(!midi && f === 'unit') && !(midi && feldZiel(tabelle, f))).sort();
+  const ccOk = (f) => CC_FELDER.has(f) && ccWirkt(midi, tabelle);
+  const ziel = (f) => midi && feldZiel(tabelle, f);
+  return [...new Set(namen)].filter((f) => !bekannt.has(f) && !f.startsWith('_') && !(!midi && f === 'unit') && !ziel(f) && !ccOk(f)).sort();
 }
 
 /**

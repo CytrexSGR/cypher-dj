@@ -60,6 +60,7 @@ pub fn wirkung<const N: usize>(s: &Schritt<N>) -> Option<Wirkung> {
     match s {
         Schritt::Konst { .. } | Schritt::Regler { .. } | Schritt::Notenwahl { .. } | Schritt::Transponiere { .. } | Schritt::Mul { .. } | Schritt::Add { .. } => Some(Exakt),
         Schritt::Ladder { .. } | Schritt::Svf { .. } | Schritt::Allpass { .. } | Schritt::Kreuz { .. } | Schritt::Sem { .. } | Schritt::Diode { .. } | Schritt::Ms20 { .. }
+        | Schritt::Stromsvf { .. } | Schritt::Subpumpe { .. } | Schritt::Klemme { .. } // filter-class stubs, like svf and saett
         | Schritt::Saett { .. } | Schritt::Krume { .. } | Schritt::Roehre { .. } | Schritt::Falter { .. } | Schritt::Formant { .. }
         | Schritt::Kamm { .. } | Schritt::Folger { .. } | Schritt::Leitung { .. } | Schritt::Wahl { .. } | Schritt::Tonhoehe { .. }
         // per voice and stateless like `mul`; filed as the plan says (`Vergessend`), which only keeps it conservatively out of the exact class
@@ -67,7 +68,7 @@ pub fn wirkung<const N: usize>(s: &Schritt<N>) -> Option<Wirkung> {
         Schritt::Saege { .. } | Schritt::Puls { .. } | Schritt::Dreieck { .. } | Schritt::Sinus { .. } | Schritt::Lfo { .. }
         | Schritt::Rauschen { .. } => Some(Phase),
         // envelopes and follow-ups of a note: a reset while the gate is held would silence them for the rest of the note
-        Schritt::Adsr { .. } | Schritt::Mseg { .. } | Schritt::Fm { .. }
+        Schritt::Adsr { .. } | Schritt::Mseg { .. } | Schritt::Fm { .. } | Schritt::Rchuelle { .. }
         // random or held values that outlive a fade, a glide that would start from 0 Hz
         | Schritt::Sh { .. } | Schritt::Drift { .. } | Schritt::Glatt { .. }
         // own state that must keep running: the chaos path and the shifter's oscillator phase and all-pass memory
@@ -108,7 +109,7 @@ pub fn eingaenge<const N: usize>(s: &Schritt<N>) -> Vec<Quelle> {
         Schritt::Saege { hz, sync, hart, .. } | Schritt::Dreieck { hz, sync, hart, .. } => mit(vec![*hz, *sync], hart),
         Schritt::Puls { hz, pwm, sync, hart, .. } => mit(vec![*hz, *pwm, *sync], hart),
         Schritt::Sinus { hz, fm, sync, .. } => vec![*hz, *fm, *sync],
-        Schritt::Lfo { rate, trig, .. } => vec![*rate, *trig],
+        Schritt::Lfo { rate, trig, form, takt, phase, .. } => vec![*rate, *trig, *form, *takt, *phase],
         Schritt::Sh { x, trig, rate, glatt, .. } => vec![*x, *trig, *rate, *glatt],
         Schritt::Mseg { gate, trig, .. } => vec![*gate, *trig],
         Schritt::Folger { x, an, ab, .. } => vec![*x, *an, *ab],
@@ -118,7 +119,11 @@ pub fn eingaenge<const N: usize>(s: &Schritt<N>) -> Vec<Quelle> {
         Schritt::Kreuz { x, fc1, fc2, .. } => vec![*x, *fc1, *fc2],
         Schritt::Sem { x, cutoff, reso, form, .. } => vec![*x, *cutoff, *reso, *form],
         Schritt::Saett { x, antrieb, .. } => vec![*x, *antrieb],
-        Schritt::Glatt { x, setzen, .. } => vec![*x, *setzen],
+        Schritt::Stromsvf { x, pos, reso, modus, .. } => vec![*x, *pos, *reso, *modus],
+        Schritt::Rchuelle { gate, trig, tau, .. } => vec![*gate, *trig, *tau],
+        Schritt::Subpumpe { x, pegel, .. } => vec![*x, *pegel],
+        Schritt::Klemme { x, mix, .. } => vec![*x, *mix],
+        Schritt::Glatt { x, setzen, zeit, .. } => vec![*x, *setzen, *zeit],
         Schritt::Leitung { x, zeit, hz, .. } => vec![*x, *zeit, *hz],
         Schritt::Tonhoehe { x, st, cent, fenster, mix, .. } => vec![*x, *st, *cent, *fenster, *mix],
         Schritt::Adsr { gate, trig, zeiten, .. } => { let mut v = vec![*gate, *trig]; v.extend(zeiten.iter().copied()); v }
@@ -198,6 +203,10 @@ pub fn ausgaenge<const N: usize>(s: &Schritt<N>) -> Vec<usize> {
         Schritt::Saege { aus, zyklus, hart_aus, .. } | Schritt::Puls { aus, zyklus, hart_aus, .. }
         | Schritt::Dreieck { aus, zyklus, hart_aus, .. } | Schritt::Sinus { aus, zyklus, hart_aus, .. } => vec![*aus, *zyklus, *hart_aus],
         Schritt::Svf { tp, bp, hp, .. } => vec![*tp, *bp, *hp],
+        Schritt::Stromsvf { aus, tp, bp, .. } => vec![*aus, *tp, *bp],
+        Schritt::Rchuelle { aus, legato, .. } => vec![*aus, *legato],
+        Schritt::Subpumpe { aus, .. } => vec![*aus],
+        Schritt::Klemme { aus, roh, .. } => vec![*aus, *roh],
         Schritt::Kreuz { lo, mid, hi, .. } => vec![*lo, *mid, *hi],
         Schritt::Chaos { aus, aus2, .. } => vec![*aus, *aus2],
         Schritt::Schieber { auf, ab, .. } => vec![*auf, *ab],

@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { inArbeitsbestand, KopieFehler, raeumeAuf, fassungsOrdner, arbeitsbestandVorgabe } from '../working_inventory.ts';
-import { baueBestand } from './support/inventory.mjs';
+import { audio, baueBestand } from './support/inventory.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk60n-ab-'));
 after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -133,4 +134,114 @@ test('Befund 3: ein Stem mit falscher Prüfsumme → pruefung, keine halbe Kopie
   const ab = path.join(tmp, 'ab-stems-kaputt');
   await assert.rejects(inArbeitsbestand(B3, ab, BOESE.STEMS, 128, 1), (e) => e instanceof KopieFehler && e.code === 'pruefung' && /other/.test(e.message));
   assert.deepEqual(inhalt(ab), []);
+});
+
+// Pad shots (spec 3.7): schuesse/<nr>.f32 with the sha256 of the entry in fassung.json travel with the version. The cutter adds
+// a shot to a version that may already sit in the working stock: that shot is copied alone, and the list in the stock follows.
+const SCHUSS_FRAMES = 4800;
+function schussDazu(bestand, id, nr, opt = {}) {
+  const ordner = fassungsOrdner(bestand, id, 128, 1);
+  const a = audio(SCHUSS_FRAMES, 100 + nr);
+  const fjPfad = path.join(ordner, 'fassung.json');
+  const fj = JSON.parse(fs.readFileSync(fjPfad, 'utf8'));
+  const datei = opt.datei ?? `schuesse/${nr}.f32`;
+  fs.mkdirSync(path.join(ordner, 'schuesse'), { recursive: true });
+  if (!opt.ohne_datei) fs.writeFileSync(path.join(ordner, datei), a);
+  fj.schuesse.push({ nr, datei, frames: SCHUSS_FRAMES, quell_beat: 8, name: `s${nr}`, laenge_beats: 1,
+    sha256: opt.sha ?? crypto.createHash('sha256').update(a).digest('hex') });
+  fs.writeFileSync(fjPfad, JSON.stringify(fj, null, 1));
+  return a;
+}
+const SB = path.join(tmp, 'bestand-schuesse');
+const SID = { neu: 'f0000000000000d1', spaet: 'f0000000000000d2', sha: 'f0000000000000d3', spaet_sha: 'f0000000000000d4',
+  pfad0: 'f0000000000000e0', pfad1: 'f0000000000000e1', pfad2: 'f0000000000000e2', pfad3: 'f0000000000000e3',
+  fehlt: 'f0000000000000d6', fremd: 'f0000000000000d7' };
+baueBestand(SB, Object.entries(SID).map(([k, id]) => ({ material_id: id, titel: k })));
+
+test('Schüsse: eine neue Kopie trägt schuesse/*.f32 bytegleich mit, fassung.json bytegleich', async () => {
+  const s1 = schussDazu(SB, SID.neu, 1);
+  const s2 = schussDazu(SB, SID.neu, 2);
+  const ab = path.join(tmp, 'ab-s1');
+  const r = await inArbeitsbestand(SB, ab, SID.neu, 128, 1);
+  assert.equal(r.kopiert, true);
+  assert.equal(r.schuesse_neu, 2);
+  assert.equal(r.bytes, 48000 * 8 + 2 * SCHUSS_FRAMES * 8);
+  assert.ok(fs.readFileSync(path.join(r.ordner, 'schuesse', '1.f32')).equals(s1));
+  assert.ok(fs.readFileSync(path.join(r.ordner, 'schuesse', '2.f32')).equals(s2));
+  assert.ok(fs.readFileSync(path.join(r.ordner, 'fassung.json')).equals(fs.readFileSync(path.join(fassungsOrdner(SB, SID.neu, 128, 1), 'fassung.json'))));
+  const r2 = await inArbeitsbestand(SB, ab, SID.neu, 128, 1);
+  assert.equal(r2.kopiert, false);
+  assert.equal(r2.schuesse_neu, 0);
+  assert.equal(r2.bytes, 0);
+  assert.deepEqual(inhalt(ab), [SID.neu]);
+});
+
+test('Schüsse: ein Schuss mit falscher Prüfsumme → pruefung, kein Zielordner, keine halbe Kopie', async () => {
+  schussDazu(SB, SID.sha, 1, { sha: '0'.repeat(64) });
+  const ab = path.join(tmp, 'ab-s2');
+  await assert.rejects(inArbeitsbestand(SB, ab, SID.sha, 128, 1),
+    (e) => e instanceof KopieFehler && e.code === 'pruefung' && /schuesse\/1\.f32.*sha256/.test(e.message));
+  assert.deepEqual(inhalt(ab), []);
+});
+
+test('Schüsse: ein Eintrag ohne Datei → material_fehlt; ein Pfad außerhalb von schuesse/ → pruefung', async () => {
+  schussDazu(SB, SID.fehlt, 1, { ohne_datei: true });
+  await assert.rejects(inArbeitsbestand(SB, path.join(tmp, 'ab-s3'), SID.fehlt, 128, 1), (e) => e instanceof KopieFehler && e.code === 'material_fehlt');
+  for (const [i, datei] of ['basis.f32', 'schuesse/../basis.f32', '../x.f32', 'schuesse/a.f32'].entries()) {
+    const id = SID[`pfad${i}`];
+    schussDazu(SB, id, 1, { datei });
+    const ab = path.join(tmp, `ab-s4-${i}`);
+    await assert.rejects(inArbeitsbestand(SB, ab, id, 128, 1), (e) => e instanceof KopieFehler && e.code === 'pruefung' && /Pfad/.test(e.message), datei);
+    assert.deepEqual(inhalt(ab), [], datei);
+  }
+});
+
+test('Schüsse: ein später geschnittener Schuss erreicht eine Kopie, die schon im Arbeitsbestand liegt', async () => {
+  const ab = path.join(tmp, 'ab-s5');
+  const r0 = await inArbeitsbestand(SB, ab, SID.spaet, 128, 1);
+  assert.equal(r0.kopiert, true);
+  assert.equal(r0.schuesse_neu, 0);
+  assert.deepEqual(inhalt(r0.ordner).sort(), ['basis.f32', 'fassung.json']);
+  const basis = fs.readFileSync(path.join(r0.ordner, 'basis.f32'));
+  const s1 = schussDazu(SB, SID.spaet, 1);
+  const r1 = await inArbeitsbestand(SB, ab, SID.spaet, 128, 1);
+  assert.equal(r1.kopiert, false, 'the version is not copied again');
+  assert.equal(r1.schuesse_neu, 1);
+  assert.equal(r1.bytes, SCHUSS_FRAMES * 8);
+  assert.ok(fs.readFileSync(path.join(r1.ordner, 'schuesse', '1.f32')).equals(s1));
+  assert.ok(fs.readFileSync(path.join(r1.ordner, 'basis.f32')).equals(basis));
+  const qj = fs.readFileSync(path.join(fassungsOrdner(SB, SID.spaet, 128, 1), 'fassung.json'));
+  assert.ok(fs.readFileSync(path.join(r1.ordner, 'fassung.json')).equals(qj), 'the list in the stock follows');
+  const s2 = schussDazu(SB, SID.spaet, 2);
+  const r2 = await inArbeitsbestand(SB, ab, SID.spaet, 128, 1);
+  assert.equal(r2.schuesse_neu, 1, 'only the missing shot');
+  assert.ok(fs.readFileSync(path.join(r2.ordner, 'schuesse', '2.f32')).equals(s2));
+  assert.ok(fs.readFileSync(path.join(r2.ordner, 'schuesse', '1.f32')).equals(s1));
+  const r3 = await inArbeitsbestand(SB, ab, SID.spaet, 128, 1);
+  assert.deepEqual([r3.kopiert, r3.schuesse_neu, r3.bytes], [false, 0, 0]);
+  assert.deepEqual(inhalt(ab), [SID.spaet], 'no .kopie leftover');
+  assert.deepEqual(inhalt(path.join(r3.ordner, 'schuesse')).sort(), ['1.f32', '2.f32']);
+});
+
+test('Schüsse: ein später Schuss mit falscher Prüfsumme → pruefung, die vorhandene Kopie bleibt unangetastet', async () => {
+  const ab = path.join(tmp, 'ab-s6');
+  const r0 = await inArbeitsbestand(SB, ab, SID.spaet_sha, 128, 1);
+  const vorher = fs.readFileSync(path.join(r0.ordner, 'fassung.json'));
+  schussDazu(SB, SID.spaet_sha, 1, { sha: 'f'.repeat(64) });
+  await assert.rejects(inArbeitsbestand(SB, ab, SID.spaet_sha, 128, 1), (e) => e instanceof KopieFehler && e.code === 'pruefung' && /sha256/.test(e.message));
+  assert.ok(fs.readFileSync(path.join(r0.ordner, 'fassung.json')).equals(vorher));
+  assert.deepEqual(inhalt(r0.ordner).sort(), ['basis.f32', 'fassung.json']);
+  assert.deepEqual(inhalt(ab), [SID.spaet_sha], 'no .kopie leftover');
+});
+
+test('Schüsse: weicht die Kopie nicht nur in der Schussliste ab → pruefung, nichts überschrieben', async () => {
+  const ab = path.join(tmp, 'ab-s7');
+  const r0 = await inArbeitsbestand(SB, ab, SID.fremd, 128, 1);
+  const kj = JSON.parse(fs.readFileSync(path.join(r0.ordner, 'fassung.json'), 'utf8'));
+  kj.headroom_db = -3;
+  fs.writeFileSync(path.join(r0.ordner, 'fassung.json'), JSON.stringify(kj, null, 1));
+  schussDazu(SB, SID.fremd, 1);
+  await assert.rejects(inArbeitsbestand(SB, ab, SID.fremd, 128, 1), (e) => e instanceof KopieFehler && e.code === 'pruefung');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(r0.ordner, 'fassung.json'), 'utf8')).headroom_db, -3);
+  assert.equal(fs.existsSync(path.join(r0.ordner, 'schuesse')), false);
 });

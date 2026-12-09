@@ -147,12 +147,13 @@ test('register/ziele prefix: switches and deck actions come with their art, the 
   assert.equal(art('deck/1/hotcue/1'), 'aktion', 'actions the page server runs are offered');
   assert.equal(art('deck/1/hotcue/9'), undefined);
   assert.equal(art('deck/1/nudge'), undefined, 'a loader action nobody runs yet stays out');
-  assert.equal(d1.filter((z) => z.art === 'aktion').length, 13);
-  assert.deepEqual(d1.slice(0, 13).map((z) => z.pfad), ['play', 'cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `hotcue/${n}`), 'loop', 'sprung_plus', 'sprung_minus'].map((x) => `deck/1/${x}`));
+  assert.equal(d1.filter((z) => z.art === 'aktion').length, 18);
+  assert.deepEqual(d1.slice(0, 18).map((z) => z.pfad), ['play', 'cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `hotcue/${n}`),
+    'loop', 'sprung_plus', 'sprung_minus', 'roll/0.25', 'roll/0.5', 'roll/1', 'roll/2', 'slip'].map((x) => `deck/1/${x}`));
   const alle = (await hole(url, '/register/ziele?prefix=')).j;
-  assert.equal(alle.ziele.filter((z) => z.art === 'aktion').length, 52);
+  assert.equal(alle.ziele.filter((z) => z.art === 'aktion').length, 72);
   assert.equal(alle.ziele.filter((z) => z.art === 'aktion').map((z) => z.pfad).slice(0, 3).join(), 'deck/1/play,deck/1/cue,deck/1/hotcue/1');
-  assert.equal(alle.gesamt, REGLER.size + 52 + 8, 'every control of the table plus the 13 deck actions of four decks plus the 8 blend targets');
+  assert.equal(alle.gesamt, REGLER.size + 72 + 8, 'every control of the table plus the 18 deck actions of four decks plus the 8 blend targets');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=master')).j.ziele.filter((z) => z.art === 'schalter').map((z) => z.pfad), ['master/pfl']);
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2/pfl')).j.ziele.map((z) => [z.pfad, z.art]), [['deck/2/pfl', 'schalter']], 'a single switch is its own prefix');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2&q=cue')).j.ziele.map((z) => z.pfad), ['deck/2/cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `deck/2/hotcue/${n}`)], 'q still filters inside a prefix');

@@ -78,6 +78,26 @@ def _buendel_id(pfad, uid):
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", f"{Path(pfad.rstrip('/')).stem}-{uid}").lstrip(".")
 
 
+def latenz_in_status(status: dict, host, plugin_id: int = 0) -> bool:
+    """Rollslip task 12: put the latency the plugin declares (`carla_get_plugin_latency`, in samples) into the status dict as
+    `latenz_samples`. The page server reads it and tells the core (/k/latenz), which then writes the notes of the stream that
+    plays this host that many samples earlier. 0 is an answer (the plugin declares none); a read that fails leaves the dict
+    alone (no fault entry: the next call tries again). True when the value changed (the caller rewrites the status file)."""
+    try:
+        fn = host.lib.carla_get_plugin_latency
+        try:
+            fn.argtypes, fn.restype = (ctypes.c_void_p, ctypes.c_uint), ctypes.c_uint32
+        except AttributeError:  # a plain Python stand-in that takes no attributes
+            pass
+        samples = int(fn(host.handle, plugin_id))
+    except Exception:
+        return False
+    if status.get("latenz_samples") == samples:
+        return False
+    status["latenz_samples"] = samples
+    return True
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
@@ -253,6 +273,9 @@ def main(argv=None) -> int:
         srv.listen(4)
         srv.setblocking(False)
     status["fahrbar"] = len(bereiche)
+    traegt_instrument = not a.effekt  # an effect host has no stream of its own to move (fx/<n> latency stays unsent)
+    if traegt_instrument:
+        latenz_in_status(status, host)
     status["bereit"] = True
     schreibe()
     laeuft = [True]
@@ -274,10 +297,14 @@ def main(argv=None) -> int:
                 status["plugin"] = st.host.get_plugin_info(0)["name"]
                 if getattr(st, "ports", None) is not None:
                     status["ports"] = st.ports
+                if traegt_instrument:
+                    latenz_in_status(status, host)
             schreibe()
         elif antwort.get("ok") and "name" in antwort:
             status["klang"] = antwort["name"]
             cc_in_status(status, st)
+            if traegt_instrument:
+                latenz_in_status(status, host)  # a new sound can declare another latency
             schreibe()
         return antwort
 
@@ -288,6 +315,8 @@ def main(argv=None) -> int:
         host.engine_idle()
         st.takt(time.monotonic())
         if cc_in_status(status, st):  # a timed setze reloaded the state and mapped again: the report follows
+            schreibe()
+        if traegt_instrument and latenz_in_status(status, host):  # a plugin may declare its latency later (after a timed reload)
             schreibe()
         if wache is not None:
             wache.takt(time.monotonic())

@@ -67,10 +67,11 @@ class HandEin {
 };
 
 // Slice 35 part B3: LED names the kern derives from its own state (INTERFACES 7.4: loop, KI stop). /k/led refuses them.
-// Returns the deck 1 to 4 for deck<n>_loop, 0 for ki_gestoppt, -1 for every other name.
+// Returns the deck 1 to 4 for deck<n>_loop, 10 + deck for deck<n>_roll (rollslip), 0 for ki_gestoppt, -1 for every other name.
 inline int led_kern_eigen(const char* n) {
   if (std::strcmp(n, "ki_gestoppt") == 0) return 0;
   if (std::strncmp(n, "deck", 4) == 0 && n[4] >= '1' && n[4] <= '4' && std::strcmp(n + 5, "_loop") == 0) return n[4] - '0';
+  if (std::strncmp(n, "deck", 4) == 0 && n[4] >= '1' && n[4] <= '4' && std::strcmp(n + 5, "_roll") == 0) return 10 + (n[4] - '0');
   return -1;
 }
 

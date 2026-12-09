@@ -278,7 +278,7 @@ export const FEHLER_TEXT = {
   sidechain_quelle: 'That key source is not available in the arrangement (erz/2, erz/3, erz/5 to erz/8 and pad/1, pad/2 come after the mixer)',
   linear_voll: 'All 16 linear-phase EQ engines of the render are in use: switch another stage back to minimum phase first',
   pdc_zu_lang: 'The linear-phase latency of the render would be too long for the delay compensation: switch a linear stage off first',
-  kette_voll: 'The insert chain of that strip is full (five stages at most)', ins_voll: 'All stages of that kind are in use (160 compressors, 160 EQs, 32 saturators, eight limiters, eight utilities, 16 gates, eight multibands, 32 transient shapers, 16 imagers and eight effect graphs at most)',
+  kette_voll: 'The insert chain of that strip is full (five stages at most)', ins_voll: 'All stages of that kind are in use (160 compressors, 160 EQs, 32 saturators, eight limiters, eight utilities, 16 gates, eight multibands, 32 transient shapers, 16 imagers and 16 Cypher Modular effects at most)',
   kein_loopdeck: 'That group or track does not belong to a loop deck', platz_belegt: 'That place already holds a loop deck, strudel or module, or both loop decks are already shown',
   zelle_leer: 'That loop deck cell is empty', modul_nicht_umwandelbar: 'That module cannot become a loop deck cell; it is left untouched',
   zelle_voll: 'That slot holds a cell: empty it first', zeilen_voll: 'All 8 rows are in use; 16 rows come with the next slice',

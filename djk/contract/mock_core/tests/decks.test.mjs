@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fahre } from '../sequences_fast.mjs';
-import { S, ID, ID2, inhalt, arbeitsbestand, legeMaterial, sende, erwarte, wert, laden, start, hoerschein, q } from './help.mjs';
+import { S, ID, ID2, inhalt, arbeitsbestand, legeMaterial, sende, erwarte, wert, laden, start, stopp as stoppBefehl, hoerschein, q } from './help.mjs';
 
 const gruen = (r) => assert.ok(r.ok, r.fehler.join('\n'));
 const AB = arbeitsbestand({ materialien: [{ hotcues: [[1, 64]], lufs: -9.4 }, { id: ID2, stems: true }] });
@@ -107,6 +107,159 @@ test('roll: Band mit Schatten, beim Aus zurück zur Schattenposition', () => {
     wert(S(34.5), 'deck/1/quell_beat', 16.5),
     wert(S(34.5), 'deck/1/status', 4),
     wert(S(36), 'deck/1/quell_beat', 20),
+  ], { cfg });
+  gruen(r);
+});
+
+test('roll: a jump during a roll first returns to the shadow, then jumps (spec 3.1)', () => {
+  const r = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(3000, deckTeil('/k/deck/roll', 'hssssiddiid', 3, 1, 32, 0.4, 0, 0, 0)),             // shadow: source 16 at beat 32
+    sende(S(33), deckTeil('/k/deck/sprung', 'hssssiddid', 4, 1, 36.3, 2, 1, 0)),
+    wert(S(35), 'deck/1/status', 4),
+    wert(S(36.2), 'deck/1/status', 4),
+    wert(S(37), 'deck/1/status', 2),
+    wert(S(38), 'deck/1/quell_beat', 24, 1e-6),                                                // shadow 20.3 + jump 2 + 1.7 beats later
+  ], { cfg });
+  gruen(r);
+});
+
+test('roll: a hot cue during a roll is phase-true to the shadow, not to the roll head (spec 3.1)', () => {
+  const r = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(3000, deckTeil('/k/deck/roll', 'hssssiddiid', 3, 1, 32, 0.4, 0, 0, 0)),
+    sende(S(33), deckTeil('/k/deck/hotcue', 'hssssidiid', 4, 1, 36.3, 1, 1, 0)),               // cue 1 = source 64, shadow phase 0.3
+    wert(S(37), 'deck/1/status', 2),
+    wert(S(38), 'deck/1/quell_beat', 66, 1e-6),                                                // 64.3 + 1.7
+  ], { cfg });
+  gruen(r);
+});
+
+test('roll: a loop during a roll starts at the shadow and ends the roll (spec 3.1)', () => {
+  const r = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(3000, deckTeil('/k/deck/roll', 'hssssiddiid', 3, 1, 32, 1, 0, 0, 0)),
+    sende(S(33), deckTeil('/k/deck/loop', 'hssssiddid', 4, 1, 36, 2, 1, 0)),                   // shadow: source 20 at beat 36
+    wert(S(35), 'deck/1/status', 4),
+    wert(S(37.5), 'deck/1/status', 3),
+    wert(S(37.5), 'deck/1/quell_beat', 21.5, 1e-6),                                            // loop [20, 22) from the shadow
+  ], { cfg });
+  gruen(r);
+});
+
+test('roll: a version swap during a roll ends it with the return to the shadow, the swap keeps that head (spec 3.1)', () => {
+  const ab2 = arbeitsbestand({ materialien: [{}, { bpm: 130 }] });
+  const r = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(3000, deckTeil('/k/deck/roll', 'hssssiddiid', 3, 1, 32, 0.4, 0, 0, 0)),             // shadow: source 16 at beat 32
+    sende(S(33), ['/k/deck/basis_tausch', 'hsidid', 4, 'leitstand', 1, 130, 1, 36.3]),
+    wert(S(35), 'deck/1/status', 4),
+    wert(S(37), 'deck/1/status', 2),
+    wert(S(38), 'deck/1/quell_beat', 22, 1e-6),                                                // the shadow ran 1:1, not the roll window
+  ], { cfg: { arbeitsbestand: ab2 } });
+  gruen(r);
+});
+
+const slip = (id, deck, an) => ['/k/deck/slip', 'hsii', id, 'cypher', deck, an];
+
+test('slip: loop 4 at 40, loop off at 48 returns to the shadow (spec 3.2); without slip the head stays in the loop run', () => {
+  const r = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(2500, slip(3, 1, 1)),
+    sende(3000, deckTeil('/k/deck/loop', 'hssssiddid', 4, 1, 40, 4, 1, 0)),
+    sende(S(41), deckTeil('/k/deck/loop', 'hssssiddid', 5, 1, 48, 0, 1, 0)),
+    erwarte(2600, q(3, 'cypher', 1)),
+    erwarte(2600, q(3, 'cypher', 2)),
+    erwarte(2600, q(3, 'cypher', 3)),
+    wert(S(46), 'deck/1/quell_beat', 26, 1e-6),   // inside the loop 24..28
+    wert(S(49), 'deck/1/quell_beat', 33, 1e-6),
+  ], { cfg });
+  gruen(r);
+  const ohne = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(3000, deckTeil('/k/deck/loop', 'hssssiddid', 4, 1, 40, 4, 1, 0)),
+    sende(S(41), deckTeil('/k/deck/loop', 'hssssiddid', 5, 1, 48, 0, 1, 0)),
+    wert(S(49), 'deck/1/quell_beat', 25, 1e-6),
+  ], { cfg });
+  gruen(ohne);
+});
+
+test('slip: a jump sets the shadow, slip off at 44 returns to it; the first displacing event wins (hot cue, then loop)', () => {
+  const sprung = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(2500, slip(3, 1, 1)),
+    sende(3000, deckTeil('/k/deck/sprung', 'hssssiddid', 4, 1, 40, 16, 1, 0)),
+    wert(S(42), 'deck/1/quell_beat', 42, 1e-6),
+    sende(S(43), slip(5, 1, 0)),
+    wert(S(45), 'deck/1/quell_beat', 29, 1e-6),
+  ], { cfg });
+  gruen(sprung);
+  const cue = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(2500, slip(3, 1, 1)),
+    sende(3000, deckTeil('/k/deck/hotcue', 'hssssidiid', 4, 1, 40, 1, 1, 0)),
+    sende(S(39), deckTeil('/k/deck/loop', 'hssssiddid', 5, 1, 41, 2, 1, 0)),
+    sende(S(42), deckTeil('/k/deck/loop', 'hssssiddid', 6, 1, 45, 0, 1, 0)),
+    wert(S(46), 'deck/1/quell_beat', 30, 1e-6),
+  ], { cfg });
+  gruen(cue);
+});
+
+test('slip: slip off without a shadow moves nothing; stop clears the shadow; a load switches slip off', () => {
+  const r = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(2500, slip(3, 1, 1)),
+    sende(S(30), slip(4, 1, 0)),
+    wert(S(35), 'deck/1/quell_beat', 19, 1e-6),
+  ], { cfg });
+  gruen(r);
+  const nachStopp = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(2500, slip(3, 1, 1)),
+    sende(3000, deckTeil('/k/deck/sprung', 'hssssiddid', 4, 1, 40, 8, 1, 0)),
+    sende(S(39), stoppBefehl(5, 'leitstand', 1, 42)),
+    sende(S(39), start(6, 'leitstand', 1, 44, 30)),
+    sende(S(48), slip(7, 1, 0)),
+    wert(S(52), 'deck/1/quell_beat', 38, 1e-6),
+  ], { cfg });
+  gruen(nachStopp);
+  const laden2 = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(2500, slip(3, 1, 1)),
+    sende(S(20), laden(4, 1)),
+    sende(S(21), start(5, 'leitstand', 1, 24, 5)),
+    sende(S(21), deckTeil('/k/deck/loop', 'hssssiddid', 6, 1, 28, 4, 1, 0)),
+    sende(S(25), deckTeil('/k/deck/loop', 'hssssiddid', 7, 1, 36, 0, 1, 0)),
+    wert(S(37), 'deck/1/quell_beat', 10, 1e-6),
+  ], { cfg });
+  gruen(laden2);
+});
+
+test('slip: slip off during a roll ends the roll first, the slip shadow wins, the release later changes nothing', () => {
+  const r = fahre([
+    sende(1000, laden(1, 1)),
+    sende(2000, start(2, 'leitstand', 1, 16, 0)),
+    sende(2500, slip(3, 1, 1)),
+    sende(3000, deckTeil('/k/deck/loop', 'hssssiddid', 4, 1, 40, 4, 1, 0)),
+    sende(S(41), deckTeil('/k/deck/roll', 'hssssiddiid', 5, 1, 42, 1, 0, 0, 0)),
+    wert(S(43), 'deck/1/status', 4),
+    sende(S(43), slip(6, 1, 0)),
+    wert(S(45), 'deck/1/status', 2),
+    wert(S(45), 'deck/1/quell_beat', 29, 1e-6),                                                // slip shadow 24 + 5, loop gone
+    sende(S(45), deckTeil('/k/deck/roll', 'hssssiddiid', 7, 1, 46, 0, 0, 0, 0)),
+    wert(S(48), 'deck/1/status', 2),
+    wert(S(48), 'deck/1/quell_beat', 32, 1e-6),                                                // the release put nothing back
   ], { cfg });
   gruen(r);
 });

@@ -86,3 +86,9 @@ export const EINS_HINWEIS_TEXT = 'Bar 1 is a guess: majority of the downbeat det
 export function einsHinweis(eintrag) {
   return eintrag?.eins_unsicher === true ? 'downbeat?' : null;
 }
+
+// Crate selection line (rollslip task 20, spec 3.8): the page server sends /e/kiste_wahl {index (0-based, position in kiste.json), n, titel, material_id}
+export function kisteText(f) {
+  if (!(f?.n > 0)) return 'Crate empty';
+  return `Crate ${Number(f.index) + 1}/${f.n}: ${f.titel || f.material_id || '?'}`;
+}

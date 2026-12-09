@@ -158,6 +158,39 @@ const CHAOS_1: &str = r#"{"format":"baukasten/2","name":"chaos-1","stimmen":4,"k
 /// Four voices of saw through the frequency shifter, the shift on a knob, both sidebands summed (type 55)
 const SCHIEBER_1: &str = r#"{"format":"baukasten/2","name":"schieber-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"k","art":"regler","nr":1,"min":-2000,"max":2000},{"id":"f","art":"schieber"},{"id":"a","art":"add"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"f.x"},{"von":"k.aus","nach":"f.hz"},{"von":"f.auf","nach":"a.a"},{"von":"f.ab","nach":"a.b"},{"von":"a.aus","nach":"o.x"}]}"#;
 
+/// LOWLINE scaffold: four voices of a saw through `stromsvf` (position, resonance and mode on knobs, os 4)
+const STROMSVF_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"stromsvf-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},"#,
+    r#"{"id":"f","art":"stromsvf","os":4},{"id":"kp","art":"regler","nr":1,"min":0,"max":1},"#,
+    r#"{"id":"kr","art":"regler","nr":2,"min":0,"max":1},{"id":"km","art":"regler","nr":3,"min":0,"max":1},{"id":"o","art":"ausgang"}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"f.x"},{"von":"kp.aus","nach":"f.pos"},"#,
+    r#"{"von":"kr.aus","nach":"f.reso"},{"von":"km.aus","nach":"f.modus"},{"von":"f.aus","nach":"o.x"}]}"#,
+);
+/// A VCA from `rchuelle` (tau on a knob) with its `legato` output added to the sum
+const RCHUELLE_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"rchuelle-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},"#,
+    r#"{"id":"h","art":"rchuelle"},{"id":"kt","art":"regler","nr":1,"min":0.01232,"max":1.41232},"#,
+    r#"{"id":"vca","art":"mul"},{"id":"l","art":"add"},{"id":"o","art":"ausgang"}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"h.gate"},{"von":"n.trig","nach":"h.trig"},"#,
+    r#"{"von":"kt.aus","nach":"h.tau"},{"von":"s.aus","nach":"vca.a"},{"von":"h.aus","nach":"vca.b"},"#,
+    r#"{"von":"vca.aus","nach":"l.a"},{"von":"h.legato","nach":"l.b"},{"von":"l.aus","nach":"o.x"}]}"#,
+);
+/// A pulse through `subpumpe` in the faithful double trigger mode, level on a knob
+const SUBPUMPE_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"subpumpe-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"puls"},"#,
+    r#"{"id":"u","art":"subpumpe","doppel":1},{"id":"kp","art":"regler","nr":1,"min":0,"max":1},{"id":"o","art":"ausgang"}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"u.x"},{"von":"kp.aus","nach":"u.pegel"},"#,
+    r#"{"von":"u.aus","nach":"o.x"}]}"#,
+);
+/// A saw through `klemme` (os 4, level adaptation on), mix on a knob, both outputs summed
+const KLEMME_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"klemme-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},"#,
+    r#"{"id":"k","art":"klemme","os":4,"anpass":-3},{"id":"km","art":"regler","nr":1,"min":0,"max":1},"#,
+    r#"{"id":"a","art":"add"},{"id":"o","art":"ausgang"}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"k.x"},{"von":"km.aus","nach":"k.mix"},"#,
+    r#"{"von":"k.aus","nach":"a.a"},{"von":"k.roh","nach":"a.b"},{"von":"a.aus","nach":"o.x"}]}"#,
+);
+
 const GRAPHEN: &[&str] = &[
     include_str!("../demos/saege-ladder.json"),
     include_str!("../demos/juno-pad.json"),
@@ -281,6 +314,11 @@ const GRAPHEN: &[&str] = &[
     include_str!("../demos/drum-synth.json"),
     // TAKT voice light: one `takt` block (five samplers, filter machine, LFOs) behind 45 knobs
     include_str!("../demos/takt-stimme.json"),
+    // LOWLINE scaffold: one case per new block
+    STROMSVF_1,
+    RCHUELLE_1,
+    SUBPUMPE_1,
+    KLEMME_1,
 ];
 
 #[test]
@@ -307,7 +345,8 @@ fn echtzeitpfad_allokiert_nicht() {
     std::fs::write(wurzel.join("feder-ir.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::feder_ir(48_000.0))).unwrap();
     std::fs::write(wurzel.join("orchester-schlag-schichten.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::orchester_schlag(48_000.0))).unwrap();
     let sylphen: Vec<String> = (0..3u8).map(sylphe).collect();
-    let alle = GRAPHEN.iter().copied().chain(sylphen.iter().map(|s| s.as_str())).chain(std::iter::once(include_str!("../demos/synth-sylphe.json")));
+    let alle = GRAPHEN.iter().copied().chain(sylphen.iter().map(|s| s.as_str()))
+        .chain([include_str!("../demos/synth-sylphe.json"), include_str!("../demos/lowline-stimme.json")]);
     for g in alle {
         let vor = ANFORDERUNGEN.load(Ordering::SeqCst);
         let mut p = uebersetze_mit_wurzel(g, 48_000.0, Some(&wurzel)).unwrap();

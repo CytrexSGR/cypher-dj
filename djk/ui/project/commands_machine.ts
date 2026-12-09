@@ -12,7 +12,8 @@ import { pruefeMaschinenZeile } from './machine_ausrollen.ts';
 import { artenVon } from './machine_kind.ts';
 import { kanalAnlegen } from './machine_channel_anlegen.ts';
 import { geraetVonText } from './seq_text.ts';
-import { MASCHINE_SPUREN_MAX } from './model_types.ts';
+import { gleicheBassBahnenAb } from './machine_bass_punkte.ts';
+import { LOWLINE_GRAPH, MASCHINE_SPUREN_MAX } from './model_types.ts';
 
 // What holds the Cypher Modular tracks of the pool: one entry per machine, one per track outside a machine (at most 8 named, then "...").
 function bkBelegung(p: Projekt): string {
@@ -33,7 +34,7 @@ export const MASCHINE_LABEL = {
 } as const;
 
 const RASTER = [...Object.keys(LOOP_RASTER_BEATS), 'ende'] as MaschinenRaster[];
-const ZELLE_FELDER = ['id', 'name', 'farbe', 'art', 'laenge_beats', 'tempo_faktor', 'swing', 'noten', 'huellkurven', 'zeilen', 'regler'];
+const ZELLE_FELDER = ['id', 'name', 'farbe', 'art', 'laenge_beats', 'tempo_faktor', 'swing', 'noten', 'huellkurven', 'zeilen', 'regler', 'richtung'];
 
 function platzArg(a: Args): 1 | 2 | 3 | 4 {
   const x = a.platz;
@@ -85,10 +86,11 @@ function freieGeraete(x: unknown): Geraet[] {
 }
 
 // The group `MACHINE <platz>` with its tracks, empty cells and strips (machine_channel_anlegen.ts); no place is written here (the caller places it).
-// `geraete` gives the tracks of a free box (one track per device); rb338 and takt16 have their fixed layout.
+// `geraete` gives the tracks of a free box (one track per device); rb338, takt16 and lowline (one track) have their fixed layout.
 export function legeMaschineAn(p: Projekt, platz: 1 | 2 | 3 | 4, typ: MaschinenTyp, ctx: Kontext, geraete?: Geraet[]): Gruppe {
-  const fest: Geraet = (typ === 'rb338' ? { art: 'intern' } : { art: 'intern', name: 'bk', graph: TAKT_GRAPH }) as Geraet;
-  const liste = typ === 'frei' ? geraete ?? [] : Array.from({ length: typ === 'rb338' ? RB_EINHEITEN : MASCHINEN_ZELLEN }, () => fest);
+  const fest: Geraet = (typ === 'rb338' ? { art: 'intern' } : { art: 'intern', name: 'bk', graph: typ === 'lowline' ? LOWLINE_GRAPH : TAKT_GRAPH }) as Geraet;
+  const anzahl = typ === 'rb338' ? RB_EINHEITEN : typ === 'lowline' ? 1 : MASCHINEN_ZELLEN;
+  const liste = typ === 'frei' ? geraete ?? [] : Array.from({ length: anzahl }, () => fest);
   const ids: string[] = [];
   for (let i = 1; i <= liste.length; i++) {
     PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name: `M${platz}.${i}`, geraet: structuredClone(liste[i - 1]) }, ctx);
@@ -106,6 +108,13 @@ export function legeMaschineAn(p: Projekt, platz: 1 | 2 | 3 | 4, typ: MaschinenT
 function slotArg(x: unknown): number {
   if (typeof x !== 'number' || !Number.isInteger(x) || x < 1 || x > MASCHINEN_ZELLEN) ab('argument_ungueltig', `slot: integer 1..${MASCHINEN_ZELLEN} expected`);
   return x as number;
+}
+
+// Spec 3.5: on a bass track a note diff keeps the six step lanes (k25..k30) in line with the notes: a neutral `sprung` point per added note, so it does
+// not inherit accent or slide of the note before, and a removed note takes its points with it. A whole cell (maschine_zelle_setzen) is taken as written.
+function bassBahnen(p: Projekt, g: Gruppe, s: Spur, z: Record<string, unknown>, neu: number[], weg: number[]): void {
+  const spuren = mitglieder(p, g);
+  if (artenVon(g.maschine!, spuren)[spuren.indexOf(s)] === 'bass') gleicheBassBahnenAb(z, neu, weg);
 }
 
 // The model's cell check, with its text as an `argument_ungueltig` refusal (the model throws plain text without a reason code)
@@ -144,7 +153,7 @@ export const MASCHINE = {
     const imModul = !!p.werkbank && !p.live;
     if (!imModul && (!p.live || !p.plaetze)) ab('kein_liveprojekt', 'a machine sits in the live container or in a workbench module');
     const platz = platzArg(a);
-    if (!(MASCHINEN_TYPEN as readonly unknown[]).includes(a.typ)) ab('argument_ungueltig', "typ: 'rb338', 'takt16' or 'frei' expected");
+    if (!(MASCHINEN_TYPEN as readonly unknown[]).includes(a.typ)) ab('argument_ungueltig', "typ: 'rb338', 'takt16', 'lowline' or 'frei' expected");
     const typ = a.typ as MaschinenTyp;
     if (typ !== 'frei' && a.spuren !== undefined) ab('argument_ungueltig', 'spuren: only a free box takes a track list');
     const geraete = typ === 'frei' ? freieGeraete(a.spuren) : undefined;
@@ -155,11 +164,11 @@ export const MASCHINE = {
       const aktuell = p.plaetze![platz - 1];
       if (aktuell.typ !== 'leer' && aktuell.typ !== 'track') ab('platz_belegt', `place ${platz} already holds a ${aktuell.typ}`);
     }
-    // the bk tracks the new machine adds count against MAX_BK_SPUREN (takt16: all 16, frei: its bk entries)
-    const dazu = typ === 'takt16' ? MASCHINEN_ZELLEN : (geraete ?? []).filter((d) => (d as { name?: string }).name === 'bk').length;
+    // the bk tracks the new machine adds count against MAX_BK_SPUREN (takt16: all 16, lowline: its one, frei: its bk entries)
+    const dazu = typ === 'takt16' ? MASCHINEN_ZELLEN : typ === 'lowline' ? 1 : (geraete ?? []).filter((d) => (d as { name?: string }).name === 'bk').length;
     if (dazu > 0) {
       const bk = p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').length;
-      const wer = typ === 'takt16' ? 'a takt16 machine' : 'this free box';
+      const wer = typ === 'takt16' ? 'a takt16 machine' : typ === 'lowline' ? 'a lowline machine' : 'this free box';
       if (bk + dazu > MAX_BK_SPUREN)
         ab('zu_viele_bk', `${wer} takes ${dazu} Cypher Modular track${dazu === 1 ? '' : 's'}; ${bk} of ${MAX_BK_SPUREN} are used (${bkBelegung(p)})`);
     }
@@ -232,6 +241,7 @@ export const MASCHINE = {
     if (!istObjekt(z)) return ab('argument_ungueltig', 'zelle: object or null expected');
     for (const k of Object.keys(z)) if (!ZELLE_FELDER.includes(k)) ab('argument_unbekannt', `zelle.${k}`);
     const neu = structuredClone(z) as Record<string, unknown>;
+    if (neu.richtung === 'fwd') delete neu.richtung;   // forward is the default and is never stored
     s.mzellen[slot - 1] = null;   // a replaced cell gives its id back before the new one is numbered
     if (neu.id === undefined) neu.id = neueId(p, 'zelle');
     else {
@@ -273,7 +283,9 @@ export const MASCHINE = {
     if (weg.length === 0 && dazu.length === 0) return ab('argument_ungueltig', 'no change given');
     const raus = new Set(weg as string[]);
     const neu = structuredClone(alt) as Record<string, unknown> & { noten?: Record<string, unknown>[] };
-    const noten = (neu.noten ?? []).filter((n) => !(typeof n.id === 'string' && raus.has(n.id)));
+    const nimmWeg = (n: Record<string, unknown>) => typeof n.id === 'string' && raus.has(n.id);
+    const wegBeats = (neu.noten ?? []).filter(nimmWeg).flatMap((n) => (typeof n.beat === 'number' ? [n.beat] : []));
+    const noten = (neu.noten ?? []).filter((n) => !nimmWeg(n));
     const belegt = new Set(noten.flatMap((n) => (typeof n.id === 'string' ? [n.id] : [])));
     for (const n of dazu as Record<string, unknown>[]) {
       let id = neueNotenId(p);
@@ -282,6 +294,7 @@ export const MASCHINE = {
       noten.push({ ...structuredClone(n), id });
     }
     neu.noten = noten;
+    bassBahnen(p, g, s, neu, (dazu as Record<string, unknown>[]).flatMap((n) => (typeof n.beat === 'number' ? [n.beat] : [])), wegBeats);
     pruefeZelle(neu, s);
     s.mzellen[slot - 1] = neu as unknown as MaschinenZelle;
     if (ctx?.maschinenZeilen) ctx.maschinenZeilen.set(`${g.id}/${slot}`, { gruppe: g.id, slot, index: ctx.befehlIndex ?? 0 });

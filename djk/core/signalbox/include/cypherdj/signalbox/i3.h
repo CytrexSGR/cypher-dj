@@ -13,11 +13,12 @@
 
 namespace cypherdj::stellwerk {
 
-// Was auf einem Kanal klingt (§4.5 `inhalt`, ohne Pad-/Erzeuger-Anteil: nur der Deck-Fall, den I3a braucht).
+// What sounds on a channel (§4.5 `inhalt`, without the generator part: the deck case for I3a, with schuss_nr the pad shot for I3b).
 struct Inhalt {
   char material_id[17] = {};
   int32_t bpm_milli = 0;
   int32_t fassung = 0;
+  int32_t schuss_nr = 0;   // rollslip task 16: `/s<n>` of a pad shot (n >= 1); 0 = a deck (or an old pass without the suffix)
 };
 
 // Ein registrierter Hörschein (§4.5 `/k/hoerschein`).
@@ -42,6 +43,7 @@ class HoerscheinRegister {
   void setze(const Schein& s, double beat_jetzt);
   void weg(const char* hs_id);
   const Schein* finde(const char* hs_id) const;
+  const Schein* platz(int i) const { return i >= 0 && i < MAX && s_[i].belegt ? &s_[i] : nullptr; }   // I3b walks all passes
 
  private:
   Schein s_[MAX] = {};
@@ -67,6 +69,11 @@ class PrueferI3 final : public Pruefer {
   bool geschaltet() const { return an_; }
 
   Grund vor_teilstart(const Sicht& s, const TeilSicht& t) override;
+
+  // I3b (rollslip task 16, spec 3.7): may a shot of Cypher sound on the open pad `pad` (1 or 2) at `start_sample`? True when the check is off or a
+  // registered pass names that pad (key "pad/<pad>", or "deck/<pad + 2>", the player behind it), exactly this content including the shot number,
+  // is measured within 0.5 % of the tempo at the start and has not expired. Andreas and a closed pad are the caller's business. No allocation.
+  bool schuss_erlaubt(const Uhr& uhr, int pad, const Inhalt& inhalt, int64_t start_sample) const;
 
  private:
   const HoerscheinRegister& reg_;

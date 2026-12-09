@@ -1,0 +1,10 @@
+{"version":1,"geraet":"roll_slip",
+ "quelle_port":"Midi-Bridge:cypherdj-softcontroller:hand (capture)",
+ "ziel_port":"Midi-Bridge:cypherdj-softcontroller:led (playback)",
+ "eintraege":[
+  {"nachricht":{"typ":"note","kanal":1,"nr":50},"ziel":"deck/1/roll/0.25","art":"taste","quant":"beat"},
+  {"nachricht":{"typ":"note","kanal":1,"nr":51},"ziel":"deck/1/roll/2","art":"taste"},
+  {"nachricht":{"typ":"note","kanal":1,"nr":52},"ziel":"deck/1/slip","art":"taste"},
+  {"nachricht":{"typ":"note","kanal":2,"nr":50},"ziel":"deck/2/roll/1","art":"taste"},
+  {"nachricht":{"typ":"note","kanal":2,"nr":52},"ziel":"deck/2/slip","art":"taste"}],
+ "leds":[]}

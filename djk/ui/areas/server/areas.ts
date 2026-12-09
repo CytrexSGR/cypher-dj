@@ -94,6 +94,9 @@ import { dateienBereich } from '../proj/files.ts';
 import { mediathekVorgabe } from '../../media_library.ts';
 import { listeGraphen, graphenOrdner } from '../../graphs.ts';
 import { modulBasisVon } from '../../server_kopf.ts';
+import { vorbereitungBereich, systemdEinheiten, auftragPerPython, pflegePerPython, masterMesser } from '../vorbereitung/area.ts';
+import { vorbereitungOrdnerVorgabe } from '../../paths.ts';
+import { K as OHR_K } from '../../ear.ts';
 import type { Oberflaeche } from '../../server.ts';
 import type { ServerOptionen } from '../../server_kopf.ts';
 
@@ -368,4 +371,27 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   };
   this.gewissenRolle = rolleVon;
   this.router.melde(gewissenBereich(this.bereichKontext(), { buch: this.gewissen, vorschlag: rolleVon, sehen: () => this.gewissenSehen(null), gestoppt: () => this.kiGestoppt }));
+  // library plan task 13: /vorbereitung (runner state, start/stop/pause, queue, ruhe.json). `musikLaeuft` is the deck/arrangement test of
+  // the page; the stream test and the master level of the ear reader add the sources it does not see (decision 4 of the plan).
+  // The timer is armed by the live studio only (or by the switch).
+  const vorbereitung = vorbereitungBereich(this.bereichKontext(), {
+    ordner: () => vorbereitungOrdnerVorgabe(inst), instanz: inst, lebt: () => !this.gestoppt, cacheMs: 2000,
+    klingt: {
+      deck: () => this.musikLaeuft(),
+      strom: () => this.proj.sitzung.lage.djLaeuft(),
+      arrangement: () => { const st = this.proj.sitzung.lage.arr?.status; return st === 1 || st === 2; },
+      master: masterMesser(() => this.ohr.alle(OHR_K.master), () => Date.now()),
+    },
+    einheiten: systemdEinheiten({ instanz: inst, python, cwd: path.join(REPO, 'djk') }),
+    auftrag: auftragPerPython({
+      python, cwd: path.join(REPO, 'djk'), instanz: inst, db: () => opt.mediathek ?? mediathekVorgabe(), quellen: () => festerPfad('quellen'),
+    }),
+    ausblendbar: (kopien, aus) => this.katalog.ausblendbar(kopien, aus),
+    pflege: pflegePerPython({
+      python, cwd: path.join(REPO, 'djk'), instanz: inst, db: () => opt.mediathek ?? mediathekVorgabe(), quellen: () => festerPfad('quellen'),
+    }),
+    planen: inst === '' || process.env.CYPHERDJ_VORBEREITUNG_EINHEITEN === '1',
+  });
+  this.router.melde(vorbereitung);
+  queueMicrotask(() => { void vorbereitung.start(); });   // after the constructor: the stand the sources read exists by then
 }

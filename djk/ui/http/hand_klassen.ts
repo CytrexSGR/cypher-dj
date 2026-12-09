@@ -140,6 +140,8 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   tags: { ...S, aktionen: { lesen: L, suchen: L, vokabular: L, gespeichert: L } },
   bibliothek_bauen: { ...S, aktionen: { stand: L, quellen: L } },
   bibliothek_ordner: { ...S, aktionen: { quellen: L, stand: L } },
+  vorbereitung: { ...S, aktionen: { stand: L, fehler: L } },
+  bibliothek_pflege: { ...S, aktionen: { bericht: L } },
   jam: { ...S, aktionen: { stopp: stoppt('stops the transport of the module'), nach_produktion: S, takes: L, schritte: L } },
   vox: { ...S, aktionen: { regionen: L, woerter: L } },   // transkript stores a transcript in the cache, loop writes new loop files; regionen and woerter only read
   // the CDJ export: sticks and reports are reads; planning posts to one path and only reads (the work runs in its own unit); naming and the assignment

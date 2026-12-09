@@ -1,0 +1,44 @@
+{
+ "schema": 1,
+ "name": "Neuro Current Deep Saw",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-neuro",
+ "werte": {
+  "knob1": 0.3,
+  "knob8": 0.8,
+  "knob9": 0.2,
+  "knob10": 0.35,
+  "knob14": 0.5,
+  "knob24": 0.5,
+  "knob26": 0.767,
+  "knob27": 0.586,
+  "knob58": 1.0
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "sub",
+  "charakter": [
+   "deep",
+   "dark",
+   "smooth"
+  ],
+  "genre": [
+   "deep_house",
+   "techno"
+  ],
+  "einsatz": [
+   "drop",
+   "mixdown"
+  ],
+  "energie": 3,
+  "text": "Current filter, a saw with the diode-pump sub under it and the cutoff nearly closed: a round, dark low end that holds a long note."
+ },
+ "tags": [
+  "synth-neuro",
+  "stromsvf-family"
+ ],
+ "notiz": "Measured by level on render, not heard yet (2026-12-08).",
+ "angelegt": "2026-12-08T00:00:00.000Z",
+ "geaendert": "2026-12-08T00:00:00.000Z"
+}

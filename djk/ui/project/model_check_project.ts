@@ -337,7 +337,7 @@ function pruefeGruppe(g: unknown, wo: string): Gruppe {
   }
   if ('maschine' in o) {
     const m = felder(o.maschine, `${wo}.maschine`, ['typ', 'raster'], ['swing', 'perform', 'laenge_steps']);
-    if (!(MASCHINEN_TYPEN as readonly unknown[]).includes(m.typ)) werfe(`${wo}.maschine.typ`, "'rb338', 'takt16' or 'frei' expected");
+    if (!(MASCHINEN_TYPEN as readonly unknown[]).includes(m.typ)) werfe(`${wo}.maschine.typ`, "'rb338', 'takt16', 'lowline' or 'frei' expected");
     if (m.raster !== 'ende') loopRasterPruefen(m.raster, `${wo}.maschine.raster`);
     if ('swing' in m) { zahlIn(m.swing, `${wo}.maschine.swing`, 50, 80);
       if (m.swing === 50) werfe(`${wo}.maschine.swing`, '50 is never written (absent = 50)'); }

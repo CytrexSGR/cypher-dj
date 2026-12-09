@@ -14,6 +14,7 @@ export const ablageText = (ctx, r) => (typeof r?.j?.text === 'string' && r.j.tex
 // POST /sampler/datei/spur {sha}. true when the track was added and taken over; a refusal is shown in the message line.
 export async function spurAusSha(ctx, sha) {
   const { st } = ctx;
+  if (st.entsteht && !(await ctx.warteAufModul())) return false;   // a module is being created: wait for it (module_entsteht.js)
   if (!st.projekt) { ctx.melde(KEIN_MODUL, true); return false; }
   const slug = st.slug;
   const r = await ctx.holeJson('/sampler/datei/spur', { sha });

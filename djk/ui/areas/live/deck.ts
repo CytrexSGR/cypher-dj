@@ -210,6 +210,45 @@ export function deckLoop(this: Oberflaeche, d: Record<string, unknown>, a: http.
   this.merkeLoop(st, ab, d.laenge);   // Raster 0 oder aus: der Kern setzt ab dem Kopf (L3)
   this.json(a, 200, { ok: true, felder: this.deckTeil('/k/deck/loop', st, ab, raster, { laenge_beats: d.laenge }) });
 }
+// ---------- Roll and slip (rollslip task 4): the hold keys and the SLIP key of the deck page ----------
+export const ROLL_LAENGEN = [0.25, 0.5, 1, 2];   // beats; the page offers these, the core takes 1/32 to 128
+// Per page server: the grid beat of the last roll-on of a deck (the release never goes before it) and the slip switch the page last sent
+const rollSlipStand = new WeakMap<object, { an: Record<string, number>; slip: Record<string, { an: boolean; schluessel: string }> }>();
+const rollSlip = (o: object) => { let s = rollSlipStand.get(o); if (!s) rollSlipStand.set(o, s = { an: {}, slip: {} }); return s; };
+// POST /deck/roll {deck 1..4, laenge 0 | 0.25 | 0.5 | 1 | 2, raster?}: laenge > 0 rolls from the playhead (the page sends raster 0.25), laenge 0 ends the roll
+export function deckRoll(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
+  const raster = this.rasterAus(d);
+  if (raster === null) return this.json(a, 400, { fehler: 'raster' });
+  if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
+  if (typeof d.laenge !== 'number' || !(d.laenge === 0 || ROLL_LAENGEN.includes(d.laenge))) return this.json(a, 400, { fehler: 'laenge' });
+  const st = this.deckStand(d.deck);
+  if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
+  // A tap shorter than the wait for the grid beat must not plan the release before its own press: the core would end nothing and the roll stayed on
+  const stand = rollSlip(this).an, merke = String(st.deck);
+  let ab = this.deckAb(st, raster);
+  if (d.laenge > 0) stand[merke] = ab; else ab = Math.max(ab, (stand[merke] ?? -Infinity) + 1 / 64);
+  this.json(a, 200, { ok: true, felder: this.deckTeil('/k/deck/roll', st, ab, raster, { laenge_beats: d.laenge, art: 0 }) });
+}
+// The slip memory belongs to the version on the deck (the core clears slip on load and unload; a stand without a track is the key '')
+const slipSchluessel = (o: Oberflaeche, deck: number): string => {
+  const z = o.stand.decks[String(deck)] as Record<string, unknown> | undefined;
+  return z && Number(z.status) >= 1 ? Oberflaeche.deckSchluessel(z) : '';
+};
+// POST /deck/slip {deck 1..4, an: boolean}: the switch works on an empty deck too (the core takes it and clears it on load)
+export function deckSlip(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
+  if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
+  if (typeof d.an !== 'boolean') return this.json(a, 400, { fehler: 'an' });
+  const felder = { id: Number(++this.id), quelle: this.quelle(), deck: d.deck, an: d.an ? 1 : 0 };
+  this.kern.sende('/k/deck/slip', felder);
+  this.gesendet++;
+  rollSlip(this).slip[String(d.deck)] = { an: d.an, schluessel: slipSchluessel(this, d.deck) };
+  this.json(a, 200, { ok: true, an: d.an, felder });
+}
+// GET /deck/slip?deck=n: what the page last switched for the version on the deck; {an:false} for an unknown deck or another version
+export function deckSlipAus(this: Oberflaeche, deck: number, a: http.ServerResponse): void {
+  const m = istOffenesDeck(deck) ? rollSlip(this).slip[String(deck)] : undefined;
+  this.json(a, 200, { an: !!m && m.an && m.schluessel === slipSchluessel(this, deck) });
+}
 // First frame of the deck loop in the rendering file (grid offset included); the cut of deck/loop/sichern and of the live module export
 export function loopStartFrame(this: Oberflaeche, st: { deck: number; f: Fassung; erster: number }, l: { start: number }): number {
   return Math.round(st.erster + this.rasterWert(st.deck, st.f).versatz_frames + l.start * (48000 * 60 / st.f.basis_bpm));

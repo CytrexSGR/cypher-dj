@@ -306,3 +306,25 @@ test('C5 neu answers a short receipt (place, typ, tracks by machine position), n
   assert.deepEqual(JSON.parse(r.content[0].text), { ok: true, platz: 1, typ: 'takt16', rev: 5, gruppe_id: 'g1',
     spuren: [{ nr: 1, spur_id: 's1', name: 'M1.1' }, { nr: 2, spur_id: 's2', name: 'M1.2' }], kanal_ausgelassen: ['delay'] });
 });
+
+test('lowline: neu takes the type, the schema lists it, and the text with the bass notation is sent unchanged', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
+  assert.deepEqual(w.inputSchema.properties.typ.enum, ['rb338', 'takt16', 'lowline', 'frei']);
+  for (const wort of ['lowline', 'acc slide penv penvd mod tune', 'richtung', 'n/8', 'bass']) {
+    assert.ok(w.description.includes(wort), `description names ${wort}`);
+  }
+  const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'neu', platz: 3, typ: 'lowline' } });
+  assert.ok(!r.isError, JSON.stringify(r.content));
+  assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/neu', quelle: 'cypher', koerper: { platz: 3, typ: 'lowline' } });
+  const text = 'muster 1\nspur 1\nrichtung pp2\nnoten bass 1/16 c1^ d1 . . e1 . . .\nwerte acc 1/16 1 . . . 1\nbed bass 1/16 3/8 . . . 5/8\n';
+  const s = await c.callTool({ name: 'maschine', arguments: { aktion: 'text', platz: 3, text } });
+  assert.ok(!s.isError, JSON.stringify(s.content));
+  assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/text', quelle: 'cypher', koerper: { platz: 3, text } });
+});
+
+test('lowline: proj_aendern names the type in maschine_neu', async (t) => {
+  const { c } = await aufbau(t);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern');
+  assert.match(w.description, /lowline = one LOWLINE bass track/);
+});

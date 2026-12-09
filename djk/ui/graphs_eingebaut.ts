@@ -132,7 +132,7 @@ function huellenDerLautstaerke(knoten: Zeile[], kanten: { von: string; nach: str
 }
 
 // ---- Wave 28 G1: modulation that is not tied to the tempo -------------------------------------------------------------------------------------------------
-const LFO_FORMEN = ['sine', 'triangle', 'saw', 'square', 'random'];
+const LFO_FORMEN = ['sine', 'triangle', 'saw', 'square', 'random', 'fall', 'fall3', 'mix3', 'rise3', 'noise'];
 const FILTER_ARTEN = new Set(['ladder', 'svf', 'ms20', 'sem', 'diode', 'formant']);
 const FILTER_TOR = new Set(['cutoff', 'reso', 'form', 'antrieb', 'bass', 'vokal', 'versatz', 'q']);
 const OSZ_ARTEN = new Set(['saege', 'puls', 'dreieck', 'sinus']);
@@ -261,6 +261,7 @@ function freieModulation(knoten: Zeile[], kanten: { von: string; nach: string }[
     if (!modulator) continue;
     if (OSZ_ARTEN.has(art) && (klang.has(k.id as string) || kanten.some((e) => e.nach === `${k.id}.sync` || e.nach === `${k.id}.hart`))) continue;   // carries the sound
     if (art === 'sh' && kanten.some((e) => e.nach === `${k.id}.trig`)) continue;   // clocked by an edge of another block
+    if (art === 'lfo' && kanten.some((e) => e.nach === `${k.id}.takt`)) continue;   // a wired takt may run in beats: not claimed as free running
     let q: Quelle;
     if (art === 'lfo') q = rateVon(k, 'rate', 0, kanten, id, namen);
     else if (art === 'sh') q = rateVon(k, 'rate', 8, kanten, id, namen);
@@ -272,7 +273,10 @@ function freieModulation(knoten: Zeile[], kanten: { von: string; nach: string }[
       const t = ziele.get(z);
       if (!t || !(t.tiefe > 1e-9) || (z === 'tonhoehe' && t.st && t.tiefe < HOERBAR_ST)) continue;   // a vibrato under 5 cent is not heard
       const e: Eingebaut = { art: art === 'sh' || art === 'chaos' ? art : 'lfo', baustein: art, block: k.id as string };
-      if (art === 'lfo') e.form = LFO_FORMEN[Math.min(4, Math.max(0, Math.round(typeof k.form === 'number' ? k.form : 0)))];
+      // a wired form input changes the shape at run time: no single name then
+      if (art === 'lfo' && !kanten.some((x) => x.nach === `${k.id}.form`)) {
+        e.form = LFO_FORMEN[Math.min(LFO_FORMEN.length - 1, Math.max(0, Math.round(typeof k.form === 'number' ? k.form : 0)))];
+      }
       if ('takt' in q) { e.tempo_gebunden = true; e.takt_schlaege = r6(q.takt); }
       else {
         e.tempo_gebunden = false; e.rate_hz = q.rate_hz;

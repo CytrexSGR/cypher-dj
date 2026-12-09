@@ -49,6 +49,8 @@ export interface Zeile {
   name: string | null; alle: string | null;
 }
 export interface Filter { text?: string; ordner?: string; facette?: { feld: string; wert: string }; camelot?: string; nachbarn?: boolean; /** with `camelot`: a row without a key passes too */ keyOffen?: boolean; bpm?: [number, number]; energie?: 0 | 1 | 2; ohneSchutz?: boolean }
+/** Hidden tracks (library health, material ids = the first 16 characters of a file sha): a row goes when every file of its work is hidden. */
+export interface Filter { ausgeblendet?: readonly string[] }
 /** Priority order of the shelf: reachable folders first, then the rank (favourites and recent, lower first), then the chosen column. */
 export interface Vorrang {
   /** Folders (as the catalog names them) that are NOT reachable now; empty in the normal case, then the key drops out of the query. */
@@ -125,7 +127,7 @@ export class Katalog {
   }
 
   // WHERE-Teil (Task 2.1: Typ, Ordner, Facette; Key/BPM/Energie Task 3.1, Text Task 4.2)
-  private wo(typ: Typ, f: Filter): { mit: string; von: string; sql: string; par: (string | number)[] } {
+  private wo(typ: Typ, f: Filter, verdeckt: readonly number[] = []): { mit: string; von: string; sql: string; par: (string | number)[] } {
     let mit = ''; const mpar: string[] = [];
     const w = ['k.typ = ?']; const par: (string | number)[] = [typ];
     // Präfix exakt (BINARY), nicht LIKE: LIKE ignoriert in SQLite die Groß-/Kleinschreibung und zählte /x/drums/sub zu /x/Drums (Review B1)
@@ -139,6 +141,7 @@ export class Katalog {
     if (f.bpm) { w.push('k.bpm BETWEEN ? AND ?'); par.push(f.bpm[0], f.bpm[1]); }
     if (f.energie !== undefined) w.push(ENERGIE_SQL[f.energie]);
     if (f.ohneSchutz) w.push('k.schutz IS NULL');
+    if (verdeckt.length) { w.push('k.id NOT IN (SELECT value FROM json_each(?))'); par.push(JSON.stringify(verdeckt)); }
     if (f.text) {
       const s = parseSuche(f.text);
       if (s.zuviele) throw new KatalogFehler(400, 'zu_viele_suchwoerter');
@@ -149,12 +152,51 @@ export class Katalog {
     return { mit, von: mit ? 'katalog k JOIN t ON t.id = k.id' : 'katalog k', sql: w.join(' AND '), par: [...mpar, ...par] };
   }
 
+  /** The ids of the track rows whose files are ALL hidden. A row (a work) lists its files in `shas`; the file ids are the first 16 characters of each sha. */
+  private verdeckteIds(db: DatabaseSync, ausgeblendet: readonly string[]): number[] {
+    const aus = new Set(ausgeblendet);
+    return this.merke(`verdeckt|${[...aus].sort().join(',')}`, () => {
+      const ids: number[] = [];
+      for (const r of db.prepare("SELECT id, shas FROM katalog WHERE typ = 'track'").all() as { id: number; shas: string }[]) {
+        const dateien = r.shas.split(' ').filter((x) => x !== '');
+        if (dateien.length > 0 && dateien.every((x) => aus.has(x.slice(0, 16)))) ids.push(r.id);
+      }
+      return ids;
+    });
+  }
+
+  /**
+   * Which of the `kopien` (material ids of the extra copies of one duplicate group) really leave the track list when all of them are hidden.
+   * A row is a work with several files: a copy that sits in the same row as the file that stays keeps the row visible, so hiding it does
+   * nothing. A copy counts when every file of every row it sits in is a copy of the group or hidden already. Unknown ids never count.
+   */
+  ausblendbar(kopien: readonly string[], schonAus: readonly string[]): string[] {
+    const k = new Set(kopien);
+    if (k.size === 0) return [];
+    const aus = new Set([...schonAus, ...k]);
+    return this.merke(`ausblendbar|${[...k].sort().join(',')}|${[...new Set(schonAus)].sort().join(',')}`, () => {
+      const { db } = this.oeffne();
+      try {
+        const vorbei = new Set<string>();   // a copy that sits in a row with a file that stays
+        const gesehen = new Set<string>();
+        for (const r of db.prepare("SELECT shas FROM katalog WHERE typ = 'track'").all() as { shas: string }[]) {
+          const ids = r.shas.split(' ').filter((x) => x !== '').map((x) => x.slice(0, 16));
+          const meine = ids.filter((x) => k.has(x));
+          if (meine.length === 0) continue;
+          const weg = ids.every((x) => aus.has(x));
+          for (const m of meine) { gesehen.add(m); if (!weg) vorbei.add(m); }
+        }
+        return kopien.filter((m, i) => gesehen.has(m) && !vorbei.has(m) && kopien.indexOf(m) === i);
+      } catch (e) { throw kaputt(e); } finally { db.close(); }
+    });
+  }
+
   seite(typ: Typ, f: Filter, sort: string, ab: boolean, seite: number, limit: number, vorrang?: Vorrang): { zeilen: Zeile[]; gesamt: number; gebaut_am: string } {
     const spalte = Object.hasOwn(SORTIERUNG[typ], sort) ? SORTIERUNG[typ][sort] : undefined;
     if (!spalte) throw new KatalogFehler(400, 'sort_ungueltig');
     const { db, stand } = this.oeffne();
     try {
-      const { mit, von, sql, par } = this.wo(typ, f);
+      const { mit, von, sql, par } = this.wo(typ, f, f.ausgeblendet?.length ? this.verdeckteIds(db, f.ausgeblendet) : []);
       // The count depends only on the filter, not on page, sort or priority; with `schutz IS NULL` it reads every row of the type (45 ms on 75 000 one-shots),
       // so it is kept per filter until the catalog file changes.
       const gesamt = this.merke(`n|${typ}|${JSON.stringify(f)}`, () => (db.prepare(`${mit}SELECT count(*) AS n FROM ${von} WHERE ${sql}`).get(...par) as { n: number }).n);

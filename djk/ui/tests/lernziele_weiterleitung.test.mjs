@@ -67,6 +67,13 @@ test('jump keys send delta +4 and -4 with raster 1', async () => {
   assert.deepEqual(x.aufrufe, [['sprung', { deck: 2, delta: 4, raster: 1, quittung: true }], ['sprung', { deck: 2, delta: -4, raster: 1, quittung: true }]]);
 });
 
+test('roll and slip keys run in the core: a page target of that name sends nothing to the page server routes', async () => {
+  const x = aufbau();
+  for (const z of ['deck/1/roll/0.25', 'deck/2/roll/2', 'deck/1/slip']) x.w.ereignis(...ziel(z));
+  await still();
+  assert.deepEqual(x.aufrufe, []);
+});
+
 test('a release, other addresses and a missing bridge send nothing', async () => {
   const x = aufbau({ belegt: [[1, 1]] });
   x.w.ereignis(...ziel('deck/1/hotcue/1', 0));

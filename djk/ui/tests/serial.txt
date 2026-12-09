@@ -94,6 +94,7 @@ stack_instance.test.mjs
 stack.test.mjs
 start.test.mjs
 browse_regal_route.test.mjs
+browse_ausgeblendet_route.test.mjs
 streams_server.test.mjs
 v2_fix_f16_stack_cleanup.test.mjs
 prepare_progress.test.mjs
@@ -244,3 +245,7 @@ abschnitt_run.test.mjs
 clock_controls.test.mjs
 fields.test.mjs
 prepare_after_erfolg.test.mjs
+box_server.test.mjs
+deck_roll_slip.test.mjs
+latency_send.test.mjs
+schuss_routes.test.mjs

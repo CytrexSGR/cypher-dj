@@ -424,4 +424,70 @@ FALL(i3_spur_ausgenommen) {   // spur, grp and pm rows stay exempt next to loade
   PRUEFE(lauf(reg, deck, true, "", Quelle::cypher, "deck/1/fader") == Grund::kein_hoerschein);   // control
 }
 
+// Rollslip task 16 (spec 3.7, I3b): the pad shot. A fixed clock: 128 BPM, 22500 samples a beat.
+namespace {
+class FesteUhr : public Uhr {
+ public:
+  double beat(int64_t sample) const override { return static_cast<double>(sample) / 22500.0; }
+  double sample_genau(double beat) const override { return beat * 22500.0; }
+  double bpm(int64_t) const override { return 128.0; }
+};
+
+Inhalt schuss_inhalt(const char* material_id, int fassung, int schuss_nr, double bpm = 128.0) {
+  Inhalt i = inhalt_von(material_id, bpm, fassung);
+  i.schuss_nr = schuss_nr;
+  return i;
+}
+}  // namespace
+
+FALL(i3_pad_schuss) {   // a shot of Cypher on an open pad needs a pass that names exactly this shot on this pad
+  FesteUhr uhr;
+  HoerscheinRegister reg;
+  TestDeck deck;
+  PrueferI3 aus(reg, deck);   // the default is off: every shot is let through
+  PRUEFE(aus.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1), 180000));
+  PrueferI3 pr(reg, deck);
+  pr.schalte(true);
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1), 180000));   // on, no pass
+  reg.setze(schein_von("h1", "pad/1", schuss_inhalt("matS", 1, 1), 128.0, 200.0), 0.0);
+  PRUEFE(pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1), 180000));
+  PRUEFE(!pr.schuss_erlaubt(uhr, 2, schuss_inhalt("matS", 1, 1), 180000));   // the pass names pad/1, not pad/2
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 2), 180000));   // another shot
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 0), 180000));   // no shot number at all
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matT", 1, 1), 180000));   // another material
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 2, 1), 180000));   // another version
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1, 127.0), 180000));   // another tempo named in the content
+  PRUEFE(pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1), 200 * 22500));        // the last beat of the pass counts
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1), 201 * 22500));       // expired
+  reg.weg("h1");
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1), 180000));   // withdrawn
+}
+
+FALL(i3_pad_schuss_schluessel) {   // the key is the pad strip or the player behind it (K8), never the other pad's
+  FesteUhr uhr;
+  HoerscheinRegister reg;
+  TestDeck deck;
+  PrueferI3 pr(reg, deck);
+  pr.schalte(true);
+  reg.setze(schein_von("hp", "deck/3", schuss_inhalt("matS", 1, 1), 128.0, 200.0), 0.0);
+  PRUEFE(pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1), 180000));    // player 3 sounds through pad/1
+  PRUEFE(!pr.schuss_erlaubt(uhr, 2, schuss_inhalt("matS", 1, 1), 180000));
+  reg.setze(schein_von("hq", "pad/2", schuss_inhalt("matS", 1, 1), 128.0, 200.0), 0.0);
+  PRUEFE(pr.schuss_erlaubt(uhr, 2, schuss_inhalt("matS", 1, 1), 180000));
+  reg.setze(schein_von("hd", "deck/1", schuss_inhalt("matS", 1, 1), 128.0, 200.0), 0.0);
+  reg.weg("hp");
+  reg.weg("hq");
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1), 180000));   // a deck pass of another place carries no pad
+  reg.setze(schein_von("hz", "pad/1", schuss_inhalt("matS", 1, 1), 140.0, 200.0), 0.0);
+  PRUEFE(!pr.schuss_erlaubt(uhr, 1, schuss_inhalt("matS", 1, 1), 180000));   // measured at 140 BPM, the clock runs 128
+}
+
+FALL(i3_schuss_schein_traegt_kein_deck) {   // a pass that names a shot does not open the deck strip of the same material (I3a compares all)
+  HoerscheinRegister reg;
+  TestDeck deck;
+  deck.setze_inhalt(deck2_kanal(), inhalt_von("matA", 128.0, 1));
+  reg.setze(schein_von("h1", "deck/2", schuss_inhalt("matA", 1, 1), 128.0, 200.0), 0.0);
+  PRUEFE(lauf(reg, deck, true, "h1") == Grund::hoerschein_anderer_inhalt);
+}
+
 PRUEF_MAIN

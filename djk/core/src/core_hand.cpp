@@ -45,7 +45,8 @@ void Kern::hand_midi(const uint8_t* daten, size_t groesse, uint32_t versatz) noe
 int Kern::led_zustand(const char* name) const noexcept {
   const int e = led_kern_eigen(name);
   if (e == 0) return sw_->ki_gestoppt() ? 1 : 0;
-  if (e > 0) return decks_ && decks_->deck[e - 1].loop_aktiv() ? 1 : 0;
+  if (e > 10) return decks_ && decks_->roll[e - 11].an ? 1 : 0;  // rollslip: deck<n>_roll lights while the roll is on
+  if (e > 0) return decks_ && decks_->deck[e - 1].loop_aktiv() && !decks_->roll[e - 1].an ? 1 : 0;  // the roll's loop is not the user's loop
   for (int i = 0; i < n_led_ext_; ++i)
     if (std::strcmp(led_ext_[i].name, name) == 0) return led_ext_[i].zustand;
   return 0;
@@ -236,6 +237,12 @@ void Kern::hand_aktion(const HandAktion& a, uint64_t* mit, uint64_t* ohne, int q
       if (a.aktion == hand::DeckAktion::play || a.aktion == hand::DeckAktion::cue) {
         if (hand_deck(a.deck, a.aktion, a.quant, a.wert, a.sample)) ++*mit;
         else ++*ohne;
+      } else if (a.aktion == hand::DeckAktion::roll || a.aktion == hand::DeckAktion::slip) {  // rollslip task 3: run in the core too
+        if (a.aktion == hand::DeckAktion::roll ? hand_roll(a, quelle) : hand_slip(a)) ++*mit;
+        else ++*ohne;
+      } else if (a.aktion == hand::DeckAktion::laden) {   // rollslip task 19: the crate load key runs in the core (no leitstand, no page server needed)
+        if (a.wert != 0 && kiste_laden(a.deck)) ++*mit;
+        else ++*ohne;
       } else if (seite_merken(quelle, a.eintrag, a.wert, a.sample, false)) {
         ++*mit;   // learn page targets task 1: every other deck action is reported as /e/seitenziel, the page server runs it
       } else {
@@ -364,11 +371,16 @@ bool Kern::hand_taste(hand::Taste t, int32_t wert, int64_t s) noexcept {
   x.art = Ereignis::TASTE;
   x.sample = s;
   x.beat = plan_.karte().beat_at(static_cast<double>(s));
-  x.status = wert;
+  x.status = t == hand::Taste::kiste_wahl ? kiste_wahl(wert) : wert;   // rollslip task 19: kiste_wahl reports the position in kiste.json, not the steps
   kopiere_text(x.pfad, sizeof x.pfad, hand::name(t));
   melde(x);
+  if (t == hand::Taste::kiste_laden) kiste_laden(wert);   // task 19: value = deck 1..4 (a mapped key press is 1)
   if (t == hand::Taste::stopp) {
     sw_->ki_stopp(0, sw::Quelle::andreas);  // wirkt ab dem Anfang dieses Zyklus (früher ist beim Stopp die sichere Seite)
+  }
+  if (t == hand::Taste::cypher_hoeren && wert >= 1 && vorschlag_pfl_ >= 0) {   // rollslip task 7: toggle the PFL of /k/vorschlag_kanal
+    const float jetzt = sw_->wert(vorschlag_pfl_);
+    hand_.rein(HandGriff{s, vorschlag_pfl_, jetzt >= 0.5f ? -1.0f : 1.0f, static_cast<uint8_t>(sw::GriffArt::relativ), nullptr});
   }
   ++hand_ereignisse_;
   return true;
@@ -537,6 +549,10 @@ void Kern::hand_ausfuehren(DeckAktion& a, int64_t s) {
   Deck& dk = w.deck[d];
   if (!dk.geladen()) return;
   const Karte& k = plan_.karte();
+  if (w.roll[d].an && (a.art == 1 || a.art == 2 || a.art == 4)) {  // rollslip: controller play, pause and cue end a roll without return
+    roll_slip_loeschen(d, false);
+    dk.loop_aus(s);  // the roll's loop goes with it (a pause would otherwise keep it as a user loop)
+  }
   switch (a.art) {
     case 1: {  // Start am Sample s mit Frame ziel_frame
       dk.start(s, a.ziel_frame, a.loop_halten, a.seq);  // Keylock 6a: Schlüssel eines geplanten Starts
@@ -561,6 +577,12 @@ void Kern::hand_ausfuehren(DeckAktion& a, int64_t s) {
       else dk.setze_position(cue_frame(d));
       break;
     }
+    case 10:  // rollslip task 3: controller roll, wert_beats > 0 on, 0 release (no receipt; the shadow lives in DeckWerk::roll)
+      roll_ausfuehren(a, s);
+      break;
+    case 11:  // rollslip task 3: controller slip key, a press toggles
+      slip_setzen(d, !w.slip[d], s);
+      break;
     default: break;
   }
 }

@@ -59,8 +59,13 @@ test('cues_uebernehmen: only free pads, most important first, time order among t
   assert.match(zwei.j.text, /^placed 0 of 2 suggested cues; 2 stay suggestions: no free pad; 6 already set$/);
   assert.equal(gesendet(log).length, n0 + 6);
   // deleting one taken cue frees its pad: the next press places that suggestion again (it outranks the waiting ones)
+  // the core's echo of the set must have arrived first: otherwise "pad 3 is undefined" is true before the echoes and the wait below returns at once,
+  // and the late echo of the set (then the delete) can land in the middle of the next press (flaky under load)
+  await bis(() => o.kernHotcues['1']?.pads?.[3] === 64);
+  assert.equal(o.kernHotcues['1']?.pads?.[3], 64, 'the core echoed the set of pad 3');
   assert.equal((await postJson(url, '/deck/hotcue', { deck: 1, nr: 3, aktion: 'loeschen', raster: 1 })).code, 200);
   await bis(() => o.kernHotcues['1']?.pads?.[3] === undefined);   // the core's echo of the delete (the pad stays taken until the core says it is free)
+  assert.equal(o.kernHotcues['1']?.pads?.[3], undefined, 'the core echoed the delete of pad 3');
   const drei = await nehmen(url);
   assert.deepEqual(drei.j.gesetzt.map((x) => [x.nr, x.name, x.quell_beat]), [[3, 'break', 64]]);
   assert.equal(lies(hc)['3'].quell_beat, 64);

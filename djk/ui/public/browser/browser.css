@@ -71,6 +71,26 @@ body.produktion #browser { position: relative; }
 #browser .b-bib-balken { height: 3px; margin: 2px 8px; background: rgba(255, 255, 255, .08); }
 #browser .b-bib-fuell { height: 100%; background: var(--accent, #6ac); transition: width .3s; }
 #browser .b-bib-balken.unbestimmt .b-bib-fuell { opacity: .5; }
+#browser .b-bib-vorbereitung { padding: 2px 0 4px; font-size: 11px; }
+#browser .b-bib-vorbereitung[hidden] { display: none; }
+#browser .b-vorb-kopf, #browser .b-vorb-zeile, #browser .b-vorb-nacht { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 8px; }
+#browser .b-vorb-fortschritt { opacity: .9; }
+#browser .b-vorb-status, #browser .b-vorb-letzte { flex: 1 1 12em; min-width: 0; opacity: .8; overflow-wrap: anywhere; }
+#browser .b-vorb-balken { margin-top: 0; }
+#browser .b-vorb-fehler { padding: 2px 8px 2px 16px; opacity: .8; }
+#browser .b-vorb-fehler .b-text { display: block; overflow-wrap: anywhere; }
+#browser .b-vorb-fehlzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+#browser .b-vorb-fehlzeile .b-text { flex: 1 1 12em; min-width: 0; }
+#browser .b-bib-pflege { padding: 2px 8px 4px; border-top: 1px solid rgba(255, 255, 255, .08); }
+#browser .b-bib-pflege[hidden] { display: none; }
+#browser .b-pflege-kopf, #browser .b-pflege-klasse, #browser .b-pflege-gruppe { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+#browser .b-pflege-kopf { font-weight: 600; padding-bottom: 2px; }
+#browser .b-pflege-zahl { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+#browser .b-pflege-klasse .b-text, #browser .b-pflege-gruppe .b-text { flex: 1 1 10em; min-width: 0; }
+#browser .b-pflege-liste { padding: 2px 0 4px 16px; opacity: .85; }
+#browser .b-pflege-gruppe { padding-top: 4px; }
+#browser .b-pflege-zeile { overflow-wrap: anywhere; padding-left: 8px; }
+#browser .b-vorb-nachtzusatz { flex: 1 1 100%; opacity: .7; overflow-wrap: anywhere; }
 #browser .b-bib-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 8px; }
 #browser .b-bib-tabs .b-taste.an { background: rgba(255, 255, 255, .14); }
 #browser .b-bib-liste { display: flex; flex-direction: column; }

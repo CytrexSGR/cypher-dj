@@ -292,6 +292,98 @@ fn oszillatorzweige_laufen_im_uebersprung_in_phase_weiter() {
     }
 }
 
+/// LOWLINE task 8: an LFO whose `form`, `takt` or `phase` comes from the note pitch through a stateless step `mx` (`mul`) that a second
+/// candidate of the selector reads as well. (A knob in front of an input is folded into a parameter slot and is no step, so the note is the
+/// source here.) The three inputs are wired one at a time, so that each can be left out of the dependency list on its own (`eingaenge` in
+/// `zweige.rs`): an input the branch logic does not see would leave `mx` with one reader, the second candidate, and `mx` would be skipped
+/// while that candidate is off, so the LFO would read a stale slot when it wakes.
+fn lfo_mit_zubringer(blende: u32, eingang: &str) -> String {
+    // 110 Hz (note 45) times b: form 4.4, takt 0.44 or phase 0.44; the second note (52, 164.8 Hz) gives 6.6, 0.66 and 0.66
+    let b = if eingang == "form" { 0.04 } else { 0.004 };
+    schalt(
+        &format!(r#",{{"id":"l1","art":"lfo","form":2,"rate":300}},{{"id":"mx","art":"mul","b":{b}}},{{"id":"l3","art":"lfo","form":0,"takt":0.01}}"#),
+        &format!(r#",{{"von":"n.hz","nach":"mx.a"}},{{"von":"mx.aus","nach":"l1.{eingang}"}},{{"von":"l1.aus","nach":"w.e1"}},{{"von":"mx.aus","nach":"w.e2"}},
+                    {{"von":"l3.aus","nach":"w.e3"}}"#),
+        blende, 0,
+    )
+}
+
+/// Knob 1 as in `schalte` (the LFO stands in position 0 and is skipped from T0 to T2), the host beat advancing; one note from the start, and
+/// at T1 + 4000, while the LFO and `mx` are both skipped, a new note: the LFO wakes at T2 with the input of the new pitch.
+fn schalte_lfo_note(json: &str, zweige: bool) -> (Vec<f32>, Programm) {
+    const BPS: f64 = 2.0 / 48_000.0;
+    let mut p = lade(json).unwrap();
+    p.setze_zweige(zweige);
+    p.setze_regler(1, 0.0);
+    p.note_an(45, 0.8);
+    let y = (0..LAENGE).map(|i| {
+        p.setze_takt(i as f64 * BPS, BPS);
+        match i {
+            T0 => p.setze_regler(1, 0.5),
+            T1 => p.setze_regler(1, 1.0),
+            T2 => p.setze_regler(1, 0.0),
+            x if x == T1 + 4_000 => { p.note_aus(45); p.note_an(52, 0.8); }
+            _ => {}
+        }
+        p.sample_stereo().0
+    }).collect();
+    (y, p)
+}
+
+#[test]
+fn lfo_mit_verdrahteten_eingaengen_aus_zubringer_bleibt_bitgleich() {
+    for blende in [0, 20] {
+        for eingang in ["form", "takt", "phase"] {
+            let name = format!("{} / {eingang}", if blende == 0 { "hard" } else { "fade" });
+            let j = lfo_mit_zubringer(blende, eingang);
+            let mit = zweige(&j);
+            let (a, pa) = schalte_lfo_note(&j, true);
+            let (b, _) = schalte_lfo_note(&j, false);
+            assert!(pa.uebersprungen() > 0, "{name}: nothing was skipped, the test would prove nothing");
+            let d = diff(&a, &b, 0, LAENGE);
+            let erster = (0..LAENGE).find(|&i| a[i].to_bits() != b[i].to_bits());
+            println!("MESS lfo input {name}: branches {mit:?}, max diff against the reference {d:e}, first difference at {erster:?}");
+            assert!(gleich(&a, &b), "{name}: differs from the reference, max diff {d:e}");
+            // `mx` has two readers (the LFO input and the second candidate) and stays on the path that always runs: the branches are the two LFOs
+            assert_eq!(mit, vec![1, 1], "{name}: the step that feeds the LFO input must not become the branch of the second candidate");
+        }
+    }
+}
+
+/// LOWLINE task 9: a `glatt` whose `zeit` comes from the note pitch through a stateless step `mx` that the second candidate of the selector reads
+/// as well (the glide time is a pitch-dependent number of seconds). `glatt` itself never sits in a branch; `mx` has two readers, the glide and the
+/// second candidate, and stays on the path that always runs only if `zeit` is in the dependency list of `glatt` (`eingaenge` in `zweige.rs`). Left
+/// out, `mx` would be skipped while the second candidate is off and the glide would read a stale slot.
+fn glatt_mit_zubringer(blende: u32, takt: u8) -> String {
+    // 110 Hz (note 45) times b: 0.022 (seconds, or beats when `takt` 1); the second note (52, 164.8 Hz) gives 0.033
+    schalt(
+        &format!(r#",{{"id":"g1","art":"glatt","takt":{takt}}},{{"id":"mx","art":"mul","b":0.0002}},{{"id":"c3","art":"mul","b":0.3}}"#),
+        r#",{"von":"n.hz","nach":"mx.a"},{"von":"mx.aus","nach":"g1.zeit"},{"von":"s.aus","nach":"g1.x"},{"von":"g1.aus","nach":"w.e1"},
+           {"von":"mx.aus","nach":"w.e2"},{"von":"s.aus","nach":"c3.a"},{"von":"c3.aus","nach":"w.e3"}"#,
+        blende, 0,
+    )
+}
+
+#[test]
+fn glatt_mit_verdrahteter_zeit_aus_zubringer_bleibt_bitgleich() {
+    for blende in [0, 20] {
+        for takt in [0u8, 1] {
+            let name = format!("{} / takt {takt}", if blende == 0 { "hard" } else { "fade" });
+            let j = glatt_mit_zubringer(blende, takt);
+            let mit = zweige(&j);
+            let (a, pa) = schalte_lfo_note(&j, true);
+            let (b, _) = schalte_lfo_note(&j, false);
+            assert!(pa.uebersprungen() > 0, "{name}: nothing was skipped, the test would prove nothing");
+            let d = diff(&a, &b, 0, LAENGE);
+            let erster = (0..LAENGE).find(|&i| a[i].to_bits() != b[i].to_bits());
+            println!("MESS glatt zeit {name}: branches {mit:?}, max diff against the reference {d:e}, first difference at {erster:?}");
+            assert!(gleich(&a, &b), "{name}: differs from the reference, max diff {d:e}");
+            // `mx` stays on the always-running path: the only branch is `c3`
+            assert_eq!(mit, vec![1], "{name}: the step that feeds the glide time must not become the branch of the second candidate");
+        }
+    }
+}
+
 #[test]
 fn oszillator_mit_eingang_aus_dem_zweig_bleibt_draussen() {
     // the oscillator's frequency is made by a step that only this branch uses: that step would be skipped and its slot stale,

@@ -493,7 +493,7 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a machine track, max 32 chars"},
-      {"name": "param", "typ": "i", "einheit": "nummer", "bereich": [0, 63], "notiz": "device parameter index on that track: the RB_PARAMETER index on an rb338 track, k<n> minus 1 on a takt16 track"},
+      {"name": "param", "typ": "i", "einheit": "nummer", "bereich": [0, 63], "notiz": "device parameter index on that track: the RB_PARAMETER index on an rb338 track, k<n> minus 1 on a takt16 or lowline track"},
       {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [0, 1], "notiz": "live value, applied at once; no project write, no undo step, no event"}]},
     {"adresse": "/k/rec/spur", "typen": ",hsiiiii", "abschnitt": "4.12", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},

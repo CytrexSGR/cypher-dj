@@ -138,6 +138,7 @@ void Kern::einsortieren(const Befehl& c) {
       arr_ab_verwerfen(sample_, beat0);  // studio jam: a pending /k/arr/laden_ab counts in beats of the old axis
       set_neu_teile_ab();  // Scheibe 25: Planteile der alten Zeitachse ebenso
       decks_set_neu();     // Scheibe 31: wartende Deck-Befehle ebenso; geladene Decks bleiben geladen
+      schuss_set_neu();    // task 16: waiting pad shots are dropped, sounding ones cut
       erz_->leeren();      // Plan 2026-09-27: Erzeuger-Ereignisse der alten Zeitachse ebenso
       if (Mitschnitt* mt = mitschnitt_aufnahme_.leeren()) mitschnitt_melden(mt, 1);  // MVP 2 Scheibe 2: laufender Mitschnitt = abgebrochen
       plan_.neu(c.bpm);

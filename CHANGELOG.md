@@ -3,6 +3,89 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-09, fifty-sixth update
+
+- **LOWLINE, a bass machine:** a new machine type and deck that plays one monophonic bass voice from a 16-cell step grid. Each step has a
+  note, gate and chance, plus six lock lanes (accent, slide, pitch envelope with depth and decay, mod step, fine tune); a cell has a play
+  direction (forward, backward, random, two ping-pong forms), swing, a pattern bank, transport and REC, and a note may carry a fraction
+  condition such as `3/8` (three fixed hits in eight passes). A slide time is derived from the length of the previous step. The agent writes
+  it in a text notation through the `maschine` tool. The voice (`lowline-stimme`) has one oscillator with sub and noise, a resonant filter,
+  an input-clamp drive, FM, a detune pair, a modulation LFO and eight factory presets; an idle voice sleeps. It rests on four new building
+  blocks (a state-variable filter, a decay-only RC envelope with legato detection, a diode-pump sub, an input clamp) and on extended LFO
+  forms and a beat-based glide time in the engine; every older graph renders bit for bit as before (checked on 108 demo and recipe graphs,
+  and on 210 renders for the glide change). Measured on a test instance: pitch within 3.2 cent over a 16-step pattern, the slide time
+  constant within 1 percent of the rule, and the accent +2.6 dB in the first 20 ms and +1.55 dB over the step in a test that replays the
+  host's event order. One voice costs about 5.7 percent of an audio block,
+  and the cost limit for this voice was raised from 3 to 6 percent for that reason. The FM alias at audio rate reads -59 dBFS against a
+  -60 dBFS target and counts as met only within a 1 dB tolerance we wrote into the spec; two ignored tests keep the exact readings.
+  Status: tested and measured; not yet heard.
+- **Bass family in the mono and neuro synths:** both synths get a filter family switch (knob 64 on the mono synth, knob 58 on the neuro
+  synth) that runs the new filter, clamp and sub blocks; position 0 is the old sound bit for bit (22 null cases byte equal on each
+  synth), and the switch is off by default. Eight new presets per synth (for example Deep Saw, Drive Half, Drone) sit within 0.4 dB of the
+  loudness target, except the mono Short Env, which a plucked note cannot reach (3.7 dB under, listed as an exception). Status: measured
+  by level on a render, not yet heard.
+- **Library preparation for the whole stock:** the preparation queue now covers the whole library. A night run (default window 01:00 to
+  08:00, up to three jobs) works through the stages, waits while music plays (a silence gate reads the pause file, the running core and a
+  flag from the page), and can be started, paused and stopped from the new preparation area, the progress line of the LIBRARY section, and
+  the agent tool `vorbereitung`. A stage that checks each file (container, audio stream, declared length, full decode) keeps broken files
+  out of the analysis; the decoder error limit grows with the length (6 lines per minute, at least 10), because a fixed limit of 10
+  marked ten tracks of one old rip as broken for 11 to 15 harmless header lines in an 8 minute file. A morning summary shows the time
+  spent waiting for music and the failures by kind, with a RETRY per failed track, and the library browser filters ALL, PREPARED and
+  NEEDS ATTENTION.
+- **Library care and LIBRARY HEALTH:** a report (`pflege bericht`, the agent tool `bibliothek_pflege`) sorts the library into seven
+  classes: mirrored folders, same audio with a keep suggestion, versions, broken files, missing details, unreachable and excluded. The
+  LIBRARY HEALTH panel shows the counts and lists. HIDE COPIES takes the extra copies of a same-audio group out of the track list and
+  SHOW COPIES brings them back; it is offered only where hiding really removes a row. Nothing is moved, deleted or tagged: the report
+  writes nothing and the hide list is the studio's own file.
+- **Guards of the preparation runner:** the first night run over the stock failed. The code of the studio was updated while the runner
+  was running, the runner kept the old stage version and the new child processes wrote a new one, so every track ended as failed (9,448
+  tracks in under three hours). The runner now fingerprints its own sources and stops when they change: no new
+  track starts, a running one finishes, unfinished stages go back to the queue without costing an attempt, and the same command restarts
+  once per fingerprint so the night goes on with the new code. A series brake stops the run when 20 tracks in a row fail in the same
+  stage for the same reason that says nothing about the file; the rows go behind the queue, and the same series seen twice is booked as
+  failed so the night cannot stall. A restart keeps the stop and the morning line. Each of these cases has a test that failed before the
+  fix, including a forced race at the brake. Status: tested; the second night run over the stock, in the night to 2026-12-10, is the first
+  real test of the guards and its result is not in yet.
+- **Roll, slip, pad shots and crate key in the core:** ROLL repeats a quarter, half, one or two beat loop while a key is held (deck page
+  keys and learned controller keys) and puts the head back where the music is on release, phase-true, also with keylock and varispeed. SLIP
+  keeps a shadow position through a loop, jump or hot cue and returns to it when the loop or the switch ends. Pad shots are short
+  stereo pieces (5 ms fades, up to 60 seconds, 16 per version) cut from a version and fired from a pad deck on the next raster beat, with
+  the `pad` tool actions `schuss_schneiden` and `schuss`. A crate list (written by the page server, read and checked by the core) can be
+  browsed with an encoder and loaded with a load key, also while the control station and the page server are not running. A key can
+  toggle the listening switch of a suggestion channel. Status: tested in the core and its mock core, the page and the tool, including
+  real-time keylock runs for the roll return (measured 1.12 frames against a 1.2 frame tolerance); not yet heard.
+- **Return latency and CC stream:** the instrument host reports the latency a plugin declares and the page server sends it to the core, which
+  moves the notes and CC events of that MIDI stream earlier by that amount. Strudel `ccn` and `ccv` on an instrument stream become CC
+  events in the stream window (at most 64 per bundle; on kit and graph streams they are counted and dropped, and the field is reported as
+  deaf). Status: tested with unit tests and the mock core; no plugin with a large latency was measured by ear.
+- **Smaller fixes:**
+  - A sampler retrigger starts its hit on its own sample. Before, a voice that still played faded the old pass out first and began the new
+    hit 96 samples (2 ms) late; now the old pass fades out under the new hit. The render is bit-identical to the old one up to the first
+    retrigger. Measured; not yet heard.
+  - The Multitap tap fade got a soft start. The click test now reads with the filter of the hearing report: a 4 second sweep left clicks at
+    -73.1 dBFS per sample and -66.5 dBFS per block of 64 against a limit of -70; after the change it reads -95.6 and -95.9 dBFS. Static
+    tap counts stay bit-exact. Measured; not yet heard.
+  - Neuro "Sub clean": the floor at -43 dB below the sub line was blamed on the soft ceiling and is not; with the dirt layer at rest it
+    is -93.9 dB, and a linear ceiling adds only about 3.6 dB. A test pins the cause. Sub clean stays off by default, since on against off
+    moves presets by up to 1.3 dB per band. Measured, not yet listened to.
+  - TO TRACK in the workshop stays usable while a module is being created and runs once it stands, also from the search view and for
+    INSTRUMENT TO TRACK.
+  - Takes and comping and foreign plugin hosting (VST3, LV2) moved to 1.0 on the tour steps `j3.take` and `j3.plugin`. The take step ran
+    green three times on a test instance, once inside the full J3 tour. The plugin step ran on a tour instance after a plugin scan: dry
+    -16.31 dBFS, with an automation lane -43.32 dBFS, lane deleted and knob reset -16.31 dBFS.
+  - The Baukasten insert pool of 16 stages has measured costs (2.5 ms p99 of a 5.33 ms block for 16 ordinary effects, 3.9 ms p99 for 16
+    of the most expensive graph) and the texts that still said 8 now say 16.
+  - `pegel` states where pm and master are read: pm above master is the set limiter at work.
+- **CDJ mount tests, stream long run and check limit:** the CDJ export has tests against loop-mounted FAT32 and FAT16 volumes (6 of 7
+  passed, one skipped because the HFS+ driver is missing on the test machine): free space and file system detection, a full export and
+  read-back, a stick that is too small (`stick_voll`), a read-only remount (`stick_nur_lesen`), and a stick pulled in the middle of a
+  run (`stick_weg`, the previous database stays readable). The export is limited to 2500 tracks per stick, the size it is tested at (2500
+  synthetic tracks planned, written and read back by our reader and by two independent readers); this is not a device limit. A two hour
+  stream long run on a test instance, with a looping tone deck, a local Icecast and one listener, injected two stops, one core crash and
+  one forced ring overrun: the sender unit stayed flat in memory (slope -0.7 MB per hour after the warm-up), the counted gaps and jumps
+  match what was injected, the listener stayed connected, and the broadcast was still live at the end (7193 of 7200 seconds decoded).
+  The read-back is a measured tone, not a listening test. Still no real player for the CDJ export.
+
 ## 2026-12-08, fifty-fifth update
 
 - **CDJ export to a USB stick for Pioneer players:** a CDJ button in the studio header opens a page where a stick is named, playlists

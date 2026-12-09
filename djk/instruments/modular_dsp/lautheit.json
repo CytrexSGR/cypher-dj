@@ -113,7 +113,8 @@
   "percussion-conga",
   "percussion-rim",
   "percussion-metallic",
-  "takt-stimme"
+  "takt-stimme",
+  "lowline-stimme"
  ],
  "offen": ["bass-wobble-mod"],
  "ausnahmen": {
@@ -616,6 +617,10 @@
   "synth-mono/synth-mono-sync-lead": {
    "abweichung_db": 6.9,
    "grund": "Factory preset, +6.8 dB off the target, chord peak -11.9 dBFS; its own knob values decide it, not retuned (P4)."
+  },
+  "synth-mono/mono-current-short-env": {
+   "abweichung_db": 3.7,
+   "grund": "Pluck: -3.6 dB off the target. The amp sustain stays low (0.3) and the sub and cutoff are at their useful top; a held 2 s note cannot reach more."
   },
   "synth-poly": {
    "abweichung_db": 2.4,

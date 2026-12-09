@@ -20,6 +20,7 @@ void Kern::quellen_block(int64_t s0, int m, int off, ErzAusloeser& ausl) noexcep
   const Karte& karte = plan_.karte();
   quell_.leeren(m);
   decks_block(s0, m);   // Scheibe 31: the decks into player[0..3], starts and stops at the sample
+  schuesse_block(s0, m);   // task 16: the pad shots add into player[2..3]
   erz_->block(karte, s0, m, quell_.strom_l, quell_.strom_r, midi_aus_, zyklus_n0_, &ausl);   // Plan 2026-09-27 + Studio S5 (MIDI streams)
   {   // Baukasten S3a: graphs that rang out go to the net thread for release
     CypherBk* frei[8];

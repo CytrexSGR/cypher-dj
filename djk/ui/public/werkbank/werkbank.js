@@ -68,7 +68,8 @@ export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank
   const frageNativ = (t, ok) => (frage ? frage(t) : bestaetige(t, ok ? { ok } : {}));
   const $ = (n) => wurzel.querySelector(`[data-w="${n}"]`);
   // projekt: the open module or null; fremd: a project that is no module is open (the empty state says so, nothing is written to it)
-  const st = { slug: null, projekt: null, fremd: false, sichtbar: false, laeuft: false, wahl: null, arr: null };
+  // entsteht: a module is being created or opened (the answer is not there yet); see module_entsteht.js
+  const st = { slug: null, projekt: null, fremd: false, sichtbar: false, laeuft: false, wahl: null, arr: null, entsteht: false };
   let meldeUhr = null;
   function melde(text, fehler = false) {
     const m = $('meldung'); m.textContent = text; m.classList.toggle('fehler', fehler);
@@ -79,7 +80,7 @@ export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank
   let arrZeit = null;
   const ctx = {
     st, $, wurzel, holeJson, holeGet, melde, lies, merke, antwortText, frage: (t, ok) => frageNativ(t, ok), frageDock: (t) => frageNativ(t), zeigeDj: () => zeigeDj(), zeigeProduktion: () => zeigeProduktion(),
-    beimProjekt: [], beimEreignis: [], vorBild: [], beiWahl: [], beimSichtwechsel: [],
+    beimProjekt: [], beimEreignis: [], vorBild: [], beiWahl: [], beimSichtwechsel: [], beimEntsteht: [],
     info: () => null,   // task 4 (bindeSpuren) replaces it with the instrument info cache
   };
   ctx.kopfBeat = (t = performance.now()) => kopfStand({ arr: st.arr, arrZeit, t, hochrechne: (x) => kopf.beat(x), loop: st.projekt?.loop }).kopfBeat;
@@ -157,12 +158,29 @@ export function bindeWerkbank({ post, wurzel = document.querySelector('#werkbank
   ctx.redo = () => (st.projekt ? ctx.schreiber.redo() : Promise.resolve(false));
 
   // Open or create a module: Andreas' click, through the confirmation of the live container; "no" sends nothing more (D5, review focus 1).
+  // While the request is out, `st.entsteht` is set: the buttons that need a module stay usable and their click waits (ctx.warteAufModul resolves true
+  // when the module stands, false when the request failed or was declined: the click then ends quietly, the failure has its own message).
+  // The flag ends after the project was taken over, so a waiting click sees the new module.
+  let wartende = [], laufende = 0;
+  ctx.warteAufModul = () => (st.entsteht ? new Promise((ok) => wartende.push(ok)) : Promise.resolve(!!st.projekt));
+  const entstehtEnde = (da) => {
+    if (--laufende > 0) return;   // a second request is still out: the click follows the last one
+    st.entsteht = false;
+    for (const h of ctx.beimEntsteht) h(false);
+    const w = wartende; wartende = [];
+    for (const ok of w) ok(da);
+  };
   async function ueber(weg, koerper) {
-    const r = await mitBestaetigung(holeJson, weg, koerper, (t) => ctx.frage(t, 'OK'));
-    if (r.abgelehnt) return false;
-    if (r.status === 200 && r.j?.projekt) { ctx.uebernimm(r.j.slug, r.j.projekt); return true; }
-    melde(antwortText(r), true);
-    return false;
+    laufende++; st.entsteht = true;
+    for (const h of ctx.beimEntsteht) h(true);
+    let da = false;
+    try {
+      const r = await mitBestaetigung(holeJson, weg, koerper, (t) => ctx.frage(t, 'OK'));
+      if (r.abgelehnt) return false;
+      if (r.status === 200 && r.j?.projekt) { ctx.uebernimm(r.j.slug, r.j.projekt); da = true; return true; }
+      melde(antwortText(r), true);
+      return false;
+    } finally { entstehtEnde(da); }
   }
   ctx.oeffneModul = (slug) => ueber('/proj/oeffnen', { slug });
   ctx.neuesModul = ({ name, vorlage }) => ueber('/proj/neu', { name, werkbank: true, ...(vorlage ? { vorlage } : {}) });

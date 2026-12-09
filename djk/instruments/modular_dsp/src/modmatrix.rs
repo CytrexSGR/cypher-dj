@@ -170,6 +170,11 @@ pub const ZIELE: &[ZielDef] = &[
     z("eq", "q2", Oktave, 3.0, 0.1, 18.0, false, true),
     z("eq", "q3", Oktave, 3.0, 0.1, 18.0, false, true),
     z("eq", "q4", Oktave, 3.0, 0.1, 18.0, false, true),
+    // LOWLINE blocks: filter position and resonance (knob travel 0..1), drive crossfade 0..1, envelope time +-2 octaves around the base
+    z("stromsvf", "pos", Linear, 1.0, 0.0, 1.0, false, false),
+    z("stromsvf", "reso", Linear, 1.0, 0.0, 1.0, false, false),
+    z("klemme", "mix", Linear, 1.0, 0.0, 1.0, false, false),
+    z("rchuelle", "tau", Oktave, 2.0, 0.001, 10.0, false, false),
 ];
 
 /// The target row of `art.port`, if the input is modulatable.
@@ -459,6 +464,7 @@ fn quelle(name: &str, i: usize, feld: &str, ziel_pos: usize, ctx: &Kontext, verz
     let q = if ctx.pos[k] >= ziel_pos { verz.insert(s); Q::Vorher(s) } else { Q::Slot(s) };
     let szene = match def.art {
         "regler" | "konst" => true,
+        // beat-synced by value only: a `takt` that is wired may be 0 (free run) at any time, so such an lfo is not a scene source
         "lfo" => ctx.knoten[k].werte.get("takt").copied().unwrap_or(0.0) > 0.0,
         _ => false,
     };

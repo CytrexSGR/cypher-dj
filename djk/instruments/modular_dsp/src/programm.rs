@@ -116,7 +116,6 @@ pub enum Fehlerprobe {
     FadeAbschneiden,
 }
 
-
 fn hz(note: u8) -> f32 { 440.0 * 2f32.powf((note as f32 - 69.0) / 12.0) }
 
 impl<const N: usize> Programm<N> {
@@ -255,26 +254,6 @@ impl<const N: usize> Programm<N> {
                     let mut o = [0.0; N];
                     for i in 0..n {
                         o[i] = r[i].sample();
-                    }
-                    slots[*aus] = o;
-                }
-                Schritt::Lfo { rate, trig: t, aus, form, neustart, takt, versatz, einmal, l } => {
-                    let (r, t) = (spur(*rate, slots, vorher), spur(*t, slots, vorher));
-                    let mut o = [0.0; N];
-                    if *takt > 0.0 {
-                        // D8: Phase aus dem Host-Beat, alle Stimmen gleich; rate und neustart wirken nicht.
-                        // S21: the phase origin sits at beat `versatz`; with `einmal` the phase is clamped to 0..1, so the
-                        // wave holds its start value before the origin and its end value after one period. With the
-                        // defaults (versatz 0, einmal off) this is the old arithmetic: beat - 0.0 == beat.
-                        let rel = (beat - *versatz) / *takt as f64;
-                        let ph = if *einmal { rel.clamp(0.0, 1.0) } else { rel.rem_euclid(1.0) } as f32;
-                        for i in 0..n {
-                            o[i] = l[i].bei_phase(ph, *form);
-                        }
-                    } else {
-                        for i in 0..n {
-                            o[i] = l[i].sample(r[i], *form, *neustart && t[i] > 0.5, sr);
-                        }
                     }
                     slots[*aus] = o;
                 }
@@ -451,15 +430,6 @@ impl<const N: usize> Programm<N> {
                     }
                     slots[*aus] = o;
                 }
-                Schritt::Glatt { x, setzen, aus, zeit, z, springen } => {
-                    let (x, s) = (spur(*x, slots, vorher), spur(*setzen, slots, vorher));
-                    let k = if *zeit > 0.0 { 1.0 - (-1.0 / (*zeit * sr)).exp() } else { 1.0 };
-                    let sprung = std::mem::take(springen);
-                    for i in 0..n {
-                        if sprung || s[i] >= 0.5 { z[i] = x[i] } else { z[i] += (x[i] - z[i]) * k }
-                    }
-                    slots[*aus] = *z;
-                }
                 Schritt::Leitung { x, zeit, hz, aus, l, glatt_k, gleit } => {
                     let (x, z, h) = (spur(*x, slots, vorher), spur(*zeit, slots, vorher), spur(*hz, slots, vorher));
                     let mut o = [0.0; N];
@@ -500,6 +470,8 @@ impl<const N: usize> Programm<N> {
                     }
                     slots[*aus] = o;
                 }
+                Schritt::Stromsvf { .. } | Schritt::Rchuelle { .. } | Schritt::Subpumpe { .. } | Schritt::Klemme { .. }
+                | Schritt::Lfo { .. } | Schritt::Glatt { .. } => s.lowline(n, sr, (beat, bps), slots, vorher),
                 Schritt::Mul { a, b, aus } => {
                     let (a, b) = (spur(*a, slots, vorher), spur(*b, slots, vorher));
                     let o = &mut slots[*aus];

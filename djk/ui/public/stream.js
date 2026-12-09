@@ -10,7 +10,7 @@ import { produktion, werkbank, tracker } from './seitenrahmen.js';
 import { $, BUCHSTABE, deckAnsicht, melde, zeigePruefmodus, zustand } from './page_state.js';
 import { busMix, gateMix, zeigeBusMesser, zeigeGateMesser, zeigeMasterLimiter, zeigeWerkzeug } from './effects_view.js';
 import { zeigeKeylock, zeigeLink, zeigeClock } from './tempo_view.js';
-import { GRUND_TEXT, eintragVon, zeigeDeck, zeigePegel, zeigeSchlag } from './deck_view.js';
+import { GRUND_TEXT, eintragVon, zeigeDeck, zeigeKiste, zeigePegel, zeigeSchlag } from './deck_view.js';
 import { fxRoutingVomKern, fxVomKern, fxZuweisungVomKern, setzeFxLaengen } from './beat_fx_view.js';
 import { bkMarkeSpaeter, holeBkSpaeter, setzeGraphenGeladen } from './graphs_view.js';
 import { lernEreignis, zeigeSendKnobs } from './learn_view.js';
@@ -162,6 +162,7 @@ export function strom() {
         if (deckAnsicht[f.deck]) zeigeDeck(f.deck);
         break;
       case '/e/hotcue': if (deckAnsicht[f.deck]) holeHotcues(f.deck); break;   // Plan E9
+      case '/e/kiste_wahl': zeigeKiste(f); break;   // rollslip task 20: the page server turns /e/taste kiste_wahl into this
       case '/e/raster': if (deckAnsicht[f.deck]) holeRaster(f.deck); break;     // Plan Grid
       case '/e/fx': fxVomKern(Number(f.einheit) - 1, f); break;
       case '/e/fx/zuweisung': fxZuweisungVomKern(Number(f.einheit) - 1, String(f.kanal), Number(f.an)); break;

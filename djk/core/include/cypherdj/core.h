@@ -46,6 +46,8 @@
 #include "cypherdj/mixer.h"
 #include "cypherdj/quellpuffer.h"
 #include "cypherdj/ring.h"
+#include "cypherdj/box.h"
+#include "cypherdj/schuss.h"
 #include "cypherdj/spsc_ring.h"
 #include "cypherdj/signalbox/i3.h"
 #include "cypherdj/signalbox/signalbox.h"
@@ -291,6 +293,7 @@ class Kern {
   void hand_midi(const uint8_t* daten, size_t groesse, uint32_t versatz) noexcept;
   // Studio S5: MIDI der Erzeuger-Ströme dieses Zyklus je Port (1..ERZ_MIDI_PORTS), gültig bis zum nächsten zyklus().
   const MidiAus& midi_aus(int port) const { return midi_aus_[std::clamp(port, 1, ERZ_MIDI_PORTS) - 1]; }
+  int fx_latenz(int n) const { return n >= 1 && n <= 4 ? fx_latenz_[n - 1] : 0; }   // rollslip task 11: the latency declared for effect host n (n = 1..4)
   const ClockAus& clock_aus() const { return clock_aus_; }   // Link and clock task 6: the one-byte MIDI clock events of the last cycle (port `clock`)
   // Studio S5: Rückweg eines Wirts auf erz/<erz> (1..8) für den NÄCHSTEN zyklus(); nullptr = keiner. Der Aufrufer
   // (main.cpp) setzt ihn vor jedem zyklus() mit den JACK-Puffern dieses Zyklus; n Samples ab Index 0 werden gelesen.
@@ -593,6 +596,21 @@ class Kern {
   void decks_abbruch(const char* quelle, const char* plan);
   void decks_set_neu();
   void deck_ausfuehren(DeckAktion& a, int64_t s);
+  // rollslip task 0 (core_deck_roll.cpp, deck_roll.h): roll and slip on a deck, 0-based d; bodies come with tasks 1 and 2
+  void roll_ausfuehren(DeckAktion& a, int64_t s);       // art 9 and hand art 10
+  bool roll_beenden(int d, int64_t s);                  // true when a roll ended (head is on the shadow)
+  void slip_setzen(int d, bool an, int64_t s);          // DECK_SLIP and hand art 11
+  void slip_schatten_merken(int d, int64_t s);          // before loop on, loop_laenge, jump, hot cue
+  bool slip_zurueck(int d, int64_t s);                  // loop off / slip off with a shadow: head to the shadow, true when it moved
+  void roll_slip_loeschen(int d, bool auch_slip);       // start, stop, swap (false); load, unload (true)
+  void schuesse_block(int64_t s0, int m) noexcept;      // task 16 (schuss.cpp): pad shots into the player sources
+  void schuss_einsortieren(const Befehl& c);            // task 16: SCHUSS; schuss_set_neu: /k/set/neu drops and cuts them
+  void schuss_set_neu();
+  // rollslip task 19 (core_box.cpp): the crate browser. Tausch: Befehl::KISTE; wahl: encoder steps, returns the position in kiste.json;
+  // laden: a load on deck 1..4
+  void kiste_tausch(const Befehl& c);
+  int kiste_wahl(int rasten) noexcept;
+  bool kiste_laden(int deck);
   void entladen_ausfuehren(int d, int64_t id, const char* quelle);  // Keylock Task 2b: sofort oder wartend (Vertrag 4)
   void keylock_uebernehmen() noexcept;  // Keylock Task 2d: gestellte Vorgabe im Callback an die Decks hängen
   void keylock_wecken() noexcept;       // Keylock Task 2.5: am Ende jedes Zyklus Vorbereiter und Arbeits-Threads wecken
@@ -612,6 +630,8 @@ class Kern {
   bool sync_takt_aus(int d, double q_start, int64_t s_ab, double* aus) const noexcept;  // SYNC: bar-phase shift to the playing deck (core_hand.cpp)
   void hand_ausfuehren(DeckAktion& a, int64_t s);
   DeckAktion* hand_aktion_neu(int d, int art, int64_t s, int64_t f);
+  bool hand_roll(const HandAktion& a, int quelle);  // rollslip task 3 (core_deck_roll.cpp): controller roll key, press = on, release = off
+  bool hand_slip(const HandAktion& a);              // controller slip key: a press toggles
   int64_t cue_frame(int d) const noexcept;
   // Ohr T14: DeckModell für PrueferI3 (core_signalbox.cpp), bindet i3.h an die vier Decks von Scheibe 31. Eigene
   // ReglerTabelle (§1.5 fest verdrahtet, dieselbe wie jeder Lauf baut), damit sie vor sw_ existieren kann.
@@ -729,6 +749,8 @@ private:
   TeilSchatten schatten_;
   HandSchlange hand_;
   int ki_stufe_ = 0;
+  int fx_latenz_[4] = {0, 0, 0, 0};   // rollslip task 11 (/k/latenz fx/<n>): latency declared for effect host n, stored without effect
+  int16_t vorschlag_pfl_ = -1;   // rollslip task 7 (/k/vorschlag_kanal): row of the PFL switch the hear-Cypher key toggles, -1 none
   // Slice 35 B3: LED state. led_gesendet_[i] = last state sent for LED i of the mapping (-1: nothing sent yet)
   std::atomic<bool> led_neu_{true};
   int8_t led_gesendet_[hand::MAX_LEDS];
@@ -768,6 +790,11 @@ private:
   // Ohr T14: DeckModellImpl braucht die Referenz auf decks_ (oben), darum erst hier angelegt, aber vor sw_ im
   // Konstruktor gefüllt (Zuweisung im Rumpf, nicht in der Init-Liste: decks_ existiert als leerer unique_ptr schon).
   std::unique_ptr<DeckModellImpl> deck_modell_;
+  SchussWerk schuss_;   // task 16: the pad shots (schuss.cpp)
+  const KisteListe* kiste_ = nullptr;           // task 19: the crate list (owned by the net thread's allocation, handed over in Befehl::KISTE)
+  const KisteListe* kiste_alt_offen_ = nullptr;  // task 19: a replaced list the full event ring did not take yet
+  int kiste_index_ = 0;                         // task 19: the selected entry
+  int64_t kiste_id_ = 0;                        // task 19: ids of the loads the key starts (negative, never an id of a sender)
   std::unique_ptr<cypherdj::stellwerk::PrueferI3> pruefer_i3_;
   float ziel_lufs_ = -16.0f;
   float hoerbar_db_ = -26.0f;

@@ -3,9 +3,10 @@
 //  - 'schalter': a switch of the control table (kill, PFL, mute ...): driven by a button or pad with art "taste", a press toggles it;
 //  - 'aktion': a deck action (play, cue, hot cue, loop, jump): driven by a button or pad with art "taste", a press starts it, the release is passed on.
 // The kern loader (djk/core/hand/src/mapping.cpp) takes the same strings and the same art per kind: art_passt lines 152-187.
-// Deck actions: the loader also accepts loop_laenge, nudge, tap, slip, laden, hotcue_setzen/1..8 and roll/<beats>, but nothing runs them yet, so they
-// stay out (a button that does nothing is worse than none). play and cue run in the kern; hotcue/1..8, loop, sprung_plus and sprung_minus are
-// reported by the kern as /e/seitenziel and carried out by the page server (areas/lernziele) as Andreas' hand. They join AKTIONEN here.
+// Deck actions: the loader also accepts loop_laenge, nudge, tap, laden and hotcue_setzen/1..8, but nothing runs them yet, so they
+// stay out (a button that does nothing is worse than none). play, cue, roll/<beats> and slip run in the kern (roll: a press starts it, the release
+// ends it; slip: a press toggles); hotcue/1..8, loop, sprung_plus and sprung_minus are reported by the kern as /e/seitenziel and carried out by the
+// page server (areas/lernziele) as Andreas' hand. They join AKTIONEN here. Roll lengths are the four hold keys of the deck page (1/4, 1/2, 1, 2).
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
 import { PFAD } from '../../hand_operation.ts';
 import { STEMS } from '../../project/stems.ts';
@@ -20,6 +21,7 @@ export const AKTIONEN: readonly { name: string; text: string }[] = [
   { name: 'play', text: 'Play' }, { name: 'cue', text: 'Cue' },
   ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ name: `hotcue/${n}`, text: `Hotcue ${n}` })),
   { name: 'loop', text: 'Loop' }, { name: 'sprung_plus', text: 'Jump +' }, { name: 'sprung_minus', text: 'Jump -' },
+  ...[0.25, 0.5, 1, 2].map((b) => ({ name: `roll/${b}`, text: `Roll ${b === 0.25 ? '1/4' : b === 0.5 ? '1/2' : b}` })), { name: 'slip', text: 'Slip' },
 ];
 /** deck/1/play, deck/1/cue, deck/1/hotcue/1 ... deck/2/play ... in this order. */
 export const AKTIONS_PFADE: readonly string[] = [1, 2, 3, 4].flatMap((d) => AKTIONEN.map((a) => `deck/${d}/${a.name}`));

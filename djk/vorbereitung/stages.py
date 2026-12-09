@@ -4,7 +4,7 @@ Every stage answers three questions: is it done (`fertig`, read from the stores 
 (`befehl`, an argument list, no shell), and may the night run take it (`nacht`). A stage whose producer version rose is not done. The
 commands are run by `kind.py` (one child process, one transient service per stage), this module starts nothing.
 
-Order and dependencies: `pruefen` (decodable file) first, then `analyse` (the analysis store), `eins` (bar one re-evaluation of an older analysis)
+Order and dependencies: `pruefen` (decodable file, `pruefen.py`) first, then `analyse` (the analysis store), `eins` (bar one re-evaluation of an older analysis)
 and `inhalt` (the content layers) after it, the two waveform caches (which need only a decodable file), the structure suggestion `abschnitte`
 and finally `render`. `render` and `abschnitte` are never nightly (decision 3: 2.9 TB do not fit, and the quality of the sections is open),
 `eins` is switched on by one line once the per-track option of `werkstatt.lauf_eins_ablage` is merged (EINS_NACHTS).
@@ -21,7 +21,7 @@ from typing import Callable
 
 import ablage as _tabelle   # the storage table package djk/ablage
 
-from . import paths as pfade
+from . import paths as pfade, pruefen
 
 DJK = Path(__file__).resolve().parents[1]
 
@@ -34,7 +34,7 @@ EINS_NACHTS = False         # task 7a (`--nur` of lauf_eins_ablage) is the preco
 ABSCHNITTE_NACHTS = False   # a config value, not code: the quality of the sections is open (decision 3)
 FAEDEN = 4                  # torch threads of the analysis child: the measurements (store, 3 jobs) were made with 4
 
-KOSTEN = {"pruefen": 0.0, "analyse": 4.6, "eins": 0.5, "inhalt": 2.0, "welle_cue": 0.3, "welle_seite": 0.25, "abschnitte": 0.7, "render": 12.9}
+KOSTEN = {"pruefen": 0.2, "analyse": 4.6, "eins": 0.5, "inhalt": 2.0, "welle_cue": 0.3, "welle_seite": 0.25, "abschnitte": 0.7, "render": 12.9}
 
 # the seven kinds of the stage `inhalt` in the order the producer runs them, and for each the producers and versions of the current code;
 # a layer of any other producer (the fallback of the key child, an import) counts as done: it is not computed again and again.
@@ -68,6 +68,7 @@ class Kontext:
     node: str = "node"
     djk: Path = DJK
     bestand: Path | None = None  # the deck store (only render and abschnitte read it)
+    pruefung: Path | None = None  # verdict records of stage `pruefen`; None switches the stage off (it counts as done), as in hand-built test contexts
 
     def ordner(self, stufe: "Stufe") -> Path:
         """Working folder of the command: the Python modules are found from there."""
@@ -84,7 +85,7 @@ class Kontext:
         seite = home / ".cache" / "cypherdj" / "welle" if i == "" else Path(f"/dev/shm/cypherdj-{i}/welle")   # welleCacheVorgabe in ui/paths.ts
         return cls(analyse=_tabelle.fest("analyse", e), inhalt=_tabelle.ordner("inhalt", e), cdj_welle=_tabelle.ordner("cdj", e) / "welle",
                    seite_welle=seite, sicherung=pfade.zustand_ordner(None, e) / "eins-sicherung", python=_python_vorgabe(e),
-                   bestand=_tabelle.ordner("bestand", e))
+                   bestand=_tabelle.ordner("bestand", e), pruefung=pfade.zustand_ordner(None, e) / "pruefung")
 
 
 @dataclass(frozen=True)
@@ -161,7 +162,13 @@ def _seite_ok(datei: Path) -> bool:
 # --- the stages ---------------------------------------------------------------------------------------------------------------------
 
 def _pruefen_fertig(sha: str, pfad: str, ctx: Kontext) -> bool:
-    return True   # stub until task 19 (readiness row with the version of the check)
+    return ctx.pruefung is None or pruefen.ist_gut(ctx.pruefung, sha)
+
+
+def _pruefen_befehl(sha: str, pfad: str, ctx: Kontext) -> list[str]:
+    if ctx.pruefung is None:
+        return []
+    return [ctx.python, "-m", "vorbereitung.pruefen", "--datei", pfad, "--sha", sha, "--ziel", str(ctx.pruefung)]
 
 
 def _analyse_fertig(sha: str, pfad: str, ctx: Kontext) -> bool:
@@ -235,7 +242,7 @@ def _render_befehl(sha: str, pfad: str, ctx: Kontext) -> list[str]:
 def _stufen() -> tuple[Stufe, ...]:
     k = KOSTEN
     return (
-        Stufe("pruefen", "1", True, k["pruefen"], (), _pruefen_fertig, lambda sha, pfad, ctx: [], 256),
+        Stufe("pruefen", pruefen.VERSION, True, k["pruefen"], (), _pruefen_fertig, _pruefen_befehl, 1024),
         Stufe("analyse", str(MATERIAL_SCHEMA), True, k["analyse"], ("pruefen",), _analyse_fertig, _analyse_befehl, 6144, "werkbank"),
         Stufe("eins", "1", EINS_NACHTS, k["eins"], ("analyse",), _eins_fertig, _eins_befehl, 4096, "werkbank"),
         Stufe("inhalt", "1", True, k["inhalt"], ("analyse",), _inhalt_fertig, _inhalt_befehl, 3072),

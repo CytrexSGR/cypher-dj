@@ -436,8 +436,9 @@ fn zufall_nur_am_umlauf_bitgleich() {
 #[test]
 fn takt_schritt_bleibt_klein() {
     let g = std::mem::size_of::<baukasten_dsp::programm::Schritt>();
+    // 8496 since a voice keeps two fading-out passes beside the running one (a retrigger starts its hit on its own sample, 6832 before);
     // 6832 since the Sampler step carries a second release read path per voice (`rel2`, 16 voices inline in Schritt::Sampler, 5424 before)
-    assert!(g <= 6832, "size_of::<Schritt>() = {g}");
+    assert!(g <= 8496, "size_of::<Schritt>() = {g}");
 }
 
 /// The demo graph is what `build_bar.py --leicht` writes today (skipped when python3 is missing).

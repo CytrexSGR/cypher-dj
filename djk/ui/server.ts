@@ -52,6 +52,8 @@ import type { voxBereich } from './areas/sampler/vox_routes.ts';   // P3 vox (ty
 import { NotenRender } from './areas/proj/notes_render.ts';   // note editor (slice 1, B4)
 import { MasterPegel } from './project/master_level.ts';
 import { LiveFelder, leseSurgeZeilen, type StromInstrument } from './areas/live/fields.ts';   // spec regler-ueberall: felder.json per stream folder
+import { LatenzSender } from './areas/live/latency.ts';   // rollslip task 12: the declared plugin latency of a host to the core (/k/latenz)
+import { KisteSchreiber, kisteAuswahl } from './box.ts';   // rollslip task 18: kiste.json (the working stock as a list) and /k/kiste
 import { bkReglerVon } from './areas/proj/bk_controls.ts';
 import { LiveHarmonie } from './areas/live/harmonie.ts';   // strand 7 task 2.3: live harmony lane
 import type { Dekodiert, Felder } from '../conductor/src/addresses.ts';
@@ -95,6 +97,7 @@ import * as SZ from './areas/spur/szene.ts';
 import * as KL from './areas/spur/sound.ts';
 import * as SC from './areas/spur/schleifen.ts';
 import * as DK from './areas/live/deck.ts';
+import * as SH from './areas/live/schuss.ts';
 import * as AB from './areas/live/abschnitte.ts';
 import { AbschnittLauf } from './abschnitt_run.ts';
 import * as GF from './areas/live/graph_fx.ts';
@@ -200,6 +203,10 @@ export class Oberflaeche {
     this.welle = new WelleCache(opt.welleCache ?? welleCacheVorgabe(instanz()),
       python, REPO_PFADE.welleSkript, opt.log, { ffmpeg: opt.welleFfmpeg, zeitlimit: opt.welleZeitlimit });
     this.mediathek = new Mediathek(opt.mediathek ?? mediathekVorgabe());
+    this.kiste = new KisteSchreiber({ arbeitsbestand: opt.arbeitsbestand, mediathek: this.mediathek, bestand: opt.bestand,
+      sample: () => Number(this.kern.uhr?.sample ?? 0), verbunden: () => this.kern.zustand === 'verbunden', log: (z) => this.opt.log?.(z),
+      // housekeeping, not a command of a client: not counted in `gesendet` (a load that copies into the stock must not change a test's count)
+      sende: () => { this.kern.sende('/k/kiste', { id: Number(++this.id), quelle: 'leitstand' }); } });
     this.katalog = new Katalog(opt.katalog ?? katalogVorgabe(opt.mediathek ?? mediathekVorgabe()));
     const inst = instanz();
     const shm = shmOrdner(inst);
@@ -335,6 +342,9 @@ export class Oberflaeche {
     else if (neuerKern) this.boxFxPlanen();   // Paket 2 Slice 5 (F07): Schnappschuss VOR dem Leeren (B15)
     this.planWartetFuehren(d.adresse, Number(f.generation), gruss);
     if (d.adresse === '/k/willkommen' || d.adresse === '/e/neustart') this.tempoWort(d.adresse, Number(f.generation), gruss, neuerKern, erstkontakt);   // W28 S7: a kern that has just started gets the tempo of the studio again
+    // rollslip task 12: a new kern counts every stream's return latency as 0
+    if (d.adresse === '/e/neustart' || neuerKern || gebremst) this.latenzSender.neuSenden();
+    if (d.adresse === '/k/willkommen' || d.adresse === '/e/neustart') this.kiste.kernDa();   // rollslip task 18: the core reads the crate file again
     if (neuerKern || gebremst) this.spektrumLetzt = null;   // 1.15 A7b: the new kern starts with the selector at 0
     if (neuerKern || gebremst) { this.stand.fx = [null, null]; this.stand.fxZuweisung = [{}, {}, {}]; }  // after a restart all units are off
     if (neuerKern || gebremst) this.stand.hallPool = null;   // mehrkern Task 5: a new kern says it again within 0.5 s, or has no pool
@@ -359,6 +369,10 @@ export class Oberflaeche {
     if (d.adresse === '/pegel') this.pegelPuffer.nimm({ kanal: String(f.kanal), spitze_db: Number(f.spitze_db) });   // vor der Drossel: Spitzen gehen nicht verloren
     // Spec D1 2.10: Haken ereignis? der Bereiche, für jedes Kern-Ereignis, nach der Zustandsführung und vor dem Durchreichen (Plan d1-s1 Task 9)
     this.router.ereignis(d.adresse, f, (bereich, e) => this.opt.log?.({ typ: 'bereich_ereignis_fehler', bereich, adresse: d.adresse, fehler: e.message }));
+    if (d.adresse === '/e/taste' && f.name === 'kiste_wahl') {   // rollslip task 20: the crate line of the page (the raw key stays with the control centre)
+      const k = kisteAuswahl(this.opt.arbeitsbestand, Number(f.wert));
+      if (k) this.verteile({ a: '/e/kiste_wahl', f: k });
+    }
     if (!DURCHREICHEN.has(d.adresse)) return;
     const ms = DROSSEL_MS[d.adresse];
     const n = { a: d.adresse, f };
@@ -494,6 +508,18 @@ export class Oberflaeche {
     bkRegler: bkReglerVon,
     surgeZeilen: () => leseSurgeZeilen(path.join(REPO, 'djk', 'hosts', 'carla', 'surge_cc.json')),   // strand H writes the file; until then the two measured rows (the default of LiveFelder)
     fehler: (ordner, e) => this.opt.log?.({ typ: 'felder_datei_fehler', ordner, text: e.message }) });
+  // Rollslip task 12: the plugin latency the instrument hosts declare (wirt-<gruppe>.json) goes to the core per MIDI stream;
+  // polled once a second (lebenslauf.ts), again after /e/neustart
+  readonly latenzSender = new LatenzSender({ verbunden: () => this.kern.zustand === 'verbunden',
+    ziel: (st) => { const z = leseLebt(this.musterOrdner(st))?.ziel; return typeof z === 'string' ? z : null; },
+    host: (g) => this.leseWirtMeldungen()[g] as { bereit?: unknown; latenz_samples?: unknown } | null,
+    sende: (ziel, samples) => {
+      if (this.kern.zustand !== 'verbunden') return false;
+      this.kern.sende('/k/latenz', { id: Number(++this.id), quelle: 'leitstand', ziel, samples });
+      this.gesendet++;
+      return true;
+    } });
+  readonly kiste: KisteSchreiber;   // rollslip task 18: kiste.json (the working stock as a list), written at start and after every copy into the stock
 
   // Plan seq-fader-frei D6/D9: a place that becomes a SEQ deck may still hold a STOPPED track with its channel closed; that track would keep the
   // I3a lock on deck/N. Eject it from the deck player (/k/deck/entladen). Never a playing track, never with an open channel. True iff the unload was
@@ -682,7 +708,7 @@ export class Oberflaeche {
 
 // Methods of Oberflaeche: per area module the names of its `this: Oberflaeche` functions, installed on the prototype below.
 // The interface merge keeps the typing of this.<name>.
-const BEREICHE = { ST, SL, SZ, KL, SC, DK, AB, GF, NS, TS, SD, RS, RG, WI, WT, LW, LB, AN, KX };
+const BEREICHE = { ST, SL, SZ, KL, SC, DK, SH, AB, GF, NS, TS, SD, RS, RG, WI, WT, LW, LB, AN, KX };
 const METHODEN = {
   ST: [
     'katalogEintrag', 'katalogFehler', 'klaengeKarte', 'klaengeSuche', 'kollektionSpeicher', 'laden', 'mediathekFehler', 'mediathekSuche',
@@ -701,11 +727,12 @@ const METHODEN = {
     'schleifenWaechter', 'sendeDurchlauf'
   ],
   DK: [
-    'aktiveLoopsDatei', 'deckAb', 'deckHotcue', 'deckLoop', 'deckLoopAusschnitt', 'deckLoopSichern', 'deckScrub', 'deckSprung', 'deckStand',
-    'deckStartStopp', 'deckTeil', 'hotcueOrdner', 'hotcuesAus', 'hotcuesErbeVon', 'hotcuesWieder', 'ladeAktiveLoops', 'loopStartFrame',
-    'loopVon', 'masterTonart', 'merkeLoop', 'moduleHerkunft', 'rasterAus', 'rasterFassung', 'setzeAktivenLoop', 'sichereAktiveLoops',
+    'aktiveLoopsDatei', 'deckAb', 'deckHotcue', 'deckLoop', 'deckLoopAusschnitt', 'deckLoopSichern', 'deckRoll', 'deckScrub', 'deckSlip', 'deckSlipAus',
+    'deckSprung', 'deckStand', 'deckStartStopp', 'deckTeil', 'hotcueOrdner', 'hotcuesAus', 'hotcuesErbeVon', 'hotcuesWieder', 'ladeAktiveLoops',
+    'loopStartFrame', 'loopVon', 'masterTonart', 'merkeLoop', 'moduleHerkunft', 'rasterAus', 'rasterFassung', 'setzeAktivenLoop', 'sichereAktiveLoops',
     'tonartQuelleVon', 'tonartVon', 'zeitRaster', 'zieheGeladenNach'
   ],
+  SH: ['schussSchneiden', 'schussSpielen'],
   AB: ['abschnittLage', 'deckAbschnitteAus', 'deckCuesUebernehmen'],
   GF: [
     'bkInsertVonStrom', 'fragGraphen', 'fx', 'fxCypherAuslaufen', 'fxRiegel', 'fxRoutingSenden', 'fxVon', 'fxZuweisung', 'graphAlsInsert',
@@ -744,7 +771,7 @@ type Bereichsmethoden<K extends keyof typeof METHODEN> = {
 };
 export interface Oberflaeche extends
   Bereichsmethoden<'ST'>, Bereichsmethoden<'SL'>, Bereichsmethoden<'SZ'>, Bereichsmethoden<'KL'>, Bereichsmethoden<'SC'>,
-  Bereichsmethoden<'DK'>, Bereichsmethoden<'AB'>, Bereichsmethoden<'GF'>, Bereichsmethoden<'NS'>, Bereichsmethoden<'TS'>,
+  Bereichsmethoden<'DK'>, Bereichsmethoden<'SH'>, Bereichsmethoden<'AB'>, Bereichsmethoden<'GF'>, Bereichsmethoden<'NS'>, Bereichsmethoden<'TS'>,
   Bereichsmethoden<'SD'>, Bereichsmethoden<'RS'>, Bereichsmethoden<'RG'>, Bereichsmethoden<'WI'>, Bereichsmethoden<'WT'>,
   Bereichsmethoden<'LW'>, Bereichsmethoden<'LB'>, Bereichsmethoden<'AN'>, Bereichsmethoden<'KX'> {}
 for (const kuerzel of Object.keys(METHODEN) as (keyof typeof METHODEN)[]) {

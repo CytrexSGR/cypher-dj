@@ -169,7 +169,7 @@ def quelle_suchen(t, hand):
             raise QuelleFehler(f"the library does not list the generated {art} track")
         v = hand.rufe("vorbereiten", {"material_id": mid}, timeout=VORBEREITEN_FRIST_S)
         if v.get("_fehler") or v.get("status") not in ("neu", "vorhanden"):
-            raise QuelleFehler(f"the workshop did not prepare the {art} track: {v.get('status') or v.get('grund') or v}")
+            raise QuelleFehler(f"the workshop did not prepare the {art} track: {' '.join(str(x) for x in (v.get('status'), v.get('grund')) if x) or v}")
         b = hand.rufe("bestand", {"suche": "takequelle", "max": 50}).get("eintraege") or []
         eig = next((e.get("material_id") for e in b if art in str(e.get("titel") or "").lower()), None)
         if not eig:

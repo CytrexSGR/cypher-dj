@@ -1,0 +1,84 @@
+/* LOWLINE housing (bass machine): head line, sound field from the panel, step row with its editor, strip and master. Narrow: every block wraps, the step row
+   scrolls sideways inside itself. */
+.ll-gehaeuse { display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0; font-size: 12px; }
+.ll-kopf { display: flex; flex-direction: column; gap: 6px; }
+.ll-kopf-reihe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ll-titel { font-weight: 700; letter-spacing: .12em; color: #ff8f3d; }
+.ll-tempo { font-family: monospace; letter-spacing: .06em; opacity: .85; margin-right: 8px; }
+.ll-bank { display: grid; grid-template-columns: repeat(16, minmax(26px, 1fr)); gap: 3px; flex: 1 1 360px; min-width: 0; }
+.ll-muster { padding: 4px 0; font-size: 11px; opacity: .55; }
+.ll-muster.voll { opacity: 1; background: var(--ma-farbe, #888); color: #000; }
+.ll-muster.spielt { opacity: 1; background: var(--ma-farbe, #fff); color: #000; box-shadow: 0 0 8px var(--ma-farbe, #fff); }
+.ll-muster.wartend, .ll-muster.quelle { opacity: 1; animation: ma-blink .5s steps(2, jump-none) infinite; }
+.ll-muster.bearbeitet { outline: 2px solid currentColor; outline-offset: 1px; }
+.ll-muster.spielt.aendert { outline-style: dashed; }
+.ll-rec.an { background: #e0281c; color: #fff; }
+.ll-kette, .ll-kopie, .ll-leeren { font-variant-numeric: tabular-nums; letter-spacing: .04em; white-space: nowrap; }
+.ll-kette.an, .ll-kopie.an, .ll-leeren.an { background: #d9a400; color: #000; }
+.ll-felder { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+.ll-feld { display: inline-flex; align-items: center; gap: 4px; }
+.ll-feld-name { font-size: 10px; letter-spacing: .06em; opacity: .8; white-space: nowrap; }
+.ll-gehaeuse input[type="number"] { width: 4.2em; }
+.ll-len, .ll-swing { width: 4em; }
+
+/* sound field */
+.ll-klang { display: flex; flex-wrap: wrap; gap: 8px; }
+.ll-sektion { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; background: #1e1e1e; border: 1px solid #3a3a3a; min-width: 0; }
+.ll-sektion-name { font-size: 10px; letter-spacing: .1em; color: #ff8f3d; }
+.ll-sektion-reihe { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.ll-knopf-box { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; padding: 2px 0; border-radius: 4px; }
+.ll-knopf-box .knopf { width: 38px; height: 38px; }
+.ll-knopf-name { font-size: 10px; letter-spacing: .04em; text-align: center; line-height: 1.1; }
+.ll-wert { font-family: monospace; font-size: 10px; opacity: .85; min-height: 1.2em; white-space: nowrap; }
+.ll-wahl { max-width: 100%; font-size: 11px; }
+.ll-schalter { font-size: 11px; font-family: monospace; padding: 2px 6px; border: 1px solid #555; opacity: .6; }
+.ll-schalter.an { background: #ff5a36; color: #000; opacity: 1; }
+.ll-knopf-box.lock { box-shadow: inset 0 -3px 0 #ff5a36; }
+.ll-knopf-box.lock .knopf { box-shadow: 0 0 0 2px #ff5a36; border-radius: 50%; }
+
+/* step row */
+.ll-schritte-slot { min-width: 0; }
+.ll-face { display: flex; flex-direction: column; gap: 8px; outline: none; width: 100%; min-width: 0; }
+.ll-schritte { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ll-seiten { display: flex; gap: 4px; }
+.ll-seite { min-width: 34px; padding: 3px 8px; font-size: 11px; }
+.ll-seite.an { background: #e6e628; color: #000; }
+.ll-seite:disabled { opacity: .3; }
+.ll-gitter { display: flex; flex-direction: column; gap: 3px; overflow-x: auto; padding-bottom: 4px; }
+.ll-reihe { display: grid; grid-template-columns: 64px repeat(16, minmax(30px, 1fr)); gap: 3px; min-width: 620px; align-items: stretch; }
+.ll-reihe-name { font-size: 10px; letter-spacing: .05em; align-self: center; opacity: .8; white-space: nowrap; }
+.ll-zelle { min-height: 26px; padding: 2px 0; font-size: 11px; font-family: monospace; opacity: .85; overflow: hidden; }
+.ll-zelle.an { opacity: 1; background: #2e2e1a; }
+.ll-reihe[data-feld="ton"] .ll-zelle { min-height: 36px; }
+.ll-reihe[data-feld="ton"] .ll-zelle.an { background: #e6e628; color: #000; }
+.ll-zelle.lock { box-shadow: inset 0 -4px 0 #ff5a36; }
+.ll-zelle.gewaehlt { outline: 2px solid #4fd0ff; outline-offset: -1px; }
+.ll-zelle.aus { opacity: .15; }
+.ll-zelle.laeuft { box-shadow: inset 0 0 0 3px #ff5a36; }
+.ll-hinweis { margin: 0; font-size: 12px; opacity: .75; }
+
+/* editor of the selected step */
+.ll-bearbeiten { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px; background: #1e1e1e; border: 1px solid #3a3a3a; }
+.ll-bearb-zeile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ll-bearb-kopf { font-family: monospace; letter-spacing: .08em; min-width: 6em; }
+.ll-klavier { display: grid; grid-template-columns: repeat(13, minmax(26px, 1fr)); gap: 2px; max-width: 520px; }
+.ll-taste { padding: 12px 0 4px; font-size: 10px; background: #ddd; color: #000; }
+.ll-taste.schwarz { background: #222; color: #ddd; padding-top: 4px; }
+.ll-taste.an { background: #e6e628; color: #000; }
+.ll-oktave { display: inline-flex; gap: 4px; align-items: center; }
+.ll-okt-wert { font-family: monospace; min-width: 1.5em; text-align: center; }
+.ll-an.an, .ll-acc.an, .ll-slide.an, .ll-legato.an, .ll-chance.an, .ll-bed.an { background: #e6e628; color: #000; }
+.ll-chance-reihe, .ll-bed-reihe { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.ll-chance, .ll-bed { min-width: 2.6em; padding: 3px 4px; font-size: 11px; }
+.ll-gehaeuse button:disabled, .ll-gehaeuse select:disabled, .ll-gehaeuse input:disabled { opacity: .35; }
+
+/* strip and master */
+.ll-unten { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.ll-streifen, .ll-master { min-width: 0; }
+
+@media (max-width: 700px) {
+  .ll-bank { grid-template-columns: repeat(8, minmax(0, 1fr)); flex-basis: 100%; }
+  .ll-felder { margin-left: 0; }
+  .ll-klavier { grid-template-columns: repeat(7, minmax(26px, 1fr)); }
+  .ll-knopf-box { width: 56px; }
+}

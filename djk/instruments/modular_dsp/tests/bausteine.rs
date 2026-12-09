@@ -359,7 +359,7 @@ fn neue_pruefungen() {
     assert!(matches!(f(r#"{"id":"r","art":"regler","nr":1.5,"min":0,"max":1}"#), Fehler::Wert { ref wert, .. } if wert == "nr"));
     assert!(matches!(f(r#"{"id":"r","art":"regler","nr":1,"min":0,"max":1,"log":1}"#), Fehler::Wert { ref wert, .. } if wert == "min"));
     assert!(matches!(f(r#"{"id":"r","art":"regler","nr":1,"min":0}"#), Fehler::FehlenderWert { ref wert, .. } if wert == "max"));
-    assert!(matches!(f(r#"{"id":"l","art":"lfo","form":5}"#), Fehler::Wert { ref wert, .. } if wert == "form"));
+    assert!(matches!(f(r#"{"id":"l","art":"lfo","form":10}"#), Fehler::Wert { ref wert, .. } if wert == "form"));
     for (k, w) in [(r#""rate":-1"#, "rate"), (r#""rate":21"#, "rate"), (r#""fest":1.5"#, "fest"), (r#""fest":-0.1"#, "fest"), (r#""saat":1.5"#, "saat"), (r#""saat":65536"#, "saat")] {
         assert!(matches!(f(&format!(r#"{{"id":"d","art":"drift",{k}}}"#)), Fehler::Wert { wert, .. } if wert == w), "drift {k}");
     }

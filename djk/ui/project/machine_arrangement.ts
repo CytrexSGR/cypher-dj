@@ -5,7 +5,7 @@ import { BK_KNOPF_VORGABE, RB_VORGABE_NORM } from './model.ts';
 import type { Gruppe, Maschine, MaschinenZelle, Note, Projekt, Spur } from './model.ts';
 import { RB_VORGABE_NORM7 } from './rb_mapping.ts';
 import { MaschinenFehler, masterBeats, rolleZeileAusTreffer } from './machine_ausrollen.ts';
-import { artenVon, type SpurArt } from './machine_kind.ts';
+import { artenVon, haeltUeberlappung, hatKnoepfe, type SpurArt } from './machine_kind.ts';
 import type { MaschinenInfo, THit, TPass, TrefferStrom } from './machine_ausrollen.ts';
 
 export type Abschnitt = { muster: number; beats: number; fill: [number, number][] };
@@ -79,17 +79,17 @@ export function fensterNoten(maschine: Maschine, spuren: Spur[], abschnitte: Abs
       const flach: { h: THit; pass: number }[] = [];
       for (const p of passes) for (const h of p.hits) flach.push({ h, pass: p.pass });
       flach.sort((a, b) => a.h.beat - b.h.beat || a.h.ton - b.h.ton);
-      // cut: TAKT at the next start (one voice), RB-338 at the next start when it repeats the pitch, everything at the window end
+      // cut: TAKT at the next start (one voice), RB-338 and the bass voice at the next start when it repeats the pitch, everything at the window end
       const geschnitten: { h: THit; pass: number }[] = [];
       flach.forEach(({ h, pass }, i) => {
         if (h.beat >= B - EPS) return;
         let l = h.laenge;
-        if (arten[t] !== 'rb') {
+        if (!haeltUeberlappung(arten[t])) {
           const naechster = flach.slice(i + 1).find((x) => x.h.beat > h.beat + EPS);
           if (naechster) l = Math.min(l, naechster.h.beat - h.beat);
         } else {
-          // RB-338: an overlap into another pitch stays (slide); the same pitch at the next start is a retrigger, so the note ends there (as the live
-          // event path does)
+          // RB-338 and bass voice: an overlap into another pitch stays (slide); the same pitch at the next start is a retrigger, so the note ends
+          // there (as the live event path does)
           const naechster = flach.slice(i + 1).find((x) => x.h.beat > h.beat + EPS);
           if (naechster && flach.some((x) => Math.abs(x.h.beat - naechster.h.beat) <= EPS && x.h.ton === h.ton)) l = Math.min(l, naechster.h.beat - h.beat);
         }
@@ -129,7 +129,7 @@ export function fensterNoten(maschine: Maschine, spuren: Spur[], abschnitte: Abs
 // to learn the ids the route will see (ids are drawn from the project counters, so the same list on the same project gives the same ids).
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
-export const TYP_WORT: Record<string, string> = { rb338: 'RB-338', takt16: 'TAKT-16', frei: 'FREE BOX' };
+export const TYP_WORT: Record<string, string> = { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', frei: 'FREE BOX' };
 const RB_ZIEL = ['lautstaerke', 'cutoff', 'resonanz', 'env_mod'];   // knobs with a clip envelope target (envelope.ts)
 const KIT_EPS = 1e-6;
 
@@ -171,7 +171,7 @@ const knopfName = (maschine: Maschine, i: number): string => `k${i + 1}`;
 function kurvenFuer(art: SpurArt, maschine: Maschine, s: Spur, f: Fenster, kit: Record<string, number>): Kurve[] {
   const out: Kurve[] = [];
   const geschrieben = new Set<string>();
-  if (art === 'bk') {
+  if (hatKnoepfe(art)) {
     const starts = [...new Set(f.noten.map((n) => n.beat))].sort((a, b) => a - b);
     for (const [i, paare] of [...f.sperr.entries()].sort((a, b) => a[0] - b[0])) {
       const name = knopfName(maschine, i), b = basis(art, s, name);

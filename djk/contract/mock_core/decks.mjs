@@ -109,6 +109,14 @@ export function loese(K, d, s) {
   K.aus('/e/rueckfall', [d.nr, 0, d.loop?.ls ?? NaN, d.loop?.L ?? 0, K.uhr.beat(s), BigInt(s)]);
 }
 
+// A jump, hot cue, loop, loop length, grab or grid change during a roll first ends it with the return to the shadow (spec 3.1, as the core):
+// the overlay goes, the anchor is the shadow, a loop that ran before applies again.
+function rollEnde(d) {
+  if (!d.roll) return;
+  d.roll = null;
+  if (laeuft(d)) d.status = d.loop ? 3 : 2;
+}
+
 export function starteDeck(K, d, b, q) {
   d.anker = { b, q };
   d.status = 2;
@@ -171,6 +179,7 @@ const deckArt = {
     if (t.aktion === 'start') starteDeck(K, d, b, t.quell_beat);
     else if (t.aktion === 'stopp') stoppeDeck(K, d, b, t.quelle);
     else if (t.aktion === 'loop') {
+      rollEnde(d);
       if (t.laenge > 0) {
         const p = pos(d, b);
         if (d.slip && !d.schatten) d.schatten = { ...d.anker };
@@ -183,6 +192,7 @@ const deckArt = {
         if (laeuft(d)) d.status = d.roll ? 4 : 2;
       }
     } else if (t.aktion === 'loop_laenge') {   // Kern art 5 mit festem Start: der Kopf läuft weiter, die Naht wickelt ihn (pos)
+      rollEnde(d);
       const p = pos(d, b);
       if (d.slip && !d.schatten) d.schatten = { ...d.anker };
       d.anker = { b, q: p };
@@ -197,17 +207,20 @@ const deckArt = {
         if (laeuft(d)) d.status = d.loop ? 3 : 2;
       }
     } else if (t.aktion === 'sprung') {
+      rollEnde(d);
       if (d.slip && !d.schatten) d.schatten = { ...d.anker };
       if (d.loop) {
         d.loop = { ls: d.loop.ls + t.delta, L: d.loop.L };
         d.anker = { b: d.anker.b, q: d.anker.q + t.delta };
       } else d.anker = { b, q: pos(d, b) + t.delta };
     } else if (t.aktion === 'hotcue') {
+      rollEnde(d);
       if (d.slip && !d.schatten) d.schatten = { ...d.anker };
       d.anker = { b, q: laeuft(d) ? hotcueZiel(pos(d, b), d.hotcues[t.nr]) : d.hotcues[t.nr] };   // stehend genau (2026-09-28)
       d.loop = null;
       if (laeuft(d)) d.status = d.roll ? 4 : 2;
     } else if (t.aktion === 'basis_tausch') {
+      rollEnde(d);   // spec 3.1: a version swap ends a roll with the return to the shadow (as the core)
       d.m = t.neu;
       d.hotcues = { ...t.neu.hotcues, ...d.hotcuesHand };
     }
@@ -296,6 +309,7 @@ export default {
         const d = K.decks[a.deck];
         if (d.status === 0 || d.m.material_id !== a.material_id || d.m.basis_bpm !== a.basis_bpm || d.m.fassung !== a.fassung) return 'nicht_geladen';
         const alt = d.raster ?? 0;
+        rollEnde(d);
         d.raster = a.versatz_frames;
         K.aus('/e/raster', [a.deck, d.m.material_id, pos(d, K.uhr.beat(s)), (a.versatz_frames - alt) / 48, BigInt(s)]);
         return null;
@@ -312,7 +326,7 @@ export default {
         if (d.status === 0 || d.loop) return;
         const beat = K.uhr.beat(K.stempel);
         const klemm = (x) => Math.max(0, Math.min(d.m.Q ?? Infinity, x));
-        if (a.phase === 1) { d.scrub = { q: pos(d, beat), lief: laeuft(d) }; return; }
+        if (a.phase === 1) { rollEnde(d); d.scrub = { q: pos(d, beat), lief: laeuft(d) }; return; }
         if (!d.scrub) return;   // Griff verloren: ohne Wirkung
         if (a.phase === 2) { if (!d.scrub.lief) d.anker = { b: beat, q: klemm(d.scrub.q + a.delta_beats) }; return; }
         d.anker = d.scrub.lief && laeuft(d) ? { b: beat, q: klemm(pos(d, beat) + a.delta_beats) } : { b: beat, q: klemm(d.scrub.q + a.delta_beats) };
@@ -324,7 +338,8 @@ export default {
       K.sofort(b, () => {
         const d = K.decks[a.deck];
         d.slip = a.an === 1;
-        if (!d.slip && d.schatten) { d.anker = d.schatten; d.schatten = null; d.loop = null; if (laeuft(d)) d.status = d.roll ? 4 : 2; }
+        if (!d.slip) rollEnde(d);   // a running roll ends first, the slip shadow wins (as the core)
+        if (!d.slip && d.schatten) { d.anker = d.schatten; d.schatten = null; d.loop = null; if (laeuft(d)) d.status = 2; }
         return null;
       });
     },

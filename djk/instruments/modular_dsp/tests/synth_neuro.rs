@@ -16,12 +16,15 @@ use alloc_counter::anforderungen;
 
 const SR: f32 = 48_000.0;
 const GRAPH: &str = include_str!("../demos/synth-neuro.json");
-/// Knobs 1..56 are defined (44 is free: no reverb decay knob; 57..64 are free); 7 is the filter type: i / 6 for the seven types (comb, notch, band-pass,
-/// low-pass, vowel, MS-20, diode)
-const KNOEPFE: usize = 57;
+/// Knobs 1..59 are defined (44 is free: no reverb decay knob; 57 = Sub clean; 58 and 59 = the filter family switch and its clamp drive of
+/// `patch_familie.py`, tested in `synth_neuro_familie.rs`; 60..64 are free); 7 is the filter type: i / 6 for the seven types (comb, notch,
+/// band-pass, low-pass, vowel, MS-20, diode)
+const KNOEPFE: usize = 59;
+/// The knobs of the old chain: the corner test below sets them all to 0 and 1, which for 58 would run the family (its own file does that)
+const ALT_KNOEPFE: usize = 57;
 const FREI: usize = 44;
 /// The new knobs and their `vorgabe`: class G at 0 (bipolar 0.5), N at 0.5, F at a musical value (graph and panel agree)
-const NEUE: [(usize, f32); 31] = [
+const NEUE: [(usize, f32); 33] = [
     (25, 0.5), (26, 0.5), (27, 0.5),                            // amp attack, decay, sustain (N, `mitte` = the old 2 ms, 300 ms, 85 %)
     (28, 0.0), (29, 2.0 / 3.0), (30, 0.5), (31, 0.5),           // osc 2 level (G), wave saw, octave 0, detune 0
     (32, 0.615_689), (33, 0.0), (34, 0.0), (35, 0.0), (36, 0.5), // LFO 2 rate 2 Hz, shape sine, sync free, target cutoff, amount 0 (G)
@@ -33,14 +36,18 @@ const NEUE: [(usize, f32); 31] = [
     (50, 0.0), (51, 0.25),                                      // phase mod 0 (G), ratio 1 (F)
     (52, 0.384_310_9), (53, 0.5), (54, 0.5), (55, 0.5),            // chaos rate 0.5 Hz (F), to wave, cutoff, fold 0 (G)
     (56, 0.0),                                                  // drift (G)
+    (58, 0.0), (59, 0.0),                                       // filter family switch (off), clamp drive (G)
 ];
 const TYP: usize = 7;
 const TYPEN: [&str; 7] = ["comb", "notch", "bandpass", "lowpass", "vowel", "ms20", "diode"];
 const MITTE: usize = 3;
 
 /// Every knob at its `vorgabe` (what a fresh instance and a preset without the new knobs start from), then `knoepfe` on top
-fn lade(knoepfe: &[(usize, f32)]) -> Programm {
-    let mut p = uebersetze(GRAPH, SR).expect("synth-neuro translates");
+fn lade(knoepfe: &[(usize, f32)]) -> Programm { lade_graph(GRAPH, knoepfe) }
+
+/// The same for another graph text (a variant of the shipped one)
+fn lade_graph(graph: &str, knoepfe: &[(usize, f32)]) -> Programm {
+    let mut p = uebersetze(graph, SR).expect("synth-neuro translates");
     p.setze_takt(0.0, 2.0 / SR as f64); // 120 BPM
     let v = p.regler_vorgaben();
     for nr in 1..=REGLER {
@@ -186,7 +193,7 @@ fn jeder_filtertyp_bei_allen_knoepfen_0_und_1_bleibt_endlich_ohne_gleichanteil_u
     let (mut spitze_max, mut dc_max) = (0.0f32, -200.0f64);
     for t in 0..7 {
         for w in [0.0f32, 1.0] {
-            let mut k: Vec<(usize, f32)> = (1..=KNOEPFE).map(|n| (n, w)).collect();
+            let mut k: Vec<(usize, f32)> = (1..=ALT_KNOEPFE).map(|n| (n, w)).collect();
             k[TYP - 1] = (TYP, typ(t));
             let mut p = lade(&k);
             // A1, then legato up a fifth and an octave, then release
@@ -222,12 +229,17 @@ fn filtertyp_umschaltung_springt_hoechstens_3_db() {
 /// between 20 and 100 Hz that is not the 55 Hz line (dB re the line) and side against mid below 100 Hz; returns the worst of each.
 fn sub_ecke(extra: &[(usize, f32)]) -> (f64, f64) {
     let schlimm = [(20usize, 1.0f32), (4, 1.0), (5, 1.0), (15, 1.0), (6, 1.0), (21, 1.0), (9, 1.0), (17, 0.6), (2, 1.0)];
+    sub_boden(GRAPH, &[&schlimm[..], extra].concat())
+}
+
+/// `sub_ecke` for any knob set and graph text: the worst over the 7 filter types of the energy between 20 and 100 Hz that is not the 55 Hz line
+/// (dB re the line) and of side against mid below 100 Hz, on 1.4 s of a held A1.
+fn sub_boden(graph: &str, knoepfe: &[(usize, f32)]) -> (f64, f64) {
     let mut worst = (-200.0f64, -200.0f64);
     for t in 0..7 {
-        let mut k = schlimm.to_vec();
-        k.extend_from_slice(extra);
+        let mut k = knoepfe.to_vec();
         k.push((TYP, typ(t)));
-        let mut p = lade(&k);
+        let mut p = lade_graph(graph, &k);
         let (y, _) = spiele(&mut p, &[(33, 2.5)], false, 0.0, 0.1);
         let seg = &y[(1.0 * SR) as usize..(2.4 * SR) as usize];
         let m = mitte(seg);
@@ -269,9 +281,47 @@ fn sub_bleibt_sauber_und_mittig() {
     assert!(seite < -60.0, "the sub alone is mono: {seite:.1} dB");
 }
 
+/// The shipped graph with the soft ceiling made (nearly) linear: the tanh drive at -40 dB, the lowest the `saett` step takes (it clamps the drive
+/// to -40 ... +40 dB), where tanh(x) is x for any x this synth makes; the make-up gain on the multiplier behind it keeps the small-signal gain of
+/// the shipped ceiling (drive -8 dB, 0.60): 0.60 * 10^(-8/20) = 0.60 * 10^(32/20) * 10^(-40/20).
+fn graph_mit_linearer_decke() -> String {
+    let mut g: serde_json::Value = serde_json::from_str(GRAPH).unwrap();
+    let mut n = 0;
+    for k in g["knoten"].as_array_mut().unwrap() {
+        match k["id"].as_str().unwrap() {
+            "ce_l" | "ce_r" => { k["antrieb"] = serde_json::json!(-40.0); n += 1; }
+            "ce_l_p" | "ce_r_p" => { k["b"] = serde_json::json!(0.6 * 10f64.powf(32.0 / 20.0)); n += 1; }
+            _ => {}
+        }
+    }
+    assert_eq!(n, 4, "the four ceiling nodes");
+    g.to_string()
+}
+
+#[test]
+fn sub_boden_kommt_aus_der_schmutzschicht_nicht_aus_der_decke() {
+    // Where the floor at the corner comes from (measured 2026-12-09). Not the sub and mainly not the soft ceiling: with the dirt layer at rest
+    // (no motion, FM, ring, detune, fold, chorus) the same corner is clean below -70 dB for all seven types with the switch off, and with a linear
+    // ceiling it stays far above -60 dB (about -47 dB against -43 dB: the ceiling adds a few dB, not the floor). What stands in the 20 .. 100 Hz
+    // band is the dirt layer's own partials under the crossover skirt (a 24 dB high-pass at 110 ... 200 Hz still lets a partial just under its
+    // corner through at a few dB down) and the sidebands around 55 Hz that the motion, FM and detune put on its fundamental.
+    let ruhe = [(2usize, 0.0f32), (4, 0.0), (6, 0.0), (10, 0.0), (11, 0.0), (12, 0.0), (15, 0.0), (17, 0.0), (21, 0.0)];
+    let ecke = [&ruhe[..], &[(20, 1.0), (5, 1.0), (9, 1.0), (57, 0.0)]].concat();
+    let still = sub_boden(GRAPH, &ecke);
+    println!("MESS sub floor, dirt layer at rest, switch off: non-55 {:.1} dB, side {:.1} dB", still.0, still.1);
+    assert!(still.0 < -70.0, "dirt layer at rest: non-55 energy {:.1} dB", still.0);
+    let schlimm = [
+        (20usize, 1.0f32), (4, 1.0), (5, 1.0), (15, 1.0), (6, 1.0), (21, 1.0), (9, 1.0), (17, 0.6), (2, 1.0), (57, 0.0),
+    ];
+    let (echt, linear) = (sub_boden(GRAPH, &schlimm), sub_boden(&graph_mit_linearer_decke(), &schlimm));
+    println!("MESS sub floor at the corner, switch off: tanh ceiling {:.1} dB, linear ceiling {:.1} dB", echt.0, linear.0);
+    assert!(linear.0 > -60.0, "a linear ceiling must not clean the corner: {:.1} dB", linear.0);
+    assert!(echt.0 - linear.0 < 6.0, "the ceiling adds at most a few dB: tanh {:.1} dB, linear {:.1} dB", echt.0, linear.0);
+}
+
 #[test]
 fn sub_clean_schalter_haelt_die_ecke_unter_60_db() {
-    // Knob 57 "Sub clean" (0 = off, the default): a second crossover high-pass behind the soft ceiling removes its intermodulation floor.
+    // Knob 57 "Sub clean" (0 = off, the default): a second crossover high-pass behind the soft ceiling removes the dirt layer's content below 100 Hz.
     let (aus, an) = (sub_ecke(&[(57, 0.0)]), sub_ecke(&[(57, 1.0)]));
     println!("MESS sub clean off: non-55 {:.1} dB, side {:.1} dB; on: non-55 {:.1} dB, side {:.1} dB", aus.0, aus.1, an.0, an.1);
     assert!(an.0 < -60.0, "sub clean on: non-55 energy {:.1} dB", an.0);

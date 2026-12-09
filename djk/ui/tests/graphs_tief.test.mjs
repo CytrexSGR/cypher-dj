@@ -26,7 +26,10 @@ test('juno-pad-hall: the Sub knob 7 with its default 0.25 (the case of the sessi
 
 test('the repo graphs with a sub level knob', () => {
   const mit = fs.readdirSync(DEMOS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((n) => { try { return tiefKnoepfe(lies(n)).length > 0; } catch { return false; } }).sort();
-  assert.deepEqual(mit, ['bass-banddrive', 'bass-wobble-mod', 'bassmusik', 'hartsync-bass', 'juno-pad', 'juno-pad-hall', 'synth-greif', 'synth-greif2', 'synth-mono', 'synth-neuro', 'synth-poly', 'wavetable-reese']);
+  assert.deepEqual(mit, [
+    'bass-banddrive', 'bass-wobble-mod', 'bassmusik', 'hartsync-bass', 'juno-pad', 'juno-pad-hall', 'lowline-stimme',
+    'synth-greif', 'synth-greif2', 'synth-mono', 'synth-neuro', 'synth-poly', 'wavetable-reese',
+  ]);
 });
 
 test('an effect graph (it has an input block) is left out, an instrument without such a knob lists nothing', () => {

@@ -385,3 +385,62 @@ test('setzeAuf on an empty plan is silent before the landing beat; a later setze
   assert.equal(w.p.setze(m('s("hh*2")'), 10.3), 12);   // a second PLAY replaces the group entry at 24 as today
   assert.deepEqual(w.p.plan.map((p) => p.ab), [12]);
 });
+
+// Rollslip Task 10: /erz/cc entries (44 bytes each) take part in the bundle split; the split is gap-free and never cuts inside one beat.
+test('a window with 40 CCs splits into bundles under 1400 bytes, gap-free, and keeps every CC', () => {
+  const bundles = [];
+  const p = new Planer({ strom: 1, kit: { midi: true }, sende: (b) => bundles.push(b), jetztUs: () => 0 });
+  p.setze(m('stack(note("c2*4"), ccn(74).ccv(sine.range(0,127).segment(20)))'), -Infinity);
+  p.takt(0);   // bars 2 and 3: 8 beats, 40 CCs and 8 notes
+  const f = bundles.map((b) => {
+    const d = dekodiere(b);
+    return { groesse: b.length, ab: d.elemente[0].werte[4], bis: d.elemente[0].werte[5],
+      adr: d.elemente.slice(1).map((e) => e.adresse), cc: d.elemente.filter((e) => e.adresse === '/erz/cc') };
+  });
+  assert.ok(f.length >= 2, 'it does not fit into one bundle');
+  assert.ok(f.every((x) => x.groesse <= 1400 && x.cc.length <= 64), JSON.stringify(f.map((x) => [x.groesse, x.cc.length])));
+  for (let i = 1; i < f.length; i++) assert.equal(f[i].ab, f[i - 1].bis);
+  assert.equal(f.reduce((s, x) => s + x.cc.length, 0), 40);
+  assert.equal(f.reduce((s, x) => s + x.adr.filter((a) => a === '/erz/ev').length, 0), 8);
+  const c0 = f.flatMap((x) => x.cc)[0].werte;
+  assert.equal(c0[0], 1, 'strom 1');
+  assert.equal(c0[2], 74, 'cc number');
+  for (const x of f) for (const c of x.cc) assert.ok(c.werte[3] >= x.ab && c.werte[3] < x.bis, 'a CC lies inside its own window');
+});
+
+test('teile: a CC and a note on one beat stay in one bundle, the CC first', () => {
+  const evs = [{ beat: 4, param: [] }];
+  const ccs = [{ beat: 4, cc: 74, wert: 0.5 }];
+  const t = teile(evs, 4, 8, undefined, ccs);
+  assert.equal(t.length, 1);
+  assert.equal(t[0].ccs.length, 1);
+  assert.equal(teile(evs, 4, 8).at(0).ccs.length, 0, 'without CCs the field is empty (callers that know nothing of CCs)');
+});
+
+test('teile: CCs alone are cut between beats, and what does not fit on one beat is an error', () => {
+  const ccs = Array.from({ length: 31 }, (_, i) => ({ beat: 4 + Math.floor(i / 2), cc: 74, wert: 0 }));   // 31 · 44 = 1 364 > 1 312
+  const t = teile([], 4, 24, undefined, ccs);
+  assert.ok(t.length >= 2);
+  assert.equal(t.reduce((s, x) => s + x.ccs.length, 0), 31);
+  for (let i = 1; i < t.length; i++) assert.equal(t[i].ab, t[i - 1].bis);
+  const dicht = Array.from({ length: 30 }, () => ({ beat: 4, cc: 74, wert: 0 }));   // 30 · 44 = 1 320 > 1 312 on a single beat
+  assert.throws(() => teile([], 4, 8, undefined, dicht), /passen auf Beat 4 nicht in ein Bundle/);
+});
+
+// The wire check: the bundles the planer builds for a window with CCs are accepted by the mock core (types, ranges, window), none refused.
+test('the mock core takes the planer bundles with CCs and counts every CC as inserted', async () => {
+  const { fahre } = await import('../../contract/mock_core/sequences_fast.mjs');
+  const { sende, erwarte, q } = await import('../../contract/mock_core/tests/help.mjs');
+  const r = fahre([sende(1000, ['/erz/strom', 'hsis', 1, 'erzeuger', 1, 'midi:1:1']), erwarte(3000, q(1, 'erzeuger', 3))]);
+  assert.ok(r.ok, r.fehler.join('\n'));
+  const K = r.kern;
+  const aus = [];
+  K.sendeFn = (x) => aus.push(x);
+  const p = new Planer({ strom: 1, kit: { midi: true }, sende: (b) => K.empfange(b), jetztUs: () => 0 });
+  p.setze(m('stack(note("c2*4"), ccn(74).ccv(sine.range(0,127).segment(20)))'), -Infinity);
+  p.takt(0);
+  assert.deepEqual(aus.filter((x) => x.adresse === '/e/protokollfehler'), []);
+  const quittungen = aus.filter((x) => x.adresse === '/erz/quittung').map((x) => x.werte);
+  assert.ok(quittungen.length >= 2);
+  assert.equal(quittungen.reduce((s, w) => s + w[4], 0), 48, 'eight notes and 40 CCs inserted (insert counter is the fifth field)');
+});

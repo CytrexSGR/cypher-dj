@@ -183,7 +183,7 @@ export function oeffneWahl(anker, platz, nachher, freimachen) {
     });
     menue.append(b);
   };
-  for (const typ of ['rb338', 'takt16']) eintrag(TYP_WORT[typ], 'data-ma-typ', typ, '/maschine/neu', { platz, typ }, true);
+  for (const typ of ['rb338', 'takt16', 'lowline']) eintrag(TYP_WORT[typ], 'data-ma-typ', typ, '/maschine/neu', { platz, typ }, true);
   for (const g of geparkteMaschinen()) {
     eintrag(`${TYP_WORT[g.maschine.typ] ?? g.maschine.typ} (parked: ${g.name ?? g.id})`, 'data-ma-gruppe', g.id, '/plaetze',
       { platz, typ: 'maschine', gruppe_id: g.id });

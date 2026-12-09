@@ -23,6 +23,8 @@ import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { leseBestand, istOffenesDeck } from '../../server_kopf.ts';
 import type { Eintrag } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
+import { leseAusgeblendet } from '../../ausgeblendet.ts';
+import { vorbereitungOrdnerVorgabe } from '../../paths.ts';
 
 export function mediathekSuche(this: Oberflaeche, url: URL, a: http.ServerResponse): void {
   try {
@@ -97,6 +99,7 @@ export function stoebern(this: Oberflaeche, url: URL, a: http.ServerResponse): v
     if (!Number.isSafeInteger(seite * limit)) throw new KatalogFehler(400, 'seite_ungueltig');   // 1e300 → sonst SQLite „datatype mismatch“ (Review MINOR 5)
     const filter = this.stoebernFilter(p);
     if (Oberflaeche.schutzAus(p)) filter.ohneSchutz = true;
+    if (t === 'track') { const aus = leseAusgeblendet(vorbereitungOrdnerVorgabe()); if (aus.length) filter.ausgeblendet = aus; }   // library health: HIDE
     const vorrang = Oberflaeche.vorrangAn(p);
     const rang = rangVon(this.kollektionSpeicher());   // read once per request: rank for the order, favorit for the rows
     const r = this.katalog.seite(t, filter, sort, ab, seite, limit, vorrang
@@ -419,6 +422,7 @@ export async function laden(this: Oberflaeche, d: Record<string, unknown>, a: ht
     return this.json(a, 400, { fehler: code, material_id: eintrag.material_id, text: (e as Error).message });
   }
   this.opt.log?.({ typ: 'kopie', material_id: eintrag.material_id, kopiert: kopie.kopiert, bytes: kopie.bytes, dauer_ms: kopie.dauer_ms });
+  this.kiste.anlass();   // rollslip task 18: the working stock changed (a no-op while the crate file already says the same)
   const id = Number(++this.id);
   const felder = { id, quelle: this.quelle(), deck, material_id: eintrag.material_id, basis_bpm: eintrag.basis_bpm,
     fassung: eintrag.fassung, mit_stems: kopie.mit_stems };

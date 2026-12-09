@@ -149,7 +149,7 @@ fn blep_nach(t: f32, dt: f32) -> f32 {
 /// PolyBLAMP-Rest einer Knickstelle mit Steigungsänderung 1 je Sample: Integral des PolyBLEP-Rests,
 /// (1 + x)³/6 vor und (1 − x)³/6 nach der Ecke, x in Samples.
 #[inline]
-fn blamp(t: f32, dt: f32) -> f32 {
+pub(crate) fn blamp(t: f32, dt: f32) -> f32 {
     if dt <= 0.0 {
         0.0
     } else if t < dt {

@@ -210,6 +210,7 @@ class Deck {
   bool loop_aktiv() const noexcept { return loop_l_ > 0; }
   int64_t loop_anfang() const noexcept { return loop_a_; }   // Audit F09: Prüfung vor Sprung und Loop
   int64_t loop_laenge() const noexcept { return loop_l_; }
+  double loop_laenge_exakt() const noexcept { return loop_lx_; }  // rollslip: exact length in frames, to restore a loop after a roll
   // Loop-Drift: längster Durchlauf (ceil der exakten Länge); [loop_anfang, loop_anfang + loop_laenge_max) muss im Material liegen
   int64_t loop_laenge_max() const noexcept { return loop_l_ > 0 ? static_cast<int64_t>(std::ceil(loop_lx_)) : 0; }
   int64_t loop_durchlauf() const noexcept { return loop_j_; }  // Diagnose: Nummer des laufenden Durchlaufs (ab loop_an 0)

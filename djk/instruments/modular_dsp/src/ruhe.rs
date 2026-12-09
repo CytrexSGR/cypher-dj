@@ -30,8 +30,8 @@
 //! **Instrument mode** (real-time headroom plan 2026-12-06, decision 5): a graph with a `note` node and no host input (`instrument`)
 //! is checked with the voice in the place of the host input. While no voice is held the outputs `gate`, `trig` and `erste` of `note`
 //! are zero; `hz`, `vel` (it keeps the last velocity after the note-off) and `mod` are sources. The voice-gated generators
-//! (`STIMMGEBUNDEN`: `adsr`, `mseg` with a release to 0, `fm`, `phoenix`, `trommeln`) count as audio blocks of their gate and
-//! trigger ports: zero while gate and trigger are zero and the generator has released. Their state at rest needs no catch-up, and
+//! (`STIMMGEBUNDEN`: `adsr`, `mseg` with a release to 0, `fm`, `phoenix`, `trommeln`, `rchuelle` below its hold setting) count as audio
+//! blocks of their gate and trigger ports: zero while gate and trigger are zero and the generator has released. Their state at rest needs no catch-up, and
 //! what they still hold is watched: their output (an untainted node), and through their step's inner peak the operator envelopes of
 //! `fm`, the running voices of `phoenix` and the voices of `trommeln` before the bus. A tone source
 //! (`TON`) whose taint dies in a `mul` with an untainted factor (a product with the voice) before any audio memory needs no catch-up:
@@ -112,6 +112,9 @@ fn klasse(art: &str) -> Option<Klasse> {
         "delay" | "limiter" | "rueckwaerts" | "multitap" | "fdn" | "feder" | "phaser" | "eq" | "pan" => Audio(XLR),
         "gate" | "kennlinie" => Audio(XLRK),
         "svf" | "ladder" | "ms20" | "sem" | "diode" | "allpass" | "kreuz" | "krume" | "saett" | "formant" | "schieber" | "roehre" => Audio(X),
+        // LOWLINE bodies: filter state only (`stromsvf`, `klemme`), a divider flip-flop and a low-pass on the audio input `x` (`subpumpe`; its
+        // `pegel` is a level, not audio)
+        "stromsvf" | "klemme" | "subpumpe" => Audio(X),
         // `falter` adds the DC term `symmetrie` to the folded signal (`u = x*g + symmetrie`, falter.rs): a fixed 0 is silent in, silent
         // out; a knob or a modulation there makes the output non-zero from time alone, so that port counts as an input of the taint
         "falter" => Audio(XSYM),
@@ -145,7 +148,20 @@ const TRIG: &[&str] = &["trig"];
 ///   voice as inner peak (1), so a sleeping phoenix has no running voice.
 /// * `trommeln` (trommeln.rs): a struck voice decays to `Art::Still` below 1e-4; the step reports every voice sample as inner peak (a
 ///   voice can ring behind a closed bus level), the bus smoothers take their targets at the wake (`Schritt::nach_schlaf`).
-pub const STIMMGEBUNDEN: &[(&str, &[&str])] = &[("adsr", GATE_TRIG), ("mseg", GATE_TRIG), ("fm", GATE_TRIG), ("phoenix", GATE_TRIG), ("trommeln", TRIG)];
+/// * `rchuelle` (rchuelle.rs): a low gate lets the one-pole fall and it snaps to exactly 0 below `RC_SCHNITT` (and `legato` with it), so a
+///   silent envelope is at rest, like `adsr`. Only with `tau` below `RC_HALTEN` (`rchuelle_haelt`): the hold setting (drone) never decays.
+///   A `tau` that comes in through an edge is not looked at, as for the wired times of `adsr`: it is a knob in range, and a hold that
+///   still got through would keep the watched `aus` above the threshold, so the device stays awake instead of falling silent.
+/// * `funktion` (funktion.rs): the one-shot pitch or level envelope of a voice. A rising `trig` from the voice starts a rise, then the
+///   output falls to its target 0 in finite time (the rate never drops below 0.24 of the linear one) and rests at exactly 0 (`y = ziel`).
+///   Admitted only without anything that moves it on its own: no `zyklus` (fixed above 0.5 or wired), no `halt` (a hold at the top), no
+///   `x` (the block would follow it, a slew limiter); `funktion_grund`. All three outputs are watched, so the device sleeps only after the
+///   fall has arrived, and the hold of at least 2 s after that leaves the state at its rest value. `steigen`, `fallen`, `form` and
+///   `tempo` may be wired: they only set how long the fall takes. The class `Nein` of the table stays for the effect mode, where such
+///   a block runs without a voice.
+pub const STIMMGEBUNDEN: &[(&str, &[&str])] =
+    &[("adsr", GATE_TRIG), ("mseg", GATE_TRIG), ("fm", GATE_TRIG), ("phoenix", GATE_TRIG), ("trommeln", TRIG), ("rchuelle", GATE_TRIG),
+      ("funktion", TRIG)];
 
 /// Tone sources whose free phase is only heard after the next note-on when their taint dies in a product with the voice. `rauschen`
 /// needs no catch-up anyway (`Zufall`); the oscillators of `fm` are inside the voice-gated block.
@@ -172,11 +188,40 @@ fn mseg_ruht(werte: &BTreeMap<String, f32>) -> bool {
     (freigabe as usize..stufen).all(|i| w(&format!("p{}", i + 1)) == 0.0)
 }
 
+/// `rchuelle` whose fixed `tau` is the hold setting: its envelope never decays (a drone), so it is not at rest with the gate low
+fn rchuelle_haelt(werte: &BTreeMap<String, f32>) -> bool {
+    wert("rchuelle", werte, "tau") >= crate::rchuelle::RC_HALTEN
+}
+
+/// `funktion` with a fixed value that keeps it moving without a note: a cycle, a hold at the top or a followed `x` other than 0. The
+/// port that does it.
+fn funktion_werte_grund(werte: &BTreeMap<String, f32>) -> Option<&'static str> {
+    let w = |n: &str| wert("funktion", werte, n);
+    if w("zyklus") > 0.5 { Some("zyklus") } else if w("halt") > 0.5 { Some("halt") } else if w("x") != 0.0 { Some("x") } else { None }
+}
+
+/// `funktion` in instrument mode: why it is not admitted (None: it is). A fixed value as in `funktion_werte_grund`, or any edge or
+/// modulation slot into `zyklus`, `halt` or `x`: what arrives there is not known to be 0.
+fn funktion_grund(g: &Graph, k: &Knoten) -> Option<String> {
+    let id = k.id.as_str();
+    let hat_weg = |port: &str| {
+        let ziel = format!("{id}.{port}");
+        g.kanten.iter().any(|e| e.nach == ziel) || g.modulation.iter().any(|s| s.ziel == ziel)
+    };
+    let port = funktion_werte_grund(&k.werte).or_else(|| ["zyklus", "halt", "x"].into_iter().find(|p| hat_weg(p)))?;
+    Some(format!(
+        "block kind `funktion` (node {id}): its `{port}` keeps it running without a note (a cycle, a hold or a followed input), \
+         so it is not at rest with the voice silent"
+    ))
+}
+
 /// The ports of a node that start or hold it, when it is an admitted voice-gated generator in instrument mode
 fn stimmgebunden(k: &Knoten, instrument: bool) -> Option<&'static [&'static str]> {
     if !instrument { return None; }
     let (_, ports) = STIMMGEBUNDEN.iter().find(|(a, _)| *a == k.art)?;
     if k.art == "mseg" && !mseg_ruht(&k.werte) { return None; }
+    if k.art == "rchuelle" && rchuelle_haelt(&k.werte) { return None; }
+    if k.art == "funktion" && funktion_werte_grund(&k.werte).is_some() { return None; }
     Some(ports)
 }
 
@@ -350,6 +395,11 @@ pub const TABELLE: &[(&str, Speicher, Zeit, Ueber)] = &[
     ("phoenix", Unbekannt, Nein, Entfaellt), ("fm", Unbekannt, Nein, Entfaellt), ("metall", Unbekannt, Nein, Entfaellt),
     ("paula", Unbekannt, Nein, Entfaellt), ("trommeln", Unbekannt, Nein, Entfaellt), ("takt", Unbekannt, Nein, Entfaellt),
     ("matrix", Unbekannt, Nein, Entfaellt), ("lpg", Unbekannt, Nein, Entfaellt),
+    // LOWLINE blocks: `stromsvf` like `svf`, `klemme` like `saett` (filter state only); `subpumpe` as a filter-class block (a divider flip-flop
+    // and a low-pass, no audio memory); `rchuelle` like `adsr` (an envelope that is not caught up; admitted in instrument mode through
+    // `STIMMGEBUNDEN`). The rules of the other bodies follow in their tasks.
+    ("stromsvf", Kein, Keine, Entfaellt), ("klemme", Kein, Keine, Entfaellt), ("subpumpe", Kein, Keine, Entfaellt),
+    ("rchuelle", Kein, Nein, Entfaellt),
 ];
 
 /// (audio memory, time) of a block kind, `None` for a kind the table does not know
@@ -456,7 +506,13 @@ fn wavetable_grund(g: &Graph, k: &Knoten) -> Option<String> {
 fn instrument_grund(g: &Graph, k: &Knoten, nz: &BTreeSet<String>) -> Option<String> {
     let (art, id) = (k.art.as_str(), k.id.as_str());
     if STIMMGEBUNDEN.iter().any(|(a, _)| *a == art) {
+        if art == "funktion" {
+            if let Some(grund) = funktion_grund(g, k) { return Some(grund); }
+        }
         if stimmgebunden(k, true).is_none() {
+            if art == "rchuelle" {
+                return Some(format!("block kind `rchuelle` (node {id}): its tau is the hold setting, the envelope never decays with the gate low"));
+            }
             return Some(format!("block kind `mseg` (node {id}): without a sustain stage or loop, or with a release stage above 0, its stages run on with the gate low and are not caught up after a sleep"));
         }
         if nz.contains(id) {

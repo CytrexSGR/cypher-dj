@@ -50,6 +50,11 @@ export interface PlanKontext {
 }
 
 const MIB = 1024 * 1024;
+/**
+ * The most tracks a stick is planned with: the size the export was tested at (tests/gross.test.mjs), the order of magnitude of the reference library.
+ * It is not a device limit: players take more, but nothing above this size has been read back with both foreign readers.
+ */
+export const MAX_TRACKS = 2500;
 const PUFFER_MIN = 64 * MIB;
 const PUFFER_ANTEIL = 0.05;
 const SHA = /^[0-9a-f]{64}$/;
@@ -171,6 +176,9 @@ export function eintragAus(t: TrackSatz, z: QuellenZugang, hatCover: boolean, me
     sha_praefix: t.sha.slice(0, 16), titel: t.titel, kuenstler: t.kuenstler, teile, inhalt_hash: hashVon({ teile, memoryAbleiten }) };
 }
 
+const zuViele = (n: number): CdjFehler => new CdjFehler('zu_viele_tracks',
+  `${n} tracks would be on the stick, the export is tested up to ${MAX_TRACKS}; assign fewer tracks`);
+
 const lehnAb = (sha: string, posten: string | null, grund: string, text = textVon(grund)): Abgelehnt => ({ sha, posten, grund, text });
 
 /**
@@ -184,6 +192,7 @@ export async function planen(ctx: PlanKontext): Promise<Plan> {
   // the waveform is neither read nor computed while planning; its absence is no hint here
   const z: QuellenZugang = { ...ctx.z, welleLesen: () => null };
   const aufgeloest = aufloesen(ctx.z, { saetze: ctx.wunsch.saetze, listen: ctx.wunsch.listen, shas: ctx.wunsch.shas });
+  if (aufgeloest.shas.length > MAX_TRACKS) throw zuViele(aufgeloest.shas.length);       // before any track is built
   const abgelehnt: Abgelehnt[] = aufgeloest.fehler.map((f) => (SHA.test(f.posten) ? lehnAb(f.posten, null, f.grund) : lehnAb('', f.posten, f.grund)));
   const hinweise: Record<string, number> = {};
   const zaehle = (code: string): void => { hinweise[code] = (hinweise[code] ?? 0) + 1; };
@@ -231,6 +240,7 @@ export async function planen(ctx: PlanKontext): Promise<Plan> {
   const v = vergleiche(soll, ist);
   const entfernt = opt.spiegeln ? v.entfernt : [];
   const bleibt = opt.spiegeln ? [] : v.entfernt;                            // mirroring off: they stay on the stick and in its database
+  if (soll.length + bleibt.length > MAX_TRACKS) throw zuViele(soll.length + bleibt.length);
 
   const baum = baueBaum(aufgeloest.baum, idVon);
   const eintraege = baum.reduce((n, k) => n + k.tracks.length, 0);

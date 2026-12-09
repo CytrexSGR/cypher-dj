@@ -9,6 +9,7 @@ import { bindeSuche } from './regal_suche.js';
 import { datumText, zaehlText } from '../format_text.js';
 import { MASCHINE_TEXT, MASCHINEN_TYPEN } from './machine.js';
 import { TYP_WORT } from '../maschine/model.js';
+import { spurGesperrt, spurTitel } from './module_entsteht.js';
 
 // liste: GET /proj/liste (an array); vorlagen: GET /proj/werkbank/vorlagen ({vorlagen: [...]}) or the array; slug: the open module.
 export function regalEintraege(liste, vorlagen, slug) {
@@ -254,12 +255,12 @@ export function bindeRegal(ctx) {
   const zeigeKnoepfe = () => {
     for (const b of alle('[data-w="slice-spur"]')) {
       const stumm = b.hasAttribute('data-stumm');
-      b.disabled = !st.projekt || schneidet || stumm;
-      b.setAttribute('title', stumm ? STUMM : st.projekt ? 'Cut this loop into slices and put it on a new track' : KEIN_MODUL);
+      b.disabled = spurGesperrt(st, schneidet) || stumm;
+      b.setAttribute('title', stumm ? STUMM : spurTitel(st, 'Cut this loop into slices and put it on a new track', KEIN_MODUL));
     }
     for (const b of alle('[data-w="schnitt-spur"]')) {
-      b.disabled = !st.projekt || schneidet;
-      b.setAttribute('title', st.projekt ? 'Put this cut on a new track in its original order' : KEIN_MODUL);
+      b.disabled = spurGesperrt(st, schneidet);
+      b.setAttribute('title', spurTitel(st, 'Put this cut on a new track in its original order', KEIN_MODUL));
     }
     for (const b of alle('[data-w="schnitt-weg"]')) b.disabled = schneidet;
   };
@@ -300,10 +301,11 @@ export function bindeRegal(ctx) {
   // One click, one request: a second click while it runs sends nothing. A refusal changes neither the project nor the selection.
   // `koerper` is {quelle, ...} of a loop card or {id} of a cut card
   async function schneide(quelle, koerper = null) {
-    if (schneidet || !st.projekt) return;
-    const slug = st.slug;
+    if (schneidet || (!st.projekt && !st.entsteht)) return;
     schneidet = true; zeigeKnoepfe();
     try {
+      if (st.entsteht && !(await ctx.warteAufModul())) return;   // the module did not come: its own message says why
+      const slug = st.slug;
       const n = scheibenWahl.value;
       const r = await ctx.holeJson('/sampler/spur', koerper ?? { quelle, ...(n === 'hits' ? { methode: 'anschlag' } : n !== 'auto' ? { scheiben: Number(n) } : {}) });
       if (r.status !== 200 || !r.j?.projekt) { ctx.melde(refusalText(r), true); return; }
@@ -372,6 +374,8 @@ export function bindeRegal(ctx) {
   const instrumente = bindeInstrumente(ctx, { host: kartenHost, setzeHinweis: (t) => { hinweis.textContent = t ?? INSTRUMENTE_TEXT.hint; }, refusalText });
   // the search over everything: the rows are the ones of the tabs, "show all" of SAMPLES moves into the tab's own search field
   const sucheRow = (t) => samples.katalogZeile(t, sucheHost);
+  // every TO TRACK button of the shelf, also the rows of the search view (their binders are not the active tab)
+  const alleKnoepfe = () => { zeigeKnoepfe(); samples.katalogKnoepfe(); instrumente.zeigeKnoepfe(); };
   const suche = bindeSuche(ctx, {
     kopf: sucheKopf, host: sucheHost, tabHost: kartenHost,
     bauer: {
@@ -385,7 +389,7 @@ export function bindeRegal(ctx) {
       return true;
     },
     eingeblendet: () => !regal.hidden, imRegal: (z) => regal.contains(z),
-    knoepfe: () => { zeigeKnoepfe(); samples.katalogKnoepfe(); instrumente.zeigeKnoepfe(); },
+    knoepfe: alleKnoepfe,
     stopp: () => samples.katalogStopp(),
   });
   ctx.beiInstrumentGeaendert = () => suche.neu();
@@ -411,6 +415,7 @@ export function bindeRegal(ctx) {
   tabSamples.addEventListener('click', () => setzeTab('samples'));
   tabInstrumente.addEventListener('click', () => setzeTab('instrumente'));
 
+  ctx.beimEntsteht.push(() => { if (st.sichtbar) alleKnoepfe(); });
   ctx.beimSichtwechsel.push((sichtbar) => { if (sichtbar) { lade(); if (tab === 'loops') ladeQuellen(); if (tab === 'cuts') ladeSchnitte(); } });
   ctx.beimProjekt.push((p, wechsel) => {
     zeigeText();

@@ -8,6 +8,7 @@ import { oeffneMenue } from '../production/context_menu.js';
 import { suche as tagSuche } from './tags_client.js';
 import { baueChipWahl } from './suche.js';
 import { setzeTagsBatch, zeigeVerwandt } from './verwandt.js';
+import { baueVorbereitungZeile, BEREIT_FILTER, filtereBereit } from './vorbereitung_line.js';
 
 const PHASE_WORT = { scan: 'Scanning', merkmale: 'Reading audio features', schreiben: 'Writing the catalogue', analyse: 'Analysing loops' };
 const zahl = (n) => Number(n).toLocaleString('en-US');
@@ -225,7 +226,7 @@ let uebersprungen = false;   // SKIP of the first-start card: until the next rel
 
 export function baueBibliothekAbschnitt(host, dienste = {}) {
   const a = baueAbschnitt({ id: 'bibliothek', titel: 'LIBRARY', offen: true });
-  const z = { tab: 'oneshot', text: '', tags: [], seite: 0, stand: null, quellen: null, gesamt: 0, ordnerDa: false };
+  const z = { tab: 'oneshot', text: '', tags: [], seite: 0, bereit: 'alle', stand: null, quellen: null, gesamt: 0, ordnerDa: false };
   let timer = null, nr = 0;
   const lesen = async (url) => { const r = await host.holeGet(url); return r.status === 404 ? null : r; };
   const hatRoute = () => z.stand !== null && z.quellen !== null;
@@ -256,6 +257,8 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
   const ordnerTitel = 'Use a folder of your music as a library source (the files stay where they are)';
   const ordnerKnopf = taste('ADD FOLDER', ordnerTitel, (b) => aus(b, () => ordnerHinzu(false)));
   einlesen.setAttribute('role', 'status'); einlesen.hidden = true;
+  // preparation progress; hidden while the area is absent; the health panel reloads the list after HIDE and SHOW
+  const vorbereitung = baueVorbereitungZeile(host, { ohneDom: dienste.ohneDom, nachAusblenden: () => ladeListe() });
   const zeigeEinlesen = (text) => { einlesen.textContent = text; einlesen.hidden = text === ''; };
   // ADD FOLDER (header and first-start card): tracks are read into the media library and followed to the end, samples build the catalogue as before
   async function ordnerHinzu(mitLaden) {
@@ -306,6 +309,16 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
       if (z.tab === typ) b.classList.toggle('an', true);
       tabs.append(b);
     }
+    if (z.tab !== 'track') return;
+    // readiness filter of the loaded track rows; ALL is the list as it was
+    const gruppe = el('span', 'b-bib-bereit');
+    for (const f of BEREIT_FILTER) {
+      const b = taste(f.titel, f.hinweis, () => { z.bereit = f.id; zeichneTabs(); ladeListe(); });
+      b.setAttribute('aria-pressed', String(z.bereit === f.id));
+      if (z.bereit === f.id) b.classList.toggle('an', true);
+      gruppe.append(b);
+    }
+    tabs.append(gruppe);
   }
   const menue = async (roh, x, y) => {
     const r = await host.holeGet('/kollektionen');
@@ -361,7 +374,13 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
       return;
     }
     z.gesamt = r.j.gesamt ?? 0;
-    const zeilen = bibliotheksZeilen(r.j.treffer, z.tab);
+    let zeilen = bibliotheksZeilen(r.j.treffer, z.tab);
+    const gefiltert = z.tab === 'track' && z.bereit !== 'alle' && zeilen.length > 0;
+    if (gefiltert) {
+      zeilen = await filtereBereit(host, zeilen, z.bereit);
+      if (mein !== nr) return;
+      if (zeilen.length === 0) { liste.append(el('div', 'b-zeile b-leer', 'No track matches this filter')); seitenZeile(); return; }
+    }
     if (zeilen.length === 0) { liste.append(el('div', 'b-zeile b-leer', z.text.trim() ? 'No match' : 'Nothing in this list yet')); return; }
     for (const row of zeilen.slice(0, 200)) { const x = bauZeile(row, host, zeilenOpt()); if (row.sha) x.dataset.sha = row.sha; liste.append(x); }
     seitenZeile();
@@ -466,11 +485,12 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
     ersterStartAn = !uebersprungen && !z.ordnerDa && ersterStart({ stand: z.stand, quellen: z.quellen });
     if (ersterStartAn) { a.rumpf.append(karte()); return; }
     if (hatRoute()) { a.rumpf.append(kopf, zustand, balken, hinweis); zeigeStand(); }
-    a.rumpf.append(einlesen);
+    a.rumpf.append(vorbereitung.wurzel, einlesen);
     zeichneTabs();
     a.rumpf.append(tabs, wahlLeiste, liste);
     await ladeListe();
     if (z.stand && z.stand.phase !== 'ruht') planeStand();
+    await vorbereitung.lade().catch(() => {});
   }
   return { wurzel: a.wurzel, laden, filtere };
 }

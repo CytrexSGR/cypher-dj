@@ -1,7 +1,7 @@
 // Scheibe 31: OSC der Decks im Netz-Faden (INTERFACES.md §4.4, §5.5, §5.9). Nimmt /k/deck/laden, entladen, start
 // und stopp an (Form und Bereiche; die Zustandsprüfungen macht der Callback), reicht sie über den Befehlsring weiter und
 // schickt /zustand/deck, /e/geladen und /e/frist an alle Abonnenten. Plan E9 (Deck-Bedienung): loop, sprung, hotcue,
-// hotcue_setzen und /e/hotcue. Welle 3: basis_tausch. Roll und slip bleiben bis zu ihren Scheiben (38, 52) wie unbekannt.
+// hotcue_setzen und /e/hotcue. Welle 3: basis_tausch. Rollslip: roll and slip.
 #include <cmath>
 #include <cstring>
 
@@ -96,6 +96,34 @@ bool Netz::deck_paket(const v::Adresse* a, const osc::Nachricht& m) {
         (!hot && !(std::fabs(b.wert_beats) <= 100000.0)) || (hot && (b.nr < 1 || b.nr > 8)) ||  // Review F5: 1e300
         (loop && !(b.wert_beats == 0.0 || (b.wert_beats >= 1.0 / 32 && b.wert_beats <= 128.0))))
       return ab("ausserhalb_bereich");
+  } else if (a->pfad == v::k_deck_roll.pfad) {  // rollslip (spec 3.1): a loop for as long as the key is held; laenge 0 = release
+    namespace f = v::feld::k_deck_roll;
+    b.art = Befehl::DECK_ROLL;
+    kopiere(b.plan, m.werte[f::plan].s, sizeof b.plan);
+    kopiere(b.gruppe, m.werte[f::gruppe].s, sizeof b.gruppe);
+    kopiere(b.hoerschein, m.werte[f::hoerschein].s, sizeof b.hoerschein);
+    b.deck = m.werte[f::deck].i;
+    b.ab_beat = m.werte[f::ab_beat].d;
+    b.wert_beats = m.werte[f::laenge_beats].d;
+    b.nr = m.werte[f::art].i;  // 0 direct on the source; 1 would be the buffer behind the keylock (no stretcher in the core yet)
+    b.politik = m.werte[f::politik].i;
+    b.raster_beats = m.werte[f::raster_beats].d;
+    if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
+    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    bool raster_ok = false;
+    for (double r : v::werte::raster_beats) raster_ok = raster_ok || b.raster_beats == r;
+    if (!std::isfinite(b.ab_beat) || b.politik < 0 || b.politik > 2 || (b.politik == 2 && !raster_ok) ||
+        !(b.wert_beats == 0.0 || (b.wert_beats >= 1.0 / 32 && b.wert_beats <= 128.0)) || b.nr < 0 || b.nr > 1)
+      return ab("ausserhalb_bereich");
+    if (b.nr == 1) return ab("kein_stretcher");
+  } else if (a->pfad == v::k_deck_slip.pfad) {  // rollslip (spec 3.2): immediate switch, no plan fields; an 0 or 1
+    namespace f = v::feld::k_deck_slip;
+    b.art = Befehl::DECK_SLIP;
+    b.deck = m.werte[f::deck].i;
+    b.an = m.werte[f::an].i;
+    if (!quelle_ok(b.quelle)) return ab("ausserhalb_bereich");
+    if (b.deck < 1 || b.deck > 4) return ab("unbekanntes_deck");
+    if (b.an != 0 && b.an != 1) return ab("ausserhalb_bereich");
   } else if (a->pfad == v::k_deck_loop_laenge.pfad) {  // §4.4: Loop mit festem Start (Länge ändern, Start bleibt)
     namespace f = v::feld::k_deck_loop_laenge;
     b.art = Befehl::DECK_LOOP_LAENGE;

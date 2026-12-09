@@ -2,7 +2,7 @@
 import { RASTER, farbeVon } from '../loopdeck/model.js';
 
 export const RASTER_M = [...RASTER, ['ende', 'END']];
-export const TYP_WORT = { rb338: 'RB-338', takt16: 'TAKT-16', frei: 'FREE BOX' };
+export const TYP_WORT = { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', frei: 'FREE BOX' };
 
 const leerLauf = () => ({ muster: null, ab_beat: 0, wartend: null, durchlauf: null, aendert: false });
 

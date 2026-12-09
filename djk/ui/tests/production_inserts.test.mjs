@@ -261,6 +261,8 @@ test('page 4b: production.js says the new reasons in words (art_unbekannt, ins_v
   assert.doesNotMatch(t, /pdc_fehlt/);
   assert.match(t, /art_unbekannt: 'That insert kind is not available \(compressor, EQ, saturator, limiter, utility, gate, multiband, transient shaper, imager and effect graph exist/);
   assert.match(t, /ins_voll: 'All stages of that kind are in use/);
+  // the effect pool in the sentence is the pool of the contract (it said eight after the pool was raised to 16)
+  assert.match(t, new RegExp(`${INSERT_ARTEN.bk.instanzen} Cypher Modular effects at most`));
 });
 
 

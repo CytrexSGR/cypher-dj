@@ -608,5 +608,10 @@
   "kategorie": "sampler",
   "prinzip": "sampler",
   "text": "Groove box sample voice: oneshot, grid, slice, six filters, overdrive, three synced LFOs."
+ },
+ "lowline-stimme": {
+  "kategorie": "bass",
+  "prinzip": "analog",
+  "text": "Mono bass voice: saw, square or triangle, resonant filter, RC envelopes, accent."
  }
 }

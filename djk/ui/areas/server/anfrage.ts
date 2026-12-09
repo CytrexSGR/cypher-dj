@@ -177,6 +177,7 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       const l = st ? this.loopVon(st) : null;
       return this.json(a, 200, l ? { start: Math.round(l.start * 1000) / 1000, laenge: l.laenge } : {});
     } },
+    { methode: 'GET', pfad: '/deck/slip', schutz: O, handler: (_q, a, url) => this.deckSlipAus(Number(url.searchParams.get('deck')), a) },   // rollslip task 4
     { methode: 'GET', pfad: '/deck/raster', schutz: O, handler: (_q, a, url) => {
       // D1 S3 Auftrag 15: nur an das gebunden, was rasterWert braucht (geladenes Deck mit Fassung), nicht an deckStand (Uhr, /zustand/deck)
       const deck = Number(url.searchParams.get('deck')), f = this.rasterFassung(deck);
@@ -272,6 +273,16 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       if (url.pathname === '/deck/raster') return this.deckRaster(d, a);
       if (url.pathname === '/deck/raster/fix') return this.deckRasterFix(d, a);
       return this.deckHotcue(d, a);
+    } },
+    // rollslip task 4: roll and slip are free for Cypher like the loop (they repeat or return to heard material, nothing unheard plays)
+    { methode: 'POST', pfad: ['/deck/roll', '/deck/slip'], schutz: F, handler: async (q, a, url) => {
+      const d = await this.koerper(q);
+      return url.pathname === '/deck/roll' ? this.deckRoll(d, a) : this.deckSlip(d, a);
+    } },
+    // rollslip task 17: pad shots (cut out of a deck version, fire on a pad); free for Cypher, the core's I3b guards an open pad
+    { methode: 'POST', pfad: ['/schuss/schneiden', '/schuss/spielen'], schutz: F, handler: async (q, a, url) => {
+      const d = await this.koerper(q);
+      return url.pathname === '/schuss/schneiden' ? this.schussSchneiden(d, a) : this.schussSpielen(d, a);
     } },
     { methode: 'POST', pfad: '/deck/cues_uebernehmen', schutz: F, handler: async (q, a) => this.deckCuesUebernehmen(await this.koerper(q), a) },   // track structure task 6
     { methode: 'GET', pfad: '/harmonie', schutz: O, handler: (_q, a) => this.json(a, 200, this.harmonie.lesen(this.harmonieTakte()) ?? { tonart: null, folge: [], takte_je_akkord: null, ab_takt: null, jetzt: { takt: this.harmonieTakte().jetzt, akkord: null }, naechster_wechsel_takt: null }) },

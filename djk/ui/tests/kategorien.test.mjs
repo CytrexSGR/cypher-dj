@@ -72,7 +72,7 @@ test('djk-start installs the recipe graphs of demos/recipes/ (MANIFEST.json) und
 const DEMO_PRINZIP = {
   analog: ['bassmusik', 'diode-acid-bass', 'diode-goa-linie', 'ms20-bass', 'ms20-goa-lead', 'goa-blubber-lead', 'roehre-lead', 'saege-ladder', 'lead', 'hartsync-bass',
     'hartsync-lead', 'hartsync-pad', 'juno-pad', 'juno-pad-dyn', 'juno-pad-echo', 'juno-pad-hall', 'sem-pad', 'sem-house-akkord', 'synth-mono', 'synth-poly', 'synth-neuro', 'synth-kraken',
-    'formant-neuro-bass', 'mseg-neuro-bass', 'falter-demo', 'chip-puls', 'chip-dreieck', 'chip-rauschen'],
+    'formant-neuro-bass', 'mseg-neuro-bass', 'falter-demo', 'chip-puls', 'chip-dreieck', 'chip-rauschen', 'lowline-stimme'],
   wavetable: ['wavetable-chor', 'wavetable-reese', 'wavetable-supersaw', 'synth-greif', 'synth-greif2', 'bass-banddrive', 'bass-wobble-mod'],
   fm: ['fm-bass', 'fm-epiano', 'fm-glocke', 'fm-lead', 'synth-hydra'],
   physik: ['saite', 'saite-gitarre', 'saite-harfe', 'saite-klavier', 'saite-karplus', 'resonator-glocke', 'resonator-marimba', 'resonator-metall', 'kamm-goa-zupf'],
@@ -92,9 +92,9 @@ test('every instrument graph of beispiele/ and beispiele/recipes/ has a prinzip 
   assert.deepEqual(pruefeKategorien(kat).fehler, []);
 });
 
-test('the 73 demo instruments carry the decided prinzip values', () => {
+test('the 74 demo instruments carry the decided prinzip values', () => {
   const soll = Object.fromEntries(Object.entries(DEMO_PRINZIP).flatMap(([p, namen]) => namen.map((n) => [n, p])));
-  assert.equal(Object.keys(soll).length, 73);
+  assert.equal(Object.keys(soll).length, 74);
   const demos = listeGraphen(P.beispiele).graphen.filter((g) => g.art === 'instrument').map((g) => g.name).sort();
   assert.deepEqual(demos, Object.keys(soll).sort(), 'the table covers exactly the demo instruments');
   for (const n of demos) assert.equal(kat[n].prinzip, soll[n], n);

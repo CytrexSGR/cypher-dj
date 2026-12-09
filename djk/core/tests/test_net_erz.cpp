@@ -511,6 +511,96 @@ int main() {
       b = cdj::Befehl{};
       PRUEF(!bef->hole(b));
     }
+    {  // Rollslip Task 9: /erz/cc lives in the window bundle next to /erz/ev; alone it is a protocol error (Audit F02: it must never crash the core)
+      auto cc = [](int strom_nr, int ev_id, int nr, double beat, float wert) {
+        cdj::osc::Schreiber c(v::erz_cc);
+        c.i(strom_nr).i(ev_id).i(nr).d(beat).f(wert);
+        return c;
+      };
+      const auto c1 = cc(1, 1, 74, 8.0, 0.5f);
+      const auto c2 = cc(1, 2, 1, 4.0, 1.0f);
+      const auto gemischt = bundle({&f, &e1, &c1, &e2, &c2});   // any order after the head
+      netz.paket(gemischt.data(), gemischt.size());
+      b = cdj::Befehl{};
+      PRUEF(bef->hole(b) && b.art == cdj::Befehl::ERZ_FENSTER && b.zeiger);
+      if (b.zeiger) {
+        const auto* fe = static_cast<const cdj::ErzFenster*>(b.zeiger);
+        PRUEF(fe->n == 2 && fe->n_cc == 2);
+        PRUEF(fe->cc[0].beat == 8.0 && fe->cc[0].cc == 74 && fe->cc[0].wert == 0.5f);
+        PRUEF(fe->cc[1].beat == 4.0 && fe->cc[1].cc == 1 && fe->cc[1].wert == 1.0f);   // arrival order kept (the core sorts on insert)
+        delete fe;
+      }
+      const auto nur_cc = bundle({&f, &c1});   // a window with only a CC: n 0, n_cc 1
+      netz.paket(nur_cc.data(), nur_cc.size());
+      b = cdj::Befehl{};
+      PRUEF(bef->hole(b) && b.art == cdj::Befehl::ERZ_FENSTER && b.zeiger);
+      if (b.zeiger) {
+        const auto* fe = static_cast<const cdj::ErzFenster*>(b.zeiger);
+        PRUEF(fe->n == 0 && fe->n_cc == 1);
+        delete fe;
+      }
+      netz.paket(c1.daten(), c1.groesse());   // alone: protokoll, nothing in the ring, the net thread keeps working
+      PRUEF(g.warte("/e/protokollfehler", 200) && !std::strcmp(g.s(0), "/erz/cc") && !std::strcmp(g.s(1), "protokoll"));
+      b = cdj::Befehl{};
+      PRUEF(!bef->hole(b));
+      const auto zuerst = bundle({&c1});   // a bundle that starts with /erz/cc: no window head
+      netz.paket(zuerst.data(), zuerst.size());
+      PRUEF(g.warte("/e/protokollfehler", 200) && !std::strcmp(g.s(1), "unbekannte_adresse"));
+      PRUEF(!bef->hole(b));
+      struct Schlecht { const char* was; cdj::osc::Schreiber c; };
+      const Schlecht schlecht[] = {
+          {"cc 128", cc(1, 3, 128, 8.0, 0.5f)},
+          {"cc -1", cc(1, 3, -1, 8.0, 0.5f)},
+          {"wert 1.5", cc(1, 3, 7, 8.0, 1.5f)},
+          {"wert -0.5", cc(1, 3, 7, 8.0, -0.5f)},
+          {"wert NaN", cc(1, 3, 7, 8.0, std::nanf(""))},
+          {"wert inf", cc(1, 3, 7, 8.0, HUGE_VALF)},
+          {"beat NaN", cc(1, 3, 7, std::nan(""), 0.5f)},
+          {"beat behind the window", cc(1, 3, 7, 3.0, 0.5f)},
+          {"beat at the window end", cc(1, 3, 7, 12.0, 0.5f)},
+          {"other stream", cc(2, 3, 7, 8.0, 0.5f)},
+      };
+      for (const auto& x : schlecht) {
+        const auto paket = bundle({&f, &c1, &x.c});
+        netz.paket(paket.data(), paket.size());
+        const bool gemeldet = g.warte("/e/protokollfehler", 200) && !std::strcmp(g.s(1), "protokoll");
+        if (!gemeldet) std::printf("erz/cc: %s was not refused as protokoll\n", x.was);
+        PRUEF(gemeldet);
+        b = cdj::Befehl{};
+        PRUEF(!bef->hole(b));
+      }
+      cdj::osc::Schreiber falsch("/erz/cc", "iiidd");   // wrong types
+      falsch.i(1).i(3).i(7).d(8.0).d(0.5);
+      const auto p_falsch = bundle({&f, &falsch});
+      netz.paket(p_falsch.data(), p_falsch.size());
+      PRUEF(g.warte("/e/protokollfehler", 200) && !std::strcmp(g.s(1), "falsche_typen"));
+      PRUEF(!bef->hole(b));
+      std::vector<cdj::osc::Schreiber> viele;   // ERZ_FENSTER_CC fit, one more does not
+      for (int i = 0; i <= cdj::ERZ_FENSTER_CC; ++i) viele.push_back(cc(1, 100 + i, 7, 4.0 + 0.1 * i, 0.5f));
+      std::vector<char> voll(16, 0);
+      std::memcpy(voll.data(), "#bundle", 8);
+      voll[15] = 1;
+      auto haenge = [&](const cdj::osc::Schreiber& m) {
+        const uint32_t len = htonl((uint32_t)m.groesse());
+        const char* lp = reinterpret_cast<const char*>(&len);
+        voll.insert(voll.end(), lp, lp + 4);
+        voll.insert(voll.end(), m.daten(), m.daten() + m.groesse());
+      };
+      haenge(f);
+      for (int i = 0; i < cdj::ERZ_FENSTER_CC; ++i) haenge(viele[i]);
+      netz.paket(voll.data(), voll.size());
+      b = cdj::Befehl{};
+      PRUEF(bef->hole(b) && b.art == cdj::Befehl::ERZ_FENSTER && b.zeiger);
+      if (b.zeiger) {
+        PRUEF(static_cast<const cdj::ErzFenster*>(b.zeiger)->n_cc == cdj::ERZ_FENSTER_CC);
+        delete static_cast<const cdj::ErzFenster*>(b.zeiger);
+      }
+      haenge(viele[cdj::ERZ_FENSTER_CC]);
+      netz.paket(voll.data(), voll.size());
+      PRUEF(g.warte("/e/protokollfehler", 200) && !std::strcmp(g.s(1), "protokoll"));
+      b = cdj::Befehl{};
+      PRUEF(!bef->hole(b));
+    }
     // 10. Quittung und Freigaben aus dem Callback
     cdj::Ereignis q{};
     q.art = cdj::Ereignis::ERZ_QUITTUNG;

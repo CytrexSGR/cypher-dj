@@ -16,7 +16,7 @@ const eintrag = (typ, spuren, lauf = lauf0(), extra = {}) => ({ gruppe_id: 'g1',
 test('constants: grid list extends the loop deck list, type words', () => {
   assert.deepEqual(RASTER_M, [...RASTER, ['ende', 'END']]);
   assert.deepEqual(RASTER_M.map(([w]) => w), ['1/4', '1/2', '1', 'takt', '4takte', 'ende']);
-  assert.deepEqual(TYP_WORT, { rb338: 'RB-338', takt16: 'TAKT-16', frei: 'FREE BOX' });
+  assert.deepEqual(TYP_WORT, { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', frei: 'FREE BOX' });
 });
 
 test('rb338: cells in slots 1 and 3, playing 1, pending 3', () => {

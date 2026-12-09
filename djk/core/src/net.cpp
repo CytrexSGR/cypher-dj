@@ -31,7 +31,7 @@ using netz_hilfe::quelle_ok;
 // Ohr T12, §4.5: inhalt bindet den Hörschein an das, was klingt: "<material_id 16 Hex>/<bpm_milli>_r<fassung>"
 // (z. B. "3fa1c09b2e7d4410/128000_r1"). Netz-Faden, nicht Echtzeit: unlesbar -> false, Befehl wird verworfen.
 static bool inhalt_zerlegen(const char* inhalt, char* material_id, size_t material_id_n, int32_t& bpm_milli,
-                             int32_t& fassung) {
+                             int32_t& fassung, int32_t& schuss_nr) {
   const char* trenner = std::strchr(inhalt, '/');
   if (!trenner) return false;
   const size_t mat_n = (size_t)(trenner - inhalt);
@@ -50,7 +50,22 @@ static bool inhalt_zerlegen(const char* inhalt, char* material_id, size_t materi
     bpm_text[i] = rest[i];
   }
   bpm_text[bpm_n] = '\0';
+  char fassung_puffer[16];   // rollslip task 16: an optional "/s<n>" names a pad shot of that version (n >= 1), 0 = no shot
   const char* fassung_text = r + 2;
+  const char* schuss = std::strchr(fassung_text, '/');
+  schuss_nr = 0;
+  if (schuss) {
+    const size_t fn = (size_t)(schuss - fassung_text);
+    if (fn == 0 || fn >= sizeof fassung_puffer || schuss[1] != 's' || !schuss[2] || std::strlen(schuss + 2) > 6) return false;
+    for (const char* p = schuss + 2; *p; ++p) {
+      if (!std::isdigit((unsigned char)*p)) return false;
+      schuss_nr = schuss_nr * 10 + (*p - '0');
+    }
+    if (schuss_nr < 1) return false;
+    std::memcpy(fassung_puffer, fassung_text, fn);
+    fassung_puffer[fn] = '\0';
+    fassung_text = fassung_puffer;
+  }
   if (!fassung_text[0]) return false;
   for (const char* p = fassung_text; *p; ++p)
     if (!std::isdigit((unsigned char)*p)) return false;
@@ -339,7 +354,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
-    einreihen(b);
+    if (einreihen(b)) set_neu_merken(b.id, b.quelle, b.bpm);   // task 19: the crate follows the new base once the callback accepts it
   } else if (a->pfad == v::k_taktart.pfad) {  // time signature phase 2: the range is checked here and again in the callback
     namespace f = v::feld::k_taktart;
     namespace g = v::bereich::k_taktart;
@@ -436,7 +451,7 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return;
     }
-    if (!inhalt_zerlegen(m.werte[f::inhalt].s, b.material_id, sizeof b.material_id, b.bpm_milli, b.fassung)) {
+    if (!inhalt_zerlegen(m.werte[f::inhalt].s, b.material_id, sizeof b.material_id, b.bpm_milli, b.fassung, b.nr)) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "form");  // §16.2: Eingabe verletzt das Schema
       return;
     }
@@ -627,9 +642,10 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
       return;
     }
     einreihen(b);
-  } else if (!erz_paket(a, m) && !loop_paket(a, m) && !arr_paket(a, m) && !rec_paket(a, m) && !deck_paket(a, m)) {  // erz, loop, arr zuerst: deck_paket liest werte[1] als s
-    // Adresse steht im Vertrag, ist aber noch nicht gebaut (Hörscheine, LEDs, Loop ...): bis zu ihrer Scheibe
-    // wie unbekannt (Befund B6 h im Plan)
+  } else if (!erz_paket(a, m) && !loop_paket(a, m) && !arr_paket(a, m) && !rec_paket(a, m) && !ki_paket(a, m) &&
+             !schuss_paket(a, m) && !deck_paket(a, m)) {  // erz, loop, arr zuerst: deck_paket liest werte[1] als s
+    // Not in the contract, or the wrong form: unknown. Nothing of the seven addresses that rollslip found unbuilt is left (/k/deck/roll,
+    // /k/deck/slip, /k/schuss, /k/vorschlag_kanal, /k/kiste, /k/latenz, /erz/cc): they act in their packet hooks above.
     protokollfehler(adr, "unbekannte_adresse", 0);
   }
 }
@@ -654,6 +670,7 @@ void Netz::ereignisse_senden() {
       an_alle(s);
     } else if (e.art == Ereignis::QUITTUNG) {
       graph_quittung(e);  // S16: the mirror and its /e/graph go out before the quittung, so whoever sees the quittung knows the state
+      set_neu_quittung(e);
       quittung(e.id, e.quelle, e.status, e.sample, e.beat, e.grund);
     } else if (e.art == Ereignis::ZYKLUS) {
       fenster_.zyklus(e);
@@ -729,7 +746,7 @@ void Netz::ereignisse_senden() {
       s.i(e.alt).i(e.neu).h(e.sample);
       an_alle(s);
     } else {
-      if (!deck_ereignis(e) && !erz_ereignis(e) && !arr_ereignis(e)) loop_ereignis(e);  // Scheibe 31, Plan 2026-09-27, D1 K1, MVP 2
+      if (!deck_ereignis(e) && !erz_ereignis(e) && !arr_ereignis(e) && !schuss_ereignis(e)) loop_ereignis(e);  // Scheibe 31, Plan 2026-09-27, D1 K1, MVP 2
     }
   }
   keylock_zyklus();  // Keylock Slice 4: umgerechnete REC-Mitschnitte schreiben

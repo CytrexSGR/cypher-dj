@@ -1,4 +1,4 @@
-"""python3 -m vorbereitung pfad [--json] | auftrag | lauf | stand | pflege (stand and pflege follow in later tasks)"""
+"""python3 -m vorbereitung pfad [--json] | auftrag | lauf | stand | pflege (stand follows in a later task)"""
 from __future__ import annotations
 
 import json
@@ -25,6 +25,13 @@ def main(argv: list[str]) -> int:
     if argv and argv[0] == "lauf":
         from . import run as lauf
         return lauf.cli(argv[1:])
+    if argv and argv[0] == "pflege":
+        from . import pflege
+        if argv[1:2] not in (["bericht"], ["index"]):
+            print(USAGE + "\n       pflege bericht [--json] [--max N] [--db F] [--quellen F] [--host H] [--ohne-regeln] ..."
+                  "\n       pflege index neu|stand [--auftrag F] [--journal F] [--db F] [--ohne-bibliothek]", file=sys.stderr)
+            return 2
+        return pflege.cli(argv[1:])
     if argv and argv[0] in KOMMANDOS:
         print(f"vorbereitung {argv[0]}: not built yet", file=sys.stderr)
         return 2

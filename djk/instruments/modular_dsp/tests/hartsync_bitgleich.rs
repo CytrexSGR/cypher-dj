@@ -183,6 +183,9 @@ fn alle() -> Vec<(String, u64)> {
 /// are still the original fingerprints. The old values are in the commit message of the re-pin.
 /// Re-taken for the audit U37 fix (the LFO phase became f64): the 23 graphs whose LFO runs free changed, the 52 without a free LFO
 /// (takt-synced LFOs included) are unchanged.
+/// Re-taken when a sampler retrigger started its hit on its own sample (it started 96 samples late): the two sampler-fairlight graphs
+/// changed (old values 0x774b126e044daad8 and 0x450b21511151c67f); their render is bit-identical to the old one up to sample 48 000, the
+/// first four notes on idle voices, and differs from the four notes that steal playing voices.
 const VORHER: &[(&str, u64)] = &[
     ("bassmusik@0.5", 0xc8db377b79bea14d),
     ("bassmusik@1", 0x13163f858ddcd231),
@@ -230,8 +233,8 @@ const VORHER: &[(&str, u64)] = &[
     ("saege-ladder@1", 0x28b3db5068d44885),
     ("saite@0.5", 0x33dce3d9e7b02f59),
     ("saite@1", 0xf5a29cd4af341431),
-    ("sampler-fairlight@0.5", 0x774b126e044daad8),
-    ("sampler-fairlight@1", 0x450b21511151c67f),
+    ("sampler-fairlight@0.5", 0x0e64a8d84d70601b),
+    ("sampler-fairlight@1", 0xe880295fb58fe922),
     ("wavetable-chor@0.5", 0x5591752bb5b4bd92),
     ("wavetable-chor@1", 0x2b36e85339a68333),
     ("wavetable-reese@0.5", 0x10a5a344a4a314ae),

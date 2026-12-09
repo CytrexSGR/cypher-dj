@@ -23,6 +23,9 @@ compile_error!("sample packs are little-endian float32 and are read in place");
 
 /// Length of every click-protection ramp in output samples (2 ms at 48 kHz, C5).
 pub const FADE: usize = 96;
+/// Fading-out passes of one voice: a retrigger hands the running pass to one of these and starts the new hit on the spot. A retrigger
+/// that finds both busy (a third hit inside one `FADE`, 2 ms) cuts the one that is nearest to its end.
+const ALT_MAX: usize = 2;
 /// Frames per file (60 s at 48 kHz; was 30 s until sampler A1). A convolution is still bounded by its own `laenge_max`.
 pub const MAX_FRAMEN: usize = 2_880_000;
 /// Sample data per graph in bytes (D4).
@@ -114,10 +117,15 @@ enum Phase {
     #[default]
     Still,
     Spielt,
-    /// retrigger: the old position fades out over `FADE` samples from gain `g0`, `i` samples done
-    Aus { i: usize, g0: f32 },
-    /// the restarted head fades in, `j` samples done
-    Ein { j: usize },
+}
+
+/// A pass that a retrigger pushed aside: it fades out over `FADE` samples from gain `g0` (`i` samples done) while the new hit
+/// already plays. A free slot has `lauf.aktiv == false`.
+#[derive(Clone, Copy, Debug, Default)]
+struct Abklang {
+    lauf: Durchlauf,
+    i: usize,
+    g0: f32,
 }
 
 /// One voice.
@@ -125,8 +133,8 @@ enum Phase {
 pub struct Sampler {
     phase: Phase,
     lauf: Durchlauf,
-    /// the pass that starts after a retrigger fade-out
-    neu: Durchlauf,
+    /// the passes of earlier hits that fade out under the running one
+    alt: [Abklang; ALT_MAX],
     trig_hoch: bool,
     /// note mode: a release is running; level now, factor per sample, samples left
     frei: bool,
@@ -182,6 +190,27 @@ impl Durchlauf {
         };
         let l = b - a;
         Durchlauf { a, b, kopf: if rev { b as f64 - 1.0 } else { a as f64 }, rueck: rev, aktiv: l > 0, halt, fest, ..Durchlauf::default() }
+    }
+
+    /// One output sample of an active pass at the pitch input `hz`: the zone loop (10 s after the gate fell it ends), the read, and the
+    /// gains of a zone. Shared by the running pass and the passes that fade out under it.
+    #[inline]
+    fn spiele(&mut self, daten: &[f32], e: &Einstellung, hz: f32, sr: f32, gate_tief: bool) -> (f32, f32) {
+        let st = if self.fest > 0.0 { self.fest } else { schritt(hz, if self.zone { self.zgrund } else { e.grund }, sr) };
+        let (l, r) = if self.lb > 0 {
+            // zone loop: counts the samples since the gate fell, 10 s end the loop
+            self.tief_n = if gate_tief { self.tief_n.saturating_add(1) } else { 0 };
+            let ab = self.tief_n as f64 >= SCHLEIFE_NACH_S * sr as f64;
+            self.lese_schleife(daten, st, ab)
+        } else {
+            self.lese(daten, e, st)
+        };
+        if self.zone {
+            // a sample value that is not finite reads as 0 (packs are not scanned at load)
+            (if l.is_finite() { l * self.zl } else { 0.0 }, if r.is_finite() { r * self.zr } else { 0.0 })
+        } else {
+            (l, r)
+        }
     }
 
     /// Read at the head, advance, and mark the pass ended when the head leaves the slice (one-shot) or wrap it (loop).
@@ -282,7 +311,7 @@ fn schritt(hz: f32, grund: f32, sr: f32) -> f64 {
 
 impl Sampler {
     /// True from the first trigger until the voice has stopped (one-shot end, loop stop after the gate fell).
-    pub fn spielt(&self) -> bool { self.phase != Phase::Still || self.rel.aktiv || self.rel2.aktiv }
+    pub fn spielt(&self) -> bool { self.phase != Phase::Still || self.rel.aktiv || self.rel2.aktiv || self.alt.iter().any(|a| a.lauf.aktiv) }
 
     pub fn zuruecksetzen(&mut self) { *self = Sampler::default(); }
 
@@ -439,29 +468,24 @@ impl Sampler {
             };
             // a running release is folded into the level the old pass fades out from, then it ends: the new hit is a new gate
             let rg = if self.frei { self.frei_g } else { 1.0 };
-            match self.phase {
-                Phase::Still => {
-                    self.lauf = neu;
-                    self.phase = Phase::Spielt;
-                }
-                Phase::Spielt => {
-                    self.neu = neu;
-                    self.phase = Phase::Aus { i: 0, g0: rg };
-                }
-                Phase::Ein { j } => {
-                    self.neu = neu;
-                    self.phase = Phase::Aus { i: 0, g0: rg * (j as f32 / FADE as f32) };
-                }
-                Phase::Aus { i, g0 } => {
-                    self.neu = neu;
-                    self.phase = Phase::Aus { i, g0: g0 * rg };
-                }
+            if self.phase == Phase::Spielt && self.lauf.aktiv {
+                // The running pass fades out under the new hit, which starts on this very sample like the first hit of an idle voice:
+                // the onset must not depend on whether the voice was still playing (it used to start FADE samples late).
+                let platz = match self.alt.iter().position(|a| !a.lauf.aktiv) {
+                    Some(k) => k,
+                    None => (0..ALT_MAX).max_by_key(|&k| self.alt[k].i).unwrap_or(0),
+                };
+                self.alt[platz] = Abklang { lauf: self.lauf, i: 0, g0: rg };
             }
+            self.lauf = neu;
+            self.phase = Phase::Spielt;
             self.frei = false;
         }
         if gate_tief && e.schleife {
             self.lauf.halt = true;
-            self.neu.halt = true;
+            for a in self.alt.iter_mut() {
+                a.lauf.halt = true;
+            }
         }
         if let Some(w) = wahl {
             if gate_tief && !self.frei && self.phase != Phase::Still {
@@ -473,51 +497,22 @@ impl Sampler {
                 self.frei_n = n;
             }
         }
-        let g = match self.phase {
-            Phase::Still => return (0.0, 0.0),
-            Phase::Spielt => 1.0,
-            Phase::Ein { j } => j as f32 / FADE as f32,
-            Phase::Aus { i, g0 } => g0 * ((FADE - i) as f32 / FADE as f32),
-        };
-        let (mut l, mut r) = if self.lauf.aktiv {
-            let st = if self.lauf.fest > 0.0 { self.lauf.fest } else { schritt(x.hz, if self.lauf.zone { self.lauf.zgrund } else { e.grund }, sr) };
-            let (l, r) = if self.lauf.lb > 0 {
-                // zone loop: counts the samples since the gate fell, 10 s end the loop
-                self.lauf.tief_n = if gate_tief { self.lauf.tief_n.saturating_add(1) } else { 0 };
-                let ab = self.lauf.tief_n as f64 >= SCHLEIFE_NACH_S * sr as f64;
-                self.lauf.lese_schleife(daten, st, ab)
-            } else {
-                self.lauf.lese(daten, e, st)
-            };
-            if self.lauf.zone {
-                // a sample value that is not finite reads as 0 (packs are not scanned at load)
-                (if l.is_finite() { l * self.lauf.zl } else { 0.0 }, if r.is_finite() { r * self.lauf.zr } else { 0.0 })
-            } else {
-                (l, r)
-            }
-        } else {
-            (0.0, 0.0)
-        };
-        let g = if self.frei { g * self.frei_g } else { g };
-        if g != 1.0 {
-            l *= g;
-            r *= g;
+        let (mut l, mut r) = if self.phase != Phase::Still && self.lauf.aktiv { self.lauf.spiele(daten, e, x.hz, sr, gate_tief) } else { (0.0, 0.0) };
+        if self.frei {
+            l *= self.frei_g;
+            r *= self.frei_g;
         }
-        match self.phase {
-            Phase::Still => {}
-            Phase::Spielt => {
-                if !self.lauf.aktiv { self.phase = Phase::Still }
-            }
-            Phase::Ein { j } => {
-                self.phase = if !self.lauf.aktiv { Phase::Still } else if j + 1 >= FADE { Phase::Spielt } else { Phase::Ein { j: j + 1 } };
-            }
-            Phase::Aus { i, g0 } => {
-                if i + 1 >= FADE {
-                    self.lauf = self.neu;
-                    self.phase = Phase::Ein { j: 0 };
-                } else {
-                    self.phase = Phase::Aus { i: i + 1, g0 };
-                }
+        if self.phase == Phase::Spielt && !self.lauf.aktiv {
+            self.phase = Phase::Still;
+        }
+        for a in self.alt.iter_mut().filter(|a| a.lauf.aktiv) {
+            let (al, ar) = a.lauf.spiele(daten, e, x.hz, sr, gate_tief);
+            let g = a.g0 * ((FADE - a.i) as f32 / FADE as f32);
+            l += al * g;
+            r += ar * g;
+            a.i += 1;
+            if a.i >= FADE {
+                a.lauf.aktiv = false;
             }
         }
         if self.frei {

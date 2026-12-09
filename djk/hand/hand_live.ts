@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RASTER_GRENZE_TEXT } from './mischung_grid.ts';
-import { padAbschnitte } from './hand_pad.ts';
+import { WERKZEUGE_DECK } from './hand_deck.ts';
 import { mittle, zielAufTerz, gegenZiel, chroma, tonartPasst, parseTonart, urteil, KLASSEN, SCHARF_DB, praesenzZiel, urteilStrom, tonklang, tiefVergleich, stromKanaele, type TaktEin } from './mischung.ts';
 import { terzVon, TERZ_HZ } from '../ui/project/sound_contract.ts';
 import { ALLE_STROEME } from '../contract/streams.ts';   // container core U7: the stream list is the shared table, not a copy here
@@ -158,27 +158,6 @@ const TABELLE_LIVE: Werkzeug[] = [
   { name: 'sprung', description: 'Jump inside a track: to a source beat (ziel) or by delta beats. Snapped to the raster, phase kept. Refused on an open deck (unheard material).',
     inputSchema: { type: 'object', required: ['deck'], properties: { deck, ziel: zahl('target source beat'), delta: zahl('beats to jump, negative = back'), raster } },
     lauf: (p) => http('POST', '/deck/sprung', { raster: 4, ...p }) },
-  { name: 'loop', description: 'Deck loop on/off: beats 1, 2, 4, 8, 16, 32, 64 starts a loop at the raster; beats 0 ends it. Allowed on an open deck (repeats what is heard).',
-    inputSchema: { type: 'object', required: ['deck', 'beats'], properties: { deck, beats: { type: 'integer', enum: [0, 1, 2, 4, 8, 16, 32, 64] }, raster } },
-    lauf: (p) => http('POST', '/deck/loop', { deck: p.deck, laenge: p.beats, raster: p.raster ?? 4 }) },
-  { name: 'pad', description: 'Hotcue pads 1-8: setzen (shot or loop cue at the playhead, or while a loop runs: that loop), spielen (jump in; refused on an open deck), loeschen; vorschlaege (no nr: the suggested cues of the sections of the deck as {takt, name, quell_beat, da}, da = already set), uebernehmen (no nr: puts the suggested cues into the free pads, set pads stay). Sections are a reading of loudness and bass share by bar against the track\'s own full level, not a listening model (names: intro, break, drop, outro, and voll for the full stretches between); a correction by hand in the content store wins.',
-    inputSchema: { type: 'object', required: ['deck', 'aktion'], properties: { deck, nr: { type: 'integer', minimum: 1, maximum: 8 },
-      aktion: { type: 'string', enum: ['setzen', 'spielen', 'loeschen', 'vorschlaege', 'uebernehmen'] }, art: { type: 'string', enum: ['shot', 'loop'] },
-      beats: { type: 'integer', enum: [1, 2, 4, 8, 16, 32, 64] }, raster } },
-    lauf: async (p) => {
-      if (p.aktion === 'vorschlaege' || p.aktion === 'uebernehmen') return padAbschnitte(p);
-      const d: Json = { deck: p.deck, nr: p.nr, aktion: p.aktion, raster: p.raster ?? 1 };
-      if (p.aktion === 'setzen') {
-        const l = await http('GET', `/deck/loop?deck=${p.deck}`);
-        if (p.art === 'loop' && (l.j as Json).laenge) Object.assign(d, { aus_loop: true, laenge: (l.j as Json).laenge });
-        else {
-          const lage = (await http('GET', '/lage')).j as { decks: Json[] };
-          const q = lage.decks.find((x) => x.deck === p.deck)?.quell_beat;
-          Object.assign(d, { quell_beat: q, art: p.art ?? 'shot', ...(p.art === 'loop' ? { laenge: p.beats ?? 4 } : {}) });
-        }
-      }
-      return http('POST', '/deck/hotcue', d);
-    } },
   { name: 'loop_nach_box', description: 'Load the running deck loop into a cell of loop deck 1 or 2 (box 1 = loop deck 1, box 2 = loop deck 2): POST /loopdeck/laden with the source {von_deck: deck}, into the first empty cell. '
     + 'Use loopdeck laden for a chosen track and cell. Refused: ki_gestoppt, deck_voll (no empty cell), quelle_unbekannt (the deck has no active loop), zu_lang, audio_budget, kein_loopdeck.',
     inputSchema: { type: 'object', required: ['deck', 'box'], properties: { deck, box: { type: 'integer', enum: [1, 2] } } },
@@ -905,7 +884,7 @@ const TABELLE_LIVE: Werkzeug[] = [
       };
       return { code: 200, j: antwort as unknown as Json };
     } },
-  { name: 'pegel', description: 'Levels of the last N seconds (1..10, default 3) per channel (strom/<n> for each stream: its own output before the fader, so a hot Baukasten graph shows here; its track spur/<k> and group grp/<k> after the fader; a regler erz/<n>/fader shows up on that spur/<k>, never as erz/<n>; pad/1..2, deck/1..2 (the container strips), spur/1..128 for each production track that has content, grp/1..16 for each group that has members or child groups, ret/1..8 for each return, pm (the production master after its fader, before the set limiter), master, cue): number of samples, peak dBFS (max_db, -200 = silence) and median of the audible peaks (median_db, null if silent). The peak is the sample peak after the track fader, not loudness: a 808 kick and a quiet pad can show the same peak and sound very different. For loudness per track use proj_lautheit. Read it after every change. Nothing here enforces a master level: the set limiter ceiling (limiter_dbtp in kern.toml, default -1 dBTP) is what proj_export compares the peak with (ueber_decke, ziel true_peak_dbtp), so keep the master peak under it and let the kick lead. nur_hoerbar: true drops the channels with max_db at or below -90 and adds kanaele_gesamt (how many channels the page server reported); when none is left the answer says still: true and text "all <n> channels are silent: the studio runs, nothing plays", and a level route that reports no channel at all says keine_daten: true and that this is not a silent studio. When the master is silent while a group grp/<k> carries level, text says "the master is silent but grp/3 carries level: a container fader is closed (read lage pad/1/fader)" with the strip of the place that holds the group (also without nur_hoerbar); mischung answers its nichts_gehoert error with the same sentence.',
+  { name: 'pegel', description: 'Levels of the last N seconds (1..10, default 3) per channel (strom/<n> for each stream: its own output before the fader, so a hot Baukasten graph shows here; its track spur/<k> and group grp/<k> after the fader; a regler erz/<n>/fader shows up on that spur/<k>, never as erz/<n>; pad/1..2, deck/1..2 (the container strips), spur/1..128 for each production track that has content, grp/1..16 for each group that has members or child groups, ret/1..8 for each return, pm (the production master after its fader, before the glue compressor, master/pegel and the set limiter), master (after the glue compressor, master/pegel and the set limiter), cue): number of samples, peak dBFS (max_db, -200 = silence) and median of the audible peaks (median_db, null if silent). The peak is the sample peak after the track fader, not loudness: a 808 kick and a quiet pad can show the same peak and sound very different. For loudness per track use proj_lautheit. Read it after every change. Nothing here enforces a master level: the set limiter ceiling (limiter_dbtp in kern.toml, default -1 dBTP) is what proj_export compares the peak with (ueber_decke, ziel true_peak_dbtp), so keep the master peak under it and let the kick lead. pm above master is no error: with a loud sum the set limiter holds master at its ceiling while pm keeps rising, and pm can read above 0 dBFS (float, nothing clips in front of the limiter); the difference is what the limiter takes off, and proj_export reads the pm point, so its peak is over the ceiling by that much. nur_hoerbar: true drops the channels with max_db at or below -90 and adds kanaele_gesamt (how many channels the page server reported); when none is left the answer says still: true and text "all <n> channels are silent: the studio runs, nothing plays", and a level route that reports no channel at all says keine_daten: true and that this is not a silent studio. When the master is silent while a group grp/<k> carries level, text says "the master is silent but grp/3 carries level: a container fader is closed (read lage pad/1/fader)" with the strip of the place that holds the group (also without nur_hoerbar); mischung answers its nichts_gehoert error with the same sentence.',
     inputSchema: { type: 'object', properties: { sek: { type: 'integer', minimum: 1, maximum: 10, default: 3, description: 'window in seconds (default: 3)' }, nur_hoerbar: { type: 'boolean' } } },
     lauf: (p) => pegelAntwort(p) },
   { name: 'oszilloskop', description: 'Scope for the last N seconds (1..15, default 5) of one channel: peak and when it happened, RMS, onsets (rises over a threshold, with time and strength), pump depth (how deep the low band swings per beat at the current tempo, null without tempo, plus the dip in dB of each beat and where in the beat its minimum sits; on a bass or pad channel this is sidechain pumping, on a drum channel it is only the decay of the hits), click suspects, and a one-line envelope. '
@@ -941,7 +920,9 @@ const TABELLE_LIVE: Werkzeug[] = [
     lauf: (p) => http('POST', '/klang', p) },
 ];
 // W31 G2: warte carries the line of a far overdue voice (the page decides when)
-export const WERKZEUGE_LIVE: Werkzeug[] = TABELLE_LIVE.map((w) => (w.name === 'warte' ? mitGewissensruf(w) : w));
+// loop and pad live in hand_deck.ts (rollslip task 5), right after sprung where they were; a spread in the table literal loses the typing
+export const WERKZEUGE_LIVE: Werkzeug[] = TABELLE_LIVE.flatMap((w) => (w.name === 'sprung' ? [w, ...WERKZEUGE_DECK] : [w]))
+  .map((w) => (w.name === 'warte' ? mitGewissensruf(w) : w));
 
 // Oscilloscope answer as compact text: figures first, then one line of block characters (peak per group of points, -60..0 dB).
 export function osziText(j: Json): string {

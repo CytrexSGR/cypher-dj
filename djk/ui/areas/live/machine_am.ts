@@ -2,9 +2,10 @@
 // summary of the stand.
 import type { Gruppe, Maschine, Projekt, Spur } from '../../project/model.ts';
 import { masterBeats } from '../../project/machine_ausrollen.ts';
+import type { Richtung } from '../../project/model_types.ts';
 import type { PlatzNr } from './machine_notes.ts';
 
-export type ZellenSicht = { id: string; name: string; farbe: number; laenge_beats: number; tempo_faktor?: number } | null;
+export type ZellenSicht = { id: string; name: string; farbe: number; laenge_beats: number; tempo_faktor?: number; richtung?: Richtung } | null;
 
 // the machine group that sits on a place, with its tracks in machine order (the order of p.spuren, which the names M<platz>.<k> follow); null when the
 // place holds no machine
@@ -20,9 +21,10 @@ export function maschineAm(p: Projekt | undefined, platz: PlatzNr): { g: Gruppe;
   return { g, m: g.maschine, spuren: p.spuren.filter((s) => s.ausgang?.id === g.id && s.mzellen) };
 }
 export const zellSicht = (z: NonNullable<Spur['mzellen']>[number]): ZellenSicht => z === null || z === undefined ? null
-  : { id: z.id, name: z.name, farbe: z.farbe, laenge_beats: z.laenge_beats, ...(z.tempo_faktor !== undefined ? { tempo_faktor: z.tempo_faktor } : {}) };
-// the length of one pass of the row `muster` in core beats (masterBeats, D5); null for a row without a cell and without laenge_steps (the `ende` target and the
-// pass counter then act as before: no pass length), where masterBeats itself answers 4
+  : { id: z.id, name: z.name, farbe: z.farbe, laenge_beats: z.laenge_beats, ...(z.tempo_faktor !== undefined ? { tempo_faktor: z.tempo_faktor } : {}),
+    ...(z.richtung !== undefined ? { richtung: z.richtung } : {}) };
+// the length of one pass of the row `muster` in core beats (masterBeats, D5: a pp or pp2 pass is longer than its cell); null for a row without a cell and
+// without laenge_steps (the `ende` target and the pass counter then act as before: no pass length), where masterBeats itself answers 4
 export function passLaenge(m: Maschine, spuren: Spur[], muster: number): number | null {
   const zellen = spuren.map((s) => s.mzellen?.[muster - 1] ?? null);
   if (m.laenge_steps === undefined && zellen.every((z) => z === null)) return null;

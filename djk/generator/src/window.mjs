@@ -2,7 +2,7 @@
 // 1 Zyklus = 1 Takt = proTakt Beats (4 ohne Angabe, wie archiv/vor-aufraeumen-2026-12-07:proben/06-erzeuger-muster/uhr/sender.mjs; Plan studio-taktart: n/4 -> n).
 import { noteFuer } from './kit.mjs';
 import { SCOPE } from './strudel.mjs';
-import { PARAMETER, PARAMETER_KIT, BEKANNT_MIDI, BEKANNT_KIT, feldZiel } from './fields_bekannt.mjs';
+import { PARAMETER, PARAMETER_KIT, BEKANNT_MIDI, BEKANNT_KIT, CC_FELDER, ccWirkt, feldZiel } from './fields_bekannt.mjs';
 import { ERZ_PARAMETER } from '../../contract/osc_addresses.ts';
 import { feldParameter, alsTabelle } from './fields_file.mjs';
 
@@ -15,6 +15,19 @@ export const evGroesse = (e) => {
   const k = e.param?.length ?? 0;
   return 4 + 8 + ((8 + 2 * k + 4) & ~3) + 36 + 8 * k;
 };
+
+// Rollslip Task 10: /erz/cc is 4 + 8 + 8 + 12 + 8 + 4 = 44 bytes. The core takes at most 64 per bundle; the byte budget allows 29.
+export const CC_GROESSE = 44;
+const BEKANNT_MIDI_CC = new Set([...BEKANNT_MIDI, ...CC_FELDER]);
+
+// One CC entry of a Strudel value (ccn = controller 0..127, ccv = 0..127 -> wert 0..1), or null: no ccn or ccv, not finite, ccn outside 0..127.
+export function ccEintrag(v, beat) {
+  if (v == null || typeof v !== 'object' || v.ccn == null || v.ccv == null) return null;
+  const cc = Math.round(Number(v.ccn));
+  const w = Number(v.ccv) / 127;
+  if (!Number.isInteger(cc) || cc < 0 || cc > 127 || !Number.isFinite(w)) return null;
+  return { beat, cc, wert: Math.min(1, Math.max(0, w)) };
+}
 
 // Studio S5: MIDI-Note aus einem Strudel-Wert (note als Zahl oder Name, freq, sonst n ohne s); außerhalb 0..127 → null.
 export function midiNote(v) {
@@ -32,6 +45,8 @@ export function midiNote(v) {
 export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
   tabelle = alsTabelle(tabelle);
   const evs = [];
+  const ccs = [];
+  const ccAn = ccWirkt(kit?.midi, tabelle);
   const unbekannt = new Set();
   const felder = new Set();
   const ueberzaehlig = new Set();
@@ -41,11 +56,19 @@ export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
     if (sa >= sb || !plan[k].muster) continue;
     const pt = plan[k].proTakt ?? proTakt;
     for (const h of plan[k].muster.queryArc(sa / pt, sb / pt, { _cps: 1 })) {   // _cps 1: loopAt/fit/splice get a speed that D9 turns back into laenge_beats
+      // a CC sits at the start of each part of the hap (a signal cut by segment() is one hap with a part per step: its structure comes from the left side)
+      const cc = ccAn ? ccEintrag(h.value, Number(h.part.begin) * pt) : null;
+      if (cc) ccs.push(cc);
+      else if (ccAn && h.value && typeof h.value === 'object') {
+        // ccn/ccv that gave no CC (one of the two missing, out of range, no number): deaf, not swallowed
+        for (const f of CC_FELDER) if (h.value[f] != null) felder.add(f);
+      }
       if (!h.hasOnset()) continue;
       const beat = Number(h.whole.begin) * pt;
       if (beat < sa - 1e-9 || beat >= sb - 1e-9) continue;
       const note = kit?.midi ? midiNote(h.value) : noteFuer(kit, h.value);
       if (note == null) {
+        if (cc) continue;   // ccn/ccv without a note is a CC, not an unknown sound
         unbekannt.add(String(h.value?.s ?? JSON.stringify(h.value)));
         continue;
       }
@@ -60,7 +83,7 @@ export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
       };
       for (const [name, vorgabe] of PARAMETER) gib(name, vorgabe);
       let dauer = Number(h.whole.end - h.whole.begin) * pt;
-      let bekannt = BEKANNT_MIDI;
+      let bekannt = ccAn ? BEKANNT_MIDI_CC : BEKANNT_MIDI;
       if (!kit?.midi) {
         bekannt = BEKANNT_KIT;
         // unit "c": the speed is cps-dependent (queried with _cps 1), so it becomes a window length in beats: L = (end - begin) / |speed| · proTakt,
@@ -99,30 +122,37 @@ export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
     }
   }
   evs.sort((x, y) => x.beat - y.beat || x.note - y.note);
-  return { evs, unbekannt, felder, ueberzaehlig };
+  ccs.sort((x, y) => x.beat - y.beat || x.cc - y.cc);
+  return { evs, ccs, unbekannt, felder, ueberzaehlig };
 }
 
-// [a, b) in lückenlose Teilfenster, deren /erz/ev zusammen höchstens budget Bytes haben; geschnitten wird nur zwischen
-// verschiedenen Beats.
-export function teile(evs, a, b, budget = EV_BUDGET) {
+// Splits [a, b) into gapless sub-windows whose /erz/ev and /erz/cc together take at most `budget` bytes; cuts fall only between different beats.
+// On one beat the CC comes before the note (as in the core). Every sub-window carries evs and ccs (ccs empty without a CC).
+export function teile(evs, a, b, budget = EV_BUDGET, ccs = []) {
+  const teile_ = [...ccs.map((c) => ({ beat: c.beat, g: CC_GROESSE, cc: c })), ...evs.map((e) => ({ beat: e.beat, g: evGroesse(e), ev: e }))]
+    .sort((x, y) => x.beat - y.beat || (x.cc ? 0 : 1) - (y.cc ? 0 : 1));
+  const stueck = (von, bis) => {
+    const t = teile_.slice(von, bis);
+    return { evs: t.filter((x) => x.ev).map((x) => x.ev), ccs: t.filter((x) => x.cc).map((x) => x.cc) };
+  };
   const out = [];
   let ab = a;
   let i = 0;
-  while (i < evs.length) {
+  while (i < teile_.length) {
     let j = i;
     let summe = 0;
     let schnitt = -1;  // letzter Index, vor dem geschnitten werden darf (Beatwechsel)
-    while (j < evs.length && summe + evGroesse(evs[j]) <= budget) {
-      summe += evGroesse(evs[j]);
+    while (j < teile_.length && summe + teile_[j].g <= budget) {
+      summe += teile_[j].g;
       ++j;
-      if (j < evs.length && evs[j].beat !== evs[j - 1].beat) schnitt = j;
+      if (j < teile_.length && teile_[j].beat !== teile_[j - 1].beat) schnitt = j;
     }
-    if (j === evs.length) break;
-    if (schnitt <= i) throw new Error(`Ereignisse passen auf Beat ${evs[i].beat} nicht in ein Bundle`);
-    out.push({ ab, bis: evs[schnitt].beat, evs: evs.slice(i, schnitt) });
-    ab = evs[schnitt].beat;
+    if (j === teile_.length) break;
+    if (schnitt <= i) throw new Error(`Ereignisse passen auf Beat ${teile_[i].beat} nicht in ein Bundle`);
+    out.push({ ab, bis: teile_[schnitt].beat, ...stueck(i, schnitt) });
+    ab = teile_[schnitt].beat;
     i = schnitt;
   }
-  out.push({ ab, bis: b, evs: evs.slice(i) });
+  out.push({ ab, bis: b, ...stueck(i, teile_.length) });
   return out;
 }

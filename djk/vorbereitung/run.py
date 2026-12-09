@@ -1,6 +1,6 @@
 """The runner of the preparation run: takes tracks from the queue and runs each one's missing stages, one capped child process per stage.
 
-Command line: `python3 -m vorbereitung lauf [--jobs N] [--bis HH:MM] [--nacht] [--max N] [--stufen a,b] [--einmal SHA]`.
+Command line: `python3 -m vorbereitung lauf [--jobs N] [--bis HH:MM] [--nacht] [--max N] [--stufen a,b] [--serie N] [--einmal SHA]`.
 
 One runner at a time (an exclusive `flock` on `lauf.lock`, released by the kernel when the process dies). A started runner then stops stray children of
 a dead predecessor, puts the rows of the dead runner back to `offen`, brings back rows whose file is there again, sets up the slice, and works:
@@ -9,6 +9,20 @@ gets two attempts; the second failure ends the row as `fehler` with a short reas
 and not the others. Every 2 s, and before every child start, the silence gate (`quiet.py`) is asked: when it turns, every child is ended (within
 5 s) and its row goes back to `offen`; nothing is half written because the producers write by temp name and rename. SIGTERM, the pause file and the end
 of the window (`--bis`) stop the run the same way and exit 0. `stand.json` (atomic) tells the page what runs; `lauf.jsonl` is the report's journal.
+After every finished stage the runner also updates the track's row of the readiness index (`pflege.Index`, table `bereit` in the queue file); that index is
+a cache, so a write that fails is noted once in the journal (`index_fehler`) and never stops the run.
+
+Two safeguards (`sicherung.py`, the night of 2026-12-09): the runner takes a fingerprint of its own code when it starts and asks again before every child and
+before booking a failure. When the code on disk changed, no new track starts, a child that runs is let finish, a track whose stage fails or has no
+result is given back to `offen` without an attempt (the stage versions in memory are not the ones the children write any more), the journal says
+`code_geaendert` and the run ends with `RC_CODE`; `cli` then starts the same command again in the same process (`os.execve`, same window, once per
+fingerprint; a stop asked for from outside, SIGTERM, the pause file or the end of the window, wins over that: no restart). The fingerprint a run
+compares with is `sicherung.START`, taken when the package was imported, before any stage module. The morning line (`letzte_nacht`) of a restarted run
+adds up the pieces: the counters travel in `CYPHERDJ_LAUF_VORHER`. And when `--serie N` (default 20) tracks in a row fail in the same stage for the same
+reason and the reason is no finding about the file (`sicherung.ist_dateibefund`), the run stops with `RC_SERIE`: those N rows go back to `offen` with
+fresh attempts, behind all other rows (`Auftrag.zuruecksetzen_fehler`), the readiness index and the journal reading forget their broken mark, the journal
+says `serienfehler` with every sha, `stand.json` carries `halt`. The same series under the same fingerprint a second time is booked as failed and the run
+goes on (`serie_wiederholt`), unless the reason lies in the runner (`kein_ergebnis`, a missing tool): that stops every time.
 
 `--einmal SHA` runs one queued track at priority `jetzt` and answers one JSON line; it does not ask the silence gate (somebody asked for exactly this
 track: the page's PREPARE does not ask either), but it does honour the pause file. While a runner holds the lock it only raises the track's priority.
@@ -30,14 +44,18 @@ from pathlib import Path
 from typing import Callable
 
 from . import job as _auftrag
-from . import kind, paths as pfade, stages as stufen
+from . import kind, paths as pfade, pflege, sicherung, stages as stufen
 from . import quiet as _ruhe_modul
 from .job import Auftrag, Posten
 
 RC_LAEUFT = 3        # another runner holds the lock ("vorbereitung_laeuft")
 RC_SCHEIBE = 5       # the slice could not be set up as the plan relies on it
+RC_CODE = 6          # the code on disk changed while the run worked ("code_geaendert"); `cli` starts the runner again
+RC_SERIE = 7         # N tracks in a row failed alike ("serienfehler"): the rows are open again, a person looks at the cause
 VERSUCHE = 2         # attempts per stage
+VORHER = "CYPHERDJ_LAUF_VORHER"      # the counters of the pieces of a night before a restart (JSON, `Lauf.bisherige`)
 GRUND_MAX = 160
+_exec = os.execve    # seam: tests replace it, the real call replaces the process image
 _UHRZEIT = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
 
 
@@ -119,17 +137,43 @@ def _kurz(text: str) -> str:
     return text.strip().replace("\n", " ")[:GRUND_MAX]
 
 
+def grund_art(grund: str) -> str:
+    """The kind of a failure reason for the morning summary: a reason code stays, `Type: message` becomes `Type`, else the text before the first colon
+    or digit (a file name or a number inside a reason must not make every failure its own kind)."""
+    kopf = re.split(r"[:\d]", (grund or "").strip(), maxsplit=1)[0].strip()
+    return (kopf if kopf else (grund or "").strip().split(" ")[0] or "unbekannt")[:60]
+
+
+def vorher_aus(text: str | None) -> dict:
+    """The counters a restarted run hands on (`Lauf.bisherige` as JSON). Anything that does not read as such gives {}: the night then counts from here."""
+    try:
+        d = json.loads(text or "")
+        von = datetime.fromisoformat(str(d["von"]))
+        zahlen = {k: max(0, int(d.get(k, 0))) for k in ("fertig", "fehler", "ohne_datei")}
+        gruende = {str(k): int(n) for k, n in (d.get("gruende") or {}).items() if int(n) > 0}
+        aktiv_s, pausiert_s = max(0.0, float(d.get("aktiv_s", 0))), max(0.0, float(d.get("pausiert_s", 0)))
+        return {"von": von, **zahlen, "gruende": gruende, "aktiv_s": aktiv_s, "pausiert_s": pausiert_s}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
 # --- the runner ---------------------------------------------------------------------------------------------------------------------------------
 
 class Lauf:
     """One run. `ordner`: the state folder (queue, state file, journal, lock, pause file); `ctx`: the places of the stores; `liste`: the stages to run
     (default: the night's stages). Seams for tests: `ruhe` (the gate, a function giving a `ruhe.Urteil`), `starte` (child start), `scheibe` (slice setup),
-    `streuner` (stray cleanup), `laeufer` (the runner's own unit name, for BindsTo), `uhr` (a clock giving `datetime`)."""
+    `streuner` (stray cleanup), `laeufer` (the runner's own unit name, for BindsTo), `uhr` (a clock giving `datetime`). `index`: keep the readiness index
+    up to date (default), `index_liste`: the stages it reads (default all of the stage list; tests with fake stages hand in theirs). `serie`: the length of
+    a series of alike failures that stops the run (0: off). `code`: gives the fingerprint of the code on disk (default `sicherung.fingerabdruck`;
+    the start value is then `sicherung.START`).
+    `vorher`: the counters of the pieces of this night before a restart (`vorher_aus`)."""
 
     def __init__(self, ordner: Path, ctx: stufen.Kontext, *, instanz: str = "", liste: tuple[stufen.Stufe, ...] | None = None, jobs: int = 1,
                  bis: datetime | None = None, nacht: bool = False, max_tracks: int | None = None, ruhe: Callable | None = None,
                  starte: Callable | None = None, scheibe: Callable | None = None, streuner: Callable[[], int] | None = None,
-                 laeufer: str | None = ..., uhr: Callable[[], datetime] = datetime.now, takt_s: float = 2.0):
+                 laeufer: str | None = ..., uhr: Callable[[], datetime] = datetime.now, takt_s: float = 2.0, index: bool = True,
+                 index_liste: tuple[stufen.Stufe, ...] | None = None, serie: int = sicherung.SERIE_VORGABE, code: Callable[[], str] | None = None,
+                 vorher: dict | None = None):
         self.ordner = Path(ordner)
         self.ordner.mkdir(parents=True, exist_ok=True)
         self.ctx = ctx
@@ -162,8 +206,21 @@ class Lauf:
         self._genommen = 0
         self._fertig_n = 0
         self._fehler_n = 0
+        self._ohne_datei_n = 0
+        self._gruende: dict[str, int] = {}           # failed tracks of this run by kind of reason
         self._stufenlog: list[dict] = []
         self._letzte_nacht = self._alte_nacht()
+        self._index_liste = tuple(index_liste) if index_liste is not None else stufen.STUFEN
+        self._index: pflege.Index | None = None
+        self._index_an = bool(index)
+        self._index_gesagt = False
+        self._serie = sicherung.Serie(serie)
+        self._serie_info: dict | None = None         # set when the brake stopped the run: {stufe, grund, zahl, zeit}
+        self._code = code or sicherung.fingerabdruck
+        self.code_start = self._code() if code is not None else sicherung.START      # what this process was started with
+        self._vorher = vorher or {}
+        self._fremder_stopp = False                  # SIGTERM, the pause file or the end of the window: a stop that no restart may undo
+        self.code_neu: str | None = None             # the fingerprint that differs, once seen
 
     # -- files ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -195,10 +252,30 @@ class Lauf:
                 stand["pause_grund"] = self._pause_grund
             if self._letzte_nacht:
                 stand["letzte_nacht"] = self._letzte_nacht
+            if self._serie_info:
+                stand["halt"] = {"art": "serienfehler", **self._serie_info}
+            elif self.code_neu:
+                stand["halt"] = {"art": "code_geaendert", "zeit": _utc_jetzt()}
         ziel = self.ordner / pfade.STAND
         tmp = ziel.with_name(f"{ziel.name}.{os.getpid()}.tmp")
         tmp.write_text(json.dumps(stand, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, ziel)
+
+    def _index_aktualisieren(self, sha: str, pfad: str, kaputt: bool | None = None) -> None:
+        """The row of the readiness index for this track, read from the stores now. `kaputt` True or False sets the broken mark, None keeps it. The index
+        is a cache: a failure is journalled once per run and the run goes on."""
+        if not self._index_an:
+            return
+        try:
+            with self._m:
+                if self._index is None:
+                    self._index = pflege.Index(self.q.pfad, liste=self._index_liste)
+            self._index.setze(sha, pflege.bewerte(sha, pfad, self.ctx, self._index_liste), kaputt)
+        except Exception as e:
+            with self._m:
+                gesagt, self._index_gesagt = self._index_gesagt, True
+            if not gesagt:
+                self._journal(ereignis="index_fehler", grund=_kurz(f"{type(e).__name__}: {e}"))
 
     # -- lock ----------------------------------------------------------------------------------------------------------------------------------
 
@@ -220,6 +297,10 @@ class Lauf:
         self._stop.set()
         self._halt.set()
 
+    def _fremd(self) -> None:
+        """A stop that somebody else asked for (SIGTERM, the pause file, the end of the window): the run ends and does not start itself again."""
+        self._fremder_stopp = True
+
     def _urteil_anwenden(self, u) -> bool:
         still = u.still if hasattr(u, "still") else bool(u)
         grund = getattr(u, "grund", "") or "unruhe"
@@ -238,9 +319,27 @@ class Lauf:
                 self._journal(ereignis="weiter")
         return still
 
+    def _code_geaendert(self) -> bool:
+        """True once the code on disk differs from the code this process was started with (journalled once). A fingerprint that cannot be taken
+        decides nothing."""
+        if self.code_neu is not None:
+            return True
+        try:
+            jetzt = self._code()
+        except Exception:
+            return False
+        if jetzt == self.code_start:
+            return False
+        with self._m:
+            if self.code_neu is None:
+                self.code_neu = jetzt
+                self._journal(ereignis="code_geaendert", alt=self.code_start[:12], neu=jetzt[:12])
+        return True
+
     def _darf(self) -> bool:
-        """Asked before every child start. True when the studio is silent, no stop is pending and the window is open."""
-        if self._stop.is_set():
+        """Asked before every child start. True when the studio is silent, no stop is pending, the code is the one the run started with and the window
+        is open."""
+        if self._stop.is_set() or self._code_geaendert():
             return False
         if self._einmal:
             return True
@@ -254,11 +353,14 @@ class Lauf:
         if (self.ordner / pfade.PAUSE).exists():
             with self._m:
                 self._pause_grund = self._pause_grund or "pause"
+            self._fremd()
             self.anhalten()
         elif self._fenster_zu():
+            self._fremd()
             self.anhalten()
         elif not self._stop.is_set():
             self._urteil_anwenden(self._ruhe())
+        self._code_geaendert()
 
     # -- one track -----------------------------------------------------------------------------------------------------------------------------
 
@@ -298,6 +400,8 @@ class Lauf:
             ende = e.status == "abgebrochen" and self._halt.is_set()
             ok = e.status == "ok" and s.fertig(p.sha, p.pfad, self.ctx)
             grund = "abgebrochen" if e.status == "abgebrochen" else e.grund if e.status != "ok" else "kein_ergebnis"
+            if not ok and not ende and self._code_geaendert():          # no result, or a crash, under changed code: not the track's failure
+                ende, grund = True, "code_geaendert"
             status = "ok" if ok else "abgebrochen" if ende else "fehler"
             self._journal(sha=p.sha, stufe=s.name, versuch=versuch, status=status, grund="" if ok else _kurz(grund), s=round(e.sekunden, 2), rc=e.rc)
             self._stufenlog.append({"stufe": s.name, "status": status, "grund": "" if ok else _kurz(grund), "s": round(e.sekunden, 2)})
@@ -311,6 +415,8 @@ class Lauf:
         sha = p.sha
         if not p.pfad or not os.path.exists(p.pfad):
             self.q.ohne_datei(sha, "datei_fehlt")
+            with self._m:
+                self._ohne_datei_n += 1
             self._journal(ereignis="ohne_datei", sha=sha, grund="datei_fehlt")
             self._frei(sha)
             return
@@ -325,21 +431,34 @@ class Lauf:
                 status, grund = self._stufe_laufen(p, s)
                 if status == "abgebrochen":
                     self.q.zurueck(sha)
+                    self._journal(ereignis="zurueck", sha=sha, grund="abgebrochen")      # an earlier attempt's `fehler` line must not stay a broken mark
                     self._frei(sha, zurueck=True)
                     return
                 if status == "fehler":
                     gescheitert[s.name] = grund
+                else:
+                    self._index_aktualisieren(sha, p.pfad, False if s.name == "pruefen" else None)
             if gescheitert:
                 stufe, grund = next(iter(gescheitert.items()))
-                self.q.fehler(sha, grund, stufe)
-                with self._m:
+                with self._m:             # check, booking and series count are one step: two workers must not book past the brake
+                    if self._code_geaendert() or self._serie_info is not None:    # the failure is the runner's: nothing is booked, the row stays open
+                        self.q.zurueck(sha)
+                        self._journal(ereignis="zurueck", sha=sha, grund="serienfehler" if self._serie_info is not None else "code_geaendert")
+                        self._frei(sha, zurueck=True)
+                        return
+                    self.q.fehler(sha, grund, stufe)
+                    self._index_aktualisieren(sha, p.pfad, True if pflege.ist_kaputt(stufe, grund) else None)
                     self._fehler_n += 1
-                self._journal(ereignis="fehler", sha=sha, stufe=stufe, grund=grund)
-                self._frei(sha)
+                    self._merke_grund(grund)
+                    self._journal(ereignis="fehler", sha=sha, stufe=stufe, grund=grund)
+                    self._frei(sha)
+                    self._serie_pruefen(sha, stufe, grund)
             elif all(s.fertig(sha, p.pfad, self.ctx) for s in self.liste):
                 self.q.fertig(sha)
+                self._index_aktualisieren(sha, p.pfad, False)
                 with self._m:
                     self._fertig_n += 1
+                    self._serie.erfolg()
                 self._journal(ereignis="fertig", sha=sha)
                 self._frei(sha)
             else:
@@ -348,11 +467,46 @@ class Lauf:
             self.q.fehler(sha, _kurz(f"{type(e).__name__}: {e}"))
             with self._m:
                 self._fehler_n += 1
+                self._merke_grund(_kurz(f"{type(e).__name__}: {e}"))
             self._journal(ereignis="fehler", sha=sha, grund=_kurz(f"{type(e).__name__}: {e}"))
             self._frei(sha)
+            self._serie_pruefen(sha, "", _kurz(f"{type(e).__name__}: {e}"))
         finally:
             with self._m:
                 self._aktuell.pop(sha, None)
+
+    def _merke_grund(self, grund: str) -> None:
+        art = grund_art(grund)
+        self._gruende[art] = self._gruende.get(art, 0) + 1
+
+    def _serie_pruefen(self, sha: str, stufe: str, grund: str) -> None:
+        """A failure was booked: when it completes a series, the run stops (children end, rows in flight go back) and ends with `RC_SERIE`, and the N
+        rows go back to `offen` with fresh attempts behind all others, with their broken mark taken from the index and the journal reading. They were
+        not the tracks' failures: they leave the counts of the night too. A series of a reason that can lie in the track, seen before under this
+        fingerprint, is booked as it is and the run goes on: the same head of the queue must not stop every night."""
+        art = grund_art(grund)
+        with self._m:
+            reihe = self._serie.fehler(sha, stufe, art, grund)
+            if reihe is None or self._serie_info is not None:
+                return
+            wiederholt = not sicherung.ist_laeufer_grund(art) and sicherung.serie_bekannt(self.ordner, self.code_start, stufe, art)
+            if not wiederholt:
+                self._serie_info = {"stufe": stufe, "grund": art, "zahl": len(reihe), "zeit": _utc_jetzt()}
+                self._fehler_n = max(0, self._fehler_n - len(reihe))
+                self._gruende[art] = self._gruende.get(art, 0) - len(reihe)
+                if self._gruende[art] <= 0:
+                    del self._gruende[art]
+                self.anhalten()
+        if wiederholt:
+            self._journal(ereignis="serie_wiederholt", stufe=stufe, grund=art, zahl=len(reihe), shas=reihe[:3])
+            return
+        sicherung.serie_merken(self.ordner, self.code_start, stufe, art, self._serie_info["zeit"])
+        self.q.zuruecksetzen_fehler(reihe)
+        for s in reihe:
+            z = self.q.zeile(s)
+            if z is not None:
+                self._index_aktualisieren(s, z.pfad, False)
+        self._journal(ereignis="serienfehler", stufe=stufe, grund=art, zahl=len(reihe), shas=reihe)
 
     def _frei(self, sha: str, zurueck: bool = False) -> None:
         with self._m:
@@ -381,7 +535,9 @@ class Lauf:
         while not self._stop.is_set():
             while self._pause_grund and not self._stop.is_set():       # the gate is closed: wait, the main thread opens it
                 time.sleep(0.05)
-            if self._stop.is_set() or self._fenster_zu():
+            if self._fenster_zu():
+                self._fremd()
+            if self._stop.is_set() or self._fenster_zu() or self._code_geaendert():
                 return
             p = self._nimm()
             if p is None:
@@ -401,10 +557,11 @@ class Lauf:
     def _handler(self):
         if threading.current_thread() is not threading.main_thread():
             return {}
-        return {s: signal.signal(s, lambda *a: self.anhalten()) for s in (signal.SIGTERM, signal.SIGINT)}
+        return {s: signal.signal(s, lambda *a: (self._fremd(), self.anhalten())) for s in (signal.SIGTERM, signal.SIGINT)}
 
     def laufe(self) -> int:
-        """Runs until the queue is empty, the window ends, a stop or the pause file. Answers the exit code: 0, `RC_LAEUFT`, `RC_SCHEIBE`."""
+        """Runs until the queue is empty, the window ends, a stop, the pause file, a change of the code or a series of failures. Answers the exit
+        code: 0, `RC_LAEUFT`, `RC_SCHEIBE`, `RC_CODE`, `RC_SERIE`."""
         sperre = self._sperre_nehmen()
         if sperre is None:
             print("vorbereitung_laeuft", file=sys.stderr)
@@ -437,24 +594,58 @@ class Lauf:
                     naechster = time.monotonic() + self.takt_s
                 time.sleep(0.02)
             self._abschluss()
-            return 0
+            return self.rc()
         finally:
             for s, h in alte.items():
                 signal.signal(s, h)
             os.close(sperre)
 
+    @property
+    def erledigt(self) -> int:
+        """Tracks this process finished or booked: done, failed, unreachable."""
+        return self._fertig_n + self._fehler_n + self._ohne_datei_n
+
+    def rc(self) -> int:
+        """The exit code of a run that ended on its own or by a stop: `RC_SERIE` when the brake held it, 0 when somebody asked it to stop (a changed code
+        does not outrank that), `RC_CODE` when the code changed, else 0."""
+        return RC_SERIE if self._serie_info else 0 if self._fremder_stopp else RC_CODE if self.code_neu else 0
+
+    def bisherige(self) -> dict:
+        """The counters of this night so far, the pieces before a restart and this one added up (what the next piece gets in `CYPHERDJ_LAUF_VORHER`)."""
+        with self._m:
+            v = self._vorher
+            pausiert_s = self._pausiert_s + (time.monotonic() - self._pause_seit if self._pause_grund else 0.0)
+            aktiv_s = time.monotonic() - self._start_mono - pausiert_s
+            gruende = dict(v.get("gruende") or {})
+            for k, n in self._gruende.items():
+                gruende[k] = gruende.get(k, 0) + n
+            return {"von": _iso(v.get("von") or self._start_zeit), "fertig": v.get("fertig", 0) + self._fertig_n, "fehler": v.get("fehler", 0) + self._fehler_n,
+                    "ohne_datei": v.get("ohne_datei", 0) + self._ohne_datei_n, "gruende": gruende, "aktiv_s": round(v.get("aktiv_s", 0.0) + aktiv_s, 1),
+                    "pausiert_s": round(v.get("pausiert_s", 0.0) + pausiert_s, 1)}
+
     def _abschluss(self) -> None:
         """Rows still held go back to `offen`, then the state file says the run is over and keeps the summary line of this run (a run that did no
-        track keeps the line of the one before: a closed window must not erase last night's morning line)."""
+        track keeps the line of the one before: a closed window must not erase last night's morning line). After a restart (`vorher`) the line adds up
+        the whole night: it starts where the first piece started and counts what every piece did."""
         for sha in list(self._gehalten):
             self.q.zurueck(sha)
         self._gehalten.clear()
         ende = self._uhr()
-        if self._fertig_n or self._fehler_n:
-            with self._m:
-                self._letzte_nacht = {"von": _iso(self._start_zeit), "bis": _iso(ende), "fertig": self._fertig_n, "fehler": self._fehler_n,
-                                      "dauer_s": round((ende - self._start_zeit).total_seconds()), "nacht": self.nacht}
-        self._journal(ereignis="ende", fertig=self._fertig_n, fehler=self._fehler_n)
+        with self._m:
+            if self._pause_grund:                                      # the run ends while it waits: that time counts too
+                self._pausiert_s += time.monotonic() - self._pause_seit
+                self._pause_seit = time.monotonic()
+            aktiv_s = time.monotonic() - self._start_mono - self._pausiert_s
+            zusatz = {"pausiert_s": round(self._pausiert_s), "ohne_datei": self._ohne_datei_n, "gruende": dict(sorted(self._gruende.items(),
+                      key=lambda kv: (-kv[1], kv[0]))[:5]), "tempo_s_je_track": round(aktiv_s / self._fertig_n, 1) if self._fertig_n else None}
+            if self._fertig_n or self._fehler_n:
+                ges = self.bisherige()
+                von = self._vorher.get("von") or self._start_zeit
+                self._letzte_nacht = {"von": ges["von"], "bis": _iso(ende), "fertig": ges["fertig"], "fehler": ges["fehler"],
+                                      "dauer_s": round((ende - von).total_seconds()), "nacht": self.nacht, "pausiert_s": round(ges["pausiert_s"]),
+                                      "ohne_datei": ges["ohne_datei"], "gruende": dict(sorted(ges["gruende"].items(), key=lambda kv: (-kv[1], kv[0]))[:5]),
+                                      "tempo_s_je_track": round(ges["aktiv_s"] / ges["fertig"], 1) if ges["fertig"] else None}
+        self._journal(ereignis="ende", fertig=self._fertig_n, fehler=self._fehler_n, **zusatz)
         self._stand_schreiben(laeuft=False)
 
     # -- one named track -----------------------------------------------------------------------------------------------------------------------
@@ -515,25 +706,58 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--nacht", action="store_true", help="mark the run as a night run in the state file")
     p.add_argument("--max", type=int, metavar="N", help="at most N tracks")
     p.add_argument("--stufen", default="", metavar="a,b", help="only these stages (default: the stages the night may take)")
+    p.add_argument("--serie", type=int, default=sicherung.SERIE_VORGABE, metavar="N",
+                   help=f"stop when N tracks in a row fail alike in one stage (default {sicherung.SERIE_VORGABE}, 0 is off)")
     p.add_argument("--einmal", metavar="SHA", help="run this one queued track now, ignoring the silence gate, and print the result")
     return p
 
 
-def cli(argv: list[str], env=None) -> int:
-    """Exit: 0 run over (or stopped), 1 `--einmal` failed, 2 usage or refused, 3 another runner holds the lock (`vorbereitung_laeuft`), 5 slice."""
+def _neustart_befehl(a, l: Lauf) -> list[str]:
+    """The command line of the same run again: the window as an absolute time (`HH:MM` would mean today's time of the new process), `--max` reduced
+    by the tracks this process did."""
+    b = [sys.executable, "-m", "vorbereitung", "lauf"] + (["--nacht"] if a.nacht else []) + ["--jobs", str(a.jobs)]
+    if l.bis is not None:
+        b += ["--bis", l.bis.strftime("%Y-%m-%dT%H:%M")]
+    if a.max is not None:
+        b += ["--max", str(max(0, a.max - l.erledigt))]
+    if a.stufen.strip():
+        b += ["--stufen", a.stufen]
+    return b + ["--serie", str(a.serie)]
+
+
+def _code_neustart(a, l: Lauf, env: dict) -> None:
+    """The code changed under the run: start the same command again in this process, so the night goes on in its window with the new code. Once per
+    fingerprint: a fingerprint this chain of restarts has already started from (`CYPHERDJ_LAUF_GESEHEN`) is not started for again. Does not return
+    when it restarts; answers when it did not (nothing left to do, a fingerprint seen before, the new image could not be started)."""
+    gesehen = [x for x in env.get("CYPHERDJ_LAUF_GESEHEN", "").split(",") if x]
+    if l.code_neu is None or l.code_neu in gesehen + [l.code_start] or (a.max is not None and a.max - l.erledigt <= 0):
+        return
+    env = {**env, "CYPHERDJ_LAUF_GESEHEN": ",".join((gesehen + [l.code_start])[-sicherung.SERIE_MERKEN:]), VORHER: json.dumps(l.bisherige())}
+    befehl = _neustart_befehl(a, l)
+    l._journal(ereignis="code_neustart", von=l.code_start[:12], nach=l.code_neu[:12])
+    try:
+        _exec(sys.executable, befehl, env)
+    except OSError as err:
+        l._journal(ereignis="code_neustart_fehler", grund=_kurz(f"{type(err).__name__}: {err}"))
+
+
+def cli(argv: list[str], env=None, lauf_kw: dict | None = None) -> int:
+    """Exit: 0 run over (or stopped), 1 `--einmal` failed, 2 usage or refused, 3 another runner holds the lock (`vorbereitung_laeuft`), 5 slice, 6 the code
+    changed during the run (a runner that is not `--einmal` first starts itself again, see `_code_neustart`), 7 series of failures.
+    `lauf_kw`: more arguments of `Lauf` (the seams of tests)."""
     try:
         a = _parser().parse_args(argv)
     except SystemExit as e:
         return int(e.code or 0)
     e = dict(os.environ if env is None else env)
     try:
-        if a.jobs < 1 or (a.max is not None and a.max < 0):
-            raise ValueError("--jobs must be at least 1 and --max not negative")
+        if a.jobs < 1 or (a.max is not None and a.max < 0) or a.serie < 0:
+            raise ValueError("--jobs must be at least 1 and --max and --serie not negative")
         liste = waehle_stufen(a.stufen)
         bis = bis_aus(a.bis, datetime.now())
         instanz = e.get("CYPHERDJ_INSTANZ", "") or ""
         l = Lauf(pfade.zustand_ordner(None, e), stufen.Kontext.vorgabe(None, e), instanz=instanz, liste=liste, jobs=a.jobs, bis=bis,
-                 nacht=a.nacht, max_tracks=a.max)
+                 nacht=a.nacht, max_tracks=a.max, serie=a.serie, vorher=vorher_aus(e.get(VORHER)), **(lauf_kw or {}))
     except (ValueError, KeyError) as err:
         print(f"vorbereitung lauf: {err}", file=sys.stderr)
         return 2
@@ -541,4 +765,7 @@ def cli(argv: list[str], env=None) -> int:
         rc, antwort = l.einmal(a.einmal)
         print(json.dumps(antwort, ensure_ascii=False))
         return rc
-    return l.laufe()
+    rc = l.laufe()
+    if rc == RC_CODE:
+        _code_neustart(a, l, e)
+    return rc

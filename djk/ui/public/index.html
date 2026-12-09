@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="loopdeck/gross.css">
 <link rel="stylesheet" href="strudel_gross.css">
 <link rel="stylesheet" href="maschine/machine.css">
+<link rel="stylesheet" href="maschine/lowline.css">
 <link rel="stylesheet" href="session/editor.css">
 <link rel="stylesheet" href="routing.css">
 <link rel="stylesheet" href="presets.css">
@@ -322,6 +323,7 @@
   <div class="deckkopf">
     <span class="buchstabe"></span>
     <span class="decktitel">DECK <span class="nr"></span></span>
+    <span class="kistezeile" data-kiste hidden></span>
     <span class="status" data-status>EMPTY</span>
   </div>
   <div class="titel" data-titel>No track loaded</div>
@@ -340,6 +342,7 @@
     <div class="pads" data-pads title="Cue 1–8: empty = set a SHOT or LOOP cue here (choose below) · set = jump in · 🗑 then a pad = delete"></div>
     <button data-cuesvorschlag disabled title="Take the suggested cues of the sections into the free pads (set pads are never touched)">CUES</button>
     <div class="loopreihe" data-loops></div>
+    <div class="rollreihe" data-roll></div>
     <div class="gridreihe" data-grid title="Beat grid: ◀ ▶ move the grid 5 ms (shift: 1 ms) · right click on the value = back to analysis · FIX = keep for next load">
       <button data-gridschritt="-1" title="Grid earlier (shift: fine)">◀</button><output data-gridwert>0.0 ms</output><button data-gridschritt="1" title="Grid later (shift: fine)">▶</button><button data-gridset title="Stop on the real downbeat, then SET: the beat under the playhead becomes bar 1">SET</button><button data-gridfix title="Keep this grid for this track (next load, next session)">FIX</button>
     </div>

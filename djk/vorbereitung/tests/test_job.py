@@ -452,3 +452,90 @@ def test_mid_leaves_the_library_file_untouched(tmp_path):
     assert _cli(tmp_path, "--host", HOST, "--ohne-pruefung", "--prioritaet", "jetzt", "--mid", _psha(1)[:16], "--db", str(db)).returncode == 0
     assert db.read_bytes() == vorher
     assert not list(tmp_path.glob("bib.sqlite-*")), "no journal or wal file next to the library"
+
+
+# --- requeue of failed rows (library plan task 16): `neu` ------------------------------------------------------------------------------------
+
+def _gescheitert(q, n=1, grund="zeitlimit"):
+    shas = [_sha(i + 1) for i in range(n)]
+    q.fuege_hinzu(shas, "bestand")
+    q.naechste(n)
+    for s in shas:
+        q.fehler(s, grund, stufe="analyse")
+        q.fehler(s, grund, stufe="analyse")
+    return shas
+
+
+def test_without_the_flag_a_failed_row_stays_failed_with_its_attempts(q):
+    (s,) = _gescheitert(q)
+    q.fuege_hinzu([s], "jetzt")
+    z = q.zeile(s)
+    assert (z.zustand, z.versuche, z.grund, z.stufe) == ("fehler", 2, "zeitlimit", "analyse")
+
+
+def test_the_flag_sets_a_failed_row_open_again_with_no_attempts_and_no_reason(q):
+    (s,) = _gescheitert(q)
+    r = q.fuege_hinzu([s], "jetzt", neu=True)
+    z = q.zeile(s)
+    assert (z.zustand, z.versuche, z.grund, z.prioritaet) == ("offen", 0, None, 0)
+    assert r["neu"] == 0 and r["erneut"] == 1 and r["offen"] == 1
+    assert [p.sha for p in q.naechste(1)] == [s]
+
+
+def test_the_flag_touches_neither_finished_nor_running_rows_and_never_worsens_a_priority(q):
+    q.fuege_hinzu([_sha(1), _sha(2), _sha(3)], "set")
+    q.naechste(2)
+    q.fertig(_sha(1))
+    r = q.fuege_hinzu([_sha(1), _sha(2), _sha(3)], "bestand", neu=True)
+    assert [q.zeile(_sha(i)).zustand for i in (1, 2, 3)] == ["fertig", "laeuft", "offen"]
+    assert q.zeile(_sha(3)).prioritaet == 2 and "erneut" not in r
+
+
+def test_the_flag_judges_a_failed_row_again_when_a_check_is_given(q, tmp_path):
+    (s,) = _gescheitert(q)
+
+    class Pruefung:
+        def urteile(self, shas):
+            return {x: auftrag.Urteil("ohne_datei", "/x/y.mp3", "nicht_erreichbar") for x in shas}
+
+    q.fuege_hinzu([s], "jetzt", Pruefung(), neu=True)
+    z = q.zeile(s)
+    assert (z.zustand, z.grund, z.versuche) == ("ohne_datei", "nicht_erreichbar", 0)
+
+
+def test_cli_neu_requeues_the_failed_row_and_says_how_many(tmp_path):
+    q = auftrag.Auftrag(tmp_path / "z" / "auftrag.sqlite")
+    (s,) = _gescheitert(q)
+    r = _cli(tmp_path, "--prioritaet", "jetzt", "--sha", s, "--ohne-pruefung", "--neu")
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout.strip().splitlines()[-1]) == {"angefragt": 1, "neu": 0, "erneut": 1, "offen": 1}
+    assert q.zeile(s).zustand == "offen"
+
+
+@pytest.mark.skipif(not (MEDIATHEK / "mediathek").is_dir(), reason="the media library tools are not installed here")
+def test_real_scan_a_failed_track_comes_back_by_its_mid_with_the_check_on(tmp_path):
+    musik = tmp_path / "Musik ä"
+    datei = _mkdir(musik / "a" / "drei's #1.mp3")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=300:duration=180:sample_rate=8000", "-ac", "1", "-b:a", "8k",
+                    "-f", "mp3", str(datei)], check=True)
+    quellen = tmp_path / "quellen.toml"
+    quellen.write_text(f'schema = 1\n[[wurzel]]\nname = "musik"\nart = "track"\npfad = "{musik}"\n', encoding="utf-8")
+    py = str(MEDIATHEK / ".venv" / "bin" / "python")
+    bib = tmp_path / "bib.sqlite"
+    subprocess.run([py, "-m", "mediathek", "--db", str(bib), "scan", "--quellen", str(quellen), "--ohne-lesen"], cwd=MEDIATHEK, check=True, capture_output=True)
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "CYPHERDJ_MEDIATHEK_PROJEKT": str(MEDIATHEK), "CYPHERDJ_VORBEREITUNG": str(tmp_path / "z")}
+
+    def ruf(*args):
+        return subprocess.run([sys.executable, "-m", "vorbereitung", "auftrag", "--db", str(bib), "--quellen", str(quellen), *args],
+                              cwd=DJK, capture_output=True, text=True, env=env)
+    assert ruf("--prioritaet", "bestand", "--ordner", "musik").returncode == 0
+    q = auftrag.Auftrag(tmp_path / "z" / "auftrag.sqlite")
+    (p,) = q.naechste(5)
+    q.fehler(p.sha, "zeitlimit", stufe="analyse")
+    assert ruf("--prioritaet", "jetzt", "--mid", p.sha[:16]).returncode == 0
+    assert q.zeile(p.sha).zustand == "fehler", "without the flag the failed row stays failed"
+    r = ruf("--prioritaet", "jetzt", "--neu", "--mid", p.sha[:16])
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout.strip().splitlines()[-1]) == {"angefragt": 1, "neu": 0, "erneut": 1, "offen": 1}
+    z = q.zeile(p.sha)
+    assert (z.zustand, z.prioritaet, z.versuche, z.grund) == ("offen", 0, 0, None) and z.pfad == str(datei)

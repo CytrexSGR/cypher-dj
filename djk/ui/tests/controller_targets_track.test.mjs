@@ -117,9 +117,11 @@ test('ins/eq/<n>/d<m>/{dyn,schwelle,bereich}, dyn_attack and dyn_release are con
   for (const p of ['ins/eq/1/d0/dyn', 'ins/eq/1/d9/bereich', 'ins/eq/1/d1/an', 'ins/eq/1/b1/dyn', 'ins/eq/1/d1/dyn_attack', 'ins/eq/161/dyn_release', 'ins/eq/1/dyn']) assert.equal(PFAD.test(p), false, p);
 });
 
-test('learn targets: hot cue 1..8, loop and jump of a deck are actions driven by a press; others stay out', () => {
-  for (const p of ['deck/3/hotcue/8', 'deck/1/hotcue/1', 'deck/1/loop', 'deck/4/sprung_plus', 'deck/2/sprung_minus', 'deck/1/play', 'deck/1/cue']) assert.equal(zielArt(p), 'aktion', p);
-  for (const p of ['deck/1/hotcue/9', 'deck/1/hotcue/0', 'deck/1/hotcue/01', 'deck/5/loop', 'deck/1/hotcue_setzen/1', 'deck/1/nudge']) assert.equal(zielArt(p), null, p);
+test('learn targets: hot cue 1..8, loop, jump, roll 1/4 1/2 1 2 and slip of a deck are actions driven by a press; others stay out', () => {
+  for (const p of ['deck/3/hotcue/8', 'deck/1/hotcue/1', 'deck/1/loop', 'deck/4/sprung_plus', 'deck/2/sprung_minus', 'deck/1/play', 'deck/1/cue',
+    'deck/1/roll/0.25', 'deck/2/roll/0.5', 'deck/3/roll/1', 'deck/4/roll/2', 'deck/1/slip', 'deck/4/slip']) assert.equal(zielArt(p), 'aktion', p);
+  for (const p of ['deck/1/hotcue/9', 'deck/1/hotcue/0', 'deck/1/hotcue/01', 'deck/5/loop', 'deck/1/hotcue_setzen/1', 'deck/1/nudge',
+    'deck/1/roll/3', 'deck/1/roll/0.1', 'deck/1/roll/', 'deck/1/roll', 'deck/5/roll/1', 'deck/5/slip', 'deck/1/slip/1']) assert.equal(zielArt(p), null, p);
   assert.equal(eintragsArt('aktion', 'note'), 'taste');
 });
 

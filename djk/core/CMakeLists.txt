@@ -290,7 +290,7 @@ foreach(t test_graph_factory)
   endif()
 endforeach()
 function(test_bk_attrappe name schalter)
-  kern_mut_exe(${name} QUELLEN tests/test_generator_bk_factory_mock.cpp src/generator.cpp src/kit.cpp src/clock.cpp src/graph_factory.cpp
+  kern_mut_exe(${name} QUELLEN tests/test_generator_bk_factory_mock.cpp src/generator.cpp src/generator_cc.cpp src/kit.cpp src/clock.cpp src/graph_factory.cpp
                SCHALTER ${schalter}
                INCLUDES include tests ${DJK}/contract   # nur Köpfe (mixer.h), nichts gelinkt
                  $<TARGET_PROPERTY:cypherdj::dsp,INTERFACE_INCLUDE_DIRECTORIES> $<TARGET_PROPERTY:cypherdj_dsp_messer,INTERFACE_INCLUDE_DIRECTORIES>

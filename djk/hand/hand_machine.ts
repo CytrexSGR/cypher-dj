@@ -109,7 +109,8 @@ async function live(p: Json): Promise<{ code: number; j: Json }> {
 export const WERKZEUGE_MASCHINE: Werkzeug[] = [
   { name: 'maschine', description: 'The groove machines: a machine is a drum or bass box on a DJ place (place 1..4), either an RB-338 (typ rb338, two tracks = '
     + 'unit 1 and unit 2, each a bass synth with the knobs lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent, tune) '
-    + 'or a TAKT-16 (typ takt16, 16 tracks, knobs k1..k64). Each track holds 16 cells (patterns 1..16); launching pattern r starts row r on every track at one '
+    + 'or a TAKT-16 (typ takt16, 16 tracks, knobs k1..k64) or a LOWLINE (typ lowline, ONE track M<platz>.1 = a mono bass voice, knobs k1..k31). '
+      + 'Each track holds 16 cells (patterns 1..16); launching pattern r starts row r on every track at one '
       + 'grid point (an empty slot stops its track). '
     + 'A free box (typ frei) holds 1..16 tracks, each an RB-338 voice or a Cypher Modular graph: neu {platz, typ: "frei", spuren: ["rb338", '
       + '"bk:takt-stimme", ...]}; it is made from the hand or the text and kept as a saved box, there is no box editor. '
@@ -171,17 +172,26 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       + 'absolute knob position 0..1 per cell, TAKT-16), '
     + '`chance <lane> 1/16 50 . ...` (1..99), `bed <lane> 1/16 1:2 . !fill pre ...` (pre nei 1st lst fill a:b, each with !), `retrig <lane> 1/16 r9 . r12v-32 '
       + '...` (rate 0..16, vfad), `euklid c2 3 8 [r1 n] [r2 n] [tro n] [op or|xor|and|sub]`; `;` starts a comment. '
+    + 'A cell can have its own play direction: the line `richtung fwd|bwd|rnd|pp|pp2` under its spur line. '
+    + 'The condition of a note also takes n/8 (n = 1..7: n hits spread over 8 passes, `bed bass 1/16 3/8 . 5/8`). '
+    + 'On a bass track (lowline machine, or `bk:lowline-stimme` in a free box) `^` is a slide into the next note of another pitch like on an RB-338, '
+      + 'and the step values of the voice are lanes with their own names, in the unit of the knob: '
+      + '`werte acc 1/16 1 . . 1` (accent 0..1), `slide` (0..1), `penv` (pitch envelope depth, step 0..9), `penvd` (its decay, step 1..9), '
+      + '`mod` (mod step -64..64), `tune` (fine tune -50..50 cent); the names are acc slide penv penvd mod tune. '
+      + 'A value needs a note in its cell; every note gets a value in all six lanes, a `.` is the neutral one (0, decay 5), so one write never leaves '
+      + 'an accent behind on the next note. The slide time (k31) is written by the machine from the note lengths and is refused in the text. '
     + 'A write onto a machine that plays takes effect at the next pass, never mid pass; launches and stops are quantised to the grid. '
     + 'Refused with 409 or 400: maschine_fehlt (no machine on that place), kein_liveprojekt, ki_gestoppt (Stop Cypher), kanal_offen and deck_laeuft (neu or '
       + 'leeren on a place whose channel is open or whose deck plays), platz_belegt, zu_viele_bk (a TAKT-16 adds 16 Cypher Modular tracks and a free box one per bk entry; refused when that would pass 32 bk tracks in the project; the text names what occupies the pool, per machine or track), '
     + 'kette_abgelehnt (the core refused a queued chain launch), zu_viele_durchlaeufe (a row needs more than 64 passes), '
+    + 'durchlauf_zu_lang (a pp or pp2 pass over 256 beats at its speed), '
     + 'zu_viele_ereignisse (a stream over the caps), rev_veraltet, keine_uhr (no core clock yet), '
       + 'argument_ungueltig, argument_unbekannt.',
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: ['stand', 'neu', 'leeren', 'start', 'stopp', 'fill', 'raster', 'zelle', 'noten', 'muster', 'aufnahme', 'note',
         'aufnahme_zurueck', 'befehle', 'live', 'text', 'modul', 'ins_studio', 'boxen', 'verlauf', 'arrangement', 'kanal'] },
       platz: { type: 'integer', minimum: 1, maximum: 4, description: 'the DJ place of the machine' },
-      typ: { type: 'string', enum: ['rb338', 'takt16', 'frei'], description: 'neu: the machine type (frei = a free box, give spuren)' },
+      typ: { type: 'string', enum: ['rb338', 'takt16', 'lowline', 'frei'], description: 'neu: the machine type (frei = a free box, give spuren)' },
       spuren: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 16,
         description: 'neu with typ frei: one entry per track, "rb338" or "bk:<graph>"; refused for the other types' },
       muster: { type: 'integer', minimum: 1, maximum: 16,

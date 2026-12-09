@@ -276,6 +276,7 @@ void Kern::einsortieren31(const Befehl& c) {
     const Material* m = dk.material();
     if (!m) return;  // nichts geladen: nichts zu ziehen
     const double delta_f = c.wert_beats * (FRAMES_JE_MINUTE / m->basis_bpm);
+    if (c.nr == 1) roll_beenden(d, sample_);  // rollslip: grabbing the jog ends a roll
     if (c.nr == 1) dk.scrub_an(sample_, delta_f);
     else if (c.nr == 2) dk.scrub_ziel(sample_, delta_f);  // ohne Griff (Paket verloren) ohne Wirkung; der Wachhund im Deck löst auch ein hängendes Ziehen
     else dk.scrub_los(sample_, delta_f);
@@ -287,6 +288,7 @@ void Kern::einsortieren31(const Befehl& c) {
       return ab("nicht_geladen");
     const int64_t alt = dk.raster_versatz();
     quittung(c.id, c.quelle, 1, sample_, beat0);
+    roll_beenden(d, sample_);  // rollslip: the grid moves the head, the roll ends first
     dk.setze_raster(sample_, c.versatz_f);
     if (w.cue_gesetzt[d]) w.cue_f[d] += c.versatz_f - alt;  // D1: der gesetzte Cue-Punkt wandert mit
     frist_neu(w, d, sample_);  // Review F11: das Materialende rückt mit dem Ton
@@ -301,6 +303,12 @@ void Kern::einsortieren31(const Befehl& c) {
     melde(x);
     quittung(c.id, c.quelle, 2, sample_, beat0);
     quittung(c.id, c.quelle, 3, sample_, beat0);
+    return;
+  }
+  if (c.art == Befehl::DECK_SLIP) {  // rollslip (spec 3.2): immediate, valid on an empty deck too
+    quittung(c.id, c.quelle, 1, sample_, beat0);
+    slip_setzen(d, c.an == 1, sample_);
+    for (int st : {2, 3}) quittung(c.id, c.quelle, st, sample_, beat0);
     return;
   }
   if (c.art == Befehl::DECK_HOTCUE_SETZEN) {  // Plan E9 (§4.4): sofort, ohne Ziel-Beat; /e/hotcue
@@ -351,7 +359,7 @@ void Kern::einsortieren31(const Befehl& c) {
   *a = DeckAktion{};
   a->belegt = true;
   a->art = c.art == Befehl::DECK_START ? 1 : c.art == Befehl::DECK_STOPP ? 2 : (c.art == Befehl::DECK_LOOP || c.art == Befehl::DECK_LOOP_LAENGE) ? 5
-         : c.art == Befehl::DECK_SPRUNG ? 6 : 7;
+         : c.art == Befehl::DECK_SPRUNG ? 6 : c.art == Befehl::DECK_ROLL ? 9 : 7;
   a->verschoben = ab_beat != c.ab_beat;
   a->wert_beats = c.wert_beats;
   a->nr = c.nr;
@@ -386,6 +394,7 @@ void Kern::entladen_ausfuehren(int d, int64_t id, const char* quelle) {
   w.entladen_m[d] = dk.material();
   w.entladen_id[d] = id;
   kopiere(w.entladen_quelle[d], quelle, sizeof w.entladen_quelle[d]);
+  roll_slip_loeschen(d, true);
   dk.entlade(sample_);
   trim_auto_setzen(d, nullptr);  // no material, no auto gain: the deck reads 0, the event hides the page label (command path, not the callback)
   sw_->stems_geladen(d + 1, false);
@@ -507,6 +516,7 @@ void Kern::decks_uebernehmen() {
     w.stopp_offen[d] = false;
     Deck& dk = w.deck[d];
     dk.lade(e.material, sample_);
+    roll_slip_loeschen(d, true);  // rollslip: nothing carries over to a new track
     for (double& hc : w.hotcue[d]) hc = NAN;  // Plan E9: Hotcues gehören zum geladenen Material
     w.cue_gesetzt[d] = false;  // Scheibe 35: Cue-Punkt = erste Takt-Eins, das Deck steht dort (Plan 35 Task 5)
     w.vorschau[d] = false;
@@ -577,7 +587,7 @@ void Kern::decks_zustand(int64_t n0, int n) {
     e.deck = d + 1;
     e.sample = n0;
     e.beat = k.beat_at(static_cast<double>(n0));
-    e.status = !m ? 0 : dk.laeuft() ? (dk.loop_aktiv() ? 3 : 2) : 1;  // Plan E9: 3 Loop (§5.5)
+    e.status = !m ? 0 : dk.laeuft() ? (w.roll[d].an ? 4 : dk.loop_aktiv() ? 3 : 2) : 1;  // Plan E9: 3 Loop (§5.5); rollslip: 4 roll
     if (m) {
       kopiere(e.material_id, m->material_id, sizeof e.material_id);
       e.basis_bpm = m->basis_bpm;
@@ -667,6 +677,7 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
     const Material* neu = w.tausch_m[d];
     w.tausch_m[d] = nullptr;
     if (!neu) return quittung(a.id, a.quelle, 7, s, b, "abbruch");
+    roll_beenden(d, s);  // rollslip: the roll ends with its return, in the version it was rolled in
     const Material* alt = dk.material();
     if (w.cue_gesetzt[d]) {  // Cue-Punkt in Frames der alten Fassung: auf die neue umrechnen
       const double q = quell_beat_von(static_cast<double>(w.cue_f[d]), dk.schlag0(), alt->basis_bpm);
@@ -679,9 +690,15 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
     quittung(a.id, a.quelle, 3, s, b);
     return;
   }
+  if (a.art == 9) {  // rollslip: roll on / release
+    roll_ausfuehren(a, s);
+    frist_neu(w, d, s);
+    return;
+  }
   const Material* m = dk.material();
   const double fpb = FRAMES_JE_MINUTE / m->basis_bpm;  // Frames je Quell-Beat
   if (a.art == 6) {  // Plan E9 sprung (§4.4; Attrappe decks.mjs 'sprung': im Loop wandert der Loop mit)
+    roll_beenden(d, s);  // rollslip: a jump during a roll starts from the shadow
     const int64_t d_f = std::llround(a.wert_beats * fpb);
     // Audit F09: der mitwandernde Loop muss im Material bleiben, sonst läuft das Deck mit Status 3 endlos still
     // Loop-Drift: mit dem längsten Durchlauf (ceil der exakten Länge), der kann ein Frame länger sein als loop_laenge()
@@ -694,6 +711,7 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
       if (dk.laeuft() ? (ziel < 0 || ziel >= m->frames) : (std::clamp<int64_t>(ziel, 0, m->frames) == kopf))
         return quittung(a.id, a.quelle, 6, s, b, "ausserhalb_bereich");
     }
+    slip_schatten_merken(d, s);
     dk.springe(s, d_f);
     frist_neu(w, d, s);
     return quittung(a.id, a.quelle, ok, s, b);
@@ -701,16 +719,19 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
   if (a.art == 7) {  // Plan E9 hotcue, phasentreu (§4.4: ziel = hc + wrap(phase(p) − phase(hc))); beendet einen Loop
     const double hc = w.hotcue[d][a.nr - 1];
     if (std::isnan(hc)) return quittung(a.id, a.quelle, 6, s, b, "ausserhalb_bereich");
+    roll_beenden(d, s);  // rollslip: phase from the shadow
     // stehend genau auf den Hotcue (Traktor; Review E9 F7: 13,3 wurde zu 40,3), laufend phasentreu zum Master
     const double p = dk.quell_beat_bei(s);
     const double x = (p - std::floor(p)) - (hc - std::floor(hc));
     const double ziel = dk.laeuft() ? hc + (x - std::floor(x + 0.5)) : hc;
+    slip_schatten_merken(d, s);
     dk.loop_aus(s);
     dk.setze_kopf(s, std::llround(frame_von(ziel, dk.schlag0(), m->basis_bpm)));
     frist_neu(w, d, s);
     return quittung(a.id, a.quelle, ok, s, b);
   }
   if (a.art == 5) {  // Plan E9 loop (§4.4): ab der Quellposition bei ab_beat, Länge in Quell-Beats; 0 = aus
+    roll_beenden(d, s);  // rollslip: a loop during a roll starts at the shadow
     if (a.wert_beats > 0.0) {
       // Loop-Drift: die exakte Länge L_beats · fpb geht mit, die Nähte liegen bei round(j · l_x) statt j · round(l_x) (bei
       // krummem fpb lief der Loop sonst gegen das Beat-Raster weg); im Material muss der längste Durchlauf ceil(l_x) liegen
@@ -721,10 +742,11 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
       const int64_t a_f = fest ? std::llround(frame_von(a.quell_beat, dk.schlag0(), m->basis_bpm)) : dk.frame_bei(s), l_f = std::llround(l_x);
       if (a_f < 0 || a_f + static_cast<int64_t>(std::ceil(l_x)) > m->frames)
         return quittung(a.id, a.quelle, 6, s, b, "ausserhalb_bereich");  // Audit F09
+      slip_schatten_merken(d, s);
       dk.loop_an(s, a_f, l_f, l_x);
     }
     else {
-      dk.loop_aus(s);
+      if (!(dk.loop_aktiv() && slip_zurueck(d, s))) dk.loop_aus(s);  // rollslip: with a shadow the head goes back onto it
       frist_neu(w, d, s);
     }
     return quittung(a.id, a.quelle, ok, s, b);
@@ -733,6 +755,7 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
     // Welle 3 (ADR 028): Start bei jedem Tempo, das Deck folgt im Varispeed (bis Welle 2 hier kein_stretcher)
     int64_t f = start_frame(a, dk);  // Keylock 6a: dieselbe Rechnung wie der Plan (deck_planen)
     if (a.verspaetet) f += s - std::llround(k.sample_at(a.ab_beat));  // phasentreu (Festlegung F5)
+    roll_slip_loeschen(d, false);  // rollslip: a start ends a roll without return
     dk.start(s, f, false, a.seq);
     if (w.stopp_offen[d]) quittung(w.stopp_id[d], w.stopp_quelle[d], 3, s, b);  // Start beendet die Stopp-Rampe
     w.stopp_offen[d] = false;
@@ -740,6 +763,7 @@ void Kern::deck_ausfuehren(DeckAktion& a, int64_t s) {
     quittung(a.id, a.quelle, ok, s, b);
     return;
   }
+  roll_slip_loeschen(d, false);  // rollslip: a stop ends a roll without return
   const int64_t ende = dk.stopp(s);  // stopp: 10-ms-Rampe, fertig an ihrem Ende
   quittung(a.id, a.quelle, ok, s, b);
   if (ende > s) {

@@ -71,7 +71,8 @@ export default {
       K.sofort(b, () => { K.tastenZiel = a.strom; return null; });
     },
     '/k/latenz': (K, a, b) => {
-      if (!/^(erz\/[1-8]|fx\/[1-4])$/.test(a.ziel) || a.samples < 0) return K.q(b, 6, 'ausserhalb_bereich');
+      // spec 3.5: the MIDI streams of the studio (1, 2, 3, 5, 6, 7, 9, 10) or an effect slot (fx/1..4), 0..48000 samples (as the core, net_ai.cpp)
+      if (!/^(erz\/(1|2|3|5|6|7|9|10)|fx\/[1-4])$/.test(a.ziel) || a.samples < 0 || a.samples > 48000) return K.q(b, 6, 'ausserhalb_bereich');
       K.sofort(b, () => { K.latenz[a.ziel] = a.samples; return null; });
     },
     '/test/klick': (K, a, b) => {

@@ -25,13 +25,24 @@ function ungehoert(K, muster, s) {
   return kanal !== undefined && offen(K, sicht(K, s), kanal) && !hsMuster(K, kanal, muster, K.uhr.beat(s));
 }
 
+// the core refuses a 65th /erz/cc in one bundle (ERZ_FENSTER_CC in generator.h)
+const ERZ_FENSTER_CC = 64;
+
 function fenster(K, m, von) {
-  const [kopf, ...evs] = m.elemente;
+  const [kopf, ...rest] = m.elemente;
   // Scheibe 3 (§4.8): /erz/ev darf nach den festen Typen 0 bis n Paare 'if' tragen
   const pruefe = (x, adr) => x && !x.bundle && x.adresse === adr && (x.typen === BEFEHLE[adr].typen ||
     (adr === '/erz/ev' && x.typen.startsWith(BEFEHLE[adr].typen) && /^(if)*$/.test(x.typen.slice(BEFEHLE[adr].typen.length))));
-  if (!pruefe(kopf, '/erz/fenster') || !evs.every((e) => pruefe(e, '/erz/ev'))) return K.protokollfehler('#bundle', 'protokoll', von);
+  // Rollslip Task 9: /erz/cc sits in the bundle next to /erz/ev, in any order
+  const evs = rest.filter((e) => e && e.adresse === '/erz/ev');
+  const ccs = rest.filter((e) => e && e.adresse === '/erz/cc');
+  if (!pruefe(kopf, '/erz/fenster') || !evs.every((e) => pruefe(e, '/erz/ev')) || !ccs.every((e) => pruefe(e, '/erz/cc')) ||
+      evs.length + ccs.length !== rest.length || ccs.length > ERZ_FENSTER_CC) return K.protokollfehler('#bundle', 'protokoll', von);
   const [strom, sendung, , , ab_beat, bis_beat] = kopf.werte;
+  // CC: cc 0..127, wert 0..1 and finite, own stream, beat inside the window; otherwise the bundle is refused (NaN fails every comparison)
+  if (!ccs.every(({ werte: [s_, , nr, beat, wert] }) => s_ === strom && nr >= 0 && nr <= 127 && wert >= 0 && wert <= 1 && beat >= ab_beat && beat < bis_beat)) {
+    return K.protokollfehler('#bundle', 'protokoll', von);
+  }
   const st = K.erz.stroeme.get(strom);
   if (!st) return K.protokollfehler('/erz/fenster', 'unbekannter_regler', von);
   const jetztBeat = K.uhr.beat(K.jetzt);
@@ -39,13 +50,20 @@ function fenster(K, m, von) {
   const neueMuster = new Set(evs.map((e) => e.werte[1]));
   const alt = K.erz.ev.filter((e) => e.strom === strom && e.beat >= ab && e.beat < bis_beat);
   K.erz.ev = K.erz.ev.filter((e) => !alt.includes(e));
-  const z = { verworfen: alt.length, anderes: alt.filter((e) => !neueMuster.has(e.muster)).length, eingefuegt: 0, zu_spaet: 0, ungehoert: 0 };
+  const altCc = K.erz.cc.filter((c) => c.strom === strom && c.beat >= ab && c.beat < bis_beat);
+  K.erz.cc = K.erz.cc.filter((c) => !altCc.includes(c));
+  const z = { verworfen: alt.length + altCc.length, anderes: alt.filter((e) => !neueMuster.has(e.muster)).length, eingefuegt: 0, zu_spaet: 0, ungehoert: 0 };
   for (const e of evs) {
     const [s_, muster, ev_id, note, beat, dauer, velocity] = e.werte;
     if (s_ !== strom) continue;
     if (beat < jetztBeat) { z.zu_spaet++; continue; }
     if (!K.mutation.has('i3c_aus') && ungehoert(K, muster, K.jetzt)) { z.ungehoert++; continue; }
     K.erz.ev.push({ strom, muster, ev_id, note, beat, dauer, velocity });
+    z.eingefuegt++;
+  }
+  for (const { werte: [, ev_id, nr, beat, wert] } of ccs) {
+    if (beat < jetztBeat) { z.zu_spaet++; continue; }
+    K.erz.cc.push({ strom, ev_id, cc: nr, beat, wert });
     z.eingefuegt++;
   }
   K.aus('/erz/quittung', [strom, sendung, z.verworfen, z.anderes, z.eingefuegt, z.zu_spaet, z.ungehoert]);
@@ -80,7 +98,7 @@ const schussArt = {
 export default {
   name: 'erzeuger',
   init(K) {
-    K.erz = { stroeme: new Map(), ev: [], gespielt: 0, ungehoert: 0 };
+    K.erz = { stroeme: new Map(), ev: [], cc: [], gespielt: 0, ungehoert: 0 };
   },
   befehle: {
     '/erz/strom': (K, a, b) => {
@@ -90,7 +108,7 @@ export default {
     '#bundle': (K, m, b, von) => fenster(K, m, von),
     '/erz/fenster': (K, a, b, von) => K.protokollfehler('/erz/fenster', 'protokoll', von),
     '/erz/ev': (K, a, b, von) => K.protokollfehler('/erz/ev', 'protokoll', von),
-    '/erz/cc': () => {},
+    '/erz/cc': (K, a, b, von) => K.protokollfehler('/erz/cc', 'protokoll', von),
     '/k/schuss': (K, a, b) => {
       K.einsortieren(K.teilNeu(b, a, 'schuss', { material_id: a.material_id, fassung: a.fassung, schuss_nr: a.schuss_nr, pad: a.pad, pegel_db: a.pegel_db }));
     },
@@ -98,6 +116,10 @@ export default {
   arten: { schuss: schussArt },
   punkte(K, s0, s1) {
     const p = [];
+    for (const c of K.erz.cc) {   // a CC is "played" at its sample: it leaves the replaceable store (the mock sends no MIDI)
+      const s = llround(K.uhr.sample(c.beat));
+      if (s >= s0 && s < s1) p.push({ s, prio: 4, seq: 0, tu: () => { K.erz.cc = K.erz.cc.filter((x) => x !== c); } });
+    }
     for (const e of K.erz.ev) {
       const s = llround(K.uhr.sample(e.beat));
       if (s >= s0 && s < s1) {

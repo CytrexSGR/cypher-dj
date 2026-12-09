@@ -25,7 +25,7 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
   'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'mix_runde', 'steckfeld', 'modulation', 'loopdeck', 'graph_studio', 'session',
   'cdj_sticks', 'cdj_stick_lesen', 'cdj_benennen', 'cdj_zuordnung', 'cdj_plan', 'cdj_export', 'cdj_bericht', 'cdj_leeren',
-  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'sendung', 'obs', 'vox', 'inhalt', 'maschine', 'ueberblick', 'gewissen', 'schritte', 'bibliothek_ordner'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
+  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'sendung', 'obs', 'vox', 'inhalt', 'maschine', 'ueberblick', 'gewissen', 'schritte', 'bibliothek_ordner', 'vorbereitung', 'bibliothek_pflege'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
   //   // 1.16 rest U5; 1.9 T2.5 proj_kits; 1.14 comping S1 T9; D1 S2 (Spec 3.5), Paket 1.18 E-b, Paket 1.13 Warp, Slice 6 Stems
 
 async function aufbau(t, antworten, env) {

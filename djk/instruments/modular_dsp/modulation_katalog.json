@@ -879,6 +879,46 @@
    "hi": 18,
    "audio": false,
    "szene": true
+  },
+  {
+   "art": "stromsvf",
+   "port": "pos",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "stromsvf",
+   "port": "reso",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "klemme",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "rchuelle",
+   "port": "tau",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 0.001,
+   "hi": 10,
+   "audio": false,
+   "szene": false
   }
  ]
 }

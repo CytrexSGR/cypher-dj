@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Neuro Current Accent",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-neuro",
+ "werte": {
+  "knob1": 0.563,
+  "knob8": 0.2,
+  "knob9": 0.6,
+  "knob10": 0.7,
+  "knob14": 0.0,
+  "knob24": 0.5,
+  "knob26": 0.615,
+  "knob27": 1.0,
+  "knob38": 1.0,
+  "knob39": 0.75,
+  "knob58": 1.0,
+  "knob59": 0.2
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "acid",
+  "charakter": [
+   "aggressive",
+   "punchy",
+   "tight"
+  ],
+  "genre": [
+   "acid",
+   "techno"
+  ],
+  "einsatz": [
+   "drop",
+   "build"
+  ],
+  "energie": 5,
+  "text": "Current filter with velocity as the accent: a hard note is louder and opens the filter further (Neuro has no accent knob), a little clamp drive."
+ },
+ "tags": [
+  "synth-neuro",
+  "stromsvf-family"
+ ],
+ "notiz": "Measured by level on render, not heard yet (2026-12-08).",
+ "angelegt": "2026-12-08T00:00:00.000Z",
+ "geaendert": "2026-12-08T00:00:00.000Z"
+}

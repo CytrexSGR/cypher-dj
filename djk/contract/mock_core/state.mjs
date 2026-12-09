@@ -22,7 +22,7 @@ export function sichere(K) {
     version: VERSION, generation: K.generation, anker: K.anker, jetzt: K.jetzt, seq: K.seq,
     karte: K.uhr.sicher(), befehle: [...K.befehle.values()], teile,
     abos: [...K.abos.values()], r, decks: K.decks, hand: K.hand?.q ?? [], hs: [...(K.hs?.values() ?? [])],
-    ki: K.ki, leds: K.leds, latenz: K.latenz, erz: K.erz ? { stroeme: [...K.erz.stroeme], ev: K.erz.ev } : null,
+    ki: K.ki, leds: K.leds, latenz: K.latenz, erz: K.erz ? { stroeme: [...K.erz.stroeme], ev: K.erz.ev, cc: K.erz.cc } : null,
   }, ersetze);
 }
 
@@ -42,7 +42,7 @@ export function stelleWieder(K, text, { jetztNs }) {
   if (z.ki) K.ki = z.ki;
   if (z.leds) K.leds = z.leds;
   if (z.latenz) K.latenz = z.latenz;
-  if (z.erz && K.erz) { K.erz.stroeme = new Map(z.erz.stroeme); K.erz.ev = z.erz.ev; }
+  if (z.erz && K.erz) { K.erz.stroeme = new Map(z.erz.stroeme); K.erz.ev = z.erz.ev; K.erz.cc = z.erz.cc ?? []; }
   const roh = z.anker.sample + (Number(jetztNs - BigInt(z.anker.mono_ns)) * SR) / 1e9;
   const blockanfang = z.anker.sample + Math.ceil((roh - z.anker.sample) / 256) * 256;
   K.jetzt = Math.max(z.jetzt, blockanfang);

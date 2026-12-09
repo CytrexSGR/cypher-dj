@@ -113,18 +113,18 @@ impl<const N: usize> Programm<N> {
             // `regler`, which `setze_regler` keeps current); a rate from anywhere else is not known without running the graph, so the
             // phase keeps the last increment (`Schritt::nach_schlaf`)
             if let Schritt::Lfo { rate, takt, l, .. } = s {
-                if *takt <= 0.0 {
-                    let quelle = *rate;
-                    for (v, lv) in l.iter_mut().enumerate() {
-                        let r = match quelle {
-                            Quelle::Fest(x) => Some(x),
-                            Quelle::Slot(i) if falten && Self::ist_gefaltet(&self.gefaltet, i) => Some(self.slots[i][v]),
-                            _ => None,
-                        };
-                        lv.weiter_mit(n, r, sr);
-                    }
-                    continue;
+                let (quelle, tq) = (*rate, *takt);
+                for (v, lv) in l.iter_mut().enumerate() {
+                    let bekannt = |q: Quelle| match q {
+                        Quelle::Fest(x) => Some(x),
+                        Quelle::Slot(i) if falten && Self::ist_gefaltet(&self.gefaltet, i) => Some(self.slots[i][v]),
+                        _ => None,
+                    };
+                    // beat-synced (a known `takt` > 0): the phase comes from the host beat at the next sample, nothing to move on
+                    if bekannt(tq).is_some_and(|t| t > 0.0) { continue; }
+                    lv.weiter_mit(n, bekannt(quelle), sr);
                 }
+                continue;
             }
             s.nach_schlaf(n);
         }

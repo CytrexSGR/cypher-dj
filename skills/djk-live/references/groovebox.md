@@ -12,6 +12,9 @@ saved boxes of the machines are listed by `maschine boxen`.
 - **TAKT-16** (`typ: "takt16"`): 16 tracks, knobs `k1..k64`. Its 16 tracks count against the 32 Cypher Modular tracks a
   live project takes: when others already use them, `neu` answers `zu_viele_bk` and its text names what occupies the pool,
   per machine or track.
+- **LOWLINE** (`typ: "lowline"`): one bass track `M<platz>.1` with knobs `k1..k31`. Besides `!` and `^` a note carries six step
+  lanes written as `werte acc|slide|penv|penvd|mod|tune`, for example `werte penv 1/16 0 . 5 . 0 . . 9` (`.` = neutral); the slide
+  time `k31` is derived by the machine and refused in text.
 - **Free box** (`typ: "frei"`): 1 to 16 tracks, each an RB-338 voice or a Cypher Modular graph, named in order:
   `maschine {aktion: "neu", platz: 2, typ: "frei", spuren: ["rb338", "bk:takt-stimme"]}`. There is no box editor; a free
   box is made from the hand or from text.

@@ -58,6 +58,13 @@ struct Befehl {
     HAND_STELLUNG = 66,    // lc3 value feedback (§4.3 /k/hand/stellung): pfad = regulator path, wert = physical position 0..1 of its control now; queued as a Griff of art stellung (position only), no pointer, no allocation, no quittung on success
     TEMPO_KARTE = 67,      // tempo map task 3 (§4.11 /k/arr/tempo_karte): an = 1 the playback's tempo map plays again (armed from the current project beat), an = 0 it is off; receipts 1 and 2 at once, no pointer
     ARR_NOTE = 58,         // sampler plan A1 task 7 (§4.11 /k/arr/note): nr = spur (1..128), politik = ton (0..127), fassung = vel (0..127, 0 = off); plays one note on a project track through Arrangement::live_note (callback thread, stamp = cycle start), no pointer, no allocation
+    // rollslip task 0 (scaffold, no behaviour yet): roll and slip on a deck, pad shots, suggestion channel, crate list, plugin latency
+    DECK_ROLL = 68,        // /k/deck/roll: deck, nr = art, wert_beats = laenge_beats (0 = release), politik, raster_beats, plan fields like DECK_LOOP
+    DECK_SLIP = 69,        // /k/deck/slip: deck, an
+    SCHUSS = 70,           // /k/schuss: material_id, fassung, nr = shot number, deck = pad, wert = pegel_db, zeiger = shot buffer
+    VORSCHLAG_KANAL = 71,  // /k/vorschlag_kanal: pfad = channel, nr = pfl row index (-1 none)
+    KISTE = 72,            // /k/kiste: zeiger = KisteListe* (parsed and checked in the net thread)
+    LATENZ = 73,           // /k/latenz: pfad = target, nr = stream (-n for fx/<n>), versatz_f = samples
   };
   int32_t art;
   int32_t an;          // KLICK: 0 oder 1; KI_STUFE: Stufe 0 bis 3
@@ -158,6 +165,8 @@ struct Ereignis {
                                      // status = wert (taste: 1 press, 0 release),
                                      // deck = quelle (0 hand_in, 1..8 midi_ein_1..8), sample = cycle start + JACK offset, beat = clock beat there
     INS_GR = 43,                    // 1.10 S4a (/e/ins_gr): pfad = ins/komp/<n> or ins/lim/<n> (T8: the pooled limiter stages), wert = gain reduction of the pooled stage in dB (>= 0), 20 Hz with the levels, only stages that ran in the last block; netz_loop sends it as /e/ins_gr ,sf (§5.5f)
+    KISTE_LADEN = 67,               // rollslip task 0 (scaffold): the crate's load request (task 19), reported to the net thread
+    SCHUSS_FREI = 68,               // rollslip task 0 (scaffold): a shot buffer or a KisteListe goes back to the net thread (zeiger), task 16 and 19
   };
   int32_t art;
   int32_t status;   // QUITTUNG: §5.1; KI: gestoppt 0/1

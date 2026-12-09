@@ -37,6 +37,11 @@ export async function starte(this: Oberflaeche): Promise<void> {
     fs.watchFile(datei, { interval: 1000, persistent: false }, hoere);
     this.felderWacht.push(() => fs.unwatchFile(datei, hoere));
   }
+  // rollslip task 12: the declared plugin latency of the instrument hosts to the core. One poll a second covers both inputs (the host status files and the
+  // MIDI targets in lebt.json); an unchanged stand sends nothing. Not persistent, stopped with the other watchers.
+  const latenzTakt = setInterval(() => this.latenzSender.pruefe(), 1000);
+  latenzTakt.unref();
+  this.felderWacht.push(() => clearInterval(latenzTakt));
   this.proj.zugang.beiStand((p) => this.notenRender.beiStand(p));
   this.proj.sitzung.setzeNotenRender(this.notenRender);
   this.proj.sitzung.beiOffen((slug) => this.merkeOffenesProjekt(slug));
@@ -51,6 +56,7 @@ export async function starte(this: Oberflaeche): Promise<void> {
   this.ladeTempoStand();   // W28 S7: the tempo the studio last ran at
   const reste = raeumeAuf(this.opt.arbeitsbestand);
   if (reste > 0) this.opt.log?.({ typ: 'aufgeraeumt', anzahl: reste, arbeitsbestand: this.opt.arbeitsbestand });
+  this.kiste.anlass();   // rollslip task 18: the crate file after the clean-up of the stock; /k/kiste goes out when the core says hello
   const importReste = raeumeImportReste(this.loopOrdner());   // S6: Arbeitsordner eines abgestürzten Loop-Imports
   if (importReste > 0) this.opt.log?.({ typ: 'loop_import_aufgeraeumt', anzahl: importReste });
   const werks = sichereWerksProbenImStandardOrdner();   // the factory samples of the amiga device: no amiga graph translates without them
@@ -201,6 +207,7 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   if (this.pumpeTimer) clearTimeout(this.pumpeTimer);
   if (this.offenerPlanTimer) { clearTimeout(this.offenerPlanTimer); this.offenerPlanTimer = null; }   // the restore that waits for the guard time
   if (this.wiederTimer) { clearTimeout(this.wiederTimer); this.wiederTimer = null; }
+  this.kiste.stoppe();
   this.vorbereiter.stoppe();
   this.abschnittLauf.stoppe();
   await this.katalogJob.schliesse();   // browser plan 1: kills a running catalogue build, at most 2 s

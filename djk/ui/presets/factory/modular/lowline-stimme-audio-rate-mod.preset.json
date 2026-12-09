@@ -1,0 +1,59 @@
+{
+ "schema": 1,
+ "name": "Audio Rate Mod",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "lowline-stimme",
+ "werte": {
+  "knob1": 0.0,
+  "knob2": 0.0,
+  "knob3": 0.15,
+  "knob4": 0.0,
+  "knob5": 0.0,
+  "knob6": 0.27691,
+  "knob7": 0.0,
+  "knob8": 0.4,
+  "knob9": 0.45,
+  "knob10": 0.4,
+  "knob11": 0.13406,
+  "knob12": 0.0,
+  "knob13": 0.85711,
+  "knob14": 0.3,
+  "knob15": 0.0,
+  "knob16": 0.0,
+  "knob17": 0.0,
+  "knob18": 0.0,
+  "knob19": 0.0,
+  "knob20": 0.0,
+  "knob21": 0.33333,
+  "knob23": 0.4205,
+  "knob24": 0.5,
+  "knob25": 0.0
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "fm",
+  "charakter": [
+   "metallic",
+   "dirty",
+   "evolving"
+  ],
+  "genre": [
+   "electro",
+   "idm"
+  ],
+  "einsatz": [
+   "drop",
+   "transition"
+  ],
+  "energie": 4,
+  "text": "The mod LFO runs at audio rate and drives both the pitch (FM) and the cutoff: the saw gets side bands that follow the key."
+ },
+ "tags": [
+  "lowline-stimme",
+  "bass-voice"
+ ],
+ "notiz": "Measured by render, not heard yet (2026-12-08).",
+ "angelegt": "2026-12-08T00:00:00.000Z",
+ "geaendert": "2026-12-08T00:00:00.000Z"
+}

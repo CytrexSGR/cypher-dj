@@ -13,13 +13,14 @@ import { stiftFehler } from '../steckfeld.ts';
 import { modulationFehler } from '../modulation_slots.ts';
 import { type InsertTraeger, makroVon } from './model_ids.ts';
 import {
-  AUTO_FORMEN, AUTO_ZIELE, BED_FORMEN, BEATS_LOOP, BEATS_RASTER, BK_GRAPH_NAME, BK_PARAMETER, type BlendZiel, type Clip, DEKODIERT, DETUNE_MAX,
+  AUTO_FORMEN, AUTO_ZIELE, BED_BRUCH, BED_FORMEN, BEATS_LOOP, BEATS_RASTER, BK_GRAPH_NAME, BK_PARAMETER, type BlendZiel, type Clip, DEKODIERT, DETUNE_MAX,
   type DekodiertZustand, ENTSTEHUNG_CODE_MAX, ENTSTEHUNG_GRAPH, FADER_MAX, FADER_MIN, FARBE, FORMAT, FORMAT_ALT2, GAIN_MAX, GAIN_MIN,
   GESAMT_CT_MAX, GESAMT_CT_MIN, GLIED_GAIN_MAX, GLIED_GAIN_MIN, GLIED_ID, type Geraet, HALL_FELDER, ID, INSERT_ARTEN_AKTIV, type Insert,
   type InsertPoolArt, KENNUNG_MAX, KIT_NAME, type KettenZiel, LOOP_MIN, type Lane, MAKRO_NAME_MAX, MAX_BEAT, MAX_GLIEDER, MAX_GRUPPEN,
   MAX_INS, MAX_INSERTS_PRO_STRANG, MAX_LANES_PRO_SPUR, MAX_LANE_PUNKTE, MAX_LATENZ_EXTRA, MAX_MAKROS, MAX_MARKER, MAX_RACK, MAX_RETURNS,
   MAX_SPUREN, MAX_VARIATIONEN, MAX_ZEILEN, type Marker, type MidiClip, type Note, type PluginZiel, RB_PARAMETER, type Rack,
-  type RackGeraet, type Return, EUKLID_OPS, LOOP_FARBEN, MASCHINEN_ZELLEN, type MaschinenZelle, MZ_TEMPO_FAKTOREN, SAMPLERATE, SCHLUESSEL_QUELLEN, SHA,
+  type RackGeraet, type Return, EUKLID_OPS, LOOP_FARBEN, MASCHINEN_ZELLEN, type MaschinenZelle, MZ_TEMPO_FAKTOREN,
+  RICHTUNGEN_GESPEICHERT, SAMPLERATE, SCHLUESSEL_QUELLEN, SHA,
     SURGE_NAME, SURGE_PARAMETER_MAX, type SchluesselQuelle, type Send,
   type SendZiel, type Spur, TAKE_ID, TAKE_NAME_MAX, TEMPO_MAX, TEMPO_MIN, TRANSPOSE_MAX, TRANSPOSE_MIN, type Take, VARIATION_NAME_MAX,
   VERBUND_ID, WARP_MODI, WARP_QUELLEN, WARP_ZIELE, WIRT_SLOTS, type Warp, ZIEL_BEREICH, type Ziel, type ZielBereich, fxPruefung, ganz, glieder,
@@ -318,8 +319,8 @@ function pruefeNote(n: unknown, wo: string): Note {
   if ('bed' in o) {
     const b = o.bed;
     const m = typeof b === 'string' ? /^!?([1-8]):([1-8])$/.exec(b) : null;
-    if (typeof b !== 'string' || !(BED_FORMEN.includes(b) || (m && Number(m[1]) <= Number(m[2])))) werfe(`${wo}.bed`,
-      `one of ${BED_FORMEN.join(' ')}, a:b or !a:b (1 <= a <= b <= 8) expected`);
+    if (typeof b !== 'string' || !(BED_FORMEN.includes(b) || BED_BRUCH.test(b) || (m && Number(m[1]) <= Number(m[2])))) werfe(`${wo}.bed`,
+      `one of ${BED_FORMEN.join(' ')}, a:b or !a:b (1 <= a <= b <= 8) or n/8 (1 <= n <= 7) expected`);
   }
   if ('retrig' in o) {
     const r = felder(o.retrig, `${wo}.retrig`, ['rate', 'vfad']);
@@ -826,7 +827,7 @@ function pruefeZellSwing(o: Record<string, unknown>, wo: string): void {
 
 // One machine cell (spec 3.3) of the track `spur` (its device decides the keys of `regler`). Ids are unique over the project (pruefeProjekt).
 export function pruefeMaschinenZelle(x: unknown, wo: string, spur: { art: string; geraet?: unknown }): MaschinenZelle {
-  const o = felder(x, wo, ['id', 'name', 'farbe', 'art', 'laenge_beats', 'noten'], ['tempo_faktor', 'swing', 'huellkurven', 'zeilen', 'regler']);
+  const o = felder(x, wo, ['id', 'name', 'farbe', 'art', 'laenge_beats', 'noten'], ['tempo_faktor', 'swing', 'huellkurven', 'zeilen', 'regler', 'richtung']);
   if (typeof o.id !== 'string' || !ID.test(o.id)) werfe(`${wo}.id`, 'ID erwartet');
   text(o.name, `${wo}.name`, 64);
   zahlIn(o.farbe, `${wo}.farbe`, 0, LOOP_FARBEN - 1, true);
@@ -836,6 +837,8 @@ export function pruefeMaschinenZelle(x: unknown, wo: string, spur: { art: string
   if ('tempo_faktor' in o && !MZ_TEMPO_FAKTOREN.includes(o.tempo_faktor as number)) werfe(`${wo}.tempo_faktor`,
     'one of 1/8, 1/4, 1/2, 3/4, 3/2, 2 expected (1 is never written)');
   pruefeZellSwing(o, wo);
+  if ('richtung' in o && !(RICHTUNGEN_GESPEICHERT as readonly unknown[]).includes(o.richtung)) werfe(`${wo}.richtung`,
+    `one of ${RICHTUNGEN_GESPEICHERT.join(', ')} expected (fwd is the default and never written)`);
   if (!Array.isArray(o.noten)) werfe(`${wo}.noten`, 'Liste erwartet');
   const ids = new Set<string>();
   (o.noten as unknown[]).forEach((n, i) => {

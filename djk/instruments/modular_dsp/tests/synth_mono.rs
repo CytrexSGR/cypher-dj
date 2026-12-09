@@ -301,8 +301,9 @@ fn ecken_der_knoepfe_bleiben_endlich_und_laut_genug_begrenzt() {
     assert!(hoechste < 2.6, "peak {hoechste}");
 }
 
-/// The knob numbers of the graph: 1..=63 (64 stays free; 58 was free until the chaos rate took it, the reverb still has one fixed decay)
-fn alle_nummern() -> Vec<usize> { (1..=63).collect() }
+/// The knob numbers of the graph: 1..=64 (64 = the filter family switch of patch_familie.py;
+/// 58 was free until the chaos rate took it, the reverb still has one fixed decay)
+fn alle_nummern() -> Vec<usize> { (1..=64).collect() }
 
 #[test]
 fn jeder_knopf_ist_benannt_und_die_nummern_sind_angehaengt() {
@@ -318,7 +319,7 @@ fn jeder_knopf_ist_benannt_und_die_nummern_sind_angehaengt() {
         (41, "ModEnv to pwm"), (42, "ModEnv to cutoff"), (43, "LFO2 rate"), (45, "LFO2 sync"), (46, "LFO2 target"), (47, "LFO2 amount"),
         (48, "Velocity depth"), (49, "Velocity to cutoff"), (50, "Master tune"), (51, "Osc1 octave"), (52, "Osc1 fine"), (53, "Chorus"),
         (55, "Delay time"), (57, "Delay mix"), (58, "Chaos rate"), (59, "Reverb mix"), (60, "Ping-pong"), (61, "Chaos to cutoff"),
-        (62, "Chaos to osc2 pitch"), (63, "Clean sub")];
+        (62, "Chaos to osc2 pitch"), (63, "Clean sub"), (64, "Filter family")];
     for (n, soll) in neu {
         assert!(name(n).eq_ignore_ascii_case(soll), "knob {n}: {} vs {soll}", name(n));
     }

@@ -298,11 +298,29 @@ fn kein_gleichanteil_und_keine_uebersteuerung_auf_der_probe() {
 }
 
 /// Knobs that legitimately do nothing on the probe, each with its reason. Everything else must change the sound.
+const LOWLINE_MOD_AUS: &str = concat!(
+    "the mod LFO acts only through Mod depth (the cutoff) and FM depth (the pitch); the probe leaves both at their default 0, where the LFO ",
+    "is not heard (tests/lowline_stimme.rs plays rate, sync, division, range, shape, phase and retrigger at the LFO output)"
+);
+const LOWLINE_LEGATO: &str = concat!(
+    "the slide acts only on a legato note (a note that starts while the previous one is held); the probe plays one single note ",
+    "(tests/lowline_stimme.rs plays the slide on two legato notes)"
+);
 const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
     ("synth-phoenix", 15, "Sound B is heard only while Morph is above 0; the probe leaves Morph at its default 0, where the output is sound A alone (tests/synth_phoenix.rs compares the two ends of Sound B at Morph 1)"),
     ("drums-909", 27, "the filter resonance acts only while the DJ filter is engaged; the probe leaves the filter at its neutral position 0.5, where it is bypassed"),
     ("drums-808", 29, "the filter resonance acts only while the DJ filter is engaged; the probe leaves the filter at its neutral position 0.5, where it is bypassed"),
     ("drums-909", 39, "Perc Level (lv_perc) scales the cowbell and the clave, which the 909 does not have: note 56 is a crash there and note 75 is silent, so no drum of the 909 belongs to this group. tests/trommeln_pegel.rs `gruppe_ist_isoliert` and measure_null.py (`drums-909`, case 'perc level has no 909 drum') pin that it changes nothing"),
+    ("lowline-stimme", 13, LOWLINE_MOD_AUS), ("lowline-stimme", 16, LOWLINE_MOD_AUS), ("lowline-stimme", 17, LOWLINE_MOD_AUS),
+    ("lowline-stimme", 18, LOWLINE_MOD_AUS), ("lowline-stimme", 19, LOWLINE_MOD_AUS), ("lowline-stimme", 20, LOWLINE_MOD_AUS),
+    ("lowline-stimme", 21, LOWLINE_MOD_AUS),
+    ("lowline-stimme", 15, concat!(
+        "Sub mode picks the pump of the sub; the probe leaves Sub level at its default 0, where no sub is heard ",
+        "(tests/lowline_stimme.rs sub_mode_k15 plays it)"
+    )),
+    ("lowline-stimme", 26, LOWLINE_LEGATO),
+    ("lowline-stimme", 31, LOWLINE_LEGATO),
+    ("lowline-stimme", 28, "Pitch env decay shapes the pitch envelope; the probe leaves Pitch env depth at its default 0, where there is no envelope"),
     ("wavetable-chor", 8, WAVE_HUELLE_AUS),
     ("wavetable-chor", 9, WAVE_HUELLE_AUS),
     ("wavetable-reese", 8, WAVE_HUELLE_AUS),
@@ -346,6 +364,7 @@ const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
     ("synth-neuro", 48, NEURO_WARP_AUS),
     ("synth-neuro", 51, NEURO_PM_AUS),
     ("synth-neuro", 52, NEURO_CHAOS_AUS),
+    ("synth-neuro", 59, NEURO_FAMILIE_AUS),
     ("synth-mono", 36, MONO_NUR_UEBER_G),
     ("synth-mono", 37, MONO_NUR_UEBER_G),
     ("synth-mono", 38, MONO_NUR_UEBER_G),
@@ -519,6 +538,9 @@ const NEURO_LFO2_AUS: &str = "rate, shape, sync and target of LFO 2 only act thr
 const NEURO_DELAY_AUS: &str = "delay time and feedback only act through Delay mix (knob 43); the probe leaves it at 0 (off by design). `neuro_freie_regler_wirken_ueber_ihr_tor` sweeps them with the mix open";
 const NEURO_WARP_AUS: &str = "warp depth and LFO 1 to warp depth only act while Warp mode (knob 46) is not Off; the probe leaves it at Off (off by design, so old presets keep their sound). `neue_freie_regler_hinter_aus_aendern_nichts` (synth_neuro.rs) pins that they change nothing then, and the feature cases of `measure_null.py` (synth-neuro-aufwertung) open the mode";
 const NEURO_PM_AUS: &str = "the phase mod ratio only acts through Phase mod (knob 50); the probe leaves it at 0 (off by design). `measure_null.py` (synth-neuro-aufwertung) renders all five ratios with the amount open";
+const NEURO_FAMILIE_AUS: &str = concat!(
+    "the clamp drive acts only at Filter family 1 (knob 58); the probe starts the switch at its vorgabe 0 = Classic (off by design). ",
+    "tests/synth_neuro_familie.rs and `measure_null.py` (synth-neuro-familie) render it with the family on");
 const NEURO_CHAOS_AUS: &str = "the chaos rate only acts through the three chaos amounts (knobs 53..55); the probe leaves them at 0.5 = 0 (off by design). `measure_null.py` (synth-neuro-aufwertung) renders it with an amount open";
 const MONO_NUR_UEBER_G: &str = "a free (class F) knob of a new module: it is heard only through that module's gate knob (MOD ENV amounts, LFO 2 amount, chorus amount, delay mix, chaos amounts), which sits at 0 by design so the default is the old sound. `mono_freie_regler_wirken_ueber_ihr_tor` (synth_mono.rs) sweeps them with the gate open";
 const POLY_MODENV_AUS: &str = "the MOD ENV shape (attack, decay, sustain, release) acts only while one of its amounts (knobs 35..38) is away from its centre; the probe leaves them at 0.5 = 0 (off by design). tests/synth_poly.rs `jeder_neue_regler_ist_hoerbar` opens the gate";
@@ -587,11 +609,11 @@ fn jeder_regler_aendert_den_klang_auf_der_probe() {
 fn neuro_freie_regler_wirken_ueber_ihr_tor() {
     let (name, json) = alle_graphen().into_iter().find(|(n, _)| n == "synth-neuro").expect("synth-neuro");
     // (knob, gate knobs set open)
-    let faelle: [(usize, &[(usize, f32)]); 13] = [
+    let faelle: [(usize, &[(usize, f32)]); 14] = [
         (29, &[(28, 0.8)]), (30, &[(28, 0.8)]), (31, &[(28, 0.8)]),
         (32, &[(36, 1.0), (35, 0.25)]), (33, &[(36, 1.0), (35, 0.25)]), (34, &[(36, 1.0), (35, 0.25)]), (35, &[(36, 1.0)]),
         (41, &[(43, 0.5)]), (42, &[(43, 0.5)]),
-        (47, &[(46, 1.0 / 3.0)]), (48, &[(46, 1.0 / 3.0)]), (51, &[(50, 0.6)]), (52, &[(53, 1.0)]),
+        (47, &[(46, 1.0 / 3.0)]), (48, &[(46, 1.0 / 3.0)]), (51, &[(50, 0.6)]), (52, &[(53, 1.0)]), (59, &[(58, 1.0)]),
     ];
     let aus: Vec<String> = parallel(&faelle, |(nr, tor)| {
         let mit = |w: f32| {

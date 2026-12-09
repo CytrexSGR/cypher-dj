@@ -295,7 +295,8 @@ export interface Entstehung { art: 'strom'; strom: 2 | 3; graph: string; regler:
 // chance (1..99 percent), wdh (2..8 hits in the step), versatz (-95..95 without 0, percent of one sixteenth): optional, never written with their default
 // spalte (2..8): the tracker note column of the note; absent = column 1 (1 is never written). Playback never reads it.
 // platz (1..32, tracker task 19): the slot of a device with a slot role (spec 7); absent = the slot the knob stands on, never written with a default.
-// bed (groove machines, spec 3.4): trig condition, one of BED_FORMEN or `a:b` / `!a:b` with 1 <= a <= b <= 8; retrig: rate index 0..16 (1/1 .. 1/80)
+// bed (groove machines, spec 3.4): trig condition, one of BED_FORMEN or `a:b` / `!a:b` with 1 <= a <= b <= 8 or `n/8` (n = 1..7);
+// retrig: rate index 0..16 (1/1 .. 1/80)
 // and velocity fade -64..64 per hit; retrig and wdh exclude each other on one note. Both are never written with a default.
 export interface Note {
   id: string; beat: number; laenge: number; ton: number; vel: number; chance?: number; wdh?: number; versatz?: number; spalte?: number; platz?: number;
@@ -303,6 +304,9 @@ export interface Note {
 }
 // the 10 fixed condition forms; with `a:b` and `!a:b` (1 <= a <= b <= 8) they make the 12 forms of spec 3.4
 export const BED_FORMEN: readonly string[] = ['pre', '!pre', 'nei', '!nei', '1st', '!1st', 'lst', '!lst', 'fill', '!fill'];
+// fraction condition `n/8` (n = 1..7): n fixed hits in 8 passes, deterministic; BED_BRUCH_MUSTER[n - 1][pass index mod 8] === 'x' means it plays
+export const BED_BRUCH = /^([1-7])\/8$/;
+export const BED_BRUCH_MUSTER: readonly string[] = ['x.......', 'x...x...', 'x..x..x.', 'x.x.x.x.', 'x.xx.xx.', 'x.xxx.xx', 'x.xxxxxx'];
 // Euclid row (groove machines, spec 3.4): two Bjorklund generators over the row length (p = pulses 0..L, r = rotation), combined by op, tro = shift
 export type EuklidOp = 'or' | 'xor' | 'and' | 'sub';
 export const EUKLID_OPS: readonly EuklidOp[] = ['or', 'xor', 'and', 'sub'];
@@ -499,16 +503,17 @@ export interface Gruppe {
   maschine?: Maschine;
 }
 // Groove machines (spec 3.2): rb338 = RB_EINHEITEN tracks (two 303 units; one track stays valid for an old workbench module), takt16 = 16 tracks
-// with the TAKT voice (TAKT_GRAPH), frei = a free box of 1..MASCHINE_SPUREN_MAX tracks, each an RB-338 voice or any Cypher Modular graph
-// (groovebox plan 3 task 5). swing 50..80 percent (absent = 50, 50 is never written), perform true or absent,
-// laenge_steps 2..128 (absent = the longest cell of the row)
-export type MaschinenTyp = 'rb338' | 'takt16' | 'frei';
-export const MASCHINEN_TYPEN: readonly MaschinenTyp[] = ['rb338', 'takt16', 'frei'];
+// with the TAKT voice (TAKT_GRAPH), lowline = ONE track with the bass voice (LOWLINE_GRAPH), frei = a free box of 1..MASCHINE_SPUREN_MAX tracks,
+// each an RB-338 voice or any Cypher Modular graph (groovebox plan 3 task 5). swing 50..80 percent (absent = 50, 50 is never written), perform
+// true or absent, laenge_steps 2..128 (absent = the longest cell of the row)
+export type MaschinenTyp = 'rb338' | 'takt16' | 'lowline' | 'frei';
+export const MASCHINEN_TYPEN: readonly MaschinenTyp[] = ['rb338', 'takt16', 'lowline', 'frei'];
 export const MASCHINE_SPUREN_MAX = 16;     // tracks of a free box at most
 export type MaschinenRaster = LoopRaster | 'ende';
 export interface Maschine { typ: MaschinenTyp; raster: MaschinenRaster; swing?: number; perform?: true; laenge_steps?: number }
 export const RB_EINHEITEN = 2;             // 303 units (member tracks) of an rb338 machine: the box has two
 export const TAKT_GRAPH = 'takt-stimme';   // the graph of every takt16 track; S1 does not check that the graph exists
+export const LOWLINE_GRAPH = 'lowline-stimme';   // the graph of the track of a lowline machine (and the mark of the track kind `bass`)
 export const MASCHINEN_ZELLEN = 16;        // slots per machine track (one bank, A01..A16)
 // Limits of the playback streams: equal to ARR_MZ_* in djk/core/include/cypherdj/arr_types.h (tests/machine_model.test.mjs pins the equality)
 export const MZ_LISTE_MAX = 2048;          // events per list = ARR_MZ_LISTE_MAX
@@ -516,10 +521,16 @@ export const MZ_STROM_MAX = 16384;         // events per stream = ARR_MZ_STROM_M
 export const MZ_SCHLEIFE_MAX = 64;         // passes in the repeating part = ARR_MZ_SCHLEIFE_MAX
 export const MZ_WIEDERGABE_MAX = 262144;   // events per playback = ARR_MZ_WIEDERGABE_MAX
 export const MZ_TEMPO_FAKTOREN: readonly number[] = [1 / 8, 1 / 4, 1 / 2, 3 / 4, 3 / 2, 2];   // SPEED; 1 is never written
+// Play direction of a machine cell (LOWLINE spec 3.4): `fwd` is the default and never stored, the other four are (machine_direction.ts).
+export const RICHTUNGEN = ['fwd', 'bwd', 'rnd', 'pp', 'pp2'] as const;
+export const RICHTUNGEN_GESPEICHERT = ['bwd', 'rnd', 'pp', 'pp2'] as const;
+export type Richtung = (typeof RICHTUNGEN)[number];
 // A machine cell (spec 3.3): the MIDI pattern of one slot of one machine track. `regler` keys: RB_PARAMETER names (rb338) or k1..k64 (bk), values 0..1.
 export interface MaschinenZelle {
   id: string; name: string; farbe: number; art: 'midi'; laenge_beats: number; tempo_faktor?: number; swing?: number; noten: Note[];
   huellkurven?: Huellkurve[]; zeilen?: Record<string, Zeile>; regler?: Record<string, number>;
+  /** play direction per pass; absent = fwd (never stored as fwd) */
+  richtung?: Richtung;
 }
 // Loop deck (two decks, 4 tracks of 8 cells each). Grid = the quantum a cell start waits for, in beats (LOOP_RASTER_BEATS).
 export type LoopRaster = '1/4' | '1/2' | '1' | 'takt' | '4takte';

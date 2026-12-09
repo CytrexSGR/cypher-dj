@@ -14,12 +14,20 @@
 #   media library venv or ffmpeg is missing, as on the runner (CI 503).
 # py-vorbereitung 0 -> 18: the runner tests of test_kind.py and test_run.py need a systemd user manager, and the real-chain tests of
 #   test_job.py and test_ausschluss.py need the media library venv and ffmpeg; the CI container has neither (measured 18, CI 503).
-cdj 7
+# instruments 55 -> 57: two tests of lowline_stimme.rs (spec rows 9a and 9b, alias of the FM path) are #[ignore]d on purpose
+#   (spec amendment 2026-12-08: 9a is met below 20 kHz, 9b within 1 dB); kept red as the exact readings, run with --ignored (CI 511).
+# py-vorbereitung 18 -> 20: test_unit.py (MIT_UNIT, transient unit needs a systemd user manager) and the by-mid real-scan test of test_job.py
+#   (needs the media library checkout) skip in the CI container, which has neither (measured 20, CI 511).
+# cdj 7 -> 14: einhaengen.test.mjs (7 tests) mounts FAT and HFS+ images and runs only with CYPHERDJ_CDJ_EINHAENGEN=1 on a host with mount
+#   rights (optional job, plan task 25); in the gate all seven skip.
+# py-carla 48 -> 49: test_instrument_host_latency.py (roll/slip plan, declared plugin latency) skips as a module where carla_backend (Carla 2.5) is not
+#   importable, as on the runner (measured in the CI container: the only new skip, CI 517/518).
+cdj 14
 core 1
 cues 3
 hand 1
-instruments 55
-py-carla 48
+instruments 57
+py-carla 49
 py-generator 1
 py-inhalt 2
 py-key_energy 1
@@ -29,4 +37,4 @@ py-workshop 2
 start-sh 1
 ui-seite 30
 ui-seriell 4
-py-vorbereitung 18
+py-vorbereitung 20

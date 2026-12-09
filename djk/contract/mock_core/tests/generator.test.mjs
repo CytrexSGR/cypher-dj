@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fahre } from '../sequences_fast.mjs';
-import { kodiereBundle } from '../osc.mjs';
+import { kodiere, kodiereBundle } from '../osc.mjs';
 import { S, ID, inhalt, arbeitsbestand, sende, erwarte, teil, hoerschein, q } from './help.mjs';
 
 const gruen = (r) => assert.ok(r.ok, r.fehler.join('\n'));
@@ -65,4 +65,42 @@ test('/erz/strom: four arguments are accepted, the old fifth kanal string is a p
   ], { cfg });
   gruen(r);
   assert.ok(r.log.some((m) => m.adresse === '/e/protokollfehler' && m.werte[0] === '/erz/strom'), 'old five-argument form is a protocol error');
+});
+
+test('/erz/cc: a lone CC is a protocol error; in a bundle it is counted, replaced like an event, and out of range refuses the bundle', () => {
+  const r = fahre([
+    sende(1000, ['/erz/strom', 'hsis', 1, 'erzeuger', 1, 'midi:1:1']),
+    erwarte(3000, q(1, 'erzeuger', 3)),
+  ], { cfg });
+  gruen(r);
+  const K = r.kern;
+  const aus = [];
+  K.sendeFn = (m) => aus.push(m);
+  const quittungen = () => aus.filter((m) => m.adresse === '/erz/quittung').map((m) => m.werte);
+  const fehler = () => aus.filter((m) => m.adresse === '/e/protokollfehler').map((m) => m.werte);
+  const kopf = (sendung, ab, bis) => ['/erz/fenster', 'iiiiddh', [1, sendung, 66, 0, ab, bis, 0n]];
+  const cc = (id, nr, beat, wert, strom = 1) => ['/erz/cc', 'iiidf', [strom, id, nr, beat, wert]];
+  const ev = (id, beat) => ['/erz/ev', 'iiiiddf', [1, 1, id, 60, beat, 0.25, 0.8]];
+  K.empfange(kodiere(...cc(1, 74, 9, 0.5)));
+  assert.deepEqual(fehler(), [['/erz/cc', 'protokoll']], 'a lone /erz/cc is a protocol error');
+  assert.deepEqual(quittungen(), []);
+  K.empfange(kodiereBundle([kopf(1, 0, 12), cc(1, 74, 9, 0.5), ev(2, 10), cc(3, 71, 8.5, 1), cc(4, 1, 0, 0)]));   // the last one is behind "now"
+  assert.deepEqual(quittungen()[0], [1, 1, 0, 0, 3, 1, 0], 'two CCs and an event inserted, one CC too late');
+  K.empfange(kodiereBundle([kopf(2, 8, 12), cc(5, 74, 9, 0.75)]));
+  assert.deepEqual(quittungen()[1], [1, 2, 3, 1, 1, 0, 0], 'the two CCs and the event of [8, 12) are replaced (the event is of another pattern)');
+  const vorher = quittungen().length;
+  const schlechte = [cc(6, 128, 9, 0.5), cc(6, -1, 9, 0.5), cc(6, 7, 9, 1.5), cc(6, 7, 9, -0.1), cc(6, 7, 9, NaN), cc(6, 7, 9, 0.5, 2), cc(6, 7, 13, 0.5)];
+  for (const schlecht of schlechte) {
+    K.empfange(kodiereBundle([kopf(3, 8, 12), schlecht]));
+  }
+  assert.equal(fehler().length, 1 + 7, 'each bad bundle is refused as protocol error');
+  assert.equal(quittungen().length, vorher, 'a refused bundle gives no receipt');
+  // the core caps a bundle at ERZ_FENSTER_CC = 64 CCs: the 65th is a protocol error and the whole bundle gives no receipt
+  const viele = (n) => Array.from({ length: n }, (_, i) => cc(10 + i, 7, 9 + (i % 3) * 0.5, 0.5));
+  K.empfange(kodiereBundle([kopf(4, 8, 12), ...viele(64)]));
+  assert.equal(quittungen().length, vorher + 1, 'a bundle with 64 CCs is accepted');
+  const fehlerVor = fehler().length;
+  K.empfange(kodiereBundle([kopf(5, 8, 12), ...viele(65)]));
+  assert.equal(fehler().length, fehlerVor + 1, 'a bundle with 65 CCs is refused as protocol error');
+  assert.equal(quittungen().length, vorher + 1, 'the refused 65-CC bundle gives no receipt');
 });

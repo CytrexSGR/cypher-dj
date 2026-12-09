@@ -275,6 +275,13 @@ int main(int argc, char** argv) {
   arr_lader.setze_kit_leser(g_kern->arr_kit_leser());  // 1.9: the loader frees a Kit only when the kit sink no longer plays it
   arr_lader.setze_kit_lader(&cdj::lade_kit);  // 1.9: the cache loads through a function pointer (arr_playback.cpp does not link kit.cpp)
   netz.verbinde_arr(aringe);
+  netz.setze_schuss_ordner(konf.arbeitsbestand);  // rollslip task 16: /k/schuss reads <arbeitsbestand>/<id>/fassungen/<v>/schuesse/<nr>.f32
+  {  // rollslip task 19: kiste.json lies next to the work stock (the page server writes it); the set base picks each entry's version; read once at start
+    std::string bestand = konf.arbeitsbestand;
+    while (bestand.size() > 1 && bestand.back() == '/') bestand.pop_back();
+    netz.setze_kiste((std::filesystem::path(bestand).parent_path() / "kiste.json").string(), start_bpm);
+    netz.kiste_start();
+  }
   netz.setze_arr_ordner(arr_ordner);  // Paket K3: Freeze im Arbeitsordner (Spec 6.14), geschrieben vom arr_faden (6.29)
   // 1.13 Slice 2 (ADR 031 Teil 2): das Warp-Werk für COMPLEX und TONES. Pool, Ringe und Bungee-Instanzen entstehen hier, vor jack_activate und mlockall (der Speicher
   // wird mitgesperrt); die Fäden warten auf den Callback, ihre Priorität setzt ein eigener Faden, sobald der JACK-Faden seine kennt. Ohne Bungee im Bau: kein

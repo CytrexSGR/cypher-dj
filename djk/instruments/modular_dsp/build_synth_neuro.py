@@ -318,7 +318,8 @@ namen_von(vc)
 
 # ---- DELAY (41..43) and REVERB (45; 44 stays free: one fixed 2.2 s hall, no decay knob). The sub stays dry on `aus.x` ------------
 # ---- SUB CLEAN (57): off (default) = the signal as before; on = a second 24 dB crossover high-pass behind the soft ceiling, which removes the
-# ceiling's intermodulation floor below 100 Hz (sub at the worst corner about -43 dB re the line off, below -60 dB on). The high-pass runs all
+# dirt layer's own content below 100 Hz (partials under the crossover skirt, sidebands around 55 Hz; measured: the ceiling adds a few dB at most,
+# see tests/synth_neuro.rs). The sub at the worst corner is about -43 dB re the line off and below -60 dB on. The high-pass runs all
 # the time; the switch-mode `wahl` passes the selected path unchanged, so off is bit-equal to the graph without it. The sub joins after.
 ui = ab._Info()
 sc = ab._wahl_knopf(G, ui, "sc_k", 57, "Sub clean", 2, 0)

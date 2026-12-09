@@ -180,14 +180,14 @@ def test_the_core_unit_is_named_per_instance():
 def test_a_pause_file_or_a_running_core_is_not_silent_otherwise_it_is(tmp_path):
     pause = tmp_path / "pause"
     aktiv = {"cypherdj-kern-j": False}
-    u = ruhe.pruefe("j", pause=pause, kern_aktiv=lambda e: aktiv.get(e, True))
+    u = ruhe.pruefe("j", pause=pause, kern_aktiv=lambda e: aktiv.get(e, True), cdj_aktiv=lambda: False)
     assert (u.still, u.grund) == (True, "")
     aktiv["cypherdj-kern-j"] = True
-    u = ruhe.pruefe("j", pause=pause, kern_aktiv=lambda e: aktiv.get(e, True))
+    u = ruhe.pruefe("j", pause=pause, kern_aktiv=lambda e: aktiv.get(e, True), cdj_aktiv=lambda: False)
     assert (u.still, u.grund) == (False, "kern")
     pause.write_text("")
-    assert ruhe.pruefe("j", pause=pause, kern_aktiv=lambda e: False).grund == "pause"
-    assert ruhe.still("j", pause=pause, kern_aktiv=lambda e: False) is False
+    assert ruhe.pruefe("j", pause=pause, kern_aktiv=lambda e: False, cdj_aktiv=lambda: False).grund == "pause"
+    assert ruhe.still("j", pause=pause, kern_aktiv=lambda e: False, cdj_aktiv=lambda: False) is False
 
 
 def test_without_systemctl_there_is_no_core(monkeypatch):
@@ -254,6 +254,39 @@ def test_a_stage_that_fails_twice_gives_error_and_the_next_track_runs(tmp_path, 
     zeile = auftrag.Auftrag(tmp_path / "zustand" / pfade.AUFTRAG).zeile(shas[0])
     assert zeile.stufe == "analyse" and zeile.grund == "RuntimeError: kaputt analyse" and zeile.versuche == 1
     assert _stand(tmp_path)["fehler"] == 1 and _stand(tmp_path)["letzte_nacht"]["fehler"] == 1
+
+
+def test_the_morning_summary_counts_failures_by_kind_unreachable_tracks_and_the_time_waiting_for_music(tmp_path, d):
+    shas = _posten(tmp_path, 3)
+    liste = [stub_stufe(d, "analyse", fehl={shas[0], shas[1]})]
+    still = Schalter(False)
+    l = _lauf(tmp_path, liste, ruhe=still)
+    erg = _im_hintergrund(l)
+    assert _warte_bis(lambda: (tmp_path / "zustand" / pfade.STAND).exists() and _stand(tmp_path).get("pause_grund") == "musik", 5.0)
+    time.sleep(1.0)
+    still.still = True
+    erg["thread"].join(30)
+    assert erg["rc"] == 0
+    n = _stand(tmp_path)["letzte_nacht"]
+    assert (n["fertig"], n["fehler"]) == (1, 2)
+    assert n["gruende"] == {"RuntimeError": 2}                          # by kind, not by the full text with names in it
+    assert n["pausiert_s"] >= 0.9 and n["pausiert_s"] <= n["dauer_s"] + 1
+    assert n["ohne_datei"] == 0 and n["tempo_s_je_track"] is not None
+    assert [z for z in _journal(tmp_path) if z.get("ereignis") == "ende"][-1]["gruende"] == {"RuntimeError": 2}
+
+
+def test_the_summary_of_a_run_with_a_missing_file_counts_it_as_unreachable_not_failed(tmp_path, d):
+    _posten(tmp_path, 2, dateien=False)
+    assert _lauf(tmp_path, [stub_stufe(d, "analyse")]).laufe() == 0
+    st = _stand(tmp_path)
+    # no track was prepared and none failed: the line of an earlier night would stay, and there is none: no summary at all
+    assert st["ohne_datei"] == 2 and "letzte_nacht" not in st
+
+
+def test_the_reason_kinds_of_the_summary():
+    k = lauf.grund_art
+    assert [k(g) for g in ("zeitlimit", "haengt", "speicher", "RuntimeError: kaputt", "ValueError: x: y", "rc 2", "", "zu wenige Schlaege: 0 < 8")] == [
+        "zeitlimit", "haengt", "speicher", "RuntimeError", "ValueError", "rc", "unbekannt", "zu wenige Schlaege"]
 
 
 def test_a_failure_that_gets_through_on_the_second_attempt_is_not_a_failure(tmp_path, d):
@@ -338,7 +371,8 @@ def test_the_state_file_shows_what_runs_while_it_runs(tmp_path, d):
     (d / "haenge").write_text("")
     erg = _im_hintergrund(_lauf(tmp_path, [stub_stufe(d, "analyse")], jobs=2, bis=datetime.now() + timedelta(minutes=5)))
     assert _warte_bis(lambda: len([1 for w, n, s in aufnahmen(d) if w == "start"]) == 2)
-    assert _warte_bis(lambda: len(_stand(tmp_path).get("aktuell", [])) == 2)
+    # the state file is a snapshot every beat: a track is listed (stage "") a moment before its stage is named, so wait for the named stages
+    assert _warte_bis(lambda: [a["stufe"] for a in _stand(tmp_path).get("aktuell", [])] == ["analyse", "analyse"])
     st = _stand(tmp_path)
     assert (st["laeuft"], st["pid"], st["jobs"], st["gesamt"], st["offen"]) == (True, os.getpid(), 2, 2, 2)
     assert {a["sha"] for a in st["aktuell"]} == set(shas) and {a["stufe"] for a in st["aktuell"]} == {"analyse"}
@@ -401,6 +435,7 @@ def test_music_starting_ends_all_three_children_within_five_seconds_and_the_run_
     erg["thread"].join(30)
     assert erg["rc"] == 0 and set(_zustaende(tmp_path).values()) == {"fertig"} and sorted(_enden(d)) == sorted(("analyse", s) for s in shas)
     assert "pause_grund" not in _stand(tmp_path)
+    assert _stand(tmp_path)["letzte_nacht"]["pausiert_s"] > 0
 
 
 def test_no_child_is_started_while_it_is_not_silent(tmp_path, d):

@@ -90,6 +90,9 @@ int main() {
   { cdj::osc::Schreiber s(v::k_led); s.h(31).s("leitstand").s("deck1_loop").i(1); g.sende(s); }
   PRUEF(g.warte("/q", 500));
   PRUEF(g.h(0) == 31 && g.i(2) == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
+  { cdj::osc::Schreiber s(v::k_led); s.h(134).s("leitstand").s("deck1_roll").i(1); g.sende(s); }  // rollslip: kern-owned like deck1_loop
+  PRUEF(g.warte("/q", 500));
+  PRUEF(g.h(0) == 134 && g.i(2) == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
   { cdj::osc::Schreiber s(v::k_led); s.h(32).s("leitstand").s("vorschlag").i(4); g.sende(s); }
   PRUEF(g.warte("/q", 500));
   PRUEF(g.h(0) == 32 && g.i(2) == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));

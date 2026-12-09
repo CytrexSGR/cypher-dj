@@ -2,9 +2,9 @@
 import { DECKS } from './curves.js';
 import { CONTAINER, playerKanal } from './kanaele.js';
 import { Laufansicht, Uebersicht, Kopf, SR, leseWelle, ersteVolleEins } from './wave.js';
-import { einsHinweis, EINS_HINWEIS_TEXT, KOPIE_TEXT, variText, keylockStand } from './messages.js';
+import { einsHinweis, EINS_HINWEIS_TEXT, KOPIE_TEXT, variText, keylockStand, kisteText } from './messages.js';
 import { $, $$, BUCHSTABE, LADE_DECKS, deckAnsicht, klasseLaden, melde, zustand } from './page_state.js';
-import { bindeDeckBedienung, holeHotcues, holeLoop, holeRaster, loopAktiv } from './deck_griffe.js';
+import { bindeDeckBedienung, holeHotcues, holeLoop, holeRaster, holeSlip, loopAktiv } from './deck_griffe.js';
 import { filtere, zeigeReiterInfo } from './seitenrahmen.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { zeigeExport } from './live_view.js';
@@ -40,6 +40,11 @@ export function baueZug(z, k) {
   for (const e of $$('[data-wert-teil]', z)) e.dataset.wert = `${k}/${e.dataset.wertTeil}`;
   $('[data-kanal]', z).dataset.kanal = k;
   for (const b of $$('[data-fxzuweisung]', z)) b.dataset.kanal = k;
+}
+
+// The crate selection (encoder on the controller) shows in the header of every deck; an empty crate hides the line
+export function zeigeKiste(f) {
+  for (const z of $$('[data-kiste]')) { z.textContent = f?.n > 0 ? kisteText(f) : ''; z.hidden = !(f?.n > 0); }
 }
 
 // ---------- Bestand ----------
@@ -121,6 +126,7 @@ async function ladeDeckWelle(n, f) {
     const w = leseWelle(buf);
     a.lauf.setzeWelle(w, a.raster); a.ueber.setzeWelle(w);
     holeHotcues(n);   // Plan E9: marks and pads of the loaded version; it also fetches the section bands (holeAbschnitte)
+    holeSlip(n);      // the SLIP key follows the version on the deck (the core clears slip on load)
     holeRaster(n);    // Plan Grid
   } catch (err) { if (a.id === schluessel) melde(`Waveform deck ${BUCHSTABE[n]}: ${err.message}`, true); }
 }
@@ -134,7 +140,7 @@ export function zeigeDeck(n) {
   const status = z ? z.status : (id ? 1 : 0);
   const st = $('[data-status]', d);
   st.textContent = status === 0 ? 'EMPTY' : STATUS_TEXT[status] ?? String(status);
-  st.className = `status ${status >= 2 ? 'laeuft' : status === 1 ? 'geladen' : ''}`;
+  st.className = `status ${status >= 2 ? 'laeuft' : status === 1 ? 'geladen' : ''}${status === 4 ? ' roll' : ''}`;
   for (const t of $$('[data-taste]', d)) t.disabled = status === 0;
   for (const t of $$('.bedienreihe button', d)) t.disabled = status === 0;   // Plan E9
   const la = loopAktiv(z);

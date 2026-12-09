@@ -157,7 +157,9 @@ fn retrigger_is_click_free() {
     let tr = [1000usize, 1007, 3333, 3340, 9000];
     let o = links(&lauf(&d, &e(1, false), SR, 20_000, |i| ein(GRUND, i == 0 || tr.contains(&i))));
     let m = o.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
-    assert!(m <= 2.0 * eigen, "max jump {m} vs file {eigen}");
+    // sine from a zero crossing, at most two fading runs: the new hit starts at full level while the old passes fade out under it, their
+    // steps add, 1 + 1 + 89/96 times the file's own largest step at most, never a jump of the level
+    assert!(m <= 3.0 * eigen, "max jump {m} vs file {eigen}");
 }
 
 #[test]
@@ -166,15 +168,15 @@ fn retrigger_fade_ramps() {
     let t0 = 500;
     let o = links(&lauf(&d, &e(1, false), SR, 1500, |i| ein(GRUND, i == 0 || i == t0)));
     assert!(o[..t0].iter().all(|v| *v == 0.5), "before the retrigger");
-    for i in t0 + 1..t0 + FADE {
-        assert!(o[i] < o[i - 1], "fade-out not decreasing at +{}: {} {}", i - t0, o[i - 1], o[i]);
+    // the new hit starts on the trigger sample (0.5); the old pass fades out under it over FADE samples
+    for k in 0..FADE {
+        let soll = 0.5 * ((FADE - k) as f32 / FADE as f32) + 0.5;
+        assert!((o[t0 + k] - soll).abs() < 1e-6, "at +{k}: {} vs {soll}", o[t0 + k]);
+        if k > 0 {
+            assert!(o[t0 + k] < o[t0 + k - 1], "fade-out not decreasing at +{k}: {} {}", o[t0 + k - 1], o[t0 + k]);
+        }
     }
-    assert_eq!(o[t0], 0.5);
-    for i in t0 + FADE + 1..t0 + 2 * FADE {
-        assert!(o[i] > o[i - 1], "fade-in not increasing at +{}: {} {}", i - t0, o[i - 1], o[i]);
-    }
-    assert!(o[t0 + FADE] < o[t0 + FADE + 1]);
-    assert!(o[t0 + 2 * FADE..].iter().all(|v| *v == 0.5), "after the fade");
+    assert!(o[t0 + FADE..].iter().all(|v| *v == 0.5), "after the fade the new hit is alone");
 }
 
 #[test]
@@ -393,10 +395,10 @@ fn retrigger_while_the_release_still_runs() {
         let sprung = ((ein[i + 1].0 - ein[i].0) as f64).abs();
         assert!(sprung < 0.2, "sample {i}: step {sprung}");
     }
-    // the old pass fades out over FADE samples, then the new hit starts from the slice start with its own fade-in; after that it is
+    // the new hit starts on the trigger sample from the slice start, the old pass fades out under it over FADE samples; after that it is
     // the lone hit, sample for sample (the running release does not leak into it)
     let allein = note_lauf(&d, wahl(1.0, 0.0, 100.0), 0, 100_000, &[], 8000);
-    let start = 3000 + FADE;
+    let start = 3000;
     for k in FADE..FADE + 2000 {
         assert_eq!(ein[start + k].0.to_bits(), allein[k].0.to_bits(), "offset {k}");
     }

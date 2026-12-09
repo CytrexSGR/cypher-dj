@@ -80,6 +80,8 @@ button:focus-visible, .regler:focus-visible { outline: 2px solid var(--farbe, va
 .decktitel { color: var(--dim); font-size: 12px; letter-spacing: .18em; font-weight: 700; }
 .status { margin-left: auto; font-size: 12px; letter-spacing: .14em; font-weight: 700; padding: 5px 12px;
   border-radius: 20px; border: 1px solid var(--line); color: var(--dim); }
+.kistezeile { margin-left: auto; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.kistezeile:not([hidden]) + .status { margin-left: 12px; }
 .status.laeuft { color: #0e0f12; background: var(--farbe); border-color: var(--farbe); }
 .status.geladen { color: var(--text); }
 .titel { font-size: 28px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -378,10 +380,10 @@ body.lib-zu #bestand .tabelle { display: none; }
 .bedienreihe { display: flex; align-items: center; gap: 10px; font-size: 11px; min-width: 0; flex-wrap: wrap; row-gap: 4px;   /* loop lengths 32 and 64 widen the row: wrap instead of cutting the grid buttons */ }
 .bedienreihe button { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; min-width: 22px; }
 .bedienreihe button:disabled { opacity: 0.35; }
-.raster, .pads, .loopreihe, .gridreihe { display: flex; gap: 3px; }
+.raster, .pads, .loopreihe, .rollreihe, .gridreihe { display: flex; gap: 3px; }
 .gridreihe output { min-width: 58px; text-align: center; font: 12px/24px var(--mono, monospace); white-space: nowrap; }
 .gridreihe [data-gridfix].offen { background: var(--farbe); border-color: var(--farbe); color: #0e0f12; }
-.raster button.an, .loopreihe button.an { background: var(--farbe); border-color: var(--farbe); color: #0e0f12; }
+.raster button.an, .loopreihe button.an, .rollreihe button.an { background: var(--farbe); border-color: var(--farbe); color: #0e0f12; }
 .pad { width: 24px; }
 .pad.leer { border-style: dashed; color: var(--dim); }
 .pad.shot { background: #58d66b; border-color: #58d66b; color: #0e0f12; }
@@ -389,6 +391,10 @@ body.lib-zu #bestand .tabelle { display: none; }
 [data-cuesvorschlag] { min-width: 24px; white-space: nowrap; }
 [data-cuesvorschlag]:disabled { opacity: 0.35; }
 .loopreihe [data-loopan] { margin-left: 4px; }
+.rollreihe { align-items: center; }
+.rollreihe > label { color: var(--dim); font-weight: 700; letter-spacing: 0.1em; font-size: 10px; margin-right: 2px; }
+.rollreihe button { touch-action: none; user-select: none; }
+.status.laeuft.roll { background: #ffd23f; border-color: #ffd23f; }
 .lauf { cursor: grab; touch-action: none; }
 .lauf:active { cursor: grabbing; }
 .ueber { cursor: pointer; }

@@ -104,6 +104,6 @@ def test_cli_names_the_four_commands_in_its_usage(tmp_path):
 
 
 def test_cli_later_commands_say_so_instead_of_doing_nothing(tmp_path):
-    for kommando in ("stand", "pflege"):
+    for kommando in ("stand",):
         r = _cli(tmp_path, kommando)
         assert r.returncode == 2 and "not built yet" in r.stderr, kommando

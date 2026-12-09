@@ -454,6 +454,7 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   kette_abgelehnt: 'the chain stopped: the core refused its next launch',
   maschine_fehlt: 'the place holds no machine of that kind (or the track is not a machine track)',
   zu_viele_durchlaeufe: 'the machine row needs more than 64 passes to repeat (the conditions a:b and chance do not fit); simplify the conditions',
+  durchlauf_zu_lang: 'a cell pass of direction pp or pp2 is longer than 256 beats at its speed; shorten the cell or raise the speed',
   zu_viele_ereignisse: 'the pattern unrolls into more events than the playback can hold; shorten it or reduce retrig, repeats or conditions',
   keine_uhr: 'the core clock is not known yet; no launch can be aimed at a grid point',
   nicht_umgesetzt: 'this route is not implemented yet',
@@ -621,6 +622,12 @@ export const GRUND_TEXT: Readonly<Record<string, string>> = {
   ziel_loeschen_laeuft: 'a broadcast target that is live cannot be changed or deleted; stop the broadcast first',
   ordner_scan_laeuft: 'another source folder is being read right now',
   ordner_unerreichbar: 'this source folder is not reachable right now (drive off or folder missing)',
+  vorbereitung_laeuft: 'a preparation run is already running; this call joined it',
+  vorbereitung_musik: 'music is playing: the run works only after the studio has been silent for 10 minutes',
+  vorbereitung_fehler: 'the preparation run or its queue could not be reached',
+  vorbereitung_unbekannt: 'one of the tracks is not in the media library',
+  vorbereitung_pflege_fehler: 'the library care report could not be made (is the media library reachable?)',
+  vorbereitung_ausblenden_fehler: 'the list of hidden tracks could not be saved',
 };
 
 // Text zu einem Grund; ein Grund ohne Eintrag bekommt einen englischen Rückfall (der Test hält die Tabelle vollständig)

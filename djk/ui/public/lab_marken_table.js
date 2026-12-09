@@ -26,8 +26,6 @@ export const LAB_ZEILEN = [
   { zeile: "Tracker: import of MOD files", seite: [".t-import"] },
   { zeile: "Time signatures n/4 (2/4 to 12/4)", seite: null },
   { zeile: "Time signatures 6/8, 7/8 and other eighths", seite: null },
-  { zeile: "Takes and comping (audition, comp lanes)", seite: [".p-takekopf"] },
-  { zeile: "Foreign plugins (VST3, LV2) hosted through Carla in their own processes", seite: [".plugin-gruppe h4"] },
   { zeile: "Plugin parameter learning and panels", seite: null },
   { zeile: "Windows plugins through yabridge and Wine", seite: null },
   { zeile: "Native Instruments (Kontakt) route", seite: null },

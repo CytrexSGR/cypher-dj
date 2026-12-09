@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 import mk2_box as B
 
-TYPEN = {"takt16": "TAKT-16", "rb338": "RB-338", "frei": "BOX"}
+TYPEN = {"takt16": "TAKT-16", "rb338": "RB-338", "lowline": "LOWLINE", "frei": "BOX"}
 SPALTE = 64                 # width of one track cell
 ZEILEN_Y = (16, 40)         # top of the two track rows
 BOX_Y = (18, 38)            # step boxes: top and bottom edge

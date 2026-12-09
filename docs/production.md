@@ -245,7 +245,7 @@ only. Instrument tracks have take lanes too: a MIDI recording in replace mode ke
 (a note held across the loop end is cut there), the track gets the last complete pass, and comping and auditioning work as on
 audio tracks, without seam fades. Stream tracks have no take lanes.
 
-Takes and comping are labs: they are not part of the 1.0 promise and can change. Bounce, merge and resample are part of 1.0. See [features](features.md), "Labs".
+Takes and comping are part of 1.0: the tour step `j3.take` records two takes and proves the comp in the exported audio, but a person has not yet judged it by ear. Bounce, merge and resample are part of 1.0 as well.
 
 Merge Tracks renders two or more tracks into one new audio track. Bounce Track in Place replaces a track's clips with its
 rendered audio and keeps the old ones in a lane named Before bounce; Bounce to New Track puts the render on a new track;
@@ -262,7 +262,7 @@ undo step. The button is disabled until a project is open. The dialog was tested
 
 ## Presets
 
-A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 461 factory presets,
+A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 469 factory presets,
 your own, and collections of samples, presets and devices. The Hall presets cannot be applied yet: applying one is refused, because the Hall of a return is another device. Presets are described with words from one closed vocabulary,
 and the agent can search them by those words. Drag a preset onto a track, a stage or a strip row, or save the current
 state of a target as a new preset.

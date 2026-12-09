@@ -69,12 +69,12 @@ test('every head has seven type keys and the MACHINE key with its title; place 2
   assert.equal(kopfText(1), 'EMPTY');
 });
 
-test('clicking MACHINE opens the menu (RB-338, TAKT-16, the parked group); a second click and Esc close it', async () => {
+test('clicking MACHINE opens the menu (RB-338, TAKT-16, LOWLINE, the parked group); a second click and Esc close it', async () => {
   taste(1, 'maschine').click();
   const m = menue();
   assert.ok(m !== null);
   assert.equal(m.getAttribute('role'), 'menu');
-  assert.deepEqual(m.querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'TAKT-16 (parked: Bass)']);
+  assert.deepEqual(m.querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'TAKT-16 (parked: Bass)']);
   assert.equal(attrappe.body.querySelectorAll('.ma-wahl').length, 1);
   taste(1, 'maschine').click();
   assert.ok(menue() === null, 'a second click closes');
@@ -105,7 +105,7 @@ test('RB-338 sends /maschine/neu and reads /lage; the parked entry sends /plaetz
 
 test('place menu lists boxes below the types; a box posts /maschine/modul, a refusal shows its sentence', async () => {
   taste(1, 'maschine').click(); await warte();
-  assert.deepEqual(menue().querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'TAKT-16 (parked: Bass)', 'Acid box (box)']);
+  assert.deepEqual(menue().querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'TAKT-16 (parked: Bass)', 'Acid box (box)']);
   frisch();
   menue().querySelectorAll('[data-ma-box="acid-box"]')[0].click(); await warte();
   assert.deepEqual(posts(), [['/maschine/modul', { slug: 'acid-box', platz: 1 }]]);
@@ -302,7 +302,7 @@ test('free box reads FREE BOX and the menu has no empty free entry', async () =>
   nurEnglisch(kopf(4)); nurEnglisch(knoten(4));
   taste(1, 'maschine').click();
   const namen = menue().querySelectorAll('button').map((b) => b.textContent);
-  assert.deepEqual(namen.slice(0, 2), ['RB-338', 'TAKT-16']);
+  assert.deepEqual(namen.slice(0, 3), ['RB-338', 'TAKT-16', 'LOWLINE']);
   assert.ok(!namen.includes('FREE BOX'), 'no entry makes an empty free box');
   assert.equal(menue().querySelectorAll('[data-ma-typ="frei"]').length, 0);
   assert.ok(namen.includes('FREE BOX (parked: Spare)'), namen.join('|'));

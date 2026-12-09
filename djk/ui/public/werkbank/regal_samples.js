@@ -3,6 +3,7 @@
 // Routes (page server): GET /sampler/dateien, GET /sampler/datei/hoer, POST /sampler/datei/spur. All class names carry the prefix w-smp-
 // (regal.css and dock.css both style .w-karte*, a collision there caused a bug before).
 import { bindeQuellenDialog, QUELLEN_TEXT } from './sources_dialog.js';
+import { spurGesperrt, spurTitel } from './module_entsteht.js';
 
 export const SAMPLES_TEXT = {
   hint: 'click plays a file · arrow keys move and play · Enter or TO TRACK puts it on a new track',
@@ -188,16 +189,17 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
   // ---- TO TRACK ----
   const zeigeKnoepfe = () => {
     for (const b of liste.querySelectorAll('[data-w="samples-spur"]')) {
-      b.disabled = !st.projekt || macht;
-      b.setAttribute('title', st.projekt ? SAMPLES_TEXT.spurTitel : SAMPLES_TEXT.keinModul);
+      b.disabled = spurGesperrt(st, macht);
+      b.setAttribute('title', spurTitel(st, SAMPLES_TEXT.spurTitel, SAMPLES_TEXT.keinModul));
     }
   };
   async function zuSpur(z) {
     if (macht) return;
-    if (!st.projekt) { ctx.melde(SAMPLES_TEXT.keinModul, true); return; }
-    const slug = st.slug;
+    if (!st.projekt && !st.entsteht) { ctx.melde(SAMPLES_TEXT.keinModul, true); return; }
     macht = true; zeigeKnoepfe();
     try {
+      if (st.entsteht && !(await ctx.warteAufModul())) return;   // the module did not come: its own message says why
+      const slug = st.slug;
       const r = await ctx.holeJson('/sampler/datei/spur', { wurzel, rel: z.rel });
       if (r.status !== 200 || !r.j?.projekt) { ctx.melde(refusalText(r), true); return; }
       if (st.slug !== slug) { ctx.melde('The track was added to the module you just left.'); return; }
@@ -220,8 +222,8 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
     } else { balkenText.textContent = ''; balkenVarianten.textContent = ''; balkenVarianten.hidden = true; }
     balkenLauf.textContent = fortschritt ?? ''; balkenLauf.hidden = fortschritt === null;
     balkenKnopf.hidden = !instrument;
-    balkenKnopf.disabled = !st.projekt || laeuft();
-    balkenKnopf.setAttribute('title', !st.projekt ? SAMPLES_TEXT.keinModul : laeuft() ? SAMPLES_TEXT.baut : SAMPLES_TEXT.instrumentTitel);
+    balkenKnopf.disabled = spurGesperrt(st, laeuft());
+    balkenKnopf.setAttribute('title', laeuft() ? SAMPLES_TEXT.baut : spurTitel(st, SAMPLES_TEXT.instrumentTitel, SAMPLES_TEXT.keinModul));
   }
   function stoppePoll() { pollNr++; clearTimeout(pollUhr); pollUhr = null; }
   // asks for the progress now and then every ctx.laufMs (500 ms) while `weiter()` holds; a newer poll or stoppePoll() drops an old answer
@@ -242,9 +244,11 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
   const beobachteFremdenLauf = () => starteDenPoll(() => aktiv && lauf?.laeuft === true, () => { lauf = null; zeichneBalken(); ctx.beiInstrumentGebaut?.(); });
   async function baueInstrument() {
     if (laeuft() || !instrument) return;
-    if (!st.projekt) { setzeHinweis(SAMPLES_TEXT.keinModul); return; }
-    const slug = st.slug;
+    if (!st.projekt && !st.entsteht) { setzeHinweis(SAMPLES_TEXT.keinModul); return; }
     baut = true; lauf = null; zeichneBalken(); setzeHinweis(null);
+    // a module is being created: wait for it (module_entsteht.js); the build starts only when it stands, and the track goes to it
+    if (st.entsteht && !(await ctx.warteAufModul())) { baut = false; zeichneBalken(); return; }   // the module did not come: its own message says why
+    const slug = st.slug;
     starteDenPoll(() => baut);
     let r;
     try { r = await ctx.holeJson('/sampler/instrument', { wurzel, ordner, spur: true }); }
@@ -406,6 +410,7 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
   });
 
   ctx.beimProjekt.push(() => { if (aktiv) { zeigeKnoepfe(); zeichneBalken(); } });
+  ctx.beimEntsteht.push(() => { if (aktiv) { zeigeKnoepfe(); zeichneBalken(); } });
   ctx.beimSichtwechsel.push((sichtbar) => { if (!sichtbar) stoppe(); else if (aktiv) { host.replaceChildren(wurzelEl); ladeAlles(); if (!baut) beobachteFremdenLauf(); } });
 
   return {

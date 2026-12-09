@@ -3,6 +3,8 @@
 
     python3 measure_null.py run <graph> [--alt <git-ref>]     exit 0 only if every case below holds
     python3 measure_null.py list                              the registered graphs
+    python3 measure_null.py run lfo-bestand [--alt <git-ref>] [--alt-baum <dir>] engine null proof of the lfo extension (see `bestand`)
+    python3 measure_null.py run glatt-bestand [--alt <git-ref>] [--alt-baum <dir>] engine null proof of the glatt extension (same harness)
 
 Three sets of cases per graph, rendered with the release example `render_kit` (32-bit float WAV, so "equal" means every sample
 bit for bit, not just after 16-bit rounding):
@@ -132,6 +134,14 @@ GRAPHEN = {
                   ("chaos cutoff fast", {61: 1.0, 58: 1.0}), ("chaos cutoff slow", {61: 1.0, 58: 0.0}),
                   ("chaos both and sub", {61: 0.75, 62: 0.75, 63: 0.5}, "rampe")],
         gleich_faelle=[(f"chaos rate {w} alone ({p})", {58: w}, p) for w in (0.0, 1.0) for p in ("linie", "rampe")]),
+    # synth-mono family switch (LOWLINE Task 21, patch_familie.py): knob 64, 0 = the old chain, 1 = the stromsvf chain (filter, clamp drive, sub pump).
+    # The old side is the merge base with main (the graph before the patch: no commit of the branch touched synth-mono.json before it). Null cases:
+    # the default and every factory preset synth-mono has today (linie and rampe), all byte equal; feature on: the switch at 1 alone, with the chord
+    # probe, with the sub knob up and with high resonance.
+    "synth-mono-familie": Graph(
+        neu=MONO, alt_ref="0d14d38c0", presets_extra=SYNTH_MONO_ALLE, neue=(64,), null_proben=("rampe",),
+        merkmale=[("family 1", {64: 1.0}), ("family 1, chord", {64: 1.0}, "rampe"), ("family 1, sub up", {64: 1.0, 9: 1.0}),
+                  ("family 1, reso up", {64: 1.0, 2: 0.9}), ("family 1, drive up", {64: 1.0, 30: 1.0}, "rampe")]),
     # synth-neuro (Task 13): knobs 25..45 (44 stays free). LFO 2 target knob = option / 4 (Cutoff Fold Pitch Drive Amp); the sync knob
     # position 3 / 6 = 1/4 note. Velocity depth is class G here (the old graph has no velocity path, see build_synth_neuro.py).
     "synth-neuro": Graph(neu=NEURO, presets_extra=tuple("synth-neuro-" + n for n in (
@@ -172,6 +182,15 @@ GRAPHEN = {
     "synth-neuro-sub-clean": Graph(
         neu=NEURO, alt_ref="b0d88af2f", presets="synth-neuro", neue=(57,), null_proben=("rampe",),
         merkmale=[("sub clean on", {57: 1.0}), ("sub clean on, chord", {57: 1.0}, "rampe")]),
+    # synth-neuro family switch (LOWLINE Task 22, patch_familie.py): knob 58, 0 = the old chain, 1 = the stromsvf chain (filter, clamp drive on knob 59,
+    # sub pump). The old side is the merge base with main (the graph before the patch, knob 57 included). Null cases: the default and every factory
+    # preset of synth-neuro (linie and rampe), all byte equal; feature on: the switch at 1 alone, with the chord probe, with the sub knob up, with high
+    # resonance and with the clamp drive up. Knob 59 reaches the sound only through 58, so it must stay byte equal at both ends of its travel.
+    "synth-neuro-familie": Graph(
+        neu=NEURO, alt_ref="0d14d38c0", presets="synth-neuro", neue=(58, 59), null_proben=("rampe",),
+        merkmale=[("family 1", {58: 1.0}), ("family 1, chord", {58: 1.0}, "rampe"), ("family 1, sub up", {58: 1.0, 8: 1.0}),
+                  ("family 1, reso up", {58: 1.0, 9: 0.9}), ("family 1, clamp drive up", {58: 1.0, 59: 1.0}, "rampe")],
+        gleich_faelle=[(f"clamp drive {w} alone ({p})", {59: w}, p) for w in (0.0, 1.0) for p in ("linie", "rampe")]),
     # drums (backlog sound, task 1): the seven per-group level knobs 33..39 (dB, vorgabe 0.5 = 0 dB). The factory presets carry knobs 1..32 only.
     # On the 909 knob 39 has no drum (note 56 is a crash there, note 75 silent): its case must be byte equal, on the probe that plays both.
     "drums-909": Graph(neu="djk/instruments/modular_dsp/demos/drums-909.json", alt_ref="b69e82be", presets="drums-909", neue=tuple(range(33, 40)),
@@ -445,11 +464,90 @@ def laufen(name, cfg, alt_ref=None, arbeit=None):
     return ok, ergebnis
 
 
+# ---- engine null proof: the old tree against the new tree ----------------------------------------------------------------------------------
+
+# one entry per engine change that no graph file shows: the test file, the variable it writes its hashes to, the commit before the change
+BESTAENDE = {
+    "lfo-bestand": {"test": "lfo_bestand", "env": "LFO_BESTAND_AUS", "alt": "eca3a8f12"},       # forms 5..9, inputs form/takt/phase, taktneustart, bl
+    "glatt-bestand": {"test": "glatt_bestand", "env": "GLATT_BESTAND_AUS", "alt": "86748cd69"},  # input zeit and value takt of glatt
+}
+LFO_BESTAND_ALT = BESTAENDE["lfo-bestand"]["alt"]
+LFO_BESTAND_TEST = BESTAENDE["lfo-bestand"]["test"]
+
+
+def vergleiche_abdruecke(alt_text, neu_text):
+    """Compares two outputs of a tests/*_bestand.rs file (`<name> <setting> <hash>` per line, names may hold spaces).
+    Only lines present on both sides count; the rest is reported, not failed (a graph added since the old ref has no old render)."""
+    def lies(text):
+        d = {}
+        for zeile in text.splitlines():
+            if zeile.strip():
+                schluessel, _, h = zeile.rpartition(" ")
+                d[schluessel] = h
+        return d
+    a, n = lies(alt_text), lies(neu_text)
+    gemeinsam = sorted(set(a) & set(n))
+    return {"verglichen": len(gemeinsam), "abweichend": [k for k in gemeinsam if a[k] != n[k]],
+            "nur_alt": sorted(set(a) - set(n)), "nur_neu": sorted(set(n) - set(a))}
+
+
+def bestand(name, alt_ref=None, arbeit=None, alt_baum=None):
+    """Bit-exact null proof of an engine change that no graph file shows (`name` is a key of `BESTAENDE`): renders every shipped graph with the
+    block (six knob settings) plus synthetic graphs with an advancing host beat in the old tree (`alt_ref`, exported with `git archive`) and
+    in this tree, with the same test file `tests/<test>.rs`, and compares the hashes. The hashes depend on the host libm, so they are never checked in: only the
+    two runs on the same machine are compared. Run it where the Rust toolchain is (the build laptop), not on the live machine.
+    `alt_baum` = an already exported `djk/instruments` of the old state (for a machine without the git history, e.g. the build laptop).
+    Returns (ok, result dict)."""
+    b = BESTAENDE[name]
+    ref = alt_ref or b["alt"]
+    arbeit = pathlib.Path(arbeit or MESSUNG / f"null-{name}")
+    arbeit.mkdir(parents=True, exist_ok=True)
+    neu_baum = HIER.parent                                  # djk/instruments
+    if alt_baum:
+        alt_baum = pathlib.Path(alt_baum)
+    else:
+        alt_baum = arbeit / "alt" / "djk" / "instruments"
+        if alt_baum.parent.parent.exists():
+            subprocess.run(["rm", "-rf", str(alt_baum.parent.parent)], check=True)
+        alt_baum.mkdir(parents=True)
+        archiv = subprocess.run(["git", "-C", str(REPO), "archive", ref, "djk/instruments"], capture_output=True, check=True)
+        subprocess.run(["tar", "-x", "-C", str(alt_baum.parent.parent)], input=archiv.stdout, check=True)
+    test = f"{b['test']}.rs"
+    (alt_baum / "modular_dsp" / "tests" / test).write_text((HIER / "tests" / test).read_text())
+    ausgabe = {}
+    for seite, baum in (("alt", alt_baum), ("neu", neu_baum)):
+        datei = arbeit / f"{seite}.txt"
+        env = dict(os.environ, **{b["env"]: str(datei)}, CARGO_TARGET_DIR=str(arbeit / f"target-{seite}"))
+        subprocess.run(["cargo", "test", "--release", "-p", "baukasten_dsp", "--test", b["test"]], cwd=baum, env=env, check=True)
+        ausgabe[seite] = datei.read_text()
+    erg = vergleiche_abdruecke(ausgabe["alt"], ausgabe["neu"])
+    erg.update({"alt_ref": ref, "ok": erg["verglichen"] >= 100 and not erg["abweichend"]})
+    return erg["ok"], erg
+
+
+def bestand_lfo(alt_ref=None, arbeit=None, alt_baum=None):
+    return bestand("lfo-bestand", alt_ref, arbeit, alt_baum)
+
+
 def main(argv):
     if len(argv) >= 2 and argv[1] == "list":
         for n, c in GRAPHEN.items():
             print(f"{n:22s} {c.neu}  old={c.alt_ref}")
+        for n, c in BESTAENDE.items():
+            print(f"{n:22s} engine null proof (old tree against new tree)  old={c['alt']}")
         return 0
+    if len(argv) >= 3 and argv[1] == "run" and argv[2] in BESTAENDE:
+        name = argv[2]
+        ok, erg = bestand(name, argv[argv.index("--alt") + 1] if "--alt" in argv else None,
+                          alt_baum=argv[argv.index("--alt-baum") + 1] if "--alt-baum" in argv else None)
+        MESSUNG.mkdir(parents=True, exist_ok=True)
+        (MESSUNG / f"null-{name}.json").write_text(json.dumps(erg, indent=1))
+        print(f"{name}: {erg['verglichen']} renders compared against {erg['alt_ref']}, {len(erg['abweichend'])} differ, "
+              f"only old {len(erg['nur_alt'])}, only new {len(erg['nur_neu'])}")
+        for k in erg["abweichend"]:
+            print("DIFFERS", k)
+        print("ALL OK" if ok else "FAILURES")
+        return 0 if ok else 1
     if len(argv) < 3 or argv[1] != "run" or argv[2] not in GRAPHEN:
         print(__doc__)
         return 2

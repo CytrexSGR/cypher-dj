@@ -172,3 +172,87 @@ fn zuruecksetzen_ist_wie_frisch() {
     let ist = lauf(&mut b);
     assert!(soll.iter().zip(&ist).all(|(s, i)| s.0.to_bits() == i.0.to_bits() && s.1.to_bits() == i.1.to_bits()), "reset differs from fresh");
 }
+
+/// Wet gain of a DC input (centred taps, mix 1, no feedback) while the tap count changes from `von` to `nach` at the sample `wechsel`.
+/// With centred taps and unity-power levels the settled wet gain is `sqrt(n) / sqrt(2)`, so the sum of the tap levels can be read off.
+fn dc_antwort(von: f32, nach: f32, wechsel: usize, n: usize) -> Vec<f64> {
+    let mut m = Multitap::neu(SR, 2000.0, 100.0, 0.0);
+    (0..n).map(|i| {
+        let (l, _) = m.prozess(1.0, 1.0, if i < wechsel { von } else { nach }, 100.0, 0.0, 0.0, 0.0, 1.0);
+        l as f64 - 1.0
+    }).collect()
+}
+
+#[test]
+fn taps_blenden_weich_ein_mit_waagerechtem_start_und_ende() {
+    let wechsel = 48_000;
+    let y = dc_antwort(4.0, 16.0, wechsel, wechsel + 48_000);
+    let (a, b) = (y[wechsel - 1], y[y.len() - 1]);
+    let hub = b - a;
+    println!("MESS DC gain before {a:.4}, after {b:.4} (expected {:.4} and {:.4})", 2.0 / 2f64.sqrt(), 4.0 / 2f64.sqrt());
+    assert!((a - 2.0 / 2f64.sqrt()).abs() < 1e-3 && (b - 4.0 / 2f64.sqrt()).abs() < 1e-3, "settled gains {a} and {b}");
+    let anteil = |ms: f64| (y[wechsel + (ms * 48.0) as usize - 1] - a) / hub;
+    // a flat start: after 2 ms less than half a percent of the change has happened (the old linear 150 ms slew: 5 %)
+    assert!(anteil(2.0).abs() < 0.005, "start: {:.4} of the change after 2 ms", anteil(2.0));
+    // 90 % reached between 100 and 250 ms, and 99.9 % within 600 ms (the fade is not slower than a reverb tail would hide)
+    assert!(anteil(100.0) < 0.9 && anteil(250.0) > 0.9, "90 % point: {:.3} at 100 ms, {:.3} at 250 ms", anteil(100.0), anteil(250.0));
+    assert!(anteil(600.0) > 0.999, "{:.5} of the change after 600 ms", anteil(600.0));
+    // monotone and without overshoot
+    for w in y[wechsel..].windows(2) {
+        assert!(w[1] >= w[0] - 1e-5, "not monotone: {} then {}", w[0], w[1]); // f32 noise of the read is about 1e-7
+    }
+    assert!(y.iter().all(|v| *v <= b + 1e-5), "overshoot");
+}
+
+#[test]
+fn ausgeblendete_taps_sind_danach_exakt_still_und_der_rest_klingt_wie_frisch() {
+    let mut m = Multitap::neu(SR, 2000.0, 100.0, 1.0);
+    for i in 0..96_000 {
+        // the sine stops with the fade starting, so nothing of it is left in the 200 ms lines two seconds later
+        let x = if i < 24_000 { 0.3 * (std::f64::consts::TAU * 200.0 * i as f64 / SR as f64).sin() as f32 } else { 0.0 };
+        let taps = if i < 12_000 { 16.0 } else { 2.0 };
+        m.prozess(x, x, taps, 200.0, 0.0, 0.0, 0.0, 1.0);
+    }
+    // 1.75 s after the change the 14 dropped taps are off (levels 0, not just small) and the two left sit where a fresh node puts them
+    let y = (0..20_000).map(|i| m.prozess(if i == 0 { 1.0 } else { 0.0 }, if i == 0 { 1.0 } else { 0.0 }, 2.0, 200.0, 0.0, 0.0, 0.0, 1.0));
+    let y: Vec<(f32, f32)> = y.collect();
+    let mut frisch = Multitap::neu(SR, 2000.0, 100.0, 1.0);
+    let z = impuls(&mut frisch, 20_000, 2.0, 200.0, 0.0, 0.0);
+    let (h, hz) = (haufen(&y), haufen(&z));
+    assert_eq!((h.len(), hz.len()), (2, 2), "clusters after the fade: {h:?}");
+    for ((m1, s1), (m2, s2)) in h.iter().zip(&hz) {
+        assert!((m1 - m2).abs() < 0.01 && (s1 - s2).abs() < 1e-4, "tap ({m1}, {s1}) vs fresh ({m2}, {s2})");
+    }
+}
+
+#[test]
+fn mix_null_laesst_den_eingang_beim_taps_wechsel_bitgenau_durch() {
+    let mut m = Multitap::neu(SR, 2000.0, 100.0, 1.0);
+    for i in 0..60_000usize {
+        let x = 0.3 * (std::f64::consts::TAU * 330.0 * i as f64 / SR as f64).sin() as f32;
+        let taps = 1.0 + ((i / 3_000) % 12) as f32 * 5.0; // the count jumps every 62 ms between 1 and 56
+        let (l, r) = m.prozess(x, -x, taps, 150.0 + (i % 7) as f32, 0.3, -0.2, 0.5, 0.0);
+        assert!(l == x && r == -x, "sample {i}: ({l}, {r}) for input {x}");
+    }
+}
+
+#[test]
+fn gleichbleibende_taps_halten_die_pegel_auf_dem_ziel() {
+    // a tap count that never changes: the two smoothing stages sit exactly on the target, so after a long run and a flush of the lines
+    // the impulse response of the running node is that of a fresh one (an uneven count and a taper, so every tap has its own level)
+    let mut laufend = Multitap::neu(SR, 2000.0, 100.0, 1.0);
+    for i in 0..96_000usize {
+        let x = if i < 60_000 { 0.3 * (std::f64::consts::TAU * 220.0 * i as f64 / SR as f64).sin() as f32 } else { 0.0 };
+        laufend.prozess(x, x, 7.0, 100.0, 0.0, 0.5, 0.0, 1.0);
+    }
+    let y = impuls(&mut laufend, 12_000, 7.0, 100.0, 0.0, 0.5);
+    let mut frisch = Multitap::neu(SR, 2000.0, 100.0, 1.0);
+    let z = impuls(&mut frisch, 12_000, 7.0, 100.0, 0.0, 0.5);
+    let abstand = y.iter().zip(&z).map(|(a, b)| (a.0 - b.0).abs().max((a.1 - b.1).abs())).fold(0.0f32, f32::max);
+    println!("MESS running node against a fresh one: largest sample difference {abstand:e}");
+    assert!(abstand < 1e-6, "difference {abstand}");
+    for (k, (_, summe)) in haufen(&y).iter().enumerate() {
+        let soll = soll_pegel(k + 1, 7, 0.5);
+        assert!((summe.abs() - soll).abs() < 1e-4, "tap {}: level {summe} vs {soll}", k + 1);
+    }
+}

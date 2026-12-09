@@ -259,6 +259,14 @@ test('the deaf set: a role the graph has no knob for is deaf (kein_knopf), the k
   assert.deepEqual(taubeFelder(['cutoff', 'room'], true), ['cutoff', 'room'], 'without a table as before');
 });
 
+// Rollslip Task 10: ccn/ccv go to /erz/cc on an instrument stream with a host (Surge, no table); a graph stream and a kit stream keep them deaf.
+test('taubeFelder: ccn and ccv are known on an instrument stream without a graph table, deaf on a graph table and on a kit stream', () => {
+  assert.deepEqual(taubeFelder(['ccn', 'ccv'], true), []);
+  assert.deepEqual(taubeFelder(['ccn', 'ccv'], true, SURGE), []);
+  assert.deepEqual(taubeFelder(['ccn', 'ccv'], true, GRAPH), ['ccn', 'ccv']);
+  assert.deepEqual(taubeFelder(['ccn', 'ccv'], false), ['ccn', 'ccv']);
+});
+
 test('a kit stream ignores the table: fields stay deaf and add no pair; an extra role is deaf with the reason nur_instrument (Q8)', () => {
   const kit = { note: new Map([['bd:0', 0]]), bank: new Map([['bd', 1]]) };
   const r = ereignisse(plan('s("bd").cutoff(300).reso(.3).drive(.2)'), kit, 0, 4, 4, GRAPH);

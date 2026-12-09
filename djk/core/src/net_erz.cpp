@@ -1,9 +1,10 @@
 // Plan 2026-09-27 (Strudel im Kern, Stufe 1; INTERFACES §4.8, ADR 024): Erzeuger-OSC im Netz-Faden. /erz/strom mit
 // Ziel kit:<name> lädt das Kit aus <kit_ordner>/<name>/ und reicht es als Zeiger an den Kern; Fenster-Bundles
-// (/erz/fenster + n × /erz/ev) werden hier vollständig geprüft und als ein ErzFenster übergeben. Freigaben (abgelöstes
+// (/erz/fenster + n × /erz/ev and /erz/cc) werden hier vollständig geprüft und als ein ErzFenster übergeben. Freigaben (abgelöstes
 // Kit, verbrauchtes Fenster) kommen als Ereignis zurück und passieren nur hier, nie im Callback.
 #include <arpa/inet.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -64,7 +65,7 @@ int32_t be32(const char* p) {
 
 bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
   if (graph_paket(a, m)) return true;  // S16: /k/graph/frage
-  if (a->pfad == v::erz_fenster.pfad || a->pfad == v::erz_ev.pfad) {  // §4.8: nur im Bundle
+  if (a->pfad == v::erz_fenster.pfad || a->pfad == v::erz_ev.pfad || a->pfad == v::erz_cc.pfad) {  // §4.8: nur im Bundle
     protokollfehler(m.adresse, "protokoll", 0);
     return true;
   }
@@ -248,7 +249,8 @@ void Netz::erz_bundle(const char* p, size_t n) {
     const v::Adresse* a = v::finde(m.adresse);
     const bool ist_fenster = i == 0 && a && a->pfad == v::erz_fenster.pfad;
     const bool ist_ev = i > 0 && a && a->pfad == v::erz_ev.pfad;
-    if (!ist_fenster && !ist_ev) { protokollfehler(m.adresse, "unbekannte_adresse", 0); return; }
+    const bool ist_cc = i > 0 && a && a->pfad == v::erz_cc.pfad;  // Rollslip Task 9: a CC of the window, in any order next to the events
+    if (!ist_fenster && !ist_ev && !ist_cc) { protokollfehler(m.adresse, "unbekannte_adresse", 0); return; }
     if (!typen_passen(m.typen, *a, ist_ev)) { protokollfehler(m.adresse, "falsche_typen", 0); return; }
     if (ist_fenster) {
       namespace f = v::feld::erz_fenster;
@@ -262,6 +264,18 @@ void Netz::erz_bundle(const char* p, size_t n) {
         protokollfehler(m.adresse, "protokoll", 0);
         return;
       }
+    } else if (ist_cc) {
+      namespace f = v::feld::erz_cc;
+      if (fe->n_cc >= ERZ_FENSTER_CC) { protokollfehler(m.adresse, "protokoll", 0); return; }
+      ErzCc& c = fe->cc[fe->n_cc];
+      c.beat = m.werte[f::beat].d;
+      c.cc = (uint8_t)std::clamp(m.werte[f::cc].i, 0, 127);   // the range is checked below; the clamp only keeps the narrowing defined
+      c.wert = m.werte[f::wert].f;
+      // NaN fails every comparison below: cc outside 0..127, wert outside 0..1 or not finite, a beat outside the window, another stream
+      const bool ok = m.werte[f::cc].i >= 0 && m.werte[f::cc].i <= 127 && c.wert >= 0.0f && c.wert <= 1.0f && m.werte[f::strom].i == fe->strom &&
+                      c.beat >= fe->ab_beat && c.beat < fe->bis_beat;
+      if (!ok) { protokollfehler(m.adresse, "protokoll", 0); return; }
+      ++fe->n_cc;
     } else {
       namespace f = v::feld::erz_ev;
       if (fe->n >= ERZ_FENSTER_EV) { protokollfehler(m.adresse, "protokoll", 0); return; }

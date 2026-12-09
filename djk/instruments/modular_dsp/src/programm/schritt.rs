@@ -6,7 +6,7 @@ use crate::faltung::Faltung;
 use crate::gate::Gate;
 use crate::krume::Krume;
 use crate::leitung::Leitung;
-use crate::lfo::Lfo;
+use crate::lfo::{phase_bruch, Lfo, TaktLage};
 use crate::sh::Sh;
 use crate::mseg::{Mseg, MsegSatz};
 use crate::folger::Folger;
@@ -31,6 +31,7 @@ use crate::saite::{Einstellung as SaEinstellung, Stimme as SaStimme};
 use rb_dsp::MoogLadder as Ladder; // the "ladder" block stays the Moog-type W1 ladder; rb_dsp::Ladder is now the TB-303 diode ladder
 use saett_dsp::Adaa1;
 use super::{MAX_STIMMEN, Quelle, SpurN};
+mod lowline;
 
 pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Note { hz: usize, gate: usize, vel: usize, trig: usize, erste: usize, modrad: usize },
@@ -44,8 +45,10 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Dreieck { hz: Quelle, sync: Quelle, aus: usize, zyklus: usize, osz: [Osz; N], hart: Option<Quelle>, hart_aus: usize },
     Sinus { hz: Quelle, fm: Quelle, sync: Quelle, aus: usize, zyklus: usize, osz: [Sinus; N], hart_aus: usize },
     Rauschen { aus: usize, r: [Rauschen; N] },
-    /// `versatz` (beats) and `einmal` (ramp once, then hold) apply to the beat-synced mode (`takt` > 0) only (S21)
-    Lfo { rate: Quelle, trig: Quelle, aus: usize, form: u8, neustart: bool, takt: f32, versatz: f64, einmal: bool, l: [Lfo; N] },
+    /// `versatz` (beats) and `einmal` (ramp once, then hold) apply to the beat-synced mode (`takt` > 0) only (S21). `form`, `takt` and
+    /// `phase` are inputs read per sample (without an edge the value of the node); `taktneustart` and `bl` are fixed values.
+    Lfo { rate: Quelle, trig: Quelle, form: Quelle, takt: Quelle, phase: Quelle, aus: usize, neustart: bool, taktneustart: bool, bl: bool,
+          versatz: f64, einmal: bool, l: [Lfo; N] },
     /// sample and hold; `x_ext` / `trig_ext`: the input has an edge in the graph; `takt` > 0 = beat clock (S&H without `trig`)
     Sh { x: Quelle, trig: Quelle, rate: Quelle, glatt: Quelle, aus: usize, x_ext: bool, trig_ext: bool, takt: f32, s: [Sh; N] },
     Mseg { gate: Quelle, trig: Quelle, aus: usize, c: MsegSatz, e: [Mseg; N] },
@@ -77,7 +80,8 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     /// tanh mit ADAA1 (saett_dsp::Adaa1, f64), `antrieb` in dB vor der Kennlinie
     Saett { x: Quelle, antrieb: Quelle, aus: usize, a: [Adaa1; N] },
     /// `springen`: the device slept (V3), the next sample takes the input as it is (no glide over the time that passed)
-    Glatt { x: Quelle, setzen: Quelle, aus: usize, zeit: f32, z: SpurN<N>, springen: bool },
+    /// `zeit` in seconds, or in beats at the host tempo when `takt` (like the note value of `delay`); wired, it is read per sample and voice
+    Glatt { x: Quelle, setzen: Quelle, aus: usize, zeit: Quelle, takt: bool, z: SpurN<N>, springen: bool },
     /// je Stimme eine Leitung (Slice 4f); `x` kommt immer verzögert (Vorher), die Leitung verzögert um den Rest d − 1
     /// `glatt_k` the coefficient of one glide stage (1 = no glide, the default), `gleit` the glide state of each voice
     Leitung { x: Quelle, zeit: Quelle, hz: Quelle, aus: usize, l: Vec<Leitung>, glatt_k: f64, gleit: Vec<crate::leitung::Gleit> },
@@ -85,6 +89,11 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Tonhoehe { x: Quelle, st: Quelle, cent: Quelle, fenster: Quelle, mix: Quelle, aus: usize, t: Vec<crate::tonhoehe::Tonhoehe> },
     /// Zeiten a, d, s, r als Eingänge; ohne Kante gelten die festen Werte des Knotens
     Adsr { gate: Quelle, trig: Quelle, zeiten: [Quelle; 4], aus: usize, e: [Adsr; N] },
+    /// LOWLINE blocks (appended after phoenix, one per voice, boxed so the step enum does not grow). `aus` is `tp` for `modus` 0 and `bp` for 1.
+    Stromsvf { x: Quelle, pos: Quelle, reso: Quelle, modus: Quelle, aus: usize, tp: usize, bp: usize, f: Box<[crate::stromsvf::StromSvf; N]> },
+    Rchuelle { gate: Quelle, trig: Quelle, tau: Quelle, aus: usize, legato: usize, e: Box<[crate::rchuelle::RcHuelle; N]> },
+    Subpumpe { x: Quelle, pegel: Quelle, aus: usize, p: Box<[crate::subpumpe::SubPumpe; N]> },
+    Klemme { x: Quelle, mix: Quelle, aus: usize, roh: usize, k: Box<[crate::klemme::Klemme; N]> },
     Mul { a: Quelle, b: Quelle, aus: usize },
     Add { a: Quelle, b: Quelle, c: Quelle, d: Quelle, aus: usize },
     /// Per voice (type 38): selector over `ein` (e1..e8), position from `wahl` (wahl.rs); the voices are boxed so the step enum does not grow
@@ -244,6 +253,10 @@ impl<const N: usize> Schritt<N> {
                 *reso_glatt = [0.0; N];
             }
             Schritt::Adsr { e, .. } => *e = [Adsr::default(); N],
+            Schritt::Stromsvf { f, .. } => f.iter_mut().for_each(|v| v.zuruecksetzen()),
+            Schritt::Rchuelle { e, .. } => e.iter_mut().for_each(|v| v.zuruecksetzen()),
+            Schritt::Subpumpe { p, .. } => p.iter_mut().for_each(|v| v.zuruecksetzen()),
+            Schritt::Klemme { k, .. } => k.iter_mut().for_each(|v| v.zuruecksetzen()),
             Schritt::Chorus { c, .. } => c.zuruecksetzen(),
             Schritt::Hall { h, mix_alt, mix_start, .. } => {
                 // the mix input moves the hall's setting while playing: back to the translated value, as after the load
@@ -409,7 +422,8 @@ impl<const N: usize> Schritt<N> {
     /// sample. Beat-driven sources need nothing (the host beat is current), random sources need nothing.
     pub(crate) fn nach_schlaf(&mut self, n: u64) {
         match self {
-            Schritt::Lfo { l, takt, .. } if *takt <= 0.0 => l.iter_mut().for_each(|v| v.weiter(n)),
+            // a wired `takt` is read from its slot by `schlaf_vorbei` (zugriff.rs), which handles every LFO itself
+            Schritt::Lfo { l, takt: Quelle::Fest(t), .. } if *t <= 0.0 => l.iter_mut().for_each(|v| v.weiter(n)),
             Schritt::Glatt { springen, .. } => *springen = true,
             Schritt::Leitung { gleit, .. } => gleit.iter_mut().for_each(|g| g.springen()),
             Schritt::Tonhoehe { t, .. } => t.iter_mut().for_each(|v| v.nach_schlaf(n)),
@@ -481,14 +495,17 @@ pub(super) fn phase_weiter<const N: usize>(s: &mut Schritt<N>, n: usize, sr: f32
             for i in 0..n { osz[i].phase_nur(((f[i] + m[i]) / sr).clamp(-0.5, 0.5), sy[i]); }
         }
         Schritt::Rauschen { r, .. } => r[..n].iter_mut().for_each(|r| r.weiter()),
-        Schritt::Lfo { rate, trig: t, takt, versatz, einmal, neustart, l, .. } => {
-            if *takt > 0.0 {
-                let rel = (beat - *versatz) / *takt as f64;
-                let ph = if *einmal { rel.clamp(0.0, 1.0) } else { rel.rem_euclid(1.0) } as f32;
-                for i in 0..n { l[i].phase_nur_takt(ph); }
-            } else {
-                let (r, t) = (spur(*rate, slots, vorher), spur(*t, slots, vorher));
-                for i in 0..n { l[i].phase_nur(r[i], *neustart && t[i] > 0.5, sr); }
+        Schritt::Lfo { rate, trig: t, takt, phase, versatz, einmal, neustart, taktneustart, l, .. } => {
+            let (r, t, tk, ph) = (spur(*rate, slots, vorher), spur(*t, slots, vorher), spur(*takt, slots, vorher), spur(*phase, slots, vorher));
+            for i in 0..n {
+                if tk[i] > 0.0 {
+                    let (phase, neustart) = (phase_bruch(ph[i]), *taktneustart && t[i] > 0.5);
+                    let a = TaktLage { beat, takt: tk[i], versatz: *versatz, einmal: *einmal, phase, neustart };
+                    let p = l[i].takt_phase(&a);
+                    l[i].phase_nur_takt(p);
+                } else {
+                    l[i].phase_nur(r[i], *neustart && t[i] > 0.5, sr);
+                }
             }
         }
         _ => {}

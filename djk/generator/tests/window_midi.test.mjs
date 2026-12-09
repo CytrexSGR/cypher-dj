@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { kompiliere } from '../src/compile.mjs';
 import { ereignisse, midiNote } from '../src/window.mjs';
+import { felderVon } from '../src/fields_table.mjs';
 
 const MIDI = { midi: true };
 const plan = (text) => [{ ab: 0, nr: 1, muster: kompiliere(text).muster }];
@@ -62,4 +63,50 @@ test('fields_bekannt.mjs: the rule of the deaf fields has no imports (the page s
   assert.deepEqual(taubeFelder(['room', 'clip', 'lpf', 'room', '_slices', 's'], true), ['lpf', 'room']);
   assert.deepEqual(taubeFelder(['unit', 'speed', 'delay'], false), ['delay'], 'unit belongs to a kit sound; speed is a kit field');
   assert.deepEqual(taubeFelder(['speed', 'unit'], true), ['speed', 'unit'], 'on an instrument stream speed and unit are deaf');
+});
+
+// Rollslip Task 10: ccn/ccv on an instrument stream become /erz/cc entries (wert = ccv / 127); a hap with only ccn/ccv is no longer deaf.
+test('stack(note, ccn.ccv(segment(8))) over one bar: 4 notes and 8 CCs, wert = ccv / 127, no deaf field', () => {
+  const r = ereignisse(plan('stack(note("c2*4"), ccn(74).ccv(sine.range(0,127).segment(8)))'), MIDI, 0, 4);
+  assert.equal(r.evs.length, 4);
+  assert.equal(r.ccs.length, 8);
+  assert.deepEqual(r.ccs.map((c) => c.beat), [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
+  assert.ok(r.ccs.every((c) => c.cc === 74 && c.wert >= 0 && c.wert <= 1));
+  assert.ok(Math.abs(r.ccs[0].wert - 63.5 / 127) < 1e-9, `first value ${r.ccs[0].wert}`);
+  assert.equal(r.felder.size, 0, 'ccn and ccv are known on an instrument stream');
+  assert.equal(r.unbekannt.size, 0, 'a hap with only ccn/ccv is not an unknown sound');
+});
+
+test('a note with ccn/ccv in one hap gives the note and the CC on the same beat', () => {
+  const r = ereignisse(plan('note("c2 e2").ccn(74).ccv("0 127")'), MIDI, 0, 4);
+  assert.deepEqual(r.evs.map((e) => [e.beat, e.note]), [[0, 36], [2, 40]]);
+  assert.deepEqual(r.ccs.map((c) => [c.beat, c.cc, c.wert]), [[0, 74, 0], [2, 74, 1]]);
+});
+
+test('out-of-range ccv is clamped to 0..1, a ccn outside 0..127 or not a number makes no CC (the core would refuse the bundle)', () => {
+  const r = ereignisse(plan('ccn(74).ccv("200 -5")'), MIDI, 0, 4);
+  assert.deepEqual(r.ccs.map((c) => c.wert), [1, 0]);
+  assert.equal(ereignisse(plan('ccn(128).ccv(64)'), MIDI, 0, 4).ccs.length, 0);
+  assert.equal(ereignisse(plan('ccn(-1).ccv(64)'), MIDI, 0, 4).ccs.length, 0);
+  assert.equal(ereignisse(plan('ccn(74)'), MIDI, 0, 4).ccs.length, 0, 'ccn without ccv is nothing to send');
+});
+
+test('a ccn/ccv that yields no CC is named deaf, not swallowed (ccn alone, ccv alone, ccn outside 0..127, not a number)', () => {
+  const taub = (code) => { const r = ereignisse(plan(code), MIDI, 0, 4); return { ccs: r.ccs.length, felder: [...r.felder].sort() }; };
+  assert.deepEqual(taub('note("c2").ccn(74)'), { ccs: 0, felder: ['ccn'] });
+  assert.deepEqual(taub('note("c2").ccv(10)'), { ccs: 0, felder: ['ccv'] });
+  assert.deepEqual(taub('note("c2").ccn(200).ccv(3)'), { ccs: 0, felder: ['ccn', 'ccv'] });
+  assert.deepEqual(taub('ccn("x").ccv(3)'), { ccs: 0, felder: ['ccn', 'ccv'] });
+  assert.deepEqual(taub('note("c2").ccn(74).ccv(3)'), { ccs: 1, felder: [] }, 'a valid pair stays known');
+});
+
+test('negative control: on a kit stream and on a graph stream ccn/ccv stay deaf and send no CC', () => {
+  const kit = { note: new Map([['bd:0', 0]]), bank: new Map([['bd', 1]]) };
+  const rk = ereignisse(plan('stack(s("bd"), ccn(74).ccv(64))'), kit, 0, 4);
+  assert.equal(rk.ccs.length, 0);
+  assert.ok(rk.felder.has('ccn') || rk.felder.has('ccv') || rk.unbekannt.size > 0, 'named, not swallowed');
+  const graph = felderVon({ art: 'graph', id: 'g', namen: { 1: 'Cutoff' }, bereiche: { 1: { min: 150, max: 1350, log: true, vorgabe: 0.5 } }, klassen: {} });
+  const rg = ereignisse(plan('note("c2").ccn(74).ccv(64)'), MIDI, 0, 4, 4, graph);
+  assert.equal(rg.ccs.length, 0);
+  assert.deepEqual([...rg.felder].sort(), ['ccn', 'ccv']);
 });

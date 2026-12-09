@@ -74,6 +74,10 @@ pub mod feder;
 pub mod phoenix;
 pub mod phoenix_datei;
 pub mod phoenix_rauschen;
+pub mod stromsvf;
+pub mod rchuelle;
+pub mod subpumpe;
+pub mod klemme;
 
 pub use format::{Graph, Kante, Knoten, FORMAT, FORMATE};
 pub use kosten::Kosten;

@@ -568,7 +568,7 @@ export class MaschinenBereich {
     const rb = artenVon(e.m, [s])[0] === 'rb', km = typeof d.param === 'string' ? /^k([1-9][0-9]?)$/.exec(d.param) : null;
     const param = rb ? (typeof d.param === 'string' ? RB_PARAMETER.indexOf(d.param) : -1) : km ? Number(km[1]) - 1 : -1;
     if (rb && param < 0) ungueltig(`param: one of ${RB_PARAMETER.join(' ')} expected on ${e.m.typ === 'frei' ? 'an RB-338 unit' : 'an rb338 machine'}`);
-    if (!rb && (param < 0 || param > 63)) ungueltig(`param: k1..k64 expected on ${e.m.typ === 'frei' ? 'a Cypher Modular track' : 'a takt16 machine'}`);
+    if (!rb && (param < 0 || param > 63)) ungueltig(`param: k1..k64 expected on ${e.m.typ === 'frei' ? 'a Cypher Modular track' : `a ${e.m.typ} machine`}`);
     await this.quittung(this.ctx.sende('/k/arr/geraet_wert', { quelle, spur: s.id, param, wert }));
     this.nimmWerte(platz, s, nr, { [d.param as string]: wert });
     return { code: 200, j: { ok: true } };
@@ -586,7 +586,7 @@ export class MaschinenBereich {
   async neu(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
     nurFelder(d, ['platz', 'typ', 'spuren']);   // spuren: the track list of a free box (typ frei), checked by maschine_neu
     const platz = platzVon(d);
-    if (d.typ !== 'rb338' && d.typ !== 'takt16' && d.typ !== 'frei') ungueltig("typ: 'rb338', 'takt16' or 'frei' expected");
+    if (d.typ !== 'rb338' && d.typ !== 'takt16' && d.typ !== 'lowline' && d.typ !== 'frei') ungueltig("typ: 'rb338', 'takt16', 'lowline' or 'frei' expected");
     this.ki(quelle);
     const imModul = !this.brauchLive().projekt.live;
     // the session gates of a new container on a place (as POST /seq/anlegen): a playing deck or an open channel of that place; a module has no places

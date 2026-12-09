@@ -174,7 +174,8 @@ export function baueRahmen(wurzel, platz, opt = {}) {
         return b;
       });
     }
-    spuren.hidden = eigene.length === 0 || a.typ === 'takt16' || a.typ === 'frei';   // the TAKT housing (also a free box) draws its own track column
+    // the TAKT housing (also a free box) draws its own track column, a one-track LOWLINE has no row
+    spuren.hidden = eigene.length === 0 || a.typ === 'takt16' || a.typ === 'frei' || a.typ === 'lowline';
     if (!a.spuren.some((s) => s.nr === seite.spur)) seite.spur = 1;
     for (const b of spurTasten) { const an = Number(b.dataset.spur) === seite.spur; b.classList.toggle('an', an); b.setAttribute('aria-pressed', String(an)); }
   }

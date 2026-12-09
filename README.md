@@ -70,7 +70,7 @@ project.
 
 ![A device page](docs/screens/device-page-mono-synth.png)
 
-**Let an agent play the studio.** The studio is an MCP server with 146 tools, so nearly
+**Let an agent play the studio.** The studio is an MCP server with 148 tools, so nearly
 everything you can click, the agent can do too, and anything it does shows up on your page. When it cannot do something it answers
 with a reason instead of guessing, and when you grab a fader your hand wins over its automation. [Journey 5](docs/journeys/j5-agent.md):
 connect an agent, see what it can do, take a control back, Stop Cypher.
@@ -101,7 +101,7 @@ connect an agent, see what it can do, take a control back, Stop Cypher.
 
 - 4 decks, 3 Strudel pattern channels (up to 8 streams), 2 loop decks, a SEQ pattern deck and 8 STUDIO instrument tracks, on one clock.
 - An arrangement of up to 128 tracks, 16 group tracks and 8 returns.
-- 461 factory presets for our own devices, 413 of them Cypher Modular graphs, built from 72 block types.
+- 488 factory presets for our own devices, 440 of them Cypher Modular graphs, built from 72 block types.
 - Instruments: Mono Synth, Poly Synth, Neuro Bass, Kraken, Greif, Hydra, Sylphe, Phoenix, Drums 909, Drums 808, Drum Synth, Kick
   Synth, the TAKT-16 and RB-338 groove machines, a sampler and multisample instrument, and two slots of Surge XT.
 - Effects: Cypher EQ, Cypher Hall, Cypher Comp, Cypher Saturation (also as VST3), Cypher Remix, a limiter, a tempo-synced delay,
@@ -129,8 +129,6 @@ Features with a control in the page:
 - Module library: save a group, insert it into a project
 - Send a module into the SEQ deck
 - Tracker: import of MOD files
-- Takes and comping (audition, comp lanes)
-- Foreign plugins (VST3, LV2) hosted through Carla in their own processes
 - FIND SOUND: a variant round to improve a Cypher Modular sound
 - Mix variant round (FIND MIX): up to three candidate changes of the mix, heard against the current mix
 - Jam in STUDIO: Strudel text on a track, rest, scenes, jam log, song draft from a take or a scene order
@@ -196,6 +194,7 @@ The main ones; the full list is in [docs/features.md](docs/features.md#known-lim
   second device on a real network.
 - Third-party plugins (VST3, LV2) run in their own host processes through Carla, at most eight effect hosts at a time; most
   commercial plugins have no Linux build and need yabridge and Wine.
+- Takes and comping are proven by a tour step in the exported audio, but a person has not yet judged a comp by ear.
 - Time signatures are n/4 only, 2/4 to 12/4. Eighth meters such as 6/8 are not built.
 - Human and agent are told apart by a label on localhost. That is a convention, not a security boundary: do not expose the ports to
   a network. Since 2026-12-07 a web page open in your browser on another site is refused by the hub and the cue server (Origin and Host

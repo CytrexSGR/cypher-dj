@@ -1,6 +1,7 @@
 // Recording model (groovebox housing plan 2, task 2): pure rules that turn played notes into one note diff per pass.
 // No state, no clock: the caller passes beats. The velocity constants mirror public/maschine/rb_schritte.js (the server cannot import it).
 import type { MaschinenZelle } from './model_types.ts';
+import { passSchritte, reihenfolge } from './machine_direction.ts';
 
 export type AufModus = 'overdub' | 'ersetzen';
 export interface AufNote { schritt: number; durchlauf: number; ton: number; vel: number; schritte: number }
@@ -10,18 +11,23 @@ export const RB_AKZENT_VEL = 127;
 export const AKZENT_AB = 111;
 export const FLUSH_REST_BEATS = 1;
 
-// step length in core beats and cell length in steps; a degenerate cell is a caller bug
-function raster(zelle: MaschinenZelle): { sb: number; L: number } {
+// step length in core beats, cell length in steps and pass length in steps (longer than the cell for pp and pp2); a degenerate cell is a caller bug
+function raster(zelle: MaschinenZelle): { sb: number; L: number; P: number } {
   const L = Math.round(zelle.laenge_beats * 4), f = zelle.tempo_faktor ?? 1;
   if (!Number.isFinite(L) || L < 1 || !Number.isFinite(f) || f <= 0) throw new RangeError('cell has no usable length');
-  return { sb: 0.25 / f, L };
+  return { sb: 0.25 / f, L, P: passSchritte(L, zelle.richtung) };
 }
+
+// The cell step that sounds at `pos` of a pass. bwd, pp and pp2 are fixed orders and map back exactly; the pass of rnd is a draw per pass index that the
+// recording does not know, so for rnd the played position counts as the step.
+const schrittAn = (zelle: MaschinenZelle, L: number, pos: number): number => (
+  zelle.richtung === undefined || zelle.richtung === 'fwd' || zelle.richtung === 'rnd' ? pos : reihenfolge(L, zelle.richtung)[pos]);
 
 export function quantisiere(o: { beat: number; ab_beat: number; zelle: MaschinenZelle }): { schritt: number; durchlauf: number } {
   if (!Number.isFinite(o.beat) || !Number.isFinite(o.ab_beat)) throw new RangeError('beat must be finite');
-  const { sb, L } = raster(o.zelle);
+  const { sb, L, P } = raster(o.zelle);
   const q = Math.round((o.beat - o.ab_beat) / sb) + 0;   // + 0 turns -0 into 0
-  return { schritt: ((q % L) + L) % L, durchlauf: Math.floor(q / L) + 0 };
+  return { schritt: schrittAn(o.zelle, L, ((q % P) + P) % P), durchlauf: Math.floor(q / P) + 0 };
 }
 
 export function laengeSchritte(anBeat: number, ausBeat: number, zelle: MaschinenZelle): number {

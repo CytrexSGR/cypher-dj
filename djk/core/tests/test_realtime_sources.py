@@ -61,6 +61,7 @@ ECHTZEIT = [
     "include/cypherdj/arr_rb_sink.h",
     "include/cypherdj/arr_instrument_host_sink.h",
     "src/generator.cpp",             # Baukasten S3a: Erzeuger-Ströme mit Graph laufen im Callback
+    "src/generator_cc.cpp",          # Rollslip Task 9: the CC lane of the streams runs in the callback
     "include/cypherdj/generator.h",
     "src/core_hand.cpp",            # 1.8 T7a: Kern::midi_ein_stempeln hands the MIDI of the cycle to the recorder (callback)
     "include/cypherdj/recording.h",  # 1.8 S2a.5: the recording module runs in the callback (taps, channel modes); its record thread is recording_thread.cpp (not listed)

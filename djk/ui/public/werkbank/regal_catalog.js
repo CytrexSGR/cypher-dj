@@ -4,6 +4,7 @@ import { naechsteZeile } from './regal_samples.js';
 import { spurAusSha } from './catalog_storage.js';
 import { sternKnopf } from '../usage.js';
 import { ZIEH_TYP, nutzlast } from '../production/drag.js';
+import { spurGesperrt, spurTitel } from './module_entsteht.js';
 
 export const KATALOG_TEXT = {
   hint: 'click plays a sample · arrow keys move and play · Enter or TO TRACK puts it on a new track · drag it onto TRACKS, or onto a row of a kit track',
@@ -134,8 +135,8 @@ export function bindeKatalog(ctx, { host, setzeHinweis = () => {}, refusalText =
   const zeigeKnoepfe = () => {
     markiereSpielt();   // rows drawn anew (the search view) take the mark of a running preview too
     for (const b of alleZeilen('[data-w="katalog-spur"]')) {
-      b.disabled = !st.projekt || macht;
-      b.setAttribute('title', st.projekt ? KATALOG_TEXT.spurTitel : KATALOG_TEXT.keinModul);
+      b.disabled = spurGesperrt(st, macht);
+      b.setAttribute('title', spurTitel(st, KATALOG_TEXT.spurTitel, KATALOG_TEXT.keinModul));
     }
   };
   async function zuSpur(z) {
@@ -269,6 +270,7 @@ export function bindeKatalog(ctx, { host, setzeHinweis = () => {}, refusalText =
   });
 
   ctx.beimProjekt.push(() => { if (aktiv) zeigeKnoepfe(); });
+  ctx.beimEntsteht.push(() => { if (aktiv) zeigeKnoepfe(); });
   ctx.beimSichtwechsel.push((sichtbar) => { if (!sichtbar) stoppe(); else if (aktiv) { host.replaceChildren(wurzelEl); starte(); } });
 
   zeichneKnoepfe();

@@ -233,7 +233,7 @@ listed in [Labs](#labs) at the end of this page.
   hand edits unless asked to
 - **Merge and bounce**: merge two or more tracks into one new audio track, or bounce a track in place, to a new track
   or as a copy to paste, by an offline render of the same core. Tracks with insert stages are refused
-- **Presets**: a browser for presets of our own devices (461 factory presets, your own, collections) with names from
+- **Presets**: a browser for presets of our own devices (469 factory presets, your own, collections) with names from
   a closed vocabulary; drag one onto a track, a stage or a strip
 - Tempo, loop range and metronome; the time signature of the project (2/4 to 12/4: bar counter, beat dots, ramps over bars and pattern starts count in that meter, and so do the metronome accent, the count-in, the arrangement quantize, loop REC lengths and the conductor's plans); per track volume, pan, mute, solo and a meter
 - **Tempo map**: a project can carry a tempo map of steps and ramps at chosen beats (at most 31 entries, 60 to 200 BPM), set on a
@@ -574,7 +574,7 @@ The lists above are the headline. Also in there:
 - **Extra pattern streams**: five more channels (erz/5 to erz/7, erz/9 and erz/10) can each carry a Cypher
   Modular graph, started with `djk-start --strudel --bk-stroeme`; they can be recorded onto production tracks. The
   graph knobs can be learned onto a MIDI controller, and a project remembers which graph sits on which channel
-- **The agent's side**: 146 tools in the MCP server. Besides playing it can measure a deck behind its
+- **The agent's side**: 148 tools in the MCP server. Besides playing it can measure a deck behind its
   closed fader, read the levels of the last seconds, wait on the master clock for a number of bars, run
   automation tracks and ramps over bars, and cancel everything it started. `maschine` plays and edits the groove machines, and `weiter` makes one move of a prepared set by voice: it picks the next unplayed set track that fits the running deck, loads it on a free closed deck, starts it on the next bar, listens for four bars and sets the trim. The MCP tools have no proposal call: a plan
   is offered as a proposal through the conductor (`djk-spiel plan`), and the human accepts or rejects it with one key.
@@ -736,7 +736,7 @@ mostly against a silent test sink. Not benchmarks.
   change in steps of 20 ms, not sample-accurate), a sidechain key only for plugins with four audio inputs, no CLAP, a
   multi-plugin VST3 bundle needs the shim module from the install (without it only its first plugin loads), and a
   project with an active plugin stage takes as long to export as the song lasts. The limiter stage detects true peaks (4x oversampled), and on the master chain it sits before the production master fader. Automation lanes cover fader, pan, mute,
-  solo, four RB-338 parameters, insert stage parameters, the rack macros and Cypher Modular knobs. Takes and comping work on audio and instrument tracks; MIDI takes
+  solo, four RB-338 parameters, insert stage parameters, the rack macros and Cypher Modular knobs. Takes and comping work on audio and instrument tracks (a tour step proves the comp in the exported audio; it is not yet judged by a listener); MIDI takes
   come from a recording over a loop (one take per pass); bounce and merge refuse a track that has insert stages. Export
   is refused while the transport is running. The live track meters show sample peaks; loudness per track is measured offline.
   The master meter measures the master output as heard, so a playing deck or the set limiter is included; its
@@ -802,8 +802,6 @@ Features with a control in the page:
 - Module library: save a group, insert it into a project
 - Send a module into the SEQ deck
 - Tracker: import of MOD files
-- Takes and comping (audition, comp lanes)
-- Foreign plugins (VST3, LV2) hosted through Carla in their own processes
 - FIND SOUND: a variant round to improve a Cypher Modular sound, or a walk along a build path
 - Mix variant round (FIND MIX): up to three candidate changes of the mix, heard against the current mix
 - Jam in STUDIO: Strudel text on a track, rest, scenes, jam log, song draft from a take or a scene order

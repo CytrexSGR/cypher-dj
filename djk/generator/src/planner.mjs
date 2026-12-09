@@ -13,6 +13,7 @@ import { alsTabelle } from './fields_file.mjs';
 const T_FENSTER = ADRESSEN['/erz/fenster'].typen.slice(1);
 const T_EV = ADRESSEN['/erz/ev'].typen.slice(1);
 const T_SCHWANZ = ADRESSEN['/erz/ev'].schwanz;
+const T_CC = ADRESSEN['/erz/cc'].typen.slice(1);
 
 export const VORLAUF_TAKTE = 2;
 export const STILLE_ZYKLEN = 16;   // a pattern without any onset in this many cycles from ab on counts as silence (stille)
@@ -167,12 +168,13 @@ export class Planer {
   // kappe (4th field of /erz/fenster): the kern ends the notes of this stream that still sound at ab (only the first window, the cut is once)
   schicke(a, b, kappe = false) {
     setzeLane(this.lane);
-    const { evs, unbekannt, felder, ueberzaehlig } = ereignisse(this.plan, this.kit, a, b, this.proTakt, this.tabelle);
+    const { evs, ccs, unbekannt, felder, ueberzaehlig } = ereignisse(this.plan, this.kit, a, b, this.proTakt, this.tabelle);
     if (this.kit?.midi) this.harmonie = this.lane.length ? this.zaehleFremd(evs, a, b) : null;
     for (const f of felder) this.felder.add(f);
     for (const f of ueberzaehlig) this.ueberzaehlig.add(f);
-    for (const t of teile(evs, a, b)) {
+    for (const t of teile(evs, a, b, undefined, ccs)) {
       const n = [['/erz/fenster', T_FENSTER, [this.strom, ++this.sendung, 66, kappe && t.ab === a ? 1 : 0, t.ab, t.bis, BigInt(Math.round(this.jetztUs()))]]];
+      for (const c of t.ccs) n.push(['/erz/cc', T_CC, [this.strom, ++this.evId, c.cc, c.beat, c.wert]]);   // the CC before the notes of its beat
       for (const e of t.evs) {
         n.push(['/erz/ev', T_EV + T_SCHWANZ.repeat(e.param.length),
           [this.strom, e.muster, ++this.evId, e.note, e.beat, e.dauer, e.velocity, ...e.param.flat()]]);

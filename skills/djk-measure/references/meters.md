@@ -16,6 +16,7 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Cost:** now.
 - **Use for:** clipping, the master peak against the set limiter ceiling (default -1 dBTP; nothing here enforces a master level), the kick leading, whether a channel plays.
 - **Limits:** peak, not loudness. Behind a closed fader it reads -200 whatever the source plays.
+- **pm against master:** `pm` is read after the production master fader, before the glue compressor, `master/pegel` and the set limiter; `master` is read behind them. pm above `master` is no error: with a loud sum the limiter holds `master` at its ceiling while `pm` keeps rising and can read above 0 dBFS. The gap is what the limiter takes off, and an export taken at `pm` (the default) is over the ceiling by that much. Measured with one test tone through the production master: `pm` and `master` agree to 0.02 dB up to the ceiling, above it `master` stays at -1.1 dBFS while `pm` follows the master fader dB for dB (n=1 tone, one session).
 
 ### spektrum
 - **Measures:** the last frame of the analyser, 29 third-octave bands from 24.8 Hz to 16 kHz, in dB (a full-scale sine

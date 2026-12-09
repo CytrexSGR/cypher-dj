@@ -76,11 +76,50 @@ int main() {
   abgelehnt(15, "ausserhalb_bereich");  // §1.4: unbekannte Quelle
   { cdj::osc::Schreiber s(v::k_deck_stopp); s.h(41).s("andreas").s("").s("").s("").i(1).d(32.0).i(3); g.sende(s); }
   abgelehnt(41, "ausserhalb_bereich");  // politik 3 takt exists on a start only
-  // Negativ-Kontrolle: Deck-Adressen späterer Scheiben (roll, Scheibe 38/52) bleiben unbekannt
-  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(16).s("andreas").s("").s("").s("").i(1).d(32.0).d(4.0).i(0).i(0).d(1.0); g.sende(s); }
-  PRUEF(g.warte("/e/protokollfehler", 500) && !std::strcmp(g.s(0), "/k/deck/roll") &&
-        !std::strcmp(g.s(1), "unbekannte_adresse"));
-  PRUEF(!bef->hole(b));
+  // rollslip: /k/deck/roll lands in the ring like the loop (plan fields, ab_beat, laenge, art in nr, politik, raster)
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(16).s("andreas").s("p2").s("g").s("h").i(3).d(32.0).d(0.25).i(0).i(2).d(4.0); g.sende(s); }
+  PRUEF(hole(bef, b) && b.art == cdj::Befehl::DECK_ROLL && b.id == 16 && b.deck == 3 && b.ab_beat == 32.0 && b.wert_beats == 0.25 &&
+        b.nr == 0 && b.politik == 2 && b.raster_beats == 4.0 && !std::strcmp(b.plan, "p2") && !std::strcmp(b.gruppe, "g") &&
+        !std::strcmp(b.hoerschein, "h") && !std::strcmp(b.quelle, "andreas"));
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(17).s("andreas").s("").s("").s("").i(1).d(40.0).d(0.0).i(0).i(1).d(0.0); g.sende(s); }
+  PRUEF(hole(bef, b) && b.art == cdj::Befehl::DECK_ROLL && b.wert_beats == 0.0 && b.politik == 1);  // laenge 0 = release
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(18).s("andreas").s("").s("").s("").i(2).d(40.0).d(128.0).i(0).i(0).d(0.0); g.sende(s); }
+  PRUEF(hole(bef, b) && b.art == cdj::Befehl::DECK_ROLL && b.wert_beats == 128.0 && b.deck == 2);  // upper bound is allowed
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(19).s("andreas").s("").s("").s("").i(1).d(32.0).d(0.03125).i(0).i(0).d(0.0); g.sende(s); }
+  PRUEF(hole(bef, b) && b.art == cdj::Befehl::DECK_ROLL && b.wert_beats == 0.03125);  // lower bound 1/32 is allowed
+  // art 1 (buffer behind the keylock) has no stretcher in the core yet; any other art is out of range
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(50).s("andreas").s("").s("").s("").i(1).d(32.0).d(1.0).i(1).i(0).d(0.0); g.sende(s); }
+  abgelehnt(50, "kein_stretcher");
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(51).s("andreas").s("").s("").s("").i(1).d(32.0).d(1.0).i(2).i(0).d(0.0); g.sende(s); }
+  abgelehnt(51, "ausserhalb_bereich");  // negative control: art 2 does not exist
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(52).s("andreas").s("").s("").s("").i(1).d(32.0).d(0.01).i(0).i(0).d(0.0); g.sende(s); }
+  abgelehnt(52, "ausserhalb_bereich");  // laenge between 0 and 1/32
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(53).s("andreas").s("").s("").s("").i(1).d(32.0).d(129.0).i(0).i(0).d(0.0); g.sende(s); }
+  abgelehnt(53, "ausserhalb_bereich");  // laenge above 128
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(54).s("andreas").s("").s("").s("").i(1).d(32.0).d(1.0).i(0).i(3).d(0.0); g.sende(s); }
+  abgelehnt(54, "ausserhalb_bereich");  // politik 3
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(55).s("andreas").s("").s("").s("").i(1).d(32.0).d(1.0).i(0).i(2).d(3.0); g.sende(s); }
+  abgelehnt(55, "ausserhalb_bereich");  // politik 2 with a raster that is not in the list
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(56).s("andreas").s("").s("").s("").i(5).d(32.0).d(1.0).i(0).i(0).d(0.0); g.sende(s); }
+  abgelehnt(56, "unbekanntes_deck");
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(57).s("dj").s("").s("").s("").i(1).d(32.0).d(1.0).i(0).i(0).d(0.0); g.sende(s); }
+  abgelehnt(57, "ausserhalb_bereich");  // unknown source
+  { cdj::osc::Schreiber s(v::k_deck_roll); s.h(58).s("andreas").s("").s("").s("").i(1).d(NAN).d(1.0).i(0).i(0).d(0.0); g.sende(s); }
+  abgelehnt(58, "ausserhalb_bereich");  // ab_beat not finite
+
+  // rollslip: /k/deck/slip ,hsii lands in the ring as DECK_SLIP with deck and an; an is 0 or 1
+  { cdj::osc::Schreiber s(v::k_deck_slip); s.h(60).s("andreas").i(2).i(1); g.sende(s); }
+  PRUEF(hole(bef, b) && b.art == cdj::Befehl::DECK_SLIP && b.id == 60 && b.deck == 2 && b.an == 1 && !std::strcmp(b.quelle, "andreas"));
+  { cdj::osc::Schreiber s(v::k_deck_slip); s.h(61).s("cypher").i(4).i(0); g.sende(s); }
+  PRUEF(hole(bef, b) && b.art == cdj::Befehl::DECK_SLIP && b.deck == 4 && b.an == 0 && !std::strcmp(b.quelle, "cypher"));
+  { cdj::osc::Schreiber s(v::k_deck_slip); s.h(62).s("andreas").i(1).i(2); g.sende(s); }
+  abgelehnt(62, "ausserhalb_bereich");  // an 2 does not exist
+  { cdj::osc::Schreiber s(v::k_deck_slip); s.h(63).s("andreas").i(1).i(-1); g.sende(s); }
+  abgelehnt(63, "ausserhalb_bereich");  // negative control: an -1
+  { cdj::osc::Schreiber s(v::k_deck_slip); s.h(64).s("andreas").i(5).i(1); g.sende(s); }
+  abgelehnt(64, "unbekanntes_deck");
+  { cdj::osc::Schreiber s(v::k_deck_slip); s.h(65).s("dj").i(1).i(1); g.sende(s); }
+  abgelehnt(65, "ausserhalb_bereich");  // unknown source
 
   // Plan E9: loop, sprung, hotcue, hotcue_setzen mit allen Feldern im Ring
   { cdj::osc::Schreiber s(v::k_deck_loop); s.h(20).s("andreas").s("").s("").s("").i(1).d(32.0).d(4.0).i(2).d(16.0); g.sende(s); }

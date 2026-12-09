@@ -59,7 +59,7 @@ test('pad and lage descriptions carry the sections sentence and the abschnitt fi
   assert.ok(w.pad.description.includes(SATZ));
   assert.ok(w.lage.description.includes(SATZ));
   assert.match(w.lage.description, /abschnitt \{name, takt, von_takten, bis_wechsel_takte, danach\}/);
-  assert.deepEqual(w.pad.inputSchema.required, ['deck', 'aktion']);
+  assert.deepEqual(w.pad.inputSchema.required, ['aktion']);   // deck is checked per action (the shot action `schuss` has no deck): hand_deck.test.mjs
   assert.ok(w.pad.inputSchema.properties.aktion.enum.includes('vorschlaege') && w.pad.inputSchema.properties.aktion.enum.includes('uebernehmen'));
 });
 

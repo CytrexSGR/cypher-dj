@@ -24,12 +24,13 @@ pub const ARTEN: &[ArtDef] = &[
     ArtDef { art: "dreieck", ein: &["hz", "sync", "hart"], aus: &["aus", "zyklus", "hart"], werte: &[], frei: &[] },
     ArtDef { art: "sinus", ein: &["hz", "fm", "sync"], aus: &["aus", "zyklus", "hart"], werte: &[], frei: &[] },
     ArtDef { art: "rauschen", ein: &[], aus: &["aus"], werte: &[], frei: &[] },
-    ArtDef { art: "lfo", ein: &["rate", "trig"], aus: &["aus"], werte: &[], frei: &[("form", 0.0), ("neustart", 0.0), ("takt", 0.0), ("versatz", 0.0), ("einmal", 0.0)] },
+    ArtDef { art: "lfo", ein: &["rate", "trig", "form", "takt", "phase"], aus: &["aus"], werte: &[],
+             frei: &[("form", 0.0), ("neustart", 0.0), ("takt", 0.0), ("versatz", 0.0), ("einmal", 0.0), ("phase", 0.0), ("taktneustart", 0.0), ("bl", 0.0)] },
     ArtDef { art: "transponiere", ein: &["hz", "st", "cent"], aus: &["aus"], werte: &[], frei: &[] },
     ArtDef { art: "ladder", ein: &["x", "cutoff", "reso"], aus: &["aus"], werte: &[], frei: &[] },
     ArtDef { art: "svf", ein: &["x", "cutoff", "reso"], aus: &["tp", "bp", "hp"], werte: &[], frei: &[("pole", 2.0)] },
     ArtDef { art: "saett", ein: &["x", "antrieb"], aus: &["aus"], werte: &[], frei: &[] },
-    ArtDef { art: "glatt", ein: &["x", "setzen"], aus: &["aus"], werte: &[], frei: &[("zeit", 0.01)] },
+    ArtDef { art: "glatt", ein: &["x", "setzen", "zeit"], aus: &["aus"], werte: &[], frei: &[("zeit", 0.01), ("takt", 0.0)] },
     ArtDef { art: "adsr", ein: &["gate", "trig", "a", "d", "s", "r"], aus: &["aus"], werte: &["a", "d", "s", "r"], frei: &[] },
     ArtDef { art: "mul", ein: &["a", "b"], aus: &["aus"], werte: &[], frei: &[] },
     ArtDef { art: "add", ein: &["a", "b", "c", "d"], aus: &["aus"], werte: &[], frei: &[] },
@@ -247,4 +248,16 @@ pub const ARTEN: &[ArtDef] = &[
              ein: &["hz", "trig", "gate", "pos", "tempo", "rauschen", "kipp", "morph", "spreiz", "klang", "klang_b", "vel"],
              frei: &[("pos", 0.0), ("tempo", 1.0), ("rauschen", 1.0), ("kipp", 0.0), ("morph", 0.0), ("spreiz", 0.0), ("klang", 0.0), ("klang_b", 0.0),
                      ("vel", 1.0), ("grund", 0.0), ("ausklang", 2000.0), ("schleife", 1.0), ("teiltoene", 64.0)] },
+    // LOWLINE blocks, appended after phoenix in this order (stromsvf.rs, rchuelle.rs, subpumpe.rs, klemme.rs). Per voice.
+    // `stromsvf`: current-controlled state-variable filter. `pos` is the knob travel 0..1 (not Hz), `reso` 0..1, `modus` picks the output
+    // `aus` (0 = tp, 1 = bp); `kurve` 0..1 blends the reference curve and the table, `os` is the oversampling (1, 2 or 4).
+    ArtDef { art: "stromsvf", ein: &["x", "pos", "reso", "modus"], aus: &["aus", "tp", "bp"], werte: &[],
+             frei: &[("pos", 0.5), ("reso", 0.0), ("modus", 0.0), ("kurve", 1.0), ("os", 4.0)] },
+    // `rchuelle`: RC envelope with legato detection. `modus` 0 = ASR (VCA), 1 = decay only (filter); `tau` in seconds.
+    ArtDef { art: "rchuelle", ein: &["gate", "trig", "tau"], aus: &["aus", "legato"], werte: &[], frei: &[("tau", 0.1), ("modus", 0.0)] },
+    // `subpumpe`: diode-pump sub oscillator (octave divider). `doppel` 1 = double trigger below the threshold frequency.
+    ArtDef { art: "subpumpe", ein: &["x", "pegel"], aus: &["aus"], werte: &[], frei: &[("pegel", 0.5), ("doppel", 0.0)] },
+    // `klemme`: input clamp before the gain; `roh` is the clamp output, `aus` the crossfade by `mix` (0 = input bit-exact), `anpass` in dB.
+    ArtDef { art: "klemme", ein: &["x", "mix"], aus: &["aus", "roh"], werte: &[],
+             frei: &[("mix", 0.0), ("pegel_ein", 2.0), ("knie", 0.7), ("gain", 6.9), ("os", 4.0), ("anpass", 0.0)] },
 ];

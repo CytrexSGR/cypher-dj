@@ -46,6 +46,7 @@
   "GET /deck/hotcues",
   "GET /deck/abschnitte",
   "GET /deck/loop",
+  "GET /deck/slip",
   "GET /deck/raster",
   "GET /hoeren",
   "GET /analyse/live",
@@ -69,6 +70,8 @@
   "POST /fx/routing",
   "POST /fx|/fx/zuweisung",
   "POST /deck/sprung|/deck/scrub|/deck/hotcue|/deck/loop|/deck/loop/sichern|/deck/raster|/deck/raster/fix",
+  "POST /deck/roll|/deck/slip",
+  "POST /schuss/schneiden|/schuss/spielen",
   "POST /deck/cues_uebernehmen",
   "GET /harmonie",
   "POST /harmonie",
@@ -432,7 +435,15 @@
   "GET /bewegung",
   "GET /gewissen",
   "GET /gewissen/ruf",
-  "POST /gewissen"
+  "POST /gewissen",
+  "GET /vorbereitung/stand",
+  "GET /vorbereitung/fehler",
+  "GET /vorbereitung/pflege",
+  "POST /vorbereitung/start",
+  "POST /vorbereitung/stopp",
+  "POST /vorbereitung/pause",
+  "POST /vorbereitung/auftrag",
+  "POST /vorbereitung/ausblenden"
  ],
  "ergebnis": [
   {

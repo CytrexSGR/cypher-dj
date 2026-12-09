@@ -8,6 +8,8 @@ import { uhrKopf } from './loop_rec_view.js';
 import { holeAbschnitte, padTitel } from './deck_abschnitte.js';
 const LOOP_LAENGEN = [1, 2, 4, 8, 16, 32, 64];                      // Plan E9: Loop-Reihe (Beats)
 const FARBE_SHOT = '#58d66b', FARBE_LOOP = '#2fd6c3';       // Plan E9: Hotcue-Marken
+const ROLL_TASTEN = [[0.25, '¼'], [0.5, '½'], [1, '1'], [2, '2']];   // roll lengths in beats (POST /deck/roll); the press waits for the next ¼ beat
+const ROLL_RASTER = 0.25;
 
 // ---------- Deck-Bedienung (Plan E9): Raster, Sprung per Übersicht, Ziehen, Hotcues SHOT/LOOP, Loop ----------
 export async function deckPost(pfad, daten, was) {
@@ -70,7 +72,8 @@ export async function holeLoop(n) {
   }
 }
 // Loop aktiv: läuft darin (Status 3) oder scharf bei stehendem Deck (Kern meldet dann beats_bis_ende null, gemessen Instanz i)
-export function loopAktiv(z) { return !!z && (z.status === 3 || (z.status >= 1 && z.beats_bis_ende === null)); }   // INFINITY kommt als null
+// A roll (status 4) loops the core too, but it is not the LOOP key's state: the loop LED is off during a roll
+export function loopAktiv(z) { return !!z && z.status !== 4 && (z.status === 3 || (z.status >= 1 && z.beats_bis_ende === null)); }   // INFINITY kommt als null
 function setzeMuell(n, an) {
   deckAnsicht[n].muell = an;
   $(`.deck[data-deck="${n}"] [data-muell]`).classList.toggle('an', an);
@@ -87,6 +90,51 @@ async function padKlick(n, nr, e) {
   else if (e.shiftKey) daten = { aktion: 'setzen', quell_beat: h.quell_beat, art: h.art === 'loop' ? 'shot' : 'loop', laenge: a.loopLaenge, raster: 0.25 };
   else daten = { aktion: 'spielen', raster: a.rasterWahl };
   if (await deckPost('/deck/hotcue', { deck: n, nr: Number(nr), ...daten }, `Cue ${nr}`)) { holeHotcues(n); setTimeout(() => holeLoop(n), 400); }
+}
+// ROLL hold keys (press = roll on from the playhead at the next ¼ beat, release / cancel / leaving the key = off, the deck returns to the shadow)
+// and the SLIP switch (the server remembers the state per version: holeSlip reads it back after a load or a reload)
+export async function holeSlip(n) {
+  const k = $(`.deck[data-deck="${n}"] [data-slip]`);
+  if (!k) return;
+  try {
+    const j = await (await fetch(`/deck/slip?deck=${n}`)).json();
+    deckAnsicht[n].slip = j.an === true; k.classList.toggle('an', j.an === true);
+  } catch { /* the next load asks again */ }
+}
+function bindeRoll(n, d) {
+  const reihe = $('[data-roll]', d);
+  if (!reihe) return;
+  const a = deckAnsicht[n];
+  let gehalten = null;
+  const knoepfe = [];
+  const label = document.createElement('label');
+  label.textContent = 'ROLL'; label.title = 'Hold: the beat repeats, let go: the track goes on where it would have been';
+  reihe.append(label);
+  const los = async (l, b) => {
+    if (gehalten !== l) return;   // a release for a key that is not the held one (never pressed, already released, taken over) sends nothing
+    gehalten = null; b.classList.remove('an');
+    await deckPost('/deck/roll', { deck: n, laenge: 0 }, 'Roll off');
+  };
+  for (const [l, zeichen] of ROLL_TASTEN) {
+    const b = document.createElement('button');
+    b.textContent = zeichen; b.dataset.rolll = String(l); b.title = `Roll ${zeichen} beat while held`;
+    b.addEventListener('pointerdown', async (e) => {
+      e.preventDefault?.();
+      if (gehalten === l) return;
+      gehalten = l;
+      for (const x of knoepfe) x.classList.toggle('an', x === b);   // a take-over darkens the key that was held before
+      if (!await deckPost('/deck/roll', { deck: n, laenge: l, raster: ROLL_RASTER }, 'Roll')) { if (gehalten === l) gehalten = null; b.classList.remove('an'); }
+    });
+    for (const art of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(art, () => los(l, b));
+    knoepfe.push(b); reihe.append(b);
+  }
+  const slip = document.createElement('button');
+  slip.textContent = 'SLIP'; slip.dataset.slip = ''; slip.title = 'Slip: after a loop, jump or cue the track returns to where it would have been';
+  slip.addEventListener('click', async () => {
+    const j = await deckPost('/deck/slip', { deck: n, an: !a.slip }, 'Slip');
+    if (j) { a.slip = j.an === true; slip.classList.toggle('an', a.slip); }
+  });
+  reihe.append(slip);
 }
 export function bindeDeckBedienung(n, d) {
   const a = deckAnsicht[n];
@@ -152,6 +200,7 @@ export function bindeDeckBedienung(n, d) {
     loops.append(m);
   }
   loops.append(exportTaste(n));   // live modules task 4
+  bindeRoll(n, d);
   // Springen in der Übersicht: Klick → Quell-Beat, der Server rastet ein (stehend) bzw. hält die Phase (laufend)
   $('[data-ueber]', d).addEventListener('click', (e) => {
     if (!a.ueber.w || !a.raster) return;

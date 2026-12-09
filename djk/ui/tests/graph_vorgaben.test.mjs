@@ -56,9 +56,9 @@ function erwartet(name) {
 const art = (name) => (JSON.parse(fs.readFileSync(path.join(ORDNER, `${name}.json`), 'utf8')).knoten.some((k) => k.art === 'eingang') ? 'effekt' : 'instrument');
 
 test('the walk covers 71 shipped graphs, the 46 recipe graphs and the four fixtures', () => {
-  assert.equal(NAMEN.length, 119);
+  assert.equal(NAMEN.length, 120);
   assert.equal(BK_REGLER_ZAHL, 64);
-  assert.equal(listeGraphen(ORDNER).graphen.length, 123);
+  assert.equal(listeGraphen(ORDNER).graphen.length, 124);
 });
 
 // ---- (h) Drift ----
@@ -70,7 +70,10 @@ test('Drift: vorgabenVon gives 0.25 for synth-poly knob 28 and synth-mono knob 3
   // the knobs that start away from 0.5: Drift, plus (synth-poly build-out) the free parameters and gates at their off positions: Mod env A, D, R (31, 32, 34),
   // LFO 2 rate, shape, sync, target (39..42), Osc 2 level, wave, sync (46, 47, 51) and Glide (54); the wave-position build-out adds 53 and 58..62 (phase mod, its ratio, warp, stack and chaos settings)
   // synth-mono build-out: Mod env A, D, R (36, 37, 39), LFO 2 (43..46), chorus, delay and reverb (53..57, 59) and ping-pong (60), plus the chaos build-out: chaos rate (58) and the clean sub level (63)
-  const abweichend = { 'synth-poly': [28, 31, 32, 34, 39, 40, 41, 42, 46, 47, 51, 53, 54, 58, 59, 60, 61, 62], 'synth-mono': [32, 36, 37, 39, 43, 44, 45, 46, 53, 54, 55, 56, 57, 58, 59, 60, 63] };
+  // and the filter family switch (64, patch_familie.py, 0 = the old chain)
+  const abweichend = {
+    'synth-poly': [28, 31, 32, 34, 39, 40, 41, 42, 46, 47, 51, 53, 54, 58, 59, 60, 61, 62],
+    'synth-mono': [32, 36, 37, 39, 43, 44, 45, 46, 53, 54, 55, 56, 57, 58, 59, 60, 63, 64] };
   for (const n of ['synth-poly', 'synth-mono']) {
     const andere = Object.entries(erwartet(n)).filter(([nr, v]) => v !== 0.5).map(([nr]) => Number(nr));
     assert.deepEqual(andere, abweichend[n], `${n}: the knobs that start away from 0.5`);

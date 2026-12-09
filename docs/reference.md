@@ -108,8 +108,10 @@ If you are new, read [First steps](first-steps.md) first. The longer chapters ar
 | Insert effects on tracks and groups with face windows | Insert chain of a track, group, return and master (up to five stages); `Mod` in the stage popover | [production](production.md), section "Inserts, sidechain, macros"; [Journey 3](journeys/j3-production.md), section "10. Effects on a track" |
 | Plugin delay compensation | No control; the engine delays the other tracks | [Journey 3](journeys/j3-production.md), section "11. Plugin delay compensation"; [production](production.md), "Inserts, sidechain, macros" |
 | Surge XT instrument tracks with patch choice and freeze | `INSTRUMENTS` list of the browser: double click `Surge`; `Freeze` | [Journey 3](journeys/j3-production.md), section "3. Choose a sound"; [production](production.md), "Tracks, groups, returns, master"; [INSTALL](../INSTALL.md), section "6. Instruments (optional)" |
+| Foreign plugins (VST3, LV2) as host stages in their own processes | Plugin browser: add a plugin to a track and wait until the stage reads `Ready`; agent tool `plugins` | [Journey 3](journeys/j3-production.md), section "17. A foreign plugin with a lane"; [production](production.md), "Tracks, groups, returns, master" |
 | Merge selected tracks into one new track | Right click a clip: `Merge Tracks (N tracks, beats a to b)` (select clips on two or more tracks) | [Journey 3](journeys/j3-production.md), section "18. Merge"; [production](production.md), "Takes, comping, bounce, merge" |
 | Bounce in place and bounce to a new track | Right click a clip: `Bounce to New Track` | [Journey 3](journeys/j3-production.md), section "4. Get audio onto an audio track"; [production](production.md), "Takes, comping, bounce, merge" |
+| Takes and comping: every recording pass is a take lane, comp a range of a take into the track, audition a take | Take lanes under an armed audio track; drag a range on a take lane; the speaker button in the head of a take; agent tool `take_vorhoeren` | [Journey 3](journeys/j3-production.md), section "15. Two takes and a comp"; [production](production.md), "Takes, comping, bounce, merge" |
 | Resample a strip to a new track | `Resample` | [Journey 3](journeys/j3-production.md), section "19. Resample"; [production](production.md), "Takes, comping, bounce, merge" |
 | Export a project as WAV | `EXPORT` in the transport bar; in the dialog the format `Master only` and the row `Export to` | [First steps](first-steps.md), section "4. Production: a new project, drums, a bass line, a loop range, export"; [Journey 3](journeys/j3-production.md), section "8. Export" |
 | Export MIDI | `STUDIO` view: `EXPORT MIDI` | [Journey 3](journeys/j3-production.md), section "12. Export the notes as MIDI" |
@@ -247,8 +249,7 @@ the ones that earlier groups of this page leave out. The full list is [features]
 | Loop cell to module or workshop, deck loop into a loop cell, loop sets | Loop deck; agent tool `loop_nach_box` | Labs |
 | Live modules: export, stems, blend, key adaptation, library, search | Library tab `MODULES`; agent tools `modul_export`, `modul_stems`, `modul_blend`, `modul_tonart`, `module_suchen`, `modul_einsetzen`, `modul_speichern` | Labs |
 | Tracker: import of MOD files | `import` button in the `TRACKER` view; agent tool `tracker` | Labs |
-| Takes and comping | Production recording; agent tool `take_vorhoeren` | Labs |
-| Foreign plugins and plugin learning | Agent tool `plugins` | Labs |
+| Plugin parameter learning and panels | Agent tool `plugins` | Labs |
 | Stem separation (GPU: BS-RoFormer; without a GPU the CPU: slow, four stems) | Right click an audio clip, `Separate Stems`; the place type `STEMS`; agent tools `proj_stems` and `proj_stems_abbrechen` | Labs |
 | Loudness per track | Agent tool `proj_lautheit` | Labs |
 | FIND SOUND (variant round, and a walk along a build path with `PATH`) | `STUDIO` view; agent tool `klang_runde` | Labs |

@@ -268,15 +268,22 @@ fn art_ohne_klassifizierung_macht_den_graphen_untauglich() {
 
 /// 4a. A free-running LFO tremolo: signal, a silence far longer than the hold, signal. From the wake on the sleeper (which was told how
 /// long it slept) equals the twin that ran through the silence.
-fn lfo_zwilling(lfo: &str, takt: bool) {
+fn lfo_zwilling(lfo: &str, takt: bool) { lfo_zwilling_mit(lfo, takt, "", "", &[]) }
+
+/// As `lfo_zwilling`, with more nodes and edges (each starting with a comma) and knob positions `(nr, pos)` set on both programs.
+fn lfo_zwilling_mit(lfo: &str, takt: bool, extra_knoten: &str, extra_kanten: &str, regler: &[(usize, f32)]) {
     let g = graph(
-        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":0.5,"max":8}},{lfo},{{"id":"x","art":"mul"}},{{"id":"y","art":"mul"}}"#),
-        r#"{"von":"k.aus","nach":"m.rate"},{"von":"e.l","nach":"x.a"},{"von":"m.aus","nach":"x.b"},{"von":"e.r","nach":"y.a"},{"von":"m.aus","nach":"y.b"},{"von":"x.aus","nach":"o.l"},{"von":"y.aus","nach":"o.r"}"#,
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":0.5,"max":8}},{lfo},{{"id":"x","art":"mul"}},{{"id":"y","art":"mul"}}{extra_knoten}"#),
+        &format!(r#"{{"von":"k.aus","nach":"m.rate"}},{{"von":"e.l","nach":"x.a"}},{{"von":"m.aus","nach":"x.b"}},{{"von":"e.r","nach":"y.a"}},
+{{"von":"m.aus","nach":"y.b"}},{{"von":"x.aus","nach":"o.l"}},{{"von":"y.aus","nach":"o.r"}}{extra_kanten}"#).replace('\n', ""),
     );
     let u = pruefe(&g, SR);
     assert!(u.tauglich, "{}", u.grund);
     let (mut a, mut b) = (uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap());
-    for p in [&mut a, &mut b] { p.setze_regler(1, 0.37); }
+    for p in [&mut a, &mut b] {
+        p.setze_regler(1, 0.37);
+        for &(nr, pos) in regler { p.setze_regler(nr, pos); }
+    }
     let ton = |n: usize| { let v = 0.5 * (std::f32::consts::TAU * 440.0 * n as f32 / SR).sin(); (v, 0.7 * v) };
     let signal = |n: usize| if n < 14_400 { ton(n) } else { (0.0, 0.0) };
     let beat = |p: &mut Programm, n: usize| if takt { p.setze_takt(n as f64 * 2.0 / SR as f64, 2.0 / SR as f64); };
@@ -313,9 +320,91 @@ fn lfo_tremolo_nach_dem_schlaf_gleich_dem_zwilling() {
     lfo_zwilling(r#"{"id":"m","art":"lfo","form":1}"#, false);
 }
 
+/// LOWLINE task 8: the new forms 5..8 (form 9 is noise: a sleeper and a twin draw different values by design) and a `takt` that comes from a
+/// knob. A `takt` of 0 is the free run (the sleep moves the phase on, at the rate the knob has now); a `takt` above 0 is the beat mode.
+#[test]
+fn lfo_neue_formen_nach_dem_schlaf_gleich_dem_zwilling() {
+    for form in 5..=8 {
+        lfo_zwilling(&format!(r#"{{"id":"m","art":"lfo","form":{form}}}"#), false);
+        lfo_zwilling(&format!(r#"{{"id":"m","art":"lfo","form":{form},"takt":1}}"#), true);
+    }
+    // a phase shift and a restart origin do not change what the sleep has to do
+    lfo_zwilling(r#"{"id":"m","art":"lfo","form":2,"phase":0.3}"#, false);
+    lfo_zwilling(r#"{"id":"m","art":"lfo","form":2,"takt":1,"phase":0.3,"taktneustart":1}"#, true);
+}
+
+#[test]
+fn lfo_mit_verdrahtetem_takt_nach_dem_schlaf_gleich_dem_zwilling() {
+    let kt = r#",{"id":"kt","art":"regler","nr":2,"min":0,"max":4}"#;
+    let kante = r#",{"von":"kt.aus","nach":"m.takt"}"#;
+    // takt 0 at the knob: free run, the slept samples move the phase on at the rate of the knob
+    lfo_zwilling_mit(r#"{"id":"m","art":"lfo","form":0}"#, false, kt, kante, &[(2, 0.0)]);
+    lfo_zwilling_mit(r#"{"id":"m","art":"lfo","form":2}"#, false, kt, kante, &[(2, 0.0)]);
+    // takt 1 at the knob: beat mode, the host beat decides
+    lfo_zwilling_mit(r#"{"id":"m","art":"lfo","form":0}"#, true, kt, kante, &[(2, 0.25)]);
+    lfo_zwilling_mit(r#"{"id":"m","art":"lfo","form":6}"#, true, kt, kante, &[(2, 0.25)]);
+    // a wired form
+    let kf = r#",{"id":"kf","art":"regler","nr":3,"min":0,"max":9}"#;
+    lfo_zwilling_mit(r#"{"id":"m","art":"lfo"}"#, false, kf, r#",{"von":"kf.aus","nach":"m.form"}"#, &[(3, 6.0 / 9.0)]);
+}
+
 #[test]
 fn takt_lfo_tremolo_nach_dem_schlaf_gleich_dem_zwilling() {
     lfo_zwilling(r#"{"id":"m","art":"lfo","form":0,"takt":1}"#, true);
+}
+
+/// LOWLINE task 9: a gain that glides (`glatt`) towards a knob, its time from a second knob (`zeit` wired, in beats when `takt` is 1). The
+/// gain target moves 0.9 -> 0.3 when the silence begins, the time constant is 20 ms in both modes (a one-pole of f32 stops about 1e-4 short of
+/// its target at 0.25 s, which would be the twin's own error, not the sleeper's). A sleeper that was told how long it slept (`Springt`: the
+/// next sample takes the input, no glide in the waking block) equals the twin that ran the glide through the silence.
+fn glatt_zwilling(takt: bool) {
+    let werte = if takt { r#","takt":1"# } else { "" };
+    let g = graph(
+        &format!(r#"{EIN_AUS},{{"id":"k","art":"regler","nr":1,"min":0,"max":1}},{{"id":"kz","art":"regler","nr":2,"min":0,"max":1}},
+{{"id":"m","art":"glatt"{werte}}},{{"id":"x","art":"mul"}},{{"id":"y","art":"mul"}}"#).replace('\n', ""),
+        r#"{"von":"k.aus","nach":"m.x"},{"von":"kz.aus","nach":"m.zeit"},{"von":"e.l","nach":"x.a"},{"von":"m.aus","nach":"x.b"},{"von":"e.r","nach":"y.a"},
+{"von":"m.aus","nach":"y.b"},{"von":"x.aus","nach":"o.l"},{"von":"y.aus","nach":"o.r"}"#.replace('\n', "").as_str(),
+    );
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let (mut a, mut b) = (uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap());
+    // 20 ms: 0.02 in seconds, or 0.04 beat at 120 BPM
+    let zeit = if takt { 0.04 } else { 0.02 };
+    for p in [&mut a, &mut b] { p.setze_regler(1, 0.9); p.setze_regler(2, zeit); }
+    let ton = |n: usize| { let v = 0.5 * (std::f32::consts::TAU * 440.0 * n as f32 / SR).sin(); (v, 0.7 * v) };
+    let signal = |n: usize| if n < 14_400 { ton(n) } else { (0.0, 0.0) };
+    let beat = |p: &mut Programm, n: usize| p.setze_takt(n as f64 * 2.0 / SR as f64, 2.0 / SR as f64);
+    let mut n = 0usize;
+    while n < SR as usize {
+        beat(&mut a, n); beat(&mut b, n);
+        rechne(&mut a, &mut |i| signal(i), n);
+        rechne(&mut b, &mut |i| signal(i), n);
+        n += BLOCK;
+    }
+    // the target changes as the silence begins: the twin glides to it, the sleeper has to jump
+    for p in [&mut a, &mut b] { p.setze_regler(1, 0.3); }
+    let schlaf = 30 * SR as usize / BLOCK * BLOCK;
+    for k in 0..schlaf / BLOCK {
+        beat(&mut a, n + k * BLOCK);
+        rechne(&mut a, &mut stille, n + k * BLOCK);
+    }
+    n += schlaf;
+    b.schlaf_vorbei(schlaf as u64);
+    let mut abstand = 0.0f32;
+    for k in 0..(SR as usize / BLOCK) {
+        beat(&mut a, n + k * BLOCK); beat(&mut b, n + k * BLOCK);
+        let sig = |i: usize| ton(i - n);
+        let (_, _, _, ya) = rechne(&mut a, &mut |i| sig(i), n + k * BLOCK);
+        let (_, _, _, yb) = rechne(&mut b, &mut |i| sig(i), n + k * BLOCK);
+        for (x, y) in ya.iter().zip(&yb) { abstand = abstand.max((x.0 - y.0).abs()).max((x.1 - y.1).abs()); }
+    }
+    assert!(abstand < 1e-5, "takt {takt}: sleeper differs from the twin by {abstand}");
+}
+
+#[test]
+fn glatt_mit_verdrahteter_zeit_nach_dem_schlaf_gleich_dem_zwilling() {
+    glatt_zwilling(false);
+    glatt_zwilling(true);
 }
 
 /// 4b. A delay time changed during the sleep does not glide in the waking block: the twin ran the glide through the silence
@@ -1566,6 +1655,83 @@ fn innere_spitze_nur_im_tauglichen_instrument() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
+// `rchuelle` (LOWLINE RC envelope): voice-bound like `adsr`, admitted only when it provably runs to 0 and stays there
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// saw times RC envelope (ASR, tau of the Decay knob's low end): the voice product
+fn rc_stimme(tau: f32, modus: u8) -> String {
+    instr(
+        &format!(r#"{{"id":"s","art":"saege"}},{{"id":"env","art":"rchuelle","tau":{tau},"modus":{modus}}},{{"id":"vca","art":"mul"}}"#),
+        &format!(r#"{VCA_K},{{"von":"vca.aus","nach":"o.x"}}"#),
+    )
+}
+
+#[test]
+fn rchuelle_stimme_ist_tauglich_und_die_haltezeit_ist_die_des_leeren_puffers() {
+    let u = pruefe(&rc_stimme(0.01232, 0), SR);
+    assert!(u.tauglich, "{}", u.grund);
+    assert_eq!(u.grenze, 1);
+    // the decay mode (filter envelope) is admitted too
+    assert!(pruefe(&rc_stimme(1.41232, 1), SR).tauglich);
+}
+
+/// The hold setting never decays: a drone is not admitted (like an `mseg` that can rise from silence)
+#[test]
+fn rchuelle_mit_halten_ist_untauglich() {
+    let u = pruefe(&rc_stimme(baukasten_dsp::rchuelle::RC_HALTEN, 0), SR);
+    assert!(!u.tauglich);
+    assert!(u.grund.contains("rchuelle") && u.grund.contains("hold"), "{}", u.grund);
+    // one step below the hold value is a normal (very long) release
+    assert!(pruefe(&rc_stimme(baukasten_dsp::rchuelle::RC_HALTEN / 2.0, 0), SR).tauglich);
+}
+
+/// A gate that does not come from the voice alone keeps the envelope running without a note: refused like for `adsr`
+#[test]
+fn rchuelle_mit_lfo_am_gate_ist_untauglich() {
+    let g = instr(r#"{"id":"s","art":"saege"},{"id":"m","art":"lfo"},{"id":"env","art":"rchuelle"},{"id":"vca","art":"mul"}"#,
+        r#"{"von":"m.aus","nach":"env.gate"},{"von":"s.aus","nach":"vca.a"},{"von":"env.aus","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#);
+    let u = pruefe(&g, SR);
+    assert!(!u.tauglich && u.grund.contains("gate or trigger does not come from the voice"), "{}", u.grund);
+}
+
+/// Sleeping instrument against the twin that computes every block: the envelope rests at exactly 0, so the first block after the wake is
+/// bit-identical. Also with the decay mode and a held gate (the envelope falls to 0 behind a held note, the legato state stays high).
+#[test]
+fn rchuelle_schlaefer_gleicht_dem_zwilling_bit_fuer_bit() {
+    for (tau, modus) in [(0.01232f32, 0u8), (1.41232, 0), (0.3, 1)] {
+        let g = rc_stimme(tau, modus);
+        let u = pruefe(&g, SR);
+        assert!(u.tauglich, "{}", u.grund);
+        // the second note comes legato over the first (no note-off between) in one run, a gap in the other
+        let noten = [(0, 45, 0.8), (s(0.5), 45, 0.0), (s(30.0), 48, 0.9), (s(30.5), 48, 0.0)];
+        let l = instrument_zwilling(uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap(), u.grenze, s(33.0), &noten);
+        let schlaf = l.erster_schlaf.expect("never slept");
+        println!("RCHUELLE\ttau {tau}\tmodus {modus}\tlast sound {:.2} s\tfirst sleep {:.2} s\tskipped {}\tdistance {:e}",
+            l.letzter_ton as f32 / SR, schlaf as f32 / SR, l.schlafbloecke, l.abstand);
+        assert!(schlaf < s(30.0), "tau {tau} modus {modus}: slept at {schlaf}");
+        // the hold: the envelope must be at rest (1e-6 snap) before the device may sleep; it never sleeps while the output rings
+        assert!(schlaf >= l.letzter_ton, "slept at {schlaf} while the voice rang until {}", l.letzter_ton);
+        assert!(l.spitze_danach > 0.1, "the second note must sound: {}", l.spitze_danach);
+        assert_eq!(l.abstand, 0.0, "tau {tau} modus {modus}: the woken voice differs from the twin");
+    }
+}
+
+/// The inner peak shows the voice (output, envelope, `legato`) while it rings and is exactly 0 after the release has run out
+#[test]
+fn rchuelle_innere_spitze_faellt_nach_der_huelle_auf_null() {
+    let mut p = uebersetze(&rc_stimme(0.01232, 0), SR).unwrap();
+    p.note_an(45, 0.8);
+    for k in 0..s(0.2) / BLOCK {
+        let (_, _, innen, _) = rechne(&mut p, &mut stille, k * BLOCK);
+        assert!(innen > 0.4, "block {k}: {innen}");
+    }
+    p.note_aus(45);
+    let mut letzt = 1.0f32;
+    for k in 0..s(1.0) / BLOCK { letzt = rechne(&mut p, &mut stille, k * BLOCK).2; }
+    assert_eq!(letzt, 0.0);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
 // Census of the instrument graphs (kanban t_39cc74af, item 3): which shipped instrument may sleep, and the kind that keeps the rest up
 // ---------------------------------------------------------------------------------------------------------------------------------
 
@@ -1740,4 +1906,109 @@ fn hall_schweif_haelt_wach_bis_er_unter_der_schwelle_ist() {
     assert!(schlaf >= l.letzter_ton + halte_samples(u.grenze, SR) as usize - BLOCK, "slept at {schlaf}, last sound {}", l.letzter_ton);
     // the twin's tail is still a few 1e-8 when the sleeper stops (the threshold is -120 dB), so not exactly zero
     assert!(l.abstand < 1e-6, "distance {}", l.abstand);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// `funktion` as the pitch envelope of an instrument (LOWLINE `th_pe`): voice-gated when it provably rests at exactly 0, and the
+// shipped LOWLINE voice sleeps in the silence like its twin
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// saw whose pitch is moved by a `funktion` that every note trigger starts, times an envelope: the voice product. `extra` goes into the
+/// `funktion` node's values, `kante` is an extra edge.
+fn pitch_stimme(extra: &str, kante: &str) -> String {
+    instr(
+        &format!(r#"{{"id":"s","art":"saege"}},{{"id":"pe","art":"funktion","steigen":0.001,"fallen":0.3,"form":-1.0{extra}}},
+                   {{"id":"st","art":"mul","b":12.0}},
+                   {{"id":"hz","art":"transponiere"}},{{"id":"env","art":"adsr","a":0.001,"d":0.1,"s":0.5,"r":0.2}},{{"id":"vca","art":"mul"}}"#),
+        &format!(r#"{{"von":"n.trig","nach":"pe.trig"}},{{"von":"pe.aus","nach":"st.a"}},{{"von":"n.hz","nach":"hz.hz"}},{{"von":"st.aus","nach":"hz.st"}},
+                   {{"von":"hz.aus","nach":"s.hz"}},{{"von":"n.gate","nach":"env.gate"}},{{"von":"n.trig","nach":"env.trig"}},
+                   {{"von":"s.aus","nach":"vca.a"}},{{"von":"env.aus","nach":"vca.b"}},{{"von":"vca.aus","nach":"o.x"}}{kante}"#),
+    )
+}
+
+/// A one-shot `funktion` started by the voice's trigger falls to exactly 0 and stays there: admitted like `adsr`, and the device does not
+/// sleep before it has arrived (its outputs are watched)
+#[test]
+fn funktion_als_tonhoehenhuelle_ist_tauglich() {
+    let u = pruefe(&pitch_stimme("", ""), SR);
+    assert!(u.tauglich, "{}", u.grund);
+}
+
+/// Every setting that keeps the generator running without a note is refused: a cycle, a hold, a followed `x` (fixed or wired)
+#[test]
+fn funktion_die_von_allein_laeuft_ist_untauglich() {
+    for (extra, kante, wort) in [
+        (r#","zyklus":1.0"#, "", "zyklus"),
+        (r#","halt":1.0"#, "", "halt"),
+        (r#","x":0.5"#, "", "x"),
+        ("", r#",{"von":"n.hz","nach":"pe.x"}"#, "x"),
+        ("", r#",{"von":"n.gate","nach":"pe.zyklus"}"#, "zyklus"),
+    ] {
+        let u = pruefe(&pitch_stimme(extra, kante), SR);
+        assert!(!u.tauglich, "{extra} {kante}: admitted");
+        assert!(u.grund.contains("funktion") && u.grund.contains(wort), "{extra} {kante}: {}", u.grund);
+    }
+}
+
+/// A trigger that does not come from the voice alone keeps the generator running: refused like for `adsr`
+#[test]
+fn funktion_mit_fremdem_trigger_ist_untauglich() {
+    let g = instr(r#"{"id":"s","art":"saege"},{"id":"m","art":"lfo"},{"id":"pe","art":"funktion"},{"id":"vca","art":"mul"}"#,
+        r#"{"von":"m.aus","nach":"pe.trig"},{"von":"s.aus","nach":"vca.a"},{"von":"pe.aus","nach":"vca.b"},{"von":"vca.aus","nach":"o.x"}"#);
+    let u = pruefe(&g, SR);
+    assert!(!u.tauglich && u.grund.contains("gate or trigger does not come from the voice"), "{}", u.grund);
+}
+
+/// Sleeping instrument against the twin: the pitch envelope has fallen to 0 while the device is still awake (the hold is at least 2 s
+/// after the watched outputs are below the threshold), so the first block after the wake equals the twin's
+#[test]
+fn funktion_schlaefer_gleicht_dem_zwilling() {
+    let g = pitch_stimme("", "");
+    let u = pruefe(&g, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let noten = [(0, 45, 0.8), (s(0.5), 45, 0.0), (s(30.0), 48, 0.9), (s(30.5), 48, 0.0)];
+    let l = instrument_zwilling(uebersetze(&g, SR).unwrap(), uebersetze(&g, SR).unwrap(), u.grenze, s(33.0), &noten);
+    let schlaf = l.erster_schlaf.expect("never slept");
+    println!(
+        "FUNKTION\tlast sound {:.2} s\tfirst sleep {:.2} s\tskipped {}\tdistance {:e}",
+        l.letzter_ton as f32 / SR, schlaf as f32 / SR, l.schlafbloecke, l.abstand
+    );
+    assert!(schlaf < s(30.0), "slept at {schlaf}");
+    assert!(schlaf >= l.letzter_ton, "slept at {schlaf} while the voice rang until {}", l.letzter_ton);
+    assert!(l.spitze_danach > 0.1, "the second note must sound: {}", l.spitze_danach);
+    assert_eq!(l.abstand, 0.0, "the woken voice differs from the twin");
+}
+
+fn lowline_text() -> String {
+    std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/demos/lowline-stimme.json")).expect("demos/lowline-stimme.json")
+}
+
+/// The shipped voice may sleep in the idle: every block of it has a silence class, the pitch envelope is admitted, and the free sources
+/// (oscillators, noise, LFOs, detune) are heard only through the voice product
+#[test]
+fn lowline_stimme_ist_tauglich() {
+    let u = pruefe(&lowline_text(), SR);
+    assert!(u.tauglich, "{}", u.grund);
+}
+
+/// The shipped voice against its twin through a long silence: it falls asleep after the release and the hold, and the notes after
+/// the wake have the twin's level (a slide, a pitch envelope and the filter state are the parts a sleep could leave stale)
+#[test]
+fn lowline_stimme_schlaefer_gleicht_dem_zwilling() {
+    let t = lowline_text();
+    let u = pruefe(&t, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let noten = [(0, 33, 0.8), (s(0.3), 33, 0.0), (s(30.0), 36, 0.9), (s(30.2), 36, 0.0), (s(30.25), 40, 0.8), (s(30.6), 40, 0.0)];
+    let l = instrument_zwilling(uebersetze(&t, SR).unwrap(), uebersetze(&t, SR).unwrap(), u.grenze, s(34.0), &noten);
+    let schlaf = l.erster_schlaf.expect("never slept");
+    println!(
+        "LOWLINE\tlast sound {:.2} s\tfirst sleep {:.2} s\tskipped {}\tdistance {:e}",
+        l.letzter_ton as f32 / SR, schlaf as f32 / SR, l.schlafbloecke, l.abstand
+    );
+    assert!(schlaf < s(30.0), "slept at {schlaf}");
+    assert!(schlaf >= l.letzter_ton, "slept at {schlaf} while the voice rang until {}", l.letzter_ton);
+    assert!(l.spitze_danach > 0.01, "the notes after the wake must sound: {}", l.spitze_danach);
+    // the drift and the noise are random sources (class `Zufall`): the woken voice has the same level and tone, not the same samples
+    let (schlaefer, zwilling) = l.energie_nach_wecken;
+    assert!(zwilling > 0.0 && (0.9..1.1).contains(&(schlaefer / zwilling)), "energy after the wake {schlaefer} against the twin's {zwilling}");
 }

@@ -30,6 +30,7 @@
     ]},
     { "id": "filter", "page": "main", "title": "FILTER", "cols": 5, "controls": [
       {"id": "type", "type": "selector", "label": "Type", "span": 5, "bind": {"param": "k5"}, "options": ["Diode", "SV 12", "Ladder", "Sallen-Key", "SV BP"], "default": 2},
+      {"id": "family", "type": "selector", "label": "Family", "span": 5, "bind": {"param": "k64"}, "options": ["Classic", "Current"], "default": 0},
       {"id": "fk", "type": "filterkurve", "span": 5, "of": {"cutoff": "cutoff", "reso": "reso", "typ": "type"},
         "typen": [{"art": "lp", "pole": 4}, {"art": "lp", "pole": 2}, {"art": "lp", "pole": 4}, {"art": "lp", "pole": 2}, {"art": "bp", "pole": 2}]},
       {"id": "cutoff", "type": "knob", "label": "Cutoff", "bind": {"param": "k1"}, "format": "hz", "default": 0.5},

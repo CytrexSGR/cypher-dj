@@ -53,9 +53,9 @@ const graphFehlt = (e: BefehlFehler): boolean => e.grund === 'argument_ungueltig
  *  (`saett M1.1`, `delay`); `tu` must throw before it records anything for a refused command. */
 export function kanalAnlegen(p: Projekt, g: Gruppe, tu: (b: Befehl) => void, platz: number = platzDerGruppe(p, g)): string[] {
   const typ = g.maschine?.typ;
-  if (typ !== 'rb338' && typ !== 'takt16' && typ !== 'frei') return [];
+  if (typ !== 'rb338' && typ !== 'takt16' && typ !== 'lowline' && typ !== 'frei') return [];
   const ausgelassen: string[] = [];
-  // a takt16 track gets no stage; a free box gets them on its RB-338 tracks only (a Cypher Modular track has its own filter and drive)
+  // a takt16 or lowline track gets no stage; a free box gets them on its RB-338 tracks only (a Cypher Modular track has its own filter and drive)
   const spuren = typ === 'rb338' ? p.spuren.filter((s) => s.ausgang?.id === g.id)
     : typ === 'frei' ? p.spuren.filter((s) => s.ausgang?.id === g.id && istRbGeraet(s.geraet)) : [];
   const strang = (id: string): Strang => p.spuren.find((s) => s.id === id) ?? p.gruppen!.find((x) => x.id === id)!;

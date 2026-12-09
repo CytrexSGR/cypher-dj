@@ -259,6 +259,28 @@ void Kern::einsortieren25(const Befehl& c) {
       quittung(c.id, c.quelle, 1, sample_, beat0);
       quittung(c.id, c.quelle, 3, sample_, beat0);
       break;
+    case Befehl::VORSCHLAG_KANAL: {  // rollslip task 7 (§4.7 /k/vorschlag_kanal): the net thread resolved the row; the backstop checks it is a PFL row again
+      const auto& tab = sw_->tabelle();
+      const size_t n = std::strlen(c.pfad);
+      const bool pfl = c.nr >= 0 && c.nr < tab.anzahl() && n >= 4 && std::strlen(tab.def(c.nr).pfad) == n + 4 &&
+                       std::strncmp(tab.def(c.nr).pfad, c.pfad, n) == 0 && std::strcmp(tab.def(c.nr).pfad + n, "/pfl") == 0;
+      if (c.nr != -1 && !pfl) {
+        quittung(c.id, c.quelle, 6, sample_, beat0, "unbekannter_regler");
+        break;
+      }
+      vorschlag_pfl_ = static_cast<int16_t>(c.nr);
+      quittung(c.id, c.quelle, 1, sample_, beat0);
+      quittung(c.id, c.quelle, 2, sample_, beat0);
+      quittung(c.id, c.quelle, 3, sample_, beat0);
+      break;
+    }
+    case Befehl::LATENZ:  // rollslip task 11 (§4.7 /k/latenz): the net thread checked target and range; nr = stream (> 0) or -n for fx/<n>
+      if (c.nr > 0) erz_->setze_latenz(c.nr, static_cast<int>(c.versatz_f));
+      else if (c.nr >= -4 && c.nr <= -1) fx_latenz_[-c.nr - 1] = static_cast<int>(c.versatz_f);
+      quittung(c.id, c.quelle, 1, sample_, beat0);
+      quittung(c.id, c.quelle, 2, sample_, beat0);
+      quittung(c.id, c.quelle, 3, sample_, beat0);
+      break;
     case Befehl::LED: {  // slice 35 B3 (§4.7 /k/led): a fixed table by name, sent by hand_led_hole() when it changes
       int i = 0;
       while (i < n_led_ext_ && std::strcmp(led_ext_[i].name, c.pfad) != 0) ++i;
@@ -319,6 +341,7 @@ void Kern::einsortieren25(const Befehl& c) {
       kopiere(s.inhalt.material_id, c.material_id, sizeof s.inhalt.material_id);
       s.inhalt.bpm_milli = c.bpm_milli;
       s.inhalt.fassung = c.fassung;
+      s.inhalt.schuss_nr = c.nr;   // task 16: `/s<n>` of a pad shot, 0 for a deck
       s.bpm = c.bpm;
       s.gueltig_bis = c.ab_beat;
       s.quell_von = c.quell_von;
@@ -359,6 +382,12 @@ void Kern::einsortieren25(const Befehl& c) {
       if (r >= 0) hand_.rein(HandGriff{c.sample, static_cast<int16_t>(r), c.wert});
       break;
     }
+    case Befehl::SCHUSS:
+      schuss_einsortieren(c);  // task 16: /k/schuss (schuss.cpp)
+      break;
+    case Befehl::KISTE:
+      kiste_tausch(c);  // task 19: /k/kiste (core_box.cpp)
+      break;
     default:
       einsortieren31(c);  // Scheibe 31: /k/deck/laden, entladen, start, stopp (core_deck.cpp)
       break;

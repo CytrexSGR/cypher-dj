@@ -90,9 +90,10 @@ export class Annahme {
     if (!this.stumm && !this.kernKenntNicht.has(adresse)) this.u.sende(adresse, felder);
   }
 
-  // Reine Anzeige-Adressen (LED, Vorschlag-Kanal) kennt der Kern erst mit 35 Teil B. Lehnt er eine mit
-  // unbekannte_adresse ab, schweigt der Leitstand dazu bis zum nächsten Kern-Neustart, statt bei jeder Änderung
-  // einen Protokollfehler auszulösen (die Oberfläche zeigt ihn Andreas rot). Andere Adressen bleiben unberührt.
+  // Display-only addresses (LED, suggestion channel): the current core knows both (/k/led since slice 35 B, /k/vorschlag_kanal
+  // since rollslip task 7), so this guard only matters for an older core. When one answers unbekannte_adresse, the
+  // leitstand stays quiet about that address until the next core restart instead of raising a protocol error at every
+  // change (the surface shows it in red). Other addresses stay untouched.
   kernUnbekannt(adresse: string): void { if (NUR_ANZEIGE.has(adresse)) this.kernKenntNicht.add(adresse); }
   kernNeu(): void { this.kernKenntNicht.clear(); this.led.clear(); this.vorschlagKanal = null; }
 

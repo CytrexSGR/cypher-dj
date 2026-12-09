@@ -32,6 +32,7 @@ kamm-goa-zupf.json	true	2404	kamm (kamm)
 kick-synth.json	true	1		
 labor.json	false	0		block kind `labor` (node lab): audio memory unknown
 lead.json	true	1		
+lowline-stimme.json	true	1024	leitung (dt_da)	
 metall-crash.json	false	0		block kind `metall` (node crash): audio memory unknown
 metall-hihat.json	false	0		block kind `metall` (node hat): audio memory unknown
 metall-ride.json	false	0		block kind `metall` (node ride): audio memory unknown

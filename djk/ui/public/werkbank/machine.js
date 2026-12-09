@@ -9,6 +9,7 @@ import { maschineAnsicht, laufEreignis, TYP_WORT } from '../maschine/model.js';
 import { baueRahmen } from '../maschine/frame.js';
 import { baueRbFace } from '../maschine/rb338.js';
 import { baueTaktGehaeuse } from '../maschine/bar_gehaeuse.js';
+import { baueLowlineGehaeuse } from '../maschine/lowline_gehaeuse.js';
 import { neuerSchreiber, neuerLiveSender } from '../maschine/write.js';
 import { oeffneLive } from '../live_module.js';
 import { fokus } from '../controller_fokus.js';
@@ -26,14 +27,15 @@ export const MASCHINE_TEXT = {
   deckNochNicht: 'TO DECK is not available in this build yet',
   keineMaschine: 'This module has no machine.',
 };
-export const MASCHINEN_TYPEN = ['rb338', 'takt16'];
+export const MASCHINEN_TYPEN = ['rb338', 'takt16', 'lowline'];
 const KLIPP_BEATS = 64;   // the clip length the workbench grid edits
 const PLATZ = 1;   // D2: the machine of a module is place 1
 
 /** The machine group of a module project (D1: at most one), or null. */
 export const maschinenGruppe = (p) => (p?.gruppen ?? []).find((g) => g.maschine) ?? null;
 
-const faceFuer = (typ) => (typ === 'rb338' ? baueRbFace : typ === 'takt16' || typ === 'frei' ? baueTaktGehaeuse : null);
+const faceFuer = (typ) => (typ === 'rb338' ? baueRbFace : typ === 'takt16' || typ === 'frei' ? baueTaktGehaeuse
+  : typ === 'lowline' ? baueLowlineGehaeuse : null);
 const grundVon = (j) => {
   const t = j?.text ?? j?.fehler ?? 'unknown';
   return j?.detail && !String(t).includes(j.detail) ? `${t} (${j.detail})` : t;

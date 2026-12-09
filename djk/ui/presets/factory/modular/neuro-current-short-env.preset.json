@@ -1,0 +1,43 @@
+{
+ "schema": 1,
+ "name": "Neuro Current Short Env",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "synth-neuro",
+ "werte": {
+  "knob1": 1.0,
+  "knob8": 1.0,
+  "knob9": 0.35,
+  "knob10": 0.75,
+  "knob14": 0.0,
+  "knob24": 0.5,
+  "knob26": 0.5147,
+  "knob27": 0.3,
+  "knob58": 1.0
+ },
+ "beschreibung": {
+  "art": "bass",
+  "unterart": "pluck",
+  "charakter": [
+   "tight",
+   "punchy",
+   "dry"
+  ],
+  "genre": [
+   "techno",
+   "tech_house"
+  ],
+  "einsatz": [
+   "drop"
+  ],
+  "energie": 4,
+  "text": "Current filter with both envelopes short and the amp sustain low: a clipped pluck with a quick filter snap, made for eighth notes."
+ },
+ "tags": [
+  "synth-neuro",
+  "stromsvf-family"
+ ],
+ "notiz": "Measured by level on render, not heard yet (2026-12-08).",
+ "angelegt": "2026-12-08T00:00:00.000Z",
+ "geaendert": "2026-12-08T00:00:00.000Z"
+}
