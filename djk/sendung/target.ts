@@ -88,7 +88,7 @@ export function pruefeZiel(roh: unknown): ZielPruefung {
   if (typeof r.port !== 'number' || !Number.isInteger(r.port) || r.port < 1 || r.port > 65535) return nein('port must be an integer from 1 to 65535');
 
   const p = pruefeProfil(r.profil === undefined ? {} : r.profil);
-  if (!p.ok) return nein(`profil: ${p.detail}`);
+  if (p.ok === false) return nein(`profil: ${p.detail}`);
   if (typ === 'shoutcast' && p.profil.format === 'opus') return nein('Shoutcast does not accept the format opus', 'ziel_format_nicht_moeglich');
 
   const tls = r.tls === undefined ? { wert: false } : typeof r.tls === 'boolean' ? { wert: r.tls } : { fehler: 'tls must be true or false' };
@@ -168,7 +168,7 @@ export class ZielAblage {
    *  place (sendung_ziel_unbekannt). An invalid target is ziel_ungueltig (or ziel_format_nicht_moeglich) and nothing is written. */
   speichere(z: Ziel, neu: boolean): void {
     const p = pruefeZiel(z);
-    if (!p.ok) throw new ZielFehler(p.grund, p.detail);
+    if (p.ok === false) throw new ZielFehler(p.grund, p.detail);
     const alle = this.liste();
     const i = alle.findIndex((x) => x.name === p.ziel.name);
     if (neu) {

@@ -12,7 +12,8 @@ export type { MusterZiele };
 /** What the resolver needs of a bk graph: the labels of its knobs and their ranges (`Kontext.bkRegler`). */
 export type BkRegler = (graph: string) => { namen: Record<string, string>; bereiche: ReglerBereiche } | null;
 
-const kein = (grund: 'kein_filter' | 'kein_send' | 'kein_knopf', text: string) => ({ grund, text });
+// G stays the literal, so each resolver's declared refusal type fits
+const kein = <G extends 'kein_filter' | 'kein_send' | 'kein_knopf'>(grund: G, text: string) => ({ grund, text });
 export const LAUFZEIT = 'modular graph tracks and Surge tracks only';
 
 // the lowest knob number whose label is one of `namen` (trimmed, no case)

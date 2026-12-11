@@ -82,7 +82,7 @@ export function echterZugang(o: {
     inhalt: (sha, art) => {
       try {
         const u = o.inhalt.liesSync(sha, art);
-        return u ? { eintraege: u.eintraege as Record<string, unknown>[] } : null;
+        return u && 'eintraege' in u ? { eintraege: u.eintraege as Record<string, unknown>[] } : null;   // the merged answer is an Umschlag; a bare Korrektur has no entries
       } catch (e) {
         if ((e as Error)?.name === 'InhaltZugangFehler') return null;   // a damaged or invalid content file is "no data", never an abort
         throw e;
@@ -468,7 +468,7 @@ export async function baueSatz(
   let p: Probe;
   try { p = await (z.probe ?? echteProbe)(pfad); } catch (e) { return ablehnung(e); }
   const urteil = entscheide(p);
-  if (!urteil.ok) return { grund: urteil.grund, text: urteil.text };
+  if (urteil.ok === false) return { grund: urteil.grund, text: urteil.text };
 
   // grid: the studio's flags, the tempo map, the time base of the file's kind
   const versatz = opt.versatzSamples ?? VERSATZ_SAMPLES;

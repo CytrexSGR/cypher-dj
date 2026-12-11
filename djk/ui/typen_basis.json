@@ -317,11 +317,8 @@
   "TS2353": 1,
   "TS2559": 1
  },
- "project/pattern_clip.ts": {
-  "TS2339": 13
- },
  "project/pattern_targets.ts": {
-  "TS2322": 6
+  "TS2322": 1
  },
  "project/project_zip.ts": {
   "TS2339": 2

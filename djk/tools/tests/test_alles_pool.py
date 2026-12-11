@@ -20,7 +20,7 @@ def test_suite_set_is_unchanged():
         py-workshop hand core-hand core-dsp link previewer fallback
         py-contract mock_core py-carla generator conductor py-bibliothek py-sound cues py-starter start-sh py-key_energy py-start loops
         py-generator py-structure_suggestion py-testbench player_cli py-ablage py-inhalt py-hand_bruecke py-loops py-quellen py-vorbereitung py-third_party tools-node core-ruhig
-        ui-ruhig generator-ruhig cdj sendung""".split())
+        ui-ruhig generator-ruhig cdj sendung typen""".split())
     l = liste()
     assert len(l) == len(set(l))
     assert {re.sub(r"^(mock_core|py-contract|py-tools|hand)-\d$", r"\1", x) for x in l} == erwartet   # the long suites are listed as parts (alles_parts.py)

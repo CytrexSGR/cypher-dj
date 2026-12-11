@@ -16,6 +16,11 @@ every argument and every refusal. This card says which route to take and what tr
 | a folder of audio files as a playable instrument | `sampler {aktion: "instrument", wurzel}` | `dateien` finds the folder; `sfz_import` and `sfz_export` do the same with an SFZ file |
 | a sound analysed and replayed as a frozen moment on the keys | `sampler {aktion: "phoenix", quelle}` | the answer names the device (`graph`); put it on a track with `werkbank_spur_neu` and `geraet {art: "intern", name: "bk", graph}` |
 
+**Chopped breaks in a first track** (from the production skill, first-track step 3): Chopped breaks: `graphen {text: "break"}` lists the break chop devices (`smp-*`, role drums). `sampler bk_spur {id}` puts one on a new
+   track with one clip that plays the slices in order (slice n on note n - 1, note n + 63 reversed); a cut tempo that differs from the
+   project is fitted by the SPEED knob. The notes are plain MIDI: rebuild the break afterwards with `proj_noten` and `proj_aendern`
+   (move, repeat, drop or double hits). `sampler kit_spur {id}` does the same on a drum kit with one pad per slice.
+
 `quelle` is what can be cut: `quellen` lists library loops and the audio of modules; a sample file from `dateien` is cut with `art: "datei"`.
 
 ## Cutting
@@ -87,6 +92,8 @@ project tempo from the file, all in one undo step.
 - Channel 10 goes to a kit track on the GM kit `gm`. Every other part gets the RB-338, which plays one note at a time: a part with chords loses notes (hint `midi_mono`).
   `profil: "poly"` puts the chord parts on Baukasten graphs by GM family (at most eight); `zuordnung {"<track>.<channel>": "rb338" | "kit:<name>" | "bk:<graph>" | "surge" | "keins"}`
   decides per part.
+- In short (from the production skill, notes section): A `.mid` file becomes tracks with `proj_midi_import`: call it first with `vorschau: true`, it changes nothing and reports the parts, the tempo
+  and which parts lose notes on the one-note-at-a-time RB-338 (`polyphonie`, hint `midi_mono`).
 - Tempo changes inside the file are counted and not mapped; an empty project takes the first meter of the file when it is n/4, otherwise the project meter stays and the bar lines of
   the source will not line up. Check `taktart.abweichend` in the report.
 - Notes are exact (ticks to beats). A clip starts on the whole beat before its first note. After the import, work on them like any clip (`proj_noten`, `proj_aendern`).

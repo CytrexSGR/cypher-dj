@@ -246,7 +246,7 @@ export function sendungBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt:
       const d = await lies(q);
       if (typeof d.neu !== 'boolean') throw new RouteFehler('argument_ungueltig', 'neu must be true or false');
       const p = pruefeZiel(d.ziel);
-      if (!p.ok) throw new RouteFehler(p.grund, p.detail);
+      if (p.ok === false) throw new RouteFehler(p.grund, p.detail);
       await seriell(async () => {
         if (!d.neu) { kennt(p.ziel.name); await nichtLive(p.ziel.name); }
         ablage().speichere(p.ziel, d.neu as boolean);
@@ -439,7 +439,7 @@ export function sendungBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt:
   const pruefeAuswahl = (ziele: Ziel[]): void => {
     for (const z of ziele) {
       const p = pruefeZiel(z);
-      if (!p.ok) throw new RouteFehler(p.grund, `${z.name}: ${p.detail}`);
+      if (p.ok === false) throw new RouteFehler(p.grund, `${z.name}: ${p.detail}`);
     }
     for (const z of ziele) {
       if (!geheimnisse().hole({ ziel: z.name, art: 'quelle' })) throw new RouteFehler('ziel_passwort_fehlt', z.name);
@@ -474,7 +474,7 @@ export function sendungBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt:
         const ziele = waehle(d.ziele);
         pruefeAuswahl(ziele);
         const zahl = pruefeProfilZahl(ziele.map((z) => z.profil));
-        if (!zahl.ok) throw new RouteFehler(zahl.grund, zahl.detail);
+        if (zahl.ok === false) throw new RouteFehler(zahl.grund, zahl.detail);
         await encoderDa();
         agentTor(ziele, quelle);
         if (!opt.kernDa()) throw new RouteFehler('sendung_studio_fehlt');
@@ -685,7 +685,7 @@ export function sendungBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt:
       typ: 'icecast', host: '127.0.0.1', port, mount: TEST_MOUNT, tls: false, quell_benutzer: 'source', admin_benutzer: 'admin',
     };
     const p = pruefeZiel(roh);
-    if (!p.ok) throw new RouteFehler(p.grund, p.detail);
+    if (p.ok === false) throw new RouteFehler(p.grund, p.detail);
     ablage().speichere(p.ziel, vorhanden === null);
     for (const [datei, art] of [['quelle-passwort.txt', 'quelle'], ['admin-passwort.txt', 'admin']] as const) {
       let wert = '';
@@ -789,7 +789,7 @@ export function sendungBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt:
       const t = d.titel;
       if (t !== null && typeof t !== 'string') throw new RouteFehler('argument_ungueltig', 'titel must be a text or null');
       if (typeof t === 'string' && bereinigeTitel(t) === '') throw new RouteFehler('argument_ungueltig', 'titel must not be empty (null clears it)');
-      beobachter.setzeManuell(t);
+      beobachter.setzeManuell(t as string | null);   // checked above: a text or null
       ctx.log({ typ: 'sendung_titel', manuell: t !== null });
       json(a, 200, { ok: true, ...beobachter.aktuell() });
     } catch (e) { unerwartet(a, e); }

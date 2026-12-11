@@ -110,7 +110,7 @@ test('U1 ueberblick: a full studio reads as eight streams with kind, owner and s
   assert.equal(j.aufnahme, undefined, 'a recording that does not run is not worth a field');
   assert.equal(j.fehlt, undefined);
   for (const w of ['stream 3: AUTO is off', 'stream 6 reads 1.5 dBFS', 'stream 2: fader at -70 dB', 'stream 10 sits on the effect graph fx-federhall', 'place C: trim 8 dB']) assert.ok(j.hinweise.some((h) => h.includes(w)), `hinweise names: ${w}`);
-  assert.match(j.weiter, /djk-live.*djk-jam.*djk-production.*djk-craft.*djk-measure/, 'weiter names the five skills');
+  assert.match(j.weiter, /djk-live.*djk-jam.*djk-production.*djk-craft.*djk-measure.*djk-set/, 'weiter names the skills');
   assert.ok(r.text.length < 6000, `the answer stays small: ${r.text.length} bytes`);
   // read only: GET routes and the two reading POSTs; the sound list goes out with the aktion header the server checks against the body
   const posts = gesehen.filter((g) => g.methode === 'POST');
@@ -203,7 +203,7 @@ test('U8 instructions: the initialize answer tells a new session to call ueberbl
   assert.match(i, /no ninth/);
   assert.match(i, /A to D/, 'the four places');
   assert.match(i, /studio/, 'names the studio tool for patterns');
-  for (const k of ['djk-live', 'djk-jam', 'djk-production', 'djk-craft', 'djk-measure']) assert.match(i, new RegExp(k), `names the skill ${k}`);
+  for (const k of ['djk-live', 'djk-jam', 'djk-production', 'djk-craft', 'djk-measure', 'djk-set']) assert.match(i, new RegExp(k), `names the skill ${k}`);
   assert.ok(i.length <= 1200, `short enough to be read: ${i.length}`);
   assert.doesNotMatch(i, /—/, 'no em dash');
 });

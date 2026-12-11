@@ -27,7 +27,10 @@ export type Umrechnung =
 export interface Zuordnung { ziel: string; umrechnung: Umrechnung; basis?: 'spur'; basis_ziel?: string; basis_start?: number; nur_stetig?: boolean;
   /** A note for the answer when the target was chosen among several candidates (a role on several knobs). */ hinweis?: string }
 // The resolver of a track (project/pattern_targets.ts): a target, a refusal with its reason, or undefined = the table row
-export type MusterZiele = (feld: string) => Zuordnung | { grund: 'kein_filter' | 'kein_send' | 'kein_knopf'; text: string } | undefined;
+export type ZielAblehnung = { grund: 'kein_filter' | 'kein_send' | 'kein_knopf'; text: string };
+/** `strict` is off: without strictNullChecks the `in` check does not narrow the other branch, so the refusal is told apart by a type guard. */
+export const istZielAblehnung = (w: Zuordnung | ZielAblehnung | undefined): w is ZielAblehnung => w !== undefined && 'grund' in w;
+export type MusterZiele = (feld: string) => Zuordnung | ZielAblehnung | undefined;
 export interface Tabelle { schema: 1; felder: Record<string, Zuordnung> }
 
 let tabelleGeladen: Tabelle | null = null;
@@ -175,7 +178,7 @@ export function wendeMusterAn(erg: MusterErgebnis, spur: Spur, klaenge: readonly
   for (const feld of felder) {
     if (kit && KIT_FELDER.has(feld)) { ohne.add(feld); gruende[feld] = 'kein_kit_parameter'; continue; }
     const wahl = ziele?.(feld);
-    if (wahl && 'grund' in wahl) { ohne.add(feld); gruende[feld] = wahl.grund; hinweise.push(wahl.text); continue; }
+    if (istZielAblehnung(wahl)) { ohne.add(feld); gruende[feld] = wahl.grund; hinweise.push(wahl.text); continue; }
     const z = wahl ?? tabelle.felder[feld];
     if (!z || (z.nur_stetig && !stetig.has(feld))) { ohne.add(feld); continue; }
     if (!hkZielErlaubt(z.ziel, { art: 'midi', laenge_beats: erg.laenge_beats }, spur)) {

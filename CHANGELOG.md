@@ -3,6 +3,29 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-11, fifty-seventh update
+
+- **A seventh agent skill, `djk-set`:** preparing a DJ set outside live play. It covers the media library (music folders and their scan,
+  the care report of doubles, versions, broken and missing files), the preparation run that fills the browser layers (analysis, bar one,
+  key, loudness, chords, waveforms), collections (`kollektion_aendern`), exporting to a CDJ USB stick (assignment, plan, export, report,
+  naming, clearing) and broadcasting the studio master (`sendung` to Icecast, `obs`). Destructive steps (clearing a stick, deleting a
+  collection, hiding library copies) are marked "ask the human first". The skill is installed with the Hermes profile and served over
+  MCP like the other six. Written from the tool definitions and the server routes; not yet run against a real stick, Icecast server or OBS.
+- **`djk-live` is shorter:** the skill file went from 64 KB to 21 KB. It now holds what a player needs on every turn (the first read, the
+  move loop, what may reach the ears, locks, tempo, restarting); situational detail moved into thirteen new reference files, each with a line
+  that says when to read it. Nothing was dropped except sentences that stood twice. Two tools that no skill named before are in it now:
+  `modul_export` (the running loop of a deck as a live module) and `modul_blend` (a stem between its original and its new instrument).
+  One contradiction is resolved: "stop" means silence at once; a two-bar fade is only for an ending the agent plans itself.
+- **`djk-production` is shorter:** 28 KB to 17 KB, the same way; mix and master detail moved to `references/mix-and-master.md`, arrangement
+  detail to `references/arrangement-detail.md`.
+- **Two lessons from live sets in `djk-craft`:** a kick figure is never invented under a running piece (play the textbook figure of the
+  style; a misplaced kick comes out at once, its position is checked with the scope), and a filter ride on the sub is felt rather than
+  heard, so an audible ride goes on the pad, chords or lead.
+- **Type check as a gate:** the type errors in `djk/ui` that had crept in since 2026-12-07 are fixed, and the type check of `djk/ui` and
+  `djk/hand` is now part of the test suite.
+
+How a small model plays with the new layout of the skills has not been measured yet.
+
 ## 2026-12-09, fifty-sixth update
 
 - **LOWLINE, a bass machine:** a new machine type and deck that plays one monophonic bass voice from a 16-cell step grid. Each step has a

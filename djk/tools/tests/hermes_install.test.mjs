@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const WURZEL = path.resolve(HIER, '..', '..', '..');
 const INSTALL = path.join(WURZEL, 'docs', 'veroeffentlichung', 'public', 'hermes', 'install.sh');
-const SECHS = ['djk-live', 'djk-jam', 'djk-production', 'track-analysis', 'djk-craft', 'djk-measure'];
+const ALLE = ['djk-live', 'djk-jam', 'djk-production', 'track-analysis', 'djk-craft', 'djk-measure', 'djk-set'];
 
 const FAKE_HERMES = `#!/bin/sh
 # profile install <dir> --name N --force -y: every skill folder is replaced whole, the rest is copied over.
@@ -52,7 +52,7 @@ test('a first install writes a manifest of the installed files and keeps nothing
   const m = JSON.parse(lies(u.profil, 'skills', '.djk-installed.json'));
   assert.ok(m.dateien['djk-live/SKILL.md'], 'the manifest lists djk-live/SKILL.md');
   assert.match(m.dateien['djk-live/SKILL.md'], /^[0-9a-f]{64}$/, 'with its sha256');
-  for (const s of SECHS) assert.ok(Object.keys(m.dateien).some((k) => k.startsWith(`${s}/`)), `${s} is in the manifest`);
+  for (const s of ALLE) assert.ok(Object.keys(m.dateien).some((k) => k.startsWith(`${s}/`)), `${s} is in the manifest`);
   assert.deepEqual(lokalOrdner(u.profil), [], 'nothing was set aside');
   assert.doesNotMatch(r.stdout, /skills-local/);
   u.weg();
@@ -134,7 +134,7 @@ test('the other behaviour stays: the config of an installed profile is kept and 
   u.weg();
 });
 
-const NOTIZEN = ['djk-live', 'djk-jam', 'djk-production', 'djk-craft', 'djk-measure'];
+const NOTIZEN = ['djk-live', 'djk-jam', 'djk-production', 'djk-craft', 'djk-measure', 'djk-set'];
 const notizPfad = (profil, s) => path.join(profil, 'skills', s, 'references', 'own-notes.md');
 
 test('every skill that keeps notes ships a template, and the manifest lists it as kept', () => {

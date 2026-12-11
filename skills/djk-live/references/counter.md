@@ -1,0 +1,42 @@
+# The voice counter (`gewissen`)
+
+Read this when `warte` or a stream write says a voice is overdue, when `ueberblick` or `analyse_live` carry `gewissen`, and when the human praises or complains about one part.
+
+## Voices that stay the same too long: the counter
+
+A voice that plays the same material for a long time wears out, and how fast depends on its role: a lead tires the ear far
+sooner than a kick. The tool `gewissen` keeps one counter per stream and answers `stand` (sorted by `gewissen`,
+highest first), `schwellen` and `zeile`, one sentence that names the voice to work on next. `gewissen` is the number of bars
+its material has not changed, times the weight of its role, times 1.5 for a stream that has not rested since the piece
+began, times `faktor`. `urteil`: `frisch` below 24, `faellig` from 24, `ruhen` from 48, `ueberfaellig` from 72.
+
+| Role | Weight | Due after | Examples |
+|---|---|---|---|
+| `geruest` | 0.4 | 60 bars | kick, the beat frame |
+| `textur` | 0.6 | 40 bars | shaker, pad, drone |
+| `perkussion` | 0.8 | 30 bars | conga, rim, hats on a stream of their own |
+| `bass` | 1.0 | 24 bars | bass line |
+| `figur` | 1.5 | 16 bars | ostinato |
+| `lead` | 3.0 | 8 bars | melody, hook |
+
+- **What counts as a change:** other content of the pattern, another instrument graph, another sound patch. A fader ride, a
+  send, an EQ move and a scene save do not count, and neither does writing the same pattern again: a part cannot wash itself
+  clean by rewriting its own text. A stream that falls silent leaves the count and starts again at 0 when it returns.
+- **Lowering is not resting.** A part at -20 dB still counts. What "its turn" means depends on the role: a lead or a texture
+  rests, so take it out completely for a block and bring it back; a kick or a bass is not taken out, change its filter,
+  its figure or its role instead.
+- **The role is a guess** from what sits on the stream (`rolle_quelle: "vermutet"`); set it with `gewissen {aktion: "rolle",
+  strom, rolle}`. **The weights are starting values:** at a fast tempo many bars pass in minutes (one session had a texture
+  "due to rest" after 89 bars), so scale all weights with `gewissen {aktion: "faktor", wert}` (0.25 to 4).
+- **A far overdue voice calls itself.** When `warte` or the answer of your stream write says a voice has played the same
+  material for more than twice the limit of its role, that voice is next: change its figure, its sound or its role before
+  anything else. The line comes at most once per 16 bars per voice, never for a voice the human left alone (`lassen`), one
+  behind a closed fader or a stream without an instrument, and never while Stop Cypher is on.
+- **Three words of the human move it.** Praise for what plays: `gewissen {aktion: "gelobt"}` sets every counter to 0, what they
+  hear and like may stand. "Too much" about one part: `gewissen {aktion: "zu_viel", strom}` puts that stream at 72 at once.
+  "Leave it" about one part: his word beats the number. `gewissen {aktion: "lassen", strom, takte?}` does that (default 32
+  bars: the counter of that stream is frozen and its `urteil` reads `gelassen`).
+- **You are not asked to look.** The answer of a stream write carries one hint when another stream is `ueberfaellig`, and
+  `ueberblick` and `analyse_live` carry `gewissen: {hoechster, faellige}` once a stream is due. Work the highest first, one
+  voice at a time, and let it come before a new colour: the answer to an overdue voice is to take something away. The
+  counter lives in the page server and starts again at a restart (`quelle: "seit_start"`).

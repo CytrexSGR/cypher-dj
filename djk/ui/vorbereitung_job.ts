@@ -3,6 +3,7 @@
 // `python -m vorbereitung auftrag`, detached: the page never waits for it and a failure is only logged. The queue is a file of its own in the instance's
 // state folder; the media library is only read by the command (the 16 character mid is resolved through it).
 import { spawn } from 'node:child_process';
+import type { Socket } from 'node:net';
 import type { VorbereitStand } from './media_library.ts';
 
 /** Starts one command detached, without a shell. The seam of the tests; the real one is `starteLoesgeloest`. */
@@ -73,6 +74,6 @@ export class VorbereitungAuftrag {
       if (rc !== 0) this.o.log?.({ typ: 'vorbereitung_auftrag_fehler', rc, fehler: (fehl.trim().split('\n').pop() ?? '').slice(0, 160) });
     });
     k.unref();
-    k.stderr.unref();
+    (k.stderr as Socket).unref();   // a piped child stream is a socket at run time
   }
 }

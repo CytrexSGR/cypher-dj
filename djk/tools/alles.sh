@@ -77,7 +77,7 @@ UI_SHARDS="ui-seriell-a ui-seriell-b ui-seriell-c ui-seriell-d ui-seriell-e ui-s
 # weight 1 and did not fit: it started 115 s late and py-workshop, queued behind it, 121 s late; py-workshop ended the pool at 631 s while instruments ended at 525 s. Now
 # the pool of 32 slots takes instruments 8, core 8, ui-seite 8 and the long weight-1 suites first (simulated with the measured seconds: the pool ends at 525 s, the end of instruments).
 ALLE="instruments py-workshop py-contract-1 core hand-1 hand-2 ui-seite $UI_SHARDS py-tools-1 py-tools-2 py-tools-3 py-key_energy py-contract-2 \
-py-sound start-sh generator conductor py-carla mock_core-1 mock_core-2 mock_core-3 py-starter cues cdj sendung core-hand core-dsp link previewer \
+py-sound start-sh generator conductor typen py-carla mock_core-1 mock_core-2 mock_core-3 py-starter cues cdj sendung core-hand core-dsp link previewer \
 fallback py-bibliothek py-generator tools-node py-start loops py-testbench player_cli py-loops py-quellen py-vorbereitung py-structure_suggestion py-ablage \
 py-inhalt py-hand_bruecke py-third_party core-ruhig ui-ruhig generator-ruhig"
 # The long single-process suites run in parts (tools/alles_parts.py: <base>-1..n, assigned by the seconds in tools/teile_zeiten.txt; betroffen.py and the reports keep the base names).
@@ -240,6 +240,9 @@ suite_befehl() {
       echo "cargo|bash '$HIER/alles_cargo.sh' '$D/instruments' 6 $BAU_J" ;;
     start-sh)
       echo "shell|bash '$HIER/alles_shell_run.sh' '$D/start/tests'" ;;
+    # the type check of djk/ui and djk/hand against the count base djk/ui/typen_basis.json: one marker line per new or risen count (alles_types_run.sh), red on any
+    typen)
+      echo "shell|bash '$HIER/alles_types_run.sh' '$D'" ;;
     *) return 1 ;;
   esac
 }

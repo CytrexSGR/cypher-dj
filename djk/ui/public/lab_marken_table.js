@@ -41,7 +41,7 @@ export const LAB_ZEILEN = [
   { zeile: "Cypher Labor (experimental block)", seite: null },
   { zeile: "Device tool `geraete_lage` (audio and MIDI inputs)", seite: null },
   { zeile: "Demo overlay on the page (`ansage`)", seite: null },
-  { zeile: "Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`)", seite: null },
+  { zeile: "Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`, `djk-set`)", seite: null },
   { zeile: "Hermes Agent profile `music` (`hermes/`): the studio's agent as a ready profile for any model", seite: null },
   { zeile: "Command-line player for the agent (`player_cli`)", seite: null },
   { zeile: "Emergency guide", seite: null },

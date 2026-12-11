@@ -99,6 +99,7 @@ test('POST /quellen/dazu keeps the added folder when the scan cannot start: the 
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.ok(r.j.wurzeln.some((w) => w.name === 'neu'), 'the folder is in the list');
   assert.deepEqual([r.j.einlesen.phase, r.j.einlesen.name, r.j.einlesen.grund], ['fehler', 'neu', 'ordner_scan_laeuft']);
+  assert.equal(r.j.einlesen.ausgeschlossen, 0, 'the refused-scan state carries every EinleseStand field (ausgeschlossen was missing)');
   los(); assert.ok(await s.fertig());
   assert.deepEqual(s.aufrufe, ['/m/Musik'], 'only the first scan ran');
 });

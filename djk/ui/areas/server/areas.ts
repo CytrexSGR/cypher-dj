@@ -306,7 +306,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     geraetFenster: (id, d, q) => this.proj.sitzung.geraetFenster(id, d, q) }, { port: () => this.opt.port, erlaubt: () => erlaubteWurzeln() }));   // 1.11 task 10; plan 6: plugin folders (the roots of the folder picker): /plugins, the parameter list and the window
   let controllerAnstoss: () => void = () => {};   // set below: the devices file may change a place's follow flag or its device
   this.router.melde(geraeteBereich(this.bereichKontext(), { ...(opt.geraete ?? {}), beiAenderung: () => controllerAnstoss() }));   // I08: /geraete
-  let seitenZiele: { stand(): Record<string, number> } | null = null;   // built below; GET /lernen shows its counters
+  let seitenZiele: (Bereich & { stand(): Record<string, number> }) | null = null;   // built below; GET /lernen shows its counters
   let pultKarte: PultKarte | null = null;   // built below; the learn flow asks it for the resolved name of a table it has just written
   const lernBereich = lernenBereich(this.bereichKontext(), { ...(opt.lernen ?? {}), seitenziele: () => seitenZiele?.stand() ?? {}, kartenName: (n) => pultKarte?.lernName(n) ?? n });
   this.router.melde(lernBereich);   // S19: /lernen

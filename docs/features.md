@@ -321,7 +321,9 @@ listed in [Labs](#labs) at the end of this page.
   of them are checked by `djk/tools/craft/check_cards.mjs` with the same evaluator a jam track uses). A fifth,
   [`skills/djk-jam/`](../skills/djk-jam/SKILL.md), teaches how to make music with a human in a workbench module of up to eight
   tracks, so that the result can become a song. A sixth, [`skills/djk-measure/`](../skills/djk-measure/SKILL.md), tells the agent
-  which measuring tool answers which question before it says how something sounds. Copy a folder into the
+  which measuring tool answers which question before it says how something sounds. A seventh,
+  [`skills/djk-set/`](../skills/djk-set/SKILL.md), covers the work around a set: the media library and its care, preparing tracks,
+  USB sticks for CDJ players and broadcasting the master. Copy a folder into the
   skills folder of Claude Code (`.claude/skills` in your home directory) to use it
 - A ready profile for [Hermes Agent](../hermes/README.md), `music`: the studio skills, a short operating manual for the model and
   the studio's MCP server in one install command. It has no shell and no file access; the studio is its whole workplace. The
@@ -839,7 +841,7 @@ Labs features without a control in the page (hardware, operations, or only reach
 - Cypher Labor (experimental block)
 - Device tool `geraete_lage` (audio and MIDI inputs)
 - Demo overlay on the page (`ansage`)
-- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`)
+- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`, `djk-set`)
 - Hermes Agent profile `music` (`hermes/`): the studio's agent as a ready profile for any model
 - Command-line player for the agent (`player_cli`)
 - Emergency guide (`djk/start/EMERGENCY.md`: no sound, a start that fails, stopping)

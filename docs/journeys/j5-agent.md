@@ -31,8 +31,8 @@ If you installed the studio with the `cypher-dj` launcher, `cypher-dj mcp` print
 }
 ```
 
-**Hermes Agent**, one script: `bash hermes/install.sh` installs a profile named `music` that carries the MCP server, the six
-studio skills (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`) and a short operating
+**Hermes Agent**, one script: `bash hermes/install.sh` installs a profile named `music` that carries the MCP server, the seven
+studio skills (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`, `djk-set`) and a short operating
 manual for the model. Choose a model with `hermes -p music setup`, then
 `hermes -p music chat`. Details in [`hermes/README.md`](../../hermes/README.md).
 

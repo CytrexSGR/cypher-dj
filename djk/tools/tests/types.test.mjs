@@ -44,3 +44,15 @@ test('the command: --schreiben writes the base, a second run is green, a worse r
   assert.equal(schlecht.status, 1);
   assert.match(schlecht.stdout, /a\/x\.ts TS2339: 2 -> 3/);
 });
+
+test('the command: file names are relative to the project folder, whatever the working directory is', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'typen-'));
+  fs.mkdirSync(path.join(d, 'proj'));
+  fs.writeFileSync(path.join(d, 'proj', 'tsconfig.json'), '{}');
+  const fake = path.join(d, 'tsc.mjs');
+  const basis = path.join(d, 'basis.json');
+  fs.writeFileSync(fake, "process.stdout.write(process.cwd().split('/').pop() + '/x.ts(1,1): error TS2339: x\\n');");
+  const r = spawnSync('node', [TOOL, '--tsc', fake, '--basis', basis, '--projekt', path.join(d, 'proj', 'tsconfig.json'), '--schreiben'], { encoding: 'utf8', cwd: os.tmpdir() });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(basis, 'utf8')), { 'proj/x.ts': { TS2339: 1 } });
+});

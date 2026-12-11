@@ -7,7 +7,6 @@ import { taubHinweise, felderHinweise, type MusterFakten } from './strudel_hints
 import { leseFelder } from './fields.ts';
 import { befundeVon, befundHinweise } from './schritte_befunde.ts';
 import type { Karte } from './schritte.ts';
-// @ts-expect-error pure .mjs without types (djk/generator)
 import { pruefeFelder, rolleVon } from '../../../generator/src/fields_table.mjs';
 
 /** At most this many hints of wave 26 in one answer; the hints of wave 25 and the Strudel warnings come before them and are not counted. */

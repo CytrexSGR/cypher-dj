@@ -53,7 +53,7 @@ export async function schussSchneiden(this: Oberflaeche, d: Record<string, unkno
   const f = st.f;
   const r = await schneide(['--bestand', this.opt.bestand, '--material-id', f.material_id, '--bpm', String(f.basis_bpm), '--fassung', String(f.fassung),
     '--von-beat', String(d.von_beat), '--beats', String(d.laenge_beats), '--versatz-frames', String(this.rasterWert(st.deck, f).versatz_frames)]);
-  if (!r.ok) {
+  if (r.ok === false) {
     this.opt.log?.({ typ: 'schuss_schnitt_abgelehnt', deck: st.deck, grund: r.grund });
     return this.json(a, 409, { fehler: 'schnitt_abgelehnt', text: r.grund });
   }

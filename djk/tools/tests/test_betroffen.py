@@ -700,7 +700,7 @@ def _cdj_repo(tmp_path, monkeypatch):
 def test_a_cdj_source_that_a_test_imports_selects_the_cdj_suite_files_without_escalating(tmp_path, monkeypatch):
     _cdj_repo(tmp_path, monkeypatch)
     g, suites, dateien, nichts = plan("djk/cdj/source.ts")
-    assert not g and not suites and not nichts
+    assert not g and suites == {"typen"} and not nichts      # the page's tsc reads this .ts file, too
     assert dateien == {"cdj": {"tests/source.test.mjs"}}
 
 
@@ -737,3 +737,45 @@ def test_the_vorbereitung_package_is_a_py_suite_and_no_escalation():
             assert dateien["py-vorbereitung"] == {"tests/test_paths.py"}, (rel, dateien)
         else:
             assert "tests/test_paths.py" in dateien["py-vorbereitung"], (rel, dateien)
+
+
+def test_a_page_or_hand_source_selects_the_type_check_next_to_its_tests():
+    for rel in ("djk/ui/areas/quellen/area.ts", "djk/ui/ordner_einlesen.ts", "djk/hand/hand.ts", "djk/ui/public/app.js", "djk/ui/check/acceptance_b116.mjs"):
+        assert b.typen_datei(rel), rel
+    g, suites, dateien, _ = plan("djk/ui/areas/quellen/area.ts")
+    assert not g and "typen" in suites and dateien       # the tests that name the source still run
+    g, suites, _, _ = plan("djk/hand/hand.ts")
+    assert not g and "typen" in suites
+
+
+def test_the_tsconfig_and_the_base_select_only_the_type_check_and_do_not_escalate():
+    for rel in ("djk/ui/tsconfig.json", "djk/ui/typen_basis.json"):
+        g, suites, dateien, nichts = plan(rel)
+        assert not g and suites == {"typen"} and not dateien and not nichts, rel
+    g, suites, _, _ = plan("djk/ui/tsconfig.json", "djk/ui/typen_basis.json")
+    assert not g and suites == {"typen"}
+
+
+def test_the_type_check_does_not_run_for_what_tsc_cannot_see():
+    # a .js or .mjs test is no input of tsc (allowJs is off), docs and other packages are none either
+    for rel in ("djk/ui/tests/sources_einlesen.test.mjs", "djk/hand/tests/audit_wait_langsam.test.mjs", "djk/ui/README.md", "djk/conductor/src/x.ts",
+                "djk/ui/node_modules/x/index.js", "djk/cdj/tests/orakel.test.mjs"):
+        assert not b.typen_datei(rel), rel
+    g, suites, _, _ = plan("djk/hand/tests/audit_wait_langsam.test.mjs")
+    assert not g and "typen" not in suites
+    # a .ts test is read by tsc (the project includes **/*.ts), and the .ts files of cdj and sendung are imported by the page
+    for rel in ("djk/ui/tests/x.test.ts", "djk/cdj/source.ts", "djk/sendung/target.ts"):
+        assert b.typen_datei(rel), rel
+
+
+def test_a_change_of_the_type_check_command_runs_the_type_check_and_its_own_test():
+    g, suites, dateien, _ = plan("djk/tools/types.mjs")
+    assert not g and suites == {"typen"} and dateien == {"tools-node": {"tests/types.test.mjs"}}
+
+
+def test_the_type_check_is_part_of_the_gate_and_an_escalation_runs_it():
+    import subprocess
+    alle = subprocess.run(["bash", os.path.join(os.path.dirname(__file__), "..", "alles.sh"), "--liste"], capture_output=True, text=True, check=True).stdout.split()
+    assert "typen" in alle
+    # the gate itself escalates, and an escalation runs every suite of --liste (alles.sh: ESKALATION -> GEWAEHLT=ALLE)
+    assert plan("djk/tools/alles_types_run.sh")[0]

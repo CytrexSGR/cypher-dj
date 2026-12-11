@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// types.mjs: the type check of djk/ui and djk/hand as a command (a count base, no CI gate).
+// types.mjs: the type check of djk/ui and djk/hand as a command with a count base. It is a gate of the CI: the suite `typen` of djk/tools/alles.sh runs it
+// (djk/tools/alles_types_run.sh) in every full run and in a quick run when a .ts/.js/.mjs file of djk/ui or djk/hand, the tsconfig or the base changed.
 //   node djk/tools/types.mjs             run tsc on djk/ui/tsconfig.json, compare with djk/ui/typen_basis.json:
-//                                        a new or risen count per (file, error code) is exit 1 with the list; a fallen one is a hint
+//                                        a new or risen count per (file, error code) is exit 1 with the list (the CI goes red); a fallen one is a hint
 //   node djk/tools/types.mjs --schreiben rewrite the base from the current run
-// The base holds counts per file and error code, no line numbers, so moving code does not disturb it.
+// The base holds counts per file and error code, no line numbers, so moving code does not disturb it. The file names are relative to the folder of the
+// project (djk/ui), whatever the working directory is. A fixed type error lowers the base (--schreiben); a raised base needs a reason in the commit message.
 // Options for tests: --tsc <js file of tsc>, --basis <json file>, --projekt <tsconfig>.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -44,8 +46,8 @@ function sortiert(summe) {
 
 function laufe(tsc, projekt) {
   try {
-    return execFileSync(process.execPath, ['--max-old-space-size=3072', tsc, '--noEmit', '-p', projekt, '--pretty', 'false'],
-      { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
+    return execFileSync(process.execPath, ['--max-old-space-size=3072', tsc, '--noEmit', '-p', path.resolve(projekt), '--pretty', 'false'],
+      { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'], cwd: path.dirname(path.resolve(projekt)) });
   } catch (e) {
     const aus = String(e.stdout ?? '');
     if (/error TS\d+:/.test(aus)) return aus;   // tsc exits 2 when it reports errors

@@ -7,11 +7,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Spur } from '../../track.ts';
+import type { Spur } from '../../project/model.ts';
 import { musterZiele, type BkRegler } from '../../project/pattern_targets.ts';
-// @ts-expect-error pure .mjs without types (djk/generator)
 import { atomar } from '../../../generator/src/pattern_state.mjs';
-// @ts-expect-error pure .mjs without types (djk/generator)
 import { felderVon } from '../../../generator/src/fields_table.mjs';
 
 export const FELDER_DATEI = 'felder.json';

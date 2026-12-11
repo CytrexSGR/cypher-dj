@@ -105,8 +105,8 @@ const INSTRUCTIONS = [
   'Four DJ places A to D (strips deck/1, deck/2, pad/1, pad/2) hold a track, the Strudel module, a SEQ deck, loop decks, stems or a groove machine; a stream sounds through the place that plays it.',
   'Before you write to a stream, read studio: AUTO off means the human holds it and your write is refused. After a write, check pegel: a channel that is not listed is silent.',
   skille !== undefined
-    ? 'Skills come with this server: djk-live (play over streams and decks), djk-jam (a jam that becomes a song), djk-production, djk-craft (what to play), djk-measure (before you say how it sounds); load the one that fits.'
-    : 'Skills djk-live, djk-jam, djk-production, djk-craft and djk-measure tell how to play; this server could not load them, so use them from your own skill folder if you have them.',
+    ? 'Skills come with this server: djk-live (play over streams and decks), djk-jam (a jam that becomes a song), djk-production, djk-craft (what to play), djk-measure (before you say how it sounds), djk-set (library, stick, broadcast); load the one that fits.'
+    : 'Skills djk-live, djk-jam, djk-production, djk-craft, djk-measure and djk-set tell how to play; this server could not load them, so use them from your own skill folder if you have them.',
 ].join(' ');
 
 // serveStdio picks the era from the opening exchange: 2026-07-28 (server/discover) or 2025 (initialize), one instance per connection

@@ -81,9 +81,9 @@ connect an agent, see what it can do, take a control back, Stop Cypher.
   once, take the command and path from that line (it names the bundled node), or from a checkout:
   `claude mcp add --scope user djk-hand -- node /path/to/cypher-dj/djk/hand/hand.ts --seite http://127.0.0.1:47300`.
   Start the studio first; without it every tool answers that the page cannot be reached.
-- **Skills.** The folder [`skills/`](skills/) holds six skills that teach an agent the studio and the music. Copy a folder into
+- **Skills.** The folder [`skills/`](skills/) holds seven skills that teach an agent the studio and the music. Copy a folder into
   the skills folder of your agent (for Claude Code `.claude/skills` in your home directory).
-- **Hermes Agent.** [Hermes](https://github.com/NousResearch/hermes-agent) gets a ready profile `music` with the tools, the six
+- **Hermes Agent.** [Hermes](https://github.com/NousResearch/hermes-agent) gets a ready profile `music` with the tools, the seven
   skills and an operating manual for the model, installed by one script and run on any model: [`hermes/`](hermes/README.md). It
   needs a source checkout; the package ships the skills only.
 - **Stop Cypher.** The button in the top bar refuses the agent's writes until you press `Release`. The agent cannot press it.
@@ -96,6 +96,7 @@ connect an agent, see what it can do, take a control back, Stop Cypher.
 | [`track-analysis`](skills/track-analysis/SKILL.md) | turning a recording into loops, stems and cue points that close cleanly |
 | [`djk-craft`](skills/djk-craft/SKILL.md) | what to play: 184 cards for eighteen genres, grooves, bass, chords and melody, sequences, arrangement, motion, sound and mix, and style pairings |
 | [`djk-measure`](skills/djk-measure/SKILL.md) | which meter answers which question about the sound, and when a reading is stale |
+| [`djk-set`](skills/djk-set/SKILL.md) | preparing a set away from the live play: the media library, getting tracks ready, a USB stick for CDJ players, broadcasting the master |
 
 ## In the box
 
@@ -108,7 +109,7 @@ connect an agent, see what it can do, take a control back, Stop Cypher.
   Filterbox and more effect graphs. Third-party VST3 and LV2 plug-ins run through Carla.
 - Controllers: Traktor Kontrol S8, Maschine MK2, Akai APC20, Novation Launch Control 3, Akai LPD8, any class-compliant MIDI
   controller, and a tablet in your home network as a touch view.
-- 6 skills with 184 cards, a Hermes profile, 6 journeys and a spectrum analyser of 29 bands.
+- 7 skills with 184 cards, a Hermes profile, 6 journeys and a spectrum analyser of 29 bands.
 
 ## Labs
 
@@ -166,7 +167,7 @@ Features without a control in the page (hardware, operations, or only reachable 
 - Cypher Labor (experimental block)
 - Device tool `geraete_lage` (audio and MIDI inputs)
 - Demo overlay on the page (`ansage`)
-- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`)
+- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`, `djk-set`)
 - Hermes Agent profile `music` (`hermes/`): the studio's agent as a ready profile for any model
 - Command-line player for the agent (`player_cli`)
 - Emergency guide

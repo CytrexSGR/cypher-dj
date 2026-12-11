@@ -2,10 +2,14 @@
 
 Read this when a Baukasten track needs a different sound and you do not know which knob does it (`klang_runde`), when a kick should be tuned to the
 bass (`kick-synth`), when a graph itself should move (`modulation`, `steckfeld`), when you need to know where a graph runs or why a signal does not arrive
-(`graph_plaetze`, `graph_studio`), when a drum or bass box (`maschine`) should become part of an arrangement, or when a foreign plugin is to be used
-(`plugins`). The tool descriptions hold the arguments; this card holds the order of work and the mistakes.
+(`graph_plaetze`, `graph_studio`), when a drum or bass box (`maschine`) should become part of an arrangement, when a foreign plugin is to be used
+(`plugins`), or when the sound of the open project is to be saved or loaded as a snapshot (`proj_bk`). The tool descriptions hold the arguments; this card holds the order of work and the mistakes.
 
 ## Find a sound for one track: klang_runde
+
+In short (from the production skill): `klang_runde {aktion: "start", spur_id}` on a Baukasten track offers the three clearest one-knob changes as places B to D next to A, the sound it has
+now. `hoeren` plays a place without writing, `waehlen` writes the pick as one undo step. The words and features in the answer are measured, not heard.
+A station round and the build path `dub-akkord` (`bauweg`, `kick_id`) change structure instead of one knob.
 
 A round renders the track with a few one-knob changes of its sound, measures them and offers the clearest as places B, C and D next to A, the
 sound the track has now. Nothing is written until `waehlen`.
@@ -96,3 +100,8 @@ the one machine of a workbench module (place 1; a second one is `platz_belegt`).
   the live project (`kein_produktionsprojekt`) and an empty history (`verlauf_leer`).
 - `boxen` lists the saved boxes (every module that holds a machine); `ins_studio` saves the machine of a place as a new module.
 - A TAKT-16 and any free box with Baukasten tracks count against the limit of 32 Baukasten tracks (`zu_viele_bk`).
+
+## Sound snapshot of the project: proj_bk
+
+`proj_bk {aktion: "lage" | "merken" | "laden"}` handles the sound snapshot of the open project, the Baukasten graph on `erz/2`, `erz/3`, `deck/1|2` and `pad/1|2` (`fx/3`, `fx/4` on request) with the knob values: `lage` compares the saved with the live state, `merken` saves what is loaded now (one undo step), `laden` applies the saved sound. Refused: `ki_gestoppt`, `bk_nicht_geladen`, `bk_nichts_geladen`, `kein_projekt`; a channel whose stream has AUTO off is skipped (`auto_aus`).
+

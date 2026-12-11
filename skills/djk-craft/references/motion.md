@@ -84,6 +84,9 @@ notices that the track has gone somewhere.
 
 **Vary:** open over a build, close over a break; ride a send up into the last 4 bars of a section and cut it at the downbeat.
 
+**Pitfall:** a filter ride on the sub is felt, not heard: a Surge `a_filter1_cutoff` ride from -17 to 0 over 60 s left the
+sub level almost unchanged. When the human asks for a filter ride they can hear, ride the pad, the chords or the lead.
+
 **Check:** rides made during a take become automation lanes of the draft (the draft answer's `hinweise` says what was
 thinned). A draft built only from scenes has no rides (M7).
 

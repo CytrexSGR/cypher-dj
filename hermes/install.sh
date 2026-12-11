@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the Hermes profile "music" for this Cypher DJ checkout.
-# It puts the profile files and the six studio skills into one folder, hands that folder to
+# It puts the profile files and the seven studio skills into one folder, hands that folder to
 # `hermes profile install`, and writes the path of this checkout into the profile's .env.
 #
 #   hermes/install.sh            install as profile "music"
@@ -35,18 +35,18 @@ notizen="$bau.notizen"
 trap 'rc=$?; rm -rf "$bau"; if [ "$rc" -ne 0 ] && [ -d "$notizen" ]; then echo "The install stopped: your own notes are kept in $notizen" >&2; fi' EXIT
 cp -r "$hier/music/." "$bau/"
 mkdir -p "$bau/skills"
-for s in djk-live djk-jam djk-production track-analysis djk-craft djk-measure; do cp -r "$skills/$s" "$bau/skills/"; done
+for s in djk-live djk-jam djk-production track-analysis djk-craft djk-measure djk-set; do cp -r "$skills/$s" "$bau/skills/"; done
 
 profil="${HERMES_HOME:-$HOME/.hermes}/profiles/$name"
 
-# The helper (node, already required) works on the six skill folders only: what Hermes replaces whole.
+# The helper (node, already required) works on the seven skill folders only: what Hermes replaces whole.
 # `retten` copies local changes of the installed skills aside; `merken` writes the manifest of what was installed.
 helfer='
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 const [modus, live, neu, ziel] = process.argv.slice(1);
-const SKILLS = ["djk-live", "djk-jam", "djk-production", "track-analysis", "djk-craft", "djk-measure"];
+const SKILLS = ["djk-live", "djk-jam", "djk-production", "track-analysis", "djk-craft", "djk-measure", "djk-set"];
 const MANIFEST = ".djk-installed.json";
 const NOTIZEN = "references/own-notes.md";
 const notizDatei = (s) => s + "/" + NOTIZEN;

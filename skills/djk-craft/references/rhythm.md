@@ -301,6 +301,12 @@ carry the detail.
 
 **Pitfall:** Moving the kick and the snare at once. Change one, listen, then the other.
 
+**Hard rule from a live set:** the kick figure is never invented. Play the textbook figure of the style (two-step: the kick
+on 1 and the "and" of 3, as above or its plain variant) and nothing else under a running piece. A kick that sits off its
+figure is the worst thing that can reach the master ("eine versetzte bd ist tödlich"): take it out at once, then fix it
+off air. After every change to a kick, confirm where it lands with `oszilloskop {kanal, sek: 5}` (the pump dips per beat
+show the positions).
+
 ## R11: Fills and the end-of-phrase change
 
 **When:** A loop of eight or sixteen bars repeats without a turn, or a section needs to announce its end.

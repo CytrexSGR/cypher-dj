@@ -33,6 +33,8 @@ this way prints `SCHMAL <n> files` and the quick job records its green marker as
 --auch-dateien FILE (with --auch): the failed test files of the red run this one builds on (lines `suite<TAB>path relative to the suite folder`, written by
 sichere_ergebnis.sh); a node or pytest suite named in --auch with at least one such existing file runs those files (plus its own selection) instead of
 the whole suite. Prints `AUCHDATEIEN <suite> <n>` for every suite handled that way; the others stay whole suites.
+The type check (suite typen, djk/tools/types.mjs) runs when a .ts, .js or .mjs file of djk/ui or djk/hand (a test file only when it is a .ts), a .ts file of djk/cdj or
+djk/sendung, djk/ui/tsconfig.json, djk/ui/typen_basis.json or djk/tools/types.mjs changed (typen_datei); the tsconfig and the base select only this suite. The full gate always runs it.
 Exit 0; 2 usage or git error.
 """
 import argparse
@@ -77,6 +79,29 @@ RENDER_RX = re.compile(r"cypherdj-render|CYPHERDJ_RENDER|cypherdj-noten|CYPHERDJ
 # environment variables that point to them. A CMake or header change reaches all of them; a .cpp change keeps the narrower RENDER_RX above.
 KERN_PROGRAMM_RX = re.compile(r"cypherdj-(kern|render|noten|mitschnitt|setmitschnitt|pruef-ein|stimme|zustand|nulltest|latenz|aufnehmer4|abgriff)"
                               r"|CYPHERDJ_(KERN|RENDER|NOTEN|ABGRIFF)")
+# The type check (suite typen: djk/tools/types.mjs, tsc on djk/ui/tsconfig.json against djk/ui/typen_basis.json). It runs when a .ts/.js/.mjs file of djk/ui or djk/hand
+# changes, or the tsconfig or the base (those two select only this suite). Test files that are no .ts do not count: tsc does not read a .js or .mjs (allowJs is off), so
+# only a .ts test can change its result. djk/cdj and djk/sendung hold the .ts files the page imports (../cdj/source.ts, ../sendung/target.ts), which tsc reads, too.
+TYPEN_STEUER = ("djk/ui/tsconfig.json", "djk/ui/typen_basis.json")
+TYPEN_ORDNER = ("djk/ui/", "djk/hand/")
+TYPEN_NUR_TS = ("djk/cdj/", "djk/sendung/")
+TYPEN_BEFEHL = "djk/tools/types.mjs"   # the command itself: its own test runs, and so does the real check
+TYPEN_ENDUNG = (".ts", ".js", ".mjs")
+
+
+def typen_datei(rel):
+    """True when a change of this path can change the result of the type check (suite typen)."""
+    if rel in TYPEN_STEUER or rel == TYPEN_BEFEHL:
+        return True
+    if "/node_modules/" in rel or not rel.endswith(TYPEN_ENDUNG):
+        return False
+    if rel.startswith(TYPEN_NUR_TS):
+        return rel.endswith(".ts")
+    if not rel.startswith(TYPEN_ORDNER):
+        return False
+    return rel.endswith(".ts") or "/tests/" not in rel
+
+
 CODE_ENDUNG = (".ts", ".mjs", ".js", ".cjs", ".py", ".sh", ".cpp", ".c", ".h", ".rs", ".json", ".toml", ".cmake", ".txt")
 
 # Contract files and what reads them. One row per path pattern (fnmatch on the repo-relative path, first match wins):
@@ -572,6 +597,9 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
     if gruende:
         return gruende, set(), {}, []
     suites, nichts = set(), []
+    if any(typen_datei(r) for r in dateien):
+        suites.add("typen")
+        dateien = [r for r in dateien if r not in TYPEN_STEUER]   # the tsconfig and the base are no source a test names: they select only the type check
     # known contract files are judged by the table VERTRAG, not by the generic path rules below
     vertrag = [r for r in dateien if vertrag_datei(r)]
     alle_pfade = set(dateien)

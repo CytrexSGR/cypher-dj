@@ -185,6 +185,9 @@ The agent works through the MCP server `djk-hand`. You register it with `cypher-
 | Ramps and automation tracks on the bar grid: `spur`, `spur_stopp`, `spuren` | Agent tools | [Journey 5](journeys/j5-agent.md), section "6. Ramps and automation tracks" |
 | Listening tools: `hoeren`, `pegel`, `spektrum`, `oszilloskop`, `analyse_live`, `analyse_referenz`, `proj_analyse` | Agent tools | [Journey 5](journeys/j5-agent.md), section "2. What the agent can do"; [features](features.md), "Measure before it is loud"; [Track analysis](analysis.md) |
 | Library tools: `bibliothek`, `stoebern`, `klaenge`, `bestand_karte`, `vorbereiten` | Agent tools | [features](features.md), "More in the box", The agent's side. A per-tool text: not documented yet |
+| Media library and preparation tools: `bibliothek_ordner`, `bibliothek_pflege`, `vorbereitung` | Agent tools (adding a folder, hiding copies, starting the night preparation write; the reports read) | [skills/djk-set](../skills/djk-set/SKILL.md) |
+| CDJ stick tools: `cdj_sticks`, `cdj_stick_lesen`, `cdj_benennen`, `cdj_zuordnung`, `cdj_plan`, `cdj_export`, `cdj_bericht`, `cdj_leeren` | Agent tools; `cdj_export` and `cdj_leeren` need the destructive key level and refuse while music plays | [skills/djk-set](../skills/djk-set/SKILL.md), `references/cdj-stick.md` |
+| Broadcast tools: `sendung`, `obs` | Agent tools; starting a broadcast on a server needs a switch on the page | [skills/djk-set](../skills/djk-set/SKILL.md), `references/broadcast-and-collections.md` |
 | Strudel and stream tools: `strudel`, `studio`, `rec`, `loops`, `box` | Agent tools | [features](features.md), "What it does", Let an agent play along (timed moves and arcs); [skills/djk-live](../skills/djk-live/SKILL.md) |
 | Live scene, setup, arc, harmony and voice tools: `szene`, `aufbau`, `bogen`, `harmonie`, `stimme`, `vox` | Agent tools | [features](features.md), "What it does", Let an agent play along; [skills/djk-live](../skills/djk-live/SKILL.md). A per-tool text: not documented yet |
 | Loop deck, session, SEQ and tracker tools: `loopdeck`, `session`, `seq` | Agent tools | [features](features.md), "What it does", Play (SEQ: the `seq` tool writes a whole pattern as text) |
@@ -241,7 +244,7 @@ the ones that earlier groups of this page leave out. The full list is [features]
 | Item | Where in the app | Status |
 |---|---|---|
 | Prepared sets and `PREPARE ALL` | Library tab `SETS`; agent tools `sets`, `set_*` and `weiter` | Labs |
-| Collections | `COLLECTIONS` section of the `BROWSER` drawer; agent tools `kollektionen`, `kollektion_aendern` | Labs |
+| Collections | `COLLECTIONS` section of the `BROWSER` drawer; agent tools `kollektionen`, `kollektion_aendern` | Labs; [skills/djk-set](../skills/djk-set/SKILL.md) |
 | Tags, RELATED items and saved searches | Browser; agent tools `tags`, `verwandt` | Labs |
 | What fits after this track | Agent tool `anschluss` | Labs |
 | Strudel pattern library | Strudel place | Labs |

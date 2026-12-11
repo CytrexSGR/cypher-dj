@@ -24,6 +24,14 @@ The router table is pinned once, in `djk/ui/tests/support/routen_golden.json`. A
 The export sieve step also fails a source file over 1000 lines (tests and generated files excepted). Files already over are listed with a reason in
 `djk/tools/grosse_dateien.txt`; a listed file must not grow and leaves the list when it drops under 1000.
 
+## Type check (suite `typen`)
+
+`node djk/tools/types.mjs` (in `djk/ui`: `npm run typen`) runs tsc on `djk/ui/tsconfig.json` (the page and `djk/hand`) and compares the counts per file and error
+code with the base `djk/ui/typen_basis.json`. The gate runs it as the suite `typen` (`alles_types_run.sh`): always in the full run, and in a quick run when a `.ts`,
+`.js` or `.mjs` file of `djk/ui` or `djk/hand` (a test file only if it is a `.ts`), a `.ts` file of `djk/cdj` or `djk/sendung` (the page imports them), `djk/ui/tsconfig.json`,
+`djk/ui/typen_basis.json` or `types.mjs` itself changed (`betroffen.py`, `typen_datei`). A new or risen count is red: the log and SUMMARY.md list each one as `<file> <TSnnnn>: a -> b`.
+Fix the type, no `any` or `@ts-ignore`. When a count fell, run `node djk/tools/types.mjs --schreiben` and commit the lower base; a raised base needs a reason in the commit message.
+
 ## Pre-push hook
 
 `.githooks/pre-push` runs the export sieve (with the size ceiling) and `djk/tools/pins_follow_up.sh --pruefen` before a branch push,

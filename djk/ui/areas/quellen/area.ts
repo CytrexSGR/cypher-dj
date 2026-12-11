@@ -28,7 +28,7 @@ const text = (d: Record<string, unknown>, k: string): string => {
 
 /** The scan service of the page server, handed over as a function because the area is registered before the scan job exists. */
 export type EinlesenDienst = Pick<OrdnerEinlesen, 'starte' | 'stand'>;
-const einleseFehler = (name: string, grund: string): EinleseStand => ({ phase: 'fehler', name, neu: 0, gesamt: 0, ohne_datei: 0, auftrag: 0, grund });
+const einleseFehler = (name: string, grund: string): EinleseStand => ({ phase: 'fehler', name, neu: 0, gesamt: 0, ohne_datei: 0, auftrag: 0, ausgeschlossen: 0, grund });
 
 export function quellenBereich(
   ctx: Pick<BereichKontext, 'log'>, quellen: Pick<Quellen, 'zeige' | 'dazu' | 'weg'>, einlesen?: () => EinlesenDienst | undefined,

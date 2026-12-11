@@ -214,7 +214,7 @@ export function baueUeberblick(q: Quellen): Json {
   if (ALLE_STROEME.every((n) => q.strudel[n] === null || q.strudel[n] === undefined)) fehlt.push({ was: 'route strudel did not answer', startet: 'the page server (check lage)' });
   if (fehlt.length > 0) aus.fehlt = fehlt;
   if (hinweise.length > 0) aus.hinweise = hinweise;
-  aus.weiter = 'skills: djk-live to play over streams and decks, djk-jam for a jam that becomes a song, djk-production, djk-craft for what to play, djk-measure before you say how something sounds; tools: lage, studio, graph_plaetze, bestand_karte';
+  aus.weiter = 'skills: djk-live to play over streams and decks, djk-jam for a jam that becomes a song, djk-production, djk-craft for what to play, djk-measure before you say how something sounds, djk-set for library, USB stick and broadcast; tools: lage, studio, graph_plaetze, bestand_karte';
   return aus;
 }
 
