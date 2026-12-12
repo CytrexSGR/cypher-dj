@@ -1,5 +1,5 @@
 // Wave 31 G6: `ueberblick` names a closed container strip of a place with the call that opens it. A strudel, empty, loops or stems place opens as a ramp
-// (regler <strip>/fader -8 4), a SEQ deck needs a hearing check once a track is on it, a machine place only opens by the human's hand. An open strip is quiet.
+// (regler <strip>/fader -8 4), a SEQ deck needs a hearing check once a track is on it, a machine place opens as a ramp like loops and stems. An open strip is quiet.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { baueUeberblick, streifenZuHinweis, OEFFNEN_DB, OEFFNEN_TAKTE } from '../hand_ueberblick.ts';
@@ -24,8 +24,7 @@ test('G6 every place type says what opens its strip', () => {
   assert.match(streifenZuHinweis('B', 'deck/2', 'stems', -90), /its whole stems place.*regler deck\/2\/fader -8 4/);
   assert.match(streifenZuHinweis('D', 'pad/2', 'leer', -90), /its whole empty place.*regler pad\/2\/fader -8 4/);
   assert.match(streifenZuHinweis('B', 'deck/2', 'seq', -90), /SEQ deck with no track loaded opens as a ramp, e\.g\. regler deck\/2\/fader -8 4; with a track it needs a valid hearing check \(hoeren\)/);
-  assert.match(streifenZuHinweis('A', 'deck/1', 'maschine', -90), /machine place plays no track.*only the human's hand opens its strip/);
-  assert.doesNotMatch(streifenZuHinweis('A', 'deck/1', 'maschine', -90), /regler /, 'no call is offered that the page refuses');
+  assert.match(streifenZuHinweis('A', 'deck/1', 'maschine', -90), /its whole machine place is silent.*regler deck\/1\/fader -8 4/);
   assert.match(streifenZuHinweis('A', 'deck/1', 'spur', -90), /needs a valid hearing check \(hoeren\) before its strip opens/);
 });
 
@@ -39,5 +38,5 @@ test('G6 two closed places give one line each, named by their letters', () => {
   const h = platzHinweise(j);
   assert.equal(h.length, 2);
   assert.match(h[0], /^place B: .*regler deck\/2\/fader -8 4/);
-  assert.match(h[1], /^place D: .*only the human's hand/);
+  assert.match(h[1], /^place D: .*its whole machine place.*regler pad\/2\/fader -8 4/);
 });

@@ -54,9 +54,15 @@ import { wavKopf } from '../../project/recording.ts';
 import { samplerKitBereich } from '../sampler/kit_routes.ts';
 import { scheibenSpurBereich } from '../sampler/scheiben_track_routes.ts';
 import { voxBereich } from '../sampler/vox_routes.ts';
+import { WorteDienst } from '../../sampler/worte_dienst.ts';
 import { portabelBereich } from '../proj/portabel_routes.ts';
 import { kitsBereich } from '../kits/area.ts';
+import { waveBereich } from '../wave/routes.ts';
 import { mitschnittBereich, mitschnittLaeuft } from '../mitschnitt/area.ts';
+import { setBuchBereich } from '../mitschnitt/set_buch.ts';
+import { setProjektBereich } from '../mitschnitt/set_project_route.ts';
+import { LIVE_SLUG } from '../proj/session_helpers.ts';
+import { baueSetBuch } from '../mitschnitt/set_buch_server.ts';
 import { cdjBereich } from '../cdj/area.ts';
 import { cdjQuellenFabrik } from '../cdj/sources.ts';
 import { registerOrdner as cdjRegisterOrdner } from '../../../cdj/assignment.ts';
@@ -87,6 +93,7 @@ import { KatalogJob, katalogNachImport } from '../../catalog_job.ts';
 import { OrdnerEinlesen, auftragPerCli, fremdBauFuer } from '../../ordner_einlesen.ts';
 import { festerPfad } from '../../paths.ts';
 import { ImportDienst, erlaubteWurzeln } from '../../importe.ts';
+import { ImportRegister } from '../proj/import_register.ts';
 import { Einsammler } from '../../project/einsammeln.ts';
 import { baueNachExport } from '../../project/exporte.ts';
 import { einsammelnBereich } from '../proj/einsammeln.ts';
@@ -116,7 +123,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   const katalogEnv = katalogUmgebung(instanz(), opt.samplerOrdner ? { CYPHERDJ_SAMPLER: opt.samplerOrdner } : undefined);
   const hookEnv = { ...(katalogEnv ?? {}), ...(opt.katalog ? { CYPHERDJ_KATALOG: opt.katalog } : {}) };
   const nachLetztemBau = hookErlaubt ? tagsHook({ python, cwd: path.join(REPO, 'djk'), env: hookEnv, katalog: hookKatalog,
-    tags: opt.tags?.pfad ?? path.join(path.dirname(hookKatalog), 'tags.sqlite'), log: (z) => opt.log?.(z) }) : undefined;
+    tags: opt.tags?.tags?.pfad ?? path.join(path.dirname(hookKatalog), 'tags.sqlite'), log: (z) => opt.log?.(z) }) : undefined;
   // The live catalogue is built by cypher-mediathek (`mediathek-katalog.timer`), which the bibliothek builder refuses as foreign: an import then scans the
   // importe root with that project (its venv) instead. Only the studio itself (never a test instance) and only when the checkout is there.
   const mediathekProjekt = (process.env.CYPHERDJ_MEDIATHEK_PROJEKT ?? '') || path.join(os.homedir(), 'projects', 'cypher-mediathek');
@@ -128,7 +135,8 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   ordnerEinlesen = new OrdnerEinlesen({ quellen: this.quellen, job: this.katalogJob, db: () => opt.mediathek ?? mediathekVorgabe(),
     auftrag: auftragPerCli({ python, cwd: path.join(REPO, 'djk'), env: { CYPHERDJ_INSTANZ: inst }, db: () => opt.mediathek ?? mediathekVorgabe(),
       quellen: () => festerPfad('quellen') }), log: (z) => opt.log?.(z) });   // /quellen/einlesen
-  this.importDienst = new ImportDienst({ python, importeOrdner: () => importeOrdnerVorgabe(), projektAudioOrdner: () => { const o = this.proj.zugang.offen(); return o ? path.join(o.ordner, 'audio') : null; },
+  const importRegister = new ImportRegister();   // imports the catalogue does not know yet; clip_neu reads it (proj below)
+  this.importDienst = new ImportDienst({ python, register: importRegister, importeOrdner: () => importeOrdnerVorgabe(), projektAudioOrdner: () => { const o = this.proj.zugang.offen(); return o ? path.join(o.ordner, 'audio') : null; },
     nachImport: katalogNachImport(this.katalogJob, () => importeOrdnerVorgabe()) });   // an accepted import registers the importe folder once and asks for one build
   this.router.melde(importeBereich(this.bereichKontext(), this.importDienst, { port: () => this.opt.port }));   // /import/datei
   this.router.melde(katalogBereich(this.bereichKontext(), this.katalogJob));   // /bibliothek/bauen, /bibliothek/stand, /bibliothek/midi
@@ -143,7 +151,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     graphenOrdner: graphenOrdner(), kitOrdner: opt.kits ?? kitsOrdnerVorgabe(), log: (z) => opt.log?.({ typ: 'preset_vorhoeren', ...z }) });
   const presets = presetsBereich(this.bereichKontext(), { ...(opt.presets ?? {}), speicher: presetSpeicher, port: () => this.opt.port, vorhoerer: presetVorhoerer, spiele: opt.presets?.spiele ?? ((e, klick) => this.vorhoeren.spiele(e, klick)), neuerKlick: opt.presets?.spiele ? undefined : () => this.vorhoeren.neuerKlick(), projekt: () => this.proj.zugang.offen()?.projekt ?? null, graphVon: (kanal) => this.stand.graphen_geladen[kanal] });   // 1.9 (O28): built first, the project command preset_anwenden reads its store
   const pluginIndex = new PluginIndex({ python, ...opt.plugins, log: opt.log, bei: (scan) => this.bereichKontext().verteile({ a: 'plugins', f: { scan } }) });
-  this.proj = projBereich(this.bereichKontext(), { pluginIndex: (id) => pluginIndex.finde(id), presetLies: (id) => presetInhaltVon(presets.speicher, id), katalog: opt.katalog ?? katalogVorgabe(opt.mediathek ?? mediathekVorgabe()), mediathek: opt.mediathek ?? mediathekVorgabe(),
+  this.proj = projBereich(this.bereichKontext(), { importRegister, loopOrdner: () => this.loopOrdner(), pluginIndex: (id) => pluginIndex.finde(id), presetLies: (id) => presetInhaltVon(presets.speicher, id), katalog: opt.katalog ?? katalogVorgabe(opt.mediathek ?? mediathekVorgabe()), mediathek: opt.mediathek ?? mediathekVorgabe(),
     wirtOrdner: () => this.wirtBasis(), analyse: analyseOrdner, analysierer, bestand: opt.korrekturen !== undefined ? opt.korrekturen : (inst === '' ? opt.bestand : null), kanalOffen: (k) => this.kanalGeoeffnet(k), einsammler: this.einsammler, samplerOrdner: () => opt.samplerOrdner,
     inhaltPlatziert: (sha, pfad) => { void this.inhalt?.analyse.platziert?.(sha, pfad); },   // content model slice 1 (task 9): the trigger on placement; the job is built further down
     inhaltOnsets: (sha) => onsetsSekunden(inhaltZugang.liesSync(sha, 'onsets') as Umschlag | null),   // slice 2 (task 6): the store's onsets feed BEATS and the warp; `inhaltZugang` is built below
@@ -254,14 +262,16 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   this.router.melde(loopsetsBereich(this.bereichKontext(), this.proj.zugang));   // loop deck S1b: /loopsets, /loopset/speichern, /loopset/laden (store kind loopsets)
   // plan live-module task 10: GET /module, POST /modul/einsetzen, POST /modul/speichern (the same store as above)
   this.router.melde(bibliothekBereich(this.bereichKontext(), this.proj.zugang, { basis: () => modulBasisVon(opt.modulOrdner, inst), kanalOffen: (k) => this.kanalGeoeffnet(k) }));
+  // Befund 17: the ONE transcript service of the server; the vox routes, the cut routes (`transkript: auto`) and the wave marker route share its single GPU run
+  this.worte = new WorteDienst(() => ({ python, cwd: REPO_PFADE.werkstatt, ordner: opt.samplerOrdner, ...(opt.vox ?? {}) }));
   // sampler A1 task 4: /sampler/*; loops and module folder of this instance, read at every request (the getters follow the options)
-  this.router.melde(samplerBereich(this.bereichKontext(), { sitzung: this.proj.sitzung, zugang: this.proj.zugang, katalog: this.katalog,
+  this.router.melde(samplerBereich(this.bereichKontext(), { sitzung: this.proj.sitzung, zugang: this.proj.zugang, katalog: this.katalog, worte: this.worte,
     get ordner() { return opt.samplerOrdner; }, get loops() { return opt.loops ?? loopOrdnerVorgabe(inst); }, get module() { return modulBasisVon(opt.modulOrdner, inst); } }));
   this.router.melde(samplerKitBereich(this.bereichKontext(), { get ordner() { return opt.samplerOrdner; } }));   // sampler B task 2: /sampler/kit/vorschlag, /sampler/kit
   this.router.melde(scheibenSpurBereich(this.bereichKontext(), { sitzung: this.proj.sitzung, zugang: this.proj.zugang,   // slice to track on a production project: /sampler/scheiben_spur
     get ordner() { return opt.samplerOrdner; }, get loops() { return opt.loops ?? loopOrdnerVorgabe(inst); }, get module() { return modulBasisVon(opt.modulOrdner, inst); } }));
   this.vox = voxBereich(this.bereichKontext(), { python, cwd: REPO_PFADE.werkstatt, get ordner() { return opt.samplerOrdner; },   // P3 vox: /vox/transkript, /vox/regionen, /vox/woerter, /vox/loop
-    get loops() { return opt.loops ?? loopOrdnerVorgabe(inst); }, get module() { return modulBasisVon(opt.modulOrdner, inst); }, get vox() { return opt.vox; } });
+    get loops() { return opt.loops ?? loopOrdnerVorgabe(inst); }, get module() { return modulBasisVon(opt.modulOrdner, inst); }, get vox() { return opt.vox; }, dienst: this.worte });
   this.router.melde(this.vox);
   // browser plan 5: /kits (list, export, import; rename, copy, delete, preview and from-folder follow); the same kit folder as the sampler kit route
   this.router.melde(kitsBereich(this.bereichKontext(), { kitsOrdner: opt.kits ?? kitsOrdnerVorgabe(), projektOrdner: () => this.proj.zugang.offen()?.ordner ?? null, port: () => this.opt.port,
@@ -275,9 +285,22 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
       fs.copyFileSync(wavPfad, pfad);
       await this.vorhoeren.spiele({ pfad, typ: 'oneshot', sha, bpm: null });
     } }));
+  // wave edit core: /wave/* (ops on an audio clip, a range as a clip or as pads of a kit); writes the project through the session like POST /proj/aendern
+  this.router.melde(waveBereich(this.bereichKontext(), { zugang: this.proj.zugang, kits: opt.kits ?? kitsOrdnerVorgabe(), worte: this.worte }));
   // journey tours task 2: /mitschnitt (REC MIX): the recorder runs in its own user unit and only reads the core's ring
+  // set to project: the set journal beside every recording (areas/mitschnitt/set_buch.ts); its area is registered next to bewegungBereich below
+  const setBuchTeile = baueSetBuch({
+    uhr: () => { const u = this.kern.uhr as unknown as { beat?: unknown; bpm?: unknown; sample?: unknown } | null; return u && Number.isFinite(Number(u.beat)) ? { beat: Number(u.beat), bpm: Number(u.bpm), sample: Number(u.sample ?? 0) } : null; },
+    stroeme: () => ALLE_STROEME.filter((st) => !istBkStrom(st) || this.erzeugerLebt(st)), musterOrdner: (st) => this.musterOrdner(st),
+    regler: () => this.stand.regler, graphen: () => this.stand.graphen_geladen, wirt: () => this.leseWirtMeldungen() as Record<string, unknown>,
+    taktart: () => [this.proTakt(), 4],
+    liveProjekt: () => { const o = this.proj.zugang.offen(); if (o?.slug === LIVE_SLUG) return o.projekt; try { return this.proj.zugang.liesProjekt(LIVE_SLUG); } catch { return null; } },
+    liveOrdner: () => { try { return this.proj.zugang.projektOrdner(LIVE_SLUG); } catch { return null; } },
+    zustandsDatei: path.join(shmOrdner(instanz()), 'mitschnitt.json'), instanz: instanz(), log: (z) => opt.log?.(z) });
+  this.setBuch = setBuchTeile.buch;
   this.router.melde(mitschnittBereich(this.bereichKontext(), { ordner: () => mitschnittOrdnerVorgabe(instanz()), zustandsDatei: path.join(shmOrdner(instanz()), 'mitschnitt.json'),
-    programm: setmitschnittProgramm, instanz: instanz(), kernDa: () => this.kern.zustand === 'verbunden' }));
+    programm: setmitschnittProgramm, instanz: instanz(), kernDa: () => this.kern.zustand === 'verbunden',
+    beiStart: (datei) => setBuchTeile.beiStart(datei), beiStopp: (datei) => setBuchTeile.beiStopp(datei) }));
   // CDJ stick export (areas/cdj): sticks, assignments, plan and run; the plan and the run are node children in capped user units
   const cdjRegister = cdjRegisterOrdner();
   this.router.melde(cdjBereich(this.bereichKontext(), { register: cdjRegister, musikLaeuft: () => this.musikLaeuft(),
@@ -357,6 +380,9 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
       const m = leseMusterStand(this.musterOrdner(st));
       return m.text.trim() === '' ? [] : [{ kanal: STROM_KANAL[st as keyof typeof STROM_KANAL], musterMs: typeof m.zeit === 'number' ? m.zeit : null }];
     }) }));
+  this.router.melde(setBuchBereich(this.bereichKontext(), { buch: this.setBuch, aufnahme: () => setBuchTeile.aufnahme() }));   // set journal: kern events and the 250 ms poll while a recording runs
+  this.router.melde(setProjektBereich(this.bereichKontext(), { ordner: () => mitschnittOrdnerVorgabe(instanz()), laeuft: () => mitschnittLaeuft(path.join(shmOrdner(instanz()), 'mitschnitt.json'), instanz()),
+    projekte: this.proj.sitzung.projekte, projektOrdner: (slug) => this.proj.zugang.projektOrdner(slug), seriell: (f) => this.proj.sitzung.seriell(f), log: (z) => opt.log?.(z) }));   // POST /mitschnitt/projekt: a recorded set becomes a project
   // counter per voice (W26): the same events as the book above (graph changes), the pattern files for first sight, GET and POST /gewissen
   this.bewegung.hoere((kanal, quelle) => {
     const n = quelle === 'graph' || quelle === 'regler' ? stromVonKanal(kanal) : null;

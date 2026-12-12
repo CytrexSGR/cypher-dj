@@ -24,13 +24,12 @@ import { findeGraph } from '../../graphs.ts';
 import { ueberProjekt, ueberProjektText, OFFENE_DECKS } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { autoAusText } from '../../auto_off_text.ts';
-import { reglerBewegtHinweise } from './path_hints.ts';
+import { reglerBewegtHinweise, farbeGlobalHinweis } from './path_hints.ts';
 import { filterRittHinweis, knopfVonPfad } from './filter_ritt.ts';
 import { faderStromVon, hoechsterFaderHinweise, spielendeStroeme } from './hoechster_fader.ts';
 
 /** The refusal text of a closed strip without a hearing check: the rule stays, the text says what Cypher can do instead. */
 const kanalZuText = (typ: string | undefined): string => 'channel is closed; opening needs a valid hearing check (Ohr). '
-  + (typ === 'maschine' ? 'A machine place plays no track, so there is nothing to hearing-check: only the human\'s hand opens its strip. ' : '')
   + 'Cypher cannot reopen a strip it closed: keep the strip open while you work on it (change its level, do not close it), or ask the human to open it';
 
 export function merkeQuittung(this: Oberflaeche, f: Felder): void {
@@ -146,7 +145,7 @@ export function abVon(this: Oberflaeche, ab: string): number {
 // Container core M8: `erz/<n>/...` is alias vocabulary: stream_alias.ts resolves it onto the strom track rows (the /k/teil carries the resolved row),
 // onto a project insert (komp, bk insert: a project edit, no ramp) or refuses it. The hearing guard runs on the four container strips only,
 // by the type of the place that feeds them (containerFrei, table D3); strom rows are never gated.
-// Strand 11 (4.3) ramp rule for Cypher: a raise of master/pegel, a bus fader or a loops/stems container fader/trim by more than 6 dB must be a ramp of
+// Strand 11 (4.3) ramp rule for Cypher: a raise of master/pegel, a bus fader or a loops/stems/machine container fader/trim by more than 6 dB must be a ramp of
 // at least one bar. `von` = the start of a track move; else the level the page last saw (unknown level: no check, the core's own limits stay).
 export function rampePflicht(this: Oberflaeche, pfad: string, nach: number, takte: number, von?: number): boolean {
   if (takte >= 1) return false;
@@ -156,7 +155,7 @@ export function rampePflicht(this: Oberflaeche, pfad: string, nach: number, takt
     const platz = /\/(fader|trim)$/.test(pfad) ? containerVonPfad(pfad) : null;
     const projekt = this.proj.zugang.offen()?.projekt ?? null;
     const typ = platz !== null && projekt?.live ? projekt.plaetze?.[platz - 1]?.typ : undefined;
-    streifen = typ === 'loops' || typ === 'stems';
+    streifen = typ === 'loops' || typ === 'stems' || typ === 'maschine';
   }
   if (!bus && !streifen && pfad !== 'master/pegel') return false;
   const jetzt = von ?? this.stand.regler[pfad];
@@ -236,7 +235,7 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   }
   // Keylock 3b (NITPICK): der Knopf mit Politik 1 (zu spät -> sofort ausgeführt, Quittung 5 statt 4 zu_spaet)
   const felder = { id, quelle: this.quelle(), plan: this.planVon(), teil: 0, pfad: kernPfad, ab_beat: abBeat,
-    dauer_beats: takte * proTakt, nach: kernWert, form: form === 's' ? 1 : 0, politik: pfad === 'keylock' || pfad === 'clock' || pfad === 'color/art' ? 1 : 0, gruppe: '', hoerschein: hoerscheinId };
+    dauer_beats: takte * proTakt, nach: kernWert, form: form === 's' ? 1 : 0, politik: pfad === 'keylock' || pfad === 'clock' || /(^|\/)color\/art$/.test(pfad) ? 1 : 0, gruppe: '', hoerschein: hoerscheinId };
   this.kern.sende('/k/teil', felder);
   this.gesendet++;
   // W25 F1: where the path stands when the ramp starts, as far as the page server knows (the value the core last reported). Not for a ramp that waits behind
@@ -244,6 +243,7 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
   const standJetzt = this.stand.regler[kernPfad] ?? this.stand.regler[pfad];
   const von = takte > 0 && verschobenAuf === undefined && typeof standJetzt === 'number' && Number.isFinite(standJetzt) ? standJetzt : undefined;
   const hinweise = this.quelle() === 'cypher' ? reglerBewegtHinweise.call(this, pfad) : [];
+  if (this.quelle() === 'cypher' && pfad === 'color/art') hinweise.push(...farbeGlobalHinweis(this.stand.regler, kernWert));   // the global type turns every channel with a COLOR knob out: say so (own types per channel exist)
   const stromFader = this.quelle() === 'cypher' && takte > 0 ? faderStromVon.call(this, pfad) : null;   // W28 B3: a ramp that makes a stream the highest fader
   if (stromFader !== null) hinweise.push(...hoechsterFaderHinweise.call(this, new Map([[stromFader, kernWert]]), spielendeStroeme.call(this)));   // W28 B2: a running arc or track that moves this path; read before the wait for the core
   const knopf = this.quelle() === 'cypher' && takte > 0 ? knopfVonPfad.call(this, pfad) : null;   // W31 G4: a ride on a filter knob of a sub stream; the step map child runs while the core answers

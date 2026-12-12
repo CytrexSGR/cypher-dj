@@ -242,6 +242,7 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
   const int64_t grenze = vorlauf_zyklen * n + 4LL * n + (werk ? ARR_WARP_FRIST : 0);   // der Einsatz liegt bei 3n (Quittung 2 im vierten Zyklus), mit Warp-Werk um ARR_WARP_FRIST später (Start-Regel)
   const bool pm = a.abgriff == RenderAbgriff::produktion;   // 1.10 Slice 2 (E2)
   e.abgriff = pm ? "produktion" : "set";
+  std::vector<float> lim_gr;             // PM limiter reduction per block inside the range (dB, >= 0)
   int64_t ab = -1;                       // Kern-Sample des ersten Export-Werts (Master: plus Vorhalt; Abgriff: der Einsatz selbst)
   while (true) {
     if (zyklen == vorlauf_zyklen) bef->schiebe(s);   // with no stage this is before the first cycle, as the start always was
@@ -308,6 +309,12 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
       e.l.assign(static_cast<size_t>(e.frames), 0.0f);
       e.r.assign(static_cast<size_t>(e.frames), 0.0f);
     }
+    {   // the production master limiter's reduction of this block, counted when the block holds samples of the exported range
+      int n_lim = 0;
+      const float gr = kern->arrangement().pm_limiter_absenkung_db(&n_lim);
+      e.pm_limiter_stufen = std::max(e.pm_limiter_stufen, n_lim);
+      if (n_lim > 0 && n0 + n > ab && n0 < ab + e.frames) lim_gr.push_back(gr);
+    }
     const float* d = cdj_ring_daten_c(ring);
     const float* pl = kern->pm_abgriff_l();
     const float* pr = kern->pm_abgriff_r();
@@ -332,6 +339,11 @@ RenderErgebnis rendere(const RenderAuftrag& a) {
   if (const ArrSnapshot* rest = kern->arrangement().snapshot()) gib_wiedergabe(const_cast<ArrSnapshot*>(rest), cache);
   e.hall_start_alt = kern->arrangement().returns().start_alt();
   for (int r = 0; r < ARR_RETURNS; ++r) e.hall_decay[r] = kern->arrangement().returns().angewendet(r)[1];
+  if (!lim_gr.empty()) {
+    std::sort(lim_gr.begin(), lim_gr.end());
+    e.pm_limiter_db_max = lim_gr.back();
+    e.pm_limiter_db_p95 = lim_gr[static_cast<size_t>(std::ceil(0.95 * static_cast<double>(lim_gr.size()))) - 1];   // nearest rank
+  }
   e.limiter_db_max = std::max(0.0f, -kern->limiter_db_min());   // positive Zahl; max statt Vorzeichenwechsel, damit „griff nie ein“ +0 ist, nicht −0
   e.ueber_decke = e.spitze > static_cast<float>(std::pow(10.0, a.limiter_dbtp / 20.0));
   return e;

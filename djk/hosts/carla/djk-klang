@@ -19,6 +19,7 @@ import base64
 import json
 import os
 import re
+import struct
 import sys
 import time
 from pathlib import Path
@@ -35,6 +36,34 @@ GRUPPEN = {"bass": 36, "melodie": 60, "arr1": 60, "arr2": 60}  # Gruppe → Vorg
 BEREICHE = json.loads((Path(__file__).resolve().parent / "surge_bereiche.json").read_text())["parameter"]
 
 
+def alias_von(datei: Path) -> str:
+    """The name a Surge host reports for a patch (the program name in the fxp header, e.g. 'Softsuit' for 'Keys/Soft Suitcase'); '' when unreadable."""
+    try:
+        with datei.open("rb") as f:
+            return klang.fxp_name(f.read(klang.FXP.size))
+    except (OSError, struct.error):
+        return ""
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^0-9a-z]", "", text.casefold())
+
+
+def eintraege(eigene: Path, werk: Path) -> list:
+    """(art, canonical name, alias, file) of every sound; the canonical name is the one `lade` takes and `liste` prints (the path below the factory folder
+    without .fxp, or the own file name), the alias is the name inside the file when it differs (what the studio reports once the sound is loaded)."""
+    aus = []
+    if eigene.is_dir():
+        aus += [("own", p.stem, p) for p in sorted(eigene.glob("*.fxp"))]
+    if werk.is_dir():
+        aus += [("factory", str(p.relative_to(werk).with_suffix("")), p) for p in sorted(werk.rglob("*.fxp"))]
+    ergebnis = []
+    for art, n, p in aus:
+        a = alias_von(p)
+        ergebnis.append((art, n, a if a and a != n and a != n.rsplit("/", 1)[-1] else "", p))
+    return ergebnis
+
+
 def finde_klang(name: str, eigene: Path, werk: Path) -> Path:
     p = Path(name)
     if p.suffix == ".fxp" and p.is_file():
@@ -42,6 +71,14 @@ def finde_klang(name: str, eigene: Path, werk: Path) -> Path:
     for kandidat in (eigene / f"{name}.fxp", werk / f"{name}.fxp"):
         if kandidat.is_file():
             return kandidat
+    # the other spellings of the same sound: the name the host reports ('Softsuit'), a missing category ('Soft Suitcase'), other case or spacing
+    gesucht = _norm(name)
+    if gesucht:
+        treffer = [e for e in eintraege(eigene, werk) if gesucht in (_norm(e[1]), _norm(e[1].rsplit("/", 1)[-1]), _norm(e[2]))]
+        if len(treffer) == 1:
+            return treffer[0][3]
+        if len(treffer) > 1:
+            raise FileNotFoundError(f"{name!r} is ambiguous: " + ", ".join(f"{e[1]}" for e in treffer))
     raise FileNotFoundError(f"no sound {name!r} (searched {eigene} and {werk})")
 
 
@@ -60,17 +97,17 @@ def speichere(eigene: Path, name: str, fxp: bytes, stempel: str) -> Path:
     return ziel
 
 
-def liste(eigene: Path, werk: Path, muster: str) -> list:
+def liste_voll(eigene: Path, werk: Path, muster: str) -> list:
+    """(art, canonical name, alias) of the sounds whose name OR alias matches the pattern."""
     try:
         rx = re.compile(muster, re.I)
     except re.error as e:
         raise ValueError(f"bad pattern {muster!r}: {e}") from None
-    aus = []
-    if eigene.is_dir():
-        aus += [("own", p.stem) for p in sorted(eigene.glob("*.fxp"))]
-    if werk.is_dir():
-        aus += [("factory", str(p.relative_to(werk).with_suffix(""))) for p in sorted(werk.rglob("*.fxp"))]
-    return [(art, n) for art, n in aus if rx.search(n)]
+    return [(art, n, a) for art, n, a, _ in eintraege(eigene, werk) if rx.search(n) or (a and rx.search(a))]
+
+
+def liste(eigene: Path, werk: Path, muster: str) -> list:
+    return [(art, n) for art, n, _ in liste_voll(eigene, werk, muster)]
 
 
 def zuweisungen(args: list) -> dict:
@@ -117,8 +154,8 @@ def main(argv=None) -> int:
     if a.instanz and not re.fullmatch(r"[a-i]", a.instanz):
         ap.error("--instanz a..i")
     if a.ziel == "liste":
-        for art, n in liste(EIGENE, WERK, a.rest[0] if a.rest else ""):
-            print(f"{art}\t{n}")
+        for art, n, alias in liste_voll(EIGENE, WERK, a.rest[0] if a.rest else ""):
+            print(f"{art}\t{n}" + (f"\t{alias}" if alias else ""))   # a third column: the name the studio reports for this sound
         return 0
     if a.ziel not in GRUPPEN or not a.rest:
         ap.error("GROUP (bass|melodie|arr1|arr2) COMMAND …")
@@ -152,7 +189,10 @@ def main(argv=None) -> int:
         if not args:
             ap.error("lade NAME|PATH")
         pfad = finde_klang(" ".join(args), EIGENE, WERK)
-        print(f"loaded {rufe(sock, {'befehl': 'lade', 'pfad': str(pfad.resolve())})['name']!r} ({pfad})")
+        gemeldet = rufe(sock, {'befehl': 'lade', 'pfad': str(pfad.resolve())})['name']
+        kanon = next((e[1] for e in eintraege(EIGENE, WERK) if e[3] == pfad), None)
+        # the canonical name first; the name the host reports is the alias (finding 8: 'Softsuit' is 'Keys/Soft Suitcase')
+        print(f"loaded {kanon or gemeldet!r}" + (f" (the studio reports it as {gemeldet!r})" if kanon and gemeldet != kanon else "") + f" ({pfad})")
     elif was == "speichere":
         if len(args) != 1:
             ap.error("speichere NAME")

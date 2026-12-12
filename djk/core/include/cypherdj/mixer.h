@@ -80,6 +80,7 @@ enum class MixRolle : uint8_t {
   master_kleber,                                         // K2 Slice 3: Schwelle des Summen-Klebers
   master_pfl,                                            // MASTER CUE: Master auf die PFL-Seite des Cue
   color_art, color_param,                                // SOUND COLOR FX (2026-10-11): Art und PARAMETER, global wie am XZ
+  color_art_kanal,                                       // <k>/color/art: own colour type of one strip, -1 = follow the global one
   komp,                                                  // Kompressor je Quellkanal (2026-10-11): <k>/komp/<feld>
   werkzeug                                               // 1.15 A1b: mix-tool rows (gate, utility, multiband, limiter, spectrum source), slots only
 };
@@ -345,7 +346,8 @@ class Mixer {
   std::unique_ptr<cypherdj::dsp::Kanalzug> kz_[MIX_ZUEGE];
   Wert ziel_[MIX_ZUEGE], xseite_[MIX_ZUEGE], pfl_[MIX_ZUEGE];
   Wert xfader_, master_pegel_, cue_mix_, cue_pegel_, cue_split_, duck_tiefe_, duck_release_, master_kleber_, master_pfl_;
-  Wert color_art_, color_param_;   // SOUND COLOR FX: je Block in jeden Kanalzug (Art je Kanal wäre ein Regler je Kanal)
+  Wert color_art_, color_param_;   // SOUND COLOR FX: je Block in jeden Kanalzug; color_art_ is the default of the strips
+  Wert color_art_k_[MIX_ZUEGE];    // own colour type per strip (<k>/color/art), -1 = use color_art_; set to -1 by the constructor (table default)
   Duck duck_;
   Wert fx_rueck_[4];                                     // fx/1..4/rueckweg (dB); effective: index 1 (hall), 2 and 3 (send graphs, S6)
   std::unique_ptr<Hall> hall_;                           // Cypher Hall: im Konstruktor angelegt, nie im Callback

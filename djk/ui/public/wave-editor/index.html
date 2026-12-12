@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wave Editor</title>
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#0e0f12">
+<link rel="stylesheet" href="wave-editor.css">
+<script type="module" src="wave-editor.js"></script>
+</head>
+<body>
+<header class="kopf">
+  <a class="zurueck" href="../index.html" title="Back to the studio">djk</a>
+  <h1>Wave Editor</h1>
+  <span class="unterzeile" id="wl-quelle">Markers and slices of any audio</span>
+</header>
+<p id="wl-meldung" class="meldung" role="status" aria-live="polite"></p>
+<main>
+  <section class="bereich" aria-label="Source">
+    <form id="wl-quellform" class="zeile">
+      <label>Source <select id="wl-quellart"><option value="clip_id">clip id</option><option value="pfad">file path</option><option value="sha">decoded sha</option></select></label>
+      <input type="text" id="wl-quellwert" size="40" placeholder="clip id or absolute path" aria-label="Source value">
+      <button type="submit" class="haupt">Load</button>
+    </form>
+  </section>
+  <section class="bereich" aria-label="Waveform and markers">
+    <div id="wl-bildwrap" class="bildwrap">
+      <canvas id="wl-welle" height="140" aria-label="Waveform"></canvas>
+      <svg id="wl-spuren" class="spuren" aria-label="Marker lanes"></svg>
+    </div>
+    <div class="zeile klein" id="wl-legende" aria-hidden="true"></div>
+    <p class="hinweis">Drag a marker to move it. Double-click a lane to add a marker, select one and press Delete to remove it. Detected words and hits are edited here, slices follow.</p>
+  </section>
+  <div class="spalten">
+    <section class="bereich" aria-label="Analysis">
+      <h2>Analysis</h2>
+      <div class="raster">
+        <label class="haken"><input type="checkbox" id="wl-a-wort" checked> words</label>
+        <label class="haken"><input type="checkbox" id="wl-a-anschlag" checked> hits</label>
+        <label class="haken"><input type="checkbox" id="wl-a-pause" checked> pauses</label>
+        <label>Unit <select id="wl-einheit"><option value="wort">word</option><option value="silbe">syllable</option></select></label>
+        <label>Sensitivity <input type="range" id="wl-empf" min="0" max="1" step="0.05" value="0.5"><output id="wl-empf-o">0.50</output></label>
+        <label>Pause ms <input type="number" id="wl-pausems" min="30" max="1000" value="120"></label>
+        <label>Threshold dB <input type="number" id="wl-schwelle" min="-60" max="-6" value="-30"></label>
+        <label>Transcript <select id="wl-transkript"><option value="auto">auto (run if none)</option><option value="nein">stored only</option><option value="neu">run again</option></select></label>
+      </div>
+      <div class="zeile"><button type="button" id="wl-analyse" class="haupt">Find markers</button><span id="wl-analyse-stand" class="dim"></span></div>
+    </section>
+    <section class="bereich" aria-label="Slices">
+      <h2>Slices</h2>
+      <div class="raster">
+        <label>From <select id="wl-schnittart"><option value="wort">words</option><option value="silbe">syllables</option><option value="anschlag">hits</option><option value="pause">pauses</option><option value="hand">hand markers</option><option value="raster">fixed grid</option></select></label>
+        <label>Grid <select id="wl-raster"></select></label>
+      </div>
+      <div id="wl-scheiben" class="scheiben"></div>
+      <h3>Kit</h3>
+      <div class="zeile"><input type="text" id="wl-kitname" placeholder="kit name" aria-label="Kit name" size="16"><button type="button" id="wl-kit" class="haupt">Export slices as kit</button></div>
+      <h3>Stutter</h3>
+      <div class="raster">
+        <label>Repeats <input type="number" id="wl-st-n" min="2" max="16" value="4"></label>
+        <label>Note <select id="wl-st-note"><option>1/4</option><option>1/8</option><option selected>1/16</option><option>1/32</option></select></label>
+        <label>Ramp dB <input type="number" id="wl-st-rampe" min="-24" max="24" value="0"></label>
+        <label>Start beat <input type="number" id="wl-st-start" min="0" step="any" placeholder="after last clip"></label>
+      </div>
+      <p class="hinweis">Select a slice, then Stutter: the repeats become a new clip at the start beat, by default behind the last clip of the source's track (clip sources only).</p>
+      <div class="zeile"><button type="button" id="wl-stotter" disabled>Stutter selected slice</button></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -83,7 +83,14 @@ function quelleLesen(zugang: ProjZugang, q: unknown): { maschine: Maschine; spur
     const p = liesOderNull(zugang, LIVE_SLUG);
     const e = p?.live ? maschineVon(p, platz) : null;
     if (!e) throw new ProjFehler(409, 'maschine_fehlt', { platz, text: `place ${platz} holds no machine` });
-    return { maschine: e.m, spuren: e.spuren, name: `Live M${platz}`, platz };
+    // a knob turned only live is not in the project: it becomes the device value of the copy, so the arranged track starts as the machine sounds
+    const spuren = e.spuren.map((s) => {
+      const live = zugang.liveWerte?.(s) ?? {};
+      const g = s.geraet as { parameter?: Record<string, number> } | undefined;
+      if (!g || Object.keys(live).length === 0) return s;
+      return { ...s, geraet: { ...g, parameter: { ...(g.parameter ?? {}), ...live } } } as Spur;
+    });
+    return { maschine: e.m, spuren, name: `Live M${platz}`, platz };
   }
   if (q.art === 'modul') {
     nurFelder(q, ['art', 'slug']);
@@ -126,8 +133,8 @@ export async function maschineArrangementSchreiben(zugang: ProjZugang, d: Record
         } });
     const a = await zugang.aendern({ rev: d.rev, label: 'Machine to arrangement', befehle: r.befehle }, quelle);
     if (a.code !== 200) return a;
-    const j = a.j as { rev: number; projekt: Projekt };
-    return { code: 200, j: { rev: j.rev, projekt: j.projekt, bericht: r.bericht } };
+    const j = a.j as { rev: number; projekt: Projekt; kern?: Record<string, unknown> };
+    return { code: 200, j: { rev: j.rev, projekt: j.projekt, bericht: r.bericht, ...(j.kern ? { kern: j.kern } : {}) } };
   } catch (e) {
     // an unusable argument is 400, an empty result (nothing sounds) is 409; the command checks (zu_viele_bk, zu_gross, ...) keep their own codes
     if (e instanceof MaschinenFehler) throw new ProjFehler(e.grund === 'argument_ungueltig' ? 400 : 409, e.grund, { detail: e.text });
@@ -135,14 +142,30 @@ export async function maschineArrangementSchreiben(zugang: ProjZugang, d: Record
   }
 }
 
+// ?antwort=kurz (the tool `maschine`, aktion arrangement): what changed instead of the whole project (80 to 280 KB). The report plus, per track of the
+// report, its id, nr and clip ids (at most KURZ_CLIP_IDS listed, the count is always given), the id of the group, the revision and the core's receipt.
+// The page asks without the query and keeps getting the project.
+export const KURZ_CLIP_IDS = 24;
+export function kurzeArrangementAntwort(r: Antwort): Antwort {
+  if (r.code !== 200) return r;
+  const j = r.j as { rev: number; projekt: Projekt; bericht: { gruppe_name: string; spuren: { name: string }[] }; kern?: Record<string, unknown> };
+  const namen = new Set(j.bericht.spuren.map((s) => s.name));
+  const gruppe = j.projekt.gruppen?.find((g) => g.name === j.bericht.gruppe_name);
+  const spuren = j.projekt.spuren.filter((s) => namen.has(s.name) && (gruppe === undefined || s.ausgang?.id === gruppe.id)).map((s) => ({
+    id: s.id, nr: s.nr, name: s.name, clips_zahl: s.clips.length, clip_ids: s.clips.slice(0, KURZ_CLIP_IDS).map((c) => c.id),
+    ...(s.clips.length > KURZ_CLIP_IDS ? { clip_ids_gekuerzt: true } : {}) }));
+  return { code: 200, j: { rev: j.rev, ...(gruppe ? { gruppe_id: gruppe.id } : {}), spuren, bericht: j.bericht, ...(j.kern ? { kern: j.kern } : {}),
+    voll: 'pass voll: true to get the whole project in the answer; proj_lage reads it later' } };
+}
+
 export interface MaschinenArrangementRouten {
   zugang: ProjZugang;
   lies(pfad: string, f: (url: URL) => Antwort): Route;
-  schreib(pfad: string, f: (d: Record<string, unknown>, quelle: Quelle) => Promise<Antwort>): Route;
+  schreib(pfad: string, f: (d: Record<string, unknown>, quelle: Quelle) => Promise<Antwort>, kurz?: ((r: Antwort) => Antwort) | null): Route;
 }
 export function maschineArrangementRouten(o: MaschinenArrangementRouten): Route[] {
   return [
     o.lies('/proj/maschinen', () => ({ code: 200, j: maschinenQuellen(o.zugang) })),
-    o.schreib('/proj/maschine_arrangement', (d, quelle) => maschineArrangementSchreiben(o.zugang, d, quelle)),
+    o.schreib('/proj/maschine_arrangement', (d, quelle) => maschineArrangementSchreiben(o.zugang, d, quelle), kurzeArrangementAntwort),
   ];
 }

@@ -252,10 +252,10 @@ export function uebernimm(this: ProjSitzung, w: Wirkung, meta: Meta): Promise<vo
 }
 
 // Wiedergabe-Datei mit der nächsten Nummer des einen Zählers, ohne /k/arr/laden (Plan S3: Freeze, Export)
-export function schreibeWiedergabeFuer(this: ProjSitzung, p: Projekt): { nr: number; datei: string } {
+export function schreibeWiedergabeFuer(this: ProjSitzung, p: Projekt, behalte?: number): { nr: number; datei: string } {
   const nr = this.zaehler.naechste();
   const w = this.uebersetzeFuer(p, nr, undefined, false);
-  return { nr, datei: schreibeWiedergabe(this.arbeitsordner, w) };
+  return { nr, datei: schreibeWiedergabe(this.arbeitsordner, w, behalte) };
 }
 
 // Paket 1.13 (proj_warp): der Warp eines Audio-Clips mit Marker-Liste, Segment-Tempo und der Gegenprobe W(bei_beat). Beats in der Antwort:

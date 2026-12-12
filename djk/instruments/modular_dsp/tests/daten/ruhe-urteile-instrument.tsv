@@ -39,6 +39,7 @@ metall-ride.json	false	0		block kind `metall` (node ride): audio memory unknown
 ms20-bass.json	true	1		
 ms20-goa-lead.json	true	1		
 mseg-neuro-bass.json	true	1		
+pad-jitter.json	true	512	chorus (chorus)	
 recipes/bass-acid.json	true	65536	delay (delay)	
 recipes/bass-analog.json	true	512	chorus (chorus)	
 recipes/bass-fm.json	true	1		

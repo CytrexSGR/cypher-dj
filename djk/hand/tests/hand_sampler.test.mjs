@@ -1,4 +1,5 @@
 // Sampler A1 task 9 and Sampler A2 task 9: the hand tool `sampler` (sources, list, create, read, to track, cut again, markers, original order). A stub page records every request.
+import { werkzeugVoll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -56,7 +57,7 @@ test('sampler schema: aktion is an enum of the actions, scheiben an enum of the 
   assert.equal(p.spur.type, 'boolean', 'ton: spur is a flag, not the id of a track');
   assert.deepEqual(x.inputSchema.required, ['aktion']);
   assert.deepEqual(p.scheiben.enum, [4, 8, 16, 32, 64]);
-  assert.deepEqual(p.quelle.properties.art.enum, ['loop', 'modul', 'datei']);
+  assert.deepEqual(p.quelle.properties.art.enum, ['loop', 'modul', 'datei', 'pfad']);
   assert.deepEqual(p.quelle.required, ['art', 'ref']);
   assert.equal(p.quelle.properties.ref.type, 'string');
   assert.equal(p.quelle.properties.stem.type, 'string');
@@ -73,7 +74,7 @@ test('sampler schema: aktion is an enum of the actions, scheiben an enum of the 
 
 test('sampler description: numbering from 1, note n - 1 and n + 63 reversed, spur needs an open workbench module, patterns go through proj_aendern', async (t) => {
   const { c } = await verbinde(t);
-  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  const d = werkzeugVoll('sampler', (await c.listTools()).tools.find((y) => y.name === 'sampler').description);
   assert.match(d, /numbered from 1/i);
   assert.match(d, /note n - 1/);
   assert.match(d, /note n \+ 63/);
@@ -181,7 +182,7 @@ test('sampler lies: a 404 answer is an error with the server\'s text, not an emp
 // ---- Sampler C task 6: aktion ton ----
 test('sampler description (plan C): ton names slices from 1, the root as a note, the NOTE track and the reload', async (t) => {
   const { c } = await verbinde(t);
-  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  const d = werkzeugVoll('sampler', (await c.listTools()).tools.find((y) => y.name === 'sampler').description);
   assert.match(d, /ton \{id, von/);
   assert.match(d, /16 to 95/);
   assert.match(d, /60 = C3/);
@@ -257,7 +258,7 @@ test('sampler ton refuses a wrong shape locally without a request (von 0, bis be
 
 test('sampler description: hits carry strength and grid distance, a moved marker leaves patterns alone, adding or removing renumbers the open module', async (t) => {
   const { c } = await verbinde(t);
-  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  const d = werkzeugVoll('sampler', (await c.listTools()).tools.find((y) => y.name === 'sampler').description);
   assert.match(d, /strength 0\.\.1/);
   assert.match(d, /grid distance in beats/);
   assert.match(d, /never changes a pattern/i);
@@ -307,9 +308,9 @@ test('sampler: methode pause and wort are in the schema with their options, and 
   assert.deepEqual(p.methode.enum, ['raster', 'anschlag', 'pause', 'wort']);
   assert.deepEqual([p.pause_ms.minimum, p.pause_ms.maximum, p.schwelle_db.minimum, p.schwelle_db.maximum], [30, 1000, -60, -6]);
   assert.deepEqual(p.einheit.enum, ['wort', 'silbe']);
-  assert.match(x.description, /methode pause/);
-  assert.match(x.description, /keine_pausen/);
-  assert.match(x.description, /keine_worte/);
+  assert.match(werkzeugVoll('sampler', x.description), /methode pause/);
+  assert.match(werkzeugVoll('sampler', x.description), /keine_pausen/);
+  assert.match(werkzeugVoll('sampler', x.description), /keine_worte/);
 });
 
 test('sampler neu, spur and schneiden pass the options of pause and wort, and only what is given', async (t) => {
@@ -569,7 +570,7 @@ test('sampler loeschen: a 404 stays an error with the server\'s reason', async (
 
 test('sampler description: loeschen, liste shows what exists, marke counting bridge, kit ascending order', async (t) => {
   const { c } = await verbinde(t);
-  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  const d = werkzeugVoll('sampler', (await c.listTools()).tools.find((y) => y.name === 'sampler').description);
   assert.match(d, /loeschen \{id\}/);
   assert.match(d, /ton_graph/);
   assert.match(d, /schnitt_in_gebrauch/);
@@ -655,7 +656,7 @@ test('sampler instrument refuses a wrong shape locally without a request, and pa
 
 test('sampler description and AUFRUF.md in both languages name dateien and instrument', async (t) => {
   const { c } = await verbinde(t);
-  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  const d = werkzeugVoll('sampler', (await c.listTools()).tools.find((y) => y.name === 'sampler').description);
   assert.match(d, /dateien \{wurzel\?, ordner\?, suche\?\}/);
   assert.match(d, /instrument \{wurzel, ordner\?, name\?, release\?, spur\?\}/);
   const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -695,7 +696,7 @@ test('sampler sfz_import and sfz_export: pass only what is given, answer the tex
 
 test('sampler description and AUFRUF.md name sfz_import and sfz_export', async (t) => {
   const { c } = await verbinde(t);
-  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  const d = werkzeugVoll('sampler', (await c.listTools()).tools.find((y) => y.name === 'sampler').description);
   assert.match(d, /sfz_import \{wurzel, datei, name\?, spur\?\}/);
   assert.match(d, /sfz_export \{id, wurzel, ordner\?\}/);
   assert.match(d, /ignoriert/);
@@ -728,7 +729,7 @@ test('sampler blenden and the stage 2c fields of instrument and sfz_import: only
     assert.equal(JSON.parse(x.content[0].text).fehler, 'argument_ungueltig', JSON.stringify(args));
   }
   assert.equal(gesehen.length, vorher, 'no request for a wrong shape');
-  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  const d = werkzeugVoll('sampler', (await c.listTools()).tools.find((y) => y.name === 'sampler').description);
   assert.match(d, /blenden \{id, taste_blende\?, vel_blende\?, frei_halte\?\}/);
 });
 
@@ -763,9 +764,9 @@ test('sampler phoenix refuses a wrong shape locally and the description names th
   }
   assert.equal(gesehen.length, 0);
   const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
-  assert.match(x.description, /phoenix \{quelle/);
-  assert.match(x.description, /analyse_fehlgeschlagen/);
-  for (const k of ['laeuft_schon', 'phoenix_voll', 'argument_unbekannt', 'harmonic', 'detected', 'given']) assert.ok(x.description.includes(k), k);
-  assert.ok(!/from the file/.test(x.description), 'the names of the route only');
+  assert.match(werkzeugVoll('sampler', x.description), /phoenix \{quelle/);
+  assert.match(werkzeugVoll('sampler', x.description), /analyse_fehlgeschlagen/);
+  for (const k of ['laeuft_schon', 'phoenix_voll', 'argument_unbekannt', 'harmonic', 'detected', 'given']) assert.ok(werkzeugVoll('sampler', x.description).includes(k), k);
+  assert.ok(!/from the file/.test(werkzeugVoll('sampler', x.description)), 'the names of the route only');
   assert.match(x.inputSchema.properties.quelle.description, /phoenix/);
 });

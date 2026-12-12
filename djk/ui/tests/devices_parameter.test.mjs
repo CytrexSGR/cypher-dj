@@ -91,8 +91,8 @@ test('every shipped graph with regler nodes gets an auto panel that passes pruef
       assert.deepEqual(pruefePanel(p, name, regler), [], name);
       n++;
     }
-    // 152: + lowline-stimme (the LOWLINE voice, 2026-12)
-    assert.equal(n, 152);   // + synth-hydra, bass-wobble-mod, fx-micropitch, fx-harmonizer, fx-shimmer, the two equalisers fx-eq4 and fx-eq-pult, + Cypher Drive, Echo, Tremolo, Chorus, Flanger, Phaser, Space and its three rooms
+    // 153: + pad-jitter (the jitter pad, 2026-12); 152: + lowline-stimme (the LOWLINE voice, 2026-12)
+    assert.equal(n, 153);   // + synth-hydra, bass-wobble-mod, fx-micropitch, fx-harmonizer, fx-shimmer, the two equalisers fx-eq4 and fx-eq-pult, + Cypher Drive, Echo, Tremolo, Chorus, Flanger, Phaser, Space and its three rooms
   });
 });
 

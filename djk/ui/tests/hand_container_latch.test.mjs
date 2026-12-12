@@ -34,7 +34,7 @@ const schein = (deck) => ({
 const CONTAINER = ['deck/1', 'deck/2', 'pad/1', 'pad/2'];
 
 test('pure table: containerFrei by place type and loaded track; containerVonPfad; seqDeckFrei on container paths; oeffnet knows container strips only', () => {
-  assert.deepEqual(['track', 'seq', 'strudel', 'leer', 'loops', 'stems'].map((t) => containerFrei(t, false)), ['hoerschein', 'frei', 'frei', 'frei', 'frei', 'frei']);
+  assert.deepEqual(['track', 'seq', 'strudel', 'leer', 'loops', 'stems', 'maschine'].map((t) => containerFrei(t, false)), ['hoerschein', 'frei', 'frei', 'frei', 'frei', 'frei', 'frei']);
   assert.equal(containerFrei('seq', true), 'hoerschein', 'F10 R2: a SEQ deck is free only while no track is loaded');
   assert.equal(containerFrei('strudel', true), 'frei');
   assert.equal(containerFrei(undefined, false), 'hoerschein', 'no project places: the old deck rule');

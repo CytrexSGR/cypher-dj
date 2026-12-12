@@ -87,7 +87,8 @@ export const TABLET_VERBOTEN: readonly { pfad: string; warum: string }[] = [
   { pfad: '/kits/export', warum: 'downloads a kit as a zip (browser plan 5)' }, { pfad: '/kits/import', warum: 'uploads a kit zip (browser plan 5)' },
   { pfad: '/kits/umbenennen', warum: 'renames a kit' }, { pfad: '/kits/kopie', warum: 'copies a kit' }, { pfad: '/kits/loeschen', warum: 'deletes a kit' },
   { pfad: '/proj/export_zip', warum: 'downloads the open project as a zip (browser plan 5)' }, { pfad: '/proj/import_zip', warum: 'uploads a project zip (browser plan 5)' },
-  { pfad: '/kits/aus_ordner', warum: 'reads a folder of this computer' }, { pfad: '/kits/aus_dateien', warum: 'reads files of this computer' }, { pfad: '/kits/vorhoeren', warum: 'pre-listening player' },
+  { pfad: '/kits/aus_ordner', warum: 'reads a folder of this computer' }, { pfad: '/kits/aus_dateien', warum: 'reads files of this computer' }, { pfad: '/kits/vorhoeren', warum: 'pre-listening player' }, { pfad: '/wave/lies', warum: 'reads audio files of this computer (pfad=)' }, { pfad: '/wave/huelle', warum: 'reads audio files of this computer (pfad=)' }, { pfad: '/wave/vorhoer', warum: 'pre-listening of audio files of this computer' },
+  { pfad: '/wave/spektrum', warum: 'reads audio files of this computer (pfad=)' }, { pfad: '/wave/batch', warum: 'reads and writes audio files of this computer; the progress names their folders' },
   { pfad: '/kits/pad_bearbeiten', warum: 'rewrites the sound file of a kit pad' }, { pfad: '/kits/klang_einstellen', warum: 'writes the sound settings of a kit pad into kit.json' },
   { pfad: '/kits/stimmen', warum: 'writes a tuned copy of a kit into the kit folder' },
   { pfad: '/sampler', warum: 'sampler writes: cuts sounds into pads, kits and tracks of the project, saves reverb impulses' },
@@ -106,7 +107,7 @@ const unter = (pfad: string, wurzel: string): boolean => pfad === wurzel || pfad
 
 /** true: the tablet listener refuses this (method, pathname) with 403. Reads stay open except under /kopplung and /quellen; a POST must be on the allowed list. */
 export function tabletVerboten(methode: string, pfad: string): boolean {
-  if (unter(pfad, '/kopplung') || unter(pfad, '/hand') || unter(pfad, '/quellen') || unter(pfad, '/dateisystem') || unter(pfad, '/bibliothek/quellen') || unter(pfad, '/bibliothek/midi') || unter(pfad, '/plugins/pfade') || unter(pfad, '/kits/export') || unter(pfad, '/mitschnitt') || unter(pfad, '/cdj') || unter(pfad, '/proj/export_zip')) return true;   // /quellen, /dateisystem, /bibliothek/quellen, /bibliothek/midi, /plugins/pfade: even the read shows local folder paths; /kits/export: a download of files, /proj/export_zip: the whole project as one zip
+  if (unter(pfad, '/kopplung') || unter(pfad, '/hand') || unter(pfad, '/quellen') || unter(pfad, '/dateisystem') || unter(pfad, '/bibliothek/quellen') || unter(pfad, '/bibliothek/midi') || unter(pfad, '/plugins/pfade') || unter(pfad, '/kits/export') || unter(pfad, '/wave/lies') || unter(pfad, '/wave/huelle') || unter(pfad, '/wave/vorhoer') || unter(pfad, '/wave/spektrum') || unter(pfad, '/wave/batch') || unter(pfad, '/mitschnitt') || unter(pfad, '/cdj') || unter(pfad, '/proj/export_zip')) return true;   // /quellen, /dateisystem, /bibliothek/quellen, /bibliothek/midi, /plugins/pfade: even the read shows local folder paths; /kits/export: a download of files, /proj/export_zip: the whole project as one zip
   if (methode === 'GET') return false;
   if (methode === 'POST' && TABLET_POST_ERLAUBT.includes(pfad)) return false;
   return true;   // POST elsewhere, PUT, DELETE, ...: closed (the deny list above names the known ones with a reason, this keeps unknown ones closed too)

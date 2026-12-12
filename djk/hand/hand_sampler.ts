@@ -1,5 +1,6 @@
 // Moved unchanged out of hand.ts: the module blend, sampler, patch field, tag and import tools of the tool table.
 import path from 'node:path';
+import { langText } from './commands_help.ts';
 import { type Json, http, httpGrund, zahl, deck, raster, isObj, type Werkzeug, fehlerAntwort, mitRev } from './hand_core.ts';
 
 // The one table of valid actions: the schema enum and the aktion_unbekannt text both read it.
@@ -24,10 +25,16 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       takte: { type: 'integer', enum: [0, 1, 2, 4, 8, 16], description: 'bars of the blend ramp (default 0 = at once)' } } },
     lauf: (p) => http('POST', '/modul/blend', { slot: p.slot, stem: p.stem, wert: p.wert, ...(p.takte === undefined ? {} : { takte: p.takte }) }) },
   // Sampler A1 task 9: the cut store and SLICE TO TRACK of the page server (routes /sampler/*, areas/sampler/area.ts). Plans B and C add `kit` and `ton` to the aktion enum (C: `ton`, below).
-  { name: 'sampler', description: 'Sampler: cut a library loop or the audio of a workbench module into slices, and put the slices on a workbench track. '
+  { name: 'sampler', description: langText('sampler',
+      'Sampler: cut a library loop or the audio of a workbench module into slices and put the slices on a workbench track, into a drum kit, as a playable tone, as a multisample instrument or as a Phoenix sound. '
+      + 'aktion: quellen (what can be cut) | liste (the cuts) | neu {quelle, name?, scheiben?} | lies {id} (the cut as text) | spur {id} or {quelle, ...} (the slices on a new instrument track) | kit {id, nummern, namen?, kit?} | kit_spur | bk_spur | '
+      + 'ton {id, von, bis?, ...} | schneiden {id, methode: raster | pause | anschlag, ...} | marke {id, art, scheibe?, beat?, einrasten?} | ursprung {spur_id} | loeschen {id} or {ton_graph} | '
+      + 'dateien {wurzel?, ordner?, suche?} | instrument {wurzel, ordner?, ...} | sfz_import | sfz_export | blenden | phoenix {quelle, grund?}. '
+      + 'Slices are numbered from 1; slice n plays on note n - 1 and reversed on note n + 63. spur needs an open workbench module (kein_werkbank otherwise); patterns of slice notes go through proj_aendern (noten_neu, noten_aendern) on that track.',
+      'Sampler: cut a library loop or the audio of a workbench module into slices, and put the slices on a workbench track. '
     + 'aktion quellen = what can be cut, {loops: [{name, beats}], module: [{id, titel, beats, bpm, audio: [{stem, name}]}]} (stem null = the module\'s Loop track, else drums, bass, other, vocals, guitar, piano). '
     + 'liste = the cuts that exist, {schnitte: [{id, name, quelle, bpm, beats, scheiben, geraet, art?, text?}]}; a row with art "break" is a break chop cut (name or source file name has brk, break, amen or chop as a word): its device (geraet) is also listed by graphen in the role drums, and bk_spur puts it on a production track. '
-    + 'neu {quelle, name?, scheiben?} = make a cut and answer {schnitt}: quelle {art: loop, ref: <loop name from quellen>} or {art: modul, ref: <module id>, stem?}; scheiben (4, 8, 16, 32 or 64 slices) default: the finest of 1/16, 1/8, 1/4, 1/2, 1 beat with at most 64 slices; the slices are equal steps of the beat grid. A sample file is cut with quelle {art: datei, ref: <root name>/<path from dateien>} and bpm (the tempo of the file; absent: the "<n> bpm" in the file name, e.g. Break Scatty 174 bpm.wav, else 120); the cut then plays at the project tempo through the SPEED knob like a loop. '
+    + 'neu {quelle, name?, scheiben?} = make a cut and answer {schnitt}: quelle {art: loop, ref: <loop name from quellen>} or {art: modul, ref: <module id>, stem?}; scheiben (4, 8, 16, 32 or 64 slices) default: the finest of 1/16, 1/8, 1/4, 1/2, 1 beat with at most 64 slices; the slices are equal steps of the beat grid. A sample file is cut with quelle {art: datei, ref: <root name>/<path from dateien>} and bpm (the tempo of the file; absent: the "<n> bpm" in the file name, e.g. Break Scatty 174 bpm.wav, else 120); the cut then plays at the project tempo through the SPEED knob like a loop. Any audio file outside the sample roots (home folder, /media, /mnt) is cut with quelle {art: pfad, ref: <absolute path>} and the same bpm rule; pfad also works for spur and phoenix. '
     + 'lies {id} = the cut as text: a header line (id, name, source, tempo, beats, slice count) and one line per slice with its number, start and length in beats, strength and grid distance (the answer is that text, not JSON). '
     + 'spur {id} or {quelle, name?, scheiben?} = SLICE TO TRACK: a new instrument track with a generated sampler device that plays the cut in its original order (with quelle the cut is made first and removed again if the track is refused); answers {rev, projekt, spur_id, schnitt_id, fit}. '
     + 'The tempo of the project is fitted to the cut on the SPEED knob when it is within 0.25x to 4x (fit is that value, else null and SPEED stays at 1). '
@@ -44,7 +51,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
     + 'spur needs an open workbench module (kein_werkbank otherwise) with a free instrument slot (werkbank_voll); it changes the project in one undo step. '
     + 'Patterns of slice notes (a new order, repeats, reversed hits) are written with proj_aendern (noten_neu, noten_aendern) on that track, with ton = slice number - 1 (reversed: + 64). '
     + 'Names that look alike: scheiben (count of slices of a new cut, with neu and spur) is not scheibe (marke: the number of one slice, from 2) and not the 0-based scheibe in the kit answer; von and bis (ton) and nummern (kit) are slice numbers from 1; the field spur (ton: also make a track) is not the aktion spur and not spur_id (ursprung: the id of an existing track). '
-    + 'Speech cuts: methode pause (neu, spur with quelle, schneiden) cuts at the pauses of speech: a slice per phrase; pause_ms (default 120) is the shortest pause, schwelle_db (default -30) the level below the loud parts that counts as silent; no pause is refused keine_pausen (422). methode wort cuts at the words of the transcript of the source file (made by the vox tool; einheit silbe also splits long words at their syllables); the cut text then shows the words; without a transcript it is refused keine_worte (422). '
+    + 'Speech cuts: methode pause (neu, spur with quelle, schneiden) cuts at the pauses of speech: a slice per phrase; pause_ms (default 120) is the shortest pause, schwelle_db (default -30) the level below the loud parts that counts as silent; no pause is refused keine_pausen (422). methode wort cuts at the words of the transcript of the source file (einheit silbe also splits long words at their syllables); the cut text then shows the words. A file without a stored transcript is transcribed first (transkript auto, the default: one whisper run on the GPU, a few minutes at most; refused gpu_belegt / vox_laeuft when busy); transkript nein refuses it as keine_worte (422) instead. '
     + 'Sampler A2: methode anschlag (neu, spur with quelle, schneiden) cuts at the hits found in the audio instead of the grid; empfindlichkeit 0..1 (default 0.5) sets how many are found; no hit at all is refused keine_anschlaege (422) and nothing is written. '
     + 'Every slice of a cut has a strength 0..1 (the hit at its marker; 0 = no hit there) and a grid distance in beats (to the nearest 1/16 step; 0 = on the grid), both shown by lies and by the answers below. '
     + 'schneiden {id, methode, scheiben?, empfindlichkeit?} = cut the same audio again under the same id (the cut, its generated device and its tracks follow); the patterns keep their slice numbers; answers the route text and then the cut as text. '
@@ -69,7 +76,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
     + 'Refused: bk_ordner_fehlt, analyse_fehlgeschlagen (500, nothing is left behind; detail names the interpreter when it could not be started), '
     + 'laeuft_schon (409, another analysis is running), phoenix_voll (409, 99 sounds under one name), quelle_unbekannt, argument_ungueltig, '
     + 'argument_unbekannt (400, a field the route does not know), ki_gestoppt (Stop Cypher). '
-    + 'Refused: argument_ungueltig (400, also locally without a request: spur needs exactly one of id and quelle, lies needs id, neu needs quelle, kit needs id and nummern from 1 and namen of the same length when given, ton needs id and von from 1, bis not before von, grund 16 to 95; schneiden needs id and methode raster, anschlag, pause or wort; marke schieben and weg need scheibe from 2, schieben and neu need beat, weg takes no beat; ursprung needs spur_id; loeschen needs exactly one of id and ton_graph; scheiben only with raster, empfindlichkeit only with anschlag, pause_ms and schwelle_db only with pause, einheit only with wort), aktion_unbekannt, schnitt_unbekannt (404), kein_projekt, kein_werkbank, werkbank_voll, ki_gestoppt (Stop Cypher is set: wait for the human); the kit refusals klang_zu_lang (400) and kit_vorhanden (409); the ton refusals toene_voll (409) and ton_in_gebrauch (409, also from loeschen); the cut refusals zu_lang, kein_raster, quelle_unbekannt and the rest answer with their reason and an English text.',
+    + 'Refused: argument_ungueltig (400, also locally without a request: spur needs exactly one of id and quelle, lies needs id, neu needs quelle, kit needs id and nummern from 1 and namen of the same length when given, ton needs id and von from 1, bis not before von, grund 16 to 95; schneiden needs id and methode raster, anschlag, pause or wort; marke schieben and weg need scheibe from 2, schieben and neu need beat, weg takes no beat; ursprung needs spur_id; loeschen needs exactly one of id and ton_graph; scheiben only with raster, empfindlichkeit only with anschlag, pause_ms and schwelle_db only with pause, einheit only with wort), aktion_unbekannt, schnitt_unbekannt (404), kein_projekt, kein_werkbank, werkbank_voll, ki_gestoppt (Stop Cypher is set: wait for the human); the kit refusals klang_zu_lang (400) and kit_vorhanden (409); the ton refusals toene_voll (409) and ton_in_gebrauch (409, also from loeschen); the cut refusals zu_lang, kein_raster, quelle_unbekannt and the rest answer with their reason and an English text.'),
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: [...AKTIONEN] },
       id: { type: 'string', description: 'cut id from neu or liste (lies, spur, kit, ton, schneiden, marke, loeschen); sfz_export: the id of an instrument (from instrument or the instruments list)' },
@@ -77,18 +84,18 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
         type: 'object', required: ['art', 'ref'],
         description: 'what to cut (neu, spur) or to analyse (phoenix): a library loop, the audio of a module, or (neu, phoenix) a sample file',
         properties: {
-          art: { type: 'string', enum: ['loop', 'modul', 'datei'] },
+          art: { type: 'string', enum: ['loop', 'modul', 'datei', 'pfad'] },
           ref: {
             type: 'string',
             description: 'loop name (art loop), module id (art modul), from quellen, or <root name>/<path> of a sample file '
-              + '(art datei, from dateien; neu, phoenix)',
+              + '(art datei, from dateien; neu, phoenix), or an absolute file path inside the home folder, /media or /mnt (art pfad; neu, spur, phoenix)',
           },
           stem: { type: 'string', description: 'art modul only: drums, bass, other, vocals, guitar or piano; absent = the module\'s Loop track' } } },
       name: { type: 'string', description: 'sfz_import: name of the instrument, default the file name; neu, spur with quelle: name of the cut and the track, default the source name; ton: name of the tone (its device graph) and of the NOTE track, default made from the cut and the slices' },
       scheiben: { type: 'integer', enum: [4, 8, 16, 32, 64], description: 'number of slices (neu, spur with quelle); default: the finest grid step with at most 64 slices' },
       nummern: { type: 'array', items: { type: 'integer', minimum: 1 }, description: 'kit: the slice numbers from 1 (as in lies) that become the sounds of the kit, at most 92' },
       namen: { type: 'array', items: { type: 'string' }, description: 'kit: one bank per number (bd, sd, hh, cp, perc ...; the bank only, the number follows from the slice order); absent: proposed from the sound' },
-      bpm: { type: 'number', minimum: 40, maximum: 300, description: 'neu with quelle art datei: the tempo of the file in BPM; absent: the "<n> bpm" in the file name, else 120' },
+      bpm: { type: 'number', minimum: 40, maximum: 300, description: 'neu with quelle art datei or pfad: the tempo of the file in BPM; absent: the "<n> bpm" in the file name, else 120' },
       start_beat: { type: 'number', minimum: 0, description: 'kit_spur: the beat where the clip starts (default 0)' },
       kit: { type: 'string', description: 'kit, kit_spur: the kit name (a-z, 0-9, _ and -, 1 to 32 characters); absent: made from the name of the cut' },
       von: { type: 'integer', minimum: 1, description: 'ton: the first slice, numbered from 1' },
@@ -102,6 +109,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
       pause_ms: { type: 'integer', minimum: 30, maximum: 1000, description: 'with methode pause only: the shortest pause that cuts, in ms (default 120)' },
       schwelle_db: { type: 'number', minimum: -60, maximum: -6, description: 'with methode pause only: how far below the loud parts counts as silent, in dB (default -30)' },
       einheit: { type: 'string', enum: ['wort', 'silbe'], description: 'with methode wort only: wort (default) or silbe (words longer than 0.3 s are also split at their envelope valleys)' },
+      transkript: { type: 'string', enum: ['auto', 'nein'], description: 'with methode wort only: auto (default) runs ONE whisper transcript on the source file when it has none (GPU, up to a few minutes; refused gpu_belegt when the GPU is busy), nein never runs one (keine_worte without a stored transcript)' },
       empfindlichkeit: { type: 'number', minimum: 0, maximum: 1, description: 'with methode anschlag only: hit sensitivity 0..1 (default 0.5; higher finds more hits)' },
       art: { type: 'string', enum: ['schieben', 'neu', 'weg'], description: 'marke: schieben = move a marker (scheibe, beat), neu = add a marker (beat), weg = remove a marker (scheibe)' },
       scheibe: { type: 'integer', minimum: 2, description: 'marke schieben and weg: the number (from 1, as in lies) of the slice that starts at the marker, 2 to the slice count; slice 1 starts at 0 and has no marker' },
@@ -171,13 +179,17 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
           if (p.methode !== 'wort') return nein('einheit: only with methode wort');
           if (p.einheit !== 'wort' && p.einheit !== 'silbe') return nein('einheit must be wort or silbe');
         }
+        if (hat('transkript')) {
+          if (p.methode !== 'wort') return nein('transkript: only with methode wort');
+          if (p.transkript !== 'auto' && p.transkript !== 'nein') return nein('transkript must be auto or nein');
+        }
         if (hat('empfindlichkeit')) {
           if (p.methode !== 'anschlag') return nein('empfindlichkeit: only with methode anschlag');
           if (typeof p.empfindlichkeit !== 'number' || !(p.empfindlichkeit >= 0 && p.empfindlichkeit <= 1)) return nein('empfindlichkeit must be a number from 0 to 1');
         }
         return null;
       };
-      const speech = (): Json => ({ ...(hat('pause_ms') ? { pause_ms: p.pause_ms } : {}), ...(hat('schwelle_db') ? { schwelle_db: p.schwelle_db } : {}), ...(hat('einheit') ? { einheit: p.einheit } : {}) });
+      const speech = (): Json => ({ ...(hat('pause_ms') ? { pause_ms: p.pause_ms } : {}), ...(hat('schwelle_db') ? { schwelle_db: p.schwelle_db } : {}), ...(hat('einheit') ? { einheit: p.einheit } : {}), ...(hat('transkript') ? { transkript: p.transkript } : {}) });
       // the answer text of a cut change, then the cut as text (the cut text is left out when it cannot be read)
       const mitSchnittText = async (r: { code: number; j: Json }, id: string): Promise<{ code: number; j: Json; text?: string }> => {
         if (r.code !== 200 || typeof r.j.text !== 'string') return r;
@@ -305,7 +317,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
         if (fremd.length > 0) return nein(`${fremd.join(', ')}: not a field of phoenix (phoenix takes quelle and grund)`);
         const q = p.quelle as Json | undefined;
         if (!isObj(q)) return nein('quelle must be an object {art: loop | modul | datei, ref, stem?}');
-        if (q.art !== 'loop' && q.art !== 'modul' && q.art !== 'datei') return nein('quelle.art must be loop, modul or datei');
+        if (q.art !== 'loop' && q.art !== 'modul' && q.art !== 'datei' && q.art !== 'pfad') return nein('quelle.art must be loop, modul, datei or pfad');
         if (typeof q.ref !== 'string' || q.ref === '') {
           return nein('quelle.ref must be a non-empty string (a loop name or a module id from quellen, a <root>/<path> for datei)');
         }
@@ -347,15 +359,15 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
         if (!hat('id') && !hat('quelle')) return nein('give id (a cut from neu or liste) or quelle (a cut to make)');
         if (mitId) {
           if (!idOk()) return nein('id must be a non-empty string (the id of a cut, from neu or liste)');
-          if (hat('name') || hat('scheiben') || hat('methode') || hat('empfindlichkeit') || hat('pause_ms') || hat('schwelle_db') || hat('einheit')) return nein('name, scheiben, methode and its options belong to a new cut: leave them out with id');
+          if (hat('name') || hat('scheiben') || hat('methode') || hat('empfindlichkeit') || hat('pause_ms') || hat('schwelle_db') || hat('einheit') || hat('transkript')) return nein('name, scheiben, methode and its options belong to a new cut: leave them out with id');
           return http('POST', '/sampler/spur', { id: p.id });
         }
       }
       const q = p.quelle as Json | undefined;
-      if (!isObj(q)) return nein('quelle must be an object {art: loop | modul | datei, ref, stem?}');
-      if (q.art !== 'loop' && q.art !== 'modul' && !(q.art === 'datei' && p.aktion === 'neu')) return nein('quelle.art must be loop or modul (datei: only with neu)');
-      if (typeof q.ref !== 'string' || q.ref === '') return nein('quelle.ref must be a non-empty string (a loop name or a module id from quellen, a <root>/<path> for datei)');
-      if (hat('bpm') && (q.art !== 'datei' || typeof p.bpm !== 'number' || !(p.bpm >= 40 && p.bpm <= 300))) return nein('bpm: a tempo of 40..300, only with quelle.art datei');
+      if (!isObj(q)) return nein('quelle must be an object {art: loop | modul | datei | pfad, ref, stem?}');
+      if (q.art !== 'loop' && q.art !== 'modul' && q.art !== 'pfad' && !(q.art === 'datei' && p.aktion === 'neu')) return nein('quelle.art must be loop, modul or pfad (datei: only with neu)');
+      if (typeof q.ref !== 'string' || q.ref === '') return nein('quelle.ref must be a non-empty string (a loop name or a module id from quellen, a <root>/<path> for datei, an absolute file path for pfad)');
+      if (hat('bpm') && ((q.art !== 'datei' && q.art !== 'pfad') || typeof p.bpm !== 'number' || !(p.bpm >= 40 && p.bpm <= 300))) return nein('bpm: a tempo of 40..300, only with quelle.art datei or pfad');
       if (q.stem !== undefined && typeof q.stem !== 'string') return nein('quelle.stem must be a string (drums, bass, other, vocals, guitar or piano)');
       const koerper = { quelle: q, ...(hat('name') ? { name: p.name } : {}), ...(hat('scheiben') ? { scheiben: p.scheiben } : {}),
         ...(hat('methode') ? { methode: p.methode } : {}), ...(hat('empfindlichkeit') ? { empfindlichkeit: p.empfindlichkeit } : {}), ...(hat('bpm') ? { bpm: p.bpm } : {}), ...speech() };

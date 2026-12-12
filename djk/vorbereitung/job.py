@@ -1,6 +1,7 @@
 """Priority queue of the preparation run: one SQLite file in the state folder, never a table of the media library.
 
 A row is one track (its content sha). States: `offen` (waits), `laeuft` (a runner took it, `pid` says which), `fertig`, `fehler` (reason in `grund`),
+`ohne_takt` (the analysis found no beat: ambient, free time; the file is fine, the reason stays in `grund`, counted apart from the errors),
 `ohne_datei` (no reachable file now: a removable drive is off, retried when the track is added again) and `ausgeschlossen` (shown and counted, never run:
 a root's `ohne` lists, an unknown ending or a length outside 90 s to 20 min). Priorities: `jetzt` 0, `ordner` 1, `set` 2, `zuletzt` 3, `bestand` 4;
 a track added twice keeps the better one.
@@ -23,7 +24,9 @@ from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, NamedTuple
 
 PRIORITAETEN = {"jetzt": 0, "ordner": 1, "set": 2, "zuletzt": 3, "bestand": 4}
-ZUSTAENDE = ("offen", "laeuft", "fertig", "fehler", "ohne_datei", "ausgeschlossen")
+ZUSTAENDE = ("offen", "laeuft", "fertig", "fehler", "ohne_datei", "ausgeschlossen", "ohne_takt")
+# reasons the analysis booked as `fehler` before the state `ohne_takt` existed (karte.nummeriere): the re-booking turns exactly these into it
+OHNE_TAKT_GRUENDE = ("zu wenige Schlaege", "laengste Kette zu kurz", "keine Kette aus mindestens")
 MIN_S, MAX_S = 90.0, 1200.0   # shorter or longer files are shown, not prepared (reason `laenge`)
 # the formats the analysis chain accepts: werkstatt/lauf_bestand.ENDUNGEN plus ogg and wma, which ffmpeg decodes (library plan task 7 widens that list)
 ENDUNGEN = (".mp3", ".flac", ".wav", ".aiff", ".aif", ".aifc", ".m4a", ".aac", ".ogg", ".wma")
@@ -57,6 +60,22 @@ class Posten:
     stufe: str
     geaendert: str
     pid: int | None
+
+
+def umbuchen_cli(argv: list[str]) -> int:
+    """`python -m vorbereitung umbuchen-ohne-takt [--auftrag FILE] [--probe]`: books the old no-beat errors of the queue as `ohne_takt` (one JSON line
+    `{gefunden, umgebucht}`). `--probe` counts only. Exit 0 done, 2 usage or the queue file does not exist (nothing is created)."""
+    from . import paths as pfade
+    p = _Parser(prog="python3 -m vorbereitung umbuchen-ohne-takt", description="Re-book old 'no beat' analysis errors as state ohne_takt (idempotent).")
+    p.add_argument("--auftrag", help="the queue file (default: the one of this instance's state folder)")
+    p.add_argument("--probe", action="store_true", help="only count what would be re-booked")
+    a = p.parse_args(argv)
+    datei = Path(a.auftrag) if a.auftrag else pfade.dateien()["auftrag"]
+    if not datei.is_file():
+        print(f"vorbereitung umbuchen-ohne-takt: no queue file at {datei}", file=sys.stderr)
+        return 2
+    print(json.dumps(Auftrag(datei).ohne_takt_umbuchen(nur_zaehlen=a.probe)))
+    return 0
 
 
 @dataclass(frozen=True)
@@ -226,8 +245,9 @@ class Auftrag:
 
     def fuege_hinzu(self, shas: Iterable[str], prioritaet, pruefung: Filter | None = None, neu: bool = False) -> dict:
         """Adds tracks. A track already there keeps the better priority; rows `offen`, `ausgeschlossen` and `ohne_datei` are judged again when a check is
-        given (a drive came back, a rule changed), rows `laeuft`, `fertig` and `fehler` keep their state. Answers the count of the asked tracks (`angefragt`),
-        of new rows (`neu`), per state and, for excluded and unreachable ones, per reason (`gruende`). With `neu=True` a row in `fehler` is requeued:
+        given (a drive came back, a rule changed), rows `laeuft`, `fertig`, `fehler` and `ohne_takt` keep their state. Answers the count of the asked
+        tracks (`angefragt`), of new rows (`neu`), per state and, for excluded and unreachable ones, per reason (`gruende`).
+        With `neu=True` a row in `fehler` or `ohne_takt` is requeued:
         its attempts and reason are cleared and, when a check is given, it is judged again like an open one; the count of those is `erneut`."""
         p = _prio(prioritaet)
         liste = list(dict.fromkeys(shas))
@@ -248,7 +268,7 @@ class Auftrag:
                         con.execute("INSERT INTO posten(sha, pfad, prioritaet, zustand, grund, geaendert) VALUES(?,?,?,?,?,?)",
                                     (s, z.pfad, p, z.zustand, z.grund, jetzt()))
                         angelegt += 1
-                    elif neu and alt[1] == "fehler":
+                    elif neu and alt[1] in ("fehler", "ohne_takt"):
                         z = u or Urteil("offen", None, None)
                         con.execute("UPDATE posten SET prioritaet = ?, pfad = COALESCE(?, pfad), zustand = ?, grund = ?, versuche = 0, pid = NULL, "
                                     "geaendert = ? WHERE sha = ?", (min(p, alt[0]), z.pfad, z.zustand, z.grund, jetzt(), s))
@@ -406,6 +426,32 @@ class Auftrag:
 
     def ohne_datei(self, sha: str, grund: str = "nicht_erreichbar") -> None:
         self._setze(sha, "ohne_datei", grund)
+
+    def ohne_takt(self, sha: str, grund: str, stufe: str | None = None) -> None:
+        """The analysis found no beat in this track: not an error. The attempt counts, the reason stays."""
+        self._setze(sha, "ohne_takt", grund, stufe, versuch=True)
+
+    def ohne_takt_umbuchen(self, nur_zaehlen: bool = False) -> dict:
+        """Re-books the rows that failed in the analysis with a no-beat reason (`OHNE_TAKT_GRUENDE`) from `fehler` to `ohne_takt`; reason, stage
+        and attempts stay. Idempotent: a second call finds nothing. `nur_zaehlen` writes nothing. Answers `{"gefunden", "umgebucht"}`."""
+        con = self._con()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            try:
+                treffer = [sha for sha, grund in con.execute("SELECT sha, grund FROM posten WHERE zustand = 'fehler' AND stufe = 'analyse'")
+                           if any(g in (grund or "") for g in OHNE_TAKT_GRUENDE)]
+                n = 0
+                if not nur_zaehlen:
+                    for sha in treffer:
+                        n += con.execute("UPDATE posten SET zustand = 'ohne_takt', pid = NULL, geaendert = ? WHERE sha = ? AND zustand = 'fehler'",
+                                         (jetzt(), sha)).rowcount
+                con.execute("COMMIT")
+            except BaseException:
+                con.execute("ROLLBACK")
+                raise
+        finally:
+            con.close()
+        return {"gefunden": len(treffer), "umgebucht": n}
 
     def zaehle(self) -> dict[str, int]:
         con = self._con()

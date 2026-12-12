@@ -2,7 +2,8 @@
 // with C3 = 48), not read back from the code under test.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { musterZuEreignissen } from '../src/pattern_ereignisse.mjs';
+import { musterZuEreignissen, istStetig } from '../src/pattern_ereignisse.mjs';
+import { SCOPE } from '../src/strudel.mjs';
 
 const lauf = (code, takte = null) => {
   const r = musterZuEreignissen({ code, takte });
@@ -216,10 +217,18 @@ test('25 the cheap pre-check refuses a dense pattern before the full query (a mi
 });
 
 test('26 a dense pattern handed over as an ARGUMENT is not expanded to look for a signal', () => {
-  const t0 = Date.now();
   const r = musterZuEreignissen({ code: 'note("c3").cutoff("1000*100000")' });
-  assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
   assert.equal(r.ok, false); assert.equal(r.grund, 'muster_zu_gross');
+  // the signal search asks an argument for a tiny slice only, never for a whole cycle (a cycle of this argument is 100000 events).
+  // Checked by the queried spans, not by wall time: the probe of the dense pattern itself takes 2 to 3.5 s depending on the machine
+  // and its load, so a time limit could not tell a full expansion (about twice that) from the probe.
+  const arg = SCOPE.pure(1000).fast(100000);
+  const spannen = [];
+  const alt = arg.queryArc.bind(arg);
+  arg.queryArc = (von, bis) => { spannen.push(bis - von); return alt(von, bis); };
+  assert.equal(istStetig(arg), false);
+  assert.ok(spannen.length > 0 && spannen.every((s) => s <= 2 ** -10), `queried spans: ${spannen}`);
+  assert.equal(istStetig(SCOPE.sine.range(200, 2000)), true);
 });
 
 test('27 beat and end are rounded together: a note that ends where the next begins touches it, thirteenths and slow triplets included', () => {

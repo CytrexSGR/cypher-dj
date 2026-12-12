@@ -19,15 +19,15 @@ def quellen() -> list[Path]:
 
 def test_quellen_ohne_manifest():
     q = quellen()
-    assert len(q) == 199
+    assert len(q) == 200
     assert "MANIFEST.json" not in {p.name for p in q}
-    assert len({p.name for p in q}) == 199
+    assert len({p.name for p in q}) == 200
 
 
 def test_leerer_ordner_bekommt_alle_graphen(tmp_path):
     ziel = tmp_path / "bk"
     r = graphen.installiere_graphen(quellen(), ziel)
-    assert len(r["neu"]) == 199 and r["behalten"] == [] and r["uebersprungen"] == []
+    assert len(r["neu"]) == 200 and r["behalten"] == [] and r["uebersprungen"] == []
     for q in quellen():
         assert (ziel / q.name).read_bytes() == q.read_bytes()
     assert not [p for p in ziel.iterdir() if p.suffix != ".json"], "no temp leftovers"
@@ -39,7 +39,7 @@ def test_geaenderter_graph_bleibt_und_zweiter_lauf_ist_leer(tmp_path):
     (ziel / "drums-909.json").write_text('{"vom":"nutzer"}')
     r = graphen.installiere_graphen(quellen(), ziel)
     assert r["neu"] == []
-    assert len(r["behalten"]) == 199 and "drums-909" in r["behalten"]
+    assert len(r["behalten"]) == 200 and "drums-909" in r["behalten"]
     assert (ziel / "drums-909.json").read_text() == '{"vom":"nutzer"}'
 
 
@@ -107,7 +107,7 @@ def test_cli_ohne_cargo_gibt_4_und_graphen_stehen(tmp_path, isoliert):
     assert ("cargo not usable: kits, loops and graph samples need the Rust toolchain (INSTALL.md section 1)"
             in r.stderr)
     ordner = Path(env["HOME"]) / ".config" / "cypherdj" / "baukasten"
-    assert len(list(ordner.glob("*.json"))) == 199
+    assert len(list(ordner.glob("*.json"))) == 200
     assert "installed drums-909" in r.stdout
     assert "acoustic keys skipped" in r.stderr
 
@@ -240,7 +240,7 @@ def test_stufe_graphen_geht_ohne_vcsl_weiter(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(graphen, "installiere_vcsl", offline)
     assert cli.stufe_graphen() == 4
     assert "acoustic keys skipped: offline" in capsys.readouterr().err
-    assert len(list(graphen.graphen_ordner().glob("*.json"))) == 199   # the graphs are in place
+    assert len(list(graphen.graphen_ordner().glob("*.json"))) == 200   # the graphs are in place
 
 
 def test_vcsl_manifest_nennt_quellen_und_hashes():

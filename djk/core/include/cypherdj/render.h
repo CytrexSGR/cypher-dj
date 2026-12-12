@@ -100,6 +100,11 @@ struct RenderErgebnis {
   std::string abgriff = "set";             // "produktion" oder "set": das tatsächlich gelesene Signal
   bool ueber_decke = false;                // Sample-Spitze des Exports größer als limiter_dbtp (kern.toml); die True-Peak-Lücke steht im Kommentar zu P10 des Plans
   float limiter_db_max = 0.0f;             // größte Absenkung des Set-Limiters während des Renders als positive dB-Zahl (0 = griff nie ein)
+  // Production master limiter (the `lim` stages of the PM chain, which the export tap carries; limiter_db_max above is the set limiter behind the tap and
+  // does not see them): the gain reduction per processing block inside the exported range, positive dB. pm_limiter_stufen = number of active lim stages in
+  // the PM chain (0: none, both values 0). p95: the 95th percentile over the blocks of the range.
+  int pm_limiter_stufen = 0;
+  float pm_limiter_db_max = 0.0f, pm_limiter_db_p95 = 0.0f;
   // 1.10 slice 3 (P8 a, test seam): a Hall that woke on a pending target and got no setze credit (render: 0, hall_sofort() applied before block 0), and the
   // normalised decay each return Hall holds at the end
   uint64_t hall_start_alt = 0;

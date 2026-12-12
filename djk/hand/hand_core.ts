@@ -222,8 +222,69 @@ export function unbekanntesFeld(w: { name: string; inputSchema: Json }, args: Js
 
 export const fehlerAntwort = (code: number, fehler: string, text: string, detail?: unknown): { code: number; j: Json } => ({ code, j: { fehler, text, ...(detail === undefined ? {} : { detail }) } });
 
+// Finding 6: a mutating call answers what changed, not the state it left behind. Two guards, both on the hand side:
+//  - `verdichteAenderung`: the short answer of the page names the notes of EVERY clip (noten_zahl); with more than NOTEN_ZAHL_MAX clips that is a
+//    long list the agent did not ask for. It keeps the clips the call named (or the answer names) and adds the totals. A route that ignored
+//    ?antwort=kurz and sent the whole project loses its `projekt` (replaced by counts). `voll: true` skips all of it.
+//  - `kappeText` (hand.ts): any answer is cut at ANTWORT_MAX characters with a pointer how to read more.
+export const NOTEN_ZAHL_MAX = 8;
+const idsIn = (x: unknown, aus: Set<string>): void => {
+  if (typeof x === 'string') { if (/^c\d+$/.test(x)) aus.add(x); }
+  else if (Array.isArray(x)) for (const e of x) idsIn(e, aus);
+  else if (x !== null && typeof x === 'object') for (const e of Object.values(x)) idsIn(e, aus);
+};
+// the ids of all clips in a GET /proj/aktuell?noten=zahl answer (null when the answer is not that shape)
+export function clipIds(j: unknown): string[] | null {
+  const sp = (j as { projekt?: { spuren?: unknown } } | null)?.projekt?.spuren ?? (j as { spuren?: unknown } | null)?.spuren;
+  if (!Array.isArray(sp)) return null;
+  return sp.flatMap((s) => (Array.isArray((s as Json).clips) ? ((s as Json).clips as Json[]).map((c) => String(c.id)) : []));
+}
+// `vorher`: the clip ids before the call; clips that appeared (clip_neu, redo) are named in the answer, clips that vanished are listed as entfernt.
+export function verdichteAenderung(j: Json, anfrage: unknown, vorher?: string[] | null): Json {
+  let aus = j;
+  const pr = j.projekt;
+  if (pr !== null && typeof pr === 'object' && !Array.isArray(pr)) {
+    const spuren = Array.isArray((pr as Json).spuren) ? (pr as Json).spuren as Json[] : [];
+    const clips = spuren.flatMap((s) => (Array.isArray(s.clips) ? s.clips as Json[] : []));
+    const { projekt: _weg, ...rest } = aus;
+    aus = { ...rest, projekt_gekuerzt: { spuren: spuren.length, clips: clips.length, text: 'the call answers what changed; read the project with proj_lage' } };
+  }
+  const nz = aus.noten_zahl;
+  if (nz !== null && typeof nz === 'object' && !Array.isArray(nz)) {
+    const alle = Object.entries(nz as Record<string, number>);
+    if (alle.length > NOTEN_ZAHL_MAX) {
+      const genannt = new Set<string>();
+      idsIn(anfrage, genannt); idsIn(aus.clips, genannt); idsIn(aus.muster, genannt);
+      let entfernt: string[] = [];
+      if (vorher) {
+        const v = new Set(vorher);
+        for (const [id] of alle) if (!v.has(id)) genannt.add(id);
+        entfernt = vorher.filter((id) => !(id in (nz as object)));
+      }
+      const bleibt = alle.filter(([id]) => genannt.has(id));
+      aus = { ...aus, noten_zahl: Object.fromEntries(bleibt), ...(entfernt.length > 0 ? { entfernt_clips: entfernt.slice(0, 50) } : {}),
+        noten_zahl_gesamt: { clips: alle.length, noten: alle.reduce((s, [, n]) => s + (Number(n) || 0), 0), gezeigt: bleibt.length, text: 'only the clips this call names are listed; voll: true lists all' } };
+    }
+  }
+  return aus;
+}
+export const ANTWORT_MAX = Number(process.env.DJK_HAND_ANTWORT_MAX) > 0 ? Number(process.env.DJK_HAND_ANTWORT_MAX) : 80_000;
+const ANTWORT_RAT: Readonly<Record<string, string>> = {
+  proj_lage: 'pass kompakt: true or spuren: [ids]', proj_routing: 'pass stufe to read a part of it; the rest of this answer was cut', maschine: 'a maschine answer is cut here; aktion arrangement without voll answers a short report',
+  proj_aendern: 'the answer lists only what changed unless voll: true', graph: 'name a single graph', graphen: 'the list is cut; use graph with one name', bestand: 'ask for a smaller part with the tool arguments',
+  loops: 'the list is cut; use the tool arguments to read one loop', klang: 'ask for one sound by name',
+};
+// Cuts an answer that is longer than `max` characters and says how many were cut and how to read the rest. The cut text is no longer valid JSON,
+// so the pointer is a plain last line.
+export function kappeText(text: string, werkzeug: string, max = ANTWORT_MAX): string {
+  if (text.length <= max) return text;
+  const rat = ANTWORT_RAT[werkzeug] ?? 'ask with a narrower filter, a single id or a range';
+  return `${text.slice(0, max)}\n[answer cut: ${max} of ${text.length} characters shown (limit ${max}, DJK_HAND_ANTWORT_MAX); ${rat}]`;
+}
+
 // rev für proj_aendern/undo/redo: angegeben oder die aktuelle aus der schmalen Abfrage /proj/aktuell?nur=rev (Spec 6.30: nicht das ganze Projekt
 // samt Noten); kein Projekt: 409 kein_projekt wie der Server. Spec 6.31: die Antwort ist schmal (?antwort=kurz: rev, kern, noten_zahl je Clip).
+// Finding 6: `p.voll === true` is the opt-in for the whole short answer of the page; otherwise verdichteAenderung trims it.
 export async function mitRev(p: Json, pfad: string, koerper: Json): Promise<{ code: number; j: Json }> {
   let rev = p.rev;
   if (rev === undefined) {
@@ -233,5 +294,8 @@ export async function mitRev(p: Json, pfad: string, koerper: Json): Promise<{ co
     if (typeof r !== 'number') return { code: 409, j: { fehler: 'kein_projekt', text: 'open or create a project first (proj_oeffnen, proj_neu)' } };
     rev = r;
   }
-  return http('POST', `${pfad}?antwort=kurz`, { ...koerper, rev });
+  // the clip ids before the call, so that a new clip (or one that undo brings back) is named in the short answer; failures are ignored
+  const vorher = p.voll === true ? null : clipIds((await http('GET', '/proj/aktuell?noten=zahl').catch(() => ({ code: 0, j: {} }))).j);
+  const r = await http('POST', `${pfad}?antwort=kurz`, { ...koerper, rev });
+  return r.code === 200 && p.voll !== true ? { code: r.code, j: verdichteAenderung(r.j, koerper, vorher) } : r;
 }

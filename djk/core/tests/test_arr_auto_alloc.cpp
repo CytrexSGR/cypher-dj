@@ -167,7 +167,7 @@ int main() {
         (cypherdj::stellwerk::SPUR_REGLER_SPUREN - cypherdj::stellwerk::SPUR_REGLER_SPUREN_ALT) * 24 +
         cypherdj::stellwerk::REGLER_PLUG_HOSTS * cypherdj::stellwerk::REGLER_PLUG_KNOEPFE + cypherdj::stellwerk::STROM_BK_STROEME * cypherdj::stellwerk::STROM_KOMP_FELDER + cypherdj::stellwerk::MASCHINE_PLAETZE +
         (cypherdj::stellwerk::SPUR_BK_SLOTS - cypherdj::stellwerk::SPUR_BK_SLOTS_VORN) * 64 +
-        1);   // groove machines K5: spur/17..32/bk rows at the table end; + 1 the clock switch (link and clock task 6)
+        1 + 8 + 128);   // groove machines K5: spur/17..32/bk rows at the table end; + 1 the clock switch (link and clock task 6); + 8 strip and 128 track rows color/art (colour type per channel)
   PRUEF(voll == 0);
   PRUEF_ENDE();
 }

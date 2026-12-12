@@ -172,15 +172,7 @@ class Arrangement {
   // modus (D14): 0 stereo, 1 links, 2 rechts, 3 summe. monitor: 0 aus, 1 auto, 2 ein. aufnahme_laeuft: a take is recording (auto monitors then). The input is added into the
   // track bus AFTER the insert chain and the PDC delay of the track (1.8 T1, slice 3b-lite: the dry monitor has no latency of the chains) and before the fader, so fader, pan, mute
   // and solo take effect. nullptr/nullptr clears the track.
-  void monitor_quelle(int spur0, const float* l, const float* r, int modus, int monitor, bool aufnahme_laeuft) noexcept {
-    if (spur0 < 0 || spur0 >= ARR_SPUREN) return;
-    MonQuelle& q = mon_[spur0];
-    q.l = l;
-    q.r = r;
-    q.modus = static_cast<int8_t>(modus);
-    q.monitor = static_cast<int8_t>(monitor);
-    q.aufnahme = aufnahme_laeuft;
-  }
+  void monitor_quelle(int spur0, const float* l, const float* r, int modus, int monitor, bool aufnahme_laeuft) noexcept;   // defined in arr_monitor.cpp (the header is at its size ceiling)
   // ---- 1.10 slice 5 U2b, K4: sources of a sidechain key (plan E2, E6, E7; D-V3). Before block() of the same cycle the kernel hands ARR_SCHLUESSEL buffers: l[i], r[i] for i = 0..3 are the containers
   // A..D (deck/1..4 in the file: what the container hears from its player, nullptr under modul and leer, P3 T1), i = 4..19 the stream buffers 1..16 (strom/1..16, erz/1 = stream 1). The pointers are valid for this one block, a nullptr (or l = r = nullptr) is a silent input.
   // The kernel hands them ALWAYS, live and in a render: a render has no deck playing and its inputs are silent by construction (E7).
@@ -236,6 +228,9 @@ class Arrangement {
   void hall_sofort();                                                        // main thread before block 0 (render) and in the constructor: Halls take the base values of their controls now
   ArrInserts& inserts_pegel() { return ins_; }                                // T9: the read-and-reset level readings (pegel_ein_db, pegel_aus_db); callback thread only
   const ArrInserts& inserts() const { return ins_; }                       // 1.10 slice 4a: readings of the insert pool
+  // Production master limiter (the `lim` stages of the PM chain): the gain reduction of the last block in dB, >= 0, summed over the active stages in the chain (series
+  // limiters add in dB). n_stufen (optional) gets the number of such stages. 0 without a playback or without a lim stage. Callback or render thread only.
+  float pm_limiter_absenkung_db(int* n_stufen = nullptr) const;
   ArrHostStufe& host_stufe() { return ins_.host(); }                          // plan 1.11 T4: the host stages (the core hands the port buffers per block, T5 the health)
   int pdc_latenz() const { return snap_ ? snap_->pdc.gesamt : 0; }           // 1.10 slice 4b T13: the largest path latency of the playback in force, samples
   int pdc_historie(int key) const { return pdc_.historie(key); }             // test seam: samples a delay place holds (0: no ring in use)
@@ -607,6 +602,16 @@ class Arrangement {
   float mfill_w_[5] = {};
   const float* mfill_vl_[5] = {};
   int8_t regler_mfill_[cypherdj::stellwerk::MAX_REGLER];
+  // Colour type per track: the row spur/<n>/color/art (-1 = follow the global art col_art_, 0..5 own). regler_colspur_[row] = track index 0..127, -1: none (regler_binden). setze_sofort sets col_eigen_,
+  // verlauf hands a course whose last sample the track's filter stage takes once per block (mischen_spur), like mfill_vl_. Plain stores, callback thread, no allocation.
+  float col_eigen_[ARR_SPUREN];
+  const float* col_eigen_vl_[ARR_SPUREN] = {};
+  int16_t regler_colspur_[cypherdj::stellwerk::MAX_REGLER];
+ public:
+  float color_art_eigen(int spur) const noexcept { return spur >= 0 && spur < ARR_SPUREN ? col_eigen_[spur] : -1.0f; }   // tests and readers: the own type of track `spur` (0-based), -1 = global
+  /// Tests only: the row spur/<spur+1>/color/art without a table.
+  void test_color_eigen_setzen(int spur, float w) noexcept { if (spur >= 0 && spur < ARR_SPUREN) { col_eigen_[spur] = w; col_eigen_vl_[spur] = nullptr; } }
+ private:
   float mfill(int platz) const noexcept { return platz >= 1 && platz <= 4 ? mfill_w_[platz] : 0.0f; }
   struct MLive { uint64_t kennung = 0; int param = 0; float wert = 0.0f; };   // a live base value recorded by geraet_wert_live, applied at the next block start
   static constexpr int MLIVE_MAX = 64;

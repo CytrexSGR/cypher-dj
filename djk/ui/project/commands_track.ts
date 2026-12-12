@@ -107,9 +107,11 @@ export const SPUR = {
 
   spur_aendern(p, a, ctx) {
     if (a.von !== undefined) ab('argument_ungueltig', 'von: immutable (spec 6.22), no command changes where a track came from');
-    erlaube(a, 'spur_id', 'name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'geraet', 'gruppe', 'arm', 'eingang', 'monitor', 'filter', 'eq', 'kill', 'fx');
+    erlaube(a, 'spur_id', 'name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'geraet', 'gruppe', 'arm', 'eingang', 'monitor', 'filter', 'eq', 'kill',
+      'fx', 'versatz_ms');
     const s = spurVon(p, idArg(a, 'spur_id'));
-    const FELDER = ['name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'geraet', 'gruppe', 'arm', 'eingang', 'monitor', 'filter', 'eq', 'kill', 'fx'];
+    const FELDER = ['name', 'farbe', 'fader_db', 'pan', 'mute', 'solo', 'geraet', 'gruppe', 'arm', 'eingang', 'monitor', 'filter', 'eq', 'kill', 'fx',
+      'versatz_ms'];
     if (FELDER.every((k) => a[k] === undefined)) {
       ab('argument_ungueltig', 'no change given');
     }
@@ -126,6 +128,9 @@ export const SPUR = {
     const fx = a.fx === undefined ? undefined : fxArg(a.fx);
     if (fx !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'fx: only for a track of a loop deck');
     const mute = flagge(a, 'mute', true), solo = flagge(a, 'solo', true);
+    // role offset: ms of the notes off the grid, -50..50 (0 or null removes it); only the notes of an instrument track move
+    const versatz = a.versatz_ms === null ? 0 : zahl(a, 'versatz_ms', -50, 50, { opt: true });
+    if (versatz !== undefined && s.art !== 'instrument') ab('argument_ungueltig', 'versatz_ms: only for instrument tracks');
     if (a.geraet !== undefined && s.art !== 'instrument') ab('argument_ungueltig', 'geraet: only for instrument tracks');
     const geraet = a.geraet !== undefined ? baueGeraet(p, a.geraet, s.id, ctx) : undefined;
     if (a.arm !== undefined || a.eingang !== undefined || a.monitor !== undefined) {   // 1.8: kein Regler, kein Neuladen (wiedergabeSicht kennt das Feld nicht)
@@ -165,6 +170,7 @@ export const SPUR = {
     }
     if (mute !== undefined) s.mute = mute;
     if (solo !== undefined) s.solo = solo;
+    if (versatz !== undefined) { if (versatz === 0) delete s.versatz_ms; else s.versatz_ms = Math.round(versatz * 100) / 100; }
     if (geraet && (s.automation ?? []).some((l) => istGeraetZiel(l.ziel) && !passtGeraetZiel(l.ziel, geraet))) {
       ab('geraet_lanes', `${s.id}: delete its geraet.* lanes before switching to a device that does not have those parameters`);
     }

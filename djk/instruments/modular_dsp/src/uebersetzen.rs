@@ -302,6 +302,10 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "drift" if !(0.0..=crate::drift::MAX_RATE).contains(&w("rate")) => return falsch("rate", "0..20 Hz"),
             "drift" if !(0.0..=1.0).contains(&w("fest")) => return falsch("fest", "0..1"),
             "drift" if !ganz(w("saat"), 0.0, 65_535.0) => return falsch("saat", "integer 0..65535"),
+            "jitter" if !(crate::jitter::MIN_RATE..=crate::jitter::MAX_RATE).contains(&w("rate")) => return falsch("rate", "0.01..20 Hz"),
+            "jitter" if !(0.0..=crate::jitter::MAX_CT).contains(&w("ct")) => return falsch("ct", "0..100 cents"),
+            "jitter" if !(0.0..=crate::jitter::MAX_DB).contains(&w("db")) => return falsch("db", "0..12 dB"),
+            "jitter" if !ganz(w("saat"), 0.0, 65_535.0) => return falsch("saat", "integer 0..65535"),
             "folger" if !(0.0..=10_000.0).contains(&w("an")) => return falsch("an", "0..10000 ms"),
             "folger" if !(0.0..=10_000.0).contains(&w("ab")) => return falsch("ab", "0..10000 ms"),
             "mseg" if !ganz(w("stufen"), 1.0, 8.0) => return falsch("stufen", "integer 1..8"),
@@ -1227,6 +1231,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             }
             "falter" => Schritt::Falter { x: q("x"), antrieb: q("antrieb"), symmetrie: q("symmetrie"), form: q("form"), aus: aus(k, "aus"), ueber: w("ueber") == 1.0, f: Box::new(std::array::from_fn(|_| crate::falter::Falter::default())) },
             "drift" => Schritt::Drift { rate: q("rate"), fest: q("fest"), aus: aus(k, "aus"), d: std::array::from_fn(|i| crate::drift::Drift::neu(i, w("saat") as u32)), saat: w("saat") as u32 },
+            "jitter" => Schritt::Jitter { rate: q("rate"), ct: q("ct"), db: q("db"), cent: aus(k, "cent"), dezibel: aus(k, "dezibel"), ratio: aus(k, "ratio"), gain: aus(k, "gain"), j: Box::new(std::array::from_fn(|i| crate::jitter::Jitter::neu(i, w("saat") as u32))), saat: w("saat") as u32 },
             "labor" => Schritt::Labor { x: q("x"), l: q("l"), r: q("r"), st: std::array::from_fn(|i| q(crate::labor::EIN[3 + i])), wl: aus(k, "l"), wr: aus(k, "r"), b: Box::new(crate::labor::Block::neu(sr, w("ueber"))) },
             "remix" => Schritt::Remix { x: q("x"), l: q("l"), r: q("r"), st: std::array::from_fn(|i| q(crate::remix::EIN[3 + i])), wl: aus(k, "l"), wr: aus(k, "r"), b: Box::new(crate::remix::Block::neu(sr)) },
             "eingang" => Schritt::Eingang { wl: aus(k, "l"), wr: aus(k, "r") },

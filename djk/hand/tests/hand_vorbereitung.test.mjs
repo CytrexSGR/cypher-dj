@@ -68,8 +68,16 @@ test('stand reads GET /vorbereitung/stand and answers one short line with the nu
     [['GET', '/vorbereitung/stand', null, 'cypher', 'vorbereitung', 'stand']]);
 });
 
+test('standZeile: tracks without a beat get their own count, are no error and not part of the base', () => {
+  const s = (auftrag) => standZeile({ ok: true, laeuft: false, pause: false, auftrag, lauf: null });
+  assert.equal(s({ ...AUFTRAG, ohne_takt: 12 }), '412 of 6 418 prepared, 3 errors, 12 without beat, idle');
+  assert.equal(s({ ...AUFTRAG, fehler: 0, ohne_takt: 1 }), '412 of 6 415 prepared, 1 without beat, idle');
+  assert.equal(s({ ...AUFTRAG, fehler: 0, ohne_takt: 0 }), '412 of 6 415 prepared, idle');
+  assert.equal(s({ ...AUFTRAG, fehler: 0, ohne_takt: -4 }), '412 of 6 415 prepared, idle', 'a damaged number says nothing');
+});
+
 test('standZeile: running, idle, paused by the pause file, one error, no queue, damaged answer', () => {
-  const a = (o) => ({ offen: 0, laeuft: 0, fertig: 0, fehler: 0, ohne_datei: 0, ausgeschlossen: 0, gesamt: 0, ...o });
+  const a = (o) => ({ offen: 0, laeuft: 0, fertig: 0, fehler: 0, ohne_datei: 0, ausgeschlossen: 0, ohne_takt: 0, gesamt: 0, ...o });
   assert.equal(standZeile(STAND({ lauf: { laeuft: true, nacht: true } })), '412 of 6 418 prepared tonight, 3 errors, running');
   assert.equal(standZeile(STAND({ lauf: { laeuft: true, nacht: false } })), '412 of 6 418 prepared, 3 errors, running');
   assert.equal(standZeile(STAND({ laeuft: false, lauf: null })), '412 of 6 418 prepared, 3 errors, idle');

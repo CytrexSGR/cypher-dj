@@ -254,8 +254,9 @@ bool Mixer::schlaf_schritt(int k, int n, bool komp_an, bool gate_an, bool util_a
 }
 
 void Mixer::kanal(int k, int n) {
-  // SOUND COLOR FX: globale Art und PARAMETER (Werte am Blockende wie duck/*), Echozeit aus dem Tempo der Uhr
-  kz_[k]->setze_color(ganz(color_art_.w), color_param_.w, fx_bps_ > 0.0 ? 1.0 / fx_bps_ : 0.0);
+  // SOUND COLOR FX: Art (own type of the strip, or the global one while the own value is -1) und PARAMETER (global; Werte am Blockende wie duck/*), Echozeit aus dem Tempo der Uhr
+  const int art_eigen = ganz(color_art_k_[k].w);
+  kz_[k]->setze_color(art_eigen >= 0 ? art_eigen : ganz(color_art_.w), color_param_.w, fx_bps_ > 0.0 ? 1.0 / fx_bps_ : 0.0);
   dsp::KanalzugAusgang aus;
   aus.haupt_l = aus_l_;
   aus.haupt_r = aus_r_;
@@ -743,6 +744,7 @@ void Mixer::verarbeite(int n, float* ml, float* mr, float* cl, float* cr) {
   nachfuehren(master_pfl_);
   nachfuehren(color_art_);
   nachfuehren(color_param_);
+  for (Wert& w : color_art_k_) nachfuehren(w);
   for (auto& kw : komp_w_)
     for (Wert& w : kw) nachfuehren(w);
   for (auto& kw : wz_w_)    // 1.15 A3 (review obligation A1b): the mix-tool slots are carried on like the compressor's

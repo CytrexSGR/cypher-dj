@@ -21,3 +21,5 @@ The live container is a persistent project with four module places A to D. `live
 
 Hopping between live and production costs the room every time. Production tracks render offline from `kit`, RB-338 and
 Baukasten graphs; a Surge track needs the production hosts (`instrumente {produktion: [1]}`, else `wirt_fehlt`).
+
+A live set can become a production project too: record it with `mix_aufnahme {aktion: "start"}`, and after `stopp` call `mix_aufnahme {aktion: "projekt"}`. It writes a new project `Set <name>` (stream patterns as MIDI clips, stream faders, sends and instrument knobs as lanes, one marker per section) beside the live container and does not switch to it. Decks, loop decks and effects are not converted yet.

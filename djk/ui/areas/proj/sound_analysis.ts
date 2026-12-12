@@ -114,7 +114,10 @@ export class KlangAnalyse {
 
   async analysiere(d: Record<string, unknown>): Promise<AnalyseAntwort> {
     if (d.alle_paare !== undefined) return this.maskierung(d) as unknown as Promise<AnalyseAntwort>;
-    if (d.urteil !== undefined) return (await import('./sound_verdict.ts')).urteilLauf(this.a, this.o, d) as unknown as Promise<AnalyseAntwort>;
+    // the judgement view and its job controls (waiting in slices, progress, cancel) share the route
+    if (d.urteil !== undefined || d.abbrechen !== undefined || d.stand !== undefined || d.auftrag_id !== undefined) {
+      return (await import('./sound_verdict.ts')).urteilLauf(this.a, this.o, d) as unknown as Promise<AnalyseAntwort>;
+    }
     const pre = this.a.analyseVorpruefung(d);
     const q = d.quelle as AnalyseQuelle, v = (d.vergleich ?? undefined) as AnalyseQuelle | RefQuelle | undefined;
     const vorMaster = d.ohne_master === true;
@@ -247,7 +250,7 @@ export class KlangAnalyse {
       const fn = this.o.maskierung ?? (await import(this.o.messungModul ?? MESSUNG_MODUL)).maskierungPaare;
       return { rev: r.rev, von_beat: pre.von, bis_beat: pre.bis, tempo_bpm: r.tempo_bpm, anzahl: gewaehlt.length,
         begrenzt, maskierung: fn(teile, 5) as MaskierungPaar[] };
-    }, { ohneMaster: d.ohne_master === true });
+    }, { ohneMaster: d.ohne_master === true, parallel: true });
     this.a.protokolliere({ typ: 'proj_analyse', alle_paare: true, von_beat: pre.von, bis_beat: pre.bis, anzahl: antwort.anzahl, ms: Date.now() - t0 });
     return { ...antwort, ...(d.ohne_master === true ? { messpunkt: 'vor_master' as const } : {}), rechenzeit_s: Math.round((Date.now() - t0) / 100) / 10 };
   }

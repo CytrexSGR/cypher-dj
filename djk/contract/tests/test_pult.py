@@ -38,12 +38,12 @@ def test_regler_listen_haben_die_gepinnte_groesse():
     d = erzeuge_pult.laden()
     r = d["regler"]
     ohne = lambda l: [s for s in l if s != "bk/<k>"]  # noqa: E731
-    assert len(ohne(r["zug"])) == 40 and len(ohne(r["bus"])) == 49 and len(ohne(r["player"])) == 5
+    assert len(ohne(r["zug"])) == 41 and len(ohne(r["bus"])) == 50 and len(ohne(r["player"])) == 5
     for fam in ("zug", "bus", "player"):
         assert len(set(r[fam])) == len(r[fam])
     assert r["zug"][-1] == "bk/<k>" and r["strom"] == erzeuge_pult.STROM_KOMP + ["bk/<k>"]
-    assert len(erzeuge_pult.regler_pfade(d, "zug")) == 4 * 40 + 4 * 64 == 416
-    assert len(erzeuge_pult.regler_pfade(d, "bus")) == 4 * 49 == 196
+    assert len(erzeuge_pult.regler_pfade(d, "zug")) == 4 * 41 + 4 * 64 == 420
+    assert len(erzeuge_pult.regler_pfade(d, "bus")) == 4 * 50 == 200
     assert len(erzeuge_pult.regler_pfade(d, "player")) == 4 * 5 == 20
     strom = erzeuge_pult.regler_pfade(d, "strom")
     assert len(strom) == 16 * (8 + 64) == 1152
@@ -120,8 +120,9 @@ def test_zug_und_player_decken_die_alten_deck_streifen():
     alt_deck, alt_bus = _alte_streifen()
     d = erzeuge_pult.laden()["regler"]
     ohne = lambda l: {s for s in l if s != "bk/<k>"}  # noqa: E731
-    assert ohne(d["zug"]) | ohne(d["player"]) == alt_deck
-    assert ohne(d["bus"]) == alt_bus
+    neu = {"color/art"}   # the per-channel colour type has no old strip row to compare with
+    assert (ohne(d["zug"]) | ohne(d["player"])) - neu == alt_deck
+    assert ohne(d["bus"]) - neu == alt_bus
 
 
 def _mutiere(tmp_path, aendere):
@@ -155,7 +156,7 @@ def test_pult_h_traegt_die_festen_namen():
     assert "PULT_CONTAINER = 4" in h and "PULT_BUSSE = 4" in h and "PULT_SENDS = 4" in h
     assert re.search(r'PULT_CONTAINER_PFAD\[4\] = \{"deck/1", "deck/2", "pad/1", "pad/2"\}', h)
     assert re.search(r"PULT_CONTAINER_PLAYER\[4\] = \{1, 2, 3, 4\}", h)
-    assert "PULT_ZUG_N = 40" in h and "PULT_BUS_N = 49" in h and "PULT_PLAYER_N = 5" in h
+    assert "PULT_ZUG_N = 41" in h and "PULT_BUS_N = 50" in h and "PULT_PLAYER_N = 5" in h
     assert "PULT_BK_N = 64" in h and "PULT_STROEME = 16" in h and 'PULT_PLAYER_PRAEFIX = "deck"' in h
 
 
@@ -206,7 +207,7 @@ def test_liste_ist_sortiert_und_eindeutig():
                        timeout=30)
     assert r.returncode == 0, r.stderr
     zeilen = r.stdout.splitlines()
-    assert zeilen == sorted(zeilen) and len(set(zeilen)) == len(zeilen) == 416 + 196 + 20 + 1152
+    assert zeilen == sorted(zeilen) and len(set(zeilen)) == len(zeilen) == 420 + 200 + 20 + 1152
 
 
 def test_alias_strome_und_mix_index_laufzeit():

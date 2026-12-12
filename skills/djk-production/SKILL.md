@@ -114,8 +114,9 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 
 A loop is not a track. Lay the clips out along the time line so that something changes every 8 or 16 bars: an intro with
 few elements, a build, a break that removes the kick, a drop that brings it back with one new sound, an outro that
-thins out again. Copy and move clips with the clip commands of `proj_aendern`; its tool description lists every command
-with its arguments. Movement inside a part comes from automation (`proj_auto`), modulators (`mod_neu` in
+thins out again. Copy and move clips with the clip commands of `proj_aendern`; its tool description is only an index of the
+command names: `proj_befehl {befehl: "clip_aendern"}` gives the fields, ranges and refusals of one command, `proj_befehl {liste: "befehle"}` lists them all and
+`proj_befehl {liste: "ziele"}` lists every lane target (`send.<id>`, `geraet.*`, `insert.*`, `rack.m1..m4`). Movement inside a part comes from automation (`proj_auto`), modulators (`mod_neu` in
 `proj_aendern`) and filter rides, not from more tracks. Read `references/arrangement-detail.md` before you write a value on a lane.
 
 ## Mix and master

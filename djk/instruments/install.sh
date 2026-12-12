@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Baut ein eigenes Instrument als VST3 und legt es dorthin, wo der Carla-Wirt es lädt (djk-instrumente --bass rb338,
 # --melodie baukasten).
-# Aufruf: djk/instruments/install.sh [rb338|baukasten]   (ohne Angabe: rb338)   Rückgabe 0 = installiert, 2 = Aufruf,
+# Aufruf: djk/instruments/install.sh [rb338|baukasten|hall_render]   (ohne Angabe: rb338)   Rückgabe 0 = installiert, 2 = Aufruf,
 # sonst Fehler des Builds.
 #
 # Atomarer Tausch (Review R3): ZIEL/rb338.vst3 ist ein Symlink auf einen Versionsordner (ZIEL/.rb338-versionen/<stempel>/
@@ -12,7 +12,16 @@
 # Für Tests: CYPHERDJ_VST3_ZIEL (anderes Zielverzeichnis), RB338_QUELLE / BAUKASTEN_QUELLE (fertiges Bundle statt cargo xtask).
 set -euo pipefail
 INSTRUMENT=${1:-rb338}
-case "$INSTRUMENT" in rb338|baukasten) ;; *) echo "installiere: unknown instrument '$INSTRUMENT' (rb338 or baukasten)" >&2; exit 2;; esac
+if [ "$INSTRUMENT" = hall_render ]; then   # the wet-only reverb program of the wave pre-verb (a plain binary, not a VST3)
+  cd "$(dirname "$(readlink -f "$0")")"
+  cargo build --release -p hall_dsp --bin hall_render
+  BIN=${CYPHERDJ_BIN_ZIEL:-$HOME/.local/lib/cypherdj/bin}
+  mkdir -p "$BIN"
+  cp target/release/hall_render "$BIN/hall_render.neu" && mv -f "$BIN/hall_render.neu" "$BIN/hall_render"
+  echo "installed: $BIN/hall_render"
+  exit 0
+fi
+case "$INSTRUMENT" in rb338|baukasten) ;; *) echo "installiere: unknown instrument '$INSTRUMENT' (rb338, baukasten or hall_render)" >&2; exit 2;; esac
 QV=${INSTRUMENT^^}_QUELLE
 HIER=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 ZIEL=${CYPHERDJ_VST3_ZIEL:-$HOME/.local/lib/cypherdj/vst3}

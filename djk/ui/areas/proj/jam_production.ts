@@ -16,7 +16,7 @@ import { leseTake, szenenFolge, takeListe, type EntwurfQuelle, type Laufend, typ
 import { kitKlaenge } from './kits.ts';
 import { bkReglerVon } from './bk_controls.ts';
 import { musterZiele } from '../../project/pattern_targets.ts';
-import { type Anfrage, uebersetzeAusCache, vorlauf } from './pattern_run.ts';
+import { type Anfrage, type Antwort as MusterAntwort, uebersetzeAusCache, vorlauf } from './pattern_run.ts';
 import { type Antwort, type Koerper, type Offen, ProjFehler } from './session_helpers.ts';
 import { taktBeats } from './szenen_bar.ts';
 
@@ -58,11 +58,11 @@ export function takes(d: ProduktionDeps): Antwort {
 
 // The notes of a pattern text on one track as the jam looped them (the cycles 0 .. loop, as `clip_aus_muster` of a draft clip makes them again).
 // Every text was evaluated before (vorlauf), so this only reads the cache. A refusal names the track.
-function strudelNotenVon(modul: Projekt): StrudelNoten {
+export function strudelNotenVon(modul: Projekt, lies: (a: Anfrage) => MusterAntwort = uebersetzeAusCache): StrudelNoten {
   return (code, loopTakte, spur?: Spur) => {
     if (!spur) throw new Error('the track of the pattern is missing');
     const abweisen = (grund: string, detail: string): never => { throw new ProjFehler(grundCode(grund), grund, { detail, spur_id: spur.id }); };
-    const erg = uebersetzeAusCache({ code, takte: JAM_TAKTE });
+    const erg = lies({ code, takte: JAM_TAKTE });
     if (!erg.ok) return abweisen(erg.grund, erg.fehler);
     const kit = spur.geraet?.art === 'intern' && spur.geraet.name === 'kit' ? spur.geraet.kit : null;
     let klaenge: KitKlang[] | null = null;

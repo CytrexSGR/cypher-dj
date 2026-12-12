@@ -102,7 +102,7 @@ fn klasse(art: &str) -> Option<Klasse> {
         "eingang" => Eingang,
         "ausgang" => Ausgang,
         // values and sound that come from time or from the host's notes alone
-        "note" | "konst" | "regler" | "lfo" | "drift" | "chaos" | "lfsr" | "mseg" | "adsr" | "funktion" | "notenwahl" | "sh"
+        "note" | "konst" | "regler" | "lfo" | "drift" | "jitter" | "chaos" | "lfsr" | "mseg" | "adsr" | "funktion" | "notenwahl" | "sh"
         | "glatt" | "folger" | "transponiere" | "saege" | "puls" | "dreieck" | "sinus" | "rauschen" => Quelle,
         "mul" => Und,
         "add" => Oder(ADD4),
@@ -368,7 +368,7 @@ pub const TABELLE: &[(&str, Speicher, Zeit, Ueber)] = &[
     // sources that run on time: caught up by phase or decay
     ("lfo", Kein, Weiter, Entfaellt), ("sh", Kein, Weiter, Entfaellt), ("folger", Kein, Weiter, Entfaellt), ("krume", Kein, Weiter, Entfaellt),
     ("glatt", Kein, Springt, Entfaellt),
-    ("rauschen", Kein, Zufall, Entfaellt), ("drift", Kein, Zufall, Entfaellt), ("lfsr", Kein, Zufall, Entfaellt),
+    ("rauschen", Kein, Zufall, Entfaellt), ("drift", Kein, Zufall, Entfaellt), ("jitter", Kein, Zufall, Entfaellt), ("lfsr", Kein, Zufall, Entfaellt),
     // filters, shapers, equalisers, panners: only filter state, the node output shows its ring
     ("svf", Kein, Keine, Entfaellt), ("ladder", Kein, Keine, Entfaellt), ("ms20", Kein, Keine, Entfaellt), ("sem", Kein, Keine, Entfaellt),
     ("diode", Kein, Keine, Entfaellt), ("allpass", Kein, Keine, Entfaellt), ("kreuz", Kein, Keine, Entfaellt), ("saett", Kein, Keine, Entfaellt),

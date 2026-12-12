@@ -10,6 +10,7 @@ import type { Stift } from '../steckfeld.ts';
 import type { ModSlot } from '../modulation_slots.ts';
 import type { TrackerMarke } from './tracker.ts';
 import type { WerkbankMarke } from './werkbank.ts';
+import type { Bearbeitung } from '../wave/model.ts';
 
 export type { Punkt, LaneForm } from './lane.ts';
 
@@ -325,6 +326,8 @@ export interface AudioClip {
   audio_noten?: AudioNotenFeld;                                // note editor (/2 and /3 only): detected notes with pitch targets; absent when none, never null
   huellkurven?: Huellkurve[];                                  // 1.12 slice 5 (/2 only, D7): clip envelopes, absent when none (project/envelope.ts)
   karten_stempel?: KartenStempel;         // /2 and later: the map over the clip relative to its start; absent when no change, never null (karten_stempel.ts)
+  // wave edit core (/2 and later): the original source and the op list `quelle` was rendered from; absent = unedited, never null
+  bearbeitung?: Bearbeitung;
 }
 // naechste_noten_id am Clip: nur noch in Dateien des ersten S2int-Baus (Spec 6.28 Nachsatz zu 6.26); pruefeProjekt übernimmt ihn ins Projekt
 export interface MidiClip {
@@ -513,6 +516,13 @@ export type MaschinenRaster = LoopRaster | 'ende';
 export interface Maschine { typ: MaschinenTyp; raster: MaschinenRaster; swing?: number; perform?: true; laenge_steps?: number }
 export const RB_EINHEITEN = 2;             // 303 units (member tracks) of an rb338 machine: the box has two
 export const TAKT_GRAPH = 'takt-stimme';   // the graph of every takt16 track; S1 does not check that the graph exists
+// Knob preset of track 1 of a takt16 machine, the kick (note 36). Every track plays the same graph with the placeholder noise sample, so the plain voice has no
+// kick: a resonant low-pass (k9, k10) swept down by the filter envelope (k12, k16), amp decay k20 without sustain, post overdrive (k28, k29), tune k3,
+// base k13, level k7, volume k23.
+// Measured over one bar at 124 BPM: +7.6 dB RMS over the hat, 45..100 Hz body 17 dB over the hat's (modular_dsp/tests/takt_kick_pegel.rs holds the same
+// numbers).
+export const TAKT_KICK_PARAMETER: Readonly<Record<string, number>> = { k3: 0.2, k7: 1, k9: 0.15, k10: 1, k12: 0.78, k13: 0.1, k16: 0.62, k20: 0.7, k21: 0,
+  k23: 1, k28: 0.6, k29: 1 };
 export const LOWLINE_GRAPH = 'lowline-stimme';   // the graph of the track of a lowline machine (and the mark of the track kind `bass`)
 export const MASCHINEN_ZELLEN = 16;        // slots per machine track (one bank, A01..A16)
 // Limits of the playback streams: equal to ARR_MZ_* in djk/core/include/cypherdj/arr_types.h (tests/machine_model.test.mjs pins the equality)
@@ -763,6 +773,9 @@ export interface Spur {
   id: string; von?: Herkunft; gruppe?: string; nr: number; name: string; farbe: string; art: 'audio' | 'instrument' | 'strom';
   strom?: number;   // 'strom' tracks: the stream 1..MAX_STROEME the track reads; unique, only inside the strudel group
   geraet?: Geraet; freeze?: Freeze | null; aufnahme?: SpurAufnahme; ausgang?: AusgangGruppe; automation?: Lane[]; takes?: Take[];
+  // role offset of an instrument track in ms (-50..50, early < 0 < late, absent = 0): its notes sound that much off the grid, live and in every
+  // render; never for live keys
+  versatz_ms?: number;
   midi?: MidiStufe;   // MIDI stage chain (instrument tracks, /2 only): written to the playback key `midi` while it has a stage and is not `aus`
   stammbaum?: Stammbaum;   // find sound: the family tree of a Baukasten track (instrument tracks only); project data, not playback (spurSicht omits it)
   fader_db: number; pan: number; mute: boolean; solo: boolean; clips: Clip[]; sends?: Send[]; inserts?: Insert[]; rack?: Rack;
@@ -804,8 +817,11 @@ export interface MidiStufe {
     | { muster: ArpMuster; sync: false; hz: number; oktaven: 1 | 2 | 3 | 4; gate: number };
   velocity?: { kurve: number; zufall: number; fest?: number };
   chance?: number;
-  /** Last stage: swing 50..75 % on a grid of 1/8 or 1/16, humanise 0..20 ms (late only). */
-  groove?: { swing: number; raster: '1/8' | '1/16'; humanise: number };
+  /** Last stage: swing 50..75 % on a grid of 1/8 or 1/16, humanise 0..20 ms (late only). `art` rosa draws the humanise from a pink (1/f) line, so the
+   *  lateness drifts over bars instead of jumping from note to note (absent = white); `vel` 0..30 moves the velocity up or down by up to that many steps
+   *  with the same kind of draw (absent = 0). The draws are keyed by `saat`, the grid step and the track: the same seed gives the same result live and in
+   *  the export. */
+  groove?: { swing: number; raster: '1/8' | '1/16'; humanise: number; art?: 'rosa'; vel?: number };
   saat?: number;
 }
 /** One entry of the production harmony lane: from `beat` on the key is grundton + skala; `akkord` is the chord symbol shown on the lane (display only). */

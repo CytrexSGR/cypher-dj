@@ -101,6 +101,11 @@ void Arrangement::regler_binden(const sw::ReglerTabelle& tab) {
     regler_rack_[r] = -1;
     regler_bkz_[r] = -1;
     regler_mfill_[r] = 0;
+    regler_colspur_[r] = -1;
+  }
+  for (int i = 0; i < ARR_SPUREN; ++i) {   // the own colour type of every track starts at the table default again: follow the global type
+    col_eigen_[i] = -1.0f;
+    col_eigen_vl_[i] = nullptr;
   }
   for (int p = 0; p <= 4; ++p) {   // groove machines K4: the fill switches start at their table default again
     mfill_w_[p] = 0.0f;
@@ -121,6 +126,14 @@ void Arrangement::regler_binden(const sw::ReglerTabelle& tab) {
         const int nr = static_cast<int>(d.rolle) - static_cast<int>(sw::Rolle::rack_m1);
         regler_rack_[r] = static_cast<int16_t>((k - 1) * ARR_MAKROS + nr);
         ins_.makro_binde(k - 1, nr, d.vorgabe);
+      }
+      continue;
+    }
+    if (d.rolle == sw::Rolle::color_art_spur) {   // spur/<n>/color/art: the own colour type of a track
+      const int s = sw::spur_nr(d.pfad) - 1;
+      if (s >= 0 && s < ARR_SPUREN) {
+        regler_colspur_[r] = static_cast<int16_t>(s);
+        col_eigen_[s] = d.vorgabe;
       }
       continue;
     }

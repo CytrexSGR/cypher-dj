@@ -16,7 +16,8 @@ import { ROH_MAX_BYTES } from '../../http/roh.ts';
 import { LOOP_NAME } from '../../loops.ts';
 import { legeSchnitt, SchnittFehler, samplerOrdner, type Ordner } from '../../sampler/schnitt.ts';
 import { leseWorte, worteDatei, WorteUngueltig, type Worte } from '../../sampler/worte.ts';
-import { TranskriptLauf, baueVoxLoop, transkriptFristMs, wavDauerS, type LaufErgebnis } from '../../sampler/worte_run.ts';
+import { baueVoxLoop } from '../../sampler/worte_run.ts';
+import { WorteDienst, pythonFehler } from '../../sampler/worte_dienst.ts';
 import { alsAntwort, leseKoerper } from '../proj/area.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 
@@ -30,7 +31,6 @@ export interface VoxOptionen {
 const BEATS = [4, 8, 16, 32];
 const REGIONEN_STANDARD = 30, REGIONEN_MAX = 200, WOERTER_MAX = 200, FENSTER_MAX_S = 120, TAKES_MAX = 16;
 const VORLAUF_S = 0.03, NACHLAUF_S = 0.25;   // a take given by region: lead-in and tail (the track_shots precedent), the tail clipped at the next region
-const KILL_MS = 5000;
 
 const arg = (text: string, detail?: string): ProjFehler => new ProjFehler(400, 'argument_ungueltig', { text, ...(detail ? { detail } : {}) });
 const nurSchluessel = (d: Record<string, unknown>, ...erlaubt: string[]): void => {
@@ -47,26 +47,6 @@ function sha256Strom(pfad: string): Promise<string> {
 const zahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const r2 = (x: number): string => (Math.round(x * 100) / 100).toFixed(2);
 const sek = (x: number): string => (Math.round(x * 10) / 10).toString();
-
-/** A refusal the Python side reported in its one JSON line, as the refusal of the route (a missing or foreign line is a crash). */
-function pythonFehler(e: LaufErgebnis, wasZeit: 'transkript' | 'loop'): never {
-  const z = e.zeile, grund = typeof z?.grund === 'string' ? z.grund : '', text = typeof z?.text === 'string' ? z.text : '';
-  const detail = text !== '' ? text.slice(0, 300) : e.fehl.trim().slice(-300);
-  switch (grund) {
-    case 'modell_fehlt': throw new ProjFehler(503, 'modell_fehlt', { text: 'the whisper model is not on this machine; a download needs the owner\'s OK' + (detail ? ` (${detail})` : '') });
-    case 'paket_fehlt': throw new ProjFehler(503, 'paket_fehlt', { text: 'the faster-whisper package is not installed in the Python environment of the workshop', ...(detail ? { detail } : {}) });
-    case 'keine_gpu': throw new ProjFehler(409, 'keine_gpu', { text: 'no usable GPU for the transcript (whisper does not run on the CPU)' });
-    case 'gpu_belegt': throw new ProjFehler(409, 'gpu_belegt', { text: 'the GPU has too little free memory for the transcript right now (a stem run or the studio uses it); try again later' });
-    case 'quelle_fehlt': throw new ProjFehler(404, 'pfad_fehlt');
-    case 'quelle_unlesbar': throw new ProjFehler(422, 'quelle_unlesbar', { text: 'the audio file cannot be read', ...(detail ? { detail } : {}) });
-    case 'loop_vorhanden': throw new ProjFehler(409, 'loop_vorhanden', { text: 'a loop of that name exists already in the library; choose another name' });
-    case 'take_ungueltig': throw new ProjFehler(400, 'take_ungueltig', { text: `a take is not usable${detail ? `: ${detail}` : ''}` });
-    case 'argument_ungueltig': throw new ProjFehler(400, 'argument_ungueltig', { text: detail || 'the request has an invalid value' });
-    default:
-      throw new ProjFehler(502, wasZeit === 'transkript' ? 'transkript_fehler' : 'loop_fehler',
-        { text: wasZeit === 'transkript' ? 'the transcript run failed' : 'the loop build failed', detail: (detail || `rc ${e.rc}${e.signal ? ` signal ${e.signal}` : ''}`).slice(0, 300) });
-  }
-}
 
 const fehlerAntwort = (e: unknown, ctx: BereichKontext): Antwort => {
   if (e instanceof ImportFehler) return { code: e.code, j: { fehler: e.grund, text: e.text, ...(e.detail ? { detail: e.detail } : {}) } };
@@ -89,11 +69,11 @@ const regionJson = (t: Worte, r: Worte['regionen'][number]): Record<string, unkn
 };
 
 /** The options of the server (read at every request: a getter follows the options) plus the test overrides `vox`. */
-export type VoxBasis = Pick<VoxOptionen, 'python' | 'cwd' | 'ordner' | 'loops' | 'module'> & { vox?: Partial<VoxOptionen> };
+export type VoxBasis = Pick<VoxOptionen, 'python' | 'cwd' | 'ordner' | 'loops' | 'module'> & { vox?: Partial<VoxOptionen>; dienst: WorteDienst };
 
 export function voxBereich(ctx: BereichKontext, basis: VoxBasis): Bereich & { schliesse(): void } {
   const opt = new Proxy({} as VoxOptionen, { get: (_t, k: string) => ((basis.vox ?? {}) as Record<string, unknown>)[k] ?? (basis as Record<string, unknown>)[k] });
-  let lauf: TranskriptLauf | null = null;   // ONE transcript run at a time, for the whole server
+  const dienst = basis.dienst;   // ONE transcript run at a time, for the whole server (sampler/worte_dienst.ts, shared with the cut and marker routes)
   const speicher = (): string => opt.ordner ?? samplerOrdner();
   const wurzeln = (): Wurzel[] => (opt.erlaubt ?? (() => erlaubteWurzeln()))();
   const ordner = (): Ordner => ({ ordner: opt.ordner, loops: opt.loops, module: opt.module });
@@ -142,34 +122,9 @@ export function voxBereich(ctx: BereichKontext, basis: VoxBasis): Bereich & { sc
     if (d.neu !== undefined && typeof d.neu !== 'boolean') throw arg('neu: true or false expected');
     const q = await quelleVon(d);
     const pfad = q.pfad as string;
-    if (!d.neu) {
-      const da = leseWorte(q.sha, speicher());
-      if (da) return transkriptAntwort(da, q.sha, pfad, true);
-    }
-    if (quelle === 'cypher' && ctx.kiGestoppt()) throw new ProjFehler(409, 'ki_gestoppt');
-    if (lauf) throw new ProjFehler(429, 'vox_laeuft', { text: 'a transcript run is going on; one at a time, try again when it is done' });
-    const aus = worteDatei(q.sha, speicher());
-    fs.mkdirSync(path.dirname(aus), { recursive: true });
-    // The child writes beside the stored transcript; only a finished run replaces it (a time limit or a crash never touches the old one).
-    const lauf_aus = `${aus}.lauf`;
-    const frist = opt.fristMs ?? transkriptFristMs(wavDauerS(pfad));
-    const l = new TranskriptLauf({ python: opt.python, cwd: opt.cwd, ...(opt.programm ? { programm: opt.programm } : {}) }, { quelle: pfad, aus: lauf_aus, ...(d.sprache && d.sprache !== 'auto' ? { sprache: d.sprache as string } : {}) });
-    lauf = l;
-    let zeitlimit = false;
-    const uhr = setTimeout(() => { zeitlimit = true; l.abbrechen(opt.killMs ?? KILL_MS); }, frist);
-    uhr.unref();
-    let e: LaufErgebnis;
-    try { e = await l.fertig; } finally { clearTimeout(uhr); if (lauf === l) lauf = null; }
-    const raeume = (): void => { for (const f of [lauf_aus, `${lauf_aus}.tmp`]) { try { fs.rmSync(f, { force: true }); } catch { /* best effort */ } } };
-    if (zeitlimit) {
-      raeume();
-      throw new ProjFehler(504, 'zeitlimit', { text: `the transcript run took longer than ${Math.round(frist / 1000)} s and was stopped` });
-    }
-    if (e.zeile?.status !== 'ok' || e.rc !== 0) { raeume(); pythonFehler(e, 'transkript'); }
-    try { fs.renameSync(lauf_aus, aus); } catch { raeume(); throw new ProjFehler(502, 'transkript_fehler', { text: 'the transcript run reported success but wrote no transcript', detail: `rc ${e.rc}` }); }
-    const t = leseWorte(q.sha, speicher());
-    if (!t) throw new ProjFehler(502, 'transkript_fehler', { text: 'the transcript run reported success but wrote no valid transcript', detail: `rc ${e.rc}` });
-    return transkriptAntwort(t, q.sha, pfad, false);
+    const { t, aus_cache } = await dienst.transkribiere({ pfad, sha: q.sha, ...(d.sprache && d.sprache !== 'auto' ? { sprache: d.sprache as string } : {}), ...(d.neu ? { neu: true } : {}),
+      kiGestoppt: ctx.kiGestoppt, quelleCypher: quelle === 'cypher' });
+    return transkriptAntwort(t, q.sha, pfad, aus_cache);
   };
 
   const regionen = async (url: URL): Promise<Antwort> => {
@@ -273,16 +228,5 @@ export function voxBereich(ctx: BereichKontext, basis: VoxBasis): Bereich & { sc
     { methode: 'GET', pfad: '/vox/woerter', schutz: 'offen', handler: async (_q, r, url) => antworte(r, () => woerter(url)) },
     { methode: 'POST', pfad: '/vox/loop', schutz: 'fremdePost', handler: async (q, r) => { const quelle = ctx.quelle(); await antworte(r, async () => baueLoop(await leseKoerper(q), quelle)); } },
   ];
-  const toete = (): void => { lauf?.toete(); };
-  registriere(toete);
-  /** Server stop (like `stems.schliesse`): a running transcript child is killed at once, not left to its deadline; the `exit` hook is no longer needed for this Bereich. */
-  const schliesse = (): void => { toete(); zuToeten.delete(toete); };
-  return { name: 'sampler-vox', routen, schliesse };
-}
-
-// A server that stops while a transcript runs must not leave the child (it holds the GPU): one `exit` hook for every Bereich of the process.
-const zuToeten = new Set<() => void>();
-function registriere(f: () => void): void {
-  if (zuToeten.size === 0) process.once('exit', () => { for (const x of zuToeten) x(); });
-  zuToeten.add(f);
+  return { name: 'sampler-vox', routen, schliesse: () => dienst.schliesse() };
 }

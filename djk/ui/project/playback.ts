@@ -17,6 +17,7 @@ import { MAX_BEATS_EINHEITEN, anschlagMarker, beatsEinheiten, beatsEinheitenZahl
 import { hkStrecke, istModulation, modulationsZiel, type Huellkurve } from './envelope.ts';
 import { sendLanen } from './envelope_send.ts';
 import { ccLanen } from './envelope_cc.ts';
+import { istSurgeCcZiel } from './surge_cc.ts';
 import { rolleFxAus, type FxRahmen } from './fx_ausrollen.ts';
 import { geraetFx as geraetFxRegister } from '../devices_parameter.ts';
 import { rastendeKnoepfe } from '../graphs.ts';   // default device mode of `uebersetze` (a caller cannot forget it)
@@ -98,8 +99,8 @@ export type HostStufe = { an: boolean; latenz: number };
 export type WMidi = { akkord?: number[];
   skala?: { maske: number; lane?: boolean }; arp?: { muster: string; rate?: number; hz?: number; oktaven: number; gate: number };
   velocity?: { kurve: number; zufall: number; fest: number }; chance?: number;
-  groove?: { swing: number; raster: number; humanise: number }; saat: number };
-export type WSpur = WSpurKern & { stumm_start?: true; midi?: WMidi };
+  groove?: { swing: number; raster: number; humanise: number; art?: 'rosa'; vel?: number }; saat: number };
+export type WSpur = WSpurKern & { stumm_start?: true; midi?: WMidi; versatz_ms?: number };
 type WSpurKern =
   | { nr: number; art: 'audio'; clips: WAudioClip[]; ausgang?: WZiel; auto?: WAuto[]; chain?: WInsert[]; rack?: WRack; chain_auto?: WKettenLane[];
       id?: string; zellen?: WZelle[] }   // id and zellen: only the audio tracks of a loop deck group (index 1.2)
@@ -710,7 +711,9 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
       w00 = { ...w000, id: s.id, maschine: mplatz, mzellen: mz };
     }
     const mk = s.art === 'instrument' && w00.art !== 'audio' ? midiSchluessel(s.midi, p.tonart, laneDa) : null;   // a frozen track plays its audio: no stage
-    const w0: WSpur = mk ? { ...w00, midi: mk } : w00;
+    // role offset: notes of a live instrument track only (a frozen track plays its audio; the core takes the key on instrument tracks only)
+    const vk = s.art === 'instrument' && w00.art !== 'audio' && typeof s.versatz_ms === 'number' && s.versatz_ms !== 0 ? { versatz_ms: s.versatz_ms } : {};
+    const w0: WSpur = { ...w00, ...(mk ? { midi: mk } : {}), ...vk };
     let w: WSpur = w0;
     if (opt.stummStart?.has(s.nr)) w = { ...w0, stumm_start: true };
     if (s.ausgang) {
@@ -733,7 +736,10 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     // Automation: `auto` only with a lane, else the file stays the previous one. Effect commands add pan and role lanes (task 14)
     const fxS = fxJe.get(s.id);
     const eigene = fxS ? fxLanen(s.pan, eigeneLanen(s, retNr), fxS) : eigeneLanen(s, retNr);
-    const absolut = ccLanen(sendLanen(eigene, spurClips(s, o.vorhoeren), s, retNr), spurClips(s, o.vorhoeren), s);
+    // a frozen Wirt track plays as an audio track, and the core takes a geraet.cc<c> lane on a Wirt track only: the controllers are baked into the
+    // freeze, so the lanes stay out
+    const absolutRoh = ccLanen(sendLanen(eigene, spurClips(s, o.vorhoeren), s, retNr), spurClips(s, o.vorhoeren), s);
+    const absolut = w.art === 'audio' && s.art === 'instrument' ? absolutRoh.filter((l) => !istSurgeCcZiel(l.ziel)) : absolutRoh;
     if (absolut.length) {
       autoPunkte += absolut.reduce((n, l) => n + l.punkte.length, 0);
       w = { ...w, auto: [...(w.auto ?? []), ...absolut] };
@@ -854,7 +860,8 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
     ? p.harmonie.eintraege.map((e): [number, number] => [e.beat, skalaMaske(e.grundton, e.skala)]) : null;
   // ohne Routing, Warp und Lane byteweise die alte Datei (AK3)
   const tempoK = tempoKopf(p);                                               // the key `tempo_karte` needs /2 like `harmonie`
-  const midiDa = spuren.some((sp) => sp.midi !== undefined);                 // the key `midi` is refused in /1 by the core loader: it forces /2
+  // the key `midi` is refused in /1 by the core loader: it forces /2
+  const midiDa = spuren.some((sp) => sp.midi !== undefined || sp.versatz_ms !== undefined);
   if (!midiDa && !harmonieW && !tempoK.tempo_karte && !routing && !gewarpt && !automatisiert && !hatReturns &&
     !eingefuegt && !huellen && !hatRack && !stummig && !fxDa && !modW.length) {
     return { format: WIEDERGABE_FORMAT, nr: opt.nr, spuren };
@@ -931,15 +938,34 @@ function schreibeHaltbar(ziel: string, inhalt: string): void {
   try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
 }
 
+// Playback files a long run still reads (the loudness measurement renders from its start playback for minutes): schreibeWiedergabe never sweeps them,
+// however many playbacks the live project writes meanwhile. Counted, so two holders of one number do not release each other. Returns the release.
+const gehalten = new Map<string, Map<number, number>>();
+export function haltePlayback(arbeitsordner: string, nr: number): () => void {
+  const m = gehalten.get(arbeitsordner) ?? new Map<number, number>();
+  gehalten.set(arbeitsordner, m);
+  m.set(nr, (m.get(nr) ?? 0) + 1);
+  let frei = false;
+  return () => {
+    if (frei) return;
+    frei = true;
+    const n = (m.get(nr) ?? 1) - 1;
+    if (n > 0) m.set(nr, n); else m.delete(nr);
+    if (m.size === 0) gehalten.delete(arbeitsordner);
+  };
+}
+
 // Schreibt <arbeitsordner>/wiedergabe-<nr>.json (Temp + rename) und räumt alle bis auf die letzten BEHALTE weg. Weil die Nummern steigen,
 // sind das die zuletzt geschriebenen; die gerade geschriebene Datei bleibt in jedem Fall. Fremde Dateien im Ordner (audio/,
 // freeze-*.f32, andere Namen) bleiben unberührt.
-export function schreibeWiedergabe(arbeitsordner: string, w: Wiedergabe): string {
+// `behalte`: how many of the newest files stay (default BEHALTE). A caller that has several renders in flight, each reading its own file, raises it so
+// that a file is not pruned between its write and the moment its render has read it.
+export function schreibeWiedergabe(arbeitsordner: string, w: Wiedergabe, behalte = BEHALTE): string {
   fs.mkdirSync(arbeitsordner, { recursive: true });
   const ziel = wiedergabeDatei(arbeitsordner, w.nr);
   schreibeAtomar(ziel, JSON.stringify(w), { mkdir: false, aufraeumen: true });
   const alle = nummern(arbeitsordner).sort((a, b) => b - a);
-  const behalten = new Set([w.nr, ...alle.slice(0, BEHALTE)]);
+  const behalten = new Set([w.nr, ...alle.slice(0, Math.max(BEHALTE, behalte)), ...(gehalten.get(arbeitsordner)?.keys() ?? [])]);
   for (const n of alle) if (!behalten.has(n)) fs.rmSync(wiedergabeDatei(arbeitsordner, n), { force: true });
   return ziel;
 }

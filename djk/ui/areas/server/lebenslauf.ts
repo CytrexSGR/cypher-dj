@@ -52,6 +52,7 @@ export async function starte(this: Oberflaeche): Promise<void> {
   if (gemerkt === null) this.meldeTaktart();
   this.spurenLaden();   // Studio S6 F2
   this.ladeAktiveLoops();   // gemerkter Deck-Loop von vor dem Neustart
+  this.graphGedaechtnis.lade();   // t_383b9499: the instrument graphs of before a deliberate stop (restored at the first word of the kern)
   this.ladeNeustartStand();   // t_7f487235: FX, Boxen, Graphen und ihre Besitzer von vor dem Neustart
   this.ladeTempoStand();   // W28 S7: the tempo the studio last ran at
   const reste = raeumeAuf(this.opt.arbeitsbestand);
@@ -186,6 +187,7 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   if (this.gestoppt) return;   // zweimal (Test-Neustart und Aufräumen) darf nichts werfen
   this.gestoppt = true;
   for (const stopp of this.felderWacht.splice(0)) stopp();
+  this.graphGedaechtnis.schliesse();   // t_383b9499: the last knob moves of the instrument graphs
   const planWartete = this.offenerPlanTimer !== null, wiederLief = this.wiederTimer !== null;   // what the last write below must still know
   if (this.planTimer) { clearTimeout(this.planTimer); this.planTimer = null; this.sichereNeustartStand(); }   // what was changed in the last 300 ms
   this.aufnahme.aufnahme.schliesse();

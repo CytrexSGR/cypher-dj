@@ -8,7 +8,7 @@ import { KitFehler, kitsOrdnerVon, pruefeKitOrdner } from '../project/kit_storag
 import { dekodiereDateiAsync } from './file.ts';
 import { SchnittFehler } from './schnitt.ts';
 import { kitSchreibGrund } from './bk_schutz.ts';
-import { KLANG_MAX_FRAMES, baender, bankVorschlag, legeKitAusAudio } from './kit.ts';
+import { BANK, KLANG_MAX_FRAMES, bankAusText, baender, bankVorschlag, legeKitAusAudio } from './kit.ts';
 
 export const KIT_PADS_MAX = 16;
 export const DEKODIER_VERSUCHE_MAX = 32;
@@ -106,14 +106,35 @@ async function schreibeKit(a: { name: string; quelle: string; geladen: Geladen[]
   return { name: r.kit, pads: p.pads, ...(norm ? { gain_db: reihe.map((j) => norm.gain_db[j]), begrenzt: norm.begrenzt.filter((j) => reihe.includes(j)).map((j) => geladen[j].name) } : {}) };
 }
 
+/** Pad names of a folder or file kit (Befund 18): absent = the file-name class, else the band proposal (today's behaviour); `'dateiname'` = one bank per
+ *  file from its stem (`bankAusText(stem, 'perc')`); an array = one bank per file, each matching BANK. Checked before anything is decoded. */
+export type PadNamen = string[] | 'dateiname';
+export function pruefeNamen(namen: unknown, anzahl: number | null): PadNamen | undefined {
+  if (namen === undefined || namen === null) return undefined;
+  if (namen === 'dateiname') return 'dateiname';
+  if (!Array.isArray(namen)) throw new KitFehler(400, 'argument_ungueltig', "namen must be 'dateiname' or a list of bank names, one per file");
+  if (anzahl === null) throw new KitFehler(400, 'argument_ungueltig', "namen: a folder takes 'dateiname' only (its order is chosen by the server)");
+  if (namen.length !== anzahl) throw new KitFehler(400, 'argument_ungueltig', `namen: ${namen.length} names for ${anzahl} files; give one per file`);
+  for (const n of namen) {
+    if (typeof n === 'string' && n.includes(':')) throw new KitFehler(400, 'argument_ungueltig', 'namen: give the bank only, the number is counted in pad order');
+    if (typeof n !== 'string' || !BANK.test(n)) {
+      throw new KitFehler(400, 'argument_ungueltig', `namen: ${JSON.stringify(n)} is not a bank name (a-z, 0-9 and _, starting with a letter, at most 16 characters)`);
+    }
+  }
+  return namen as string[];
+}
+const stammVon = (datei: string): string => path.basename(datei, path.extname(datei));
+
 /** A new kit from an ordered list of files (1..16 absolute paths inside the allowed roots): the first file becomes pad 36, whatever it is called.
- *  Banks: the file-name class, else the proposal from the band balance. A file that cannot be decoded, is silent or too long is refused (nothing is skipped). */
-export async function legeKitAusDateien(a: { dateien: unknown; name: string; normieren_db?: unknown }, o: AusOrdnerOpt = {}):
+ *  Banks: `namen` (see PadNamen), else the file-name class, else the proposal from the band balance. A file that cannot be decoded, is silent or too long is
+ *  refused (nothing is skipped). */
+export async function legeKitAusDateien(a: { dateien: unknown; name: string; normieren_db?: unknown; namen?: unknown }, o: AusOrdnerOpt = {}):
   Promise<{ name: string; pads: number; gain_db?: number[]; begrenzt?: string[] }> {
   if (typeof a.name !== 'string' || !KIT_NAME.test(a.name)) throw new KitFehler(400, 'kit_name_ungueltig');
   if (!Array.isArray(a.dateien) || a.dateien.length < 1 || a.dateien.length > KIT_PADS_MAX) {
     throw new KitFehler(400, 'argument_ungueltig', `dateien must be a list of 1 to ${KIT_PADS_MAX} absolute paths`);
   }
+  const namen = pruefeNamen(a.namen, a.dateien.length);
   const db = normierDb(a.normieren_db);
   const wurzeln = (o.erlaubt ?? erlaubteWurzeln)();
   const echte = (a.dateien as unknown[]).map((p) => innerhalb(p, wurzeln));
@@ -134,12 +155,16 @@ export async function legeKitAusDateien(a: { dateien: unknown; name: string; nor
     if (frames === 0 || frames > KLANG_MAX_FRAMES || spitze === 0 || !Number.isFinite(spitze)) throw new KitFehler(400, 'argument_ungueltig', `${n} is empty, silent or too long for a kit sound`);
     geladen.push({ name: n, klasse: klasseAusName(n), daten, frames });
   }
-  const banken = geladen.map((g) => g.klasse ?? bankVorschlag(baender(g.daten, 0, g.frames)));
+  const banken = namen === 'dateiname' ? geladen.map((g) => bankAusText(stammVon(g.name), 'perc'))
+    : namen ?? geladen.map((g) => g.klasse ?? bankVorschlag(baender(g.daten, 0, g.frames)));
   return schreibeKit({ name: a.name, quelle: 'dateien', geladen, banken, reihe: geladen.map((_, j) => j), ...(db !== undefined ? { normieren_db: db } : {}) }, kitsWurzel);
 }
 
-export async function legeKitAusOrdner(a: { pfad: string; name: string; normieren_db?: unknown }, o: AusOrdnerOpt = {}): Promise<{ name: string; pads: number; uebrig: string[]; gain_db?: number[]; begrenzt?: string[] }> {
+/** A new kit from the folder's own audio files (kick first, at most 16 pads). `namen: 'dateiname'` names every pad after its file stem (Befund 18); the kick
+ *  still goes first. */
+export async function legeKitAusOrdner(a: { pfad: string; name: string; normieren_db?: unknown; namen?: unknown }, o: AusOrdnerOpt = {}): Promise<{ name: string; pads: number; uebrig: string[]; gain_db?: number[]; begrenzt?: string[] }> {
   if (typeof a.name !== 'string' || !KIT_NAME.test(a.name)) throw new KitFehler(400, 'kit_name_ungueltig');
+  const namen = pruefeNamen(a.namen, null);
   const db = normierDb(a.normieren_db);
   const wurzeln = (o.erlaubt ?? erlaubteWurzeln)();
   const ordner = innerhalb(a.pfad, wurzeln);
@@ -199,6 +224,7 @@ export async function legeKitAusOrdner(a: { pfad: string; name: string; normiere
   const reihe = geladen.map((_, j) => j);
   reihe.splice(reihe.indexOf(kick), 1);
   reihe.unshift(kick);
+  if (namen === 'dateiname') geladen.forEach((g, j) => { banken[j] = bankAusText(stammVon(g.name), 'perc'); });   // the order stays kick first
 
   const e = await schreibeKit({ name: a.name, quelle: `ordner:${path.basename(ordner)}`, geladen, banken, reihe, ...(db !== undefined ? { normieren_db: db } : {}) }, kitsWurzel);
   return { ...e, uebrig };

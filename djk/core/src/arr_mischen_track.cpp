@@ -40,13 +40,20 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
   // track (dead zone over the whole block, no tail, states clear) skips the work. With the art FILTER nothing of this runs and the DjFilter path below is what it was.
   {
     const Wert fi = wert_ueber(i, ARR_F_FILTER);   // S1b K5: a cell envelope wins over the knob
-    if (col_art_ != col_lage_[i]) {   // the art changed since this track last ran its filter stage
-      if (col_lage_[i] == 0) filt_[i].leeren();
-      col_[i].setze(col_art_, col_param_, col_spb_);   // an art change clears the instance (back to FILTER: idle, nothing runs)
-      if (col_art_ == 0) col_[i].leeren();
-      col_lage_[i] = static_cast<int8_t>(col_art_);
+    // Colour type per track (spur/<n>/color/art): an own type 0..5 wins over the global one, -1 follows it. A course hands its last sample once per block.
+    if (col_eigen_vl_[i]) {
+      if (m > 0) col_eigen_[i] = col_eigen_vl_[i][m - 1];
+      col_eigen_vl_[i] = nullptr;
     }
-    if (col_art_ != 0) {
+    const int eigen = col_eigen_[i] == col_eigen_[i] ? static_cast<int>(std::lround(col_eigen_[i])) : -1;
+    const int art_i = eigen >= 0 ? (eigen <= cypherdj::dsp::kColorArtMax ? eigen : 0) : col_art_;
+    if (art_i != col_lage_[i]) {   // the art changed since this track last ran its filter stage
+      if (col_lage_[i] == 0) filt_[i].leeren();
+      col_[i].setze(art_i, col_param_, col_spb_);   // an art change clears the instance (back to FILTER: idle, nothing runs)
+      if (art_i == 0) col_[i].leeren();
+      col_lage_[i] = static_cast<int8_t>(art_i);
+    }
+    if (art_i != 0) {
       double kmax = 0.0;
       if (fi.vl) {
         for (int t = 0; t < m; ++t) {
@@ -61,7 +68,7 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
         kmax = std::fabs(k);
       }
       if (!col_[i].ruhig(kmax)) {
-        col_[i].setze(col_art_, col_param_, col_spb_);
+        col_[i].setze(art_i, col_param_, col_spb_);
         col_[i].verarbeite(bus_l_[i], bus_r_[i], m, filt_k_);
       }
     } else {

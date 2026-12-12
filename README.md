@@ -70,7 +70,7 @@ project.
 
 ![A device page](docs/screens/device-page-mono-synth.png)
 
-**Let an agent play the studio.** The studio is an MCP server with 148 tools, so nearly
+**Let an agent play the studio.** The studio is an MCP server with 151 tools, so nearly
 everything you can click, the agent can do too, and anything it does shows up on your page. When it cannot do something it answers
 with a reason instead of guessing, and when you grab a fader your hand wins over its automation. [Journey 5](docs/journeys/j5-agent.md):
 connect an agent, see what it can do, take a control back, Stop Cypher.
@@ -97,6 +97,16 @@ connect an agent, see what it can do, take a control back, Stop Cypher.
 | [`djk-craft`](skills/djk-craft/SKILL.md) | what to play: 184 cards for eighteen genres, grooves, bass, chords and melody, sequences, arrangement, motion, sound and mix, and style pairings |
 | [`djk-measure`](skills/djk-measure/SKILL.md) | which meter answers which question about the sound, and when a reading is stale |
 | [`djk-set`](skills/djk-set/SKILL.md) | preparing a set away from the live play: the media library, getting tracks ready, a USB stick for CDJ players, broadcasting the master |
+
+## Demo song
+
+"Stay Inside The Loop" is a minimal techno track made entirely in cypher-dj: 132 BPM, F minor, 5:56, mastered to -11.9 LUFS with a true peak of -1.3 dBTP. The release has the finished MP3 and 24-bit WAV, and the project itself as a zip you can open and take apart.
+
+- Download: [release `demo-stay-inside-the-loop`](https://github.com/CytrexSGR/cypher-dj/releases/tag/demo-stay-inside-the-loop)
+- Open the project: in the section `PROJECTS` press `IMPORT PROJECT` and choose the zip. It becomes a new project with 15 tracks, the clips, sends and automation.
+- What is inside: synth parts are Baukasten graphs and a frozen lead, the voices were generated locally with a speech model, the hook was generated with a music model, and the vocal chops are cut from our own voice takes. Every file is listed in `PROVENANCE.md` inside the zip, with its origin and whether it ships raw or rendered.
+- Third-party samples (the drum kit and a choir library) are not shipped as sample files. The drum kit is summed into one Drum Bus track and the choir and breath samples are rendered into one Vox Atmos track, both as audio of the musical part. A silent Duck Key track (a generated sine, never heard) only triggers the bass compressor. A render still contains the sound of the hits as played in the song, so it is part of this recording, not a sample pack.
+- Built with Fish Audio (the spoken voices). Its community license applies to the voice files: no training of speech models on them, no imitation of real persons.
 
 ## In the box
 

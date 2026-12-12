@@ -13,7 +13,8 @@ import type { ProjSitzung } from './session.ts';
 export function offeneShas(this: ProjSitzung): Set<string> {
   const aus = new Set<string>();
   if (this.offen) {
-    for (const c of alleAudioClips(this.offen.projekt)) aus.add(c.quelle.sha256);
+    // wave edit: the original stays decoded
+    for (const c of alleAudioClips(this.offen.projekt)) { aus.add(c.quelle.sha256); if (c.bearbeitung) aus.add(c.bearbeitung.original.sha256); }
     for (const z of alleZellen(this.offen.projekt)) aus.add(z.sha256);
   }
   return aus;

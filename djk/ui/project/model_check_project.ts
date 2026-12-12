@@ -147,10 +147,12 @@ export function pruefeMidiStufe(x: unknown, wo: string): MidiStufe {
   }
   if ('chance' in o) zahlIn(o.chance, `${wo}.chance`, 0, 100, true);
   if ('groove' in o) {
-    const g = felder(o.groove, `${wo}.groove`, ['swing', 'raster', 'humanise']);
+    const g = felder(o.groove, `${wo}.groove`, ['swing', 'raster', 'humanise'], ['art', 'vel']);
     zahlIn(g.swing, `${wo}.groove.swing`, 50, 75, true);
     if (g.raster !== '1/8' && g.raster !== '1/16') werfe(`${wo}.groove.raster`, "'1/8' or '1/16' expected");
     zahlIn(g.humanise, `${wo}.groove.humanise`, 0, 20, true);
+    if ('art' in g && g.art !== 'rosa') werfe(`${wo}.groove.art`, "'rosa' expected (white is the absent value)");
+    if ('vel' in g) zahlIn(g.vel, `${wo}.groove.vel`, 0, 30, true);
   }
   if ('saat' in o) zahlIn(o.saat, `${wo}.saat`, 0, 4294967295, true);
   return o as MidiStufe;
@@ -194,12 +196,13 @@ function pruefeSpur(s: unknown, wo: string, warpErlaubt: boolean): Spur {
     : s.art === 'audio'
     ? felder(s, wo, basis, ['von', 'gruppe', 'aufnahme', 'ausgang', 'automation', 'sends', 'inserts', 'rack', 'takes', 'zellen', 'filter', 'eq', 'kill', 'fx'])
     : felder(s, wo, [...basis, 'geraet'], ['freeze', 'von', 'gruppe', 'ausgang', 'automation', 'sends', 'inserts', 'rack',
-      'aufnahme', 'stammbaum', 'takes', 'midi', 'mzellen']);
+      'aufnahme', 'stammbaum', 'takes', 'midi', 'mzellen', 'versatz_ms']);
   if (s.art === 'strom') {
     zahlIn(o.strom, `${wo}.strom`, 1, MAX_STROEME, true);
     if (!Array.isArray(o.clips) || o.clips.length > 0) werfe(`${wo}.clips`, 'a strom track has no clips');
     if (!('ausgang' in o)) werfe(`${wo}.ausgang`, 'a strom track sits inside the strudel group');
   }
+  if ('versatz_ms' in o) zahlIn(o.versatz_ms, `${wo}.versatz_ms`, -50, 50);
   if ('zellen' in o) pruefeZellen(o.zellen, `${wo}.zellen`);
   if ('filter' in o) zahlIn(o.filter, `${wo}.filter`, -1, 1);
   if ('eq' in o) {

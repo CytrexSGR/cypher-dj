@@ -91,12 +91,24 @@ struct KLauf : Lauf {
   const cdj::Ereignis* zust_beat(double b) const { return zust(std::llround(kern->karte().sample_at(b))); }
 };
 
+// The keylock worker threads run at SCHED_OTHER here (no real-time rights in a test) and the run is paced by the wall clock, so another process on
+// the machine can starve a worker for one block: the deck then counts one underrun that has nothing to do with the roll (seen on the runner and
+// locally, about 1 run in 10, at random places, also before the roll). A fault of the roll itself is deterministic. So a section whose counters
+// moved is run again (at most three times in all); only the third run has to be clean, which still catches every deterministic fault.
+static bool wiederholen(uint64_t u0, uint64_t u1, uint64_t a0, uint64_t a1, int versuch) {
+  if (u1 == u0 && a1 == a0) return false;
+  if (versuch >= 2) return false;  // the last run is judged by the checks
+  std::printf("  roll_keylock: attempt %d: counters moved (underruns %llu -> %llu, given up %llu -> %llu), scheduling noise? running the section again\n",
+              versuch + 1, (unsigned long long)u0, (unsigned long long)u1, (unsigned long long)a0, (unsigned long long)a1);
+  return true;
+}
+
 int main() {
   Arbeitsbestand ab("test_kern_deck_roll_keylock");
   traeger(ab.pfad, MID);
 
   // 1) a roll of one beat at 12, released at 16, no loop
-  {
+  for (int versuch = 0;; ++versuch) {
     KLauf k(ab.pfad);
     k.vorbereiten();
     const int64_t st = k.start(1, 2.0, 0.0);
@@ -114,6 +126,7 @@ int main() {
     k.bis_beat(23.0);
     const bool ring_nach = dk.keylock_ring_hoerbar();
     const uint64_t u1 = dk.keylock_unterlauf(), a1 = dk.keylock_aufgegeben();
+    if (wiederholen(u0, u1, a0, a1, versuch)) continue;
     std::printf("  roll_keylock: ring %d / %d / %d, loop in the roll %d, underruns %llu -> %llu (roll %llu, after %llu), given up %llu -> %llu\n",
                 (int)ring_vor, (int)ring_roll, (int)ring_nach, (int)im_roll, (unsigned long long)u0, (unsigned long long)u1,
                 (unsigned long long)u_roll, (unsigned long long)u_nach, (unsigned long long)a0, (unsigned long long)a1);
@@ -139,10 +152,11 @@ int main() {
       const cdj::Ereignis* r = k.zust_beat(14.0);
       PRUEF(r && r->status == 4 && r->quell_beat >= 10.0 - 1e-6 && r->quell_beat <= 11.0 + 1e-6);
     }
+    break;
   }
 
   // 2) a roll inside a loop of 4 beats (loop at 8 from the head: source 6..10; roll of 1 beat at 14, released at 18): back in the loop
-  {
+  for (int versuch = 0;; ++versuch) {
     KLauf k(ab.pfad);
     k.vorbereiten();
     const int64_t st = k.start(1, 2.0, 0.0);
@@ -157,6 +171,7 @@ int main() {
     k.bis_beat(24.0);
     const bool ring_nach = dk.keylock_ring_hoerbar();
     const uint64_t u1 = dk.keylock_unterlauf(), a1 = dk.keylock_aufgegeben();
+    if (wiederholen(u0, u1, a0, a1, versuch)) continue;
     std::printf("  roll_keylock loop: underruns %llu -> %llu, given up %llu -> %llu\n", (unsigned long long)u0, (unsigned long long)u1,
                 (unsigned long long)a0, (unsigned long long)a1);
     PRUEF(k.quittung(st, 2) && k.quittung(on, 2) && k.quittung(off, 2) && !k.quittung(off, 6));
@@ -177,10 +192,11 @@ int main() {
       }
       std::printf("  roll_keylock loop: largest deviation of the three return points %.3f frames\n", streu);
     }
+    break;
   }
 
   // 3) a jump of +8 beats during a roll (roll at 12, jump at 14): the roll returns to the shadow first, then the head moves by 8
-  {
+  for (int versuch = 0;; ++versuch) {
     KLauf k(ab.pfad);
     k.vorbereiten();
     const int64_t st = k.start(1, 2.0, 0.0);
@@ -191,6 +207,7 @@ int main() {
     k.bis_beat(23.0);
     const bool ring_nach = dk.keylock_ring_hoerbar();
     const uint64_t u1 = dk.keylock_unterlauf(), a1 = dk.keylock_aufgegeben();
+    if (wiederholen(u0, u1, a0, a1, versuch)) continue;
     std::printf("  roll_keylock jump: underruns %llu -> %llu, given up %llu -> %llu\n", (unsigned long long)u0, (unsigned long long)u1,
                 (unsigned long long)a0, (unsigned long long)a1);
     PRUEF(k.quittung(st, 2) && k.quittung(on, 2) && k.quittung(sp, 2) && !k.quittung(sp, 6));
@@ -208,6 +225,7 @@ int main() {
       }
       std::printf("  roll_keylock jump: largest deviation of the three points %.3f frames\n", streu);
     }
+    break;
   }
   PRUEF_ENDE();
 }

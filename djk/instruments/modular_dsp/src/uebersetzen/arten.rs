@@ -260,4 +260,8 @@ pub const ARTEN: &[ArtDef] = &[
     // `klemme`: input clamp before the gain; `roh` is the clamp output, `aus` the crossfade by `mix` (0 = input bit-exact), `anpass` in dB.
     ArtDef { art: "klemme", ein: &["x", "mix"], aus: &["aus", "roh"], werte: &[],
              frei: &[("mix", 0.0), ("pegel_ein", 2.0), ("knie", 0.7), ("gain", 6.9), ("os", 4.0), ("anpass", 0.0)] },
+    // `jitter` (jitter.rs), appended after klemme: 1/f-correlated slow pitch drift (`ct`, cents) and amplitude drift (`db`, dB) per voice, six
+    // octave bands below `rate` Hz. `cent` / `dezibel` are the curves times the depths, `ratio` (x hz) and `gain` (x signal) the factors. `saat` seeds.
+    ArtDef { art: "jitter", ein: &["rate", "ct", "db"], aus: &["cent", "dezibel", "ratio", "gain"], werte: &[],
+             frei: &[("rate", 1.0), ("ct", 8.0), ("db", 1.0), ("saat", 0.0)] },
 ];

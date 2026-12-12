@@ -126,6 +126,10 @@ test('Kopplung: the wrong-token limit is per remote address', () => {
 });
 
 // ---------- the deny list ----------
+test('deny list: the wave reads (any file of this computer) are closed to the tablet', () => {
+  for (const p of ['/wave/lies', '/wave/vorhoer', '/wave/huelle', '/wave/spektrum', '/wave/batch']) assert.ok(tabletVerboten('GET', p) === true, `GET ${p}`);
+});
+
 test('deny list: every golden POST route is classified, every entry names something real, reads stay open', () => {
   const pfade = [...new Set(GOLDEN.filter((e) => e.m === 'POST').map((e) => e.p))];
   for (const p of pfade) {
@@ -135,9 +139,9 @@ test('deny list: every golden POST route is classified, every entry names someth
   }
   for (const v of TABLET_VERBOTEN) {
     if (v.pfad === '/kopplung') continue;   // not a golden route, tested below
-    assert.ok(pfade.some((p) => p === v.pfad || p.startsWith(`${v.pfad}/`)) || GOLDEN.some((e) => e.p.split('?')[0].startsWith(v.pfad)) || ['/proj', '/analyse', '/plugins', '/presets', '/kollektionen', '/ansage', '/import', '/dateisystem', '/bibliothek/bauen', '/bibliothek/quellen', '/bibliothek/midi', '/plugins/pfade', '/kits/export', '/kits/import', '/kits/umbenennen', '/kits/kopie', '/kits/loeschen', '/kits/aus_ordner', '/kits/aus_dateien', '/analyse/referenz/kicks', '/kits/pad_bearbeiten', '/kits/klang_einstellen', '/kits/stimmen', '/sampler', '/vox', '/kits/vorhoeren', '/proj/export_zip', '/proj/import_zip', '/mitschnitt', '/cdj'].includes(v.pfad), `deny entry ${v.pfad} matches a known route`);
+    assert.ok(pfade.some((p) => p === v.pfad || p.startsWith(`${v.pfad}/`)) || GOLDEN.some((e) => e.p.split('?')[0].startsWith(v.pfad)) || ['/proj', '/analyse', '/plugins', '/presets', '/kollektionen', '/ansage', '/import', '/dateisystem', '/bibliothek/bauen', '/bibliothek/quellen', '/bibliothek/midi', '/plugins/pfade', '/kits/export', '/kits/import', '/kits/umbenennen', '/kits/kopie', '/kits/loeschen', '/kits/aus_ordner', '/kits/aus_dateien', '/analyse/referenz/kicks', '/kits/pad_bearbeiten', '/kits/klang_einstellen', '/kits/stimmen', '/sampler', '/vox', '/kits/vorhoeren', '/proj/export_zip', '/proj/import_zip', '/mitschnitt', '/cdj', '/wave/lies', '/wave/vorhoer', '/wave/huelle', '/wave/spektrum', '/wave/batch'].includes(v.pfad), `deny entry ${v.pfad} matches a known route`);
   }
-  for (const e of GOLDEN.filter((x) => x.m === 'GET' && !x.p.startsWith('/kopplung') && !x.p.startsWith('/quellen') && !x.p.startsWith('/hand'))) assert.equal(tabletVerboten('GET', e.p.split('?')[0]), false, `GET ${e.p}`);
+  for (const e of GOLDEN.filter((x) => x.m === 'GET' && !x.p.startsWith('/kopplung') && !x.p.startsWith('/quellen') && !x.p.startsWith('/hand') && !x.p.startsWith('/wave/lies') && !x.p.startsWith('/wave/vorhoer') && !x.p.startsWith('/wave/huelle'))) assert.equal(tabletVerboten('GET', e.p.split('?')[0]), false, `GET ${e.p}`);
   for (const m of ['GET', 'POST']) for (const p of ['/kopplung', '/kopplung/loeschen']) assert.equal(tabletVerboten(m, p), true);
   for (const p of ['/deck/start', '/deck/stopp', '/spur/stopp', '/abbruch', '/graph', '/geraete/eingang', '/geraete/midi', '/geraete/latenz', '/lernen', '/lernen/host', '/strudel', '/proj/stems', '/plugins/scan']) assert.equal(tabletVerboten('POST', p), true, p);
   for (const m of ['GET', 'POST']) assert.equal(tabletVerboten(m, '/bibliothek/midi'), true, `${m} /bibliothek/midi`);

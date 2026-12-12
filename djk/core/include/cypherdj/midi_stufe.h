@@ -39,7 +39,14 @@ struct ArrMidiParam {
   bool groove = false; uint8_t swing = 50;          // groove: active (swing 51..75 or humanise > 0); swing in percent of the pair
   double groove_raster = 0.25;                      // groove: half the pair length in beats (0.25 = 1/16 grid, 0.5 = 1/8)
   uint16_t humanise = 0;                            // groove: largest late move in samples (ms x 48)
+  bool rosa = false;                                // groove: the Humanise draws are pink (1/f, rosa_wert) instead of white; the same seed gives the same line live and in the export
+  uint8_t humanise_vel = 0;                         // groove: largest velocity move, up or down, in steps (0 = velocity untouched); same kind of draw as the timing
 };
+
+// Pink (1/f) draw in [0, 1], mean 0.5: the stateless Voss-McCartney sum. Row j holds one uniform value per 2^j steps (a hash of seed, track, salt, row and cell),
+// the rows add up, so the value at step k is a pure function of (saat, spur, salz, k): any start position, loop pass or render gives the same line, and the slow
+// rows give the drift over bars that a white draw lacks. `fein` (e.g. the pitch) is mixed into the fastest row only, so notes of one chord share the slow rows.
+double rosa_wert(uint32_t saat, int spur, uint64_t salz, uint64_t k, uint64_t fein = 0) noexcept;
 
 bool gleich(const ArrMidiParam& a, const ArrMidiParam& b) noexcept;   // field by field
 
@@ -149,6 +156,8 @@ class MidiStufe {
     uint8_t ton, vel;
     bool an;
   };
+  uint64_t groove_schluessel(int64_t t, bool* im_paar) const noexcept;   // the Humanise key of a note at t (pair number and place, else the sample); im_paar: it sits in a handed-in pair
+  uint8_t groove_vel(int64_t t, uint8_t ton, uint8_t vel, bool live) const noexcept;   // velocity of an output ON after the groove velocity move
   int64_t versatz(int64_t t, uint8_t ton, bool live) const noexcept;   // moved sample of an ON at logical sample t (swing warp, then Humanise)
   void raus_einreihen(const Raus& e) noexcept;                         // sorted: sample, OFF before ON (not before its own ON), arrival
   void raus_entfernen(int i) noexcept;

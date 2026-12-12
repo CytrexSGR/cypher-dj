@@ -22,6 +22,7 @@ export function nichtAngewandt(m: MidiStufe): string[] {
   if (m.velocity && m.velocity.zufall > 0) aus.push('velocity.zufall');
   if (m.chance !== undefined && m.chance < 100) aus.push('chance');
   if (m.groove && m.groove.humanise > 0) aus.push('groove.humanise');
+  if (m.groove && (m.groove.vel ?? 0) > 0) aus.push('groove.vel');
   return aus;
 }
 

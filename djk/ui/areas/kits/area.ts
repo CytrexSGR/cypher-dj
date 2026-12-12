@@ -7,8 +7,9 @@
 //   POST /kits/import?name=                  raw zip body (x-djk-roh: 1) -> { ok, name, umbenannt? }  owner
 //   POST /kits/umbenennen {name, neu, quelle?} · /kits/kopie {name, neu?, quelle?} · /kits/loeschen {name, trotzdem?, quelle?} -> { ok, name }   page
 //   POST /kits/vorhoeren {name, pad?, quelle?}  renders the pads to one WAV and plays it on the preview path          page
-//   POST /kits/aus_dateien {dateien: [1..16 paths], name, normieren_db?}   a new kit from an ordered list of files (first file = pad 36); aus_ordner takes normieren_db too   page
-//   POST /kits/aus_ordner {pfad, name}       a new kit from a folder of audio files (roots check; the tablet is refused by TABLET_VERBOTEN)   page
+//   POST /kits/aus_dateien {dateien: [1..16 paths], name, normieren_db?, namen?}   a new kit from an ordered list of files (first file = pad 36); aus_ordner takes normieren_db too
+//        namen (Befund 18): one bank per file, or 'dateiname' = each pad named after its file stem (bankAusText); aus_ordner takes 'dateiname'   page
+//   POST /kits/aus_ordner {pfad, name, namen?}       a new kit from a folder of audio files (roots check; the tablet is refused by TABLET_VERBOTEN)   page
 //   POST /kits/pad_bearbeiten {name, pad, start_ms?, ende_ms?, ausblenden_ms?, gain_db?, quelle?}  new .f32 + kit.json, old file to the kit bin; a kit a project names is copied (<name>-2) and the copy edited   page
 //   POST /kits/klang_einstellen {name, pad, halbton?, start_ms?, ende_ms?, attack_ms?, release_ms?, halten?, choke?, tasten?, quelle?}  static sound parameters into kit.json (schema 2); null removes a field   page
 //   POST /kits/stimmen {name, tonart?}      a tuned copy <name>-<note> of a kit (tonal sounds onto the tonic or fifth of the key); tonart = note name or 0..11, default the key of the open project   page
@@ -172,7 +173,7 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
     try {
       const d = await koerperLesen(q);
       if (typeof d.pfad !== 'string') throw new KitFehler(400, 'argument_ungueltig');
-      const r = await legeKitAusOrdner({ pfad: d.pfad, name: name(d), normieren_db: d.normieren_db }, { ...kitOpt(), ...(opt.ausOrdner ?? {}) });
+      const r = await legeKitAusOrdner({ pfad: d.pfad, name: name(d), normieren_db: d.normieren_db, namen: d.namen }, { ...kitOpt(), ...(opt.ausOrdner ?? {}) });
       ctx.log({ typ: 'kit_aus_ordner', pads: r.pads });
       json(a, 200, { ok: true, name: r.name, pads: r.pads, uebrig: r.uebrig, ...(r.gain_db ? { gain_db: r.gain_db, begrenzt: r.begrenzt } : {}) });
     } catch (e) { unerwartet(q, a, e); }
@@ -180,7 +181,7 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
   const ausDateien: Route['handler'] = async (q, a) => {
     try {
       const d = await koerperLesen(q);
-      const r = await legeKitAusDateien({ dateien: d.dateien, name: name(d), normieren_db: d.normieren_db }, { ...kitOpt(), ...(opt.ausOrdner ?? {}) });
+      const r = await legeKitAusDateien({ dateien: d.dateien, name: name(d), normieren_db: d.normieren_db, namen: d.namen }, { ...kitOpt(), ...(opt.ausOrdner ?? {}) });
       ctx.log({ typ: 'kit_aus_dateien', pads: r.pads });
       json(a, 200, { ok: true, name: r.name, pads: r.pads, ...(r.gain_db ? { gain_db: r.gain_db, begrenzt: r.begrenzt } : {}) });
     } catch (e) { unerwartet(q, a, e); }

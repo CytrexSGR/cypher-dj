@@ -35,8 +35,8 @@ const ERLAUBT = [
   { datei: 'ui/public/tracker/eingabe.js', fragment: 'Slot 1..32 expected', grund: 'slot number message' },
   { datei: 'ui/sampler/slots.ts', fragment: '1..32 entries', grund: 'a bank holds 1..32 slots' },
   { datei: 'hand/hand_live.ts', fragment: '01..32', grund: 'tool text: INS column slot digits' },
-  { datei: 'hand/hand_proj.ts', fragment: 'platz? 1..32', grund: 'tool text: sampler slot number' },
-  { datei: 'hand/hand_proj.ts', fragment: 'platz (1..32,', grund: 'tool text: sampler slot number' },
+  { datei: 'hand/commands_help.ts', fragment: 'platz? 1..32', grund: 'tool text: sampler slot number' },
+  { datei: 'hand/commands_help.ts', fragment: 'platz (1..32,', grund: 'tool text: sampler slot number' },
   // 32 Cypher Modular tracks per project (ARR_BK_MAX, SPUR_BK_SLOTS = 32 since the groove machines), not knobs
   { datei: 'ui/hand_operation.ts', fragment: 'spur\\/([1-9]|[12][0-9]|3[0-2])\\/bk', grund: 'controller path spur/<slot>/bk/<k>: 32 Baukasten track slots' },
   // a machine pattern is 0.5..32 beats long: a length in beats, not a knob

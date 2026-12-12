@@ -13,7 +13,7 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { SkillsExtension, type SkillFiles } from '@modelcontextprotocol/server/ext/skills';
 import { nodeSkillFiles } from '@modelcontextprotocol/server/ext/skills/node';
 import { ALLE_STROEME } from '../contract/streams.ts';
-import { SEITE, FEHL_STATUS, type Json, AUFRUF, AUFRUF_PRAEFIX, unbekanntesFeld, type Werkzeug } from './hand_core.ts';
+import { SEITE, FEHL_STATUS, type Json, AUFRUF, AUFRUF_PRAEFIX, unbekanntesFeld, kappeText, type Werkzeug } from './hand_core.ts';
 import { WERKZEUGE_LIVE } from './hand_live.ts';
 import { WERKZEUGE_BIBLIOTHEK } from './hand_library.ts';
 import { WERKZEUGE_WEITER } from './hand_weiter.ts';
@@ -21,6 +21,7 @@ import { WERKZEUGE_PROJ } from './hand_proj.ts';
 import { WERKZEUGE_PROJ_CLIPS } from './hand_proj_clips.ts';
 import { WERKZEUGE_SAMPLER } from './hand_sampler.ts';
 import { WERKZEUGE_VOX } from './hand_vox.ts';
+import { WERKZEUGE_WAVE } from './hand_wave.ts';
 import { WERKZEUGE_JAM } from './hand_jam.ts';
 import { WERKZEUGE_KOMMENTAR } from './hand_kommentar.ts';
 import { WERKZEUGE_MASCHINE } from './hand_machine.ts';
@@ -31,6 +32,7 @@ import { WERKZEUGE_SPEKTRUM } from './hand_spectrum.ts';
 import { WERKZEUGE_SENDUNG } from './hand_sendung.ts';
 import { WERKZEUGE_CDJ } from './hand_cdj.ts';
 import { WERKZEUGE_VORBEREITUNG } from './hand_vorbereitung.ts';
+import { WERKZEUGE_OHR } from './hand_ear.ts';
 
 let aufrufZaehler = 0;
 const W: Werkzeug[] = [
@@ -41,6 +43,7 @@ const W: Werkzeug[] = [
   ...WERKZEUGE_PROJ_CLIPS,
   ...WERKZEUGE_SAMPLER,
   ...WERKZEUGE_VOX,
+  ...WERKZEUGE_WAVE,
   ...WERKZEUGE_JAM,
   ...WERKZEUGE_KOMMENTAR,
   ...WERKZEUGE_MASCHINE,
@@ -51,10 +54,11 @@ const W: Werkzeug[] = [
   ...WERKZEUGE_SENDUNG,
   ...WERKZEUGE_CDJ,
   ...WERKZEUGE_VORBEREITUNG,
+  ...WERKZEUGE_OHR,
 ];
 
 // Ergebnis → MCP: HTTP ≥ 400 oder eine Quittung mit Fehlerstatus ist ein Werkzeugfehler mit Grund
-function antwort(r: { code: number; j: Json; text?: string; roh?: string }): { content: { type: 'text'; text: string }[]; isError?: boolean } {
+function antwort(r: { code: number; j: Json; text?: string; roh?: string }, werkzeug = ''): { content: { type: 'text'; text: string }[]; isError?: boolean } {
   const q = r.j.quittung as { status: number; grund: string } | null | undefined;
   const fehler = r.code >= 400 || (q && FEHL_STATUS.has(q.status));
   if (fehler && r.roh !== undefined) return { content: [{ type: 'text', text: r.roh }], isError: true };   // plan 7: the tag tools carry {ok, grund, text} of the page unchanged
@@ -68,7 +72,8 @@ function antwort(r: { code: number; j: Json; text?: string; roh?: string }): { c
     // seq_geleert: a stopped track of a SEQ deck place was ejected by this refused open; the same call may succeed now (plan seq-fader-frei)
     ? JSON.stringify({ fehler: r.j.fehler ?? q?.grund ?? `http ${r.code}`, text: bereich && fe ? bereichText(fe.pfad as string, fe.nach, bereich) : r.j.text, bereich: bereich ?? undefined, detail: r.j.detail, details: r.j.details, ziel: r.j.ziel, urteil: r.j.urteil, gruende: r.j.gruende, seq_geleert: r.j.seq_geleert, quittung: q ?? undefined })
     : r.text ?? JSON.stringify(r.j);
-  return fehler ? { content: [{ type: 'text', text }], isError: true } : { content: [{ type: 'text', text }] };
+  const gekappt = kappeText(text, werkzeug);   // finding 6: no answer floods the context, a cut one says how to read the rest
+  return fehler ? { content: [{ type: 'text', text: gekappt }], isError: true } : { content: [{ type: 'text', text: gekappt }] };
 }
 
 // MCP 2026-07-28: djk-hand ships the agent skills with its tools (skills over MCP), so a client that connects the hand
@@ -120,7 +125,7 @@ serveStdio(() => {
     const kopf = { werkzeug: w.name, aktion: w.aktion?.(args) ?? (typeof args.aktion === 'string' ? args.aktion : null), aufruf: `${AUFRUF_PRAEFIX}-${++aufrufZaehler}` };
     const fremd = unbekanntesFeld(w, args);
     if (fremd !== null) return antwort(fremd);
-    try { return antwort(await AUFRUF.run(kopf, () => w.lauf(args))); }
+    try { return antwort(await AUFRUF.run(kopf, () => w.lauf(args)), w.name); }
     catch (e) { return { content: [{ type: 'text', text: JSON.stringify({ fehler: 'seite_nicht_erreichbar', text: (e as Error).message, seite: SEITE }) }], isError: true }; }
   });
   skille?.attach(mcp);

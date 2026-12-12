@@ -1,4 +1,4 @@
-"""python3 -m vorbereitung pfad [--json] | auftrag | lauf | stand | pflege (stand follows in a later task)"""
+"""python3 -m vorbereitung pfad [--json] | auftrag | lauf | stand | pflege | umbuchen-ohne-takt (stand follows in a later task)"""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ import sys
 from . import paths as pfade
 
 KOMMANDOS = ("auftrag", "lauf", "stand", "pflege")
-USAGE = "usage: python3 -m vorbereitung pfad [--json] | " + " | ".join(KOMMANDOS)
+USAGE = "usage: python3 -m vorbereitung pfad [--json] | " + " | ".join(KOMMANDOS) + " | umbuchen-ohne-takt [--auftrag F] [--probe]"
 
 
 def main(argv: list[str]) -> int:
@@ -22,6 +22,9 @@ def main(argv: list[str]) -> int:
     if argv and argv[0] == "auftrag":
         from . import job as auftrag
         return auftrag.cli(argv[1:])
+    if argv and argv[0] == "umbuchen-ohne-takt":
+        from . import job as auftrag
+        return auftrag.umbuchen_cli(argv[1:])
     if argv and argv[0] == "lauf":
         from . import run as lauf
         return lauf.cli(argv[1:])

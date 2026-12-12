@@ -181,7 +181,7 @@ test('without a host stage: the offline render, request as before, no export_lau
   const [aufruf] = renderAufrufe(a);
   assert.deepEqual(aufruf.argv.slice(aufruf.argv.indexOf('--von-beat'), aufruf.argv.indexOf('--bpm') + 2), ['--von-beat', '0', '--bis-beat', '16', '--bpm', '120']);
   assert.ok(aufruf.argv.includes('--abgriff') && aufruf.argv.includes('--spur-regler'));
-  assert.deepEqual(Object.keys(r.body).sort(), ['abgriff', 'datei', 'frames', 'limiter_db_max', 'lra', 'lufs_i', 'regler_quelle', 'spitze_db', 'true_peak_dbtp', 'ueber_decke']);
+  assert.deepEqual(Object.keys(r.body).sort(), ['abgriff', 'datei', 'frames', 'limiter_db_max', 'lra', 'lufs_i', 'pm_limiter_db_max', 'pm_limiter_db_p95', 'pm_limiter_stufen', 'regler_quelle', 'spitze_db', 'true_peak_dbtp', 'ueber_decke']);
 });
 
 test('negative control: a bypassed host stage (an false) exports offline', async (t) => {

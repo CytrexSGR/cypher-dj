@@ -22,6 +22,11 @@ from scipy.interpolate import make_smoothing_spline
 
 LOG = logging.getLogger(__name__)
 MIN_SCHLAEGE = 8
+
+
+class OhneTakt(ValueError):
+    """The track has no detectable beat (ambient, free time): too few beats or no chain of them. Not an error of the file or the run; a ValueError
+    so that callers that catch ValueError keep working. `werkstatt.einzeln` answers it as status `ohne_takt`."""
 TOLERANZ = 0.15      # Abstand gilt als ganzzahlig, wenn |r - rund(r)| <= 0,15 Perioden
 # Ketten verbinden (2026-10-17): zwei Ketten gehoeren zusammen, wenn sie dasselbe Raster tragen.
 FENSTER_VERBINDEN = 64     # Schlaege je Seite fuer die lokale Geraden-Anpassung (16 Takte). Messung am Bestand:
@@ -263,7 +268,7 @@ def nummeriere(zeiten, toleranz=TOLERANZ, halb=HALBFENSTER):
     ketten (nach dem Verbinden), ketten_verbunden, kette_schlaege, periode_s, warnungen}."""
     z = np.unique(np.asarray(zeiten, dtype=float))
     if len(z) < MIN_SCHLAEGE:
-        raise ValueError(f"zu wenige Schlaege: {len(z)} < {MIN_SCHLAEGE}")
+        raise OhneTakt(f"zu wenige Schlaege: {len(z)} < {MIN_SCHLAEGE}")
     roh = len(z)
     p0 = float(np.median(np.diff(z)))
     z = _ohne_doppelte(z, p0)
@@ -284,7 +289,7 @@ def nummeriere(zeiten, toleranz=TOLERANZ, halb=HALBFENSTER):
     grenzen = np.concatenate([[0], np.where(~passt)[0] + 1, [len(z)]])
     ketten = [(int(a), int(b)) for a, b in zip(grenzen[:-1], grenzen[1:]) if b - a >= 2]
     if not ketten:
-        raise ValueError("keine Kette aus mindestens zwei Schlaegen")
+        raise OhneTakt("keine Kette aus mindestens zwei Schlaegen")
     stuecke = [(z[a:b], np.concatenate([[0], np.cumsum(np.rint(r[a:b - 1]).astype(int))])) for a, b in ketten]
     stuecke, verbunden = _verbinde(stuecke)
     n_ketten = len(stuecke)
@@ -294,7 +299,7 @@ def nummeriere(zeiten, toleranz=TOLERANZ, halb=HALBFENSTER):
         zk, nummern = max(stuecke, key=lambda s: len(s[0]))
         anker = {"angeschlossen": 0, "stoerketten": n_ketten - 1, "stuecke": []}
     if len(zk) < MIN_SCHLAEGE:
-        raise ValueError(f"laengste Kette zu kurz: {len(zk)} < {MIN_SCHLAEGE}")
+        raise OhneTakt(f"laengste Kette zu kurz: {len(zk)} < {MIN_SCHLAEGE}")
     info = {"roh": roh, "ohne_doppelte": int(len(z)), "ketten_roh": len(ketten), "ketten": n_ketten,
             "ketten_verbunden": verbunden, "ketten_angeschlossen": anker["angeschlossen"],
             "stoerketten": anker["stoerketten"], "anker_stuecke": anker["stuecke"], "kette_schlaege": int(len(zk)), "periode_s": round(periode, 6),

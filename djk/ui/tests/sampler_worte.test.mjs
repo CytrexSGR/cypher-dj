@@ -49,10 +49,18 @@ test('leseWorte refuses a file that is not schema 1, a file name that does not m
 test('woerterInFrames: seconds to frames minus the trimmed start, only words that start inside the audio, in time order', () => {
   const t = doc([wort('late', 2.0, 2.5), wort('before', 0.05, 0.2), wort('a', 0.1, 0.3, true), wort('b', 0.5, 0.75), wort('beyond', 9, 9.5)]);
   const w = woerterInFrames(t, 4800, 96000);   // 0.1 s trimmed, 2 s of audio
-  assert.deepEqual(w.map((x) => x.text), ['a', 'b', 'late']);
-  assert.deepEqual(w[0], { von: 0, bis: 9600, text: 'a', zweifel: true });
-  assert.deepEqual([w[1].von, w[1].bis], [19200, 31200]);
-  assert.deepEqual([w[2].von, w[2].bis], [91200, 96000], 'the end is cut at the end of the audio');
+  assert.deepEqual(w.map((x) => x.text), ['before', 'a', 'b', 'late'], 'a word that starts in the trimmed silence but reaches past it starts at frame 0');
+  assert.deepEqual([w[0].von, w[0].bis], [0, 4800]);
+  assert.deepEqual(w[1], { von: 0, bis: 9600, text: 'a', zweifel: true });
+  assert.deepEqual([w[2].von, w[2].bis], [19200, 31200]);
+  assert.deepEqual([w[3].von, w[3].bis], [91200, 96000], 'the end is cut at the end of the audio');
+});
+
+test('woerterInFrames: the first word stamped at 0.0 survives a trimmed leading silence, a word that ends inside the trimmed silence is dropped', () => {
+  const t = doc([wort('Stay', 0, 0.4), wort('inside', 0.4, 0.98), wort('gone', 0, 0.03)]);
+  const w = woerterInFrames(t, 1920, 96000);   // 40 ms trimmed
+  assert.deepEqual(w.map((x) => [x.text, x.von]), [['Stay', 0], ['inside', 17280]]);
+  assert.equal(w[0].bis, 17280);
 });
 
 test('leseLoopWorte: words in frames of loop.f32 move with the versatz rotation, a word cut in two is dropped, none without a file', (t) => {

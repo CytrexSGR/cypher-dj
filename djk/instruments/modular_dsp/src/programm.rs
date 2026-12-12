@@ -855,6 +855,14 @@ impl<const N: usize> Programm<N> {
                     }
                     slots[*aus] = o;
                 }
+                Schritt::Jitter { rate, ct, db, cent, dezibel, ratio, gain, j, .. } => {
+                    let (r, c, d) = (spur(*rate, slots, vorher), spur(*ct, slots, vorher), spur(*db, slots, vorher));
+                    let (mut o, mut p, mut q, mut g) = ([0.0; N], [0.0; N], [1.0; N], [1.0; N]);
+                    for i in 0..n {
+                        (o[i], p[i], q[i], g[i]) = j[i].prozess(r[i], c[i], d[i], sr);
+                    }
+                    (slots[*cent], slots[*dezibel], slots[*ratio], slots[*gain]) = (o, p, q, g);
+                }
                 Schritt::Labor { x, l, r, st, wl, wr, b } => {
                     let (a, c) = summe_lr(&spur(*x, slots, vorher), &spur(*l, slots, vorher), &spur(*r, slots, vorher), n);
                     let mut werte = [0.0f32; crate::labor::STEUER_ZAHL];

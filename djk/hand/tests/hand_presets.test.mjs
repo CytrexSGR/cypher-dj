@@ -201,9 +201,9 @@ test('presets_anwenden weg proj: POST /presets/anwenden, then ONE /proj/aendern 
       : u === '/proj/aendern?antwort=kurz' ? [200, { rev: 8, kern: { ok: true } }] : null));
   const r = await c.callTool({ name: 'presets_anwenden', arguments: { id: 'werk:komp/drum-bus', ziel: { art: 'insert', insert_id: 'i1' } } });
   assert.ok(!r.isError, text(r));
-  assert.deepEqual(gesehen.map((x) => `${x.methode} ${x.pfad}`), ['POST /presets/anwenden', 'GET /proj/aktuell?nur=rev', 'POST /proj/aendern?antwort=kurz']);
+  assert.deepEqual(gesehen.map((x) => `${x.methode} ${x.pfad}`), ['POST /presets/anwenden', 'GET /proj/aktuell?nur=rev', 'GET /proj/aktuell?noten=zahl', 'POST /proj/aendern?antwort=kurz']);
   assert.deepEqual(gesehen[0].koerper, { id: 'werk:komp/drum-bus', ziel: { art: 'insert', insert_id: 'i1' } });
-  assert.deepEqual(gesehen[2].koerper, { label: 'Preset Drum Bus', befehle: PLAN_PROJ.befehle, rev: 7 });
+  assert.deepEqual(gesehen[3].koerper, { label: 'Preset Drum Bus', befehle: PLAN_PROJ.befehle, rev: 7 });
   assert.ok(gesehen.every((x) => x.quelle === 'cypher'));
   const j = JSON.parse(text(r));
   assert.equal(j.weg, 'proj');
@@ -214,8 +214,8 @@ test('presets_anwenden weg proj: POST /presets/anwenden, then ONE /proj/aendern 
   gesehen.length = 0;
   const r2 = await c.callTool({ name: 'presets_anwenden', arguments: { id: 'werk:komp/drum-bus', ziel: { art: 'insert', insert_id: 'i1' }, rev: 3 } });
   assert.ok(!r2.isError, text(r2));
-  assert.deepEqual(gesehen.map((x) => x.pfad), ['/presets/anwenden', '/proj/aendern?antwort=kurz']);
-  assert.equal(gesehen[1].koerper.rev, 3);
+  assert.deepEqual(gesehen.map((x) => x.pfad), ['/presets/anwenden', '/proj/aktuell?noten=zahl', '/proj/aendern?antwort=kurz']);   // the noten=zahl read names new clips in the short answer
+  assert.equal(gesehen[2].koerper.rev, 3);
 });
 
 test('presets_anwenden: a refused plan (kein_ziel) sends NO /proj/aendern and NO /regler; negative control: the same call with a good plan sends them', async (t) => {
@@ -315,9 +315,9 @@ test('presets_anwenden graph_laden on a track: weg proj stays ONE /proj/aendern;
   const { c, gesehen } = await aufbau(t, (m, u, k) => (u === '/presets/anwenden' ? (k.graph_laden === true ? [200, plan] : [409, { fehler: 'graph_anders', text: 'another graph', graph: 'neu-a' }]) : u === '/proj/aktuell?nur=rev' ? [200, { rev: 7 }] : u === '/proj/aendern?antwort=kurz' ? [200, { rev: 8, kern: { ok: true } }] : null));
   const r = await c.callTool({ name: 'presets_anwenden', arguments: { id: BK_ID, ziel: { art: 'spur', spur_id: 's2' }, graph_laden: true } });
   assert.ok(!r.isError, text(r));
-  assert.deepEqual(gesehen.map((x) => x.pfad), ['/presets/anwenden', '/proj/aktuell?nur=rev', '/proj/aendern?antwort=kurz']);
+  assert.deepEqual(gesehen.map((x) => x.pfad), ['/presets/anwenden', '/proj/aktuell?nur=rev', '/proj/aktuell?noten=zahl', '/proj/aendern?antwort=kurz']);
   assert.deepEqual(JSON.parse(text(r)).hinweise, ['graph_gewechselt']);
-  assert.equal(gesehen[2].koerper.befehle[0].geraet.graph, 'neu-a');
+  assert.equal(gesehen[3].koerper.befehle[0].geraet.graph, 'neu-a');
   // the regler plan of an already loaded graph carries no graph: no /graph request
   const { c: c2, gesehen: g2 } = await aufbau(t, (m, u, k) => (u === '/presets/anwenden' ? (k.graph_laden === true ? [200, { ...PLAN_GRAPH, graph: undefined }] : [409, { fehler: 'graph_anders', text: 'x', graph: 'neu-a' }]) : u === '/regler' ? [200, { ok: true }] : null));
   assert.ok(!(await c2.callTool({ name: 'presets_anwenden', arguments: { id: BK_ID, ziel: KANAL, graph_laden: true } })).isError);

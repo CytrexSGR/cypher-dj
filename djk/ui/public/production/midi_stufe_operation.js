@@ -3,7 +3,7 @@
 import {
   MIDI_STUFE_TEXT as T, ARP_MUSTER_WAHL, ARP_RATE_WAHL, RATE_FREI, HZ_MIN, HZ_MAX, GATE_MIN, GATE_MAX,
   stufeVonSpur, koerper, kannMidiStufe, midiStufeLabel,
-  GROOVE_RASTER_WAHL, SWING_MIN, SWING_MAX, HUMANISE_MAX,
+  GROOVE_RASTER_WAHL, GROOVE_ART_WAHL, SWING_MIN, SWING_MAX, HUMANISE_MAX, HUMANISE_VEL_MAX, VERSATZ_MAX,
   AKKORD_VORGABEN, AKKORD_AUS, AKKORD_FREI, SKALA_WAHL, GRUNDTON_WAHL, kettenVonSpur, intervalleLesen, neueSaat,
 } from './midi_stufe.js';
 
@@ -49,11 +49,17 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
   const raster = wahl('groove_raster', GROOVE_RASTER_WAHL);
   const humanise = el('input', 'p-ms-gate'); humanise.type = 'range'; humanise.min = '0'; humanise.max = String(HUMANISE_MAX); humanise.step = '1';
   const humaniseText = el('span', 'p-ms-wert'); const humaniseFeld = feld('humanise', T.humanise, humanise); humaniseFeld.append(humaniseText);
+  const grooveArt = wahl('groove_art', GROOVE_ART_WAHL); grooveArt.title = T.groove_art_titel;
+  const humaniseVel = el('input', 'p-ms-gate'); humaniseVel.type = 'range'; humaniseVel.min = '0'; humaniseVel.max = String(HUMANISE_VEL_MAX); humaniseVel.step = '1';
+  const humaniseVelText = el('span', 'p-ms-wert'); const humaniseVelFeld = feld('humanise_vel', T.humanise_vel, humaniseVel); humaniseVelFeld.append(humaniseVelText);
+  const versatz = el('input', 'p-ms-zahl'); versatz.type = 'number'; versatz.min = String(-VERSATZ_MAX); versatz.max = String(VERSATZ_MAX); versatz.step = '0.5';
+  versatz.title = T.versatz_titel;
+  const versatzFeld = feld('versatz', `${T.versatz} (ms)`, versatz);
   const wuerfel = knopf('saat', '\u2684', T.saat_titel); wuerfel.removeAttribute('aria-pressed');
   const saatText = el('span', 'p-ms-wert');
   wurzel.replaceChildren(kopf, an, arp, feld('muster', T.muster, muster), feld('rate', T.rate, rate), feld('hz', T.hz, hz), feld('oktaven', T.oktaven, oktaven), gateFeld,
     akkordFeld, akkordTextFeld, skalaAn, skalaQuelle, grundton, skala, velAn, kurveFeld, zufallFeld, feld('fest', T.fest, fest), chanceAn, chanceFeld,
-    grooveAn, swingFeld, feld('groove_raster', T.grid, raster), humaniseFeld, el('span', 'p-ms-name', T.saat), wuerfel, saatText);
+    grooveAn, swingFeld, feld('groove_raster', T.grid, raster), humaniseFeld, feld('groove_art', T.groove_art, grooveArt), humaniseVelFeld, versatzFeld, el('span', 'p-ms-name', T.saat), wuerfel, saatText);
   wurzel.hidden = true;
   wurzel.setAttribute('role', 'group'); wurzel.setAttribute('aria-label', T.titel);
 
@@ -68,6 +74,7 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
     w.kurve = Number(kurve.value) / 100; w.zufall = Number(zufall.value); w.fest = Number(fest.value) || 0;
     w.chance = Number(chance.value);
     w.swing = Number(swing.value); w.grooveRaster = raster.value; w.humanise = Number(humanise.value);
+    w.grooveArt = grooveArt.value; w.humaniseVel = Number(humaniseVel.value);
     return w;
   };
   const zeigeWerte = () => {
@@ -100,7 +107,9 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
     setze(chance, k.chance); chance.disabled = !k.chanceAn;
     grooveAn.classList.toggle('an', k.grooveAn); grooveAn.setAttribute('aria-pressed', String(k.grooveAn));
     setze(swing, k.swing); setze(raster, k.grooveRaster); setze(humanise, k.humanise);
-    for (const e of [swing, raster, humanise]) e.disabled = !k.grooveAn;
+    setze(grooveArt, k.grooveArt); setze(humaniseVel, k.humaniseVel); setze(versatz, k.versatz);
+    for (const e of [swing, raster, humanise, grooveArt, humaniseVel]) e.disabled = !k.grooveAn;
+    humaniseVelText.textContent = `${humaniseVel.value}`;
     swingText.textContent = `${swing.value} %`; humaniseText.textContent = `${humanise.value} ms`;
     kurveText.textContent = String(Number(kurve.value) / 100); zufallText.textContent = zufall.value; chanceText.textContent = `${chance.value} %`;
     saatText.textContent = k.saat ? String(k.saat) : '';
@@ -131,13 +140,23 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
   });
   for (const [e, was] of [[skalaQuelle, T.skala], [grundton, T.skala], [skala, T.skala], [kurve, T.kurve], [zufall, T.zufall], [fest, T.fest],
     [chance, T.chance],
-    [swing, T.swing], [raster, T.grid], [humanise, T.humanise]]) {
+    [swing, T.swing], [raster, T.grid], [humanise, T.humanise], [grooveArt, T.groove_art], [humaniseVel, T.humanise_vel]]) {
     e.addEventListener('change', () => { if (!e.disabled) sende(was, (w) => w); });
   }
   kurve.addEventListener('input', () => { kurveText.textContent = String(Number(kurve.value) / 100); });
   zufall.addEventListener('input', () => { zufallText.textContent = zufall.value; });
   chance.addEventListener('input', () => { chanceText.textContent = `${chance.value} %`; });
   swing.addEventListener('input', () => { swingText.textContent = `${swing.value} %`; });
+  humaniseVel.addEventListener('input', () => { humaniseVelText.textContent = humaniseVel.value; });
+  // the role offset is a field of the track, not of the stage: its own command
+  versatz.addEventListener('change', () => {
+    const s = spurJetzt();
+    if (!s || !kannMidiStufe(s)) return;
+    const v = Number(versatz.value);
+    if (versatz.value === '' || !Number.isFinite(v) || v < -VERSATZ_MAX || v > VERSATZ_MAX) { versatz.setAttribute('aria-invalid', 'true'); return; }
+    versatz.setAttribute('aria-invalid', 'false');
+    ctx.aendere(`${T.label}: ${T.versatz}`, [{ befehl: 'spur_aendern', spur_id: s.id, versatz_ms: v }]);
+  });
   humanise.addEventListener('input', () => { humaniseText.textContent = `${humanise.value} ms`; });
   gate.addEventListener('input', () => { gateText.textContent = `${gate.value} %`; });   // display only, nothing is sent
   return {

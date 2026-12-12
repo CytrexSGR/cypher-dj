@@ -15,11 +15,13 @@ const anKern = (log) => log.filter((z) => z.typ === 'an_kern' && z.adresse === '
 
 test('the start writes an empty crate file and sends nothing; a load copies the material in, lists it and sends /k/kiste once', async (t) => {
   const { log, ab, url } = await stapel(t);
-  await bis(() => fs.existsSync(kistePfad(ab)), 3000);
+  await bis(() => fs.existsSync(kistePfad(ab)), 15000);
   assert.deepEqual(lies(ab).eintraege, [], 'the working stock of the stack starts empty');
   assert.equal(anKern(log).length, 0, 'an empty list is no news for the core');
   assert.equal((await postJson(url, '/laden', { deck: 1, material_id: NIGHTSHIFT })).code, 200);
-  await bis(() => anKern(log).length > 0, 3000);
+  // CI 577 saw 0 here after 3 s on a loaded runner: the copy of the material is disk work, give it time and fail with the reason if it still has not come
+  await bis(() => anKern(log).length > 0, 20000);
+  assert.ok(anKern(log).length > 0, 'the copy was announced to the core within 20 s');
   await warte(100);
   const k = lies(ab);
   assert.deepEqual(k.eintraege.map((e) => e.material_id), [NIGHTSHIFT]);
@@ -35,7 +37,7 @@ test('the start writes an empty crate file and sends nothing; a load copies the 
 
 test('/e/taste kiste_wahl reaches the page as /e/kiste_wahl with the kiste.json entry at the reported index; other keys, a bad index do not', async (t) => {
   const { ab, url } = await stapel(t);
-  await bis(() => fs.existsSync(kistePfad(ab)), 3000);
+  await bis(() => fs.existsSync(kistePfad(ab)), 15000);
   const eintrag = (mid, titel) => ({ material_id: mid, titel, quelle_bpm: 128, fassungen: [{ basis_bpm: 128, fassung: 1, stems: false }],
     dauer_beats: 64, lufs: -9, camelot: '8A', tore_ok: true, nur_fuer_andreas: false });
   const eintraege = [eintrag('aaaa', 'First'), eintrag('bbbb', 'Second'), eintrag('cccc', 'Third')];

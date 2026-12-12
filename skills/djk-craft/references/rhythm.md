@@ -928,3 +928,44 @@ Set the tempo with the tool `tempo {bpm: 122.64}`. The input is a number between
 **Pitfall:** treating it as a rule for every track. It fits a piece that stays in one key; a set that changes key and tempo (`arrangement.md` A19, A20) gets a new number per key or none. A synced LFO (`takt`, 0 to 256 beats in the engine; the Ausbau synths offer 1/4 to 8 beats, 8 Hz at the fastest at 120 BPM) is too slow to turn into a tone; for a tone use a free LFO (`rate` up to 200 Hz, also the target `lfo.rate` of `modulation`) set to an octave of the root. No tool writes a `takt` or `rate` value into a graph node; only a `modulation` slot on `lfo.rate` or a graph with that knob does.
 
 Source: van Heerden 2016, harmonic bpm.
+
+## R32: Feel: roles and drift
+
+**When:** The grid is right and the parts are right, but it sounds like a machine: "too smooth", "stiff", "cold", "a loop that plays itself". Also the last step before a take goes to the human.
+
+**Play:** Two tools, both on the track and not in the pattern. Set them with `proj_aendern`:
+
+```
+spur_aendern   {spur_id: "<bass>", versatz_ms: 6}
+spur_aendern   {spur_id: "<hats>", versatz_ms: -3}
+midi_stufe_setzen {spur_id: "<hats>", midi: {groove: {swing: 54, raster: "1/16", humanise: 8, art: "rosa", vel: 6}, saat: 7}}
+```
+
+`versatz_ms` is the role offset: the whole track sits that much behind (+) or ahead of (-) the grid, every note the same. `art: "rosa"` is the drift: the lateness and the velocity of each note come from a pink (1/f) line, so neighbouring notes are alike and the player wanders over bars; white (the default) makes every note jump on its own and sounds like a bad drum machine with a random button. `humanise` (ms, 0..20) and `vel` (0..30 steps) are the two amounts, `saat` fixes the line: the same seed sounds the same live and in the export.
+
+**Why it works:** A human is not random, they are correlated: a note is late because the last one was a little late. That is the 1/f shape, and the ear takes it as a person. A constant offset between the roles (the bass behind the kick, the hats ahead) is the other half: the roles lean on each other without ever colliding. Both are small: you should feel them when they stop, not hear them when they run.
+
+**Roles:**
+
+- The kick stays on the grid. It is the clock the rest leans on: no `versatz_ms`, no humanise, no velocity move.
+- The bass sits slightly behind the kick (a few ms, `versatz_ms` positive); on a loud sub keep it at 0 and move the other parts instead.
+- Hats and shakers sit a little ahead or on the grid, with the pink draw on timing and velocity.
+- Snare, clap and backbeat: late and soft (R18), pink on velocity.
+- Pads, strings and anything with a slow attack: never humanised in time, the attack already blurs the edge. A little `vel` at most.
+- Never humanised: the kick, a sub bass that locks to it, a metronome or click track, a part the human plays against by ear, any part a sidechain keys from.
+
+**Amounts per genre (start values, then one step by ear):**
+
+| Genre | Swing | Humanise | Velocity move | Role offsets |
+|---|---|---|---|---|
+| Techno | 50 to 52 | 2 to 4 ms | 3 to 5 | bass +2, hats -1 |
+| House | 54 to 58 | 4 to 8 ms | 5 to 8 | bass +4, hats -2 |
+| Hip hop, boom bap | 58 to 66 | 6 to 12 ms | 6 to 10 | bass +6, snare late (R18), hats -3 |
+
+Measured amounts from the trial run: TODO(measured amounts): the numbers from the trial run replace the start values above; until then they are starting points, not findings.
+
+**Surprisal as a working rule:** a loop that never deviates is boring, one that always deviates is noise. Every 8 to 16 bars let one small deviation happen on one part: a hat a step late, a ghost note, a missing hit, a velocity dip. One part, one event, then back to the pattern. Not on the bar line of a section change (the change is the event already) and never on the kick.
+
+**Check:** `proj_lage` shows `versatz_ms` on the track and `groove` with `art` and `vel` on the stage. Render a bounce (`proj_bounce`) and listen to it against the straight version: the difference should be felt in the body first. Before the take goes to the human, ask Astra (the listening instance) one question: "too smooth or too chaotic?" Too smooth: raise `humanise` or `vel` by one step, or add the deviation. Too chaotic: take the pink draw down first, then the offsets, never the kick.
+
+**Pitfall:** humanising everything with the same amount. The roles differ: if every part wanders equally, the band wanders as one block and the groove is gone. Also: the export to a MIDI file does not apply `groove.humanise` or `groove.vel` (it names them as not applied); the render does.

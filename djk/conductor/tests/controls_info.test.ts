@@ -90,7 +90,7 @@ test('1.15 A2: the table holds exactly the 201 tool paths of section 3 (containe
   // strand 5: the 4048 of the 13-channel table held 1178 ins/ rows (the first 8 compressors and EQs, 4 saturators, ...); every ins/ row is now counted
   // by kind in one sum (INS_ZEILEN, pinned per kind above), so the base is taken without them
   const INS_ZEILEN = insZeilen();
-  assert.equal(REGLER.size, 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + 16 * 64 + INS_ZEILEN);   // + 1024 rows spur/17..32/bk/1..64 (groove machines K5, the core slots 16 -> 32)
+  assert.equal(REGLER.size, 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + 16 * 64 + INS_ZEILEN + 8 + 128 + 8);   // + 8 strip, 128 spur and 8 erz alias rows color/art (colour type per channel); + 1024 rows spur/17..32/bk/1..64 (groove machines K5, the core slots 16 -> 32)
   for (const p of soll) assert.equal(muster.test(p), true, `schema takes ${p}`);
 });
 

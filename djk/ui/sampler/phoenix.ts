@@ -148,7 +148,7 @@ function analyseFehler(e: Lauf): SchnittFehler {
  *  the child, the files. Reason codes: bk_ordner_fehlt 409, analyse_fehlgeschlagen 500, argument_ungueltig 400, quelle_unbekannt 404, phoenix_voll 409,
  *  laeuft_schon 409 (another analysis is running). */
 export async function legePhoenix(a: { quelle: Quelle; grund?: number }, o: Ordner & { phoenix?: PhoenixLauf } = {}): Promise<Phoenix> {
-  if (a.quelle?.art === 'katalog') throw arg('quelle.art: loop, modul or datei expected');   // catalog sources come only from /sampler/datei/*
+  if (a.quelle?.art === 'katalog') throw arg('quelle.art: loop, modul, datei or pfad expected');   // catalog sources come only from /sampler/datei/*
   if (a.grund !== undefined && !(Number.isInteger(a.grund) && a.grund >= GRUND_MIN && a.grund <= GRUND_MAX)) {
     throw arg(`grund: a MIDI note, a whole number ${GRUND_MIN}..${GRUND_MAX}, expected`);
   }

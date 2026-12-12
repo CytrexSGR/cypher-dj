@@ -15,13 +15,15 @@ import { liesModul, modulBasis, modulOrdner } from '../project/module_storage.ts
 import { findeAnschlaege, type Anschlag } from '../project/transients.ts';
 import { geraetGraph, geraetName, geraetPanel } from './device.ts';
 import { ladeDatei, ladeDateiPfad } from './file.ts';
+import { ImportFehler, erlaubteWurzeln, loeseAuf as loeseImportPfad, type Wurzel } from '../importe.ts';
 import { leseWavF32 } from './wav.ts';
 import { schreibeBkAtomar } from './bk_schutz.ts';
 import { findePausen, wortGrenzen } from './sprache_schnitt.ts';
 import { WorteUngueltig, leseLoopWorte, leseWorte, sha256Datei, woerterInFrames, type WortFrames } from './worte.ts';
 
-/** `katalog`: `ref` is the 64 hex sha of a catalog row; made only by the routes `/sampler/datei/*`, which hand `Ordner.katalogPfad` in. */
-export type Quelle = { art: 'loop' | 'modul' | 'datei' | 'katalog'; ref: string; stem?: string };
+/** `katalog`: `ref` is the 64 hex sha of a catalog row; made only by the routes `/sampler/datei/*`, which hand `Ordner.katalogPfad` in.
+ *  `pfad` (Befund 16): `ref` is an absolute path of any audio file inside `importe.ts erlaubteWurzeln()` (home, /media/<user>, /mnt), not only the sample roots. */
+export type Quelle = { art: 'loop' | 'modul' | 'datei' | 'katalog' | 'pfad'; ref: string; stem?: string };
 /** Quality of a marker (guete[i] belongs to grenzen[i]): `staerke` 0..1 is the strength of the hit near the marker (0: none), null on cuts of plan A1 that
  *  were never cut again; `raster_abstand_beats` is the signed distance to the nearest grid position, 0 when it is under RASTER_NAH_BEATS. */
 export type Guete = { staerke: number | null; raster_abstand_beats: number };
@@ -71,7 +73,8 @@ const arg = (text: string): SchnittFehler => new SchnittFehler(400, 'argument_un
 /** `tempo` (BPM of the open project) and `dateiMaxFrames` (a lower limit than 60 s, for tests) only matter for a source of the art `datei`. `packMaxBytes`
  *  (a lower limit than 2 GiB, for tests) only matters for the pack of an instrument. */
 export type Ordner = { ordner?: string; bk?: string; loops?: string; module?: string; tempo?: number; dateiMaxFrames?: number; packMaxBytes?: number; zonenMax?: number;
-  /** The file of a catalog sha (null: unknown); only the routes of the file part hand it in. */ katalogPfad?: (sha: string) => string | null };
+  /** The file of a catalog sha (null: unknown); only the routes of the file part hand it in. */ katalogPfad?: (sha: string) => string | null;
+  /** The folders a source of the art `pfad` may lie in; default `erlaubteWurzeln()` (tests hand their own). */ erlaubt?: () => Wurzel[] };
 
 /** `pfad` and `start_frames` (the leading silence that was trimmed) belong to a file source, `loop_ordner` and `versatz_frames` to a library loop: where its
  *  transcript is looked up and how its times map to the frames of `daten`. */
@@ -83,6 +86,7 @@ export type QuellAudio = { daten: Float32Array; frames: number; bpm: number; bea
 export function ladeQuellAudio(q: Quelle, o: Ordner = {}): QuellAudio {
   if (typeof q !== 'object' || q === null || typeof q.ref !== 'string') throw arg('quelle: {art, ref} expected');
   if (q.art === 'datei') return ladeDatei(q.ref, o);   // sample player: ref is `<root name>/<path>`
+  if (q.art === 'pfad') return ladeDateiPfad(loesePfadQuelle(q.ref, o), o);   // any file inside the allowed roots (Befund 16)
   if (q.art === 'katalog') {   // the catalog row was checked by the route; here only the file is loaded (the stored cut audio is the f32, ref is provenance)
     const pfad = o.katalogPfad?.(q.ref) ?? null;
     if (pfad === null) throw new SchnittFehler(404, 'quelle_unbekannt', `catalog file ${q.ref.slice(0, 16)} is unknown`);
@@ -101,7 +105,7 @@ export function ladeQuellAudio(q: Quelle, o: Ordner = {}): QuellAudio {
     daten.set(quelle.subarray(0, start * 2), (l.frames - start) * 2);
     return { daten, frames: l.frames, bpm: 128, beats: l.beats, name: l.name, loop_ordner: path.dirname(l.datei), versatz_frames: l.versatz_frames };
   }
-  if (q.art !== 'modul') throw arg(`quelle.art: loop, modul or datei expected`);
+  if (q.art !== 'modul') throw arg(`quelle.art: loop, modul, datei or pfad expected`);
   if (q.stem !== undefined && !STEMS.includes(q.stem)) throw arg(`quelle.stem: ${STEMS.join(', ')} expected`);
   const basis = o.module ?? modulBasis();
   const m = liesModul(q.ref, basis);
@@ -125,6 +129,17 @@ export function ladeQuellAudio(q: Quelle, o: Ordner = {}): QuellAudio {
   const titel = m.herkunft?.titel ?? m.gruppen[0].name;
   return { daten, frames, bpm, beats, ...(m.herkunft?.tonart ? { tonart: m.herkunft.tonart } : {}),
     name: `${titel} · ${q.stem === undefined ? 'Loop' : stemName}`.slice(0, NAME_MAX), pfad: datei, start_frames: 0 };
+}
+
+/** The realpath of a source of the art `pfad`: absolute, inside the allowed roots, not hidden. Refusals as SchnittFehler: 400 argument_ungueltig,
+ *  403 pfad_ausserhalb (also pfad_nicht_lesbar), 404 pfad_fehlt. */
+export function loesePfadQuelle(ref: string, o: Ordner = {}): string {
+  try { return loeseImportPfad(ref, (o.erlaubt ?? erlaubteWurzeln)()); } catch (e) {
+    if (!(e instanceof ImportFehler)) throw e;
+    if (e.grund === 'argument_ungueltig') throw arg('quelle.ref: an absolute file path expected for the art pfad');
+    if (e.grund === 'pfad_fehlt') throw new SchnittFehler(404, 'pfad_fehlt', `${ref} does not exist`);
+    throw new SchnittFehler(403, 'pfad_ausserhalb', `${ref} is not inside the home folder, /media or /mnt (hidden folders are never read)`);
+  }
 }
 
 /** The words of a source in the frames of its `QuellAudio` (a library loop: its `worte.json` rotated like the audio; a file: the transcript stored under the sha256
@@ -274,7 +289,7 @@ export function legeSchnitt(a: { quelle: Quelle; name?: string; methode?: string
   if (a.name !== undefined && (typeof a.name !== 'string' || a.name.trim() === '' || a.name.length > NAME_MAX)) throw arg(`name: a text of 1..${NAME_MAX} characters expected`);
   const optionen = a.optionen ?? {};
   if (typeof optionen !== 'object' || optionen === null || Array.isArray(optionen)) throw arg('optionen: object expected');
-  if (a.quelle?.art === 'katalog' && !o.katalogPfad) throw arg('quelle.art: loop, modul or datei expected');   // catalog sources come only from /sampler/datei/*
+  if (a.quelle?.art === 'katalog' && !o.katalogPfad) throw arg('quelle.art: loop, modul, datei or pfad expected');   // catalog sources come only from /sampler/datei/*
   const q = ladeQuellAudio(a.quelle, o);
   const worte = methode === 'wort' ? worteDerQuelle(q, o) : null;
   const m = SCHNITT_METHODEN[methode](worte ? { ...q, worte } : q, optionen);

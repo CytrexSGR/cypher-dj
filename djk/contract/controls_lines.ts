@@ -41,6 +41,7 @@ const ZUG: Record<string, Eintrag> = {
   'kill/tief': SW, 'kill/mitte': SW, 'kill/hoch': SW, filter: r('linear', -1, 1, 0),
   'send/1': r('db', -200, 0, -200), 'send/2': r('db', -200, 0, -200), 'send/3': r('db', -200, 0, -200), 'send/4': r('db', -200, 0, -200),
   xseite: r('stufe', 0, 2, 1), pfl: SW, ziel: r('stufe', 0, 4, 0),
+  'color/art': r('stufe', -1, 5, -1),   // own colour type of the strip, -1 = follow the global color/art
   'komp/an': SW, 'komp/schwelle': r('linear', -60, 0, -18), 'komp/ratio': r('linear', 1, 20, 4), 'komp/attack': r('linear', 0.1, 100, 10),
   'komp/release': r('linear', 10, 1000, 120), 'komp/makeup': r('linear', 0, 24, 0), 'komp/mix': r('linear', 0, 1, 1), 'komp/sc': r('stufe', 0, 4, 0),
   pan: r('linear', -1, 1, 0), mute: SW, solo: SW,   // stream aliases only
@@ -58,7 +59,7 @@ const GLOBAL: Satz = [
 // Arrangement tracks spur/<1..128> (D1 K1, E3), global, everybody may. The stand-in lists the fx assignment before the isolator bands, the conductor after.
 const SPUR: Satz = [
   ['fader', r('db', -200, 6, 0)], ['pan', r('linear', -1, 1, 0)], ['mute', SW], ['solo', SW], ['filter', r('linear', -1, 1, 0)], ['pfl', SW],
-  ['trim', r('db', -24, 24, 0)], ...DREI.map((b): [string, Eintrag] => [`kill/${b}`, SW]),
+  ['color/art', r('stufe', -1, 5, -1)], ['trim', r('db', -24, 24, 0)], ...DREI.map((b): [string, Eintrag] => [`kill/${b}`, SW]),
 ];
 const SPUR_EQ: Satz = DREI.map((b) => [`eq/${b}`, r('db', -200, 6, 0)]);
 const SPUR_FX: Satz = [1, 2, 3].map((u) => [`fx/${u}`, SW]);

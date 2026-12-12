@@ -1,5 +1,6 @@
 // The pool sizes the tool text of proj_aendern names for insert_setzen are the pool sizes of the contract (INSERT_ARTEN, insert_module.json).
 // A pool that was raised in the core and the contract but not in this text made Cypher plan with the old ceiling (the Baukasten pool: 8 -> 16).
+import { projAendernVoll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WERKZEUGE_PROJ } from '../hand_proj.ts';
@@ -9,7 +10,7 @@ const WORT = { komp: 'compressors', eq: 'EQs', saett: 'saturators', lim: 'limite
   trans: 'transient shapers', bild: 'imagers', bk: 'effect graphs' };
 
 test('proj_aendern names the pool of every insert kind as the contract has it', () => {
-  const d = WERKZEUGE_PROJ.find((w) => w.name === 'proj_aendern').description;
+  const d = projAendernVoll(WERKZEUGE_PROJ.find((w) => w.name === 'proj_aendern').description);
   for (const [art, wort] of Object.entries(WORT)) {
     const m = new RegExp(`(\\d+) ${wort}\\b`).exec(d);
     assert.ok(m, `the text names a pool for ${art} (${wort})`);
@@ -18,7 +19,7 @@ test('proj_aendern names the pool of every insert kind as the contract has it', 
 });
 
 test('proj_aendern tells what a full Cypher Modular pool costs and to spread dear graphs over strips', () => {
-  const d = WERKZEUGE_PROJ.find((w) => w.name === 'proj_aendern').description;
+  const d = projAendernVoll(WERKZEUGE_PROJ.find((w) => w.name === 'proj_aendern').description);
   assert.match(d, /a full pool of 16 effects takes about half of the callback block/);
   assert.match(d, /dear graphs piled on a few strips up to 85 %/);
   assert.match(d, /spread dear graphs over strips/);

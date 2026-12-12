@@ -42,7 +42,7 @@ test('Export without abgabe answers without the field abgaben and with today\'s 
   const a = await aufbau(t, { tempo: 120 });
   const r = await ruf(() => a.ausgabe.exportiere({ von_beat: 0, bis_beat: 8 }));
   assert.equal(r.code, 200, JSON.stringify(r.body));
-  assert.deepEqual(Object.keys(r.body).sort(), ['abgriff', 'datei', 'frames', 'limiter_db_max', 'lra', 'lufs_i', 'regler_quelle', 'spitze_db', 'true_peak_dbtp', 'ueber_decke']);
+  assert.deepEqual(Object.keys(r.body).sort(), ['abgriff', 'datei', 'frames', 'limiter_db_max', 'lra', 'lufs_i', 'pm_limiter_db_max', 'pm_limiter_db_p95', 'pm_limiter_stufen', 'regler_quelle', 'spitze_db', 'true_peak_dbtp', 'ueber_decke']);
   assert.deepEqual(fs.readdirSync(exportOrdner(a)).filter((n) => !n.endsWith('.wav')), [], 'only the master is written');
 });
 

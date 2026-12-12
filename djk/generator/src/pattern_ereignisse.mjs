@@ -30,7 +30,8 @@ const alleControls = () => [...Object.keys(core.controls), ...Object.keys(EIGENE
 const hauptName = (name) => {
   try { return Object.keys((core.controls[name] ?? EIGENE_CONTROLS[name])(0).queryArc(0, 1)[0].value)[0] ?? name; } catch { return name; }
 };
-const istStetig = (arg) => {
+// exported for the test that pins the tiny probe slice
+export const istStetig = (arg) => {
   try {
     // a string is mini notation (steps with a whole), a number is a constant: only a pattern object can be a signal. A signal has no whole in ANY
     // slice, so a tiny slice is enough (and does not expand a dense pattern such as "bd*1000000" that is handed over as an argument).

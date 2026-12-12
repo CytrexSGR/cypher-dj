@@ -205,7 +205,7 @@ export function maschineZuArrangement(ziel: Projekt, quelle: { maschine: Maschin
   const arten = artenVon(maschine, spuren);
   const fen = fensterNoten(maschine, spuren, abschnitte, { rastend: o.rastend, arten });
   const kits = kitVerlauf(maschine, spuren, abschnitte);
-  const hinweise: string[] = ['live knob turns are not part of the arrangement'];
+  const hinweise: string[] = [];
   const stumm: string[] = [];
   const beats = rund(abschnitte.reduce((x, a) => x + a.beats, 0));
   let gruppe: Gruppe | undefined;

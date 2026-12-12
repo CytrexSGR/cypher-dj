@@ -1,0 +1,23 @@
+:root { --bg: #14161a; --panel: #1d2026; --rand: #343944; --text: #e6e8ec; --dim: #9aa1ad; --acc: #4cc3ff; --warn: #ff8a65; --auswahl: rgba(76, 195, 255, .22); }
+@media (prefers-color-scheme: light) { :root { --bg: #f3f4f6; --panel: #fff; --rand: #cfd3da; --text: #1b1d22; --dim: #5d6572; --acc: #0b6fb0; --warn: #b3401c; --auswahl: rgba(11, 111, 176, .2); } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; padding: 10px 16px; border-bottom: 1px solid var(--rand); }
+h1 { font-size: 16px; margin: 0; }
+.dim { color: var(--dim); font-size: 12px; }
+main { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; align-items: flex-start; }
+#ansicht { flex: 1 1 520px; min-width: 0; }
+canvas { display: block; width: 100%; background: var(--panel); border: 1px solid var(--rand); border-radius: 4px; margin-bottom: 6px; touch-action: none; cursor: crosshair; }
+aside { flex: 0 0 260px; display: flex; flex-direction: column; gap: 10px; }
+fieldset { border: 1px solid var(--rand); border-radius: 4px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; margin: 0; }
+legend { padding: 0 6px; color: var(--dim); }
+label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+input[type=number], input[type=text] { width: 120px; background: var(--bg); color: var(--text); border: 1px solid var(--rand); border-radius: 3px; padding: 3px 6px; }
+input[type=text] { width: 150px; }
+button { background: var(--acc); color: #04121c; border: 0; border-radius: 3px; padding: 6px 10px; font-weight: 600; cursor: pointer; min-height: 32px; }
+button:disabled { opacity: .5; cursor: default; }
+progress { width: 100%; }
+#meldung { min-height: 1.4em; }
+#meldung.fehler { color: var(--warn); }
+@media (max-width: 640px) { aside { flex-basis: 100%; } }
+canvas[hidden] { display: none; }

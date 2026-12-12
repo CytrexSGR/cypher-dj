@@ -261,7 +261,7 @@ export async function ankunft(this: ProjSitzung, sha: string, w: Wunsch): Promis
     if (!o || o.slug !== w.slug) return 'projekt_weg';
     const g = sucheClip(o.projekt, w.clip_id);
     if (!g || g.clip.art !== 'audio' || g.clip.quelle.sha256 !== sha) return 'clip_weg';
-    const z = this.katalog?.eintrag(sha) ?? null;
+    const z = this.katalog?.eintrag(sha) ?? this.quellen.registerZeile(sha);
     if (!z) return 'katalog_weg';
     const a = ankunftBefehle(g.clip, { warp: w.vorher, laenge_beats: w.laenge_beats }, this.tempoQuelleFuer(z, sha));
     if ('lassen' in a) return a.lassen;   // Auto-Warp bleibt aus (interner Grund, nie an die Seite)

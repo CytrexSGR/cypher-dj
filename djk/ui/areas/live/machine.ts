@@ -198,6 +198,7 @@ export class MaschinenBereich {
     this.ctx = ctx; this.zugang = zugang; this.o = o;
     // every change of the open project, whoever made it: a device value that changed ends the live value of its key (A -> B -> A does not bring it back)
     zugang.beiStand?.((p) => this.werte.pruefe(p));
+    zugang.liveWerte = (s) => this.werte.nurLive(s);
   }
 
   private jetzt(): number { return (this.o.jetzt ?? Date.now)(); }

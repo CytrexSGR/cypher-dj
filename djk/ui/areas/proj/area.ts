@@ -14,7 +14,7 @@ import { istObjekt } from '../../project/model.ts';
 import { vorlagenListe } from '../../project/werkbank.ts';
 import { PatchFehler } from '../../project/patch.ts';
 import type { Haken, Meta, Verlauf, Wirkung } from '../../project/history.ts';
-import type { Projekt } from '../../project/model.ts';
+import type { Projekt, Spur } from '../../project/model.ts';
 import type { StartLauf } from '../../project/machine_render.ts';
 import type { ReglerAenderung } from '../../project/commands_helpers.ts';
 import { VerlaufFehler } from '../../project/history.ts';
@@ -46,7 +46,8 @@ export interface ProjZugang {
   uebernimm(w: Wirkung, meta: Meta): Promise<void>;                                      // Stand synchron setzen, dann laden, Regler, SSE
   // machine offline render (R1): what the machine of the open module runs in the Studio (null = nothing / pattern 1); set by the server wiring
   maschinenLauf?(): StartLauf | null;
-  schreibeWiedergabe(p: Projekt): { nr: number; datei: string };                         // nächste Nummer des einen Zählers, ohne /k/arr/laden
+  // nächste Nummer des einen Zählers, ohne /k/arr/laden
+  schreibeWiedergabe(p: Projekt, behalte?: number): { nr: number; datei: string };
   naechsteNummer(): number;                                                              // Spec 6.25: Freeze-Kennung aus dem einen Wiedergabe-Zähler
   tempoAnMaster(beat?: number): Promise<void>;   // wirft deck_laeuft, wenn Master-Tempo abweicht und ein Deck läuft
   // Spec 6.23: gibt die Freigabe zurück; 6.32: wirft 409 beschaeftigt, solange ein Öffnen läuft
@@ -73,6 +74,8 @@ export interface ProjZugang {
   // 1.8 S3 (D13): ruft f(projekt) synchron nach jeder Zuweisung des offenen Projekts (Öffnen, Ändern, Undo/Redo, Hand-Rückweg, Mixer nach Wiederanlauf,
   // Übernahme von Freeze und Aufnahme) und am Ende von nachNeustart. f darf nicht werfen; ein Fehler wird protokolliert.
   beiStand(f: (p: Projekt) => void): void;
+  // the valid live knob values of a machine track (those only turned live, not in the project); set by the machine area, so the arrangement can carry them
+  liveWerte?(s: Spur): Record<string, number>;
   beiNeustart?(f: () => void): void;   // f() at the start of the handling of a core restart (the core then gets the project's values anyway)
   hostZustandSichern?(grund: SicherGrund): Promise<void>;   // plan 1.11 D8: the plugin states are written (before an export), at most 3 s
   hostLage?(): { insert_id: string; status: string; grund?: string }[];   // plan 1.11 T13: the host manager's states
@@ -93,6 +96,8 @@ export interface ProjZugang {
   hoereZeilen?(zeilen: readonly ReglerAenderung[], quelle: 'andreas' | 'cypher'): Promise<void>;
   wiedergabeRev?(): number | null;
 }
+/** Commands that only the server writes: refused nur_server (403) on POST /proj/aendern (wave edit core, design §2.3). */
+export const NUR_SERVER: ReadonlySet<string> = new Set(['clip_bearbeiten', 'clip_aus_bereich']);
 export const KOERPER_MAX = 1024 * 1024;   // Spec 3.4: 1 MiB
 
 // Liest den Körper bis zum Ende (auch über der Grenze, damit der Client seine Antwort bekommt), zählt Bytes, nicht Zeichen.
@@ -171,7 +176,8 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
       projektOrdner: (slug) => s.projektOrdner(slug),
     legeModul: (name) => s.legeModul(name), speichereProjekt: (slug, p) => s.speichereProjekt(slug, p),
     arbeitsordner: () => s.arbeitsordner, haken: () => s.zugangHaken(), uebernimm: (w, meta) => s.uebernimm(w, meta),
-    schreibeWiedergabe: (p) => s.schreibeWiedergabeFuer(p), naechsteNummer: () => s.naechsteNummer(), tempoAnMaster: (beat) => s.tempoAnMaster(beat),
+    schreibeWiedergabe: (p, behalte) => s.schreibeWiedergabeFuer(p, behalte), naechsteNummer: () => s.naechsteNummer(),
+      tempoAnMaster: (beat) => s.tempoAnMaster(beat),
     sperreLaden: (fuer) => s.sperreLaden(fuer), ausgabeLauf: (l) => s.setzeAusgabeLauf(l),
     transport: (d, quelle) => s.transport(d, quelle),
     aendern: (d, quelle) => s.aendern(d, quelle), aufnahmeLauf: (l) => s.setzeAufnahmeLauf(l), aufnahmeAktiv: () => s.aufnahmeAktiv(),
@@ -341,7 +347,14 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
           });
         },
       },
-      schreib('/proj/aendern', (d, quelle) => s.aendern(d, quelle), kurzeAntwort),
+      // wave edit core (design §2.3): a command class that only the server writes. A hand-written clip_bearbeiten could point a clip at a file whose content
+      // does not match its `bearbeitung`; the /wave routes run it themselves after they rendered that file.
+      schreib('/proj/aendern', async (d, quelle) => {
+        const nur = Array.isArray(d.befehle) ? d.befehle.find((b) => NUR_SERVER.has((b as { befehl?: unknown })?.befehl as string)) : undefined;
+        if (nur !== undefined) throw new ProjFehler(403, 'nur_server',
+          { text: `${(nur as { befehl: string }).befehl} is written by the wave routes only (POST /wave/anwenden)` });
+        return s.aendern(d, quelle);
+      }, kurzeAntwort),
       // tracker view (task 9): GET /tracker/song, GET and POST /tracker/text (areas/proj/tracker_routes.ts)
       ...trackerRouten({ zugang, antworte, leseKoerper, quelle: () => ctx.quelle(), kurz: kurzeAntwort,
         importMod: { sitzung: s, ordner: () => ({ ordner: opt.samplerOrdner?.() }), kiGestoppt: () => ctx.kiGestoppt() } }),

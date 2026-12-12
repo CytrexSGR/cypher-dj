@@ -61,7 +61,9 @@ export function zeilenText(s, jetzt = new Date()) {
   // the base is what can run: prepared, waiting, running or failed; excluded and unreachable rows never run
   const fertig = nat(a.fertig);
   const basis = fertig + nat(a.offen) + nat(a.laeuft) + nat(a.fehler);
-  const fortschritt = basis > 0 ? `Prepared ${zahl(fertig)} of ${zahl(basis)}` : 'Nothing queued for preparation';
+  // tracks without a detectable beat (ambient) are settled, not failed: they stay out of the base and are named apart
+  const ohneTakt = nat(a.ohne_takt);
+  const fortschritt = (basis > 0 ? `Prepared ${zahl(fertig)} of ${zahl(basis)}` : 'Nothing queued for preparation') + (ohneTakt > 0 ? ` · ${zahl(ohneTakt)} without a beat` : '');
   const balken = basis > 0 ? Math.min(1, fertig / basis) : null;
   const lauf = s.lauf && typeof s.lauf === 'object' ? s.lauf : {};
   const laeuft = s.laeuft === true;
@@ -84,7 +86,7 @@ export function zeilenText(s, jetzt = new Date()) {
   const hatNacht = !laeuft && nacht && typeof nacht === 'object';
   return {
     fortschritt, balken, modus, status, aktiv: laeuft,
-    letzte: hatNacht ? `Last night: ${zahl(nat(nacht.fertig))} prepared, ${zahl(nat(nacht.fehler))} failed` : null,
+    letzte: hatNacht ? `Last night: ${zahl(nat(nacht.fertig))} prepared, ${zahl(nat(nacht.fehler))} failed${nat(nacht.ohne_takt) > 0 ? `, ${zahl(nat(nacht.ohne_takt))} without a beat` : ''}` : null,
     fehler: hatNacht ? nat(nacht.fehler) : 0,
     zusatz: hatNacht ? nachtZusatz(nacht) : null,
     halt: laeuft ? null : haltText(lauf.halt),

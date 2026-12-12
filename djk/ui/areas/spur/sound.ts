@@ -33,7 +33,7 @@ export async function klang(this: Oberflaeche, d: Record<string, unknown>, a: ht
   const argv: string[] = [];
   if (aktion === 'lade' || aktion === 'speichere') {
     // a whole line of `liste` (source, tab, path) is accepted as the name: the source column is not part of the patch name
-    const n = text(typeof d.name === 'string' && aktion === 'lade' ? d.name.replace(/^(own|factory)\t/, '') : d.name);
+    const n = text(typeof d.name === 'string' && aktion === 'lade' ? d.name.replace(/^(own|factory)\t/, '').split('\t')[0] : d.name);   // the optional third column of liste (the alias) is dropped too
     if (n === null) return bad('name');
     if (aktion === 'speichere' && !SPUR_NAME.test(n)) return this.json(a, 400, { fehler: 'name', text: 'name must match [a-z0-9_-]{1,32}' });
     argv.push(n);

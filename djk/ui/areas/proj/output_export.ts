@@ -145,6 +145,8 @@ export async function exportiere(ag: Ausgabe, d: Record<string, unknown>): Promi
     const lautheit = await messeLautheit(ziel, ag.opt.ffmpeg, undefined, { abbruch: ag.zu.signal });
     const antwort: ExportAntwort = { datei: ziel, frames: r.frames, spitze_db: r.spitze_db, regler_quelle: r.regler_quelle, abgriff,
       ueber_decke: r.ueber_decke ?? false, limiter_db_max: r.limiter_db_max ?? 0,
+      ...(r.pm_limiter_stufen === undefined ? {} : { pm_limiter_stufen: r.pm_limiter_stufen, pm_limiter_db_max: r.pm_limiter_db_max,
+        pm_limiter_db_p95: r.pm_limiter_db_p95 }),
       ...(hatDjSchluessel(p) ? { dj_schluessel: true as const } : {}), ...mitFluechtig(ziel), ...lautheit };
     if (abgaben) antwort.abgaben = await schreibeAbgaben(ag, ziel, abgaben, ohneMeta ? () => ({}) : (a) => abgabeTags(p, a.format), cover);
     if (cover) { const k = await coverKopie(ag, cover, ziel); if (k) antwort.cover = k; }

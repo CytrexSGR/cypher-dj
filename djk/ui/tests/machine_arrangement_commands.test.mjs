@@ -123,7 +123,7 @@ test('takt16 with 3 sounding tracks: 3 tracks created, 13 listed as silent', () 
   assert.deepEqual(p.spuren.map((s) => s.name), ['T1', 'T4', 'T10']);
   assert.equal(bericht.stumm.length, 13);
   assert.ok(bericht.stumm.includes('T2') && !bericht.stumm.includes('T4'));
-  assert.ok(bericht.hinweise.includes('live knob turns are not part of the arrangement'));
+  assert.ok(!bericht.hinweise.includes('live knob turns are not part of the arrangement'));
 });
 
 test('the run on a production project translates, relative lanes exist; errors keep their reason', () => {

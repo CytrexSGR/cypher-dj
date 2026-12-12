@@ -84,7 +84,7 @@ def test_unreachable_and_failed_helpers_set_state_and_reason(q):
     q.ohne_datei(_sha(1), "wechselplatte")
     q.fehler(_sha(2), "format")
     assert (q.zeile(_sha(1)).zustand, q.zeile(_sha(1)).grund) == ("ohne_datei", "wechselplatte")
-    assert q.zaehle() == {"offen": 0, "laeuft": 0, "fertig": 0, "fehler": 1, "ohne_datei": 1, "ausgeschlossen": 0}
+    assert q.zaehle() == {"offen": 0, "laeuft": 0, "fertig": 0, "fehler": 1, "ohne_datei": 1, "ausgeschlossen": 0, "ohne_takt": 0}
 
 
 def test_orphans_of_dead_runners_go_back_to_open(q):
@@ -539,3 +539,71 @@ def test_real_scan_a_failed_track_comes_back_by_its_mid_with_the_check_on(tmp_pa
     assert json.loads(r.stdout.strip().splitlines()[-1]) == {"angefragt": 1, "neu": 0, "erneut": 1, "offen": 1}
     z = q.zeile(p.sha)
     assert (z.zustand, z.prioritaet, z.versuche, z.grund) == ("offen", 0, 0, None) and z.pfad == str(datei)
+
+
+# ---- state `ohne_takt`: a track without a detectable beat is neither an error nor open --------------------------------------------------
+
+def test_a_track_without_a_beat_is_its_own_state_counted_apart_from_the_errors(q):
+    q.fuege_hinzu([_sha(1), _sha(2)], "ordner")
+    q.ohne_takt(_sha(1), "zu wenige Schlaege: 0 < 8", "analyse")
+    q.fehler(_sha(2), "decode_fehler: 3", "pruefen")
+    z = q.zeile(_sha(1))
+    assert (z.zustand, z.grund, z.stufe, z.versuche) == ("ohne_takt", "zu wenige Schlaege: 0 < 8", "analyse", 1)
+    assert q.zaehle()["ohne_takt"] == 1 and q.zaehle()["fehler"] == 1
+    assert "ohne_takt" in auftrag.ZUSTAENDE
+    assert q.naechste(5) == []                                  # not open: the run does not take it again
+
+
+def test_the_flag_neu_also_puts_a_row_without_a_beat_back_and_a_plain_add_does_not(q):
+    q.fuege_hinzu([_sha(1)], "bestand")
+    q.ohne_takt(_sha(1), "zu wenige Schlaege: 0 < 8", "analyse")
+    q.fuege_hinzu([_sha(1)], "jetzt")
+    assert q.zeile(_sha(1)).zustand == "ohne_takt"
+    r = q.fuege_hinzu([_sha(1)], "jetzt", neu=True)
+    z = q.zeile(_sha(1))
+    assert (z.zustand, z.versuche, z.grund) == ("offen", 0, None) and r["erneut"] == 1
+
+
+def _alte_fehler(q) -> dict[str, tuple[str, str]]:
+    """The failed rows of the live queue as they were booked before the state existed: reason and stage."""
+    zeilen = {1: ("einzeln: ValueError: zu wenige Schlaege: 0 < 8", "analyse"), 2: ("einzeln: ValueError: laengste Kette zu kurz: 6 < 8", "analyse"),
+              3: ("einzeln: ValueError: keine Kette aus mindestens zwei Schlaegen", "analyse"), 4: ("decode_fehler: 21", "pruefen"),
+              5: ("zeitlimit", "analyse"), 6: ("einzeln: FileNotFoundError: Gewichte fehlen", "analyse"),
+              7: ("abgeschnitten: zu wenige Schlaege", "pruefen")}
+    q.fuege_hinzu([_sha(i) for i in zeilen], "bestand")
+    for i, (g, st) in zeilen.items():
+        q.fehler(_sha(i), g, st)
+    q.fuege_hinzu([_sha(8)], "bestand")
+    return zeilen
+
+
+def test_the_rebooking_turns_only_the_no_beat_errors_of_the_analysis_into_no_beat(q):
+    _alte_fehler(q)
+    assert q.ohne_takt_umbuchen(nur_zaehlen=True) == {"gefunden": 3, "umgebucht": 0}
+    assert q.zaehle()["fehler"] == 7                                       # the dry run changes nothing
+    assert q.ohne_takt_umbuchen() == {"gefunden": 3, "umgebucht": 3}
+    z = {i: q.zeile(_sha(i)).zustand for i in range(1, 9)}
+    assert z == {1: "ohne_takt", 2: "ohne_takt", 3: "ohne_takt", 4: "fehler", 5: "fehler", 6: "fehler", 7: "fehler", 8: "offen"}
+    assert q.zeile(_sha(1)).grund == "einzeln: ValueError: zu wenige Schlaege: 0 < 8" and q.zeile(_sha(1)).stufe == "analyse"   # reason kept
+
+
+def test_the_rebooking_is_idempotent(q):
+    _alte_fehler(q)
+    q.ohne_takt_umbuchen()
+    vorher = [(q.zeile(_sha(i)).zustand, q.zeile(_sha(i)).geaendert) for i in range(1, 9)]
+    assert q.ohne_takt_umbuchen() == {"gefunden": 0, "umgebucht": 0}
+    assert [(q.zeile(_sha(i)).zustand, q.zeile(_sha(i)).geaendert) for i in range(1, 9)] == vorher
+    assert q.zaehle()["ohne_takt"] == 3 and q.zaehle()["fehler"] == 4
+
+
+def test_the_rebooking_command_works_on_a_named_file_and_probes_without_writing(q, tmp_path):
+    _alte_fehler(q)
+    def lauf(*extra):
+        r = subprocess.run([sys.executable, "-m", "vorbereitung", "umbuchen-ohne-takt", "--auftrag", str(q.pfad), *extra], cwd=DJK, capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout.strip().splitlines()[-1])
+    assert lauf("--probe") == {"gefunden": 3, "umgebucht": 0} and q.zaehle()["ohne_takt"] == 0
+    assert lauf() == {"gefunden": 3, "umgebucht": 3} and q.zaehle()["ohne_takt"] == 3
+    assert lauf() == {"gefunden": 0, "umgebucht": 0}
+    r = subprocess.run([sys.executable, "-m", "vorbereitung", "umbuchen-ohne-takt", "--auftrag", str(tmp_path / "gibtsnicht.sqlite")], cwd=DJK, capture_output=True, text=True)
+    assert r.returncode == 2 and not (tmp_path / "gibtsnicht.sqlite").exists()       # a wrong path must not create an empty queue

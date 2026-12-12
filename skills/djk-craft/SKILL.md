@@ -45,6 +45,7 @@ and start. A neutral start gives you no measure for the next decision.
 | the bass and a stab answering each other; a slow blend in hypnotic techno | `references/motion.md` M8, M18 |
 | chords with a changing position, a chord from outside the key, a melody with a shape | `references/harmony.md` H20, H21, H22 |
 | swing, quantise strength, humanising a copy, choke pairs, polyrhythm layers, a tempo from the bass root | `references/rhythm.md` R20 to R31 |
+| feel: a role offset per track, pink drift in time and velocity, amounts per genre, which parts are never humanised, one deviation every 8 to 16 bars | `references/rhythm.md` R32 |
 | movement inside a note or a bar (LFO fade-in, two LFO clocks, wobble rate, pan moves, swells, tempo bumps, a filter envelope of one bar) | `references/motion.md` M21 to M36 |
 | detune sized by register or tempo, layers by arrival time, a synth snare, FM, grains, a rotary speaker, a moving flanger | `references/sound.md` K26 to K38 |
 | depth moves, reverb length by role, cold or liquid reverb chains, a short hit that sounds quiet | `references/mix.md` X21 to X27 |
@@ -65,6 +66,7 @@ When the human describes a problem in their words, start here:
 | "too busy" | too many elements or every part plays every step | `arrangement.md`, `rhythm.md` |
 | "thin", "no power" | the sub is missing or the kick and bass are not tuned to the key | `bass.md`, `sound.md` |
 | "cold", "sterile" | no saturation, everything dry and straight on the grid | `mix.md` X15, `sound.md`, `rhythm.md` |
+| "too smooth", "a machine", "the loop plays itself" | the parts are right but nothing leans or drifts: role offsets and a pink draw on the hats, the kick untouched | `rhythm.md` R32 |
 | "flat", "narrow" | everything in the middle, or width on the low parts | `mix.md` X10 |
 | "no punch" | the kick transient is lost, or kick and bass hit at the same moment | `mix.md` X12, X6 |
 | "the reverb smears" | the tail runs into the next hit, or reverb on low parts | `mix.md` X9 |

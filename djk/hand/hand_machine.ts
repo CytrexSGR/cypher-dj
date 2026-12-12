@@ -162,7 +162,7 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
     + 'one undo step; conditions and chance are rendered into notes (hit lists, swing, retrig, euclid already in); locks and kits become relative clip '
       + 'envelopes; one instrument track per machine track that sounds, silent tracks are not created and are listed in the report; '
     + 'equal windows of a pattern become linked clips; gruppe_id of an earlier result adds clips to that group; I read rev myself when you give none; answers '
-      + '{rev, projekt, bericht}; also refused: verlauf_leer). '
+      + '{rev, gruppe_id, spuren: [{id, nr, name, clips_zahl, clip_ids}], bericht, kern}, voll: true adds the whole project (80 to 280 KB); also refused: verlauf_leer). '
     + 'Notation (no brackets; length, speed, shuffle 51..80 and kit are optional): `muster 3 2bar` or `muster 3 6b` opens pattern slot 3 (the '
       + 'length is the default of its '
       + 'tracks); `spur 1 1bar speed 1/2 shuffle 66 kit cutoff .4 k7 .2` is the cell of track 1 and replaces it whole (kit = the knob values at launch); '
@@ -233,6 +233,7 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       ab_beat: { type: 'number', minimum: 0, description: 'arrangement: start beat of the first clip (default 0)' },
       gruppe_id: { type: 'string', description: 'arrangement: the group of an earlier result; clips go to its tracks matched by name' },
       rev: { type: 'integer', minimum: 0, description: 'arrangement: project revision, default the current one' },
+      voll: { type: 'boolean', description: 'arrangement: true = the whole project in the answer (80 to 280 KB); default: rev, gruppe_id, the tracks of the report with ids and clip ids, bericht, kern' },
       ziel: { type: ['integer', 'string'],
         description: 'kanal: the unit (a track number 1..16, 1 or 2 on an RB-338) or the string "master" for the master column' },
       fader_db: { type: 'number', minimum: -200, maximum: 6, description: 'kanal: the fader in dB' },
@@ -296,7 +297,7 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
           if (typeof r !== 'number') return { code: 409, j: { fehler: 'kein_projekt', text: 'open or create a project first (proj_oeffnen, proj_neu)' } };
           d.rev = r;
         }
-        return httpGrund('POST', '/proj/maschine_arrangement', d);
+        return httpGrund('POST', p.voll === true ? '/proj/maschine_arrangement' : '/proj/maschine_arrangement?antwort=kurz', d);
       }
       if (p.aktion === 'muster') {
         if (p.was !== 'kopieren' && p.was !== 'leeren') return falsch('was: kopieren or leeren expected');

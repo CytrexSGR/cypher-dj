@@ -38,6 +38,9 @@ time.sleep(float(dauer))
 if modus == "fehl":
     sys.stderr.write("RuntimeError: kaputt " + name + "\n")
     sys.exit(2)
+if modus == "ohne_takt":
+    sys.stderr.write("einzeln: ohne_takt: zu wenige Schlaege: 0 < 8\n")
+    sys.exit(3)
 if modus == "still":
     sys.exit(0)
 os.makedirs(os.path.join(d, "fertig"), exist_ok=True)
@@ -73,13 +76,14 @@ def _warte_bis(bedingung, frist=10.0):
     return bedingung()
 
 
-def stub_stufe(d: Path, name: str, braucht=(), dauer=0.0, fehl=(), still=(), marke="", nacht=True) -> stufen.Stufe:
-    """A stage whose command is the stub above. `fehl`: shas for which it exits 2, `still`: shas for which it exits 0 and writes nothing."""
+def stub_stufe(d: Path, name: str, braucht=(), dauer=0.0, fehl=(), still=(), marke="", nacht=True, taktlos=()) -> stufen.Stufe:
+    """A stage whose command is the stub above. `fehl`: shas for which it exits 2, `still`: shas for which it exits 0 and writes nothing,
+    `taktlos`: shas for which it exits 3 with the reason line of a track without a beat."""
     def fertig(sha, pfad, ctx):
         return (d / "fertig" / f"{name}-{sha}").exists()
 
     def befehl(sha, pfad, ctx):
-        modus = "fehl" if sha in fehl else "still" if sha in still else "ok"
+        modus = "fehl" if sha in fehl else "still" if sha in still else "ohne_takt" if sha in taktlos else "ok"
         return [PY, "-c", STUB, name, sha, str(d), str(dauer), modus, marke]
 
     return stufen.Stufe(name, "1", nacht, 1.0, tuple(braucht), fertig, befehl, 256)
@@ -254,6 +258,46 @@ def test_a_stage_that_fails_twice_gives_error_and_the_next_track_runs(tmp_path, 
     zeile = auftrag.Auftrag(tmp_path / "zustand" / pfade.AUFTRAG).zeile(shas[0])
     assert zeile.stufe == "analyse" and zeile.grund == "RuntimeError: kaputt analyse" and zeile.versuche == 1
     assert _stand(tmp_path)["fehler"] == 1 and _stand(tmp_path)["letzte_nacht"]["fehler"] == 1
+
+
+def test_a_track_without_a_beat_is_booked_as_such_after_one_attempt_and_is_no_error(tmp_path, d):
+    shas = _posten(tmp_path, 3)
+    liste = [stub_stufe(d, "analyse", taktlos={shas[0]}), stub_stufe(d, "inhalt", braucht=("analyse",))]
+    assert _lauf(tmp_path, liste).laufe() == 0
+    z = _zustaende(tmp_path)
+    assert (z[shas[0]], z[shas[1]], z[shas[2]]) == ("ohne_takt", "fertig", "fertig")
+    assert [w for w, n, s in aufnahmen(d) if s == shas[0]] == ["start"]                     # a beat that is not there does not come back on a second try
+    assert not [1 for w, n, s in aufnahmen(d) if s == shas[0] and n == "inhalt"]            # what needs the analysis is skipped, as after any failure
+    zeile = auftrag.Auftrag(tmp_path / "zustand" / pfade.AUFTRAG).zeile(shas[0])
+    assert zeile.stufe == "analyse" and "ohne_takt: zu wenige Schlaege" in zeile.grund and zeile.versuche == 1
+    st = _stand(tmp_path)
+    assert (st["ohne_takt"], st["fehler"], st["fertig"]) == (1, 0, 2)
+    assert st["letzte_nacht"]["ohne_takt"] == 1 and st["letzte_nacht"]["fehler"] == 0 and st["letzte_nacht"]["gruende"] == {}
+    ende = [x for x in _journal(tmp_path) if x.get("ereignis") == "ende"][-1]
+    assert ende["ohne_takt"] == 1 and ende["fehler"] == 0
+    assert [x for x in _journal(tmp_path) if x.get("ereignis") == "ohne_takt"][0]["sha"] == shas[0]
+    assert not [x for x in _journal(tmp_path) if x.get("ereignis") == "fehler"]
+
+
+def test_many_tracks_without_a_beat_in_a_row_do_not_trip_the_series_brake(tmp_path, d):
+    shas = _posten(tmp_path, 12)
+    assert _lauf(tmp_path, [stub_stufe(d, "analyse", taktlos=set(shas[:10]))]).laufe() == 0          # the brake's rc is 7
+    z = _zustaende(tmp_path)
+    assert sorted(z.values()) == ["fertig"] * 2 + ["ohne_takt"] * 10 and "halt" not in _stand(tmp_path)
+
+
+def test_a_real_error_beside_the_missing_beat_stays_an_error(tmp_path, d):
+    shas = _posten(tmp_path, 1)
+    liste = [stub_stufe(d, "analyse", taktlos=set(shas)), stub_stufe(d, "welle_cue", fehl=set(shas))]
+    assert _lauf(tmp_path, liste).laufe() == 0
+    z = auftrag.Auftrag(tmp_path / "zustand" / pfade.AUFTRAG).zeile(shas[0])
+    assert z.zustand == "fehler" and z.stufe == "welle_cue"
+
+
+def test_the_counters_of_a_restarted_night_carry_the_tracks_without_a_beat():
+    v = lauf.vorher_aus(json.dumps({"von": "2026-12-11T01:00:00", "fertig": 5, "fehler": 1, "ohne_takt": 4, "ohne_datei": 2}))
+    assert v["ohne_takt"] == 4 and v["fertig"] == 5
+    assert lauf.vorher_aus(json.dumps({"von": "2026-12-11T01:00:00"}))["ohne_takt"] == 0
 
 
 def test_the_morning_summary_counts_failures_by_kind_unreachable_tracks_and_the_time_waiting_for_music(tmp_path, d):

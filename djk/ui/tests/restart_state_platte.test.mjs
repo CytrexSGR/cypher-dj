@@ -314,7 +314,7 @@ async function wartenderPlan(u, faelligVor) {
 test('a waiting plan whose due time is long past is not sent when the page comes back, only the owners are adopted', async (t) => {
   const u = umgebung(t);
   await wartenderPlan(u, 600_000);   // due 10 minutes ago
-  const { o, log, gesendet } = u.neu();
+  const { o, log, gesendet } = u.neu({ systemstartMs: 0 });
   o.ladeNeustartStand();
   willkommen(o, 5, 30_000_000); neustart(o, 5, 1000);   // the same kern life, ten minutes later
   await warte(900);
@@ -327,7 +327,7 @@ test('a waiting plan whose due time is long past is not sent when the page comes
 test('a waiting plan that is only a little late (the page was away a second or two) is still sent', async (t) => {
   const u = umgebung(t);
   await wartenderPlan(u, 2_000);   // due 2 s ago
-  const { o, gesendet } = u.neu();
+  const { o, gesendet } = u.neu({ systemstartMs: 0 });
   o.ladeNeustartStand();
   willkommen(o, 5, 30_000_000); neustart(o, 5, 1000);
   await warte(900);
@@ -345,7 +345,7 @@ test('a higher generation, but the kern restarted long before the page came back
   const j = JSON.parse(fs.readFileSync(u.datei, 'utf8'));
   j.geschrieben = Date.now() - 3_600_000;   // a quiet set writes nothing for long: the write time is no age limit, the samples are
   fs.writeFileSync(u.datei, JSON.stringify(j));
-  const { o, log, gesendet } = u.neu();
+  const { o, log, gesendet } = u.neu({ systemstartMs: 0 });   // an hour-old file must not depend on the machine's uptime (a runner up for 10 min dropped it as vor_systemstart)
   o.ladeNeustartStand();
   willkommen(o, 4, 200_000_000);   // an hour and more after the continuation
   neustart(o, 4, 1_000_000);

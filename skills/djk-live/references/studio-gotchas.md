@@ -106,9 +106,9 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   names the closed strip per place with the call that opens it as a ramp (`regler pad/1/fader -8 4`), and the `klingt` of a
   stream write says so too. Raise the container fader as a ramp. Container strip faders end at 0 dB (`ausserhalb_bereich` above).
 - **When it is not clear which strip holds the Strudel module, try the four container faders.** The ones that accept open
-  silently; a place that holds a track, a machine or a project without places refuses with `kein_hoerschein`, and that
-  refusal is the tell that this strip is NOT a bare module (in one set `deck/2`, `pad/1` and `pad/2` opened, `deck/1`
-  held a groove machine and refused, and `pad/1` turned out to be the Strudel strip).
+  silently; a place that holds a track or a project without places refuses with `kein_hoerschein`, and that
+  refusal is the tell that this strip is NOT a bare module (a machine place opens like a module, so it does not tell
+  them apart: read `ueberblick` for the place types).
 - **A container strip can carry a large `trim` of its own, and the master pays for it.** In one session a container sat at
   trim +15.1 dB: with the streams at ordinary faders the strip measured -2.1 dBFS and the master peaked at -1.4, and nothing
   looked wrong on any stream. The tell is `pegel`: the container strip reads far hotter than its own group (`pad/1` -2.1
@@ -296,6 +296,13 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   smears every channel at once. Measured in one session: opening the skank's delay send from -16 to -6 dB raised the delay
   return's median from -31.9 to -21.3 dB and moved the master from about -12 to -11.3 in the same bars, so the throw is real
   and visible in `pegel`.
+
+- **`color/art` is global, but a channel can have its own type.** In a live session, setting `color/art 2` (DUB ECHO) turned
+  every channel's filter sweep into an echo, because the COLOR knob (`<k>/filter`) of every channel follows the global type.
+  To put one echo on one channel, write `regler <channel>/color/art` (`deck/1`, `pad/2`, `bus/1`, `erz/<n>` or `spur/<n>`) with
+  `ab: jetzt`, and leave the global type alone. `-1` (the default) follows the global type again, so undo it when the throw is
+  over. Changing the global `color/art` while two or more channels have a turned COLOR knob and no own type of their own
+  returns a notice that names them; read it before you go on.
 
 ## Things that crackle
 

@@ -294,3 +294,21 @@ test('S2 T5 error path: a failing render (rc 4) with foreign lanes leaves no sin
   assert.ok(nachher.every((n) => vorher.includes(n) || n === jetzt), `no leftover: ${nachher.join(', ')} (before: ${vorher.join(', ')})`);
   assert.ok(nachher.includes(geladen) && nachher.includes(jetzt), 'the loaded playback is still there');
 });
+
+test('Lautheit: the live project writing playbacks during the measurement does not sweep the playbacks the measurement still renders from (finding 10)', async (t) => {
+  const a = await aufbau(t, { tempo: 120 });
+  const h = halt(a);
+  const lauf = mitUmgebung({ ...MISCHUNG(a), ...h.env }, () => ruf(() => a.ausgabe.lautheit({})));
+  await rendertLaeuft(a, 2);                                            // two renders hold; the others are still waiting for a slot
+  // the project is edited while they run: every edit writes a new playback, and the sweep keeps only the last BEHALTE (5)
+  const gemessen = a.protokoll.wiedergaben.map((w) => w.nr);
+  for (let i = 0; i < 8; i++) a.zugang.schreibeWiedergabe(a.projekt());
+  for (const n of gemessen) assert.ok(fs.existsSync(path.join(a.arbeitsordner, `wiedergabe-${n}.json`)), `the playback ${n} of the measurement is still there`);
+  h.weiter();
+  const r = await lauf;
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body.spuren.map((s) => [s.nr, s.stumm]), [[1, false], [2, false], [3, false]]);
+  // after the run the held files are released: the next playbacks sweep them like any other
+  for (let i = 0; i < 8; i++) a.zugang.schreibeWiedergabe(a.projekt());
+  assert.ok(!fs.existsSync(path.join(a.arbeitsordner, `wiedergabe-${gemessen[0]}.json`)), 'released after the run');
+});

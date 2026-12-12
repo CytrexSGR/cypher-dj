@@ -1,4 +1,5 @@
 // Sampler B task 4: the hand tool `sampler {aktion: 'kit'}` (slices to a drum kit). A stub page records every request.
+import { werkzeugVoll } from './support/proj_change_full.mjs';
 import { WERKZEUGE_IM_CODE } from './support/werkzeugzahl.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,7 +50,7 @@ test('schema: aktion has kit, nummern is an integer array, namen a string array,
 
 test('description: proposed banks, per-bank numbers, 60 s, kit_vorhanden, the way to a track and to a Strudel text, the live stream', async (t) => {
   const { c } = await verbinde(t);
-  const d = (await c.listTools()).tools.find((y) => y.name === 'sampler').description;
+  const d = werkzeugVoll('sampler', (await c.listTools()).tools.find((y) => y.name === 'sampler').description);
   assert.match(d, /low\/mid\/high/);
   assert.match(d, /bd, sd, bd become bd:0, sd:0, bd:1/);
   assert.match(d, /at most 60 s/);
@@ -170,7 +171,7 @@ test('bk_spur: asks the page for the Baukasten variant, numbers from 1 become 0-
 test('neu: a sample file is a source with bpm; bpm and datei are refused where they do not belong, without a request', async (t) => {
   const { c, gesehen } = await verbinde(t, () => [200, { schnitt: { id: 'brk-0001', bpm: 174 } }]);
   const x = (await c.listTools()).tools.find((y) => y.name === 'sampler');
-  assert.deepEqual(x.inputSchema.properties.quelle.properties.art.enum, ['loop', 'modul', 'datei']);
+  assert.deepEqual(x.inputSchema.properties.quelle.properties.art.enum, ['loop', 'modul', 'datei', 'pfad']);
   assert.deepEqual([x.inputSchema.properties.bpm.minimum, x.inputSchema.properties.bpm.maximum], [40, 300]);
   const r = await sampler(c, { aktion: 'neu', quelle: { art: 'datei', ref: 'Live Core Library/Loops/Drums/Full/Break Scatty 174 bpm.wav' }, bpm: 174, name: 'Scatty Break', methode: 'anschlag' });
   assert.ok(!r.isError, JSON.stringify(r));

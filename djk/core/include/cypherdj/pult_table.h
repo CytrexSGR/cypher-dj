@@ -21,7 +21,7 @@ inline constexpr int PULT_ALIAS_STROEME[PULT_ALIAS_STROEME_N] = {1, 2, 3, 5, 6, 
 inline constexpr int PULT_MIX_INDEX_N = 9;
 inline constexpr const char* PULT_MIX_INDEX[PULT_MIX_INDEX_N] = {"deck/1", "deck/2", "pad/1", "pad/2", "bus/1", "bus/2", "bus/3", "bus/4", "master"};
 
-inline constexpr int PULT_ZUG_N = 40;
+inline constexpr int PULT_ZUG_N = 41;
 inline constexpr const char* PULT_ZUG_SUFFIX[PULT_ZUG_N] = {
     "fader",
     "trim",
@@ -32,6 +32,7 @@ inline constexpr const char* PULT_ZUG_SUFFIX[PULT_ZUG_N] = {
     "kill/mitte",
     "kill/hoch",
     "filter",
+    "color/art",
     "send/1",
     "send/2",
     "send/3",
@@ -65,7 +66,7 @@ inline constexpr const char* PULT_ZUG_SUFFIX[PULT_ZUG_N] = {
     "util/dc",
 };
 
-inline constexpr int PULT_BUS_N = 49;
+inline constexpr int PULT_BUS_N = 50;
 inline constexpr const char* PULT_BUS_SUFFIX[PULT_BUS_N] = {
     "fader",
     "trim",
@@ -76,6 +77,7 @@ inline constexpr const char* PULT_BUS_SUFFIX[PULT_BUS_N] = {
     "kill/mitte",
     "kill/hoch",
     "filter",
+    "color/art",
     "send/1",
     "send/2",
     "send/3",

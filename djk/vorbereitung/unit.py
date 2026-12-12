@@ -31,6 +31,8 @@ KIND_STOP_S = 3                         # TimeoutStopSec: SIGTERM, then SIGKILL 
 LAEUFER_SPEICHER = "2G"
 LAEUFER_STOP_S = 15                     # TimeoutStopSec of the runner: it ends its children (3 s each) and writes its state first
 NACHT = "nacht.json"                    # config of the night window, in the state folder: {"von": "01:00", "bis": "08:00", "jobs": 3}
+GNADE_S = 300                           # the runner unit lives this long past the window end (`RuntimeMaxSec` = window + grace): the runner ends itself at
+                                        # the end, stops its children and writes `ende`; the backstop must not hit that very moment (night 2026-12-10)
 JOBS_MAX = 3                            # three children of 8G fit the 28G slice
 _UHRZEIT = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 DJK = Path(__file__).resolve().parents[1]
@@ -102,13 +104,14 @@ def kind_argumente(befehl: list[str], *, nr: int, instanz: str = "", speicher_mb
 def laeufer_argumente(art: str, befehl: list[str], *, instanz: str = "", zeitlimit_s: int | None = None, cwd: str | None = None,
                       umgebung: dict[str, str] | None = None, kalender: str | None = None) -> list[str]:
     """`systemd-run` arguments for the runner unit (not waited for): it lies in the same slice as its children. `zeitlimit_s` is the window's
-    end as a `RuntimeMaxSec` backstop. `kalender` (a systemd calendar expression) makes the same call a transient timer that starts the runner."""
+    length; the backstop `RuntimeMaxSec` is that plus `GNADE_S`, so the runner's own end at the window end is never cut off by systemd.
+    `kalender` (a systemd calendar expression) makes the same call a transient timer that starts the runner."""
     if not befehl:
         raise ValueError("a runner needs a command")
     eig = [f"CPUWeight={SCHEIBE_GEWICHT}", f"Nice={KIND_NICE}", "IOSchedulingClass=idle", f"MemoryMax={LAEUFER_SPEICHER}", "MemorySwapMax=0",
            f"TimeoutStopSec={LAEUFER_STOP_S}"]
     if zeitlimit_s:
-        eig.append(f"RuntimeMaxSec={int(zeitlimit_s)}")
+        eig.append(f"RuntimeMaxSec={int(zeitlimit_s) + GNADE_S}")
     a = ["systemd-run", "--user", "--collect", f"--slice={scheibe(instanz)}", f"--unit={laeufer_einheit(art, instanz)}"]
     if kalender:
         a += [f"--on-calendar={kalender}", "--timer-property=AccuracySec=1s"]
@@ -177,7 +180,7 @@ def _lauf_befehl(python: str, jobs: int, bis: str, nacht: bool) -> list[str]:
 
 def nacht_argumente(nacht: Nacht, *, instanz: str = "", python: str | None = None, cwd: str | None = None, umgebung: dict[str, str] | None = None,
                     befehl: list[str] | None = None) -> list[str]:
-    """The runner unit of the night, started now: `--bis` is the window end (that time today), `RuntimeMaxSec` the window length."""
+    """The runner unit of the night, started now: `--bis` is the window end (that time today), `RuntimeMaxSec` the window length plus the grace period."""
     return laeufer_argumente("nacht", befehl or _lauf_befehl(python or sys.executable, nacht.jobs, nacht.bis, True), instanz=instanz,
                              zeitlimit_s=nacht.dauer_s, cwd=cwd or str(DJK), umgebung=umgebung)
 
@@ -202,7 +205,7 @@ def zeitplan_argumente(nacht: Nacht, *, instanz: str = "", python: str | None = 
 def jetzt_argumente(nacht: Nacht, *, instanz: str = "", python: str | None = None, cwd: str | None = None, umgebung: dict[str, str] | None = None,
                     jetzt: datetime | None = None, bis: datetime | None = None) -> list[str]:
     """The page's "start now": its own runner unit `cypherdj-vorbereitung-jetzt[-<i>]`, no timer. It ends at the next window end (or `bis`), given as
-    the absolute form because the evening runs across midnight; `RuntimeMaxSec` is the time until then."""
+    the absolute form because the evening runs across midnight; `RuntimeMaxSec` is the time until then plus the grace period."""
     t = jetzt or datetime.now()
     ende = bis if bis is not None else (lambda e: e if e > t else e + timedelta(days=1))(_uhr(t, nacht.bis))
     if ende <= t:

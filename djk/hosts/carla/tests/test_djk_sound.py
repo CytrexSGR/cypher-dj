@@ -111,3 +111,37 @@ def test_bass_param_ausserhalb_oder_unlesbar_sendet_nichts(monkeypatch):
     with pytest.raises(SystemExit):  # param ohne Wert: argparse-Fehler wie die anderen Unterbefehle
         dk.main(["--instanz", "f", "bass", "param", "Cutoff"])
     assert gesendet == []
+
+
+def _fxp(pfad, programmname):
+    # a minimal fxp: only the 60-byte header carries the program name (the part alias_von reads)
+    import struct
+    kopf = struct.pack(">4si4si4sii28si", b"CcnK", 0, b"FPCh", 1, b"cjs3", 1, 1, programmname.encode(), 0)
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    pfad.write_bytes(kopf)
+
+
+def test_klang_name_im_studio_und_im_dateinamen_finden_denselben_klang(tmp_path):
+    # finding 8: the studio reports the program name inside the file ("Softsuit"), the list has the file name ("Keys/Soft Suitcase")
+    eigene, werk = tmp_path / "e", tmp_path / "w"
+    eigene.mkdir()
+    _fxp(werk / "Keys" / "Soft Suitcase.fxp", "Softsuit")
+    _fxp(werk / "Keys" / "Organ 1.fxp", "Organ 1")
+    assert dk.liste_voll(eigene, werk, "softsuit") == [("factory", "Keys/Soft Suitcase", "Softsuit")]
+    assert dk.liste_voll(eigene, werk, "suitcase") == [("factory", "Keys/Soft Suitcase", "Softsuit")]
+    assert dk.liste_voll(eigene, werk, "organ") == [("factory", "Keys/Organ 1", "")], "no alias when the names agree"
+    soll = werk / "Keys" / "Soft Suitcase.fxp"
+    for schreibweise in ("Keys/Soft Suitcase", "Softsuit", "softsuit", "Soft Suitcase", "keys/soft  suitcase", "SOFT-SUITCASE"):
+        assert dk.finde_klang(schreibweise, eigene, werk) == soll, schreibweise
+    with pytest.raises(FileNotFoundError):
+        dk.finde_klang("Softsuite", eigene, werk)
+
+
+def test_klang_alias_mehrdeutig_nennt_die_kandidaten(tmp_path):
+    eigene, werk = tmp_path / "e", tmp_path / "w"
+    eigene.mkdir()
+    _fxp(werk / "Keys" / "EP 1.fxp", "EP 1")
+    _fxp(werk / "Pads" / "EP 1.fxp", "EP 1")
+    with pytest.raises(FileNotFoundError, match="ambiguous: Keys/EP 1, Pads/EP 1"):
+        dk.finde_klang("ep1", eigene, werk)
+    assert dk.finde_klang("Pads/EP 1", eigene, werk) == werk / "Pads" / "EP 1.fxp"

@@ -2,7 +2,7 @@
 
 Read this when you write a value on an automation lane or a lane answers `lane_treibt`, when a clip envelope is to drive a Surge parameter (`huellkurve_setzen`), when a key is to be read
 from audio (`harmonie`), when a groove is easier to say as rows (`tracker`), when you compare or restore a saved version, when you continue a draft that came out of a jam, or when
-`proj_aendern` answers the hint `wiedergabe_neu_geladen` or `clips_ueberlappen`. The tool descriptions hold the arguments; this card holds the order of work and the mistakes.
+`proj_aendern` answers the hint `wiedergabe_neu_geladen` or `clips_ueberlappen`. The arguments of a `proj_aendern` command are in `proj_befehl {befehl}`, those of the other tools in their descriptions; this card holds the order of work and the mistakes.
 
 ## Lanes
 

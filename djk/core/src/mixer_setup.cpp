@@ -76,6 +76,8 @@ Mixer::Mixer(const sw::ReglerTabelle& tab) : tab_(tab), n_regler_(tab.anzahl()) 
         } else {
           z.rolle = MixRolle::spaeter;   // a row the suffix table does not know: the mapping test turns red on it
         }
+      } else if (d.rolle == sw::Rolle::color_art_kanal) {
+        z.rolle = MixRolle::color_art_kanal;
       } else if (d.rolle >= sw::Rolle::komp_an && d.rolle <= sw::Rolle::komp_sc && k < MIX_QUELLEN) {
         z.rolle = MixRolle::komp;
         z.feld = static_cast<int8_t>(static_cast<int>(d.rolle) - static_cast<int>(sw::Rolle::komp_an));
@@ -119,6 +121,7 @@ Mixer::Mixer(const sw::ReglerTabelle& tab) : tab_(tab), n_regler_(tab.anzahl()) 
     else if (z.rolle == MixRolle::xseite) xseite_[PRODUKTION_ZUG].w = tab.def(r).vorgabe;
     else if (z.rolle == MixRolle::pfl) pfl_[PRODUKTION_ZUG].w = tab.def(r).vorgabe;
   }
+  color_art_k_[PRODUKTION_ZUG].w = -1.0f;   // the hidden strip has no row: it follows the global type like before
   if (const auto fd = dsp::regler_aus_pfad("fader")) kz_[PRODUKTION_ZUG]->setze_sofort(*fd, 0.0f);
   for (int k = 0; k < MIX_ZUEGE; ++k) ziel_ist_[k] = ganz(ziel_[k].w);
 }
@@ -140,6 +143,7 @@ Mixer::Wert* Mixer::wert_von(int regler) {
     case MixRolle::master_pfl: return &master_pfl_;
     case MixRolle::color_art: return &color_art_;
     case MixRolle::color_param: return &color_param_;
+    case MixRolle::color_art_kanal: return &color_art_k_[z.kanal];
     case MixRolle::komp: return &komp_w_[z.kanal][z.feld];
     case MixRolle::werkzeug:
       return z.werkzeug == MixWerkzeug::spektrum ? &wz_spektrum_kanal_ : &wz_w_[z.kanal][wz_versatz(z.werkzeug) + z.feld];

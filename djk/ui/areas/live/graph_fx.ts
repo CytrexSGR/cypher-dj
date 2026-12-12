@@ -51,6 +51,8 @@ export function merkeGraph(this: Oberflaeche, kanalKern: string, name: string): 
   delete this.graphBesitzer[kanal];   // a graph this server did not load: the owner is unknown
   this.opt.log?.({ typ: 'graph_vom_kern', kanal, vorher, name });
   this.setzeGraphenGeladen(neu);
+  this.graphGedaechtnis.graphVomKern(kanal, name);   // t_383b9499
+  if (name === '' && vorher !== '') this.graphGedaechtnis.kernLeert(kanal, vorher);   // the erzeuger's midi announce drops a stream's graph: it comes back
 }
 export function fragGraphen(this: Oberflaeche, grund: string): void {
   this.kern.sende('/k/graph/frage', { id: Number(++this.id), quelle: 'andreas' });
@@ -125,7 +127,10 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
   }
   // S18: streams 5..10 are played by the multi-stream erzeuger (djk/start/djk-stroeme). Without a fresh heartbeat nobody would
   // play the graph: say so instead of loading a silent one. Taking a graph off never needs the process (the kern replays the stored target).
-  if (erz && name !== '' && istBkStrom(strom) && !this.erzeugerLebt(strom)) {
+  // Not for the restore after a kern restart (`wieder`): the heartbeat is written once per bar and only after the first /uhr, so right after a restart it is
+  // stale (or the process restarts with the kern) and every Baukasten stream was refused, silently. The graph sounded before; the erzeuger plays it again
+  // once it ticks (this was the loss of streams 5 to 9 after a restart, kanban t_383b9499).
+  if (erz && name !== '' && istBkStrom(strom) && !o.wieder && !this.erzeugerLebt(strom)) {
     return { code: 409, j: { fehler: 'kein_erzeuger', strom, text: `no erzeuger process serves stream ${strom} (${kanal}); start it with djk/start/djk-stroeme${instanz() ? ` --instanz ${instanz()}` : ''}` } };
   }
   // An effect graph on a stream channel is a project edit (bk insert on the strom track), not a message to the core
@@ -148,6 +153,7 @@ export async function graphSetzen(this: Oberflaeche, d: Record<string, unknown>,
     this.setzeGraphenGeladen(neu);
     if (name === '') delete this.graphBesitzer[kanal]; else this.graphBesitzer[kanal] = quelle;   // after the push: merkeGraph is not involved here
     this.merkeNeustartStand();
+    this.graphGedaechtnis.graphGesetzt(kanal, name, quelle);   // t_383b9499: survives djk-stop
   } else if (quittung && GRAPH_ABGELEHNT.includes(quittung.status) && vorher.length) {
     // an explicit refusal: the running graph keeps its own values, not the defaults of the graph that was refused (no answer at all keeps the pushed rows:
     // the load may still happen, the page's graph list shows the truth)

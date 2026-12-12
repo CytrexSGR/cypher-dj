@@ -43,8 +43,11 @@ import {
 import { pfadVon, pfadVonGruppe, reglerAusProjekt, rendere, schluesselPlan, schluesselReturns, type Pfad, type RenderAntwort, type SchluesselPlan }
   from '../../project/render.ts';
 import { streifenSicht } from './loudness_streifen.ts';
+import { haltePlayback } from '../../project/playback.ts';
 import { messeLautheit, type Lautheit } from '../../project/loudness.ts';
 import { mitGrenze } from '../../project/pool.ts';
+import { AnalyseAuftraege } from './analysis_job.ts';
+import { BEHALTE } from '../../project/playback.ts';
 import { dauerMs, fristMsKarte, hatKarte, renderBpm, stempelKarte, type TempoEintrag } from '../../project/tempo_rechnung.ts';
 import {
   GRUND_RUHT, OHNE_LAUTHEIT, RENDER_PARALLEL, STILLE_DB, Zeilen, leseKurve, leereReihe, messeRender, ruhendeClips, stilleAngaben, untermessgrenze, type
@@ -67,6 +70,9 @@ import {
 } from './output_controls.ts';
 import { exportiere, exportiereMidi, exportiereSpuren, zeigeExport } from './output_export.ts';
 import { zusammenfuehre, bounce, resample } from './output_bounce.ts';
+import { rendereStreifen } from './output_streifen.ts';
+import { zaehleCpus } from './output_cpus.ts';
+export { zaehleCpus };
 export * from './output_controls.ts';
 export {
   STILLE_DB, kurvenFenster, kurvenReihe, ruhendeClips, untermessgrenze, type GruppenLautheit, type LautheitAntwort, type SpurLautheit,
@@ -93,6 +99,11 @@ export interface AusgabeOptionen {
   katalogPfad?: (sha: string) => { pfad: string; name?: string } | null;   // ANALYZE slice 2: a catalogue sha to its file (the server hands the session's)
   referenz?: Partial<import('./sound_reference.ts').KlangReferenzOptionen>;   // test hook: injected measuring, programs
   erlaubt?: () => Wurzel[];       // export to a chosen folder: the folders `ordner` may name (Vorgabe erlaubteWurzeln(): home and the mounts)
+  // analysis strips (urteil, alle_paare): renders in flight at once (Vorgabe: min(8, size of analyseCpus, else cores - 4), at least 1)
+  analyseParallel?: number;
+  // CPU mask of the analysis renders (taskset list; Vorgabe CYPHERDJ_STEMS_CPUS, the CPUs off the real-time kern; none: no pinning)
+  analyseCpus?: string;
+  analyseVerwaistMs?: number;     // a running urteil job nobody asked about for this long is cancelled and frees the lock (Vorgabe 20 min)
   renderParallel?: number;        // loudness: renders in flight at once (Vorgabe 2; BEHALTE 5: previous loaded + loaded + export + 2)
   streifenVoll?: boolean;         // C5-1: true = every per-strip loudness render carries the whole project (the old way; test hook and emergency switch)
   hostWarteMs?: number;           // 2026-12-04: a host stage that is still starting is waited for this long before a real-time export refuses (Vorgabe 20000)
@@ -134,8 +145,13 @@ export class Ausgabe {
   private letzteMeldungMs = Date.now();
   private readonly wartend = new Map<string, (e: FreezeEnde) => void>();
   readonly abbruch = new Map<number, string>();
+  /** The urteil jobs: progress, waiting in slices, cancel, orphan release (analysis_job.ts). */
+  readonly analyseAuftraege: AnalyseAuftraege<unknown>;
 
-  constructor(ctx: BereichKontext, zugang: ProjZugang, opt: AusgabeOptionen = {}) { this.ctx = ctx; this.zugang = zugang; this.opt = opt; }
+  constructor(ctx: BereichKontext, zugang: ProjZugang, opt: AusgabeOptionen = {}) {
+    this.ctx = ctx; this.zugang = zugang; this.opt = opt;
+    this.analyseAuftraege = new AnalyseAuftraege({ verwaistMs: opt.analyseVerwaistMs });
+  }
 
   // für Tests: läuft gerade etwas, wartet noch ein Freeze, merkt sich noch ein Befehl seinen Abbruchgrund?
   zustand(): { lauf: AusgabeLauf | null; wartend: number; abbruch: number } {
@@ -146,6 +162,7 @@ export class Ausgabe {
   // finally frei), statt den Stopp bis zur Stille-Grenze oder zur Frist zu halten; ein neuer Lauf wird abgelehnt.
   schliesse(): void {
     this.geschlossen = true;
+    this.analyseAuftraege.schliesse();
     this.renderAbbruch?.abort(); this.abgabeAbbruch?.abort();
     this.zu.abort();
     // F4: render, delivery conversion and loudness measurement are their own process groups, they would live on
@@ -210,7 +227,10 @@ export class Ausgabe {
     // 1.8 T9 (AK26): a recording holds the lock from before its start until its take is placed; freeze, export, loudness, merge and bounce wait for it
     // (checked before the transport state, so the refusal names the recording, not the transport)
     if (this.zugang.aufnahmeAktiv?.()) fehl('beschaeftigt', 'a recording is running; this waits until it is done');
-    if (this.lauf) fehl('beschaeftigt', `${LAUF_TEXT[this.lauf.art]} is running`);
+    if (this.lauf) {
+      const abbruch = this.lauf.art === 'analyse' && this.analyseAuftraege.laeuft() ? '; cancel it with proj_analyse abbrechen: true' : '';
+      fehl('beschaeftigt', `${LAUF_TEXT[this.lauf.art]} is running${abbruch}`);
+    }
   }
   belege(l: AusgabeLauf): void {
     if (this.geschlossen) fehl('beschaeftigt', 'the server is shutting down');
@@ -520,14 +540,14 @@ export class Ausgabe {
   // One offline render of the loaded export playback `nr` into `aus` with a controls file: the part that lautheit() and the per-track export share.
   // The caller owns this.renderAbbruch (set before, cleared after) and removes the files.
   rendereTeil(o: { p: Projekt; nr: number; von: number; bis: number; aus: string; reglerDatei: string; regler: Record<string, number>;
-    nurSchluessel: string[]; trockenAus: boolean; env?: Record<string, string> }): Promise<RenderAntwort> {
+    nurSchluessel: string[]; trockenAus: boolean; env?: Record<string, string>; cpus?: string }): Promise<RenderAntwort> {
     fs.writeFileSync(o.reglerDatei, JSON.stringify(o.regler));
     const dauer = dauerMs(o.p, o.von, o.bis);
     return rendere({ programm: (this.opt.render ?? (() => [renderProgramm()]))(), nr: o.nr, von_beat: o.von, bis_beat: o.bis, bpm: renderBpm(o.p, o.von),
       aus: o.aus, arbeitsordner: this.zugang.arbeitsordner(), spurRegler: o.reglerDatei, ohneZustand: true, instanz: (this.opt.instanz ?? instanz)(),
       // 1.10: alle am PM, damit die Summe dem Standard-Export gleicht (AK24)
       zeitlimitMs: Math.ceil(4 * dauer) + 60_000, abbruch: this.renderAbbruch!.signal, abgriff: 'produktion', nurSchluessel: o.nurSchluessel,
-      trockenAus: o.trockenAus, env: o.env });
+      trockenAus: o.trockenAus, env: o.env, cpus: o.cpus });
   }
 
   async exportiereMidi(d: Record<string, unknown>): Promise<ExportMidiAntwort> { return exportiereMidi(this, d); }
@@ -558,6 +578,9 @@ export class Ausgabe {
     let tmp: string | null = null;
     try {
       const { jetzt, p, w } = await this.friereEinUndSchreibe('loudness measurement');
+      // renders for minutes from the playback it started on: held, so edits of the live project (new playbacks, sweep keeps BEHALTE) cannot remove it
+      // (datei_fehlt)
+      const frei0 = haltePlayback(this.zugang.arbeitsordner(), w.nr);
       try {
         const dir = tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-lautheit-'));
         this.renderAbbruch = new AbortController();
@@ -579,7 +602,8 @@ export class Ausgabe {
           ...a: [string, Record<string, number>]): Promise<Messung> => {
           const q = this.opt.streifenVoll ? null : streifenSicht(p, pf, pl, s, behalte ?? pl.spuren);
           const einzel = q ? this.zugang.schreibeWiedergabe(q) : this.schreibeOhneFremdeLanes(p, s, behalte);
-          try { return await render(a[0], a[1], einzel?.nr, pl.ids); } finally { if (einzel) fs.rmSync(einzel.datei, { force: true }); }
+          const frei = einzel ? haltePlayback(this.zugang.arbeitsordner(), einzel.nr) : null;
+          try { return await render(a[0], a[1], einzel?.nr, pl.ids); } finally { frei?.(); if (einzel) fs.rmSync(einzel.datei, { force: true }); }
         };
         const eintrag = <T>(kopf: object, m: Messung, mehr: object = {}): T =>
           ({ ...kopf, ...m.l, spitze_db: m.r.spitze_db, stumm: m.r.spitze_db <= STILLE_DB, unter_messgrenze: m.unter, ...mehr }) as T;
@@ -639,6 +663,7 @@ export class Ausgabe {
         this.ctx.log({ typ: 'proj_lautheit', slug: jetzt.slug, nr: w.nr, von_beat: von, bis_beat: bis, spuren: spuren.length });
         return antwort;
       } finally {
+        frei0();
         this.renderAbbruch = null;
         fs.rmSync(w.datei, { force: true });                             // die Export-Wiedergabe verdrängt sonst die geladene (BEHALTE 5)
         if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
@@ -694,47 +719,17 @@ export class Ausgabe {
     return { id: q.art === 'master' ? 'master' : q.id ?? '', kette: kette.length, eq: beste };
   }
 
-  /** ANALYZE slice 1: renders the strips `quellen` (one render each, as lautheit() renders that kind) under the output lock `{art: 'analyse'}` and hands the
-   *  WAVs to `nimm` while they exist. A strip the mix silences is a part with `stumm: true` and no render. Everything temporary is gone when this returns,
-   *  whatever happens. Unlike lautheit() the transport may run when no track needs a freeze (the offline render does not touch the playing core). */
-  async rendereStreifen<T>(quellen: AnalyseQuelle[], von: number, bis: number, ohneFreeze: boolean,
-    nimm: (r: { rev: number; slug: string; tempo_bpm: number; tempo_karte?: TempoEintrag[];
-      /** The model the strips were rendered from (read only: copy what is needed before the first await). */
-      projekt: Projekt;
-      teile: ({ name: string; datei: string; spitze_db: number; frames: number } | { name: string; stumm: true })[] }) => Promise<T>,
-    opt: { ohneMaster?: boolean } = {}): Promise<T> {
-    return this.analyseLauf(quellen, ohneFreeze, true, async ({ jetzt, p, w, render: render0 }) => {
-      const wnr = w!.nr;
-      // B1: ohne_master takes the production master stages and its fader out of every render of this call
-      const render: typeof render0 = (name, regler, ...rest) => render0(name, opt.ohneMaster ? { ...regler, ...masterVorStufe(p) } : regler, ...rest);
-      const teile: ({ name: string; datei: string; spitze_db: number; frames: number } | { name: string; stumm: true })[] = [];
-      for (const x of quellen) {
-        if (x.art === 'spur') {
-          const s = sucheSpur(p, x.id ?? '') ?? fehl('spur_unbekannt', `there is no track ${x.id}`);
-          // as lautheit(): the base values decide only for a track without a fader/mute/solo lane; a track with nothing in the range is not rendered
-          const belegt = belegteSpuren(p, von, bis, this.zugang.maschinenLauf?.()).includes(s);
-          if ((stummImMix(p, s) && !hatLane(s)) || !belegt) { teile.push({ name: s.name, stumm: true }); continue; }
-          const einzel = this.schreibeOhneFremdeLanes(p, s);
-          try { teile.push({ name: s.name, ...await render(`spur-${s.nr}`, reglerEinzeln(s, p), einzel?.nr ?? wnr, schluesselPlan(p, s).ids) }); }
-          finally { if (einzel) fs.rmSync(einzel.datei, { force: true }); }
-        } else if (x.art === 'gruppe') {
-          const g = (p.gruppen ?? []).find((y) => y.id === x.id) ?? fehl('gruppe_unbekannt', `there is no group ${x.id}`);
-          const mit = mitgliederVon(p, g);
-          if (gruppeStummImMix(p, g) || mit.every((m) => stummImMix(p, m) && !hatLane(m))) { teile.push({ name: g.name, stumm: true }); continue; }
-          const sl = schluesselPlan(p, pfadVonGruppe(p, g));
-          const einzel = this.schreibeOhneFremdeLanes(p, mit[0], [...mit.slice(1), ...sl.spuren]);
-          try { teile.push({ name: g.name, ...await render(`gruppe-${g.nr}`, reglerGruppe(g, p), einzel?.nr ?? wnr, sl.ids) }); }
-          finally { if (einzel) fs.rmSync(einzel.datei, { force: true }); }
-        } else if (x.art === 'return') {
-          const r = (p.returns ?? []).find((y) => y.id === x.id) ?? fehl('return_unbekannt', `there is no return ${x.id}`);
-          if (returnStummImMix(p, r) || !returnGespeist(p, r)) { teile.push({ name: r.name, stumm: true }); continue; }
-          teile.push({ name: r.name, ...await render(`return-${r.nr}`, reglerReturn(r, p), wnr, schluesselReturns(p, r).map((y) => `ret/${y.nr}`), true) });
-        } else {
-          teile.push({ name: 'Master', ...await render('master', reglerAusProjekt(p), wnr) });
-        }
-      }
-      return nimm({ rev: p.rev, slug: jetzt.slug, tempo_bpm: p.tempo_bpm, ...stempelKarte(p), projekt: p, teile });
-    }, von, bis);
+  /** ANALYZE slice 1: see output_streifen.ts. */
+  rendereStreifen<T>(quellen: AnalyseQuelle[], von: number, bis: number, ohneFreeze: boolean, nimm: Parameters<typeof rendereStreifen<T>>[5],
+    opt: Parameters<typeof rendereStreifen<T>>[6] = {}): Promise<T> { return rendereStreifen(this, quellen, von, bis, ohneFreeze, nimm, opt); }
+
+  /** The CPU mask of the analysis renders: the option, else CYPHERDJ_STEMS_CPUS (the CPUs off the real-time kern). Blank: the renders are not pinned. */
+  analyseCpus(): string { return (this.opt.analyseCpus ?? process.env.CYPHERDJ_STEMS_CPUS ?? '').trim(); }
+  /** How many analysis renders run at once: the option, else min(8, the size of the CPU mask), without a mask min(8, cores - 4); at least 1. */
+  analyseGrenze(): number {
+    if (this.opt.analyseParallel !== undefined) return Math.max(1, Math.floor(this.opt.analyseParallel));
+    const maske = zaehleCpus(this.analyseCpus());
+    return Math.max(1, Math.min(8, maske > 0 ? maske : os.availableParallelism() - 4));
   }
 
   /** FIND SOUND: renders the track `spurId` (a Baukasten instrument) once per entry of `varianten` under the output lock `{art: 'analyse'}` and hands the WAVs
@@ -808,7 +803,8 @@ export class Ausgabe {
     lauf: (k: { jetzt: ProjOffen; p: Projekt; w: { nr: number; datei: string } | null;
       render: (name: string, regler: Record<string, number>, nrW: number, nurSchluessel?: string[], trockenAus?: boolean,
         env?: Record<string, string>)
-        => Promise<{ datei: string; spitze_db: number; frames: number }> }) => Promise<T>, von: number, bis: number): Promise<T> {
+        => Promise<{ datei: string; spitze_db: number; frames: number }> }) => Promise<T>, von: number, bis: number,
+    opt: { signal?: AbortSignal; cpus?: string } = {}): Promise<T> {
     await this.warteNachEigenemFreeze();
     this.belege({ art: 'analyse' });
     let tmp: string | null = null;
@@ -833,16 +829,18 @@ export class Ausgabe {
         ({ jetzt, p, w } = await this.friereEinUndSchreibe('analysis'));
       }
       try {
+        if (opt.signal?.aborted) fehl('abgebrochen', 'the analysis was cancelled');
         const dir = tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-analyse-'));
-        this.renderAbbruch = new AbortController();
-        if (this.geschlossen) this.renderAbbruch.abort();
+        const abbruch = this.renderAbbruch = new AbortController();
+        if (this.geschlossen) abbruch.abort();
+        opt.signal?.addEventListener('abort', () => abbruch.abort(), { once: true });
         let nr = 0;
         const render = async (name: string, regler: Record<string, number>, nrW: number, nurSchluessel: string[] = [], trockenAus = false,
           env?: Record<string, string>):
           Promise<{ datei: string; spitze_db: number; frames: number }> => {
           const aus = path.join(dir, `${++nr}-${name}.wav`);
           const r = await this.rendereTeil({ p, nr: nrW, von, bis, aus, reglerDatei: path.join(dir, `${nr}-${name}.json`), regler, nurSchluessel, trockenAus,
-            env });
+            env, cpus: opt.cpus });
           return { datei: aus, spitze_db: r.spitze_db, frames: r.frames };
         };
         return await lauf({ jetzt, p, w, render });
@@ -851,7 +849,11 @@ export class Ausgabe {
         if (w) fs.rmSync(w.datei, { force: true });                      // die Export-Wiedergabe verdrängt sonst die geladene (BEHALTE 5)
         if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
       }
-    } catch (e) { throw this.nachFehler(e); } finally { this.gib(); }
+    } catch (e) {
+      // a cancelled run ends in whatever the aborted render threw; the caller wants to hear that it was cancelled
+      if (opt.signal?.aborted && !this.geschlossen) throw this.nachFehler(new AusgabeFehler('abgebrochen', 'the analysis was cancelled'));
+      throw this.nachFehler(e);
+    } finally { this.gib(); }
   }
 
   /** Loudness-matched A/B of the master chain: two offline renders of the range, A = the project's master as it is, B = every master insert stage
@@ -992,4 +994,3 @@ export function ausgabeBereich(ctx: BereichKontext, zugang: ProjZugang, opt: Aus
     ereignis: (ad, f) => { a.ereignis(ad, f); uhr.nimm(ad, f); rr.klang.ereignis(ad, f); rr.mix.ereignis(ad, f); },
   };
 }
-

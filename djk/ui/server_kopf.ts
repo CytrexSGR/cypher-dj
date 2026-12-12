@@ -282,6 +282,8 @@ export const bkAbweichend = (p: string, w: number, geladen: Record<string, strin
 // the production, erz/8 is cue only: both stay out. Fader, trim, eq, kill and filter always show (a closed fader is a value); a send (1..4) only off its default.
 const LAGE_KANAL = '(?:deck\\/[1-4]|pad\\/[12]|erz\\/(?:[1-35-7]|9|10))';   // M8: the alias rows of the strom tracks (streams 9 and 10 included)
 export const LAGE_KANALZUG = new RegExp(`^${LAGE_KANAL}\\/(?:fader|trim|eq\\/|kill\\/|filter)`);
+/** The own colour type of a channel (<channel>/color/art, -1 = follows the global color/art): shown in lage only once it is set. */
+export const LAGE_FARBE = new RegExp(`^(?:${LAGE_KANAL}|bus\\/[1-4])\\/color\\/art$`);
 export const LAGE_SEND = new RegExp(`^${LAGE_KANAL}\\/send\\/[1-4]$`);
 export const LAGE_ABWEICHEND: Record<string, number> = { 'master/kleber': 0, 'duck/tiefe': 0, 'duck/release': 200, 'fx/2/rueckweg': 0, 'color/art': 0, 'color/param': 0.5 };
 

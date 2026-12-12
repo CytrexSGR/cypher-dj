@@ -163,6 +163,29 @@ Targets and passwords live on the page only. You never see or set a password; `z
   (`obs_agent_gesperrt`, 403); stopping, recording and the scene need none. Refusals: `obs_nicht_erreichbar`,
   `obs_anmeldung_abgelehnt`, `obs_version_alt` (OBS WebSocket v5 is needed), all in the reference.
 
+## Prepare a set like a DJ
+
+A DJ does not look for the sound while the room is waiting. Before the set starts, have these ready, and measure them
+instead of trusting the names:
+
+- **Voices and chops as a kit, with pad names ready.** Every spoken word or vocal chop the set will use is cut
+  (`track-analysis`, `sampler`) and put into one kit (`kits aus_dateien`, the order is the pad order) **before** the
+  set. Then write down the pad table (pad number and what it says) in your own notes, because `aus_dateien` names the pads
+  by their kind (`sd:0`, `perc:1`) and not by the file name, and a pattern can only call what it can name. Check with
+  `kits zeige {name}` that every chop is on its pad and plays (`kits vorhoeren`). A word you need but did not cut is not
+  available live.
+- **A master chain at the target loudness.** Decide the target (for example about -9 LUFS integrated for a club set, a
+  true peak under the limiter ceiling, default -1 dBTP) and set the master chain once, before the first deck opens:
+  utility gain, limiter, no surprise stage later. Prove it with a measured test run of the loudest section
+  (`proj_lautheit` for a project, `pegel` and `analyse_live` for a live master), not with the fader position.
+- **The kick measured on its own channel at its first entry.** Before the kick is announced or the blend is opened, read
+  its level on its own channel (`pegel {sek}`, the `median_db` of the kick channel over several bars, **not** `max_db`): a
+  single peak says nothing about how a kick sits, the median does. Compare the kick's median with the master's and with
+  the bass (`mischung {strom: [kick, bass], vergleich: true}`). Only then say that the kick is in, and in what level.
+
+Keep the three results (pad table, loudness reading, kick median) in one line each in your notes: they are the baseline
+you compare every later window and every answer of `ohr` against (`djk-live`).
+
 ## What goes wrong
 
 - **A refusal is information.** Read `fehler` and `text`, do the one thing they say; never loop on a refused write.

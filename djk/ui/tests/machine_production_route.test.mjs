@@ -212,7 +212,7 @@ test('arrangement from a chain into a production project: report shape, one undo
   assert.deepEqual(b.spuren, [{ name: 'RB1', clips: 3, verbunde: 1 }]);
   assert.deepEqual(b.stumm, ['RB2'], 'the empty unit 2 is reported silent');
   assert.equal(b.beats, 12);
-  assert.ok(b.hinweise.some((h) => h.includes('live knob turns')));
+  assert.equal(b.hinweise.some((h) => h.includes('not part of the arrangement')), false);
   assert.equal(a.j.rev, z.zugang.offen().projekt.rev);
   assert.equal(z.zugang.offen().verlauf.liste().length, n0 + 1, 'one undo step');
   const p = z.zugang.offen().projekt;
@@ -221,6 +221,19 @@ test('arrangement from a chain into a production project: report shape, one undo
   assert.equal(p.gruppen.find((g) => g.name === 'RB-338 Live M2')?.id, sp.ausgang.id);
   assert.equal((await z.s.umkehr('undo', { rev: p.rev }, 'andreas')).code, 200);
   assert.equal(z.zugang.offen().projekt.spuren.some((s) => s.name === 'RB1'), false, 'undo takes the group out');
+});
+
+test('arrangement keeps the knob turns that were only made live: they are the start state of the arranged track (kanban t_383b9499)', async (t) => {
+  const z = await aufbau(t);
+  await z.neu(2);
+  await z.zelle(2, 1, 1, vier(36));
+  assert.equal((await z.bereich.live({ platz: 2, spur: 1, param: 'cutoff', wert: 0.83 }, 'andreas')).code, 200);
+  const o = await produktion(z);
+  const a = await maschineArrangementSchreiben(z.zugang, { rev: o.projekt.rev, quelle: { art: 'live', platz: 2 }, kette: [1] }, 'andreas');
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  const sp = z.zugang.offen().projekt.spuren.find((s) => s.name === 'RB1');
+  assert.equal(sp.geraet.parameter.cutoff, 0.83, 'the live turn is the device value of the arranged track');
+  assert.equal(a.j.bericht.hinweise.some((h) => h.includes('not part of the arrangement')), false, 'the old "lost" hint is gone');
 });
 
 test('arrangement from a module and from a recorded run: fill and the final stop are in the clips; chains take no fill', async (t) => {

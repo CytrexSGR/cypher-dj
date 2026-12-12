@@ -1,4 +1,5 @@
 // Plan 1.11 task 8 (hand part): the tool `plugins` against a stand-in page server, and the Stop Cypher rule on the real session.
+import { projAendernVoll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -51,7 +52,7 @@ test('plugins: parameter and param go to the insert routes; no rescan or window 
   assert.equal((await ruf(c, { aktion: 'param', insert_id: '../x', werte: {} })).fehler, true);
   assert.equal(gesehen.filter((x) => x.methode === 'POST').length, 1, 'the refused calls sent nothing');
   const tools = (await c.listTools()).tools;
-  const d = tools.find((x) => x.name === 'proj_aendern').description;
+  const d = projAendernVoll(tools.find((x) => x.name === 'proj_aendern').description);
   for (const w of ['art: "host"', 'plugin_id', 'insert_latenz_extra', 'plugin_blockiert', 'kein_effekt', 'plugin_unbekannt']) assert.ok(d.includes(w), w);
 });
 
@@ -69,5 +70,5 @@ test('plugins (task 17): parameter and param take spur_id of a plugin instrument
   assert.equal(gesehen.length, vor);
   const tools = (await c.listTools()).tools;
   assert.ok(tools.find((x) => x.name === 'plugins').description.includes('name: "plugin"'));
-  assert.ok(tools.find((x) => x.name === 'proj_aendern').description.includes('name plugin + plugin_id'));
+  assert.ok(projAendernVoll(tools.find((x) => x.name === 'proj_aendern').description).includes('name plugin + plugin_id'));
 });

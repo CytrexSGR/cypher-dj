@@ -918,6 +918,7 @@ Pioneer-DJM-style "SOUND COLOR FX" on the COLOR knob `<ch>/filter` (k in [-1,1])
 
 | parameter id | meaning | unit | range | default | notes |
 |---|---|---|---|---|---|
+| `<k>/color/art`, `spur/<n>/color/art` | own effect type of one channel strip or arrangement track | code | integer -1..5 | -1 | -1 follows the global `color/art`, 0..5 as below; |
 | `color/art` | effect type | code | integer 0..5 | 0 | 0 FILTER (the DJ filter itself), 1 SPACE, 2 DUB ECHO, 3 SWEEP, 4 NOISE, 5 CRUSH; `controls.cpp:155` |
 | `color/param` | PARAMETER of the selected type | 0..1 | 0 .. 1 | 0.5 | ramp 10 ms; `controls.cpp:156`; NaN -> 0.5 (`colorfx.cpp:99`) |
 

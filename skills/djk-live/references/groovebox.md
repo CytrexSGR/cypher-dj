@@ -35,12 +35,8 @@ saved boxes of the machines are listed by `maschine boxen`.
    `noten kick 36 1/16 x...x...x.o.x...`. `text {platz, muster: n}` reads pattern n back. A single cell goes in with
    `zelle {platz, spur, slot, zelle}`; `zelle: null` empties the slot.
 4. `start {platz, muster: 1}` launches at the next grid point and answers `ab_beat`, `gestartet`, `gestoppt`.
-5. A strip of a place that holds a machine needs a hearing check (`containerFrei`,
-   `djk/ui/hand_operation.ts` gives only a SEQ deck without a track, a Strudel module, an empty container, loops and stems the free pass), so opening its fader may be refused with `kein_hoerschein`; ask the human to open it.
-   This is read from the code. One test instance with no human at the fader agrees: a machine strip the agent had closed and
-   emptied answered `kein_hoerschein` on every try to open it again, so do not close a machine's strip unless the human is
-   there to open it. The refusal text now says the same: a machine place plays no track to check, only the human's hand opens
-   its strip, so keep the strip open while you work and change its level instead of closing it. After it is open: `pegel`, as for every new layer.
+5. A machine place plays no track, so its strip needs no hearing check: open it yourself like a loops or stems strip, as a ramp
+   (`regler deck/1/fader -8 4`; a raise of more than 6 dB without a ramp is refused `nur_rampe`). After it is open: `pegel`, as for every new layer.
 
 ## Change a pattern while it plays
 

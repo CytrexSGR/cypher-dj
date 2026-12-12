@@ -78,6 +78,17 @@ export function nummeriere(banken: string[]): string[] {
   return banken.map((b) => { const k = zaehler.get(b) ?? 0; zaehler.set(b, k + 1); return `${b}:${k}`; });
 }
 
+/** A bank name from free text (a word, a file stem, a slice name), the one name rule of every kit writer (design docs/wave-editor-design.md §3.5): NFKD,
+ *  strip accents, lower case, drop apostrophes ("don't" -> "dont"), anything else that is not a-z0-9 becomes "_", runs of "_" collapse, trim "_", cut to
+ *  16, a leading digit gets "w" in front ("3am" -> "w3am", then cut to 16 again); empty -> `fallback`. The result always matches BANK when the fallback does. */
+export function bankAusText(text: string, fallback: string): string {
+  const s = String(text ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/['\u2019\u2018`]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 16).replace(/_+$/, '');
+  if (s === '') return fallback;
+  const b = /^[0-9]/.test(s) ? `w${s}`.slice(0, 16).replace(/_+$/, '') : s;
+  return BANK.test(b) ? b : fallback;
+}
+
 // --- kit name ----------------------------------------------------------------------------------------------------------------------------------------
 
 const kitSlug = (name: string): string => {
@@ -374,4 +385,55 @@ export function kitMitKlang(a: { kit: string; ton: number; daten: Float32Array; 
     throw e;
   }
   return { kit: neuName, name, neu: !ersetzt };
+}
+
+/** A copy of the kit `a.kit` that holds several new sounds at once (wave editor, `POST /wave/bereich_kit` with `kit`): the k-th sound goes onto the note
+ *  `ton_ab + k` (default: behind the last sound), named `<bank>:<n>` with the smallest free number of its bank (`bank` is the bank only, see `bankAusText`). A note that the kit already
+ *  holds is refused `ton_belegt` (409): unlike `kitMitKlang` nothing is replaced. Same checks and the same 5 ms end fade as there; the original kit is never
+ *  written, a failure removes the copy again. */
+export function kitMitKlaengen(a: { kit: string; ton_ab?: number; klaenge: { daten: Float32Array; bank: string; quelle: string }[] }, o: KitOrdner = {}):
+  { kit: string; klaenge: { note: number; name: string; frames: number }[] } {
+  if (a.klaenge.length === 0) throw arg('klaenge: at least one sound expected');
+  const wurzel = kitsOrdner(o);
+  pruefeKitSchreiben(wurzel);
+  const { schema, gain_db, klaenge: alt } = liesKitKlaenge(a.kit, wurzel);
+  const tonAb = a.ton_ab ?? Math.max(ERSTE_NOTE, ...alt.map((k) => k.note + 1));   // default: right behind the last sound
+  if (!Number.isInteger(tonAb) || tonAb < 0 || tonAb + a.klaenge.length - 1 > 127) throw arg('ton_ab: the notes ton_ab .. ton_ab + count - 1 must lie in 0..127');
+  if (alt.length + a.klaenge.length > KIT_MAX_KLAENGE) throw new SchnittFehler(409, 'kit_voll', `kit ${a.kit} holds ${alt.length} sounds; ${a.klaenge.length} more do not fit (at most ${KIT_MAX_KLAENGE})`);
+  for (const k of a.klaenge) if (!BANK.test(k.bank)) throw arg(`${JSON.stringify(k.bank)} is not a bank name (a-z, 0-9 and _, starting with a letter, at most 16 characters)`);
+  const neu: KitKlang[] = [];
+  const belegt = new Set(alt.map((k) => k.name));
+  a.klaenge.forEach((k, i) => {
+    const note = tonAb + i, frames = Math.floor(k.daten.length / 2), datei = `${note}.f32`;
+    if (frames < 1) throw arg(`klaenge[${i}]: no audio`);
+    const im = alt.find((x) => x.note === note || x.datei === datei);
+    if (im) throw new SchnittFehler(409, 'ton_belegt', `kit ${a.kit}: the note ${note} is taken by ${im.name}; choose another ton_ab`);
+    const abgedeckt = alt.find((x) => x.tasten && note >= x.tasten[0] && note <= x.tasten[1]);
+    if (abgedeckt) throw new SchnittFehler(409, 'kit_fremd', `kit ${a.kit}: the note ${note} lies in the key range ${abgedeckt.tasten![0]}..${abgedeckt.tasten![1]} of ${abgedeckt.name}`);
+    let n = 0;
+    while (belegt.has(`${k.bank}:${n}`)) n++;
+    const name = `${k.bank}:${n}`;
+    belegt.add(name);
+    neu.push({ note, name, datei, frames, quelle: k.quelle });
+  });
+  const bytes = alt.reduce((s, k) => s + fs.statSync(path.join(wurzel, a.kit, k.datei)).size, 0) + neu.reduce((s, k) => s + k.frames * 8, 0);
+  if (bytes > KIT_MAX_BYTES) throw arg(`the kit would hold ${Math.ceil(bytes / 1048576)} MiB, a kit holds at most 256 MiB`);
+  const neuName = freierKitName(a.kit, o);
+  const ordner = path.join(wurzel, neuName);
+  try { fs.mkdirSync(ordner); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new SchnittFehler(409, 'kit_vorhanden', `a kit named ${neuName} exists already; try again`);
+    throw e;
+  }
+  const liste = [...alt, ...neu].sort((x, y) => x.note - y.note);
+  try {
+    mitSperre(ordner, () => {
+      for (const k of alt) dateiSchreiben(path.join(ordner, k.datei), fs.readFileSync(path.join(wurzel, a.kit, k.datei)));
+      neu.forEach((k, i) => dateiSchreiben(path.join(ordner, k.datei), klangDaten(a.klaenge[i].daten, 0, k.frames)));
+      dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify({ schema, name: neuName, ...(gain_db !== undefined ? { gain_db } : {}), klaenge: liste }, null, 1));
+    });
+  } catch (e) {
+    try { fs.rmSync(ordner, { recursive: true, force: true }); } catch { /* the original error is the one to report */ }
+    throw e;
+  }
+  return { kit: neuName, klaenge: neu.map((k) => ({ note: k.note, name: k.name, frames: k.frames })) };
 }

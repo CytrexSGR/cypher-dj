@@ -3,6 +3,8 @@
 // `<befehl> {args}`. The test reads the description the MCP client really gets (listTools) and checks, per command:
 //   1. the verb is listed with an argument block `<befehl> {` and carries a description text (a parenthesis of at least 8 characters, not only the bare block),
 //   2. every argument the handler declares with erlaube(a, ...) appears in that verb's text (an accepted argument the hand does not name is a gap).
+// Since finding 19 the verb texts are not in the description of proj_aendern (clients cut it) but in the help table djk/hand/commands_help.ts; Cypher reads them with
+// proj_befehl {befehl}. The test therefore asks the real MCP tool for every command and checks the texts it gets.
 // The check is a pure function over (verbs, source, description) so that the mutation tests can feed it a damaged description.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -48,7 +50,7 @@ export function luecken(namen, quelle, beschreibung) {
   const text = abschnitte(namen, beschreibung);
   for (const n of namen) {
     const t = text.get(n);
-    if (!t) { fehl.push(`${n}: not listed as "${n} {" in proj_aendern`); continue; }
+    if (!t) { fehl.push(`${n}: not listed as "${n} {" in proj_befehl`); continue; }
     if (!/\([^)]{8,}\)/.test(t)) fehl.push(`${n}: no description text (only the argument block)`);
     for (const a of deklarierteArgumente(quelle, n)) {
       if (!new RegExp(`(^|[^a-z_0-9])${a}([^a-z_0-9]|$)`).test(t)) fehl.push(`${n}: argument ${a} is accepted by the server but not named`);
@@ -63,12 +65,19 @@ async function beschreibungVonProjAendern(t) {
   const c = new Client({ name: 'test', version: '0' });
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [HAND, '--seite', `http://127.0.0.1:${s.address().port}`] }));
   t.after(async () => { await c.close(); s.close(); });
-  const tool = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern');
-  assert.ok(tool, 'the tool proj_aendern exists');
-  return tool.description;
+  const tools = (await c.listTools()).tools;
+  assert.ok(tools.find((x) => x.name === 'proj_aendern'), 'the tool proj_aendern exists');
+  assert.ok(tools.find((x) => x.name === 'proj_befehl'), 'the tool proj_befehl exists');
+  const texte = [];
+  for (const n of BEFEHL_NAMEN) {
+    const r = await c.callTool({ name: 'proj_befehl', arguments: { befehl: n } });
+    assert.ok(!r.isError, `proj_befehl ${n} answers`);
+    texte.push(JSON.parse(r.content[0].text).text);
+  }
+  return texte.join('\n');
 }
 
-test('every project command has a verb with description text in proj_aendern, and every accepted argument is named', async (t) => {
+test('every project command has a verb with description text in proj_befehl, and every accepted argument is named', async (t) => {
   const beschreibung = await beschreibungVonProjAendern(t);
   assert.ok(BEFEHL_NAMEN.length >= 40, `the command list is read (${BEFEHL_NAMEN.length} commands)`);
   assert.ok(BEFEHL_NAMEN.includes('comp_waehlen') && BEFEHL_NAMEN.includes('send_setzen'), 'a command of the newest slices is in the list');

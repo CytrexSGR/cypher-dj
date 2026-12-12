@@ -30,6 +30,7 @@
   {"name": "juno-pad-dyn", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-juno-pad-dyn.md"},
   {"name": "juno-pad-echo", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-juno-pad-echo.md"},
   {"name": "juno-pad-hall", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-juno-pad-hall.md"},
+  {"name": "pad-jitter", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-pad-jitter.md"},
   {"name": "sem-pad", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-sem-pad.md"},
   {"name": "sem-house-akkord", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-sem-house-akkord.md"},
   {"name": "hartsync-pad", "art": "bk", "familie": "poly", "akzent": "blau", "doku": "docs/presets/devices/GERAET-hartsync-pad.md"},

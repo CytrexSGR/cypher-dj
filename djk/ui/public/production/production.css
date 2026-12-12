@@ -417,6 +417,22 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-detail-reiter { display: flex; gap: 4px; }
 .p-detail-reiter[hidden], .p-clip-hk[hidden] { display: none; }
 .p-detail-reiter button.an { background: var(--a); color: #0e0f12; border-color: var(--a); }
+/* Wave Editor mini: the WAVE tab (wave_mini_operation.js) */
+.p-clip-wave { display: flex; flex-direction: column; gap: 4px; min-height: 0; flex: 1; min-width: 0; }
+.p-clip-wave[hidden], .p-wave-kit[hidden] { display: none; }
+.p-wave-leiste { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.p-wave-leiste button.an { background: var(--a); color: #0e0f12; border-color: var(--a); }
+.p-wave-leiste button[data-a="trim"], .p-wave-leiste button[data-a="als_clip"], .p-wave-leiste button[data-a="undo"], .p-wave-leiste button[data-a="nullsnap"], .p-wave-leiste button[data-a="passend"] { margin-left: 10px; }
+.p-wave-kit { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dim); }
+.p-wave-kit input { width: 16ch; }
+.p-wave-canvas { width: 100%; flex: 1; min-height: 90px; display: block; border-radius: 4px; touch-action: none; cursor: crosshair; background: #0b0d11; }
+.p-wave-canvas:focus { outline: 1px solid rgba(224, 168, 59, .5); outline-offset: -1px; }
+.p-wave-uebersicht { width: 100%; height: 22px; display: block; border-radius: 4px; background: #0b0d11; cursor: pointer; touch-action: none; }
+.p-wave-info { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--dim); min-width: 0; overflow: hidden; }
+.p-wave-info > span:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.p-wave-ops { display: flex; gap: 4px; overflow: hidden; }
+.p-wave-chip { font-weight: 400 !important; white-space: nowrap; opacity: .85; }
+.p-wave-chip:hover { text-decoration: line-through; }
 .p-clip-hk { display: flex; flex-direction: column; gap: 4px; min-height: 0; flex: 1; }
 .p-hk-leiste { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .p-hk-leiste button.an { background: var(--a); color: #0e0f12; border-color: var(--a); }

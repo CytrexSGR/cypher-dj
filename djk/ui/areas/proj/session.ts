@@ -276,7 +276,9 @@ export class ProjSitzung {
     this.quellen = new SitzungQuellen({ analyse: this.analyse, analyseGescheitert: this.analyseGescheitert, analysen: this.analysen,
       bestand: this.bestand, katalog: this.katalog, mediathekPfad: this.mediathekPfad, presetLies: this.presetLies,
       get inhalt() { return opt.inhalt?.() ?? null; }, log: (z) => this.ctx.log(z),
-      quellPfad: (sha, hinweis) => this.quellPfad(sha, hinweis), transienten: this.transienten });
+      quellPfad: (sha, hinweis) => this.quellPfad(sha, hinweis), transienten: this.transienten,
+      importRegister: opt.importRegister ?? null, loopOrdner: opt.loopOrdner,
+      audioOrdner: () => { const o = this.offen; return o ? path.join(path.resolve(this.projekte.wurzelPfad, o.slug), 'audio') : null; } });
     const s = this;   // the get members of the hosts read fields that change after the constructor
     this.vorhoeren = new SitzungVorhoeren({ arbeitsordner: this.arbeitsordner, get aufnahmeLauf() { return s.aufnahmeLauf; },
       brauchOffen: () => this.brauchOffen(), ctx: this.ctx, kern: this.kern, ladeWiedergabe: (q, v) => this.ladeWiedergabe(q, v),
@@ -700,7 +702,7 @@ export class ProjSitzung {
   // Spec 6.25: die nächste Nummer des einen Wiedergabe-Zählers der Instanz (derselbe wie für /k/arr/laden, mit Zustandsdatei, Spec 6.30), für die
   // Freeze-Kennung. Eine Kennung kommt so nie zweimal und nie gleich einer Wiedergabe-Nummer.
   naechsteNummer(): number { return this.zaehler.naechste(); }
-  schreibeWiedergabeFuer(p: Projekt): { nr: number; datei: string } { return schreibeWiedergabeFuer.call(this, p); }
+  schreibeWiedergabeFuer(p: Projekt, behalte?: number): { nr: number; datei: string } { return schreibeWiedergabeFuer.call(this, p, behalte); }
   uebernimm(w: Wirkung, meta: Meta): Promise<void> { return uebernimm.call(this, w, meta); }
   meldeRegler(o: Offen, regler: ReglerErgebnis[]): void { return meldeRegler.call(this, o, regler); }
   wacheStart(): void { return wacheStart.call(this); }

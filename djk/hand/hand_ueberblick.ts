@@ -2,7 +2,7 @@
 // It reads routes the page server already has (GET /lage /strudel /graphen /graph/plaetze /proj/routing /maschine/stand /loopdeck/stand
 // /mitschnitt/stand /pegel /kits /loops /bestand, and the two reading POSTs /presets/suche and /klang liste); it adds no route and writes nothing.
 // A route that does not answer is named under fehlt and its section is left out; every field is only there when it says something.
-import { type Json, http, isObj, type Werkzeug } from './hand_core.ts';
+import { type Json, http, isObj, SEITE, INSTANZ, type Werkzeug } from './hand_core.ts';
 import { ALLE_STROEME, BK_STROEME } from '../contract/streams.ts';
 import { gewissenFeld } from './hand_gewissen.ts';
 
@@ -74,17 +74,16 @@ function stromEintrag(strom: number, studio: Json | undefined, strudel: Json | n
 }
 
 // W31 G6: a closed container strip holds back the WHOLE place (the module of a Strudel place included), so the hint says what opens it. The place types the
-// agent may open without a hearing check (strudel, leer, loops, stems; a SEQ deck while no track is loaded) open as a ramp; a machine place has no track to
-// check, so only the human's hand opens it; a track place needs a hearing check first. The type table is containerFrei (ui/hand_operation.ts).
+// agent may open without a hearing check (strudel, leer, loops, stems, a machine; a SEQ deck while no track is loaded) open as a ramp; a track place needs
+// a hearing check first. The type table is containerFrei (ui/hand_operation.ts).
 export const OEFFNEN_DB = -8, OEFFNEN_TAKTE = 4;
 export function streifenZuHinweis(buchstabe: string, streifen: string, typ: string, db: number): string {
   const kopf = `place ${buchstabe}: fader at ${db} dB holds the sound back`;
   const ruf = `regler ${streifen}/fader ${OEFFNEN_DB} ${OEFFNEN_TAKTE}`;
-  if (typ === 'strudel' || typ === 'leer' || typ === 'loops' || typ === 'stems') {
-    return `${kopf}: its whole ${typ === 'leer' ? 'empty' : typ} place is silent while the strip is closed. Open it as a ramp, e.g. ${ruf} (to ${OEFFNEN_DB} dB over ${OEFFNEN_TAKTE} bars), and set the level the mix needs after`;
+  if (typ === 'strudel' || typ === 'leer' || typ === 'loops' || typ === 'stems' || typ === 'maschine') {
+    return `${kopf}: its whole ${typ === 'leer' ? 'empty' : typ === 'maschine' ? 'machine' : typ} place is silent while the strip is closed. Open it as a ramp, e.g. ${ruf} (to ${OEFFNEN_DB} dB over ${OEFFNEN_TAKTE} bars), and set the level the mix needs after`;
   }
   if (typ === 'seq') return `${kopf}: a SEQ deck with no track loaded opens as a ramp, e.g. ${ruf}; with a track it needs a valid hearing check (hoeren) first`;
-  if (typ === 'maschine') return `${kopf}: a machine place plays no track, so there is nothing to hearing-check and only the human's hand opens its strip; say so`;
   return `${kopf}: this place needs a valid hearing check (hoeren) before its strip opens; ${ruf} is refused without one`;
 }
 
@@ -183,7 +182,12 @@ export function baueUeberblick(q: Quellen): Json {
     for (const n of ALLE_STROEME) { const r = [1, 2, 3, 4].filter((k) => { const w = regler(lage, `erz/${n}/send/${k}`); return w !== undefined && w !== -200; }); if (r.length > 0) sendet[`strom/${n}`] = r; }
     if (Object.keys(sendet).length > 0) effekte.sendet = sendet;
     const art = regler(lage, 'color/art') ?? 0;
-    effekte.farb_effekt = { art, name: FARB_EFFEKTE[art] ?? String(art), alle: FARB_EFFEKTE };
+    const eigen: Record<string, string> = {};   // channels with an own colour type (<k>/color/art >= 0); the others follow the global one
+    for (const k of ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'bus/1', 'bus/2', 'bus/3', 'bus/4', ...ALLE_STROEME.map((n) => `erz/${n}`)]) {
+      const w = regler(lage, `${k}/color/art`);
+      if (w !== undefined && w >= 0) eigen[k] = FARB_EFFEKTE[w] ?? String(w);
+    }
+    effekte.farb_effekt = { art, name: FARB_EFFEKTE[art] ?? String(art), alle: FARB_EFFEKTE, ...(Object.keys(eigen).length > 0 ? { eigen } : {}) };
   }
   if (Object.keys(effekte).length > 0) aus.effekte = effekte;
 
@@ -219,8 +223,14 @@ export function baueUeberblick(q: Quellen): Json {
 }
 
 // a route that answers with an error or not at all is null, never a thrown error
-async function lies(methode: 'GET' | 'POST', pfad: string, daten?: Json): Promise<Quelle> {
-  try { const r = await http(methode, pfad, daten); return r.code < 400 ? r.j : null; } catch { return null; }
+// `netz` counts the routes that did not answer at all (the connection failed, as against an answer with an error status): when every route is of that
+// kind the studio is switched off (finding 7), and `studioAus` says so in one line instead of one line per route.
+async function lies(methode: 'GET' | 'POST', pfad: string, daten?: Json, netz?: { n: number }): Promise<Quelle> {
+  try { const r = await http(methode, pfad, daten); return r.code < 400 ? r.j : null; } catch { if (netz) netz.n++; return null; }
+}
+export function studioAus(seite = SEITE, instanz = INSTANZ): Json {
+  const start = instanz ? `djk-start --instanz ${instanz}` : 'djk-start';
+  return { studio: 'aus', text: `The studio is off (the page server at ${seite} does not answer). Start it with ${start}, then call ueberblick again.` };
 }
 
 export const WERKZEUGE_UEBERBLICK: Werkzeug[] = [
@@ -233,12 +243,15 @@ export const WERKZEUGE_UEBERBLICK: Werkzeug[] = [
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     aktion: () => 'liste',
     lauf: async () => {
+      const netz = { n: 0 };
+      const l = (m: 'GET' | 'POST', p: string, d?: Json): Promise<Quelle> => lies(m, p, d, netz);
       const [lage, graphen, graphPlaetze, routing, maschine, loopdeck, mitschnitt, pegel, kits, loops, bestand, presets, klang, gewissen, ...strudel] = await Promise.all([
-        lies('GET', '/lage'), lies('GET', '/graphen'), lies('GET', '/graph/plaetze'), lies('GET', '/proj/routing'), lies('GET', '/maschine/stand'), lies('GET', '/loopdeck/stand'),
-        lies('GET', '/mitschnitt/stand'), lies('GET', '/pegel?sek=3'), lies('GET', '/kits'), lies('GET', '/loops'), lies('GET', '/bestand'),
-        lies('POST', '/presets/suche', { grenze: 1 }), lies('POST', '/klang', { aktion: 'liste' }), lies('GET', '/gewissen'),
-        ...ALLE_STROEME.map((n) => lies('GET', `/strudel?strom=${n}`)),
+        l('GET', '/lage'), l('GET', '/graphen'), l('GET', '/graph/plaetze'), l('GET', '/proj/routing'), l('GET', '/maschine/stand'), l('GET', '/loopdeck/stand'),
+        l('GET', '/mitschnitt/stand'), l('GET', '/pegel?sek=3'), l('GET', '/kits'), l('GET', '/loops'), l('GET', '/bestand'),
+        l('POST', '/presets/suche', { grenze: 1 }), l('POST', '/klang', { aktion: 'liste' }), l('GET', '/gewissen'),
+        ...ALLE_STROEME.map((n) => l('GET', `/strudel?strom=${n}`)),
       ]);
+      if (netz.n === 14 + ALLE_STROEME.length) return { code: 200, j: studioAus() };   // every route failed to connect: the studio is off
       return { code: 200, j: baueUeberblick({ lage, graphen, graphPlaetze, routing, maschine, loopdeck, mitschnitt, pegel, kits, loops, bestand, presets, klang, gewissen,
         strudel: Object.fromEntries(ALLE_STROEME.map((n, i) => [n, strudel[i]])) }) };
     } },

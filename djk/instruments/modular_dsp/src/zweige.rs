@@ -70,7 +70,7 @@ pub fn wirkung<const N: usize>(s: &Schritt<N>) -> Option<Wirkung> {
         // envelopes and follow-ups of a note: a reset while the gate is held would silence them for the rest of the note
         Schritt::Adsr { .. } | Schritt::Mseg { .. } | Schritt::Fm { .. } | Schritt::Rchuelle { .. }
         // random or held values that outlive a fade, a glide that would start from 0 Hz
-        | Schritt::Sh { .. } | Schritt::Drift { .. } | Schritt::Glatt { .. }
+        | Schritt::Sh { .. } | Schritt::Drift { .. } | Schritt::Jitter { .. } | Schritt::Glatt { .. }
         // own state that must keep running: the chaos path and the shifter's oscillator phase and all-pass memory
         | Schritt::Chaos { .. } | Schritt::Schieber { .. }
         // the register keeps running, a voice has to keep playing across a skipped stretch
@@ -177,6 +177,7 @@ pub fn eingaenge<const N: usize>(s: &Schritt<N>) -> Vec<Quelle> {
         Schritt::Trommeln { ein, .. } => ein.to_vec(),
         Schritt::Falter { x, antrieb, symmetrie, form, .. } => vec![*x, *antrieb, *symmetrie, *form],
         Schritt::Drift { rate, fest, .. } => vec![*rate, *fest],
+        Schritt::Jitter { rate, ct, db, .. } => vec![*rate, *ct, *db],
         Schritt::Chaos { rate, trig, .. } => vec![*rate, *trig],
         Schritt::Schieber { x, hz, .. } => vec![*x, *hz],
         Schritt::Paula { hz, trig, gate, platz, start, rueckwaerts, .. } => vec![*hz, *trig, *gate, *platz, *start, *rueckwaerts],
@@ -209,6 +210,7 @@ pub fn ausgaenge<const N: usize>(s: &Schritt<N>) -> Vec<usize> {
         Schritt::Klemme { aus, roh, .. } => vec![*aus, *roh],
         Schritt::Kreuz { lo, mid, hi, .. } => vec![*lo, *mid, *hi],
         Schritt::Chaos { aus, aus2, .. } => vec![*aus, *aus2],
+        Schritt::Jitter { cent, dezibel, ratio, gain, .. } => vec![*cent, *dezibel, *ratio, *gain],
         Schritt::Schieber { auf, ab, .. } => vec![*auf, *ab],
         Schritt::Paula { wl, wr, .. } => vec![*wl, *wr],
         Schritt::Lfsr { aus, .. } => vec![*aus],

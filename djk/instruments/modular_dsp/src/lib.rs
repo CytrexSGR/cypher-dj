@@ -78,6 +78,7 @@ pub mod stromsvf;
 pub mod rchuelle;
 pub mod subpumpe;
 pub mod klemme;
+pub mod jitter;
 
 pub use format::{Graph, Kante, Knoten, FORMAT, FORMATE};
 pub use kosten::Kosten;

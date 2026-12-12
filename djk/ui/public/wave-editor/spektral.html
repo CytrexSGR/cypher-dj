@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wave Editor spectral</title>
+<link rel="stylesheet" href="spektral.css">
+</head>
+<body>
+<header>
+  <h1>Wave Editor spectral</h1>
+  <span id="quelle" class="dim"></span>
+  <span class="dim">S: spectrogram on/off · wheel: zoom · drag: select · Esc: clear</span>
+</header>
+<main>
+  <section id="ansicht">
+    <canvas id="welle" height="150"></canvas>
+    <canvas id="spektrogramm" height="300"></canvas>
+    <div id="achse" class="dim"></div>
+  </section>
+  <aside>
+    <fieldset>
+      <legend>Selection</legend>
+      <output id="auswahl">none (the op takes the whole clip)</output>
+    </fieldset>
+    <fieldset>
+      <legend>Time stretch</legend>
+      <label>Factor <input id="faktor" type="number" min="0.25" max="4" step="0.01" value="1.5"></label>
+      <button id="dehnen">Stretch</button>
+    </fieldset>
+    <fieldset>
+      <legend>Pitch shift</legend>
+      <label>Semitones <input id="halbtoene" type="number" min="-24" max="24" step="1" value="3"></label>
+      <label><input id="formant" type="checkbox"> keep formants</label>
+      <button id="tonhoehe">Shift</button>
+    </fieldset>
+    <fieldset>
+      <legend>Pre-verb</legend>
+      <small class="dim">The onset is the selection start: click or drag in the waveform first.</small>
+      <label>Length ms <input id="vorlauf" type="number" min="50" max="4000" step="50" value="800"></label>
+      <label>Size ms <input id="groesse" type="number" min="0" max="200" step="5" value="60"></label>
+      <label>Decay s <input id="decay" type="number" min="0.1" max="12" step="0.1" value="1.5"></label>
+      <label>Mix <input id="mix" type="number" min="0" max="1" step="0.05" value="0.8"></label>
+      <button id="preverb">Pre-verb</button>
+    </fieldset>
+    <fieldset>
+      <legend>Batch</legend>
+      <label>Folder <input id="ordner" type="text" placeholder="/home/.../samples"></label>
+      <label>Target <input id="ziel" type="text" placeholder="/home/.../out"></label>
+      <label><input id="b_norm" type="checkbox" checked> normalize -1 dBFS</label>
+      <label><input id="b_fade" type="checkbox" checked> fade out 50 ms</label>
+      <label><input id="b_dehn" type="checkbox"> stretch by the factor above</label>
+      <button id="batch">Run batch</button>
+      <progress id="fortschritt" max="1" value="0"></progress>
+      <output id="batch_text" class="dim"></output>
+    </fieldset>
+    <output id="meldung" role="status"></output>
+  </aside>
+</main>
+<script type="module" src="spektral.js"></script>
+</body>
+</html>

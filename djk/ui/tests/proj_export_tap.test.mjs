@@ -31,6 +31,7 @@ test('Export: abgriff set wird durchgereicht; heißes Material meldet ueber_deck
   const p = await mitUmgebung({ RENDER_ATTRAPPE_HEISS: '1' }, () => ruf(() => a.ausgabe.exportiere({ abgriff: 'produktion' })));
   assert.equal(p.code, 200, JSON.stringify(p.body));
   assert.equal(p.body.abgriff, 'produktion'); assert.equal(p.body.ueber_decke, true); assert.ok(p.body.spitze_db > 0); assert.ok(p.body.limiter_db_max > 0);
+  assert.deepEqual([p.body.pm_limiter_stufen, p.body.pm_limiter_db_max, p.body.pm_limiter_db_p95], [1, 4.5, 4], 'production master limiter reduction is passed through');
   const s = await mitUmgebung({ RENDER_ATTRAPPE_HEISS: '1' }, () => ruf(() => a.ausgabe.exportiere({ abgriff: 'set' })));
   assert.equal(s.code, 200, JSON.stringify(s.body));
   assert.equal(s.body.abgriff, 'set'); assert.equal(s.body.ueber_decke, false); assert.ok(s.body.spitze_db < 0);
@@ -70,4 +71,12 @@ test('Lautheit: alle Renders (je Spur und Summe) laufen am Produktions-Abgriff, 
   assert.equal(r.code, 200, JSON.stringify(r.body));
   const ab = aufrufe(a).map(abgriffVon);
   assert.ok(ab.length >= 2 && ab.every((x) => x === 'produktion'), JSON.stringify(ab));
+});
+
+test('Render answer: the production master limiter fields are parsed when all three are present, else left out (older render program)', () => {
+  const z = '{"datei":"/x.wav","frames":10,"spitze_db":-3,"regler_quelle":"kern","abgriff":"produktion","ueber_decke":false,"limiter_db_max":0';
+  const a = leseRenderAntwort(`${z},"pm_limiter_stufen":1,"pm_limiter_db_max":2.96,"pm_limiter_db_p95":2.5}`, 'produktion');
+  assert.deepEqual([a.pm_limiter_stufen, a.pm_limiter_db_max, a.pm_limiter_db_p95], [1, 2.96, 2.5]);
+  const b = leseRenderAntwort(`${z}}`, 'produktion');
+  assert.ok(b.pm_limiter_db_max === undefined && b.pm_limiter_stufen === undefined);
 });

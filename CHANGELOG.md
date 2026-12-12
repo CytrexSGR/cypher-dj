@@ -3,6 +3,36 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-12, fifty-eighth update
+
+- **Wave Editor, mini and extended:** the WAVE tab in the detail of an audio clip shows the waveform with a selection and edits it in
+  place: fade, normalise, reverse, gain, cut, trim, slip, the selection as a new clip or as a kit pad. The extended editor (page
+  `/wave-editor/`) adds a spectrogram, time stretch, pitch shift, pre-verb, batch processing of many files, markers, slices, a tempo
+  following stutter, and a kit cut by words or syllables from any audio. The agent reaches it through the new `wave` tool. Tested with page and route tests and in an acceptance run on the whole
+  merge; not yet used by a human in a real session.
+- **Humanise with a pink groove:** a track can drift by 1/f noise instead of white jitter, move its velocities, and carry a role offset
+  (a constant early or late shift, for example a laid back snare). The offset stays a constant shift under swing and keeps the notes at the
+  loop seam. A new jitter block gives pads, leads and voices a slow 1/f drift in pitch and amplitude. Tested; the musical effect is not
+  yet judged by ear.
+- **Color FX type per channel:** the SOUND COLOR FX type (filter, space, dub echo, sweep, noise, crush) can now be set per mixer
+  channel and per arrangement track, so a dub echo on one channel no longer turns every other channel's COLOR knob into an echo; `-1`
+  follows the global type, and type 0 is the DJ filter as before, bit for bit. Page selector, labels and the agent tools know it.
+- **From a live set to a project:** a recording with REC MIX now writes a journal of the set beside the WAV (patterns, instrument and
+  graph swaps, faders, sends, knobs, announcements, each on its beat). `mix_aufnahme` with the action `projekt` turns it into a new
+  production project: stream patterns as MIDI clips, faders, sends and knobs as automation lanes. Not carried yet: stream EQ and filter,
+  fx and deck events, tempo changes; the answer names them. Tested with a scripted set on a test instance that compares the export with
+  the recording; not yet tried after a real set.
+- **The studio keeps its instruments:** the graphs of the instrument streams and live knob turns survive a studio restart and a
+  restart of the stream generator.
+- **Library preparation:** tracks without a detectable beat count as "without bar" instead of errors, and the night run outlives its
+  window by a short grace period.
+- **Smaller things:** the export reports the gain reduction of the production master limiter; `proj_analyse` renders the tracks of a
+  verdict in parallel with progress and cancel; compact agent answers name new and vanished clips; a frozen Surge track drops its
+  automation lanes; the sampler keeps the first word when a file's leading silence is trimmed; the agent may open the strip of a
+  groove machine place itself, with a ramp.
+- **Demo song:** the release `demo-stay-inside-the-loop` carries the project zip of a finished track, with the drums as one Drum Bus
+  track.
+
 ## 2026-12-11, fifty-seventh update
 
 - **A seventh agent skill, `djk-set`:** preparing a DJ set outside live play. It covers the media library (music folders and their scan,

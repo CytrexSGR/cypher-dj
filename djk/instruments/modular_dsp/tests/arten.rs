@@ -280,6 +280,9 @@ fn minimalgraph(art: &str) -> Option<String> {
         ),
         "subpumpe" => durch(r#""art":"subpumpe","pegel":0.7,"doppel":1"#, "x", "aus"),
         "klemme" => durch(r#""art":"klemme","mix":0.6,"os":2,"anpass":-3"#, "x", "aus"),
+        // jitter: the saw through a multiplier driven by the linear gain curve (6 dB deep at 20 Hz so the second run shows a forgotten band state)
+        "jitter" => um(r#",{"id":"p","art":"jitter","rate":20,"ct":30,"db":6,"saat":3},{"id":"m","art":"mul"}"#,
+                       r#",{"von":"s.aus","nach":"m.a"},{"von":"p.gain","nach":"m.b"},{"von":"m.aus","nach":"o.x"}"#),
         _ => return None,
     })
 }
@@ -570,6 +573,13 @@ fn arten_nur_angehaengt_lowline() {
     for (i, n) in ["stromsvf", "rchuelle", "subpumpe", "klemme"].into_iter().enumerate() {
         assert_eq!(pos(n), base + 1 + i, "{n} is appended directly after phoenix, in the order stromsvf, rchuelle, subpumpe, klemme");
     }
+}
+
+/// The jitter block is appended directly after the last LOWLINE block (`klemme`).
+#[test]
+fn arten_nur_angehaengt_jitter() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
+    assert_eq!(pos("jitter"), pos("klemme") + 1, "jitter is appended directly after klemme");
 }
 
 /// LOWLINE task 8: the new inputs and values of `lfo` are accepted at the edge of their range and refused beyond it; a wired `takt` or `form`

@@ -107,10 +107,10 @@ test('waehlen sends the plan with the open rev', async (t) => {
   const { c, gesehen } = await verbinde(t, (e) => (e.pfad === '/proj/klang/waehlen' ? [200, PLAN] : [200, { rev: 8, label: PLAN.label }]));
   const r = await runde(c, { aktion: 'waehlen', platz: 'C', runde: 1 });
   assert.ok(!r.isError, r.content[0].text.slice(0, 300));
-  assert.deepEqual(gesehen.map((e) => [e.methode, e.pfad.split('?')[0]]), [['POST', '/proj/klang/waehlen'], ['POST', '/proj/aendern']]);
+  assert.deepEqual(gesehen.map((e) => [e.methode, e.pfad.split('?')[0]]), [['POST', '/proj/klang/waehlen'], ['GET', '/proj/aktuell'], ['POST', '/proj/aendern']]);   // the GET names new clips in the short answer
   assert.deepEqual(gesehen[0].koerper, { platz: 'C', runde: 1 });
-  assert.equal(gesehen[1].quelle, 'cypher');
-  assert.deepEqual(gesehen[1].koerper, { rev: 7, label: PLAN.label, befehle: PLAN.befehle });
+  assert.equal(gesehen[2].quelle, 'cypher');
+  assert.deepEqual(gesehen[2].koerper, { rev: 7, label: PLAN.label, befehle: PLAN.befehle });
   assert.deepEqual(antwort(r), { label: PLAN.label, rev: 8 });
 });
 
@@ -118,10 +118,10 @@ test('zurueck with a node', async (t) => {
   const { c, gesehen } = await verbinde(t, (e) => (e.pfad === '/proj/klang/zurueck' ? [200, { ...PLAN, label: 'Find sound: back to start' }] : [200, { rev: 9 }]));
   const a = antwort(await runde(c, { aktion: 'zurueck', knoten: 'n1', runde: 1 }));
   assert.deepEqual(gesehen[0].koerper, { knoten: 'n1', runde: 1 });
-  assert.equal(gesehen[1].pfad.split('?')[0], '/proj/aendern');
+  assert.equal(gesehen[2].pfad.split('?')[0], '/proj/aendern');   // [1] is the GET that names new clips
   assert.deepEqual(a, { label: 'Find sound: back to start', rev: 9 });
   await runde(c, { aktion: 'zurueck', runde: 1 });
-  assert.deepEqual(gesehen[2].koerper, { runde: 1 });
+  assert.deepEqual(gesehen[3].koerper, { runde: 1 });
 });
 
 test('missing arguments are refused without a request', async (t) => {

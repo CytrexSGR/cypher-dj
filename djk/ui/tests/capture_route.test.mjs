@@ -78,7 +78,7 @@ async function stapel(t, o = {}) {
   const log = [];
   const bau = () => mitschnittBereich({ log: (z) => log.push(z) }, {
     ordner: () => path.join(d, 'aufnahmen'), zustandsDatei: path.join(d, 'shm', 'mitschnitt.json'), programm: () => skript,
-    instanz: 'c', kernDa: () => kern, laeufer, anlaufMs: 300, stoppWarteMs: 3000, jetzt: () => new Date(2026, 10, 23, 14, 5, 9),
+    instanz: 'c', kernDa: () => kern, laeufer, ...(o.haken ?? {}), anlaufMs: 300, stoppWarteMs: 3000, jetzt: () => new Date(2026, 10, 23, 14, 5, 9),
   });
   const server = (bereich) => {
     const router = new Router();
@@ -276,4 +276,29 @@ test('a name whose segments exist is not reused after a crash (no end file, the 
   assert.equal(path.basename(a.j.datei), 'abgestuerzt-2.wav');
   assert.equal(fs.readFileSync(path.join(roh, 'abgestuerzt-01.wav'), 'utf8'), 'RIFF', 'the earlier segment is untouched');
   await s.post('/mitschnitt/stopp');
+});
+
+test('set journal hooks: beiStart and beiStopp are called once with the WAV path; a recording that ends by itself calls beiStopp once', async (t) => {
+  const ruf = [];
+  const haken = { beiStart: (d, z) => ruf.push(['start', d, typeof z.start_ms]), beiStopp: (d) => ruf.push(['stopp', d]) };
+  const s = await stapel(t, { haken });
+  const a = await s.post('/mitschnitt/start', { name: 'haken' });
+  assert.deepEqual(ruf, [['start', a.j.datei, 'number']]);
+  await s.post('/mitschnitt/stopp');
+  assert.deepEqual(ruf, [['start', a.j.datei, 'number'], ['stopp', a.j.datei]]);
+  const v = await stapel(t, { skript: PLATTE_VOLL, haken: { beiStopp: (d) => ruf.push(['selbst', d]) } });
+  const b = await v.post('/mitschnitt/start', { name: 'voll' });
+  await new Promise((ok) => setTimeout(ok, 1200));
+  assert.equal((await v.stand()).j.beendet.ende, 'platte_voll');
+  await v.stand();
+  assert.deepEqual(ruf.filter((r) => r[0] === 'selbst'), [['selbst', b.j.datei]]);
+});
+
+test('a throwing hook does not break start or stop, and without hooks the answers are the same', async (t) => {
+  const s = await stapel(t, { haken: { beiStart: () => { throw new Error('boom'); }, beiStopp: () => { throw new Error('boom'); } } });
+  const a = await s.post('/mitschnitt/start', { name: 'wirft' });
+  assert.equal(a.code, 200);
+  const z = await s.post('/mitschnitt/stopp');
+  assert.deepEqual([z.code, z.j.sekunden], [200, 10]);
+  assert.ok(s.log.some((l) => l.typ === 'mitschnitt_haken_fehler'));
 });

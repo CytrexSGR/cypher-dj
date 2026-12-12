@@ -124,8 +124,16 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
   const ArrSpur& sp = snap_->spur[spur];
   if (sp.n_noten == 0) return;
   const bool lane = folgt_lane(snap_, spur);   // task 5.2: a clip note takes the lane's mask at its own beat
-  double kb_lo = k.beat_at(static_cast<double>(von) - 0.5);
-  const double kb_hi = k.beat_at(static_cast<double>(bis) - 0.5);
+  // Role offset of the track (playback key versatz_ms, in samples, early < 0 < late): the window of OUTPUT samples [von, bis) holds the notes whose logical sample
+  // lies in [von - d, bis - d); each note then leaves at its logical sample + d. The beat map, the loop seam and the pass count all work on the logical axis.
+  const int64_t d = sp.versatz;
+  // An early offset (d < 0) pulls notes of the first logical d samples of the transport before its entry; they would fall out of every window. The window that holds the entry
+  // takes them from the entry sample on (lo_l) and clamps them to the entry sample (below), so the first hit of a render or a play-from-start is never lost. Without a MIDI stage it plays exactly
+  // AT the entry sample; a groove stage then moves it by the swing / Humanise of its place (its pairs sit d behind the clamped sample), so it lands at or shortly after the entry, never before.
+  const bool eintritt = d < 0 && von <= start_s_ && start_s_ < bis;
+  const int64_t lo_l = eintritt ? std::min(von - d, start_s_) : von - d;
+  double kb_lo = k.beat_at(static_cast<double>(lo_l) - 0.5);
+  const double kb_hi = k.beat_at(static_cast<double>(bis - d) - 0.5);
   double urs = ursprung_;
   uint64_t dl = durchlauf_;   // strand 7 task 1.3: the pass of the window, part of the note key of the MIDI stage (D6)
   // Spec 2.2, §4.11: das Fenster liegt um den Vorhalt vor dem Kopf und kann schon hinter der Naht beginnen (die letzten
@@ -135,6 +143,13 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
     urs += bis_ - von_;
     ++dl;
   }
+  // A late offset (d > 0) puts the window behind the head: wrap() has already moved ursprung_ (it runs after the block that holds the seam), so the logical start of this window can
+  // still lie before the seam, in the last part of the pass that just ended. That part belongs to the old pass: step back one pass; the loop below then crosses the seam again, so the
+  // window covers the end of the old pass and the start of the new one, once each. The seam is compared in samples (the first sample of the current pass), not in beats.
+  if (d > 0 && klammer() && dl > 0 && lo_l < std::llround(k.sample_at(von_ + urs - start_beat_))) {
+    urs -= bis_ - von_;
+    --dl;
+  }
   for (int durchlauf = 0; durchlauf < 2; ++durchlauf) {
     const double p_a = kb_lo - urs + start_beat_;
     const double p_b = kb_hi - urs + start_beat_;
@@ -142,10 +157,12 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
     const double p_ende = klammer ? std::min(p_b + EPS, bis_) : p_b + EPS;
     for (int i = erste_note_ab(sp, p_a - EPS); i < sp.n_noten && sp.noten[i].beat < p_ende; ++i) {
       const ArrNote& n = sp.noten[i];
-      const int64_t an = std::llround(k.sample_at(n.beat + urs - start_beat_));
-      if (an < von || an >= bis || an < start_s_ || (stopp_s_ >= 0 && an >= stopp_s_)) continue;
-      int64_t aus = std::llround(k.sample_at(n.beat + n.laenge + urs - start_beat_));
-      if (klammer && n.beat + n.laenge > bis_) aus = std::llround(k.sample_at(bis_ + urs - start_beat_));   // Naht
+      const int64_t an_l = std::llround(k.sample_at(n.beat + urs - start_beat_));
+      if (an_l < lo_l || an_l >= bis - d) continue;
+      const int64_t an = eintritt ? std::max(an_l + d, start_s_) : an_l + d;
+      if (an < start_s_ || (stopp_s_ >= 0 && an >= stopp_s_)) continue;
+      int64_t aus = std::llround(k.sample_at(n.beat + n.laenge + urs - start_beat_)) + d;
+      if (klammer && n.beat + n.laenge > bis_) aus = std::llround(k.sample_at(bis_ + urs - start_beat_)) + d;   // Naht
       if (stopp_s_ >= 0) aus = std::min(aus, stopp_s_);
       aus = std::max(aus, an);
       // Strand F (Surge CC): a sink with a controller lead (regler_vorlauf) gets the per-note device values one window ahead of the note (vorab) and not again below (regler_bis_), so it can
@@ -474,6 +491,12 @@ void Arrangement::groove_paare(const Karte& k, double raster, int64_t von, int64
       urs += bis_ - von_;
       ++dl;
     }
+    // The window of a late-offset track (the caller passes [von - d, bis - d)) can start before the seam although wrap() has already run: its first part still belongs to the old
+    // pass, exactly as in noten_fenster. Step back one pass; the loop below crosses the seam again.
+    if (klammer() && dl > 0 && pa < std::llround(k.sample_at(von_ + urs - start_beat_))) {
+      urs -= bis_ - von_;
+      --dl;
+    }
     for (int durchlauf = 0; durchlauf < 2; ++durchlauf) {
       const double p_a = kb_lo - urs + start_beat_;
       const double p_b = kb_hi - urs + start_beat_;
@@ -507,7 +530,16 @@ void Arrangement::stufen_lauf(const Karte& k, int64_t s0, int m) noexcept {
     if (lane && p.arp && !p.sync) lane_frei(r, von, bis);
     if (p.groove) {
       MidiGroove g;   // on the stack, filled per run (a fixed array: no allocation)
-      groove_paare(k, p.groove_raster, von, bis, g, p.swing);
+      // The stage works on the shifted axis (the notes arrive at logical sample + d): the pairs of the logical window [von - d, bis - d) move by d as a whole, so the swing warp and
+      // the Humanise key of a note are those of its logical place and the role offset is a constant shift, also under swing.
+      const int64_t d = snap_->spur[i].versatz;
+      groove_paare(k, p.groove_raster, von - d, bis - d, g, p.swing);
+      for (int j = 0; j < g.n; ++j) {
+        g.s0[j] += d;
+        g.s1[j] += d;
+        g.sw[j] += d;
+        g.s2[j] += d;
+      }
       stufen_->st[i].lauf(p, r, bis, &g);
     } else {
       stufen_->st[i].lauf(p, r, bis);

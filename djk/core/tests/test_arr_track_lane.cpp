@@ -242,6 +242,33 @@ int main() {
     PRUEF(t.arr.color_art() == 0);
   }
 
+  // 2b COLOR per track (spur/<n>/color/art): an own type wins over the global one in both directions, -1 follows it, the row default is -1
+  {
+    auto lauf_art = [&](int global, float eigen, bool schreiben) {
+      TR(t)
+      t.arr.setze_sofort(reg(t, "spur/1/filter"), 0.8f);
+      t.arr.setze_color(global, 0.5f, static_cast<double>(SPB));
+      if (schreiben) t.arr.setze_sofort(reg(t, "spur/1/color/art"), eigen);
+      t.laden(snap_clip(&s440->a));
+      t.arr.start(0.0, 0, false, 0, V, 256, t.k);
+      t.lauf(100000);
+      return t.l;
+    };
+    {
+      TR(t)
+      PRUEF(reg(t, "spur/1/color/art") >= 0 && reg(t, "spur/128/color/art") >= 0);
+      PRUEF(t.arr.color_art_eigen(0) == -1.0f && t.arr.color_art_eigen(127) == -1.0f);   // the table default: follow the global type
+    }
+    const auto rein = lauf_art(0, 0, false);      // everything FILTER
+    const auto echo = lauf_art(2, 0, false);      // global DUB ECHO
+    PRUEF(max_diff(rein, echo, 50000, 100000) > 1e-3);   // positive control: the types differ
+    PRUEF(gleich(lauf_art(2, -1, true), echo));           // own -1 = the global type
+    PRUEF(gleich(lauf_art(0, 2, true), echo));            // own DUB ECHO under a global FILTER
+    PRUEF(gleich(lauf_art(2, 0, true), rein));            // own FILTER under a global DUB ECHO
+    // a track on its own type is not touched by a change of the global type: global 4 against the own 2
+    PRUEF(gleich(lauf_art(4, 2, true), echo));
+  }
+
   // 3 FX 1 and FX 2
   {
     auto st = stoss();

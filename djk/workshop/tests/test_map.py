@@ -409,3 +409,15 @@ def test_lauf_ohne_stoerketten_bitgleich_zu_vorher():
     t = auf_20ms(raster(134, 300))
     z, n, info = nummeriere(t)
     assert info["ketten_angeschlossen"] == 0 and info["stoerketten"] == 0
+
+
+def test_too_few_beats_and_too_short_a_chain_are_no_beat_but_still_a_value_error():
+    """A track without a detectable beat is its own failure kind (OhneTakt, a ValueError): callers that catch ValueError keep working."""
+    from werkstatt.map import OhneTakt
+    with pytest.raises(OhneTakt, match="zu wenige Schlaege"):
+        nummeriere(raster(120, 3))
+    with pytest.raises(ValueError, match="zu wenige Schlaege"):
+        nummeriere([])
+    unregelmaessig = np.cumsum([0.4, 0.9, 0.31, 1.3, 0.55, 0.77, 1.1, 0.2, 0.66, 1.45, 0.38])   # every interval different: no chain of 8
+    with pytest.raises(OhneTakt, match="Kette"):
+        nummeriere(unregelmaessig)

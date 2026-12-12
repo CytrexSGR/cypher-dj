@@ -124,6 +124,11 @@
   "text": "Chorus pad with a big hall; long, airy chords.",
   "verborgen": true
  },
+ "pad-jitter": {
+  "kategorie": "pad",
+  "prinzip": "analog",
+  "text": "Chorus pad whose pitch and level drift slowly per voice; a living chord."
+ },
  "kamm-goa-zupf": {
   "kategorie": "keys",
   "prinzip": "physik",

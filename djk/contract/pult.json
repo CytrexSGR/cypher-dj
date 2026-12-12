@@ -5,12 +5,12 @@
   "master": "master", "cue": "cue", "dienste": ["vorhoer","klick","stimme","produktion"],
   "bk_n": 64, "strom_n": 16, "player_praefix": "deck",
   "regler": {
-    "zug": ["fader","trim","eq/tief","eq/mitte","eq/hoch","kill/tief","kill/mitte","kill/hoch","filter",
+    "zug": ["fader","trim","eq/tief","eq/mitte","eq/hoch","kill/tief","kill/mitte","kill/hoch","filter","color/art",
             "send/1","send/2","send/3","send/4","ziel","xseite","pfl",
             "komp/an","komp/schwelle","komp/ratio","komp/attack","komp/release","komp/makeup","komp/mix","komp/sc",
             "gate/an","gate/schwelle","gate/hysterese","gate/ratio","gate/bereich","gate/attack","gate/hold","gate/release","gate/sc",
             "util/balance","util/breite","util/bassmono","util/phase_l","util/phase_r","util/tausch","util/dc","bk/<k>"],
-    "bus":  ["fader","trim","eq/tief","eq/mitte","eq/hoch","kill/tief","kill/mitte","kill/hoch","filter",
+    "bus":  ["fader","trim","eq/tief","eq/mitte","eq/hoch","kill/tief","kill/mitte","kill/hoch","filter","color/art",
              "send/1","send/2","send/3","send/4","xseite","pfl",
              "util/balance","util/breite","util/bassmono","util/phase_l","util/phase_r","util/tausch","util/dc",
              "mb/an","mb/grenze_tief","mb/grenze_hoch",
@@ -47,4 +47,4 @@
   "alias": { "erz/<n>/<suffix>": "strudel-spur" },
   "alias_stroeme": [1,2,3,5,6,7,9,10],
   "mix_index": ["deck/1","deck/2","pad/1","pad/2","bus/1","bus/2","bus/3","bus/4","master"],
-  "alias_suffixe": ["fader","trim","pfl","eq/tief","eq/mitte","eq/hoch","kill/tief","kill/mitte","kill/hoch","filter","komp/an","komp/schwelle","komp/ratio","komp/attack","komp/release","komp/makeup","komp/mix","komp/sc","pan","mute","solo","send/1","send/2","send/3","send/4","bk/<k>"] }
+  "alias_suffixe": ["fader","trim","pfl","eq/tief","eq/mitte","eq/hoch","kill/tief","kill/mitte","kill/hoch","filter","color/art","komp/an","komp/schwelle","komp/ratio","komp/attack","komp/release","komp/makeup","komp/mix","komp/sc","pan","mute","solo","send/1","send/2","send/3","send/4","bk/<k>"] }

@@ -29,10 +29,12 @@
 //   W5 a live key in pass-through is not moved, an arp step it starts is
 //   W6 alle_aus and tausch with a pending delayed ON: it never leaves, sounding notes end at s, ruhig
 //   W7 groove == false with a MidiGroove handed in: the outputs are the same as without it
+//   X1 pink draw (rosa_wert): fitted spectral slope alpha about 1 over 4096 steps, white about 0; X2 seed determinism of the pink Humanise and its velocity move
 //   M  no allocation, lock or sleep in 4000 runs, arp and the whole chain (positive control: the counter sees one)
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
+#include <random>
 #include <vector>
 
 #include "cypherdj/arrangement.h"
@@ -974,6 +976,104 @@ int main() {
       }
     }
     PRUEF(!mit[0].empty() && gleiche_ereignisse(mit[0], mit[1]));
+  }
+
+  {  // X1: the pink draw has a 1/f spectrum (periodogram averaged over 24 seeds, log-binned fit of log power over log frequency)
+    const int N = 4096, SEEDS = 24;
+    std::vector<double> kos(N / 2), sin_t(N / 2), psd(N / 2, 0.0);
+    auto fit = [&](bool rosa) {
+      std::fill(psd.begin(), psd.end(), 0.0);
+      for (int sd = 0; sd < SEEDS; ++sd) {
+        std::vector<double> x(N);
+        std::mt19937 mt(static_cast<uint32_t>(sd) + 1);
+        double mw = 0;
+        for (int k = 0; k < N; ++k) {
+          x[k] = rosa ? cdj::rosa_wert(static_cast<uint32_t>(sd), 1, 77, static_cast<uint64_t>(k))
+                      : static_cast<double>(mt() >> 8) / 16777216.0;
+          mw += x[k] / N;
+        }
+        for (int f = 1; f < N / 2; ++f) {
+          double re = 0, im = 0;
+          for (int k = 0; k < N; ++k) {
+            const double w = 2.0 * M_PI * static_cast<double>((static_cast<int64_t>(f) * k) % N) / N;
+            re += (x[k] - mw) * std::cos(w);
+            im += (x[k] - mw) * std::sin(w);
+          }
+          psd[f] += (re * re + im * im) / SEEDS;
+        }
+      }
+      // log-spaced bins from f = 4 (period 1024 steps) to f = 1024 (period 4 steps), least squares of log10 P over log10 f
+      double sx = 0, sy = 0, sxx = 0, sxy = 0;
+      int n = 0;
+      for (double lo = 4.0; lo < 1024.0; lo *= 1.5) {
+        const int a0 = static_cast<int>(lo), a1 = std::min(static_cast<int>(lo * 1.5), N / 2 - 1);
+        double s = 0;
+        int m = 0;
+        for (int f = a0; f < a1; ++f, ++m) s += psd[f];
+        if (m == 0) continue;
+        const double lx = std::log10(0.5 * (a0 + a1 - 1)), ly = std::log10(s / m);
+        sx += lx; sy += ly; sxx += lx * lx; sxy += lx * ly; ++n;
+      }
+      return -(n * sxy - sx * sy) / (n * sxx - sx * sx);
+    };
+    const double a_rosa = fit(true), a_weiss = fit(false);
+    std::printf("X1: spectral slope alpha pink %.3f, white %.3f\n", a_rosa, a_weiss);
+    PRUEF(a_rosa > 0.8 && a_rosa < 1.2);
+    PRUEF(a_weiss > -0.2 && a_weiss < 0.2);
+    double lo = 1, hi = 0, mw = 0;
+    for (int k = 0; k < N; ++k) {
+      const double v = cdj::rosa_wert(5, 2, 9, static_cast<uint64_t>(k));
+      lo = std::min(lo, v); hi = std::max(hi, v); mw += v / N;
+    }
+    PRUEF(lo >= 0.0 && hi <= 1.0 && hi - lo > 0.4 && mw > 0.4 && mw < 0.6);
+  }
+
+  {  // X2: pink Humanise 20 ms and velocity move 10 through the stage: bounded, deterministic per seed, seed/track/kind change it
+    auto lauf_x = [&](uint32_t saat, int spur, bool rosa, int vel_z, int hum_ms) {
+      alle.clear();
+      cdj::MidiStufe st;
+      st.setze_spur(spur);
+      cdj::ArrMidiParam p = groove_p(50, hum_ms);
+      p.saat = saat;
+      p.rosa = rosa;
+      p.humanise_vel = static_cast<uint8_t>(vel_z);
+      p.groove = true;
+      for (int k = 0; k < 30; ++k) {   // 60 queued events: inside MIDI_EIN_MAX
+        st.ein(&a, k * L, 60, 100, true, 1 + k);
+        st.ein(&a, k * L + 3000, 60, 0, false, 1000 + k);
+      }
+      laufe_g(st, p, 0, 70 * L, 2 * L, 50);
+      return alle;
+    };
+    const std::vector<Ev> r1 = lauf_x(3, 2, true, 10, 20), r2 = lauf_x(3, 2, true, 10, 20), r3 = lauf_x(4, 2, true, 10, 20), r4 = lauf_x(3, 3, true, 10, 20),
+                          w1 = lauf_x(3, 2, false, 10, 20);
+    PRUEF(gleiche_ereignisse(r1, r2));          // same seed: the same export
+    PRUEF(!gleiche_ereignisse(r1, r3));         // another seed
+    PRUEF(!gleiche_ereignisse(r1, r4));         // another track
+    PRUEF(!gleiche_ereignisse(r1, w1));         // white instead of pink
+    int k = 0, vmin = 127, vmax = 0, verschieden = 0;
+    double mittel = 0;
+    for (const Ev& e : r1)
+      if (e.an) {
+        const int64_t d = e.ziel - static_cast<int64_t>(k) * L;
+        PRUEF(d >= 0 && d <= 960);
+        mittel += static_cast<double>(d) / 30.0;
+        vmin = std::min(vmin, e.vel); vmax = std::max(vmax, e.vel);
+        if (e.vel != 100) ++verschieden;
+        ++k;
+      }
+    std::printf("X2: %d ONs, mean delay %.0f samples, velocity %d..%d\n", k, mittel, vmin, vmax);
+    PRUEF(k == 30 && vmin >= 90 && vmax <= 110 && verschieden > 14);
+    PRUEF(mittel > 250 && mittel < 710);   // pink draws centre on half of the amount
+    const std::vector<Ev> nur_zeit = lauf_x(3, 2, true, 0, 20), nur_vel = lauf_x(3, 2, true, 10, 0);
+    for (const Ev& e : nur_zeit) PRUEF(!e.an || e.vel == 100);        // velocity amount 0: untouched
+    int t_gleich = 0;
+    k = 0;
+    for (const Ev& e : nur_vel)
+      if (e.an) { if (e.ziel == static_cast<int64_t>(k) * L) ++t_gleich; ++k; }
+    PRUEF(t_gleich == 30);                                            // timing amount 0: untouched
+    // the OFF follows its ON by the same delay, as without the velocity move
+    PRUEF(offs().size() == 30);
   }
 
   {  // M: no allocation, lock or sleep in the runs

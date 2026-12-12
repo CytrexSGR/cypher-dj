@@ -3,7 +3,7 @@
 // Playback is not touched here (the translator reads the cells). The model check runs at the end of every command list; the cell handler runs the
 // cell check itself first, so a malformed cell is refused `argument_ungueltig` with the model's text instead of `projekt_ungueltig`.
 import {
-  LOOP_RASTER_BEATS, MASCHINEN_TYPEN, MASCHINEN_ZELLEN, MAX_BK_SPUREN, RB_EINHEITEN, TAKT_GRAPH, istObjekt, neueId, neueNotenId,
+  LOOP_RASTER_BEATS, MASCHINEN_TYPEN, MASCHINEN_ZELLEN, MAX_BK_SPUREN, RB_EINHEITEN, TAKT_GRAPH, TAKT_KICK_PARAMETER, istObjekt, neueId, neueNotenId,
   type Geraet, type Gruppe, type MaschinenRaster, type MaschinenTyp, type MaschinenZelle, type Projekt, type Spur,
 } from './model.ts';
 import { Fehl, pruefeMaschinenZelle } from './model_check_parts.ts';
@@ -93,7 +93,9 @@ export function legeMaschineAn(p: Projekt, platz: 1 | 2 | 3 | 4, typ: MaschinenT
   const liste = typ === 'frei' ? geraete ?? [] : Array.from({ length: anzahl }, () => fest);
   const ids: string[] = [];
   for (let i = 1; i <= liste.length; i++) {
-    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name: `M${platz}.${i}`, geraet: structuredClone(liste[i - 1]) }, ctx);
+    const geraet = structuredClone(liste[i - 1]);
+    if (typ === 'takt16' && i === 1) (geraet as { parameter?: Record<string, number> }).parameter = { ...TAKT_KICK_PARAMETER };   // track 1 is the kick
+    PRO_BEFEHL.spur_neu(p, { befehl: 'spur_neu', art: 'instrument', name: `M${platz}.${i}`, geraet }, ctx);
     ids.push(p.spuren[p.spuren.length - 1].id);
   }
   PRO_BEFEHL.gruppenspur_neu(p, { befehl: 'gruppenspur_neu', name: `MACHINE ${platz}`, mitglieder: ids }, ctx);

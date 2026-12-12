@@ -21,6 +21,9 @@
 //      (not asleep in any block while the holder is on), bit-equal, asleep again after it is switched off; the graph sounds from zero input
 //  (13) schlaf_holder_bus_ring: a bus that was never fed, with a long delay, gets one block of NOISE colour (knob by setze_sofort, then back): the
 //      noise sits in the delay ring while the output, the tap and every filter state are exactly zero. The ring check keeps the bus awake: bit-equal
+// (14) farbe_je_kanal: the colour type per channel (<k>/color/art, -1 = follow the global color/art, default -1): an own type wins over the
+//      global one in both directions, a channel without an own value follows the global type, other channels are not touched, and an
+//      own NOISE on a sleeping strip wakes it (bit-equal with and without sleeping)
 //  Tests 9 and 10 compare block by block (the record is cleared after each comparison), so they stay linear.
 #include <cmath>
 #include <cstdint>
@@ -587,6 +590,72 @@ int main() {
     PRUEF(gleich(a, b));
     PRUEF(a.m->nan_treffer() == b.m->nan_treffer());
     if (std::isnan(schlecht)) PRUEF(a.m->nan_treffer() > 0);   // positive control: the guard did fire
+  }
+  // (14) farbe_je_kanal
+  {
+    // taps of deck/1 (k 0) and pad/2 (k 3) over 60 blocks of the same sine, knob 0.6 on both, global type g, own type of pad/2 and deck/1
+    struct Taps { std::vector<float> d1, p2; };
+    auto messe = [&](float g, float eigen_p2, float eigen_d1) {
+      Lauf l(true);
+      l.setze("color/art", g);
+      l.setze("color/param", 0.3f);
+      if (eigen_p2 > -2.0f) l.setze("pad/2/color/art", eigen_p2);
+      if (eigen_d1 > -2.0f) l.setze("deck/1/color/art", eigen_d1);
+      l.setze("deck/1/filter", 0.6f);
+      l.setze("pad/2/filter", 0.6f);
+      Taps t;
+      for (int k = 0; k < 60; ++k) {
+        l.sinus(0);
+        l.sinus(3);
+        l.lauf();
+        const float* a = l.m->kanalzug(0).abgriff(0);
+        const float* b = l.m->kanalzug(3).abgriff(0);
+        t.d1.insert(t.d1.end(), a, a + N);
+        t.p2.insert(t.p2.end(), b, b + N);
+      }
+      return t;
+    };
+    const float KEINER = -9.0f;   // do not write the row
+    const Taps rein = messe(0, KEINER, KEINER);         // everything FILTER
+    const Taps echo_global = messe(2, KEINER, KEINER);  // global DUB ECHO, no own value anywhere
+    PRUEF(rein.p2 != echo_global.p2);                   // positive control: the types sound different
+    // default of the row, and that it is a normal control row
+    {
+      Lauf l(true);
+      PRUEF(l.tab.suche("pad/2/color/art") >= 0);
+      PRUEF(l.m->wert(l.tab.suche("pad/2/color/art")) == -1.0f);
+      PRUEF(l.tab.suche("bus/3/color/art") >= 0);
+    }
+    // an own value -1 is the same as no write: it follows the global type
+    PRUEF(messe(2, -1, -1).p2 == echo_global.p2);
+    // own DUB ECHO on pad/2 under a global FILTER: pad/2 sounds as under a global DUB ECHO, deck/1 stays a plain filter
+    const Taps eigen_echo = messe(0, 2, KEINER);
+    PRUEF(eigen_echo.p2 == echo_global.p2);
+    PRUEF(eigen_echo.d1 == rein.d1);
+    // own FILTER on pad/2 under a global DUB ECHO: pad/2 is the plain filter, deck/1 follows the global echo
+    const Taps eigen_filter = messe(2, 0, KEINER);
+    PRUEF(eigen_filter.p2 == rein.p2);
+    PRUEF(eigen_filter.d1 == echo_global.d1);
+    // two channels, two own types at once
+    const Taps zwei = messe(0, 2, 4);
+    PRUEF(zwei.p2 == echo_global.p2);
+    PRUEF(zwei.d1 != rein.d1 && zwei.d1 != echo_global.d1);   // NOISE
+    // a sleeping strip with an own NOISE under a global FILTER wakes and sounds like the reference that never sleeps
+    Lauf a(true), b(false);
+    for (Lauf* l : {&a, &b}) l->setze("pad/2/fader", 0.0f);
+    for (int k = 0; k < 300; ++k) { a.lauf(); b.lauf(); }
+    PRUEF(a.m->schlaeft(3));
+    beide(a, b, "pad/2/color/art", 4.0f);
+    beide(a, b, "color/param", 1.0f);
+    beide(a, b, "pad/2/filter", 0.8f);
+    bool laut = false;
+    for (int k = 0; k < 60; ++k) {
+      a.lauf(); b.lauf();
+      PRUEF(!a.m->schlaeft(3));
+      laut = laut || b.nicht_null_master();
+    }
+    PRUEF(laut);
+    PRUEF(gleich(a, b));
   }
   PRUEF_ENDE();
 }

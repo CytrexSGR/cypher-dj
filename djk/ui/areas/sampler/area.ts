@@ -13,7 +13,9 @@ import { MAX_WERKBANK_SPUREN } from '../../project/werkbank.ts';
 import { fitWert, geraetName, speedVon, spurBefehl } from '../../sampler/device.ts';
 import { setzeMarke, umnummerBefehle } from '../../sampler/marken.ts';
 import { breakText, istBreakSchnitt } from '../../sampler/schnitt_kind.ts';
-import { anschlaegeVon, legeSchnitt, liesSchnitt, listeSchnitte, loescheSchnitt, schneideNeu, schreibeGeaendert, sichereSchnitt, SchnittFehler, type Ordner, type Schnitt } from '../../sampler/schnitt.ts';
+import { anschlaegeVon, ladeQuellAudio, legeSchnitt, liesSchnitt, listeSchnitte, loescheSchnitt, schneideNeu, schreibeGeaendert, sichereSchnitt, SchnittFehler, worteDerQuelle, type Ordner, type Quelle as SchnittQuelle, type Schnitt } from '../../sampler/schnitt.ts';
+import type { WorteDienst } from '../../sampler/worte_dienst.ts';
+import { sha256Datei } from '../../sampler/worte.ts';
 import { schnittText } from '../../sampler/text.ts';
 import type { Katalog } from '../../catalog.ts';
 import { alsAntwort, leseKoerper, type ProjZugang } from '../proj/area.ts';
@@ -27,7 +29,8 @@ import { loescheToeneDesSchnitts, tonRouten } from './tone_routes.ts';   // plan
 import { phoenixRouten } from './phoenix_routes.ts';   // Phoenix task 12
 
 /** `ordner` (cut store, default `samplerOrdner()`), `loops` and `module` are read at every request, so a getter may follow the options of the server. */
-export interface SamplerOptionen { sitzung: ProjSitzung; zugang: ProjZugang; ordner?: string; loops: string; module: string; katalog?: Katalog }
+export interface SamplerOptionen { sitzung: ProjSitzung; zugang: ProjZugang; ordner?: string; loops: string; module: string; katalog?: Katalog;
+  /** Befund 17: the transcript service; without it `methode wort` never starts a transcript run (as before). */ worte?: WorteDienst }
 type Quelle = 'andreas' | 'cypher';
 
 const STEMS = ['drums', 'bass', 'other', 'vocals', 'guitar', 'piano'];
@@ -57,6 +60,15 @@ const optionenZurMethode = (d: Record<string, unknown>): void => {
   if (d.pause_ms !== undefined && m !== 'pause') throw arg('pause_ms: only with the method pause');
   if (d.schwelle_db !== undefined && m !== 'pause') throw arg('schwelle_db: only with the method pause');
   if (d.einheit !== undefined && m !== 'wort') throw arg('einheit: only with the method wort');
+  // the value is refused here, before a transcript is run for the cut (without a transcript file the method wort starts whisper first: on a host without the package that answered 503 paket_fehlt, CI 577)
+  if (d.einheit !== undefined && d.einheit !== 'wort' && d.einheit !== 'silbe') throw arg('einheit: wort or silbe expected');
+  pruefeTranskript(d);
+};
+/** `transkript` (Befund 17): auto (default) or nein, only with the method wort. */
+const pruefeTranskript = (d: Record<string, unknown>): void => {
+  if (d.transkript === undefined) return;
+  if (d.methode !== 'wort') throw arg('transkript: only with the method wort');
+  if (d.transkript !== 'auto' && d.transkript !== 'nein') throw arg('transkript: auto (default: run one when the file has none) or nein expected');
 };
 /** The options of the body that the cut methods read. */
 const schnittOptionen = (d: Record<string, unknown>): Record<string, unknown> =>
@@ -161,22 +173,35 @@ export function samplerBereich(ctx: BereichKontext, opt: SamplerOptionen): Berei
     return { code: 200, j: { id: s.id, text: schnittText(s) } };
   };
 
-  const schnittNeu = (d: Record<string, unknown>, quelle: Quelle): Antwort => {
+  /** Befund 17: `methode wort` on a file that has no transcript runs ONE whisper pass on it first (`transkript: auto`, the default; `nein` keeps the old refusal
+   *  keine_worte). Only a source that is a file with a stored sha can have one; a library loop brings its own words. Same refusals as POST /vox/transkript. */
+  const sorgeFuerTranskript = async (q: SchnittQuelle, d: Record<string, unknown>, quelle: Quelle, o: Ordner): Promise<void> => {
+    if (d.methode !== 'wort' || d.transkript === 'nein' || !opt.worte) return;
+    let qa;
+    try { qa = ladeQuellAudio(q, o); } catch { return; }   // the cut itself reports the refusal of a bad source
+    if (qa.pfad === undefined || worteDerQuelle(qa, o) !== null) return;
+    await opt.worte.transkribiere({ pfad: qa.pfad, sha: sha256Datei(qa.pfad), kiGestoppt: ctx.kiGestoppt, quelleCypher: quelle === 'cypher' });
+  };
+
+  const schnittNeu = async (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => {
     gesperrt(quelle);
-    const { quelle: q, name, methode, bpm, ...optionen } = d;
+    pruefeTranskript(d);
+    const { quelle: q, name, methode, bpm, transkript: _t, ...optionen } = d;
     // bpm: the tempo of a file source (a loop or a module brings its own); without it the file name or 120 decides (sampler/file.ts bpmAusName)
     if (bpm !== undefined) {
-      if ((q as { art?: unknown } | null)?.art !== 'datei') throw arg('bpm: only for a source of the art datei');
+      const art = (q as { art?: unknown } | null)?.art;
+      if (art !== 'datei' && art !== 'pfad') throw arg('bpm: only for a source of the art datei or pfad');
       if (typeof bpm !== 'number' || !(bpm >= 40 && bpm <= 300)) throw arg('bpm: a tempo of 40..300 BPM expected');
     }
-    const s = legeSchnitt({ quelle: q as never, name: name as string | undefined, methode: methode as string | undefined, optionen },
-      { ...ordner(), ...(bpm === undefined ? {} : { tempo: bpm as number }) });
+    const o = { ...ordner(), ...(bpm === undefined ? {} : { tempo: bpm as number }) };
+    await sorgeFuerTranskript(q as SchnittQuelle, d, quelle, o);
+    const s = legeSchnitt({ quelle: q as never, name: name as string | undefined, methode: methode as string | undefined, optionen }, o);
     return { code: 200, j: { schnitt: s } };
   };
 
   const spur = async (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => {
     const mitId = d.id !== undefined;
-    if (mitId) nurSchluessel(d, 'id'); else nurSchluessel(d, 'quelle', 'name', 'scheiben', 'methode', 'empfindlichkeit', 'pause_ms', 'schwelle_db', 'einheit');
+    if (mitId) nurSchluessel(d, 'id'); else nurSchluessel(d, 'quelle', 'name', 'scheiben', 'methode', 'empfindlichkeit', 'pause_ms', 'schwelle_db', 'einheit', 'transkript');
     // `hand` is not a way to cut a source: its bounds come from marker edits. The method's own checks (range of the sensitivity) are the cut's.
     if (!mitId && d.methode !== undefined && !SPUR_METHODEN.includes(d.methode as string)) {
       throw new ProjFehler(400, 'methode_unbekannt', { text: `methode: raster, anschlag, pause or wort expected, not ${typeof d.methode === 'string' ? d.methode : JSON.stringify(d.methode)}` });
@@ -187,6 +212,7 @@ export function samplerBereich(ctx: BereichKontext, opt: SamplerOptionen): Berei
     let s: Schnitt, neu = false;
     if (mitId) s = holeSchnitt(d.id);
     else {
+      await sorgeFuerTranskript(d.quelle as SchnittQuelle, d, quelle, ordner());
       s = legeSchnitt({ quelle: d.quelle as never, name: d.name as string | undefined, methode: d.methode as string | undefined,
         optionen: schnittOptionen(d) }, ordner());
       neu = true;
@@ -333,11 +359,12 @@ export function samplerBereich(ctx: BereichKontext, opt: SamplerOptionen): Berei
   const spurNamen = (id: string): string[] => { const o = opt.zugang.offen(); return o ? o.projekt.spuren.filter((x) => istSpur(x, id)).map((x) => x.name) : []; };
 
   const neuSchneiden = (d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> => nacheinander(async () => {
-    nurSchluessel(d, 'id', 'methode', 'scheiben', 'empfindlichkeit', 'pause_ms', 'schwelle_db', 'einheit');
+    nurSchluessel(d, 'id', 'methode', 'scheiben', 'empfindlichkeit', 'pause_ms', 'schwelle_db', 'einheit', 'transkript');
     if (d.methode !== 'raster' && d.methode !== 'anschlag' && d.methode !== 'pause' && d.methode !== 'wort') throw new ProjFehler(400, 'methode_unbekannt', { text: 'methode: raster, anschlag, pause or wort expected' });
     optionenZurMethode(d);
     gesperrt(quelle);
     const alt = holeSchnitt(d.id);
+    if (alt.worte === undefined) await sorgeFuerTranskript(alt.quelle, d, quelle, ordner());   // a cut without words of its own looks them up at its source
     const s = schneideNeu(alt.id, { methode: d.methode, optionen: schnittOptionen(d) }, ordner());
     await ladeNeu(s.id);
     meldeSchnitt(s);

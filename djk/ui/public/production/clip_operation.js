@@ -144,7 +144,13 @@ export function bindeClips(ctx) {
   let abbrechen = null;                                   // Abbruch des laufenden Zugs (Esc), sonst null
 
   ueber.addEventListener('dblclick', async (e) => {
-    if (!st.projekt || trefferClip(st.projekt, st.ansicht, e.offsetX, e.offsetY, ctx.zeilen())) return;
+    if (!st.projekt) return;
+    const treffer = trefferClip(st.projekt, st.ansicht, e.offsetX, e.offsetY, ctx.zeilen());
+    if (treffer) {   // Wave Editor mini: a double click on an audio clip opens its waveform
+      const id = treffer.clip?.id ?? treffer.id;
+      if (id) ctx.waveOeffnen?.(id);
+      return;
+    }
     const r = neuerMidiClip(st.projekt, spurIndexBeiTabelle(ctx.zeilen(), e.offsetY), xZuBeat(st.ansicht, e.offsetX), rasterBeats(st.raster, beatsProTakt(st.projekt?.taktart)));
     if (r.fehler) { ctx.melde(CLIP_TEXT[r.fehler], true); return; }
     aendereUndWaehle(() => 'Add MIDI clip', () => [r.befehl]);   // Spur und Beat, auf die die Person gezeigt hat (fest)
@@ -232,6 +238,7 @@ export function bindeClips(ctx) {
     'strg+d': () => ctx.clipAktion('duplizieren'), 'strg+e': () => ctx.clipAktion('teilen'), 'strg+l': () => ctx.clipAktion('loop'),
     'strg+j': () => ctx.clipAktion('verbinden'),
     'strg+c': () => ctx.clipAktion('kopieren'), 'strg+x': () => ctx.clipAktion('ausschneiden'), 'strg+v': () => ctx.clipAktion('einfuegen'),
+    w: () => ctx.waveOeffnen?.(),   // Wave Editor mini: the waveform of the selected audio clip
     'strg+a': () => ctx.setzeAuswahl(st.projekt.spuren.flatMap((s) => s.clips.map((c) => c.id))),
   };
   ueber.addEventListener('keydown', (e) => {

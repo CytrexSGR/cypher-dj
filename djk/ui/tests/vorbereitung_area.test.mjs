@@ -99,7 +99,7 @@ test('stand of an empty state folder: nothing runs, empty counts, no timer', asy
   assert.equal(a.j.ok, true);
   assert.equal(a.j.laeuft, false);
   assert.equal(a.j.lauf, null);
-  assert.deepEqual(a.j.auftrag, { offen: 0, laeuft: 0, fertig: 0, fehler: 0, ohne_datei: 0, ausgeschlossen: 0, gesamt: 0 });
+  assert.deepEqual(a.j.auftrag, { offen: 0, laeuft: 0, fertig: 0, fehler: 0, ohne_datei: 0, ausgeschlossen: 0, ohne_takt: 0, gesamt: 0 });
   assert.equal(a.j.pause, false);
   assert.deepEqual(a.j.timer, { geplant: false, naechster: null });
 });
@@ -109,10 +109,11 @@ test('stand: state file, queue counts and the next timer start in one answer', a
   legeWarteschlange(path.join(s.ordner, 'auftrag.sqlite'), [
     { sha: 'a'.repeat(64), zustand: 'offen' }, { sha: 'b'.repeat(64), zustand: 'offen' }, { sha: 'c'.repeat(64), zustand: 'fertig' },
     { sha: 'd'.repeat(64), zustand: 'fehler', grund: 'format' }, { sha: 'e'.repeat(64), zustand: 'ohne_datei' }, { sha: 'f'.repeat(64), zustand: 'laeuft' },
+    { sha: '1'.repeat(64), zustand: 'ohne_takt', grund: 'zu wenige Schlaege: 0 < 8' },
   ]);
   fs.writeFileSync(path.join(s.ordner, 'stand.json'), JSON.stringify({ laeuft: true, pid: process.pid, jobs: 3, fertig: 1, pause_grund: 'musik' }));
   const a = await s.holen('/vorbereitung/stand');
-  assert.deepEqual(a.j.auftrag, { offen: 2, laeuft: 1, fertig: 1, fehler: 1, ohne_datei: 1, ausgeschlossen: 0, gesamt: 6 });
+  assert.deepEqual(a.j.auftrag, { offen: 2, laeuft: 1, fertig: 1, fehler: 1, ohne_datei: 1, ausgeschlossen: 0, ohne_takt: 1, gesamt: 7 });
   assert.equal(a.j.laeuft, true);
   assert.equal(a.j.lauf.pause_grund, 'musik');
   assert.deepEqual(a.j.timer, { geplant: true, naechster: '2026-12-09T01:00:00.000Z' });

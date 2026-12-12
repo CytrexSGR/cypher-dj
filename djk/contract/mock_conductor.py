@@ -79,7 +79,7 @@ DECK_FELDER = ("status", "quell_beat", "beats_bis_ende", "faktor")
 # this table the defaults; a suffix without a default stops the module on import, so a new pult.json row cannot be forgotten here).
 _VORGABE_SUFFIX = {
     "fader": -200.0, "trim": 0.0, "eq/tief": 0.0, "eq/mitte": 0.0, "eq/hoch": 0.0, "kill/tief": 0.0, "kill/mitte": 0.0, "kill/hoch": 0.0,
-    "filter": 0.0, "send/1": -200.0, "send/2": -200.0, "send/3": -200.0, "send/4": -200.0, "ziel": 0.0, "xseite": 1.0, "pfl": 0.0,
+    "filter": 0.0, "color/art": -1.0, "send/1": -200.0, "send/2": -200.0, "send/3": -200.0, "send/4": -200.0, "ziel": 0.0, "xseite": 1.0, "pfl": 0.0,
     "komp/an": 0.0, "komp/schwelle": -18.0, "komp/ratio": 4.0, "komp/attack": 10.0, "komp/release": 120.0, "komp/makeup": 0.0,
     "komp/mix": 1.0, "komp/sc": 0.0,
     "gate/an": 0.0, "gate/schwelle": -40.0, "gate/hysterese": 4.0, "gate/ratio": 100.0, "gate/bereich": -80.0, "gate/attack": 1.0,

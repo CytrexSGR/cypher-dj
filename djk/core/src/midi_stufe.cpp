@@ -33,9 +33,12 @@ uint64_t zufall(uint32_t saat, int spur, uint64_t nr) noexcept {
 
 // salts that keep the draws of the stages apart (the random arp pattern uses zufall() itself)
 constexpr uint64_t SALZ_VEL = 0x76656c6f63697479ull, SALZ_CHANCE = 0x6368616e63650000ull,
-                   SALZ_GROOVE = 0x67726f6f76650000ull;
+                   SALZ_GROOVE = 0x67726f6f76650000ull, SALZ_ROSA_T = 0x726f736154696d65ull, SALZ_ROSA_V = 0x726f736156656c00ull,
+                   SALZ_GROOVE_VEL = 0x67726f6f76655600ull;
 
 uint64_t wurf(uint32_t saat, int spur, uint64_t schluessel, uint64_t salz) noexcept { return mische(zufall(saat, spur, schluessel) ^ salz); }
+
+constexpr int ROSA_REIHEN = 12;   // rows 2^0 .. 2^11 steps: the slowest holds 2048 steps, 128 bars on a 1/16 grid
 
 bool in_maske(uint16_t maske, int ton) noexcept { return (maske >> (ton % 12)) & 1u; }
 
@@ -47,6 +50,18 @@ bool spaeter(const E& a, const E& b) noexcept {
 
 }  // namespace
 
+double rosa_wert(uint32_t saat, int spur, uint64_t salz, uint64_t k, uint64_t fein) noexcept {
+  double s = 0.0;
+  for (int j = 0; j < ROSA_REIHEN; ++j) {
+    uint64_t schl = ((k >> j) << 4) | static_cast<uint64_t>(j);
+    if (j == 0) schl ^= fein * 0x9e3779b97f4a7c15ull;
+    s += static_cast<double>(wurf(saat, spur, schl, salz) >> 11) * (1.0 / 9007199254740992.0);   // uniform [0, 1)
+  }
+  // the sum of 12 uniform rows has mean 6 and variance 1: +-3 sigma span the unit interval
+  const double u = 0.5 + (s - ROSA_REIHEN * 0.5) / 6.0;
+  return u < 0.0 ? 0.0 : (u > 1.0 ? 1.0 : u);
+}
+
 bool gleich(const ArrMidiParam& a, const ArrMidiParam& b) noexcept {
   if (a.an != b.an || a.akkord_n != b.akkord_n) return false;
   for (int i = 0; i < MIDI_AKKORD_MAX; ++i)
@@ -54,7 +69,8 @@ bool gleich(const ArrMidiParam& a, const ArrMidiParam& b) noexcept {
   return a.skala_maske == b.skala_maske && a.skala_lane == b.skala_lane && a.arp == b.arp && a.muster == b.muster && a.sync == b.sync &&
          a.rate_beats == b.rate_beats && a.rate_hz == b.rate_hz && a.oktaven == b.oktaven && a.gate == b.gate && a.vel == b.vel &&
          a.vel_kurve == b.vel_kurve && a.vel_zufall == b.vel_zufall && a.vel_fest == b.vel_fest && a.chance == b.chance && a.saat == b.saat &&
-         a.groove == b.groove && a.swing == b.swing && a.groove_raster == b.groove_raster && a.humanise == b.humanise;
+         a.groove == b.groove && a.swing == b.swing && a.groove_raster == b.groove_raster && a.humanise == b.humanise &&
+         a.rosa == b.rosa && a.humanise_vel == b.humanise_vel;
 }
 
 MidiStufe::MidiStufe() noexcept {
@@ -228,7 +244,7 @@ void MidiStufe::raus_an(ArrSenke* se, int64_t t, uint8_t ton, uint8_t vel, bool 
       ++verschluckt_;
       return;
     }
-    raus_on(se, t, versatz(t, ton, live), ton, vel);
+    raus_on(se, t, versatz(t, ton, live), ton, groove_vel(t, ton, vel, live));
   } else {
     se->note(spur_, t, ton, vel, true);
   }
@@ -252,13 +268,44 @@ void MidiStufe::raus_aus(int64_t t, uint8_t ton) noexcept {
   raus_aus_t_[ton] = KEIN;   // raus_an_t_ stays: tausch re-sends an ON not before it
 }
 
+// The Humanise key of a note at logical sample t: the pair number and the place inside the pair (1/1024 steps), or the sample itself outside a handed-in pair.
+uint64_t MidiStufe::groove_schluessel(int64_t t, bool* im_paar) const noexcept {
+  const MidiGroove* g = g_;
+  for (int i = 0; g && i < g->n && i < MIDI_GROOVE_PAARE; ++i) {
+    if (t < g->s0[i] || t >= g->s2[i]) continue;
+    const int64_t q = (t - g->s0[i]) * 1024 / (g->s2[i] - g->s0[i]);
+    if (im_paar) *im_paar = true;
+    return (static_cast<uint64_t>(g->paar[i]) << 10) | static_cast<uint64_t>(q);
+  }
+  if (im_paar) *im_paar = false;
+  return static_cast<uint64_t>(t);
+}
+
+// Step number of a pink draw: a grid step (half a pair) on the project axis inside a pair, about a 1/16 at 120 BPM (6000 samples) outside one.
+static uint64_t rosa_schritt(uint64_t schluessel, bool im_paar) noexcept { return im_paar ? schluessel >> 9 : schluessel / 6000u; }
+
+uint8_t MidiStufe::groove_vel(int64_t t, uint8_t ton, uint8_t vel, bool live) const noexcept {
+  if (live || !p_.groove || p_.humanise_vel == 0) return vel;
+  bool im_paar = false;
+  const uint64_t schluessel = groove_schluessel(t, &im_paar);
+  const int z = p_.humanise_vel;
+  int v = vel;
+  if (p_.rosa) {
+    const double u = rosa_wert(p_.saat, spur_, SALZ_ROSA_V, rosa_schritt(schluessel, im_paar), ton);
+    v += static_cast<int>(std::lround((u - 0.5) * 2.0 * z));
+  } else {
+    v += static_cast<int>(wurf(p_.saat, spur_, schluessel * 0x100000001b3ull + ton, SALZ_GROOVE_VEL) % static_cast<uint64_t>(2 * z + 1)) - z;
+  }
+  return static_cast<uint8_t>(v < 1 ? 1 : (v > 127 ? 127 : v));
+}
+
 // moved sample of an ON at logical sample t: swing warp inside its pair (piecewise linear, never earlier than t), then late Humanise.
 // The Humanise key is the pair number and the place inside the pair (1/1024 steps), never a note id or a pass counter: the same note gets the
-// same offset in every loop pass, from every start position, live and in the export.
+// same offset in every loop pass, from every start position, live and in the export. Pink Humanise (p_.rosa) draws 0..humanise from rosa_wert at the
+// grid step of that key: neighbouring steps are correlated, so the lateness wanders over bars instead of jumping from note to note.
 int64_t MidiStufe::versatz(int64_t t, uint8_t ton, bool live) const noexcept {
   if (live || !p_.groove) return t;
   int64_t m = t;
-  uint64_t schluessel = static_cast<uint64_t>(t);   // no pair: the sample itself
   const MidiGroove* g = g_;
   for (int i = 0; g && i < g->n && i < MIDI_GROOVE_PAARE; ++i) {
     if (t < g->s0[i] || t >= g->s2[i]) continue;
@@ -267,12 +314,14 @@ int64_t MidiStufe::versatz(int64_t t, uint8_t ton, bool live) const noexcept {
       else m = g->sw[i] + (t - g->s1[i]) * (g->s2[i] - g->sw[i]) / (g->s2[i] - g->s1[i]);
       if (m < t) m = t;
     }
-    const int64_t q = (t - g->s0[i]) * 1024 / (g->s2[i] - g->s0[i]);
-    schluessel = (static_cast<uint64_t>(g->paar[i]) << 10) | static_cast<uint64_t>(q);
     break;
   }
-  if (p_.humanise > 0)
-    m += static_cast<int64_t>(wurf(p_.saat, spur_, schluessel * 0x100000001b3ull + ton, SALZ_GROOVE) % (static_cast<uint64_t>(p_.humanise) + 1));
+  if (p_.humanise > 0) {
+    bool im_paar = false;
+    const uint64_t schluessel = groove_schluessel(t, &im_paar);
+    if (p_.rosa) m += static_cast<int64_t>(std::llround(rosa_wert(p_.saat, spur_, SALZ_ROSA_T, rosa_schritt(schluessel, im_paar)) * p_.humanise));
+    else m += static_cast<int64_t>(wurf(p_.saat, spur_, schluessel * 0x100000001b3ull + ton, SALZ_GROOVE) % (static_cast<uint64_t>(p_.humanise) + 1));
+  }
   return m;
 }
 

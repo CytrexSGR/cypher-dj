@@ -1,4 +1,5 @@
 // djk-hand proj_noten (note editor slice 1, task B5): read the notes of a clip, start the detection and wait for its end, cancel it; against a stub page server.
+import { projAendernVoll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -68,7 +69,7 @@ test('proj_aendern: the description names the time fields of audio_noten_aendern
   const { c } = await aufbau(t, () => null);
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern');
   for (const wort of ['audio_noten_aendern {clip_id, ids, ton | ton_um, a, e, zeit_um, vib | vib_um, drift | drift_um, mit_nachbarn?}', 'vib_um', 'drift_um', 'argument_ungueltig', 'SOURCE seconds', 'noten_dehnung_grenze', 'noten_ueberlappen', '0.25..4', 'until render is bereit', 'audio_noten_raster {clip_id, ids?, zeit?, ton?, staerke?, tonart?}', 'vibrato and drift stay', 'staerke 0..1']) {
-    assert.ok(w.description.includes(wort), `description names ${wort}`);
+    assert.ok(projAendernVoll(w.description).includes(wort), `description names ${wort}`);
   }
 });
 

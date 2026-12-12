@@ -102,10 +102,15 @@ ReglerTabelle::ReglerTabelle() {
   const char* const kanaele[] = {"deck/1", "deck/2", "pad/1", "pad/2", "bus/1", "bus/2", "bus/3", "bus/4"};
   char p[32];
   char kn[16];
+  int strip_kanal[8] = {};   // table channel index of each strip in the order of kanaele[] (the colour type rows at the end of the table need them)
+  int strip_n = 0;
+  const char* kanaele_pfad[8] = {};
   {
     for (const char* kanal_pfad : kanaele) {
+      kanaele_pfad[strip_n] = kanal_pfad;
       std::snprintf(kn, sizeof kn, "%s", kanal_pfad);
       const int k = kanal(kn);
+      strip_kanal[strip_n++] = k;
       const bool bus = std::strncmp(kn, "bus/", 4) == 0;
       auto pf = [&](const char* rest) { std::snprintf(p, sizeof p, "%s/%s", kn, rest); return p; };
       neu(pf("fader"), k, Rolle::fader, -200, 0, -200, MS(10), false, true, false, false, K_FADER);
@@ -488,6 +493,17 @@ ReglerTabelle::ReglerTabelle() {
   // Link and clock task 6: CLOCK, the MIDI clock on the JACK port `clock`. One global switch (channel -1) like keylock, default off, everybody may write, immediate. Appended at the very end:
   // no index moves. Stored in the restart state by path (core_state.cpp), so a restart with CLOCK on writes a stop and arms a new start (core_clock.cpp).
   neu("clock", -1, Rolle::clock, 0, 1, 0, 0, false, false, true, true, K_SCHALTER);
+  // Colour type per channel: <k>/color/art on the four containers and the four buses, -1 = follow the global color/art (default), 0..5 = own type. A switch like color/art (no ramp, whole
+  // steps), everybody may write. Appended at the very end: no index moves.
+  for (int i = 0; i < strip_n; i++) {
+    std::snprintf(p, sizeof p, "%s/color/art", kanaele_pfad[i]);
+    neu(p, strip_kanal[i], Rolle::color_art_kanal, -1, 5, -1, 0, false, false, true, true, stufen(-1, 5));
+  }
+  // The same per arrangement track: spur/<n>/color/art, n = 1..128 (the strudel streams play on such tracks, erz/<n>/color/art is its alias). Global rows (channel -1), same range, default and flags. Behind the strips' rows: no index moves.
+  for (int n = 1; n <= SPUR_REGLER_SPUREN; n++) {
+    std::snprintf(p, sizeof p, "spur/%d/color/art", n);
+    neu(p, -1, Rolle::color_art_spur, -1, 5, -1, 0, false, false, true, true, stufen(-1, 5));
+  }
   for (int i = 0; i < n_; i++) sortiert_[i] = static_cast<int16_t>(i);
   std::sort(sortiert_, sortiert_ + n_, [&](int16_t a, int16_t b) { return std::strcmp(def_[a].pfad, def_[b].pfad) < 0; });
 }

@@ -22,7 +22,7 @@
 // --abgriff (1.10 Slice 2, E2): produktion = der PM-Ausgang des Kerns vor erz/4, Kleber, master/pegel und Set-Limiter; set (Vorgabe, wie bisher) = der
 // Master hinter dem Set-Limiter. Der PM-Abgriff ist der PM ohne DJ-Kanalzug, der Ring-Master derselbe PM durch den Isolator von erz/4 (Betrag gleich).
 // Ausgabe (stdout, eine Zeile): {"datei","frames","spitze_db","start_sample","phase","quantum","vorhalt","regler",
-// "regler_quelle","abgriff","ueber_decke","limiter_db_max"}
+// "regler_quelle","abgriff","ueber_decke","limiter_db_max","pm_limiter_stufen","pm_limiter_db_max","pm_limiter_db_p95"}
 // Zahlen werden streng gelesen (Fix L8: „abc“ oder „128x“ sind Rückgabe 2 mit dem Schalter im Text, nicht 0 oder 128);
 // eine ungültige CYPHERDJ_INSTANZ ist Rückgabe 2 mit Hinweis.
 // Rückgabe: 0 geschrieben, 2 Aufruf (auch: Spur-Regler-Datei unlesbar oder ungültig; bis − von über 2048 Beats,
@@ -208,9 +208,10 @@ int main(int argc, char** argv) {
   }
   const double spitze_db = e.spitze > 0.0f ? 20.0 * std::log10(static_cast<double>(e.spitze)) : -200.0;
   std::printf("{\"datei\":%s,\"frames\":%lld,\"spitze_db\":%.3f,\"start_sample\":%lld,\"phase\":%d,\"quantum\":%d,"
-              "\"vorhalt\":%d,\"regler\":%d,\"regler_quelle\":%s,\"abgriff\":%s,\"ueber_decke\":%s,\"limiter_db_max\":%.3f,\"maschine_abgelehnt\":%d}\n",
+              "\"vorhalt\":%d,\"regler\":%d,\"regler_quelle\":%s,\"abgriff\":%s,\"ueber_decke\":%s,\"limiter_db_max\":%.3f,\"pm_limiter_stufen\":%d,\"pm_limiter_db_max\":%.3f,\"pm_limiter_db_p95\":%.3f,\"maschine_abgelehnt\":%d}\n",
               cdj::json_text(aus).c_str(), (long long)e.frames, spitze_db, (long long)e.start_sample, e.phase, a.quantum,
               e.vorhalt, e.regler, cdj::json_text(e.regler_quelle).c_str(), cdj::json_text(e.abgriff).c_str(),   // Fix L7: maskiert
-              e.ueber_decke ? "true" : "false", static_cast<double>(e.limiter_db_max), e.maschine_abgelehnt);
+              e.ueber_decke ? "true" : "false", static_cast<double>(e.limiter_db_max), e.pm_limiter_stufen,
+              static_cast<double>(e.pm_limiter_db_max), static_cast<double>(e.pm_limiter_db_p95), e.maschine_abgelehnt);
   return 0;
 }

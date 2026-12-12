@@ -107,7 +107,7 @@ test('AK15 (real hand, real server): Cypher arm, gesture and override are 403 nu
   // the audio arm of spur_aendern is not the automation arm
   const rev = (await ruf(url, 'GET', '/proj/aktuell?nur=rev')).j.rev;
   await wirkt('proj_aendern', { rev, label: 'audio arm', befehle: [{ befehl: 'spur_aendern', spur_id: 's2', arm: true }] }, (r, neue) => {
-    assert.match(neue[0].pfad, /^\/proj\/aendern/);
+    assert.ok(neue.some((x) => /^\/proj\/aendern/.test(x.pfad)), JSON.stringify(neue.map((x) => x.pfad)));   // a GET /proj/aktuell?noten=zahl may come first
     console.log(`# AK15 hand spur_aendern arm (audio arm) -> ${r.isError ? 'error ' : ''}${r.content[0].text.slice(0, 100)}`);
   });
   await warte(400);

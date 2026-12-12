@@ -96,6 +96,23 @@ def test_ausnahme_in_einlesen_wird_fehler_mit_typ(tmp_path, monkeypatch, capsys)
     assert j["material_id"] == ""
 
 
+@braucht_torch
+def test_no_beat_is_its_own_status_with_exit_code_3_and_no_failure(tmp_path, monkeypatch, capsys):
+    """Ambient track: no beat chain. Status `ohne_takt`, exit 3 (not 1); the last stderr line names it for the night runner."""
+    from werkstatt.map import OhneTakt
+    q = tmp_path / "a.wav"
+    q.write_bytes(b"x")
+
+    def kein_takt(*a, **k):
+        raise OhneTakt("zu wenige Schlaege: 0 < 8")
+    monkeypatch.setattr(einzeln, "einlesen", kein_takt)
+    rc = einzeln.main(["--quelle", str(q), "--bestand", str(tmp_path / "b"), "--nur-analyse"])
+    cap = capsys.readouterr()
+    j = eine_zeile(cap.out)
+    assert rc == 3 and j == {"status": "ohne_takt", "material_id": "", "grund": "zu wenige Schlaege: 0 < 8"}
+    assert cap.err.strip().splitlines()[-1] == "einzeln: ohne_takt: zu wenige Schlaege: 0 < 8"
+
+
 def test_bestand_vorgabe_aus_umgebung(tmp_path, monkeypatch):
     monkeypatch.setenv("CYPHERDJ_BESTAND", str(tmp_path / "env"))
     assert einzeln.main_bestand(None) == tmp_path / "env"

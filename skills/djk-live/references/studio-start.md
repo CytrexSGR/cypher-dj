@@ -20,8 +20,9 @@ which port (instance a: 48300) and with which flags.
 - A live compressor per stream: `regler erz/<n>/komp/an 1`, then `schwelle`, `ratio`, `attack`, `release`, `makeup`, `mix`; it is off by default, switches without a click, and `erz/<n>/komp/an 0` takes it out again (no undo step, the project stays untouched); the stream EQ is `erz/<n>/eq/*`.
 - After a start the faders are down. The stream aliases `erz/<n>` you may open yourself (`regler … nach:-6 takte:0`); the
   stream faders need the Strudel module in a container (`kein_strudel_modul` otherwise). A container strip (`deck/1|2`,
-  `pad/1|2`) opens without a hearing check only while it is fed by a Strudel module, an empty container, a loops or stems
-  place, or a SEQ deck with no track loaded. A track place, a machine place and a project without places need a hearing
+  `pad/1|2`) opens without a hearing check only while it is fed by a Strudel module, an empty container, a loops, stems or
+  machine place, or a SEQ deck with no track loaded (a raise of more than 6 dB must be a ramp). A track place and a project
+  without places need a hearing
   check (`kein_hoerschein` otherwise, see "Locks" in `SKILL.md` and `locks-and-ramps.md`). Faders are in dB (−200 to 0); a value
   0..1 comes back as `ausserhalb_bereich`.
   The hearing check guards only the OPENING: a strip counts as open when trim plus fader is above −26 dB, and once it is

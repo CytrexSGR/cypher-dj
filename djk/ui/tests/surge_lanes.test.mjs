@@ -94,3 +94,15 @@ test('Q1 live: the pattern of a SEQ deck on a Surge track is written to the live
   assert.ok((s.auto ?? []).some((l) => l.ziel === 'geraet.cc103' && !l.relativ), 'with the absolute lane geraet.cc103');
   assert.equal(w.live, true);
 });
+
+test('playback: a frozen Surge track plays its audio, so the cc lanes (Wirt track only in the core) are left out; unfrozen keeps them (export finding 1)', () => {
+  let p = basis();
+  p = ok(p, { befehl: 'huellkurve_setzen', clip_id: 'c2', ziel: 'geraet.cc74', punkte: [{ beat: 0, wert: 0.2, form: 'sprung' }, { beat: 2, wert: 0.8, form: 'sprung' }] });
+  assert.ok(uebersetze(p, opt).spuren.find((s) => s.nr === 2).auto.some((x) => x.ziel === 'geraet.cc74'), 'unfrozen: the lane is there');
+  // what proj_export does: it freezes the Surge track after the envelope was set (the envelope itself stays in the project)
+  const q = JSON.parse(JSON.stringify(p));
+  q.spuren[1].freeze = { datei: 'freeze/s2-1.f32', frames: 48000, kennung: 1, sha256: 'a'.repeat(64) };
+  const spur = uebersetze(q, { ...opt, arbeitsordner: '/arbeit/arr', existiert: () => true }).spuren.find((s) => s.nr === 2);
+  assert.equal(spur.art, 'audio', 'the frozen track plays as audio');
+  assert.ok(!(spur.auto ?? []).some((x) => String(x.ziel).startsWith('geraet.')), 'no device lane on an audio track');
+});

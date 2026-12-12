@@ -91,10 +91,10 @@ test('waehlen posts the pick, the plan with its rev and the end, in this order, 
   });
   const r = await runde(c, { aktion: 'waehlen', platz: 'B', runde: 4 });
   assert.ok(!r.isError, text(r).slice(0, 300));
-  assert.deepEqual(gesehen.map((e) => [e.methode, e.pfad.split('?')[0]]), [['POST', '/proj/mix/waehlen'], ['POST', '/proj/aendern'], ['POST', '/proj/mix/ende']]);
+  assert.deepEqual(gesehen.map((e) => [e.methode, e.pfad.split('?')[0]]), [['POST', '/proj/mix/waehlen'], ['GET', '/proj/aktuell'], ['POST', '/proj/aendern'], ['POST', '/proj/mix/ende']]);   // the GET names new clips in the short answer
   assert.deepEqual(gesehen[0].koerper, { platz: 'B', runde: 4 });
-  assert.equal(gesehen[1].quelle, 'cypher');
-  assert.deepEqual(gesehen[1].koerper, { rev: 9, label: PLAN.label, befehle: PLAN.befehle });
+  assert.equal(gesehen[2].quelle, 'cypher');
+  assert.deepEqual(gesehen[2].koerper, { rev: 9, label: PLAN.label, befehle: PLAN.befehle });
   assert.deepEqual(JSON.parse(text(r)), { label: PLAN.label, rev: 10 });
 });
 
@@ -108,7 +108,7 @@ test('a refused pick or write is passed on and the round is not ended', async (t
   const r2 = await runde(a2.c, { aktion: 'waehlen', platz: 'B', runde: 4 });
   assert.equal(r2.isError, true);
   assert.match(text(r2), /rev_veraltet/);
-  assert.deepEqual(a2.gesehen.map((e) => e.pfad.split('?')[0]), ['/proj/mix/waehlen', '/proj/aendern']);
+  assert.deepEqual(a2.gesehen.map((e) => e.pfad.split('?')[0]), ['/proj/mix/waehlen', '/proj/aktuell', '/proj/aendern']);
   const a3 = await verbinde(t, () => [404, { fehler: 'keine_runde', text: 'no round' }]);
   const r3 = await runde(a3.c, { aktion: 'lage' });
   assert.equal(r3.isError, true);

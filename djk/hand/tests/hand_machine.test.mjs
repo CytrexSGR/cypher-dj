@@ -1,5 +1,6 @@
 // djk-hand maschine (groove machines S8 and L1): every aktion hits its route with the right body and the cypher header, against a fake page server;
 // `live` sends one knob write, or with takte a stepped ramp (at most 30 values per second) that the next write on the same knob cancels.
+import { projAendernVoll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -61,7 +62,7 @@ const FAELLE = [
   [{ aktion: 'ins_studio', platz: 2, name: 'Hats' }, 'POST', '/maschine/ins_studio', { platz: 2, name: 'Hats' }],
   [{ aktion: 'boxen' }, 'GET', '/maschine/boxen', null],
   [{ aktion: 'verlauf', platz: 3 }, 'GET', '/maschine/verlauf?platz=3', null],
-  [{ aktion: 'arrangement', quelle: { art: 'modul', slug: 'm-1' }, kette: [1, 2], rev: 4 }, 'POST', '/proj/maschine_arrangement',
+  [{ aktion: 'arrangement', quelle: { art: 'modul', slug: 'm-1' }, kette: [1, 2], rev: 4 }, 'POST', '/proj/maschine_arrangement?antwort=kurz',
     { quelle: { art: 'modul', slug: 'm-1' }, kette: [1, 2], rev: 4 }],
   [{ aktion: 'kanal', platz: 1, ziel: 1, dist: 0.5, pcf: { an: true, modus: 'lp', freq: 800, reso: 0.3 }, delay: -6 }, 'POST', '/maschine/kanal',
     { platz: 1, ziel: 1, dist: 0.5, pcf: { an: true, modus: 'lp', freq: 800, reso: 0.3 }, delay: -6 }],
@@ -236,7 +237,7 @@ test('maschine arrangement: reads rev itself, sends only the named fields; an ex
   const ruf = (args) => c.callTool({ name: 'maschine', arguments: { aktion: 'arrangement', ...args } });
   const quelle = { art: 'live', platz: 1 };
   assert.ok(!(await ruf({ quelle, kette: [1, 1, 2], ab_beat: 8, gruppe_id: 'g1' })).isError);
-  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad]), [['GET', '/proj/aktuell?nur=rev'], ['POST', '/proj/maschine_arrangement']]);
+  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad]), [['GET', '/proj/aktuell?nur=rev'], ['POST', '/proj/maschine_arrangement?antwort=kurz']]);
   assert.deepEqual(gesehen.at(-1).koerper, { quelle, kette: [1, 1, 2], ab_beat: 8, gruppe_id: 'g1', rev: 7 });
   assert.ok(!(await ruf({ quelle: { art: 'modul', slug: 'm' }, lauf: 2, rev: 3 })).isError);
   assert.deepEqual(gesehen.at(-1).koerper, { quelle: { art: 'modul', slug: 'm' }, lauf: 2, rev: 3 });
@@ -251,7 +252,7 @@ test('maschine arrangement: reads rev itself, sends only the named fields; an ex
 test('maschine arrangement: no open project and a refusal of the page come back as the tool error', async (t) => {
   let a = [200, { rev: null }];
   const { c } = await aufbau(t, (m, u) => (u === '/proj/aktuell?nur=rev' ? a
-    : u === '/proj/maschine_arrangement' ? [409, { fehler: 'kein_produktionsprojekt', text: 'live' }] : null));
+    : u.startsWith('/proj/maschine_arrangement') ? [409, { fehler: 'kein_produktionsprojekt', text: 'live' }] : null));
   const quelle = { art: 'live', platz: 1 };
   const r1 = await c.callTool({ name: 'maschine', arguments: { aktion: 'arrangement', quelle, kette: [1] } });
   assert.equal(r1.isError, true);
@@ -326,5 +327,5 @@ test('lowline: neu takes the type, the schema lists it, and the text with the ba
 test('lowline: proj_aendern names the type in maschine_neu', async (t) => {
   const { c } = await aufbau(t);
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern');
-  assert.match(w.description, /lowline = one LOWLINE bass track/);
+  assert.match(projAendernVoll(w.description), /lowline = one LOWLINE bass track/);
 });

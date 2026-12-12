@@ -13,6 +13,7 @@ import { bindeNoten } from './notes_block.js';
 import { bindeInhaltStreifen } from './inhalt_track.js';   // content model slice 1 (C13): the content lane of the selected audio clip
 import { bindeHuellkurven } from './envelopes_operation.js';
 import { HkWahl, HK_TEXT } from './envelopes.js';
+import { bindeWaveMini, waveGeruest, WAVE_TEXT } from './wave_mini_operation.js';   // Wave Editor mini: the WAVE tab of an audio clip
 import { bindeRackPanel } from './rack_device_operation.js';
 import { RACK_TEXT } from './rack_device.js';
 import { bindeMusterFeld } from './pattern_field.js';
@@ -23,7 +24,7 @@ import { oeffneGeraetFenster, GERAET_FENSTER_TEXT } from '../device_open.js';
 // Gain-Regler: Bereich aus FELDER.gain_db (Spec 6.27, −96..+24 dB), sonst schnitte er Werte ab (V2 Fix F8: vorher −36..+12, +20 dB zeigte 12)
 const GERUEST = `<div class="p-detail-kopf"><span data-d="titel">CLIP</span><span class="p-detail-info" data-d="info"></span>
   <span class="p-detail-knoepfe"><button data-d="fenster" title="${GERAET_FENSTER_TEXT.titel}" hidden>${GERAET_FENSTER_TEXT.knopf}</button><button data-d="loop" aria-pressed="false" title="Loop the clip: repeat it up to its length, then drag the right edge (Ctrl+L)" disabled>LOOP CLIP</button><button data-d="teilen" title="Split the selected clips at the start marker (Ctrl+E)" disabled>SPLIT CLIP</button><button data-d="duplizieren" title="Duplicate the selected clips behind themselves (Ctrl+D)" disabled>DUPLICATE CLIP</button><button data-d="loeschen" title="Delete the selected clips (Del)" disabled>DELETE CLIP</button></span></div>
-<div class="p-detail-reiter" role="tablist" data-d="reiter" hidden><button role="tab" data-d="reiterclip" aria-selected="true">${HK_TEXT.reiter_clip}</button><button role="tab" data-d="reiterhk" aria-selected="false">${HK_TEXT.reiter_hk}</button></div>
+<div class="p-detail-reiter" role="tablist" data-d="reiter" hidden><button role="tab" data-d="reiterclip" aria-selected="true">${HK_TEXT.reiter_clip}</button><button role="tab" data-d="reiterhk" aria-selected="false">${HK_TEXT.reiter_hk}</button><button role="tab" data-d="reiterwave" aria-selected="false" title="Edit the waveform of the clip (W)" hidden>${WAVE_TEXT.reiter}</button></div>
 <div class="p-detail-leer" data-d="leer">No clip selected. Click a clip; double click on an instrument track makes a MIDI clip.</div>
 <div class="p-clip-audio" data-d="audio" hidden>
   <label>NAME <input data-f="name" maxlength="80" autocomplete="off"></label>
@@ -61,6 +62,7 @@ const GERUEST = `<div class="p-detail-kopf"><span data-d="titel">CLIP</span><spa
 <div class="p-clip-midi" data-d="midi" hidden></div>
 <div class="p-clip-muster" data-d="muster" hidden></div>
 <div class="p-clip-hk" data-d="hk" hidden></div>
+<div class="p-clip-wave" data-d="wave" hidden>${waveGeruest()}</div>
 <div class="p-irack" data-d="rack" hidden></div>
 <div class="p-gerpanel" data-d="geraet" hidden></div>`;
 const LABEL = { name: 'Rename clip', start_beat: 'Move clip', laenge_beats: 'Clip length', gain_db: 'Clip gain', fade_ein_beats: 'Fade in', fade_aus_beats: 'Fade out', offset_s: 'Clip offset', versatz_beats: 'Clip offset' };
@@ -90,7 +92,17 @@ export function bindeDetail(ctx) {
   const notenTeil = bindeNoten(ctx, d('noten'), d('notenaktion'));   // note editor (slice 1, B7): DETECT NOTES, render state and the note surface of an audio clip
   // 1.12 slice 5 (U10): the tab row CLIP (NOTES on a MIDI clip) / ENVELOPES; the open tab and the target per clip are page state (HkWahl)
   const hkWahl = new HkWahl(), hkTeil = bindeHuellkurven(ctx, d('hk'), hkWahl);
-  for (const [knopf, reiter] of [['reiterclip', 'clip'], ['reiterhk', 'huellkurven']]) d(knopf).addEventListener('click', () => { hkWahl.setzeReiter(reiter); zeige(); });
+  const waveTeil = bindeWaveMini(ctx, d('wave'));   // Wave Editor mini (docs/wave-editor-design.md §8.1)
+  for (const [knopf, reiter] of [['reiterclip', 'clip'], ['reiterhk', 'huellkurven'], ['reiterwave', 'wave']]) d(knopf).addEventListener('click', () => { hkWahl.setzeReiter(reiter); zeige(); });
+  // the double click on an audio clip and the W key (clip_operation.js): select the clip, open the WAVE tab and focus the waveform
+  ctx.waveOeffnen = (clipId) => {
+    const id = clipId ?? st.auswahl.at(-1);
+    const f = id ? findeClip(st.projekt, id) : null;
+    if (f?.clip.art !== 'audio') return false;
+    if (st.auswahl.at(-1) !== id) ctx.setzeAuswahl([id]);
+    st.rackSpur = null; st.geraetSpur = null; hkWahl.setzeReiter('wave'); zeige(true); waveTeil.oeffne();
+    return true;
+  };
   const gezeigt = () => (st.auswahl.length ? findeClip(st.projekt, st.auswahl.at(-1)) : null);
 
   for (const [knopf, aktion] of [['loop', 'loop'], ['teilen', 'teilen'], ['duplizieren', 'duplizieren'], ['loeschen', 'loeschen']]) d(knopf).addEventListener('click', () => ctx.clipAktion(aktion));
@@ -195,7 +207,7 @@ export function bindeDetail(ctx) {
       for (const k of ['leer', 'audio', 'midi', 'reiter', 'hk', 'muster', 'geraet']) d(k).hidden = true;
       d('fenster').hidden = false;
       geraetTeil.zeige(null); d('rack').hidden = false; d('titel').textContent = RACK_TEXT.titel; d('info').textContent = `${rs.name} · ${RACK_TEXT.info}`;
-      rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); rackTeil.zeige(rs);
+      rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); waveTeil.zeige(null); d('wave').hidden = true; rackTeil.zeige(rs);
       return;
     }
     st.rackSpur = null; d('rack').hidden = true; rackTeil.zeige(null); d('fenster').hidden = true;
@@ -205,7 +217,7 @@ export function bindeDetail(ctx) {
       for (const k of ['leer', 'audio', 'midi', 'reiter', 'hk', 'muster']) d(k).hidden = true;
       d('fenster').hidden = false;
       d('geraet').hidden = false; d('titel').textContent = GERAET_TEXT.titel; d('info').textContent = `${gs.name} · ${geraetText(gs)}`;
-      rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); geraetTeil.zeige(gs);
+      rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); waveTeil.zeige(null); d('wave').hidden = true; geraetTeil.zeige(gs);
       return;
     }
     st.geraetSpur = null; d('geraet').hidden = true; geraetTeil.zeige(null);
@@ -216,15 +228,19 @@ export function bindeDetail(ctx) {
     d('leer').hidden = !!t;
     d('audio').hidden = t?.clip.art !== 'audio';
     d('midi').hidden = t?.clip.art !== 'midi';
-    d('reiter').hidden = !t; d('hk').hidden = true;
-    if (!t) { d('titel').textContent = 'CLIP'; d('info').textContent = ''; rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); return; }
+    d('reiter').hidden = !t; d('hk').hidden = true; d('wave').hidden = true;
+    if (!t) { d('titel').textContent = 'CLIP'; d('info').textContent = ''; waveTeil.zeige(null); rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); return; }
     const c = t.clip, frozen = t.spur.freeze ? ' · FROZEN: changing notes unfreezes the track' : '';
     d('titel').textContent = c.art === 'audio' ? 'AUDIO CLIP' : 'MIDI CLIP';
     d('info').textContent = `${c.name} · ${t.spur.name} · bar ${positionText(c.start_beat)} · ${zahlText(c.laenge_beats)} beats${c.loop_beats != null ? ` · loop ${zahlText(c.loop_beats)} beats` : ''}${st.auswahl.length > 1 ? ` · ${st.auswahl.length} selected` : ''}${frozen}`;
-    const hkAn = hkWahl.reiter === 'huellkurven';
+    const hkAn = hkWahl.reiter === 'huellkurven', waveAn = hkWahl.reiter === 'wave' && c.art === 'audio';
+    d('reiterwave').hidden = c.art !== 'audio';
+    d('reiterwave').setAttribute('aria-selected', String(waveAn)); d('reiterwave').classList.toggle('an', waveAn);
     d('reiterclip').textContent = c.art === 'midi' ? HK_TEXT.reiter_noten : HK_TEXT.reiter_clip;
-    d('reiterclip').setAttribute('aria-selected', String(!hkAn)); d('reiterhk').setAttribute('aria-selected', String(hkAn));
-    d('reiterclip').classList.toggle('an', !hkAn); d('reiterhk').classList.toggle('an', hkAn);
+    d('reiterclip').setAttribute('aria-selected', String(!hkAn && !waveAn)); d('reiterhk').setAttribute('aria-selected', String(hkAn));
+    d('reiterclip').classList.toggle('an', !hkAn && !waveAn); d('reiterhk').classList.toggle('an', hkAn);
+    if (waveAn) { d('audio').hidden = true; d('midi').hidden = true; d('wave').hidden = false; rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(null); musterTeil.zeige(null); waveTeil.zeige(t); return; }
+    waveTeil.zeige(null);
     if (hkAn) { d('audio').hidden = true; d('midi').hidden = true; d('hk').hidden = false; rolle.zeige(null); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); hkTeil.zeige(t); musterTeil.zeige(null); return; }
     hkTeil.zeige(null);
     if (c.art === 'midi') { rolle.zeige(c.id); editor.zeige(null); notenTeil.zeige(null); inhaltTeil.zeige(null); musterTeil.zeige(t, erzwungen); return; }

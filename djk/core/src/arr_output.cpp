@@ -27,6 +27,11 @@ static_assert(ARR_RETURNS == sw::RET_REGLER_RETURNS, "return slots and return co
 static_assert(ARR_RETURNS == sw::SND_REGLER, "send controls per source must match the return slots (1.10 slice 3)");
 
 void Arrangement::setze_sofort(int regler, float wert) {
+  if (regler >= 0 && regler < sw::MAX_REGLER && regler_colspur_[regler] >= 0) {   // the own colour type of a track (spur/<n>/color/art)
+    col_eigen_[regler_colspur_[regler]] = wert;
+    col_eigen_vl_[regler_colspur_[regler]] = nullptr;
+    return;
+  }
   if (regler >= 0 && regler < sw::MAX_REGLER && regler_mfill_[regler] > 0) {   // groove machines K4: the fill switch of a DJ place
     mfill_w_[regler_mfill_[regler]] = wert;
     mfill_vl_[regler_mfill_[regler]] = nullptr;
@@ -55,6 +60,10 @@ void Arrangement::setze_sofort(int regler, float wert) {
 }
 
 void Arrangement::verlauf(int regler, const float* werte) {
+  if (regler >= 0 && regler < sw::MAX_REGLER && regler_colspur_[regler] >= 0) {   // the track takes the last sample of the course once per block (mischen_spur)
+    if (werte) col_eigen_vl_[regler_colspur_[regler]] = werte;
+    return;
+  }
   if (regler >= 0 && regler < sw::MAX_REGLER && regler_mfill_[regler] > 0) {   // K4: mlaunch_block latches the last sample of the block's course
     if (werte) mfill_vl_[regler_mfill_[regler]] = werte;
     return;
@@ -336,6 +345,26 @@ void Arrangement::mischen(int m, float* aus_l, float* aus_r) {
   if (abg_ziel(3, 1)) abg_ernte(pm_l_, pm_r_, m);   // 1.10 slice 7: tap, PM post = the export tap (after chain and PM fader)
   if (abg_) abg_blockende(m);
   if (exp_) export_blockende(m);   // plan 1.11 T12: the export run takes the PM post point (the same buffers the tap reads)
+}
+
+// Gain reduction of the `lim` stages on the PM chain in the last block (what the production master limiter did to the export tap). A stage that did not run in the
+// block (switch off, tail) reports nothing.
+float Arrangement::pm_limiter_absenkung_db(int* n_stufen) const {
+  float summe = 0.0f;
+  int n = 0;
+  if (snap_) {
+    const ArrKette& k = snap_->kette[ARR_KETTE_PM];
+    for (int j = 0; j < k.n && j < ARR_KETTE; ++j) {
+      const ArrStufe& x = k.st[j];
+      if (x.art != ArrInsArt::lim || !x.an) continue;
+      const int g = ins_global(x.art, x.slot);
+      if (g < 0) continue;
+      ++n;
+      if (ins_.lief(g)) summe += ins_.gr_db(g);
+    }
+  }
+  if (n_stufen) *n_stufen = n;
+  return summe;
 }
 
 // Production plan task 8: a pointer course becomes the written value; the pointer is good for one block (bk_ueber_melden takes it first, this catches the quiet path and a block without a sink).

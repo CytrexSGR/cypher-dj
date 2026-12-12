@@ -285,7 +285,8 @@ export function kurzeFreezeAntwort(r: { rev: number; projekt: Projekt }, spurId:
 // die Sample-Spitze des Exports liegt über der Limiter-Decke (P10), limiter_db_max = größte Absenkung des Set-Limiters während des Renders
 // (positive dB, 0 = griff nie ein).
 export type ExportAntwort = Pick<RenderAntwort, 'frames' | 'spitze_db' | 'regler_quelle'>
-  & { datei: string; abgriff: Abgriff; ueber_decke: boolean; limiter_db_max?: number; dj_schluessel?: true; echtzeit?: true; dauer_s?: number }
+  & { datei: string; abgriff: Abgriff; ueber_decke: boolean; limiter_db_max?: number;
+    pm_limiter_stufen?: number; pm_limiter_db_max?: number; pm_limiter_db_p95?: number; dj_schluessel?: true; echtzeit?: true; dauer_s?: number }
   & { fluechtig?: true } & Lautheit
   & { abgaben?: AbgabeErgebnis[] }   // present exactly when the request carried `abgabe`, same order
   & { cover?: string }   // present exactly when a cover was used: the copy of the image next to the master (<master>.cover.png|jpg)

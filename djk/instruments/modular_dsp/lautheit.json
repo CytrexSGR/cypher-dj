@@ -54,6 +54,7 @@
   "juno-pad-dyn",
   "juno-pad-echo",
   "juno-pad-hall",
+  "pad-jitter",
   "sem-pad",
   "sem-house-akkord",
   "hartsync-pad",
@@ -1022,6 +1023,14 @@
   "juno-pad-hall/juno-pad-hall-juno-pad-hall": {
    "abweichung_db": 3.5,
    "grund": "Factory preset, -3.5 dB off the target; its own knob values decide it, not retuned (P4)."
+  },
+  "pad-jitter": {
+   "abweichung_db": 1.6,
+   "grund": "Built from juno-pad with its output trim, which sits below the window for the full scale worst case; the jitter gain curve (up to +3 dB) is part of that worst case. Level -1.5 dB off the target."
+  },
+  "pad-jitter/pad-jitter-jitter-pad-drift": {
+   "abweichung_db": 1.8,
+   "grund": "Factory preset, -1.7 dB off the target; the pad trim of juno-pad, its own knob values decide it, not retuned (P4)."
   }
  },
  "aus": {

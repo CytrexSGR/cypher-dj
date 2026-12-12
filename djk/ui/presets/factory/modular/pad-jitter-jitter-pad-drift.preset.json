@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Jitter Pad Drift",
+ "geraet_typ": "instrument",
+ "geraet": "baukasten",
+ "graph": "pad-jitter",
+ "werte": {
+  "knob1": 0.5,
+  "knob2": 0.5,
+  "knob3": 0.5,
+  "knob4": 0.5,
+  "knob5": 0.5,
+  "knob6": 0.5,
+  "knob7": 0.5,
+  "knob8": 0.5,
+  "knob9": 0.55,
+  "knob10": 0.6,
+  "knob11": 0.6
+ },
+ "beschreibung": {
+  "art": "pad",
+  "unterart": "analog",
+  "charakter": [
+   "warm",
+   "airy",
+   "soft"
+  ],
+  "genre": [
+   "ambient",
+   "deep_house"
+  ],
+  "einsatz": [
+   "breakdown",
+   "intro",
+   "outro"
+  ],
+  "energie": 1,
+  "text": "Chorus pad whose pitch and level wander slowly and never repeat: about 24 cents and 1.8 dB of 1/f drift per voice, so a held chord stays alive."
+ },
+ "tags": [
+  "pad-jitter",
+  "drift"
+ ],
+ "notiz": "Not heard yet (2026-12-12). First preset of the jitter block.",
+ "angelegt": "2026-12-12T00:00:00.000Z",
+ "geaendert": "2026-12-12T00:00:00.000Z"
+}

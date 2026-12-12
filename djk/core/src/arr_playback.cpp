@@ -434,6 +434,15 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
         if (sp.art != ArrArt::intern && sp.art != ArrArt::rack && sp.art != ArrArt::wirt) format(wo + "midi exists only on an instrument track (intern, rack or wirt)");
         lese_midi(s.at("midi"), wo + "midi", sp.midi);
       }
+      if (s.contains("versatz_ms")) {   // role offset (feat humanize): only the notes of an instrument track, only /2; -50..50 ms, stored in samples at 48 kHz
+        if (!v2) format(wo + "versatz_ms exists only in cypherdj-arr/2");
+        if (sp.art != ArrArt::intern && sp.art != ArrArt::rack && sp.art != ArrArt::wirt) format(wo + "versatz_ms exists only on an instrument track (intern, rack or wirt)");
+        const json& vj = s.at("versatz_ms");
+        if (!vj.is_number()) format(wo + "versatz_ms is not a number");
+        const double ms = vj.get<double>();
+        if (!(ms >= -50.0 && ms <= 50.0)) format(wo + "versatz_ms outside -50 to 50");
+        sp.versatz = static_cast<int32_t>(std::llround(ms * 48.0));
+      }
       if (s.contains("zellen") && sp.art != ArrArt::audio) format(wo + "zellen exist only on an audio track");
       if (s.contains("id") && sp.art != ArrArt::audio && !maschine_spur) format(wo + "id exists only on an audio track or a machine track");
       if (s.contains("id") || s.contains("zellen")) {   // loop deck K1: the track id and the cells

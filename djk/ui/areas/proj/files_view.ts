@@ -103,7 +103,8 @@ export function hinweisVon(p: Projekt, sha: string): string {
 /** Every sha the project names (clips, take lanes, loop cells). */
 export function referenzierteShas(p: Projekt): Set<string> {
   const s = new Set<string>();
-  for (const c of alleAudioClips(p)) s.add(c.quelle.sha256);
+  // the original stays: "back to the original"
+  for (const c of alleAudioClips(p)) { s.add(c.quelle.sha256); if (c.bearbeitung) s.add(c.bearbeitung.original.sha256); }
   for (const z of alleZellen(p)) s.add(z.sha256);
   return s;
 }
@@ -143,7 +144,8 @@ function dateienUnter(ordner: string, unter: string): string[] {
 export function unreferenziert(a: { projekt: Projekt; ordner: string; gerettet: readonly { datei: string }[] }): string[] {
   const shas8 = new Set([...referenzierteShas(a.projekt)].map((s) => s.slice(0, 8)));
   const hinweise = new Set<string>();
-  for (const h of [...alleAudioClips(a.projekt).map((c) => c.quelle.pfad_hinweis), ...alleZellen(a.projekt).map((z) => z.pfad_hinweis)]) {
+  for (const h of [...alleAudioClips(a.projekt).flatMap((c) => [c.quelle.pfad_hinweis, ...(c.bearbeitung ? [c.bearbeitung.original.pfad_hinweis] : [])]),
+    ...alleZellen(a.projekt).map((z) => z.pfad_hinweis)]) {
     const r = h ? hinweisRelativ(a.ordner, h) : null;
     if (r !== null) hinweise.add(r);
   }
@@ -167,7 +169,7 @@ export function unreferenziert(a: { projekt: Projekt; ordner: string; gerettet: 
       aus.push(rel);
     }
   }
-  for (const unter of ['stems', 'bounce', 'resample']) {
+  for (const unter of ['stems', 'bounce', 'resample', 'edits']) {
     for (const rel of dateienUnter(a.ordner, unter)) {
       if (rel.endsWith('-gerettet.wav') || hinweise.has(rel) || !frei(rel)) continue;
       aus.push(rel);

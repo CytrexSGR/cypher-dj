@@ -1,6 +1,7 @@
 import {
   ARP_RATEN, type AudioClip, type Clip, type Lane, type MidiStufe, type Projekt, type Warp, alleInserts, alleZellen,
 } from '../../project/model.ts';
+import type { ImportRegister } from './import_register.ts';
 import type { AnalyseStarter } from './analysis.ts';
 import type { AutoOptionen } from './recording_auto.ts';
 import type { Einsammler } from '../../project/einsammeln.ts';
@@ -43,6 +44,8 @@ export interface ProjOptionen {
   zaehlerDatei?: string;       // Spec 6.30, 6.31: Zustandsdatei des Wiedergabe-Zählers ausserhalb des Arbeitsordners. Vorgabe: mit ausdrücklichem
                                // arbeitsordner `<arbeitsordner>.zaehler` (je Ordner eine, Test-Server teilen nie eine Datei), sonst
                                // ~/.local/state/cypherdj[-<i>]/wiedergabe-zaehler
+  importRegister?: ImportRegister;   // sources the catalogue does not know yet: clip_neu and warp_auto ask it after the catalogue (the import service fills it)
+  loopOrdner?: () => string | null;   // the loop library; its loop.json herkunft.sha links a loop to its source file (tempo for warp_auto)
   katalog?: string;            // katalog.sqlite (Audio-Quellen nur über den Katalog, Spec 2.11)
   wirtWacheMs?: number;   // audit U07: how often the session looks at the pids of the Surge hosts (default 2000)
   wirtOrdner?: () => string;   // 1.9 (L10): folder of the host status files (wirt-arr<s>.json); proj_lage shows them as `wirte` (server.ts passes its own)
@@ -176,7 +179,8 @@ export function midiLage(m: MidiStufe, bpm: number, taktart: [number, number], z
       schritte_je_takt: a.sync ? Math.round(taktart[0] / (beats as number) * 100) / 100 : null,
       oktaven: a.oktaven, gate_ms: rund1(a.gate * schritt) };
   }
-  if (m.groove) aus.groove = { swing: m.groove.swing, raster: m.groove.raster, humanise_ms: m.groove.humanise };
+  if (m.groove) aus.groove = { swing: m.groove.swing, raster: m.groove.raster, humanise_ms: m.groove.humanise,
+    ...(m.groove.art ? { art: m.groove.art } : {}), ...(m.groove.vel ? { vel: m.groove.vel } : {}) };
   if (zaehler !== undefined) aus.zaehler = zaehler;
   // display values at the base tempo; under a tempo map the real step length changes with the beat (OPEN row of the tempo map plan)
   if (karte) aus.tempo_hinweis = 'at the base tempo; the tempo map changes it';

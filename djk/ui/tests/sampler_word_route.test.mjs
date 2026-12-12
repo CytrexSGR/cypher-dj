@@ -59,7 +59,7 @@ const imLoch = (a, g, i) => g >= a.enden[i - 1] - 240 && g <= a.onsets[i] + 240;
 
 test('wort cut of a file: the transcript of the file (by sha256, minus the trimmed silence) decides the bounds; the cut keeps words and slice texts', async (t) => {
   const z = await aufbau(t);
-  assert.equal((await ruf(z.url, 'POST', '/sampler/schnitt', { quelle: speech, methode: 'wort' })).j.fehler, 'keine_worte');
+  assert.equal((await ruf(z.url, 'POST', '/sampler/schnitt', { quelle: speech, methode: 'wort', transkript: 'nein' })).j.fehler, 'keine_worte');
   assert.deepEqual(listeSchnitte({ ordner: z.d.sampler }), []);
   z.schreibeWorte(path.join(z.d.lib, 'Speech.wav'));
   const r = await ruf(z.url, 'POST', '/sampler/schnitt', { quelle: speech, methode: 'wort' });
@@ -83,7 +83,7 @@ test('a file without a transcript is refused keine_worte and nothing is written;
   const z = await aufbau(t);
   z.schreibeWorte(path.join(z.d.lib, 'Speech.wav'));
   const vorher = [fs.readdirSync(z.d.sampler).sort(), fs.readdirSync(z.d.bk).sort()];
-  let r = await ruf(z.url, 'POST', '/sampler/schnitt', { quelle: { art: 'datei', ref: 'Lib/Plain.wav' }, methode: 'wort' });
+  let r = await ruf(z.url, 'POST', '/sampler/schnitt', { quelle: { art: 'datei', ref: 'Lib/Plain.wav' }, methode: 'wort', transkript: 'nein' });
   assert.deepEqual([r.code, r.j.fehler], [422, 'keine_worte']);
   assert.match(r.j.text, /no transcript for this audio: run vox transkript on the source file, or cut by pauses/);
   r = await ruf(z.url, 'POST', '/sampler/schnitt', { quelle: { art: 'datei', ref: 'Lib/Tone.wav' }, methode: 'pause' });
@@ -159,7 +159,7 @@ test('refusals of the speech methods on the routes: option keys, ranges, wort wi
   assert.equal(plain.code, 200, JSON.stringify(plain.j));
   const id = plain.j.schnitt.id;
   const vorher = fs.readFileSync(path.join(z.d.sampler, id, 'schnitt.json'), 'utf8');
-  let r = await ruf(z.url, 'POST', '/sampler/neu_schneiden', { id, methode: 'wort' });
+  let r = await ruf(z.url, 'POST', '/sampler/neu_schneiden', { id, methode: 'wort', transkript: 'nein' });
   assert.deepEqual([r.code, r.j.fehler], [422, 'keine_worte']);
   assert.equal(fs.readFileSync(path.join(z.d.sampler, id, 'schnitt.json'), 'utf8'), vorher);
   for (const [koerper, code, fehler] of [
@@ -223,4 +223,25 @@ test('a library loop: words.json (frames of loop.f32 before the versatz rotation
   assert.equal(r.j.schnitt.grenzen.length, 6, 'word 3 is in doubt: one bound less');
   for (const i of [1, 2, 4]) assert.ok(r.j.schnitt.grenzen.some((g) => imLoch(a, g, i)), `a bound in the gap before word ${i}`);
   assert.deepEqual(r.j.schnitt.scheiben_text, ['w0', 'w1', 'w2', 'w4', 'w5']);
+});
+
+test('wort cut of a file WITHOUT a transcript runs ONE whisper pass and cuts at the words (Befund 17); the next cut reads the store', async (t) => {
+  const z = await aufbau(t);
+  const prog = path.join(z.d.root, 'prog');
+  fs.mkdirSync(prog);
+  fs.copyFileSync(new URL('./support/worte_mock.mjs', import.meta.url), path.join(prog, 'worte_mock.mjs'));
+  // the words of the stand-in sit where the speech of the file is (times of the FILE: the leading zeros count)
+  const t3 = (f) => Math.round((f + NULLEN) / SR * 1000) / 1000;
+  fs.writeFileSync(path.join(prog, 'worte.json'), JSON.stringify(z.a.onsets.map((von, i) => ({ wort: `w${i}`, start: t3(von), ende: t3(z.a.enden[i]) }))));
+  z.optionen.vox = { programm: [process.execPath, path.join(prog, 'worte_mock.mjs')], fristMs: 5000, killMs: 200 };
+  const starts = () => { try { return fs.readFileSync(path.join(prog, 'starts.log'), 'utf8').split('\n').filter(Boolean).length; } catch { return 0; } };
+  const plain = { art: 'datei', ref: 'Lib/Plain.wav' };
+  const r = await ruf(z.url, 'POST', '/sampler/schnitt', { quelle: plain, methode: 'wort' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(r.j.schnitt.methode, 'wort');
+  assert.equal(r.j.schnitt.grenzen.length, 7, 'the same bounds as with a hand-written transcript of these words');
+  assert.equal(starts(), 1);
+  const nochmal = await ruf(z.url, 'POST', '/sampler/schnitt', { quelle: plain, methode: 'wort', transkript: 'nein' });
+  assert.equal(nochmal.code, 200, JSON.stringify(nochmal.j));
+  assert.equal(starts(), 1, 'the stored transcript is used, no second run');
 });

@@ -141,7 +141,12 @@ export function fassungAus(this: Oberflaeche, url: URL, a: http.ServerResponse):
 export function datei(this: Oberflaeche, pfad: string, a: http.ServerResponse): void {
   let rel: string;
   try { rel = pfad === '/' ? 'index.html' : decodeURIComponent(pfad).replace(/^\/+/, ''); } catch { return this.json(a, 400, { fehler: 'pfad', text: 'the path is not valid' }); }
-  const voll = path.resolve(OEFFENTLICH, rel);
+  let voll = path.resolve(OEFFENTLICH, rel);
+  // A folder serves its index.html: with a trailing slash directly, without one by a redirect (so relative links of the page resolve inside the folder).
+  if (voll.startsWith(OEFFENTLICH + path.sep) && fs.existsSync(voll) && fs.statSync(voll).isDirectory() && fs.existsSync(path.join(voll, 'index.html'))) {
+    if (!pfad.endsWith('/')) { a.writeHead(301, { location: pfad + '/', 'cache-control': 'no-store' }); a.end(); return; }
+    voll = path.join(voll, 'index.html');
+  }
   if (!voll.startsWith(OEFFENTLICH + path.sep) || !fs.existsSync(voll) || !fs.statSync(voll).isFile()) {
     return this.json(a, 404, { fehler: 'nicht_gefunden' });
   }

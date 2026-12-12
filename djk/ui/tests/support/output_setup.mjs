@@ -158,7 +158,7 @@ export async function aufbau(t, { tempo = 120, kern = { art: 'ok' }, abgriff = {
       protokoll.uebernommen.push({ rev: w.projekt.rev, label: meta.label, quelle: meta.quelle, wiedergabe: w.betrifft_wiedergabe });
       return echt.uebernimm(w, meta);
     },
-    schreibeWiedergabe: (p) => { const w = echt.schreibeWiedergabe(p); protokoll.wiedergaben.push(w); return w; },
+    schreibeWiedergabe: (p, behalte) => { const w = echt.schreibeWiedergabe(p, behalte); protokoll.wiedergaben.push(w); return w; },
   };
   const optionen = { zugabeMs: 300, stilleMs: 400, render: () => RENDER_ATTRAPPE, instanz: () => 'c', wirtOrdner: () => wirtDir, jetzt: () => new Date(2026, 9, 15, 18, 15, 0), ...opt };
   ausgabe = new Ausgabe(ctx, zugang, optionen);

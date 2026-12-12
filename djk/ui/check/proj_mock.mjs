@@ -550,9 +550,9 @@ export async function starteProjAttrappe({ oben, port = 0, dekodierMs = 300, fre
       if (z.slug !== slug || jetzt.spuren.some(brauchtFreeze)) af('veraltet');
       await pause(z.ausgabe.renderMs);
       if (z.ausgabe.fehler === 'render_fehler') af('render_fehler');
-      const { spitze_db, regler_quelle, lufs_i, lra, true_peak_dbtp, loudness_fehler, ueber_decke, limiter_db_max } = z.ausgabe;
+      const { spitze_db, regler_quelle, lufs_i, lra, true_peak_dbtp, loudness_fehler, ueber_decke, limiter_db_max, pm_limiter_stufen, pm_limiter_db_max, pm_limiter_db_p95 } = z.ausgabe;
       // R9 wie output.ts: scheitert die Messung, sind die drei Felder null und loudness_fehler nennt den Grund (Steuerung über /attrappe/ausgabe)
-      return { datei: exportName(slug), frames: Math.round(((bis - von) * 60 / jetzt.tempo_bpm) * 48000), spitze_db, regler_quelle, abgriff, ueber_decke: abgriff === 'produktion' && ueber_decke === true, limiter_db_max: limiter_db_max ?? 0, lufs_i, lra, true_peak_dbtp,
+      return { datei: exportName(slug), frames: Math.round(((bis - von) * 60 / jetzt.tempo_bpm) * 48000), spitze_db, regler_quelle, abgriff, ueber_decke: abgriff === 'produktion' && ueber_decke === true, limiter_db_max: limiter_db_max ?? 0, pm_limiter_stufen: pm_limiter_stufen ?? 0, pm_limiter_db_max: pm_limiter_db_max ?? 0, pm_limiter_db_p95: pm_limiter_db_p95 ?? 0, lufs_i, lra, true_peak_dbtp,
         ...(loudness_fehler ? { loudness_fehler } : {}) };
     } finally { z.lauf = null; }
   }

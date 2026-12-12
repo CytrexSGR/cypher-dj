@@ -3,7 +3,7 @@
 Read this when a loop or a recording is to be cut into slices, a kit is to be built or tuned, a folder of samples or an SFZ file is to
 become an instrument, a sound is to be resynthesised, a track is to be printed to audio, a MIDI file is to be imported, files are to be
 handed over, or material is to be found and brought in. The tools are `sampler` and `kits`, then the ones named in the sections below; their descriptions hold
-every argument and every refusal. This card says which route to take and what trips an agent up.
+every argument and every refusal (the description of `sampler` is a summary: `proj_befehl {werkzeug: "sampler"}` has the full text). This card says which route to take and what trips an agent up.
 
 ## Pick the route
 

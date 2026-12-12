@@ -191,6 +191,9 @@ const KLEMME_1: &str = concat!(
     r#"{"von":"k.aus","nach":"a.a"},{"von":"k.roh","nach":"a.b"},{"von":"a.aus","nach":"o.x"}]}"#,
 );
 
+/// Four voices of the jitter block: the gain curve on a saw's amplitude, the ratio curve on its pitch, all knobs on regler (jitter)
+const JITTER_1: &str = r#"{"format":"baukasten/2","name":"jitter-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"k","art":"regler","nr":1,"min":0.01,"max":20,"log":1},{"id":"j","art":"jitter","saat":9},{"id":"h","art":"mul"},{"id":"m","art":"mul"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"h.a"},{"von":"j.ratio","nach":"h.b"},{"von":"h.aus","nach":"s.hz"},{"von":"k.aus","nach":"j.rate"},{"von":"s.aus","nach":"m.a"},{"von":"j.gain","nach":"m.b"},{"von":"m.aus","nach":"o.x"}]}"#;
+
 const GRAPHEN: &[&str] = &[
     include_str!("../demos/saege-ladder.json"),
     include_str!("../demos/juno-pad.json"),
@@ -297,6 +300,7 @@ const GRAPHEN: &[&str] = &[
     ALLPASS_1,
     KREUZ_1,
     CHAOS_1,
+    JITTER_1,
     SCHIEBER_1,
     PAULA_1,
     LFSR_1,

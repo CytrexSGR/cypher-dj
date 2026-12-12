@@ -722,13 +722,13 @@ double midi_zahl(const json& o, const char* name, const std::string& wm, double 
 void lese_midi(const json& m, const std::string& wm, ArrMidiParam& p) {
   if (!m.is_object()) format(wm + ": not an object");
   midi_nur(m, wm, {"akkord", "skala", "arp", "velocity", "chance", "saat", "groove"});
-  // groove (plan 2026-12-04 midi-groove-stage): swing 50..75 percent, raster 0.25 or 0.5 beats (half a pair), humanise 0..20 ms (stored in samples at 48 kHz).
-  // The object counts as a stage only while it is active (swing above 50 or humanise above 0); a neutral one next to another stage loads inactive.
+  // groove (plan 2026-12-04 midi-groove-stage): swing 50..75 percent, raster 0.25 or 0.5 beats (half a pair), humanise 0..20 ms (stored in samples at 48 kHz),
+  // optional art weiss or rosa (pink 1/f draws) and vel 0..30 (velocity move). The object counts as a stage only while it is active (swing above 50, humanise or vel above 0); a neutral one next to another stage loads inactive.
   ArrMidiParam q{};
   if (m.contains("groove")) {
     const std::string wg = wm + ".groove";
     const json& g = midi_objekt(m, "groove", wm);
-    midi_nur(g, wg, {"swing", "raster", "humanise"});
+    midi_nur(g, wg, {"swing", "raster", "humanise", "art", "vel"});   // art ("weiss" or "rosa", absent = weiss) and vel (0..30 velocity steps, absent = 0) are optional
     for (const char* k : {"swing", "raster", "humanise"})
       if (!g.contains(k)) format(wg + "." + k + ": missing");
     const int64_t sw = midi_ganz(g, "swing", wg, 50, 75);
@@ -738,7 +738,15 @@ void lese_midi(const json& m, const std::string& wm, ArrMidiParam& p) {
     q.swing = static_cast<uint8_t>(sw);
     q.groove_raster = std::fabs(ra - 0.25) <= 1e-6 ? 0.25 : 0.5;
     q.humanise = static_cast<uint16_t>(hu * 48);
-    q.groove = sw > 50 || hu > 0;
+    if (g.contains("art")) {
+      if (!g.at("art").is_string()) format(wg + ".art: not a string");
+      const std::string art = g.at("art").get<std::string>();
+      if (art != "weiss" && art != "rosa") format(wg + ".art: must be weiss or rosa");
+      q.rosa = art == "rosa";
+    }
+    const int64_t hv = g.contains("vel") ? midi_ganz(g, "vel", wg, 0, 30) : 0;
+    q.humanise_vel = static_cast<uint8_t>(hv);
+    q.groove = sw > 50 || hu > 0 || hv > 0;
   }
   if (!m.contains("akkord") && !m.contains("skala") && !m.contains("arp") && !m.contains("velocity") && !m.contains("chance") && !q.groove)
     format(wm + ": no stage (akkord, skala, arp, velocity, chance or groove)");

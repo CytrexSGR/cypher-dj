@@ -15,7 +15,9 @@ NICHT_IM_KANALZUG = {'ziel', 'xseite', 'pfl', 'stem/drums', 'stem/bass', 'stem/v
                      # bk/<n>: Baukasten graph knobs live in the mixer, not in the dsp strip (INTERFACES.md:168)
                      'bk/<n>',
                      # Kompressor je Quellkanal (2026-10-11): lebt im Mixer (cdj::Komp), nicht im dsp-Kanalzug
-                     'komp/an', 'komp/schwelle', 'komp/ratio', 'komp/attack', 'komp/release', 'komp/makeup', 'komp/mix', 'komp/sc'}
+                     'komp/an', 'komp/schwelle', 'komp/ratio', 'komp/attack', 'komp/release', 'komp/makeup', 'komp/mix', 'komp/sc',
+                     # Colour type per channel (2026-12-11): a mixer/stellwerk row appended after `clock`, switched in the channel strip's host, not a dsp strip knob
+                     'color/art'}
 
 
 # 1.15 A1b: the mix-tool rows `<k>/gate/*` and `<k>/util/*` (and `bus/<n>/mb/*`, `bus/<n>/lim/*`, which this reader never sees) live in the mixer

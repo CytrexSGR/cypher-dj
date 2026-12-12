@@ -29,6 +29,12 @@ export function hopPegel(daten: Float32Array, frames: number): Float64Array {
  *  `min(20 ms, gap / 2)` before the end of the gap. Voiced = hop level above the 95th percentile level plus `schwelleDb` (floor -70 dBFS); a voiced run shorter than
  *  40 ms is a click and counts as unvoiced. More than 63 bounds keep the 63 longest gaps. Rising frame numbers, none when there is no pause. */
 export function findePausen(daten: Float32Array, frames: number, pauseMs: number, schwelleDb: number): number[] {
+  return findePausenLuecken(daten, frames, pauseMs, schwelleDb).map((x) => x.frame);
+}
+
+/** The pauses behind `findePausen`, with their extent (wave markers, Wave Editor extended): `von` is where the sound before the gap ends, `bis` where the next sound
+ *  begins, `frame` the bound `findePausen` gives (`min(20 ms, gap / 2)` before `bis`). Same selection and cap of 63 gaps; rising frames. */
+export function findePausenLuecken(daten: Float32Array, frames: number, pauseMs: number, schwelleDb: number): { von: number; bis: number; frame: number }[] {
   const db = hopPegel(daten, frames);
   const n = db.length;
   if (n === 0) return [];
@@ -46,17 +52,17 @@ export function findePausen(daten: Float32Array, frames: number, pauseMs: number
     k = e + 1;
   }
   // the onset of a run lies in (start + 240, start + 480] of its first window, its end in [start, start + 240) of its last: the middles are the estimates
-  const kandidaten: { frame: number; luecke: number }[] = [];
+  const kandidaten: { von: number; bis: number; frame: number; luecke: number }[] = [];
   for (let i = 1; i < laeufe.length; i++) {
     const ende = laeufe[i - 1][1] * HOP + HOP / 2;
     const beginn = laeufe[i][0] * HOP + FENSTER - HOP / 2;
     const luecke = beginn - ende;
     if (luecke < pauseMs * MS) continue;
     const frame = Math.round(beginn - Math.min(VOR_MS * MS, luecke / 2));
-    if (frame >= MIN_SCHEIBE && frame <= frames - MIN_SCHEIBE) kandidaten.push({ frame, luecke });
+    if (frame >= MIN_SCHEIBE && frame <= frames - MIN_SCHEIBE) kandidaten.push({ von: Math.round(ende), bis: Math.round(beginn), frame, luecke });
   }
   const behalten = kandidaten.length > MAX_GRENZEN ? [...kandidaten].sort((a, b) => b.luecke - a.luecke || a.frame - b.frame).slice(0, MAX_GRENZEN) : kandidaten;
-  return behalten.map((x) => x.frame).sort((a, b) => a - b);
+  return behalten.map(({ von, bis, frame }) => ({ von, bis, frame })).sort((a, b) => a.frame - b.frame);
 }
 
 /** The frame in `[von, bis]` (a multiple of the hop plus 240: the centre of a window) whose level is lowest; the one nearest `nahe` among equals. */

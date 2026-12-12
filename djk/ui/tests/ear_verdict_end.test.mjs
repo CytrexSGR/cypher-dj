@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { KlangAnalyse } from '../areas/proj/sound_analysis.ts';
+import { AnalyseAuftraege } from '../areas/proj/analysis_job.ts';
 import { wavKopf } from '../project/recording.ts';
 import { neuesProjekt } from '../project/model.ts';
 
@@ -34,7 +35,10 @@ test('the real worker measures a kick, a bass and the master, and the judgement 
   const master = schreibe(dir, 'master.wav', sin(55, 0.5), sin(55, 0.1));
   const p = neuesProjekt('ende');
   p.spuren = [spur('s1', 'Kick'), spur('s2', 'Bass')];
+  const auftraege = new AnalyseAuftraege({});
+  t.after(() => auftraege.schliesse());
   const a = {
+    analyseAuftraege: auftraege,
     analyseVorpruefung: () => ({ slug: 'ende', rev: 1, von: 0, bis: 16, tempo_bpm: 120 }),
     klingendeSpuren: () => [{ id: 's1', name: 'Kick', kette: 0 }, { id: 's2', name: 'Bass', kette: 0 }],
     rendereStreifen: async (_q, _von, _bis, _ohne, nimm) => nimm({ rev: 1, slug: 'ende', tempo_bpm: 120, projekt: p,

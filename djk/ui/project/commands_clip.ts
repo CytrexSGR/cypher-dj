@@ -23,6 +23,8 @@ import {
 import { clipBpm, clipSek } from './tempo_rechnung.ts';
 import { kartenStempel, schneideStempel, stempelNachAenderung } from './karten_stempel.ts';
 import { stempelSek } from '../public/production/tempo_map.js';
+import { bearbeitungPruefung } from '../wave/core.ts';
+import type { Bearbeitung } from '../wave/model.ts';
 
 // The view descriptor of a pattern clip (field `seq` of clip_neu and clip_aendern): checked, copied.
 function seqSichtArg(x: unknown): SeqSicht {
@@ -107,7 +109,8 @@ function aendereGewaehlt(clip: MidiClip, a: Args): void {
 
 export const CLIP = {
   clip_neu(p, a, ctx) {
-    erlaube(a, 'spur_id', 'art', 'start_beat', 'laenge_beats', 'loop_beats', 'sha256', 'name', 'pfad_hinweis', 'noten', 'warp', 'seq');
+    erlaube(a, 'spur_id', 'art', 'start_beat', 'laenge_beats', 'loop_beats', 'sha256', 'name', 'pfad_hinweis', 'noten', 'warp', 'seq', 'offset_s',
+      'bearbeitung');
     const s = spurVon(p, idArg(a, 'spur_id'));
     if (a.art !== 'audio' && a.art !== 'midi') ab('argument_ungueltig', 'art: audio or midi expected');
     if (a.art !== (s.art === 'audio' ? 'audio' : 'midi')) ab('art_passt_nicht', `${a.art}-Clip auf ${s.art}-Spur`);
@@ -120,13 +123,22 @@ export const CLIP = {
       if (a.noten !== undefined) ab('argument_ungueltig', 'noten: only for MIDI clips');
       if (a.seq !== undefined) ab('argument_ungueltig', 'seq: only for MIDI clips');
       const warp = warpArg(a.warp);
+      // wave edit core (Befund 21): a clip may start in the middle of its source; same range as clip_aendern, a warped clip reads versatz_beats instead
+      const offset = zahl(a, 'offset_s', 0, 1e7, { opt: true }) ?? 0;
+      if (offset > 0 && warp?.an) ab('offset_bei_warp', 'the clip is warped: versatz_beats moves the content');
+      // a range of an edited clip that becomes a clip of its own (POST /wave/bereich_clip) keeps the edit list of its source
+      if (a.bearbeitung !== undefined) {
+        const f = bearbeitungPruefung(a.bearbeitung, warp?.an === true);
+        if (f) ab('argument_ungueltig', `bearbeitung: ${f}`);
+      }
       if (typeof a.sha256 !== 'string' || !SHA.test(a.sha256)) ab('sha_ungueltig', 'sha256: 64 Hex-Zeichen (klein) aus dem Katalog expected');
       const hinweis = a.pfad_hinweis === undefined ? ''
         : (typeof a.pfad_hinweis === 'string' && a.pfad_hinweis.length <= 4096 ? a.pfad_hinweis : ab('argument_ungueltig', 'pfad_hinweis: Text expected'));
       const vonPfad = hinweis.split('/').pop()?.replace(/\.[^.]*$/, '').slice(0, 80);
       const clip: AudioClip = { id, art: 'audio', name: text(a, 'name', 80) ?? (vonPfad || 'Audio'), start_beat: start, laenge_beats: laenge,
-        quelle: { sha256: a.sha256, pfad_hinweis: hinweis }, dekodiert: 'nein', offset_s: 0, gain_db: 0, fade_ein_beats: 0, fade_aus_beats: 0,
-        ...(loop === null ? {} : { loop_beats: loop }), ...(warp === null ? {} : { warp }) };
+        quelle: { sha256: a.sha256, pfad_hinweis: hinweis }, dekodiert: 'nein', offset_s: offset, gain_db: 0, fade_ein_beats: 0, fade_aus_beats: 0,
+        ...(loop === null ? {} : { loop_beats: loop }), ...(warp === null ? {} : { warp }),
+        ...(a.bearbeitung !== undefined ? { bearbeitung: structuredClone(a.bearbeitung) as Bearbeitung } : {}) };
       if (ctx.karteStempeln && !clip.warp?.an) {   // E4: audio rendered or recorded under the map carries the map over its own range
         const st = kartenStempel(ctx.karteStempeln, ...(ctx.stempelVon ?? [start, start + laenge]));
         if (st) clip.karten_stempel = st;
@@ -283,6 +295,53 @@ export const CLIP = {
       }
     }
     if (ziel && ziel !== spur) { spur.clips.splice(spur.clips.indexOf(clip), 1); ziel.clips.push(clip); }
+  },
+
+  // Wave edit core: a range of a source as a clip of its own (POST /wave/bereich_clip). The same fields as clip_neu, but server only: clip_neu resolves its
+  // sha256 against the catalog (the path comes from there), while a range may lie in a derivative or in a file of the sample roots, which the catalog does not
+  // know. /proj/aendern refuses it (nur_server), so no client can hand the server a path to decode.
+  clip_aus_bereich(p, a, ctx) { CLIP.clip_neu(p, a, ctx); },
+
+  // Wave edit core (design §2.3): points an audio clip at a rendered derivative of its source (or back at the original) and moves its window, in ONE
+  // undo step. Server only: /proj/aendern refuses it (nur_server), the /wave routes call it after they rendered the file whose content matches
+  // `bearbeitung`. `bearbeitung: null` drops the edit; `quelle` must then be the original. Every other field of the clip stays.
+  clip_bearbeiten(p, a) {
+    erlaube(a, 'clip_id', 'quelle', 'bearbeitung', 'offset_s', 'laenge_beats', 'start_beat');
+    const gefunden = clipVon(p, idArg(a, 'clip_id')).clip;
+    if (gefunden.art !== 'audio') ab('kein_audio', `${gefunden.id} is not an audio clip`);
+    const clip = gefunden as AudioClip;
+    if (!istObjekt(a.quelle) || typeof a.quelle.sha256 !== 'string' || !SHA.test(a.quelle.sha256) || typeof a.quelle.pfad_hinweis !== 'string'
+      || a.quelle.pfad_hinweis.length > 4096 || Object.keys(a.quelle).some((k) => k !== 'sha256' && k !== 'pfad_hinweis')) {
+      ab('argument_ungueltig', 'quelle: {sha256 (64 hex), pfad_hinweis} expected');
+    }
+    if (a.bearbeitung === undefined) ab('argument_ungueltig', 'bearbeitung: an edit or null expected');
+    const offset = zahl(a, 'offset_s', 0, 1e7)!, laenge = zahl(a, 'laenge_beats', 0, MAX_BEAT, { offenUnten: true })!;
+    const start = zahl(a, 'start_beat', 0, MAX_BEAT, { opt: true });
+    const warpAn = clip.warp?.an === true;
+    if (a.bearbeitung !== null) {
+      const f = bearbeitungPruefung(a.bearbeitung, warpAn);
+      if (f) ab(/warp/.test(f) ? 'warp_an' : 'argument_ungueltig', `bearbeitung: ${f}`);
+    }
+    const quelle = a.quelle as { sha256: string; pfad_hinweis: string };
+    if (a.bearbeitung === null && clip.bearbeitung && clip.bearbeitung.original.sha256 !== quelle.sha256) {
+      ab('argument_ungueltig', 'bearbeitung null: quelle must be the original of the edit');
+    }
+    if (warpAn && Math.abs(offset - clip.offset_s) > 1e-9) ab('offset_bei_warp', 'the clip is warped: versatz_beats moves the content');
+    clip.quelle = { sha256: quelle.sha256, pfad_hinweis: quelle.pfad_hinweis };
+    clip.dekodiert = 'nein';
+    if (a.bearbeitung === null) delete clip.bearbeitung; else clip.bearbeitung = structuredClone(a.bearbeitung) as Bearbeitung;
+    clip.offset_s = offset;
+    if (start !== undefined) clip.start_beat = start;
+    clip.laenge_beats = laenge;
+    if (clip.loop_beats != null && clip.loop_beats > laenge) clip.loop_beats = laenge;
+    if (clip.fade_ein_beats + clip.fade_aus_beats > laenge) {
+      clip.fade_ein_beats = Math.min(clip.fade_ein_beats, laenge); clip.fade_aus_beats = Math.max(0, laenge - clip.fade_ein_beats);
+    }
+    for (const h of clip.huellkurven ?? []) if (h.loop_beats !== undefined && h.loop_beats > laenge) h.loop_beats = laenge;
+    if (clip.karten_stempel) {
+      const st = schneideStempel(clip.karten_stempel, 0, laenge);
+      if (st) clip.karten_stempel = st; else delete clip.karten_stempel;
+    }
   },
 
   clip_teilen(p, a) {

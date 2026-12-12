@@ -20,6 +20,10 @@ export const MIDI_STUFE_TEXT = {
   chance: 'Chance', chance_titel: 'Play each note with this probability (section on = stage active)',
   groove: 'Groove', groove_titel: 'Swing the off-beats and add a little late timing (section on = stage active)',
   swing: 'Swing', grid: 'Grid', humanise: 'Humanise (timing)',
+  humanise_vel: 'Humanise (velocity)', groove_art: 'Draw',
+  groove_art_titel: 'White: every note jumps on its own. Pink (1/f): the lateness and velocity drift over bars like a player',
+  weiss: 'White', rosa: 'Pink',
+  versatz: 'Offset', versatz_titel: 'Role offset of the whole track in ms: positive sits behind the grid (bass), negative ahead of it (hats). Notes only, not live keys',
   saat: 'Seed', saat_titel: 'Draw a new random seed (random, chance and velocity random)',
 };
 export const AKKORD_VORGABEN = [
@@ -35,7 +39,8 @@ export const ARP_RATE_WAHL = [['1/2', '1/2'], ['1/4', '1/4'], ['1/4t', '1/4T'], 
 export const RATE_FREI = 'frei';
 export const HZ_MIN = 0.5, HZ_MAX = 40, GATE_MIN = 5, GATE_MAX = 100;
 export const GROOVE_RASTER_WAHL = [['1/8', '1/8'], ['1/16', '1/16']];
-export const SWING_MIN = 50, SWING_MAX = 75, HUMANISE_MAX = 20;
+export const SWING_MIN = 50, SWING_MAX = 75, HUMANISE_MAX = 20, HUMANISE_VEL_MAX = 30, VERSATZ_MAX = 50;
+export const GROOVE_ART_WAHL = [['weiss', 'White'], ['rosa', 'Pink']];
 const ARP_VORGABE = { muster: 'up', sync: true, rate: '1/16', oktaven: 1, gate: 0.5 };
 const HZ_VORGABE = 8;
 
@@ -85,7 +90,7 @@ export const midiStufeLabel = (was) => `${MIDI_STUFE_TEXT.label}: ${was}`;
 /** The mark on the closed head of the MIDI FX section: the stages that are on in chain order (chord, scale, arp, velocity, chance, groove: 'Chord · Arp'), or 'Bypassed' while the chain is off.
  *  A groove with swing 50 and humanise 0 changes nothing (the playback leaves it out too) and does not count as on. { text, art }, art 'an' | 'aus' | ''. */
 const STUFEN_MARKE = [['akkord', 'Chord'], ['skala', 'Scale'], ['arp', 'Arp'], ['velocity', 'Velocity'], ['chance', 'Chance'], ['groove', 'Groove']];
-const stufeAn = (m, k) => m[k] !== undefined && (k !== 'groove' || !(m.groove?.swing <= SWING_MIN && !(m.groove?.humanise > 0)));
+const stufeAn = (m, k) => m[k] !== undefined && (k !== 'groove' || !(m.groove?.swing <= SWING_MIN && !(m.groove?.humanise > 0) && !(m.groove?.vel > 0)));
 export function midiFxMarke(spur) {
   const m = spur?.midi;
   const an = kannMidiStufe(spur) && m ? STUFEN_MARKE.filter(([k]) => stufeAn(m, k)).map(([, t]) => t) : [];
@@ -122,6 +127,7 @@ export function kettenVonSpur(spur) {
     velAn: !!v, kurve: v?.kurve ?? 0, zufall: v?.zufall ?? 0, fest: v?.fest ?? 0,
     chanceAn: m?.chance !== undefined, chance: m?.chance ?? 100,
     grooveAn: !!g, swing: g?.swing ?? SWING_MIN, grooveRaster: g?.raster ?? '1/16', humanise: g?.humanise ?? 0,
+    grooveArt: g?.art === 'rosa' ? 'rosa' : 'weiss', humaniseVel: g?.vel ?? 0, versatz: spur?.versatz_ms ?? 0,
     saat: m?.saat ?? 0,
   };
 }
@@ -166,6 +172,9 @@ function kettenStufen(w, bisher, m) {
         raster: w.grooveRaster === '1/8' ? '1/8' : '1/16',
         humanise: klemme(Math.round(Number.isFinite(humanise) ? humanise : 0), 0, HUMANISE_MAX),
       };
+      if (w.grooveArt === 'rosa') m.groove.art = 'rosa';
+      const vel = Math.round(Number(w.humaniseVel) || 0);
+      if (vel >= 1) m.groove.vel = klemme(vel, 1, HUMANISE_VEL_MAX);
     }
   }
   if (w.saat !== undefined) {

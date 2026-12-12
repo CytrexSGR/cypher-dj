@@ -1,4 +1,5 @@
 // djk-hand über stdio mit dem SDK-Client, gegen eine Seiten-Attrappe (HTTP): Werkzeugliste, Quellkopf, Fehlerabbildung.
+import { projAendernVoll } from './support/proj_change_full.mjs';
 import fs from 'node:fs';
 import { ALLE_STROEME, REC_EINGANG } from '../../contract/streams.ts';
 import { PFAD } from '../../ui/hand_operation.ts';
@@ -19,13 +20,13 @@ const NAMEN = ['lage', 'bestand', 'laden', 'deck_start', 'deck_stopp', 'sprung',
   'studio', 'loops', 'rec', 'loop_klang', 'spur', 'bogen', 'spur_stopp', 'spuren', 'stille', 'szene', 'aufbau', 'mischung', 'stimme', 'pegel', 'graphen', 'graph', 'graph_plaetze', 'klang', 'instrumente', 'bibliothek', 'anschluss', 'stoebern', 'klaenge', 'bestand_karte', 'vorbereiten',
   'sets', 'set_zeige', 'set_lege', 'set_vorbereiten', 'weiter', 'tempo', 'ansage',
   'proj_liste', 'proj_neu', 'proj_oeffnen', 'proj_lage', 'proj_kommentare', 'proj_auto_zustand', 'proj_aendern', 'proj_undo', 'proj_redo', 'proj_verlauf', 'proj_transport', 'proj_freeze', 'proj_export', 'proj_export_spuren', 'proj_export_midi', 'proj_lautheit', 'geraete_lage', 'proj_aufnahme', 'proj_warp', 'proj_auto', 'proj_bk', 'proj_stems', 'proj_stems_abbrechen', 'proj_zusammenfuehren', 'proj_bounce', 'proj_strom_aufnehmen',
-  'spektrum', 'take_vorhoeren', 'proj_kits', 'proj_muster', 'proj_routing', 'insert_info', 'proj_resample', 'proj_noten', 'proj_midi_import',
+  'spektrum', 'take_vorhoeren', 'proj_kits', 'proj_befehl', 'proj_muster', 'proj_routing', 'insert_info', 'proj_resample', 'proj_noten', 'proj_midi_import',
   'presets_suchen', 'presets_lesen', 'presets_speichern', 'presets_anwenden', 'kollektionen', 'kollektion_aendern', 'plugins',
   'live_oeffnen', 'modul_export', 'modul_leeren', 'modul_stems', 'modul_stand', 'modul_tonart', 'modul_blend',
   'module_suchen', 'modul_einsetzen', 'modul_speichern',
   'oszilloskop', 'seq', 'tracker', 'sampler', 'proj_analyse', 'analyse_live', 'analyse_referenz', 'klang_runde', 'mix_runde', 'steckfeld', 'modulation', 'loopdeck', 'graph_studio', 'session',
   'cdj_sticks', 'cdj_stick_lesen', 'cdj_benennen', 'cdj_zuordnung', 'cdj_plan', 'cdj_export', 'cdj_bericht', 'cdj_leeren',
-  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'sendung', 'obs', 'vox', 'inhalt', 'maschine', 'ueberblick', 'gewissen', 'schritte', 'bibliothek_ordner', 'vorbereitung', 'bibliothek_pflege'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
+  'import_datei', 'bibliothek_bauen', 'proj_dateien', 'proj_umbenennen', 'proj_versionen', 'proj_version_sichern', 'proj_version_zurueck', 'kits', 'preset_vorhoeren', 'tags', 'verwandt', 'jam', 'mix_aufnahme', 'ohr', 'sendung', 'obs', 'vox', 'wave', 'inhalt', 'maschine', 'ueberblick', 'gewissen', 'schritte', 'bibliothek_ordner', 'vorbereitung', 'bibliothek_pflege'];   // browser plan 2   // ANALYZE slices 1 and 2; FIND SOUND: klang_runde;   // live-module task 10; SEQ deck slice 1 task 6: seq; Sampler A1 task 9: sampler
   //   // 1.16 rest U5; 1.9 T2.5 proj_kits; 1.14 comping S1 T9; D1 S2 (Spec 3.5), Paket 1.18 E-b, Paket 1.13 Warp, Slice 6 Stems
 
 async function aufbau(t, antworten, env) {
@@ -612,7 +613,7 @@ test('djk-hand proj_aendern/undo/redo (Spec 6.31): ?antwort=kurz, Antwort mit re
 
 test('djk-hand proj_aendern beschreibt clip_neu mit loop_beats und name, Gain und Blenden mit den Grenzen aus Spec 6.17 und 6.27 (P7, P9)', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern').description;
+  const d = projAendernVoll((await c.listTools()).tools.find((x) => x.name === 'proj_aendern').description);
   assert.match(d, /wirt \(surge, slot 1 or 2/, '1.9 U3 (was Fix2 F10, one Surge slot): two Surge slots');
   assert.doesNotMatch(d, /slot 1\|2/);
   assert.match(d, /clip_neu \{[^}]*loop_beats\? \(null or missing = off, else 1\/16\.\.laenge_beats[^}]*name\?/);
@@ -624,7 +625,7 @@ test('djk-hand proj_aendern beschreibt clip_neu mit loop_beats und name, Gain un
 test('djk-hand proj_aendern names the sidechain key, duck_durch_kick and the three key reasons; proj_export names dj_schluessel (1.10 slice 5, U3)', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
   const werkzeuge = (await c.listTools()).tools;
-  const d = werkzeuge.find((x) => x.name === 'proj_aendern').description;
+  const d = projAendernVoll(werkzeuge.find((x) => x.name === 'proj_aendern').description);
   assert.match(d, /key\? \(compressor, EQ and multiband only, every other sidechain source: \{quelle: spur \| grp \| ret \| deck \| erz, nr, punkt: pre \| post\}/);
   assert.match(d, /param \(one of werte, or sc on a compressor, EQ or multiband, or key on a compressor, EQ, multiband or on a host stage/);
   assert.match(d, /duck_durch_kick \{spur_id, kick_id, pos\?\}/);
@@ -649,7 +650,7 @@ test('djk-hand spur (D1 S2-Integration Fix A5, Spec 6.22, 6.30): die Beschreibun
 test('1.10 Slice 1: proj_aendern nennt die Gruppen-Befehle und ihre Gründe, pegel die neuen Kanäle, regler die Mixer-Pfade mit ueber_projekt', async (t) => {
   const { c } = await aufbau(t, () => null);
   const werkzeuge = (await c.listTools()).tools;
-  const text = (n) => werkzeuge.find((x) => x.name === n).description;
+  const text = (n) => (n === 'proj_aendern' ? projAendernVoll(werkzeuge.find((x) => x.name === n).description) : werkzeuge.find((x) => x.name === n).description);
   for (const b of ['gruppenspur_neu', 'gruppenspur_aendern', 'gruppenspur_loeschen', 'ziel_setzen', 'master_aendern']) assert.ok(text('proj_aendern').includes(b), b);
   for (const g of ['routing_zyklus', 'routing_grenze', 'ziel_unbekannt', 'gruppe_unbekannt']) assert.ok(text('proj_aendern').includes(g), g);
   assert.ok(text('pegel').includes('grp/1..16') && text('pegel').includes('pm'));
@@ -806,8 +807,8 @@ test('R6: Vorgabe-Zeitlimits liegen über der längsten erlaubten Dauer (und üb
 test('djk-hand proj_aendern (Paket 1.18 E-a): Stop Cypher senkt keinen Fader, die alte Aussage über die Maske ist weg', async (t) => {
   const { c } = await aufbau(t, () => undefined);
   const aendern = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern');
-  assert.ok(aendern.description.includes('lowers no fader'));
-  assert.ok(!aendern.description.includes('Stop-Cypher mask'), 'die alte Aussage über die Maske ist weg');
+  assert.ok(projAendernVoll(aendern.description).includes('lowers no fader'));
+  assert.ok(!projAendernVoll(aendern.description).includes('Stop-Cypher mask'), 'die alte Aussage über die Maske ist weg');
 });
 
 // Paket 1.18, E-a (Transport, Andreas 2026-10-20): Stop Cypher stoppt auch einen laufenden Transport nicht, den Cypher gestartet hat; ein noch wartender Start fällt (Auslegung KS-w). Die Beschreibung sagt beides.
@@ -822,7 +823,7 @@ test('djk-hand proj_transport (Paket 1.18 E-a): Stop Cypher stoppt keinen laufen
 // Paket 1.18, E-c: die Beschreibung von proj_aendern nennt gruppe und variante_waehlen.
 test('djk-hand proj_aendern (Paket 1.18 E-c): gruppe in spur_neu und spur_aendern, variante_waehlen mit seinem Verhalten', async (t) => {
   const { c } = await aufbau(t, () => undefined);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern').description;
+  const d = projAendernVoll((await c.listTools()).tools.find((x) => x.name === 'proj_aendern').description);
   for (const g of ['gruppe?', 'variante_waehlen {gruppe, spur_id}', '(one undo step: the chosen variant plays', 'tracks outside the gruppe are untouched', 'null = leave the group']) assert.ok(d.includes(g), `nennt ${g}`);
 });
 
@@ -873,7 +874,7 @@ test('djk-hand proj_lautheit (Paket 1.18 E-b): Körper, Quelle cypher, Ergebnis 
 test('djk-hand (Paket 1.18 S3-Fix): wirt_fehlt bei Freeze und Export, unter_messgrenze und Solo bei proj_lautheit, ehrliche Frist von proj_lautheit', async (t) => {
   const { c } = await aufbau(t, () => null);
   const werkzeuge = (await c.listTools()).tools;
-  const text = (n) => werkzeuge.find((x) => x.name === n).description;
+  const text = (n) => (n === 'proj_aendern' ? projAendernVoll(werkzeuge.find((x) => x.name === n).description) : werkzeuge.find((x) => x.name === n).description);
   for (const n of ['proj_freeze', 'proj_export', 'proj_lautheit']) assert.match(text(n), /Refused:[^]*wirt_fehlt/, `${n}: wirt_fehlt steht in der Liste der Ablehnungen`);
   const la = text('proj_lautheit');
   assert.match(la, /unter_messgrenze/); assert.match(la, /[Ss]olo/);
@@ -892,7 +893,7 @@ test('djk-hand (Paket 1.18 S3-Fix): wirt_fehlt bei Freeze und Export, unter_mess
 test('djk-hand (1.9 U3): arr1 and arr2 and wirt_fehler in proj_freeze, proj_export, proj_lautheit; two slots in proj_aendern; wirte in proj_lage', async (t) => {
   const { c } = await aufbau(t, () => null);
   const werkzeuge = (await c.listTools()).tools;
-  const text = (n) => werkzeuge.find((x) => x.name === n).description;
+  const text = (n) => (n === 'proj_aendern' ? projAendernVoll(werkzeuge.find((x) => x.name === n).description) : werkzeuge.find((x) => x.name === n).description);
   for (const n of ['proj_freeze', 'proj_export', 'proj_lautheit']) {
     assert.match(text(n), /djk-instrumente --arr1/, `${n}: arr1`);
     assert.match(text(n), /--arr2/, `${n}: arr2`);
@@ -956,7 +957,7 @@ test('djk-hand proj_warp (Paket 1.13): GET mit Query, Quelle cypher, Ergebnis un
   assert.deepEqual(Object.keys(pw.inputSchema.properties).sort(), ['bei_beat', 'bis_beat', 'clip_id', 'marker_max', 'transienten_max', 'von_beat']);
   for (const g of ['segment_bpm', 'quell_s', 'eins_unsicher', 'projekt_beat', 'warp_setzen', 'clip_unbekannt',
     'marker_max', 'marker_gezeigt', 'weiter_ab_projekt_beat', 'erster_marker', 'mittel_bpm', 'transienten_zahl', 'transienten_gezeigt', 'transienten_max', 'audio not decoded yet']) assert.ok(pw.description.includes(g), `proj_warp nennt ${g}`);
-  const pa = werkzeuge.find((x) => x.name === 'proj_aendern').description;
+  const pa = projAendernVoll(werkzeuge.find((x) => x.name === 'proj_aendern').description);
   for (const g of ['warp_setzen', 'warp_auto', 'versatz_beats', 'kein_tempo', 'transpose_repitch', 'offset_bei_warp', 'warp_marker', 'hinweise',
     'analyse_angefordert', 'analyse_laeuft', 'karte_unbrauchbar', 'best source']) assert.ok(pa.includes(g), `proj_aendern nennt ${g}`);
   for (const g of ['audio_quantisieren', 'transienten_fehlen', 'keine_transienten', 'quantisieren_konflikt', 'warp_tempo', 'warp_marker', 'warp_ab_hier', 'eins_hier', 'tempo_vom_clip', 'marker_unbekannt', 'eins_gemeldet', 'eins_nur_hier', 'eins_rueckweg_fehler',
@@ -1029,7 +1030,7 @@ test('S6: Beschreibungen nennen die Gründe und das Feld stumm (Pin)', async (t)
   assert.match(T.proj_stems, /htdemucs/, 'the CPU way is named');
   assert.match(T.proj_stems, /geraet auto/, 'the device switch is named');
   assert.doesNotMatch(T.proj_stems, /stems_nur_gpu/, 'the old refusal is gone');
-  assert.match(T.proj_aendern, /clip_aendern \{[^}]*stumm\?/, 'clip_aendern nennt stumm');
+  assert.match(projAendernVoll(T.proj_aendern), /clip_aendern \{[^}]*stumm\?/, 'clip_aendern nennt stumm');
   assert.match(T.proj_lage, /stems/, 'proj_lage nennt das Feld stems');
 });
 
@@ -1151,7 +1152,7 @@ test('djk-hand proj_auto (Automation Slice 1): GET with query, source cypher, re
   }
   const pae = werkzeuge.find((x) => x.name === 'proj_aendern');
   for (const wort of ['auto_neu {spur_id', 'auto_punkte {lane_id', 'auto_loeschen {lane_id', 'loesche_von', 'lane_doppelt', 'punkte_ungueltig']) {
-    assert.ok(pae.description.includes(wort), `proj_aendern nennt ${wort}`);
+    assert.ok(projAendernVoll(pae.description).includes(wort), `proj_aendern nennt ${wort}`);
   }
   assert.ok(werkzeuge.find((x) => x.name === 'proj_lage').description.includes('lanes [{id, ziel, punkte_zahl, gesperrt?'));
   assert.ok(werkzeuge.find((x) => x.name === 'spur').description.includes('is a lane, not a spur'));
@@ -1191,7 +1192,7 @@ test('djk-hand proj_aendern/proj_auto (Automation Slice 2): auto_neu pan and aut
   // descriptions: targets and ranges instead of "dB" for every lane
   const werkzeuge = (await c.listTools()).tools;
   const pa = werkzeuge.find((x) => x.name === 'proj_auto').description;
-  const pae = werkzeuge.find((x) => x.name === 'proj_aendern').description;
+  const pae = projAendernVoll(werkzeuge.find((x) => x.name === 'proj_aendern').description);
   for (const wort of ['fader', 'pan', 'mute', 'solo', 'geraet.lautstaerke', 'geraet.cutoff', 'geraet.resonanz', 'geraet.env_mod', 'gesperrt', 'ziel']) {
     assert.ok(pa.includes(wort), `proj_auto names ${wort}`);
   }
@@ -1290,7 +1291,7 @@ test('djk-hand S12: graph turns a kern refusal (status 6) and HTTP 409 into tool
 test('1.10 slice 3: proj_aendern names return_neu, return_aendern, return_loeschen, send_setzen with ranges and reasons; pegel names ret/1..8; regler names the ret and send paths', async (t) => {
   const { c } = await aufbau(t, () => null);
   const werkzeuge = (await c.listTools()).tools;
-  const text = (n) => werkzeuge.find((x) => x.name === n).description;
+  const text = (n) => (n === 'proj_aendern' ? projAendernVoll(werkzeuge.find((x) => x.name === n).description) : werkzeuge.find((x) => x.name === n).description);
   for (const b of ['return_neu', 'return_aendern', 'return_loeschen', 'send_setzen']) assert.ok(text('proj_aendern').includes(b), b);
   for (const g of ['routing_grenze', 'return_unbekannt']) assert.ok(text('proj_aendern').includes(g), g);
   assert.ok(text('proj_aendern').includes('sends are post fader and post mute'), 'the post fader rule');
@@ -1342,7 +1343,7 @@ test('djk-hand proj_bk (S17): lage = GET, merken = POST merken with kanaele, lad
   const d = w.find((x) => x.name === 'proj_bk').description;
   for (const wort of ['Cypher Modular: save sound', 'bk_setzen', 'auto_aus', 'does not change the running sound']) assert.ok(d.includes(wort), `proj_bk names ${wort}`);
   assert.ok(w.find((x) => x.name === 'proj_lage').description.includes('baukasten [{kanal, graph}]'));
-  assert.ok(w.find((x) => x.name === 'proj_aendern').description.includes('bk_setzen {kanal'));
+  assert.ok(projAendernVoll(w.find((x) => x.name === 'proj_aendern').description).includes('bk_setzen {kanal'));
 });
 
 // S18: the instrument slots erz/5..7 and pad/1..2 (streams 5, 6, 7, 9, 10) are reachable through the existing tools
@@ -1368,7 +1369,7 @@ test('S18 djk-hand: proj_aendern and proj_aufnahme name every recordable input o
   const sp = Object.keys(REC_EINGANG).join('|');
   assert.equal(sp, 'erz/1|erz/2|erz/3|erz/5|erz/6|erz/7|pad/1|pad/2|deck/1|deck/2');
   for (const n of ['proj_aendern', 'proj_aufnahme']) {
-    assert.ok(tools.find((x) => x.name === n).description.includes(`name: ${sp}}`), `${n} lists the ten inputs`);
+    assert.ok((n === 'proj_aendern' ? projAendernVoll : (x) => x)(tools.find((x) => x.name === n).description).includes(`name: ${sp}}`), `${n} lists the ten inputs`);
   }
   assert.doesNotMatch(tools.find((x) => x.name === 'proj_aufnahme').description, /name: erz\/1\|erz\/2\|erz\/3\}/, 'the old three-input text is gone');
 });
@@ -1465,7 +1466,7 @@ test('djk-hand AK15: no tool arms or overrides, proj_auto_zustand drops smuggled
   }
   assert.deepEqual(gesehen.map((x) => [x.pfad, x.koerper]), [['/proj/auto/re_enable', { alle: true }], ['/proj/auto/re_enable', { spur_id: 's1', ziel: 'fader' }]]);
   assert.ok(!gesehen.some((x) => /\/proj\/auto\/(arm|geste|uebersteuern)/.test(x.pfad)), 'no request to the arm, gesture or override routes');
-  const d = (n) => werkzeuge.find((x) => x.name === n).description;
+  const d = (n) => (n === 'proj_aendern' ? projAendernVoll : (x) => x)(werkzeuge.find((x) => x.name === n).description);
   for (const wort of ['cannot arm', 'nur_andreas', 'records']) assert.ok(d('proj_auto_zustand').includes(wort), `proj_auto_zustand names ${wort}`);
   assert.ok(d('proj_aendern').includes('audio record arm') && d('proj_aendern').includes('nur_andreas'), 'proj_aendern separates the audio arm from the automation record arm');
   assert.match(d('proj_aendern'), /auto_neu \{spur_id[^}]*ziel[^}]*punkte\?/, 'auto_neu names the optional punkte');
@@ -1664,7 +1665,7 @@ test('djk-hand take_vorhoeren (1.14 T9): audition on and off, source cypher, bad
     ['POST', '/proj/take_vorhoeren', 'cypher', { spur_id: 's2', take_id: null }],
     ['POST', '/proj/take_vorhoeren', 'cypher', { spur_id: 's2', take_id: 't3' }]]);
   const werkzeuge = (await c.listTools()).tools;
-  const pae = werkzeuge.find((x) => x.name === 'proj_aendern').description;
+  const pae = projAendernVoll(werkzeuge.find((x) => x.name === 'proj_aendern').description);
   for (const wort of ['take_neu {spur_id', 'take_umbenennen {spur_id', 'take_loeschen {spur_id', 'comp_waehlen {spur_id', 'von_beat', 'take_vorhoeren']) assert.ok(pae.includes(wort), `proj_aendern names ${wort}`);
   for (const wort of ['take_unbekannt', 'takes_voll', 'take_nur_audio', 'take_name_ungueltig', 'comp_leer', 'Take <n>', '"Original"', 'replaces', 'four ms', 'leaves the main track']) assert.ok(pae.includes(wort), `proj_aendern names ${wort}`);
   assert.ok(!pae.includes('fills the newest take'), 'old wrong recording sentence is gone');
@@ -1683,9 +1684,9 @@ test('djk-hand take_vorhoeren (1.14 T9): audition on and off, source cypher, bad
 test('djk-hand 1.8 S2b: proj_aendern and proj_aufnahme describe external inputs, eingang_nicht_frei, versatz_samples and hinweise; the tool count stays', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
   const werkzeuge = (await c.listTools()).tools;
-  const beschreibung = (n) => werkzeuge.find((x) => x.name === n).description;
+  const beschreibung = (n) => (n === 'proj_aendern' ? projAendernVoll : (x) => x)(werkzeuge.find((x) => x.name === n).description);
   for (const n of ['proj_aendern', 'proj_aufnahme']) assert.ok(beschreibung(n).includes('eingang_nicht_frei'), `${n} names eingang_nicht_frei`);
-  const pae = beschreibung('proj_aendern'), pau = beschreibung('proj_aufnahme');
+  const pae = projAendernVoll(beschreibung('proj_aendern')), pau = beschreibung('proj_aufnahme');
   for (const wort of ['art: extern', 'paar', 'stereo|links|rechts|summe']) assert.ok(pae.includes(wort), `proj_aendern names ${wort}`);
   for (const wort of ['frei_fuer_cypher', 'geraete_lage', 'versatz_samples', 'nachlauf_samples', 'hinweise', 'latenz_fehlt', 'latenz_veraltet', 'kein_eingang']) {
     assert.ok(pau.includes(wort), `proj_aufnahme names ${wort}`);
@@ -1774,7 +1775,7 @@ test('djk-hand proj_bounce: its own time limit from DJK_HAND_FRIST_PROJ_BOUNCE_M
 test('1.10 slice 4c review: spur names the rack macro paths and the rack commands as ueber_projekt, like regler (POST /spur refuses rack/*)', async (t) => {
   const { c } = await aufbau(t, () => null);
   const werkzeuge = (await c.listTools()).tools;
-  const text = (n) => werkzeuge.find((x) => x.name === n).description;
+  const text = (n) => (n === 'proj_aendern' ? projAendernVoll(werkzeuge.find((x) => x.name === n).description) : werkzeuge.find((x) => x.name === n).description);
   for (const w of ['regler', 'spur']) {
     assert.ok(text(w).includes('rack/1..12/m1..m4'), `${w}: rack/1..12/m1..m4`);
     for (const b of ['rack_setzen', 'rack_makro']) assert.ok(text(w).includes(b), `${w}: ${b}`);
@@ -1790,7 +1791,7 @@ test('S4 T5.4 djk-hand proj_aendern: auto_vereinfachen, auto_dehnen, auto_neigen
   });
   const werkzeuge = (await c.listTools()).tools;
   assert.equal(werkzeuge.length, NAMEN.length, 'tool count unchanged');
-  const pae = werkzeuge.find((x) => x.name === 'proj_aendern').description;
+  const pae = projAendernVoll(werkzeuge.find((x) => x.name === 'proj_aendern').description);
   for (const wort of ['auto_vereinfachen {lane_id, von_beat, bis_beat, toleranz?', 'auto_dehnen {lane_id, von_beat, bis_beat, neu_bis_beat',
     'auto_neigen {lane_id, von_beat, bis_beat, faktor', 'auto_form {lane_id, von_beat, bis_beat, form', 'rampe_auf', 'rampe_ab', 'sinus', 'dreieck', 'rechteck',
     'perioden', 'unten', 'oben', 'bereich_leer', 'form_ungueltig', '0.004']) assert.ok(pae.includes(wort), `proj_aendern names ${wort}`);
@@ -1828,7 +1829,7 @@ test('S5 T11.1 djk-hand: proj_auto clip_id + ziel posts the right query, the des
     assert.ok(pa.description.includes(wort), `proj_auto names ${wort}`);
   }
   assert.match(pa.inputSchema.properties.bei_beat.description, /clip beat for a clip envelope/);
-  const pae = werkzeuge.find((x) => x.name === 'proj_aendern').description;
+  const pae = projAendernVoll(werkzeuge.find((x) => x.name === 'proj_aendern').description);
   for (const wort of ['huellkurve_setzen {clip_id, ziel', 'huellkurve_loeschen {clip_id, ziel}', 'gain | transpose | spur_fader | spur_pan', 'verknuepft', 'loop_beats',
     'RELATIVE', 'CLIP beat', 'huellkurve_ziel', 'huellkurve_unbekannt', 'geraet_huellkurven', 'there is no lock for envelopes']) assert.ok(pae.includes(wort), `proj_aendern names ${wort}`);
   for (const n of ['proj_lage', 'proj_oeffnen']) {
@@ -1843,7 +1844,7 @@ test('S5 T11.1 djk-hand: proj_auto clip_id + ziel posts the right query, the des
 // Package 1.16 rest U2 T2.7: proj_aendern names insert_werte_setzen, the preset origin and the freeze rule (no tool count change)
 test('1.16 rest: proj_aendern names insert_werte_setzen {insert_id, werte, preset?}, geraet.preset and the freeze sentence', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern').description;
+  const d = projAendernVoll((await c.listTools()).tools.find((x) => x.name === 'proj_aendern').description);
   for (const wort of ['insert_werte_setzen {insert_id, werte', 'preset?', 'geraet.preset', "changing a device's values on a frozen track drops the freeze; a change of only `preset` keeps it"]) {
     assert.ok(d.includes(wort), `proj_aendern names ${wort}`);
   }
@@ -1859,7 +1860,7 @@ test('djk-hand proj_kits (1.9 T2.5): GET /proj/kits as a read, the answer reache
   assert.deepEqual(JSON.parse(r.content[0].text), { kits: [{ name: 'kit_a', klaenge: 3 }] });
   assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.koerper]), [['GET', '/proj/kits', null]]);
   const { tools } = await c.listTools();
-  const pae = tools.find((x) => x.name === 'proj_aendern').description;
+  const pae = projAendernVoll(tools.find((x) => x.name === 'proj_aendern').description);
   for (const wort of ['name kit', 'kit_unbekannt', 'proj_kits', 'at most 8 kit']) assert.ok(pae.includes(wort), `proj_aendern nennt ${wort}`);
   assert.ok(tools.find((x) => x.name === 'proj_kits').description.includes('kit folder'));
   // negative control: the other read tools are not renamed and proj_liste still asks /proj/liste
@@ -1882,7 +1883,7 @@ test('djk-hand presets_suchen with 1.9 T4.4: POST /presets/suche with the query 
   assert.deepEqual(t1.inputSchema, frageSchema(ladeVokabular()).input_schema);
   assert.ok(t1.inputSchema.properties.charakter.items.enum.includes('dark'));
   assert.match(t1.description, /<herkunft>:<geraet>\/<slug>/, 'the description says what an id looks like (merge: the 1.16 search tool text)');
-  const pae = tools.find((x) => x.name === 'proj_aendern').description;
+  const pae = projAendernVoll(tools.find((x) => x.name === 'proj_aendern').description);
   for (const wort of ['geraet_richtung', 'bright', 'aggressive', 'tight', 'deep', 'staerke', 'richtung_unbekannt', 'richtung_grenze', 'preset_anwenden', 'preset_unbekannt', 'presets_suchen']) {
     assert.ok(pae.includes(wort), `proj_aendern nennt ${wort}`);
   }
@@ -1914,7 +1915,7 @@ test('djk-hand presets_suchen with 1.9 T4.4: POST /presets/suche with the query 
 test('djk-hand (1.8 T5): proj_aendern names aufnahme_setzen with its fields; proj_aufnahme names count-in, running start, punch result and the new reasons', async (t) => {
   const { c } = await aufbau(t, () => undefined);
   const werkzeuge = (await c.listTools()).tools;
-  const text = (n) => werkzeuge.find((x) => x.name === n).description;
+  const text = (n) => (n === 'proj_aendern' ? projAendernVoll(werkzeuge.find((x) => x.name === n).description) : werkzeuge.find((x) => x.name === n).description);
   for (const g of ['aufnahme_setzen {vorzaehler_takte?', 'punch? {ein?, aus?, von_beat?, bis_beat?}', 'overdub?']) assert.ok(text('proj_aendern').includes(g), `proj_aendern nennt ${g}`);
   for (const g of ['count-in', 'vorzaehler_takte', 'laufend', 'transport_laeuft', 'punch_leer', 'einsatz_ausgeblieben', 'punch {von_beat, bis_beat}', 'punch.ein']) {
     assert.ok(text('proj_aufnahme').includes(g), `proj_aufnahme nennt ${g}`);
@@ -1926,7 +1927,7 @@ test('djk-hand (1.8 T5): proj_aendern names aufnahme_setzen with its fields; pro
 test('djk-hand (1.8 T8): proj_aendern offers {art: midi} for an instrument track; proj_aufnahme describes the MIDI run, the release, the offset, replace and overdub', async (t) => {
   const { c } = await aufbau(t, () => undefined);
   const werkzeuge = (await c.listTools()).tools;
-  const text = (n) => werkzeuge.find((x) => x.name === n).description;
+  const text = (n) => (n === 'proj_aendern' ? projAendernVoll(werkzeuge.find((x) => x.name === n).description) : werkzeuge.find((x) => x.name === n).description);
   for (const g of ['{art: midi}', 'instrument track', 'midi_ein_1']) assert.ok(text('proj_aendern').includes(g), `proj_aendern nennt ${g}`);
   for (const g of ['instrument tracks', 'midi_ein_1', 'midi-<kennung>.bin', 'frei_fuer_cypher of midi', 'midi.versatz_samples', 'overdub', 'ersetzen_loop', 'keine_noten', 'ONE undo step']) {
     assert.ok(text('proj_aufnahme').includes(g), `proj_aufnahme nennt ${g}`);
@@ -2115,7 +2116,7 @@ test('AUFRUF.md in both languages: clips_verbinden keeps notes behind their clip
 test('djk-hand proj_aendern names the instrument rack: three commands, art rack, the limits and the five reasons; AUFRUF.md in both languages says the same (1.9 T6)', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
   const werkzeuge = (await c.listTools()).tools;
-  const d = werkzeuge.find((x) => x.name === 'proj_aendern').description;
+  const d = projAendernVoll(werkzeuge.find((x) => x.name === 'proj_aendern').description);
   for (const b of ['rack_glied_setzen', 'rack_glied_entfernen', 'rack_kette']) assert.ok(d.includes(b), b);
   assert.ok(d.includes("art: 'rack'"), "art: 'rack'");
   for (const g of ['keine_rackspur', 'rack_voll_glieder', 'glied_unbekannt', 'rack_letztes_glied', 'slot_belegt']) assert.match(d, new RegExp(`${g} \\(`), g);
@@ -2138,7 +2139,7 @@ test('djk-hand proj_aendern names the instrument rack: three commands, art rack,
 test('djk-hand proj_aendern names member macro targets and the three variation commands; AUFRUF.md in both languages says the same (1.9 T11)', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
   const werkzeuge = (await c.listTools()).tools;
-  const d = werkzeuge.find((x) => x.name === 'proj_aendern').description;
+  const d = projAendernVoll(werkzeuge.find((x) => x.name === 'proj_aendern').description);
   for (const b of ['makro_variation_speichern', 'makro_variation_laden', 'makro_variation_loeschen']) assert.ok(d.includes(b), b);
   for (const g of ['variation_voll', 'variation_unbekannt', 'glied_ohne_rack', 'makro_ziel_wirt']) assert.ok(d.includes(g), g);
   assert.match(d, /\{glied \(a member id g1\.\.g4/);
@@ -2453,6 +2454,16 @@ test('djk-hand mix_aufnahme (wave 28 K2): segment_min goes to the start route, t
   for (const wort of ['segment_min', '-01.wav', 'segmente', 'platte_voll', '2 GiB', 'beendet']) assert.ok(werkzeug.description.includes(wort), wort);
 });
 
+test('djk-hand mix_aufnahme (set to project): aktion projekt posts to /mitschnitt/projekt with the optional datei, the schema lists it', async (t) => {
+  const { c, gesehen } = await aufbau(t, () => [200, { slug: 'set-x', takte: 16 }]);
+  await c.callTool({ name: 'mix_aufnahme', arguments: { aktion: 'projekt' } });
+  await c.callTool({ name: 'mix_aufnahme', arguments: { aktion: 'projekt', datei: 'set1' } });
+  assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.koerper]), [['POST', '/mitschnitt/projekt', {}], ['POST', '/mitschnitt/projekt', { datei: 'set1' }]]);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'mix_aufnahme');
+  assert.ok(w.inputSchema.properties.aktion.enum.includes('projekt'));
+  assert.ok(w.inputSchema.properties.datei);
+});
+
 test('the hand lists proj_export_spuren with abgabe in its schema and passes the arguments to /proj/export_spuren', async (t) => {
   const { c, gesehen } = await aufbau(t, (m, u) => (u === '/proj/export_spuren' ? [200, { ordner: '/p/export/x', dateien: [] }] : null));
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_export_spuren');
@@ -2478,7 +2489,7 @@ test('djk-hand send lanes: proj_aendern and proj_auto name send.<returnId> (dB, 
   const { c } = await aufbau(t, () => null);
   const werkzeuge = (await c.listTools()).tools;
   const pa = werkzeuge.find((x) => x.name === 'proj_auto').description;
-  const pae = werkzeuge.find((x) => x.name === 'proj_aendern').description;
+  const pae = projAendernVoll(werkzeuge.find((x) => x.name === 'proj_aendern').description);
   for (const wort of ['"send.<returnId>"', 'send.<returnId> -200..6 dB', 'send_hat_lane', 'block rate', 'not groups', 'cannot grab a send lane']) {
     assert.ok(pae.includes(wort), `proj_aendern names ${wort}`);
   }

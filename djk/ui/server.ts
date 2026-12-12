@@ -48,6 +48,7 @@ import { notenBereich } from './areas/proj/notes.ts';   // note editor (slice 1,
 import type { InhaltZugang } from './inhalt/access.ts';
 import { inhaltBereich } from './areas/inhalt/area.ts';   // content model slice 1 (task 6)
 import { grooveBereich } from './areas/proj/reference_groove.ts';
+import type { WorteDienst } from './sampler/worte_dienst.ts';   // Befund 17: the one transcript service (type only)
 import type { voxBereich } from './areas/sampler/vox_routes.ts';   // P3 vox (type only: the Bereich is built in areas/server/areas.ts)
 import { NotenRender } from './areas/proj/notes_render.ts';   // note editor (slice 1, B4)
 import { MasterPegel } from './project/master_level.ts';
@@ -75,6 +76,7 @@ import { Quellen } from './sources.ts';   // storage layout A4
 import { KatalogJob } from './catalog_job.ts';
 import { ImportDienst } from './importe.ts';
 import { Einsammler } from './project/einsammeln.ts';   // storage layout A5
+import { bkDefVonId } from './project/modular.ts';
 import { Vorhoeren, kernNurCueVorgabe, vorhoeerKlientVorgabe } from './prelisten.ts';
 import { Mediathek, Vorbereiter, mediathekVorgabe } from './media_library.ts';
 import { VorbereitungAuftrag } from './vorbereitung_job.ts';
@@ -87,9 +89,10 @@ import { PegelPuffer } from './level_buffer.ts';
 import { leseLebt } from '../generator/src/pattern_state.mjs';
 import { ALLE_STROEME, istBkStrom, kanalVonStrom } from '../contract/streams.ts';   // S18: stream <-> channel table
 import { pultContainerPfad } from '../contract/pult.ts';
-import { findeGraph, graphenNachNeustart } from './graphs.ts';   // Baukasten S12
+import { findeGraph, graphenNachNeustart, INSTRUMENT_KANAELE } from './graphs.ts';   // Baukasten S12
+import { GraphenGedaechtnis, gedaechtnisDatei } from './graphs_gedaechtnis.ts';   // t_383b9499: instrument graphs and their rows survive djk-stop
 
-import { handOrdnerVon, handLogOrdnerVon, kopplungPfadVon, pythonVorgabe, STROM_MAX_BYTES, DROSSEL_MS, INS_GR_FRIST_MS, DURCHREICHEN, leseBestand, kompAbweichend, OFFENE_DECKS, istOffenesDeck, WERKZEUG_PFAD, werkzeugAbweichend, bkAbweichend, type BkVorgabe, LAGE_KANALZUG, LAGE_SEND, LAGE_ABWEICHEND, NEUSTART_STAND_ADRESSEN, CONTAINER_ART, type NeustartStand } from './server_kopf.ts';
+import { handOrdnerVon, handLogOrdnerVon, kopplungPfadVon, pythonVorgabe, STROM_MAX_BYTES, DROSSEL_MS, INS_GR_FRIST_MS, DURCHREICHEN, leseBestand, kompAbweichend, OFFENE_DECKS, istOffenesDeck, WERKZEUG_PFAD, werkzeugAbweichend, bkAbweichend, type BkVorgabe, LAGE_KANALZUG, LAGE_SEND, LAGE_FARBE, LAGE_ABWEICHEND, NEUSTART_STAND_ADRESSEN, CONTAINER_ART, type NeustartStand } from './server_kopf.ts';
 import type { ServerOptionen, Pruefmodus, SpurLauf } from './server_kopf.ts';
 import * as ST from './areas/bibliothek/browse.ts';
 import * as SL from './areas/spur/run.ts';
@@ -105,6 +108,7 @@ import * as NS from './areas/live/restart.ts';
 import * as TS from './areas/live/tempo_state.ts';
 import * as SD from './areas/live/strudel.ts';
 import { BewegungsBuch } from './areas/live/bewegung.ts';
+import type { SetBuch } from './areas/mitschnitt/set_buch.ts';
 import { Gewissen } from './areas/live/gewissen.ts';
 import * as RS from './areas/live/grid.ts';
 import * as RG from './areas/live/controls.ts';
@@ -137,6 +141,7 @@ export class Oberflaeche {
   readonly stroeme = new Set<http.ServerResponse>();
   readonly letzte = new Map<string, number>();
   readonly bewegung = new BewegungsBuch(Date.now());   // standstill reading (GET /bewegung)
+  setBuch: SetBuch;   // set journal of a REC MIX recording (areas/mitschnitt/set_buch.ts), made in verdrahteBereiche
   readonly gewissen = new Gewissen({ takt: () => { const b = Number((this.kern.uhr as unknown as { beat?: number } | null)?.beat); return Number.isFinite(b) ? Math.floor(b / this.proTakt()) + 1 : null; },
     zaehlt: (strom) => !istBkStrom(strom) || this.erzeugerLebt(strom),
     klingt: (strom) => strom <= 3 || Boolean(this.stand.graphen_geladen[kanalVonStrom(strom) ?? '']),   // same source as tief_controls.ts: the kit and the two Surge streams always, a Baukasten stream once a graph sits on it
@@ -286,10 +291,12 @@ export class Oberflaeche {
       this.generation = g;
     }
     if (d.adresse === '/k/willkommen' && alteGeneration === null) this.fragGraphen('start');   // Baukasten S16: first contact
+    if (erstkontakt) void this.graphGedaechtnis.stelleWieder().catch((e: Error) => this.opt.log?.({ typ: 'graph_gedaechtnis_fehler', text: e.message }));   // t_383b9499: a fresh kern life gets the remembered instrument graphs back
     if (d.adresse === '/takt') this.lerneKernTaktart(Number(f.takt), Number(f.beat));   // time signature phase 2: what the core counts after a restart of this server
     if (d.adresse === '/e/graph') this.merkeGraph(String(f.kanal), String(f.name));   // Baukasten S16: the kern's word
     if (d.adresse === '/e/regler') {
       this.stand.regler[f.pfad as string] = f.wert as number;
+      this.graphGedaechtnis.zeileGesehen(String(f.pfad));
       const alias = rueckAlias(this.proj.zugang.offen()?.projekt ?? null, String(f.pfad));   // the old erz/<n>/... key of a strom row: both keys carry the value
       if (alias !== null) {
         this.stand.regler[alias] = f.wert as number;
@@ -519,6 +526,16 @@ export class Oberflaeche {
       this.gesendet++;
       return true;
     } });
+  // t_383b9499 (finding 5): the instrument graphs of the streams with the owner and the knob rows, kept next to neustart_stand.json but NOT removed by
+  // djk-stop; the first kern of a started server that holds none of them gets them back (graphs_gedaechtnis.ts)
+  readonly graphGedaechtnis: GraphenGedaechtnis = new GraphenGedaechtnis({
+    datei: () => gedaechtnisDatei(this.hotcueOrdner()), kanaele: INSTRUMENT_KANAELE, geladen: () => this.stand.graphen_geladen, regler: () => this.stand.regler,
+    besitzer: (kanal) => this.graphBesitzer[kanal], kernAntwort: () => this.graphenVomKernMs !== null, projektBereit: () => this.projektWieder,
+    projektKanaele: () => (this.proj?.zugang.offen()?.projekt.baukasten ?? []).map((e) => bkDefVonId(e.id)?.kanal ?? ''),
+    angefasst: (kanal) => this.angefasst.has(`graph:${kanal}`), kiGestoppt: () => this.kiGestoppt,
+    setzeRegler: (liste) => this.kernWeg().setzeRegler(liste, 'andreas'),
+    graphSetzen: (kanal, name, besitzer) => this.graphSetzen({ kanal, name, vorgaben: false }, besitzer, { wieder: true }),
+    log: (z) => this.opt.log?.(z) });
   readonly kiste: KisteSchreiber;   // rollslip task 18: kiste.json (the working stock as a list), written at start and after every copy into the stock
 
   // Plan seq-fader-frei D6/D9: a place that becomes a SEQ deck may still hold a STOPPED track with its channel closed; that track would keep the
@@ -570,7 +587,7 @@ export class Oberflaeche {
     });
     const bkVorgabe = new Map<string, BkVorgabe>();
     const regler: Record<string, number | null> = Object.fromEntries(Object.entries(this.stand.regler)
-      .filter(([p, w]) => LAGE_KANALZUG.test(p) || /^(xfader|master\/pegel)$/.test(p) || (p in LAGE_ABWEICHEND && w !== LAGE_ABWEICHEND[p]) || (LAGE_SEND.test(p) && w !== -200) || kompAbweichend(p, w) || bkAbweichend(p, w, this.stand.graphen_geladen, bkVorgabe) || werkzeugAbweichend(p, w))   // erst abweichend von der Vorgabe sichtbar (K2: Kleber, Duck, Hall-Rückweg und -Send)ar
+      .filter(([p, w]) => LAGE_KANALZUG.test(p) || /^(xfader|master\/pegel)$/.test(p) || (p in LAGE_ABWEICHEND && w !== LAGE_ABWEICHEND[p]) || (LAGE_SEND.test(p) && w !== -200) || (LAGE_FARBE.test(p) && w !== -1) || kompAbweichend(p, w) || bkAbweichend(p, w, this.stand.graphen_geladen, bkVorgabe) || werkzeugAbweichend(p, w))   // erst abweichend von der Vorgabe sichtbar (K2: Kleber, Duck, Hall-Rückweg und -Send)ar
       .map(([p, w]) => [p, p === 'master/kleber' || p === 'color/param' || p.includes('/bk/') || WERKZEUG_PFAD.test(p) ? Math.round(w * 100) / 100 : Math.round(w * 10) / 10]));
     // Keylock 3b (Prüfung MINOR 4): der Knopf steht immer da, 1 an, 0 aus, null unbekannt (noch keine Meldung vom Kern; der Kern
     // schickt sie jedem neuen Abonnenten beim ersten /k/hallo)
@@ -594,6 +611,7 @@ export class Oberflaeche {
   readonly qs = new AsyncLocalStorage<string>();
   proj: ReturnType<typeof projBereich>;   // D1 S2: Bereich proj (Sitzung schliesst beim Stoppen)
   stems: ReturnType<typeof stemsBereich>;   // 1.13 Slice 6: Bereich proj-stems
+  worte: WorteDienst;   // Befund 17: the one transcript run of the server, shared by vox, the cut routes and the wave markers
   vox: ReturnType<typeof voxBereich>;   // P3 vox: Bereich sampler-vox (a running transcript child is killed at stop)
   groove: ReturnType<typeof grooveBereich>;   // P3-ref: /analyse/referenz/groove and /kicks; a running one holds off CLEAN UP
   noten: ReturnType<typeof notenBereich>;   // note editor (slice 1, B2): Bereich proj-noten

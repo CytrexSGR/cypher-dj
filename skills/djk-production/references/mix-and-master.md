@@ -3,7 +3,7 @@
 Read this when you route groups, returns and inserts, when you need loudness numbers you can trust (`proj_lautheit`, `proj_analyse`), when you export or hand out
 files with a target, when a track is to duck under another one (the key points and how to measure a duck), when an EQ must not shift phase, or when you plan past a
 limit (tracks, groups, tempo map, a meter other than 4/4). The short forms of the two recipes every mix needs, the sidechain and the level before the limiter,
-stay in `SKILL.md`; the rest of the sidechain is here. The tool descriptions hold the arguments; this card holds the order of work and the mistakes.
+stay in `SKILL.md`; the rest of the sidechain is here. The arguments of a `proj_aendern` command are in `proj_befehl {befehl}`, those of the other tools in their descriptions; this card holds the order of work and the mistakes.
 
 ## Routing and reading the mixer
 

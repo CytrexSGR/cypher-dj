@@ -55,10 +55,10 @@ function erwartet(name) {
 }
 const art = (name) => (JSON.parse(fs.readFileSync(path.join(ORDNER, `${name}.json`), 'utf8')).knoten.some((k) => k.art === 'eingang') ? 'effekt' : 'instrument');
 
-test('the walk covers 71 shipped graphs, the 46 recipe graphs and the four fixtures', () => {
-  assert.equal(NAMEN.length, 120);
+test('the walk covers 72 shipped graphs, the 46 recipe graphs and the four fixtures', () => {
+  assert.equal(NAMEN.length, 121);
   assert.equal(BK_REGLER_ZAHL, 64);
-  assert.equal(listeGraphen(ORDNER).graphen.length, 124);
+  assert.equal(listeGraphen(ORDNER).graphen.length, 125);
 });
 
 // ---- (h) Drift ----

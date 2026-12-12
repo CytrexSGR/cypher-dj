@@ -26,10 +26,14 @@ export interface RenderAufruf {
   // Extra environment of the render process for this call only (the renderer reads CYPHERDJ_BK_ORDNER and
   // CYPHERDJ_KIT_ORDNER). The instance letter always wins.
   env?: Record<string, string>;
+  // CPU mask (taskset list, e.g. "4-7,12-15"): the render process is pinned to these CPUs. Absent or blank: no pinning.
+  cpus?: string;
 }
 export type Abgriff = 'produktion' | 'set';
 export interface RenderAntwort {
   datei: string; frames: number; spitze_db: number; regler_quelle: 'kern' | 'projekt'; abgriff?: Abgriff; ueber_decke?: boolean; limiter_db_max?: number;
+  // gain reduction of the production master limiter (lim stages of the PM chain, in the tap): number of stages, largest and 95th percentile per block, dB >= 0
+  pm_limiter_stufen?: number; pm_limiter_db_max?: number; pm_limiter_db_p95?: number;
 }
 
 const RC_TEXT: Record<number, [string, string]> = {
@@ -295,7 +299,9 @@ export function leseRenderAntwort(stdout: string, erwartet?: Abgriff): RenderAnt
   return { datei: j.datei, frames: j.frames as number, spitze_db: j.spitze_db, regler_quelle: j.regler_quelle,
     ...(j.abgriff === 'produktion' || j.abgriff === 'set' ? { abgriff: j.abgriff as Abgriff } : {}),
     ...(typeof j.ueber_decke === 'boolean' ? { ueber_decke: j.ueber_decke } : {}),
-    ...(typeof j.limiter_db_max === 'number' ? { limiter_db_max: j.limiter_db_max } : {}) };
+    ...(typeof j.limiter_db_max === 'number' ? { limiter_db_max: j.limiter_db_max } : {}),
+    ...(typeof j.pm_limiter_stufen === 'number' && typeof j.pm_limiter_db_max === 'number' && typeof j.pm_limiter_db_p95 === 'number'
+      ? { pm_limiter_stufen: j.pm_limiter_stufen, pm_limiter_db_max: j.pm_limiter_db_max, pm_limiter_db_p95: j.pm_limiter_db_p95 } : {}) };
 }
 
 // Fix-Runde S3 R3: der Render läuft als eigene Prozessgruppe (detached). Das Zeitlimit tötet die ganze Gruppe (kill(-pid)), auch einen Enkel, der
@@ -305,7 +311,9 @@ const ABGEBROCHEN = (): RenderFehler => new RenderFehler('abgebrochen: der Serve
 export function rendere(a: RenderAufruf): Promise<RenderAntwort> {
   return new Promise((ok, fehl) => {
     if (a.abbruch?.aborted) { fehl(ABGEBROCHEN()); return; }
-    const k = spawn('nice', ['-n', '19', ...a.programm, ...renderArgumente(a)], {
+    const nice = ['nice', '-n', '19', ...a.programm, ...renderArgumente(a)];
+    const cmd = a.cpus?.trim() ? ['taskset', '-c', a.cpus.trim(), ...nice] : nice;
+    const k = spawn(cmd[0], cmd.slice(1), {
       stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...a.env, CYPHERDJ_INSTANZ: a.instanz }, detached: true,
     });
     let aus = '', err = '', fertig = false;

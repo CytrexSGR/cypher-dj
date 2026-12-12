@@ -15,7 +15,7 @@ const volleLage = () => ({
   uhr: { beat: 12, takt: 4, schlag: 1, bpm: 124 }, ki: { gestoppt: false },
   plaetze: [{ typ: 'maschine', gruppe: 'g1' }, { typ: 'seq', gruppe: 'g2' }, { typ: 'strudel', gruppe: 'g3' }, { typ: 'loops', gruppe: 'g4' }],
   container: [{ art: 'modul' }, { art: 'modul' }, { art: 'modul' }, { art: 'modul' }],
-  regler: { 'erz/1/fader': -6, 'erz/2/fader': -70, 'erz/3/trim': -9, 'deck/1/fader': 0, 'pad/1/trim': 8, 'color/art': 2, 'erz/5/send/3': -12 },
+  regler: { 'erz/1/fader': -6, 'erz/2/fader': -70, 'erz/3/trim': -9, 'deck/1/fader': 0, 'pad/1/trim': 8, 'color/art': 2, 'pad/2/color/art': 4, 'erz/3/color/art': -1, 'erz/5/send/3': -12 },
   studio: { stroeme: [strom(1, { bezeichnung: 'drums' }), strom(2), strom(3, { autonom: false, von: 'andreas' }), strom(5), strom(6), strom(7), strom(9), strom(10)], klang: { bass: 'Basses/Sub Pulse', melodie: 'Keys/Organ' } },
 });
 // the targets the real generators announce: kit for 1, INSTR=1 midi targets for 2 and 3 (djk-start), STROM_MIDI_ZIEL for the Baukasten streams (contract/streams.ts)
@@ -98,7 +98,7 @@ test('U1 ueberblick: a full studio reads as eight streams with kind, owner and s
   assert.deepEqual(j.maschinen, [{ platz: 'A', typ: 'rb338', signal: true }]);
   assert.deepEqual(j.loopdecks, [{ deck: 2, platz: 'D', zellen: 3, von: 32, signal: false }]);
   assert.deepEqual(j.graphen, { belegt: { 'strom/5': 'synth-mono', 'strom/10': 'fx-federhall' }, frei: 3, werkzeug: 'graph_plaetze' });
-  assert.deepEqual(j.effekte.farb_effekt, { art: 2, name: 'DUB ECHO', alle: ['FILTER', 'SPACE', 'DUB ECHO', 'SWEEP', 'NOISE', 'CRUSH'] }, 'the chosen Colour FX is read, not a constant');
+  assert.deepEqual(j.effekte.farb_effekt, { art: 2, name: 'DUB ECHO', alle: ['FILTER', 'SPACE', 'DUB ECHO', 'SWEEP', 'NOISE', 'CRUSH'], eigen: { 'pad/2': 'NOISE' } }, 'the chosen Colour FX is read, not a constant; a channel with an own type is listed, one at -1 (follows) is not');
   assert.deepEqual(j.effekte.sendet, { 'strom/5': [3] });
   assert.deepEqual(j.effekte.rueckwege.map((x) => x.id), ['fx/3', 'fx/4']);
   assert.deepEqual(j.vorrat.kits, { n: 2, namen: ['battery', 'tr808'], werkzeug: 'kits' });

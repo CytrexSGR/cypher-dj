@@ -342,10 +342,11 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       const art = d.quelle === 'stimme' ? 'stimme' : 'tat';
       this.ansageZeile = text ? { text, art, von: this.quelle(), zeit: Date.now() } : null;
       this.verteile({ a: 'ansage', f: this.ansageZeile });
+      if (text) this.setBuch.vermerke('ansage', { text });
       return this.json(a, 200, { ok: true, ansage: this.ansageZeile });
     } },
     { methode: 'GET', pfad: '/klang', schutz: O, handler: (_q, a) => this.json(a, 200, this.leseWirtMeldungen()) },   // Task 3: was die Wirte gerade melden (wirt-<gruppe>.json), null ohne Datei
-    { methode: 'POST', pfad: '/klang', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.klang(d, a); if (a.statusCode === 200 && ['lade', 'setze', 'fahre', 'param'].includes(String(d.aktion))) { const kanal = KLANG_KANAL[String(d.gruppe)]; if (kanal) { this.bewegung.vermerke(kanal, 'klang'); if (d.aktion === 'lade') this.gewissen.material(stromVonKanal(kanal)!, 'klang'); else if (istKlangFahrt(d)) this.gewissen.fahrt(stromVonKanal(kanal)!, this.gewissenRolle); } } } },   // the book keys the stream channel; `params` is a read
+    { methode: 'POST', pfad: '/klang', schutz: F, handler: async (q, a) => { const d = await this.koerper(q); if (!this.aktionPasst(q, d, a)) return; await this.klang(d, a); if (a.statusCode === 200 && ['lade', 'setze', 'fahre', 'param'].includes(String(d.aktion))) { const kanal = KLANG_KANAL[String(d.gruppe)]; if (kanal) { this.bewegung.vermerke(kanal, 'klang'); if (d.aktion === 'lade') { this.gewissen.material(stromVonKanal(kanal)!, 'klang'); this.setBuch.vermerke('klang', { gruppe: String(d.gruppe), klang: typeof d.klang === 'string' ? d.klang : (typeof d.name === 'string' ? d.name : null) }); } else if (istKlangFahrt(d)) this.gewissen.fahrt(stromVonKanal(kanal)!, this.gewissenRolle); } } } },   // the book keys the stream channel; `params` is a read
     { methode: 'GET', pfad: '/welle', schutz: O, handler: async (_q, a, url) => await this.welleAus(url, a) },
     { methode: 'GET', pfad: '/fassung', schutz: O, handler: (_q, a, url) => this.fassungAus(url, a) },
   ];

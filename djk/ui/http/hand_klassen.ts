@@ -28,7 +28,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   // read
   lage: L, bestand: L, modul_stand: L, spuren: L, studio: L, loops: L, pegel: L, oszilloskop: L, hoeren: L,
   warte: L, graphen: L, graph_plaetze: L, graph_studio: L, bibliothek: L, anschluss: L, stoebern: L, klaenge: L, bestand_karte: L, sets: L, set_zeige: L,
-  proj_liste: L, module_suchen: L, proj_kits: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L, proj_kommentare: L,
+  proj_liste: L, module_suchen: L, proj_kits: L, proj_befehl: L, proj_lage: L, insert_info: L, proj_routing: L, proj_verlauf: L, proj_versionen: L, proj_kommentare: L,
   proj_warp: L, proj_auto: L, geraete_lage: L, presets_suchen: L, presets_lesen: L, kollektionen: L, verwandt: L,
   // read, but sends a POST that only measures or resets a meter
   proj_analyse: { ...L, lesendePost: ['/proj/analyse'] },
@@ -52,6 +52,8 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   sendung: { ...S, aktionen: { ziele: L, stand: L, verlauf: L } },
   // OBS next to the studio: the state is a read; the stream, the recording and the scene are writes (the page's OBS switch gates an agent's stream start)
   obs: { ...S, aktionen: { stand: L } },
+  // the live ear: lesen reads the timeline; start spends money and may start a recording (a new file, never overwrites), stopp ends it
+  ohr: { ...S, aktionen: { lesen: L } },
   // the counter per voice: the read is a read, the four actions (rolle, gelobt, zu_viel, faktor) are writes of the class the stream write has
   gewissen: { ...S, aktionen: { stand: L } },
   // destructive: stops sound
@@ -135,6 +137,8 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
     ...S,
     aktionen: { quellen: L, liste: L, lies: L, dateien: L, loeschen: loescht('deletes a sample or a sampler patch, no undo') },
   },
+  // wave: reading and listening change nothing; the edit actions write the project or a kit copy (never delete)
+  wave: { ...S, aktionen: { lies: L } },
   steckfeld: { ...S, aktionen: { zeige: L } },
   modulation: { ...ueberschreibt('replaces the modulation slots in a graph file of the graph folder, no undo (als writes a copy)'), aktionen: { zeige: L } },
   tags: { ...S, aktionen: { lesen: L, suchen: L, vokabular: L, gespeichert: L } },

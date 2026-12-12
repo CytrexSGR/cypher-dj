@@ -6,7 +6,9 @@ One runner at a time (an exclusive `flock` on `lauf.lock`, released by the kerne
 a dead predecessor, puts the rows of the dead runner back to `offen`, brings back rows whose file is there again, sets up the slice, and works:
 `jobs` workers each take the next row by priority, look at the stores (`Stufe.fertig`, never a journal) and run what is missing in list order. A stage
 gets two attempts; the second failure ends the row as `fehler` with a short reason and the next track runs. A failed stage skips the stages that need it
-and not the others. Every 2 s, and before every child start, the silence gate (`quiet.py`) is asked: when it turns, every child is ended (within
+and not the others. A track without a detectable beat (the analysis child says `ohne_takt:` on its last line, `single.py`) is no failure: one attempt,
+no series count, the row ends as `ohne_takt` (counted apart from `fehler` in `stand.json`, the journal and the morning line), unless another stage of the
+same track failed for real. Every 2 s, and before every child start, the silence gate (`quiet.py`) is asked: when it turns, every child is ended (within
 5 s) and its row goes back to `offen`; nothing is half written because the producers write by temp name and rename. SIGTERM, the pause file and the end
 of the window (`--bis`) stop the run the same way and exit 0. `stand.json` (atomic) tells the page what runs; `lauf.jsonl` is the report's journal.
 After every finished stage the runner also updates the track's row of the readiness index (`pflege.Index`, table `bereit` in the queue file); that index is
@@ -51,6 +53,7 @@ from .job import Auftrag, Posten
 RC_LAEUFT = 3        # another runner holds the lock ("vorbereitung_laeuft")
 RC_SCHEIBE = 5       # the slice could not be set up as the plan relies on it
 RC_CODE = 6          # the code on disk changed while the run worked ("code_geaendert"); `cli` starts the runner again
+OHNE_TAKT = "ohne_takt:"   # the reason line of a child whose track has no detectable beat (werkstatt/single.py)
 RC_SERIE = 7         # N tracks in a row failed alike ("serienfehler"): the rows are open again, a person looks at the cause
 VERSUCHE = 2         # attempts per stage
 VORHER = "CYPHERDJ_LAUF_VORHER"      # the counters of the pieces of a night before a restart (JSON, `Lauf.bisherige`)
@@ -149,7 +152,7 @@ def vorher_aus(text: str | None) -> dict:
     try:
         d = json.loads(text or "")
         von = datetime.fromisoformat(str(d["von"]))
-        zahlen = {k: max(0, int(d.get(k, 0))) for k in ("fertig", "fehler", "ohne_datei")}
+        zahlen = {k: max(0, int(d.get(k, 0))) for k in ("fertig", "fehler", "ohne_datei", "ohne_takt")}
         gruende = {str(k): int(n) for k, n in (d.get("gruende") or {}).items() if int(n) > 0}
         aktiv_s, pausiert_s = max(0.0, float(d.get("aktiv_s", 0))), max(0.0, float(d.get("pausiert_s", 0)))
         return {"von": von, **zahlen, "gruende": gruende, "aktiv_s": aktiv_s, "pausiert_s": pausiert_s}
@@ -207,6 +210,7 @@ class Lauf:
         self._fertig_n = 0
         self._fehler_n = 0
         self._ohne_datei_n = 0
+        self._ohne_takt_n = 0
         self._gruende: dict[str, int] = {}           # failed tracks of this run by kind of reason
         self._stufenlog: list[dict] = []
         self._letzte_nacht = self._alte_nacht()
@@ -245,7 +249,7 @@ class Lauf:
             aktiv_s = time.monotonic() - self._start_mono - self._pausiert_s - (time.monotonic() - self._pause_seit if self._pause_grund else 0.0)
             stand = {"laeuft": laeuft, "pid": os.getpid() if laeuft else None, "seit": _iso(self._start_zeit), "bis": _iso(self.bis), "jobs": self.jobs,
                      "nacht": self.nacht, "gesamt": sum(z.values()), "fertig": z["fertig"], "offen": z["offen"] + z["laeuft"], "fehler": z["fehler"],
-                     "ohne_datei": z["ohne_datei"], "ausgeschlossen": z["ausgeschlossen"],
+                     "ohne_datei": z["ohne_datei"], "ausgeschlossen": z["ausgeschlossen"], "ohne_takt": z["ohne_takt"],
                      "aktuell": [dict(a) for a in self._aktuell.values()],
                      "tempo_s_je_track": round(aktiv_s / self._fertig_n, 1) if self._fertig_n else None}
             if self._pause_grund:
@@ -382,7 +386,8 @@ class Lauf:
         return None
 
     def _stufe_laufen(self, p: Posten, s: stufen.Stufe) -> tuple[str, str]:
-        """One stage with its attempts. Answers ("ok" | "fehler" | "abgebrochen", reason)."""
+        """One stage with its attempts. Answers ("ok" | "fehler" | "ohne_takt" | "abgebrochen", reason). A child that reports a track without a beat
+        is not tried again: the beat is not there the second time either."""
         grund = "kein_ergebnis"
         for versuch in range(1, VERSUCHE + 1):
             if not self._darf() or self._halt.is_set():
@@ -409,6 +414,8 @@ class Lauf:
                 return "ok", ""
             if ende:
                 return "abgebrochen", ""
+            if OHNE_TAKT in grund:
+                return "ohne_takt", _kurz(grund)
         return "fehler", _kurz(grund)
 
     def _track(self, p: Posten) -> None:
@@ -423,6 +430,7 @@ class Lauf:
         with self._m:
             self._aktuell[sha] = {"sha": sha, "titel": Path(p.pfad).stem, "stufe": "", "seit": _iso(self._uhr())}
         gescheitert: dict[str, str] = {}
+        taktlos: set[str] = set()            # stages in `gescheitert` that found no beat: not a failure of the track
         try:
             while True:
                 s = self._naechste_stufe(sha, p.pfad, gescheitert)
@@ -434,12 +442,27 @@ class Lauf:
                     self._journal(ereignis="zurueck", sha=sha, grund="abgebrochen")      # an earlier attempt's `fehler` line must not stay a broken mark
                     self._frei(sha, zurueck=True)
                     return
-                if status == "fehler":
+                if status in ("fehler", "ohne_takt"):
                     gescheitert[s.name] = grund
+                    if status == "ohne_takt":
+                        taktlos.add(s.name)
                 else:
                     self._index_aktualisieren(sha, p.pfad, False if s.name == "pruefen" else None)
-            if gescheitert:
+            if gescheitert and set(gescheitert) <= taktlos:
                 stufe, grund = next(iter(gescheitert.items()))
+                with self._m:             # no series count: a run of ambient tracks is not a broken runner
+                    if self._code_geaendert():
+                        self.q.zurueck(sha)
+                        self._journal(ereignis="zurueck", sha=sha, grund="code_geaendert")
+                        self._frei(sha, zurueck=True)
+                        return
+                    self.q.ohne_takt(sha, grund, stufe)
+                    self._index_aktualisieren(sha, p.pfad, None)
+                    self._ohne_takt_n += 1
+                    self._journal(ereignis="ohne_takt", sha=sha, stufe=stufe, grund=grund)
+                    self._frei(sha)
+            elif gescheitert:
+                stufe, grund = next((k, v) for k, v in gescheitert.items() if k not in taktlos)
                 with self._m:             # check, booking and series count are one step: two workers must not book past the brake
                     if self._code_geaendert() or self._serie_info is not None:    # the failure is the runner's: nothing is booked, the row stays open
                         self.q.zurueck(sha)
@@ -603,7 +626,7 @@ class Lauf:
     @property
     def erledigt(self) -> int:
         """Tracks this process finished or booked: done, failed, unreachable."""
-        return self._fertig_n + self._fehler_n + self._ohne_datei_n
+        return self._fertig_n + self._fehler_n + self._ohne_datei_n + self._ohne_takt_n
 
     def rc(self) -> int:
         """The exit code of a run that ended on its own or by a stop: `RC_SERIE` when the brake held it, 0 when somebody asked it to stop (a changed code
@@ -620,7 +643,8 @@ class Lauf:
             for k, n in self._gruende.items():
                 gruende[k] = gruende.get(k, 0) + n
             return {"von": _iso(v.get("von") or self._start_zeit), "fertig": v.get("fertig", 0) + self._fertig_n, "fehler": v.get("fehler", 0) + self._fehler_n,
-                    "ohne_datei": v.get("ohne_datei", 0) + self._ohne_datei_n, "gruende": gruende, "aktiv_s": round(v.get("aktiv_s", 0.0) + aktiv_s, 1),
+                    "ohne_datei": v.get("ohne_datei", 0) + self._ohne_datei_n, "ohne_takt": v.get("ohne_takt", 0) + self._ohne_takt_n,
+                    "gruende": gruende, "aktiv_s": round(v.get("aktiv_s", 0.0) + aktiv_s, 1),
                     "pausiert_s": round(v.get("pausiert_s", 0.0) + pausiert_s, 1)}
 
     def _abschluss(self) -> None:
@@ -638,20 +662,21 @@ class Lauf:
             aktiv_s = time.monotonic() - self._start_mono - self._pausiert_s
             zusatz = {"pausiert_s": round(self._pausiert_s), "ohne_datei": self._ohne_datei_n, "gruende": dict(sorted(self._gruende.items(),
                       key=lambda kv: (-kv[1], kv[0]))[:5]), "tempo_s_je_track": round(aktiv_s / self._fertig_n, 1) if self._fertig_n else None}
-            if self._fertig_n or self._fehler_n:
+            if self._fertig_n or self._fehler_n or self._ohne_takt_n:
                 ges = self.bisherige()
                 von = self._vorher.get("von") or self._start_zeit
                 self._letzte_nacht = {"von": ges["von"], "bis": _iso(ende), "fertig": ges["fertig"], "fehler": ges["fehler"],
                                       "dauer_s": round((ende - von).total_seconds()), "nacht": self.nacht, "pausiert_s": round(ges["pausiert_s"]),
-                                      "ohne_datei": ges["ohne_datei"], "gruende": dict(sorted(ges["gruende"].items(), key=lambda kv: (-kv[1], kv[0]))[:5]),
+                                      "ohne_datei": ges["ohne_datei"], "ohne_takt": ges["ohne_takt"],
+                                      "gruende": dict(sorted(ges["gruende"].items(), key=lambda kv: (-kv[1], kv[0]))[:5]),
                                       "tempo_s_je_track": round(ges["aktiv_s"] / ges["fertig"], 1) if ges["fertig"] else None}
-        self._journal(ereignis="ende", fertig=self._fertig_n, fehler=self._fehler_n, **zusatz)
+        self._journal(ereignis="ende", fertig=self._fertig_n, fehler=self._fehler_n, ohne_takt=self._ohne_takt_n, **zusatz)
         self._stand_schreiben(laeuft=False)
 
     # -- one named track -----------------------------------------------------------------------------------------------------------------------
 
     def einmal(self, sha: str) -> tuple[int, dict]:
-        """Runs one queued track at priority `jetzt`. Answers (exit code, result): 0 done, 1 failed or unreachable, 2 refused, `RC_LAEUFT`."""
+        """Runs one queued track at priority `jetzt`. Answers (exit code, result): 0 done or without a beat, 1 failed or unreachable, 2 refused, `RC_LAEUFT`."""
         sperre = self._sperre_nehmen()
         if sperre is None:
             if self.q.zeile(sha) is not None:
@@ -684,7 +709,7 @@ class Lauf:
             antwort = {"sha": sha, "zustand": z.zustand, "grund": z.grund or "", "stufen": list(self._stufenlog)}
             for rest in list(self._gehalten):
                 self.q.zurueck(rest)
-            return (0 if z.zustand == "fertig" else 1), antwort
+            return (0 if z.zustand in ("fertig", "ohne_takt") else 1), antwort
         finally:
             for s, h in alte.items():
                 signal.signal(s, h)

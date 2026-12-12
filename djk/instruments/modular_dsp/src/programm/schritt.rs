@@ -203,6 +203,8 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Falter { x: Quelle, antrieb: Quelle, symmetrie: Quelle, form: Quelle, aus: usize, ueber: bool, f: Box<[crate::falter::Falter; N]> },
     /// Per voice: slow random drift in -1..1 (drift.rs, type 49), seeded by `saat` and the voice number
     Drift { rate: Quelle, fest: Quelle, aus: usize, d: [crate::drift::Drift; N], saat: u32 },
+    /// Per voice: 1/f pitch (cents) and amplitude (dB) drift (jitter.rs), seeded by `saat` and the voice number; boxed so the step enum does not grow
+    Jitter { rate: Quelle, ct: Quelle, db: Quelle, cent: usize, dezibel: usize, ratio: usize, gain: usize, j: Box<[crate::jitter::Jitter; N]>, saat: u32 },
     /// Host-Audio (S3c): nur Stimme 0, wie die Summenpunkte; der Ausgang summiert über alle Stimmen
     /// Sum point: Cypher Labor (labor.rs, type 50) on the summed x + l and x + r, result in voice 0; the controls are read from voice 0
     Labor { x: Quelle, l: Quelle, r: Quelle, st: [Quelle; crate::labor::STEUER_ZAHL], wl: usize, wr: usize, b: Box<crate::labor::Block> },
@@ -306,6 +308,7 @@ impl<const N: usize> Schritt<N> {
             Schritt::Labor { b, .. } => b.zuruecksetzen(),
             Schritt::Remix { b, .. } => b.zuruecksetzen(),
             Schritt::Drift { d, saat, .. } => *d = std::array::from_fn(|i| crate::drift::Drift::neu(i, *saat)),
+            Schritt::Jitter { j, saat, .. } => **j = std::array::from_fn(|i| crate::jitter::Jitter::neu(i, *saat)),
             Schritt::Roehre { r1, r2, .. } => {
                 *r1 = [Roehre::default(); N];
                 *r2 = [Roehre::default(); N];

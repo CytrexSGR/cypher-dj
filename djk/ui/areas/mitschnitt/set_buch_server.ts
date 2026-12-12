@@ -1,0 +1,86 @@
+// The set journal wired to the page server (set to project, step 2): what the book reads from the server for the head and the end line, and the two hooks
+// of the recording area. The server gives plain functions, so this file can be tested without a server.
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Projekt } from '../../project/model.ts';
+import { leseDatei } from '../../project/machine_history.ts';
+import { mitschnittLaeuft } from './area.ts';
+import { journalPfad, SetBuch, type KopfStand, type SetUhr } from './set_buch.ts';
+
+export interface SetBuchServerDeps {
+  uhr(): SetUhr | null;
+  stroeme(): number[];
+  musterOrdner(strom: number): string;
+  regler(): Record<string, number>;
+  graphen(): Record<string, string>;
+  /** What the Surge hosts report (wirt-<gruppe>.json), keyed by group (bass, melodie). */
+  wirt(): Record<string, unknown>;
+  taktart(): [number, number];
+  /** The live container as the page server knows it now, or null. */
+  liveProjekt(): Projekt | null;
+  /** The folder of the live container (its maschine_verlauf.json lies there), or null. */
+  liveOrdner(): string | null;
+  zustandsDatei: string;
+  instanz: string;
+  jetztMs?(): number;
+  log?(z: Record<string, unknown>): void;
+}
+
+const zahl = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+export function baueSetBuch(d: SetBuchServerDeps): { buch: SetBuch; beiStart(datei: string): void; beiStopp(datei: string): void; aufnahme(): { datei: string } | null } {
+  let kopfBeat = 0;
+  const kopfStand = (): KopfStand => {
+    const live = d.liveProjekt();
+    const wirt: Record<string, unknown> = {};
+    for (const [g, w] of Object.entries(d.wirt())) {
+      const klang = (w as { klang?: unknown } | null)?.klang;
+      if (typeof klang === 'string' && (g === 'bass' || g === 'melodie')) wirt[g] = { klang };
+    }
+    let kit: { name: string } | null = null;
+    try {
+      const j = JSON.parse(fs.readFileSync(path.join(d.musterOrdner(1), 'kit.json'), 'utf8')) as { name?: unknown };
+      if (typeof j.name === 'string' && j.name !== '') kit = { name: j.name };
+    } catch { /* no kit file: the converter says so */ }
+    return {
+      taktart: d.taktart(), live: live?.live === true ? { slug: 'live', rev: live.rev } : null,
+      graphen: { ...d.graphen() }, regler: { ...d.regler() }, wirt, kit,
+      maschinen: (live?.plaetze ?? []).flatMap((p, i) => (p.typ === 'maschine' ? [{ platz: i + 1 }] : [])),
+    };
+  };
+  const buch = new SetBuch({
+    uhr: d.uhr, jetztMs: d.jetztMs ?? Date.now, stroeme: d.stroeme, musterOrdner: d.musterOrdner, kopfStand, ...(d.log ? { log: d.log } : {}),
+  });
+  /** The launch history of the groove machines, as far as it can belong to the recording (a run still open or ended after the head). */
+  const verlauf = (): Record<string, unknown> => {
+    const ordner = d.liveOrdner();
+    if (!ordner) return {};
+    try {
+      const v = leseDatei(JSON.parse(fs.readFileSync(path.join(ordner, 'maschine_verlauf.json'), 'utf8')));
+      return Object.fromEntries(Object.entries(v.plaetze).map(([platz, laeufe]) => [platz,
+        laeufe.filter((l) => l.stopp_beat === undefined || (zahl(l.stopp_beat) && l.stopp_beat >= kopfBeat))]));
+    } catch { return {}; }
+  };
+  return {
+    buch,
+    beiStart(datei) { kopfBeat = d.uhr()?.beat ?? 0; buch.beginne(datei); },
+    beiStopp(datei) {
+      if (!buch.laeuft()) return;
+      const stamm = journalPfad(datei).replace(/\.set\.jsonl$/, '');
+      try {
+        const live = d.liveProjekt();
+        if (live) fs.writeFileSync(`${stamm}.set.live.json`, JSON.stringify(live));
+      } catch (e) { d.log?.({ typ: 'set_buch_fehler', fehler: `live copy: ${(e as Error).message}` }); }
+      buch.beende({ maschinen_verlauf: verlauf() });
+    },
+    aufnahme() {
+      // the state file is absent while nothing is recorded: the cheap case comes first, the unit is asked only when a file names a recording
+      try {
+        const z = JSON.parse(fs.readFileSync(d.zustandsDatei, 'utf8')) as { datei?: unknown };
+        if (typeof z.datei !== 'string') return null;
+        return mitschnittLaeuft(d.zustandsDatei, d.instanz) ? { datei: z.datei } : null;
+      } catch { return null; }
+    },
+  };
+}
+

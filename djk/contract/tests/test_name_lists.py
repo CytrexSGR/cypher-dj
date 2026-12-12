@@ -144,7 +144,7 @@ MUTATIONEN = [
      "Regler: attrappe REGLER kennt cue/pegelx, R06 hand_bedienung.PFAD lehnt es ab"),
     (KURVEN_JS, "'xfader', 'master/pegel',", "'xfader', 'master/pegelx',",
      "Regler: R04 curves.js ZIELE enthält master/pegelx, attrappe REGLER nicht"),
-    ("djk/ui/hand_operation.ts", "|xseite|pfl|ziel)$", "|xseite|ziel)$",
+    ("djk/ui/hand_operation.ts", "|xseite|pfl|ziel|color\\/art)$", "|xseite|ziel|color\\/art)$",
      "Regler: attrappe REGLER kennt deck/1/pfl, R06 hand_bedienung.PFAD lehnt es ab"),
     (SOFTCONTROLLER, '"ziel":"xfader"', '"ziel":"xfaderx"',
      "Mapping softcontroller.json: Regler-Ziel xfaderx kennt die Attrappe nicht"),
@@ -708,7 +708,7 @@ def test_schema_alias_gruppe():
         assert not re.fullmatch(schema, falsch), falsch
 
 
-ALIAS_SUFFIXE_VOLL = ["fader", "trim", "pfl", "eq/tief", "eq/mitte", "eq/hoch", "kill/tief", "kill/mitte", "kill/hoch", "filter",
+ALIAS_SUFFIXE_VOLL = ["fader", "trim", "pfl", "eq/tief", "eq/mitte", "eq/hoch", "kill/tief", "kill/mitte", "kill/hoch", "filter", "color/art",
                       "komp/an", "komp/schwelle", "komp/ratio", "komp/attack", "komp/release", "komp/makeup", "komp/mix", "komp/sc",
                       "pan", "mute", "solo", "send/1", "send/2", "send/3", "send/4", "bk/<k>"]
 

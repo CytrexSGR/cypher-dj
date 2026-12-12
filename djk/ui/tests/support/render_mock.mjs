@@ -26,7 +26,7 @@
 //                                      and releases it by writing the file, so no fixed time decides whether the render is still running
 //   RENDER_ATTRAPPE_AUSGABE=kaputt     WAV schreiben, Rückgabe 0, aber keine JSON-Zeile (Aufräumen nach unlesbarer Antwort)
 //   RENDER_ATTRAPPE_HEISS=1            1.10: Standard-Sinus heiß: Amplitude 1,4125 (+3 dBFS) am Abgriff produktion, 0,8913 (−1 dBFS, wie hinter dem Set-Limiter) am Abgriff set;
-//                                      ueber_decke ist nur am Abgriff produktion wahr, limiter_db_max 3 (sonst 0)
+//                                      ueber_decke ist nur am Abgriff produktion wahr, limiter_db_max 3 (sonst 0); pm_limiter_stufen 1, pm_limiter_db_max 4.5, pm_limiter_db_p95 4 (sonst 0)
 //   RENDER_ATTRAPPE_ABGRIFF_FALSCH=1   1.10: die Ausgabe nennt den jeweils anderen Abgriff (ein älteres Programm, das still den Ring las)
 //   RENDER_ATTRAPPE_ZEITLICH=1         (with MISCHUNG) a track sounds only from the first beat of its first clip or note on, not from the start of the range, so the
 //                                      loudness changes along the range (curve tests). Without it every track with content in the range sounds all the way.
@@ -90,7 +90,7 @@ const wdatei = path.join(a['arr-ordner'], `wiedergabe-${nr}.json`);
 let w = null;
 try { w = JSON.parse(fs.readFileSync(wdatei, 'utf8')); } catch { /* unten: Rückgabe 4 */ }
 if (process.env.RENDER_ATTRAPPE_PROTOKOLL) {
-  fs.appendFileSync(process.env.RENDER_ATTRAPPE_PROTOKOLL, JSON.stringify({ argv: args, instanz: process.env.CYPHERDJ_INSTANZ ?? '', bk_ordner: process.env.CYPHERDJ_BK_ORDNER ?? '', regler, wiedergabe: w }) + '\n');
+  fs.appendFileSync(process.env.RENDER_ATTRAPPE_PROTOKOLL, JSON.stringify({ argv: args, cpus_erlaubt: (/Cpus_allowed_list:\s*(\S+)/.exec(fs.readFileSync('/proc/self/status', 'utf8')) ?? [])[1] ?? '', instanz: process.env.CYPHERDJ_INSTANZ ?? '', bk_ordner: process.env.CYPHERDJ_BK_ORDNER ?? '', regler, wiedergabe: w }) + '\n');
 }
 const rc = Number(process.env.RENDER_ATTRAPPE_RC ?? 0);
 if (rc) ende(rc, `Render: abgelehnt: Attrappe endet mit ${rc}`);
@@ -200,4 +200,5 @@ process.stdout.write(JSON.stringify({ datei: a.aus, frames, spitze_db: process.e
   regler: quelle === 'kern' ? 436 : Object.keys(regler).length, regler_quelle: quelle,
   ...(a.abgriff === undefined ? {} : {
     abgriff: process.env.RENDER_ATTRAPPE_ABGRIFF_FALSCH === '1' ? (abgriff === 'set' ? 'produktion' : 'set') : abgriff,
-    ueber_decke: heiss && abgriff === 'produktion', limiter_db_max: heiss ? 3 : 0 }) }) + '\n');
+    ueber_decke: heiss && abgriff === 'produktion', limiter_db_max: heiss ? 3 : 0,
+    pm_limiter_stufen: heiss ? 1 : 0, pm_limiter_db_max: heiss ? 4.5 : 0, pm_limiter_db_p95: heiss ? 4 : 0 }) }) + '\n');

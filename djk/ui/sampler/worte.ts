@@ -56,12 +56,15 @@ export function leseWorte(sha: string, store: string = samplerOrdner()): Worte |
 }
 
 /** The words of a transcript in the frames of a cut: seconds · 48 000 minus `startFrames` (the leading silence the cut dropped), only words that start inside
- *  `[0, frames)`; the end is cut at `frames`. In time order. */
+ *  `[0, frames)`; the end is cut at `frames`. A word whose start lies inside the dropped silence but that reaches past it (whisper often stamps the first word
+ *  at 0.0 although the file is silent for a few ms) starts at frame 0; a word that ends inside the dropped silence is gone. In time order. */
 export function woerterInFrames(t: Worte, startFrames: number, frames: number): WortFrames[] {
   const aus: WortFrames[] = [];
   for (const w of t.woerter) {
-    const von = Math.round(w.start * SR) - startFrames;
-    if (von < 0 || von >= frames) continue;
+    const roh = Math.round(w.start * SR) - startFrames;
+    if (roh < 0 && Math.round(w.ende * SR) - startFrames <= 0) continue;
+    const von = Math.max(0, roh);
+    if (von >= frames) continue;
     const bis = Math.min(frames, Math.max(von + 1, Math.round(w.ende * SR) - startFrames));
     aus.push({ von, bis, text: w.wort, zweifel: w.zweifel });
   }

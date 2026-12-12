@@ -143,7 +143,12 @@ enum class Rolle : uint8_t {
   maschine_fill,
   // Link and clock task 6 (appended after maschine_fill, now the last role: the order stays). clock: the global switch of the MIDI clock on the JACK port clock (0 off, 1 on),
   // like keylock a part command, stored in the restart state.
-  clock
+  clock,
+  // Colour type per channel (appended after clock, now the last role: the order stays). <k>/color/art for the four containers and the four buses: -1 follows the global color/art
+  // (the default), 0..5 is the channel's own type. Stored in the restart state with the other channel rows.
+  color_art_kanal,
+  // Colour type per arrangement track (appended after color_art_kanal, now the last role: the order stays). spur/<n>/color/art, n = 1..128: -1 follows the global color/art, 0..5 own type.
+  color_art_spur
 };
 // strand 2 slice 2: plug/<h>/k<m>. The hosts are ARR_INS_HOST of arr_playback.h (8), which this library cannot include; the knob count is
 // MAX_PLUGIN_REGLER of djk/ui/project/model.ts (16).

@@ -15,6 +15,27 @@ export function gleichPfad(o: Oberflaeche, a: string, b: string): boolean {
   return a === b || (o.kernPfadVon(a) ?? a) === (o.kernPfadVon(b) ?? b);
 }
 
+const FARB_NAMEN = ['FILTER', 'SPACE', 'DUB ECHO', 'SWEEP', 'NOISE', 'CRUSH'];
+const FARB_KNOPF = /^((?:deck\/[12]|pad\/[12]|bus\/[1-4])|spur\/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))\/filter$/;
+/** The global colour type (color/art) is about to change: name the channels whose COLOR knob is off the centre and that have no own type (<channel>/color/art is -1 or unknown),
+ *  because the change turns every one of them into the new type. Never a refusal. `regler` is the page's view of the core rows. Empty when fewer than two channels are hit. */
+export function farbeGlobalHinweis(regler: Record<string, number>, nach: number): string[] {
+  const jetzt = regler['color/art'] ?? 0;
+  if (Math.round(nach) === Math.round(jetzt)) return [];
+  const betroffen: string[] = [];
+  for (const [p, w] of Object.entries(regler)) {
+    const m = FARB_KNOPF.exec(p);
+    if (!m || !(Math.abs(w) >= 0.05)) continue;
+    const eigen = regler[`${m[1]}/color/art`];
+    if (typeof eigen === 'number' && eigen >= 0) continue;
+    betroffen.push(m[1]);
+  }
+  if (betroffen.length < 2) return [];
+  const name = FARB_NAMEN[Math.round(nach)] ?? String(nach);
+  return [`color/art is global: it turns the COLOR knob of ${betroffen.length} channels (${betroffen.slice(0, 6).join(', ')}${betroffen.length > 6 ? ', ...' : ''}) into ${name}. `
+    + 'To change one channel only, write <channel>/color/art (deck/1, pad/2, bus/1, spur/<n> or erz/<n>; -1 follows the global type again).'];
+}
+
 /** B2, the hand move: the running arcs and tracks that move this path (a loop track is left out: its passes are sent one by one). */
 export function reglerBewegtHinweise(this: Oberflaeche, pfad: string): string[] {
   const beat = beatJetzt(this);

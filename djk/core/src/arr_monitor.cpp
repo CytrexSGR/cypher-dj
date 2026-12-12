@@ -24,6 +24,16 @@ bool Arrangement::spur_klingt(int i, const Karte& k, int64_t s0, int m) const {
   return false;
 }
 
+void Arrangement::monitor_quelle(int spur0, const float* l, const float* r, int modus, int monitor, bool aufnahme_laeuft) noexcept {
+  if (spur0 < 0 || spur0 >= ARR_SPUREN) return;
+  MonQuelle& q = mon_[spur0];
+  q.l = l;
+  q.r = r;
+  q.modus = static_cast<int8_t>(modus);
+  q.monitor = static_cast<int8_t>(monitor);
+  q.aufnahme = aufnahme_laeuft;
+}
+
 void Arrangement::monitor_planen(const Karte& k, int64_t s0, int m) {
   for (int i = 0; i < ARR_SPUREN; ++i) {
     MonQuelle& q = mon_[i];

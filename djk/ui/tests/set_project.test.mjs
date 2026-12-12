@@ -1,0 +1,162 @@
+// Set to project (slice 1): the pure converter project/set_project.ts with a hand-made journal and a live container built by commands.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { neuesProjekt } from '../project/model.ts';
+import { pruefeProjekt } from '../project/model_check_project.ts';
+import { fuehreListeAus } from '../project/commands.ts';
+import { wendeMusterAn } from '../project/pattern_clip.ts';
+import { JAM_TAKTE, jamSchleife, schleifenErgebnis } from '../project/jam_loop.ts';
+import { leseJournal, setZuProjekt, zeitachse, SetFehler } from '../project/set_project.ts';
+import { musterZuEreignissen } from '../../generator/src/pattern_ereignisse.mjs';
+import { kompiliere } from '../../generator/src/compile.mjs';
+import { ereignisse } from '../../generator/src/window.mjs';
+
+const KLAENGE = [['bd:0', 0], ['bd:1', 1], ['hh:0', 3], ['sd:0', 5]].map(([name, note]) => ({ name, note }));
+const leer4 = () => [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
+
+// a live container with the streams 1, 2 and 5 and a hall send on the track of stream 5
+function liveProjekt() {
+  const p = neuesProjekt('x'); p.live = true; p.plaetze = leer4();
+  return fuehreListeAus(p, [
+    { befehl: 'platz_setzen', platz: 3, typ: 'strudel' }, { befehl: 'strom_spur_neu', strom: 1 }, { befehl: 'strom_spur_neu', strom: 5 },
+    { befehl: 'strom_send', spur_id: 's2', ziel: 'hall', db: -6 },
+  ]).projekt;
+}
+function evalCode(code) {
+  const erg = musterZuEreignissen({ code, takte: JAM_TAKTE });
+  assert.ok(erg.ok, JSON.stringify(erg));
+  return erg;
+}
+const loopVon = (code) => { try { return jamSchleife(evalCode(code)).loop_takte; } catch (e) { return { fehler: String(e) }; } };
+const strudelNoten = (code, loop, spur) => {
+  const erg = evalCode(code);
+  const kit = spur.geraet?.art === 'intern' && spur.geraet.name === 'kit' ? spur.geraet.kit : null;
+  const l = loop === 0 ? jamSchleife(erg).loop_takte : loop;
+  const r = wendeMusterAn(schleifenErgebnis(erg, l), spur, kit ? KLAENGE : null, kit, () => 0);
+  assert.ok(!('grund' in r), JSON.stringify(r));
+  return { noten: r.noten.map((n) => ({ beat: n.beat, laenge: n.laenge, ton: n.ton, vel: n.vel })), loop_takte: l, huellkurven: r.huellkurven, ohne_ziel: r.ohne_ziel };
+};
+const deps = { strudelNoten, loopVon };
+
+const stromRow = (strom, text, o = {}) => ({ strom, text, versatz: 0, von: 'cypher', bezeichnung: null, nr: 1, ab_beat: 0, ...o });
+function kopf(o = {}) {
+  return { art: 'kopf', v: 1, zeit: '2026-12-11T10:00:00Z', datei: '/m/set1.wav', uhr: { beat: 16, bpm: 128, sample: 0 }, taktart: [4, 4], live: { slug: 'live', rev: 3 },
+    stroeme: [stromRow(1, 's("bd*4")'), stromRow(5, 'note("c3 e3")')], graphen: { 'erz/5': 'bass1' }, regler: {}, wirt: {}, kit: { name: 'minikit' }, maschinen: [], ...o };
+}
+const ende = (beat) => ({ art: 'ende', zeit: '2026-12-11T10:05:00Z', uhr: { beat, bpm: 128, sample: 0 }, maschinen_verlauf: {} });
+const journal = (...zeilen) => leseJournal(zeilen.map((z) => JSON.stringify(z)).join('\n'));
+// 16 bars from kern beat 16 (kern bar 4)
+const DATEI = { s0: 0, rate: 48000, frames: Math.round(16 * 4 * 60 / 128 * 48000) };
+const lauf = (zeilen, o = {}) => setZuProjekt({ journal: journal(kopf(o.kopf), ...zeilen, ende(80)), live: liveProjekt(), endeDatei: DATEI, ...o.eingabe }, deps);
+const spurAn = (p, strom, ergebnis) => p.spuren.find((s) => s.id === ergebnis.spuren.find((x) => x.quelle === `strom ${strom}`)?.spur_id);
+
+test('phase: a pattern that landed at kern bar 6 starts its clip at cycle 6 of the loop, as the planer queries the absolute cycle', () => {
+  const code = 'note("<c3 e3 g3 b3>")';
+  // what the planer sends for the bar at kern beat 24 (cycle 6), with a versatz of 0 and of 1 (`.late(1)`): asked the way window.mjs asks
+  const planer = (versatz) => ereignisse([{ ab: 0, nr: 1, muster: versatz ? kompiliere(code).muster.late(versatz) : kompiliere(code).muster }], { midi: true }, 24, 28, 4, null).evs[0];
+  assert.equal(planer(0).note, 55, 'cycle 6 is the third item (6 mod 4 = 2)');
+  assert.equal(planer(1).note, 52, 'with versatz 1 the cycle is 6 - 1 = 5, the second item');
+  for (const versatz of [0, 1]) {
+    // B0 = kern beat 24 = kern bar 6: the project starts where the pattern landed
+    const r = lauf([{ art: 'muster', beat: 24, strom: 5, nr: 2, text: code, versatz }], { kopf: { uhr: { beat: 24, bpm: 128, sample: 0 } } });
+    const clip = spurAn(r.projekt, 5, r).clips[0];
+    assert.equal(clip.muster.phase_takte, (6 - versatz) % 4);
+    assert.equal(clip.noten[0].ton, planer(versatz).note, `versatz ${versatz}: the first note of the clip is what the planer sends for the same bar`);
+  }
+});
+
+test('time axis: the offset of the first sample moves bar 1 to the next bar line', () => {
+  // 0.5 s into the clock beat 16: 17.0667 beats, bar 1 at beat 20, 2.9333 beats = 1.375 s into the WAV
+  const z = zeitachse({ uhr: { beat: 16, bpm: 128, sample: 0 } }, null, { s0: 24000, rate: 48000, frames: 48000 * 30 }, 4);
+  assert.equal(z.B0, 20);
+  assert.equal(z.versatz_s, 1.375);
+  assert.equal(z.takte, Math.floor((17.0666666667 + 30 * 128 / 60 - 20) / 4));
+  // exactly on a bar line: no shift
+  assert.equal(zeitachse({ uhr: { beat: 16, bpm: 120, sample: 0 } }, null, { s0: 0, rate: 48000, frames: 48000 * 8 }, 4).versatz_s, 0);
+  // no end file: a hint
+  assert.ok(zeitachse({ uhr: { beat: 16, bpm: 120, sample: 0 } }, { uhr: { beat: 32 } }, null, 4).hinweise.length > 0);
+});
+
+test('a recording without a head line or a bar is refused', () => {
+  assert.throws(() => leseJournal('{"art":"muster"}\nnot json'), (e) => e instanceof SetFehler && e.grund === 'journal_kaputt');
+  assert.throws(() => setZuProjekt({ journal: journal(kopf(), ende(17)), live: liveProjekt(), endeDatei: { s0: 0, rate: 48000, frames: 48000 } }, deps),
+    (e) => e instanceof SetFehler && e.grund === 'set_zu_kurz');
+});
+
+test('two streams and three pattern switches: clips at the right bars with notes; the result is a production project', () => {
+  const r = lauf([
+    { art: 'muster', beat: 32, strom: 5, nr: 2, text: 'note("g3 b3")', versatz: 0 },
+    { art: 'muster', beat: 48, strom: 1, nr: 2, text: 's("hh*8")', versatz: 0 },
+    { art: 'muster', beat: 64, strom: 5, nr: 3, text: 'silence', versatz: 0 },
+  ]);
+  const p = r.projekt;
+  assert.equal(r.takte, 16);
+  const k1 = spurAn(p, 1, r), k5 = spurAn(p, 5, r);
+  assert.deepEqual(k1.clips.map((c) => c.start_beat), [0, 32]);
+  assert.deepEqual(k5.clips.map((c) => c.start_beat), [0, 16]);
+  assert.equal(k5.clips[1].laenge_beats, 32);   // bar 5 to bar 13, silence from bar 13
+  assert.ok(k1.clips.every((c) => c.noten.length > 0) && k5.clips.every((c) => c.noten.length > 0));
+  assert.equal(k1.geraet.kit, 'minikit');
+  assert.equal(k5.geraet.graph, 'bass1');
+  assert.equal(p.live, undefined); assert.equal(p.plaetze, undefined);
+  assert.ok(!p.spuren.some((s) => s.art === 'strom'));
+  assert.equal(p.gruppen.length, 1); assert.equal(p.gruppen[0].name, 'Streams'); assert.equal(p.gruppen[0].strudel, undefined);
+  assert.equal(p.tempo_bpm, 128);
+  const g = pruefeProjekt(JSON.parse(JSON.stringify(p)));
+  assert.ok('projekt' in g, JSON.stringify(g));
+  assert.equal(r.abschnitte[0].von_takt, 1);
+});
+
+test('a graph swap on stream 5 makes two tracks: the first is silent from the swap, the second plays', () => {
+  const r = lauf([{ art: 'graph', beat: 48, kanal: 'strom/5', name: 'lead2' }]);
+  const p = r.projekt;
+  const alt = r.spuren.filter((x) => x.quelle === 'strom 5');
+  assert.equal(alt.length, 2);
+  const [a, b] = alt.map((x) => p.spuren.find((s) => s.id === x.spur_id));
+  assert.equal(a.geraet.graph, 'bass1'); assert.equal(b.geraet.graph, 'lead2');
+  assert.equal(a.clips.at(-1).start_beat + a.clips.at(-1).laenge_beats, 32);
+  assert.equal(b.clips[0].start_beat, 32);
+  assert.equal(b.name, `${a.name} 2`);
+  assert.notEqual(a.id, b.id); assert.notEqual(a.nr, b.nr);
+  assert.ok('projekt' in pruefeProjekt(JSON.parse(JSON.stringify(p))));
+});
+
+test('rides: a fader lane starts with the value of the head, a bk knob and a send give lanes; other paths go to the hints', () => {
+  const nr5 = liveProjekt().spuren.find((s) => s.strom === 5).nr;
+  const r = lauf([
+    { art: 'regler', beat: 24, pfad: `spur/${nr5}/fader`, wert: -6, halter: 'mensch' },
+    { art: 'regler', beat: 30, pfad: 'deck/1/fader', wert: -4, halter: 'mensch' },
+    { art: 'regler', beat: 31, pfad: 'deck/1/fader', wert: -5, halter: 'mensch' },
+    { art: 'regler', beat: 33, pfad: `spur/${nr5}/fader`, wert: -4, halter: 'huelle' },
+    { art: 'regler', beat: 36, pfad: 'strom/5/bk/3', wert: 0.9, halter: 'mensch' },
+    { art: 'regler', beat: 36, pfad: `spur/${nr5}/send/1`, wert: -2, halter: 'mensch' },
+    { art: 'regler', beat: 40, pfad: `spur/${nr5}/fader`, wert: -3, halter: 'mensch' },
+  ], { kopf: { regler: { [`spur/${nr5}/fader`]: -12 } } });
+  const s = spurAn(r.projekt, 5, r);
+  const ziele = (s.automation ?? []).map((l) => l.ziel).sort();
+  assert.deepEqual(ziele, ['fader', 'geraet.k3', `send.${liveProjekt().returns[0].id}`].sort());
+  const f = s.automation.find((l) => l.ziel === 'fader');
+  assert.deepEqual(f.punkte.map((x) => [x.beat, x.wert]), [[0, -12], [8, -6], [24, -3]]);
+  assert.equal(s.fader_db, -12);
+  assert.ok(r.hinweise.some((h) => h.includes('not converted yet') && h.includes('deck/1/fader (2 moves)')), JSON.stringify(r.hinweise));
+});
+
+test('sections: boundaries closer than four bars merge, an announcement names the section', () => {
+  const r = lauf([
+    { art: 'muster', beat: 32, strom: 5, nr: 2, text: 'note("g3 b3")', versatz: 0 },
+    { art: 'ansage', beat: 32, text: 'Break' },
+    { art: 'muster', beat: 36, strom: 1, nr: 2, text: 's("hh*8")', versatz: 0 },
+    { art: 'tempo', beat: 40, bpm: 130, dauer_beats: 0 },
+  ]);
+  assert.deepEqual(r.abschnitte.map((a) => [a.name, a.von_takt, a.bis_takt]), [['Section A', 1, 4], ['Break', 5, 16]]);
+  assert.deepEqual((r.projekt.marker ?? []).map((m) => [m.beat, m.name]), [[0, 'Section A'], [16, 'Break']]);
+  assert.ok(r.hinweise.some((h) => h.includes('tempo changed at bar 7 (128 -> 130 BPM)')), JSON.stringify(r.hinweise));
+  assert.equal(r.projekt.kommentare[0].beat, 0);
+});
+
+test('the fader of the container strip that holds the streams goes onto the streams group', () => {
+  // the live project puts the strudel module on place C = strip pad/1
+  const r = lauf([], { kopf: { regler: { 'pad/1/fader': -6, 'pad/2/fader': -12 } } });
+  assert.equal(r.projekt.gruppen[0].fader_db, -6);
+  assert.equal(lauf([]).projekt.gruppen[0].fader_db, 0, 'without a head value the group keeps its fader');
+});

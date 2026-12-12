@@ -49,19 +49,21 @@ function haltTeil(halt: unknown): string[] {
 
 /**
  * The one line `vorbereitung stand` answers: "412 of 6 418 prepared tonight, 3 errors, paused: music". The base is what can still run or has run
- * (done + open + running + failed): excluded tracks and tracks whose file is not reachable are not part of it.
+ * (done + open + running + failed): excluded tracks, tracks whose file is not reachable and tracks without a detectable beat (their own count,
+ * not an error) are not part of it.
  * Pure; takes the answer of GET /vorbereitung/stand.
  */
 export function standZeile(stand: unknown): string {
   if (!isObj(stand) || !isObj(stand.auftrag)) return 'no state';
   const a = stand.auftrag, lauf = isObj(stand.lauf) ? stand.lauf : null;
-  const fertig = zahlOr0(a.fertig), fehler = zahlOr0(a.fehler);
+  const fertig = zahlOr0(a.fertig), fehler = zahlOr0(a.fehler), ohneTakt = zahlOr0(a.ohne_takt);
   const basis = fertig + zahlOr0(a.offen) + zahlOr0(a.laeuft) + fehler;
   const laeuft = stand.laeuft === true;
   const grund = laeuft && typeof lauf?.pause_grund === 'string' ? lauf.pause_grund : stand.pause === true ? 'pause' : '';
   const teile = [
     basis === 0 ? 'nothing queued' : `${gruppe(fertig)} of ${gruppe(basis)} prepared${laeuft && lauf?.nacht === true ? ' tonight' : ''}`,
     ...(fehler > 0 ? [`${gruppe(fehler)} ${fehler === 1 ? 'error' : 'errors'}`] : []),
+    ...(ohneTakt > 0 ? [`${gruppe(ohneTakt)} without beat`] : []),
     grund ? `paused: ${PAUSE_TEXT[grund] ?? grund}` : laeuft ? 'running' : 'idle',
     ...(!laeuft && lauf ? haltTeil(lauf.halt) : []),
   ];
@@ -148,7 +150,7 @@ export const WERKZEUGE_VORBEREITUNG: Werkzeug[] = [
       + 'run by a queue at night while the studio is silent '
       + '(the run works only after the studio has been silent for 10 minutes: while music plays it waits). '
       + 'aktion stand: ONE short line, for example "412 of 6 418 prepared tonight, 3 errors, paused: music" '
-      + '(zeile; also laeuft, pause, auftrag = queue counts offen | laeuft | fertig | fehler | ohne_datei | ausgeschlossen | gesamt, '
+      + '(zeile; also laeuft, pause, auftrag = queue counts offen | laeuft | fertig | fehler | ohne_datei | ausgeschlossen | ohne_takt (no beat found, not an error) | gesamt, '
       + 'lauf = the runner\'s state file, timer). '
       + 'aktion start {jobs?}: starts a run now (jobs 1 to 3); a run that is active is joined, not started twice; '
       + 'while music plays the answer says pause_grund musik. '

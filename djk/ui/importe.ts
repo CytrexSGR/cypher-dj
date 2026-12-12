@@ -55,6 +55,7 @@ export interface ImportOptionen {
   heute?: () => string;
   freierPlatz?: (ordner: string) => number;
   nachImport?: (r: ImportErgebnis) => void;
+  register?: { merke(sha: string, pfad: string): void };   // an audio import with its sha256 is noted here, so clip_neu knows it before the catalogue does
   maxBytes?: number;
   python?: string;   // for djk/tools/zipwerk.py; the server passes pythonVorgabe()
   erlaubt?: () => Wurzel[];   // the folders a path import may read from; default erlaubteWurzeln()
@@ -148,6 +149,7 @@ export class ImportDienst {
     const pfad = rohBenennen(r.teil, ordner, sauber);
     const erg: ImportErgebnis = klasse.art === 'zip' ? await this.zip(pfad, ordner)
       : { ok: true, pfad, art: klasse.art, ...(r.sha256 ? { sha256: r.sha256 } : {}), ...(klasse.art === 'preset' ? { weiter: { route: '/presets/import' } } : {}) };
+    if (erg.sha256 && klasse.art === 'audio') this.o.register?.merke(erg.sha256, erg.pfad);
     try { this.o.nachImport?.(erg); } catch { /* a failing hook never fails the import */ }
     return erg;
   }

@@ -66,6 +66,9 @@ export interface MitschnittOptionen {
   jetzt?: () => Date;
   anlaufMs?: number;                    // how long the unit must stay up to count as started (default 1000)
   stoppWarteMs?: number;                // how long the unit gets to end after the --stopp file (default 5000)
+  /** Set journal hooks (areas/mitschnitt/set_buch.ts): called once the unit is confirmed running, and once when the recording ended (stop route or by itself). */
+  beiStart?: (datei: string, z: { seit: string; start_ms: number }) => void;
+  beiStopp?: (datei: string) => void;
 }
 
 export interface SegmentAntwort { datei: string; sekunden?: number; offen?: true }
@@ -145,6 +148,11 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
     json(a, code, { ...fehlerKoerper(grund, extra.text ?? grundText(grund)), ...(extra.detail ? { detail: extra.detail } : {}) });
   };
 
+  // a hook of the set journal must never break the recording routes
+  const meldeHaken = (name: string, f: () => void): void => {
+    try { f(); } catch (e) { ctx.log({ typ: 'mitschnitt_haken_fehler', haken: name, fehler: (e as Error)?.message ?? String(e) }); }
+  };
+
   // start and stop run one after the other: two clicks cannot start two units or stop one twice
   let kette: Promise<unknown> = Promise.resolve();
   const seriell = <T>(f: () => Promise<T>): Promise<T> => { const n = kette.then(f, f); kette = n.catch(() => undefined); return n; };
@@ -188,6 +196,7 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
         fs.mkdirSync(path.dirname(opt.zustandsDatei), { recursive: true });
         fs.writeFileSync(opt.zustandsDatei, JSON.stringify(z));
         ctx.log({ typ: 'mitschnitt_start', datei });
+        meldeHaken('beiStart', () => opt.beiStart?.(datei, { seit: z.seit, start_ms: z.start_ms }));
         json(a, 200, { ok: true, datei, seit: z.seit, ...mitFluechtig(datei) });
       } catch (e) {
         ctx.log({ typ: 'mitschnitt_fehler', fehler: (e as Error)?.message ?? String(e) });
@@ -211,6 +220,7 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
         loescheZustand();
         let ende: { frames?: unknown; ok?: unknown; ereignisse?: unknown } | null = null;
         try { ende = JSON.parse(fs.readFileSync(`${z.datei}.json`, 'utf8')); } catch { /* the recorder wrote no end file */ }
+        meldeHaken('beiStopp', () => opt.beiStopp?.(z.datei));
         if (!ende || ende.ok === false || typeof ende.frames !== 'number') {
           return fehler(a, 500, 'mitschnitt_fehler', { detail: letzteZeile(`${z.datei}.log`) || 'the recorder wrote no end file' });
         }
@@ -234,6 +244,7 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
         // the recorder ended by itself (disk nearly full): its end file says why; this is told once, the stale state file is gone now
         let beendet: Record<string, unknown> | undefined;
         if (vorher) {
+          meldeHaken('beiStopp', () => opt.beiStopp?.(vorher.datei));
           try {
             const e = JSON.parse(fs.readFileSync(`${vorher.datei}.json`, 'utf8')) as { frames?: unknown; ende?: unknown };
             if (typeof e.frames === 'number' && typeof e.ende === 'string') {

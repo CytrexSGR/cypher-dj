@@ -81,6 +81,7 @@ do not start neutral: pick a pairing yourself that fits the time and the last th
 | What | Tool |
 |---|---|
 | Set a pattern (from the next bar) | `strudel {strom: 1 DRUMS · 2 BASS · 3 MELODY, code, bezeichnung}`; always name what you play. `pruefen: true` is a dry run. Read `hinweise` of the answer: empty is clean, a `Strudel:` line means Strudel skipped something. The streams 5, 6, 7, 9, 10 sound only through a Baukasten graph |
+| Tell the room what you do | `ansage {text}`: one line (up to 300 characters) over every view of the studio page, it fades by itself. Send one at every section change (break, drop, new element, outro) with what you do now and what comes next, in the human's language; `ansage {text: ""}` hides it |
 | Read the state | `lage` (clock, decks, mixer), `studio` (patterns and AUTO), `analyse_live` (`stillstand`) |
 | Levels | `pegel {sek 1..10}`: per channel `max_db`, `median_db` |
 | Mixer | `regler {pfad, nach, takte?, ab?, form?}`; several moves on one bar line: `regler {griffe: [...]}` (1 to 8) |
@@ -121,6 +122,32 @@ Knob roles (`cutoff`, `drive`, `k1`...): `references/pattern-fields.md`; the dia
 - Do they hear anything at all? Ask where the master goes (speakers, which headphones).
 
 Read `references/ears.md` for the sessions and numbers behind each rule.
+
+## Astra listens (the tool `ohr`)
+
+Astra is an audio model (OpenRouter) that hears the master the way a person in the room does. `ohr` runs it in the
+background: every `intervall_s` seconds (default 60, at the next phrase boundary when one is near) it cuts the last
+`fenster_s` seconds (default 60) from the studio recording, asks a short question with context (your last `ansage` as
+the section, bar and tempo, what changed since the last window) and stores the answer in a timeline. It costs about
+0.15 USD per minute of audio; the session cap is `budget_usd` (default 3), and the listener ends itself when the next
+request would pass it.
+
+- **When to start it:** when the set runs longer than a few phrases and you are about to judge a blend, a drop or a
+  long build by yourself, and when the human says they cannot tell what is wrong. Not for the first 8 bars, not while a
+  fader ramp or a tempo ramp is still moving (the window would hold the move), not as a replacement for a meter.
+- **Start it once:** `ohr {aktion: "start", intervall_s: 60, fenster_s: 60}`; add `spiegeln: true` only when the human
+  wants to read Astra's first line on the studio page. Announce your section with `ansage` before the window closes: it
+  is the context Astra gets. It reuses a running REC MIX, or records on its own and removes that file at `stopp`.
+- **Read it between moves:** `ohr {aktion: "lesen", seit: <letzte_nr of your last read>}`. An entry with `fehler` is not an
+  answer; `ausgegeben_usd` and `beendet_wegen` tell whether it is still listening.
+- **Act on an answer like this:** take **one** element out of it, change it **at the next phrase**, and **measure before
+  you say how it sounds** (`pegel`, `spektrum`, `mischung`, see `djk-measure`): "Astra hears the bass muddy" becomes a
+  `mischung {strom: [kick, bass], vergleich: true}` reading and then one filter or level move, never three at once.
+  What Astra and the meters disagree on, the meters decide for numbers; the human's ear decides for taste.
+- **Astra's word is a heard starting value, not a verdict.** Say it as that ("Astra hears ..., I measure ..."), and when
+  the human says otherwise, they are right. Do not repeat a change because the next window says the same thing: the window
+  may still contain the old sound.
+- **Stop it** (`ohr {aktion: "stopp"}`) at a break the human wants silent, when the set ends, or when the answers repeat.
 
 ## How a change should sound
 

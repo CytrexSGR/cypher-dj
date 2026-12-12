@@ -5,6 +5,7 @@ children wrote records of version 2, so `fertig` never found "its" version: reas
 and again. Safeguard 1 (code fingerprint) stops the runner when its own code changed on disk; safeguard 2 (series brake) stops it when N tracks in a row
 fail alike in the same stage for a reason that is no finding about the file. Fake stages and fake children only, a synthetic state folder."""
 import dataclasses
+import datetime
 import json
 import os
 import signal
@@ -342,12 +343,13 @@ def test_after_a_code_change_the_command_line_starts_the_runner_again_with_the_s
     monkeypatch.setattr(lauf, "_exec", lambda exe, argv, env: gerufen.append((exe, list(argv), dict(env))))
     folge = iter(["alt"] + ["neu"] * 50)
     seams = _cli_seams({"code": lambda: next(folge)})
-    rc = lauf.cli(["--nacht", "--jobs", "3", "--bis", "2026-12-10T08:00", "--max", "50", "--serie", "7"], env=_cli_umgebung(tmp_path), lauf_kw=seams)
+    bis = (datetime.datetime.now() + datetime.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M")   # relative: a fixed date ran into the past
+    rc = lauf.cli(["--nacht", "--jobs", "3", "--bis", bis, "--max", "50", "--serie", "7"], env=_cli_umgebung(tmp_path), lauf_kw=seams)
     assert rc == lauf.RC_CODE
     assert len(gerufen) == 1
     exe, argv, env = gerufen[0]
     assert exe == sys.executable
-    assert argv == [sys.executable, "-m", "vorbereitung", "lauf", "--nacht", "--jobs", "3", "--bis", "2026-12-10T08:00", "--max", "50", "--serie", "7"]
+    assert argv == [sys.executable, "-m", "vorbereitung", "lauf", "--nacht", "--jobs", "3", "--bis", bis, "--max", "50", "--serie", "7"]
     assert env["CYPHERDJ_LAUF_GESEHEN"] == "alt"
     assert len(_ereignisse(tmp_path, "code_neustart")) == 1
 

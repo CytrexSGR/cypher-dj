@@ -21,6 +21,15 @@ const taste = (w, text) => finde(w, (e) => e.textContent === text && e.ereigniss
 const nach = (w, kl) => finde(w, (e) => e.className?.split(' ').includes(kl));
 const klick = async (b) => { await b.ereignisse.click[0]({ stopPropagation() {} }); await new Promise((r) => setTimeout(r, 5)); };
 
+test('zeilenText: tracks without a beat are named apart, stay out of the base and are no failure in last night', () => {
+  const t = zeilenText(stand({ auftrag: auftrag({ ohne_takt: 12 }) }));
+  assert.equal(t.fortschritt, 'Prepared 4,210 of 10,210 · 12 without a beat');
+  assert.equal(zeilenText(stand({ auftrag: auftrag({ ohne_takt: 0 }) })).fortschritt, 'Prepared 4,210 of 10,210');
+  const n = zeilenText(stand({ lauf: { laeuft: false, aktuell: [], letzte_nacht: { fertig: 1214, fehler: 0, ohne_takt: 9 } } }));
+  assert.equal(n.letzte, 'Last night: 1,214 prepared, 0 failed, 9 without a beat');
+  assert.equal(n.fehler, 0);
+});
+
 test('zeilenText: the progress counts the queue without excluded and unreachable rows', () => {
   const t = zeilenText(stand());
   assert.equal(t.fortschritt, 'Prepared 4,210 of 10,210');

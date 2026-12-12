@@ -1,4 +1,5 @@
 // Wave 29 T1: the hand tool `tempo` names the refusal tempo_karte and what to do about it.
+import { projAendernVoll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WERKZEUGE_LIVE } from '../hand_live.ts';
@@ -24,7 +25,7 @@ test('T4: proj_midi_import says the tempo changes of the file become tempo map e
 // Tempo map 2: freeze, bounce, resample, merge, the export and recording follow the map; the hand says so and names the stamp.
 test('tempo map 2: proj_aendern names karten_stempel and no longer says freeze is refused', async () => {
   const { WERKZEUGE_PROJ } = await import('../hand_proj.ts');
-  const t = WERKZEUGE_PROJ.find((w) => w.name === 'proj_aendern').description;
+  const t = projAendernVoll(WERKZEUGE_PROJ.find((w) => w.name === 'proj_aendern').description);
   assert.match(t, /karten_stempel/);
   assert.match(t, /tempo_im_clip when the map under it changes/);
   assert.match(t, /loop recording needs the same tempo at both loop ends \(tempo_karte\)/);

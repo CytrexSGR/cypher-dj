@@ -84,7 +84,7 @@ test('chain values of a track without a stage: all sections off', () => {
   assert.deepEqual(kettenVonSpur(spur()), {
     akkord: 'aus', akkordText: '', skalaAn: false, skalaQuelle: 'eigene', grundton: 0, skala: 'minor',
     velAn: false, kurve: 0, zufall: 0, fest: 0, chanceAn: false, chance: 100, saat: 0,
-    grooveAn: false, swing: 50, grooveRaster: '1/16', humanise: 0,
+    grooveAn: false, swing: 50, grooveRaster: '1/16', humanise: 0, grooveArt: 'weiss', humaniseVel: 0, versatz: 0,
   });
 });
 test('every chord preset gives its intervals and is accepted by the project check', () => {

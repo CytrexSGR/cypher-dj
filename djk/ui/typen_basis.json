@@ -204,7 +204,6 @@
   "TS2345": 1
  },
  "areas/server/areas.ts": {
-  "TS2339": 1,
   "TS2345": 3
  },
  "devices_parameter.ts": {

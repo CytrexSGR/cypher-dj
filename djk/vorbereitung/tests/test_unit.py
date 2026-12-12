@@ -83,8 +83,20 @@ def test_runner_arguments_lie_in_the_slice_and_are_not_waited_for():
     assert "--scope" not in a and "--wait" not in a
     assert "--slice=cypherdj-vorbereitung-j.slice" in a and "--unit=cypherdj-vorbereitung-nacht-j" in a and "--collect" in a
     e = _eig(a)
-    assert "RuntimeMaxSec=25200" in e and "CPUWeight=10" in e and "Nice=19" in e
+    assert f"RuntimeMaxSec={25200 + unit.GNADE_S}" in e and "CPUWeight=10" in e and "Nice=19" in e
     assert a[a.index("--") + 1:] == ["/py/python", "-m", "vorbereitung", "lauf", "--nacht"]
+
+
+def test_the_runner_unit_outlives_the_window_by_a_grace_period_so_its_own_end_is_not_a_timeout():
+    """Night 2026-12-10: RuntimeMaxSec equal to the window end killed the runner at 08:00 exactly while it wrote `ende`: the unit ended `failed (timeout)`.
+    The runner ends itself at `--bis`; the backstop only has to catch a runner that hangs, so it comes after the grace period."""
+    assert unit.GNADE_S >= unit.LAEUFER_STOP_S + 3 * unit.KIND_STOP_S      # time to end the children and write the state and the journal
+    for a, fenster in ((unit.laeufer_argumente("nacht", ["x"], zeitlimit_s=7 * 3600), 7 * 3600),
+                       (unit.nacht_argumente(unit.Nacht(), python=PY), 7 * 3600),
+                       (unit.zeitplan_argumente(unit.Nacht(), python=PY), 7 * 3600)):
+        (rt,) = [p for p in _eig(a) if p.startswith("RuntimeMaxSec=")]
+        assert int(rt.split("=")[1]) == fenster + unit.GNADE_S
+    assert not [p for p in _eig(unit.laeufer_argumente("nacht", ["x"])) if p.startswith("RuntimeMaxSec=")]   # no window, no backstop
 
 
 # ---- task 12: the night window, the runner and timer arguments, planen() -----------------------------------------------------------------
@@ -148,7 +160,7 @@ def test_runner_arguments_of_a_night_carry_the_spec_properties():
                  "--setenv=CYPHERDJ_INSTANZ=l"):
         assert flag in a, flag
     e = _eig(a)
-    for p in ("Nice=19", "IOSchedulingClass=idle", "CPUWeight=10", "MemoryMax=2G", "RuntimeMaxSec=25200", "TimeoutStopSec=15"):
+    for p in ("Nice=19", "IOSchedulingClass=idle", "CPUWeight=10", "MemoryMax=2G", f"RuntimeMaxSec={25200 + unit.GNADE_S}", "TimeoutStopSec=15"):
         assert p in e, p
     assert a[a.index("--") + 1:] == [PY, "-m", "vorbereitung", "lauf", "--nacht", "--jobs", "3", "--bis", "08:00"]
     assert not [x for x in a if x.startswith("--on-calendar")]                       # the plain call: no timer
@@ -160,7 +172,7 @@ def test_timer_arguments_are_the_same_call_with_a_calendar():
     assert "--scope" not in a and "--wait" not in a
     assert "--unit=cypherdj-vorbereitung-nacht-l" in a and "--slice=cypherdj-vorbereitung-l.slice" in a
     e = _eig(a)
-    assert "RuntimeMaxSec=25200" in e and "MemoryMax=2G" in e and "TimeoutStopSec=15" in e
+    assert f"RuntimeMaxSec={25200 + unit.GNADE_S}" in e and "MemoryMax=2G" in e and "TimeoutStopSec=15" in e
     assert a[a.index("--") + 1:] == [PY, "-m", "vorbereitung", "lauf", "--nacht", "--jobs", "2", "--bis", "08:00"]
 
 
@@ -172,7 +184,7 @@ def test_a_window_across_midnight_cannot_use_a_repeating_timer():
     a = unit.zeitplan_argumente(n, instanz="l", python=PY, einmal_ab=datetime(2026, 12, 8, 22, 30))
     assert "--on-calendar=2026-12-08 22:30:00" in a
     assert a[a.index("--") + 1:][-2:] == ["--bis", "2026-12-09T06:00"]
-    assert "RuntimeMaxSec=27000" in _eig(a)
+    assert f"RuntimeMaxSec={27000 + unit.GNADE_S}" in _eig(a)
 
 
 def test_start_now_is_its_own_unit_and_ends_at_the_next_window_end():
@@ -180,16 +192,16 @@ def test_start_now_is_its_own_unit_and_ends_at_the_next_window_end():
     assert "--unit=cypherdj-vorbereitung-jetzt-l" in a and "--scope" not in a and "--wait" not in a
     assert not [x for x in a if x.startswith("--on-calendar")]
     assert a[a.index("--") + 1:] == [PY, "-m", "vorbereitung", "lauf", "--jobs", "3", "--bis", "2026-12-09T08:00"]
-    assert "RuntimeMaxSec=39600" in _eig(a)                                         # 21:00 to 08:00 next day
+    assert f"RuntimeMaxSec={39600 + unit.GNADE_S}" in _eig(a)                                         # 21:00 to 08:00 next day
     b = unit.jetzt_argumente(unit.Nacht(), instanz="l", python=PY, jetzt=datetime(2026, 12, 9, 3, 0))
-    assert b[b.index("--bis") + 1] == "2026-12-09T08:00" and "RuntimeMaxSec=18000" in _eig(b)
+    assert b[b.index("--bis") + 1] == "2026-12-09T08:00" and f"RuntimeMaxSec={18000 + unit.GNADE_S}" in _eig(b)
     c = unit.jetzt_argumente(unit.Nacht(), instanz="l", python=PY, jetzt=datetime(2026, 12, 9, 8, 0))
     assert c[c.index("--bis") + 1] == "2026-12-10T08:00"                            # exactly at the end: the next end
 
 
 def test_start_now_may_name_its_own_end():
     a = unit.jetzt_argumente(unit.Nacht(), instanz="l", python=PY, jetzt=datetime(2026, 12, 8, 21, 0), bis=datetime(2026, 12, 8, 22, 0))
-    assert a[a.index("--bis") + 1] == "2026-12-08T22:00" and "RuntimeMaxSec=3600" in _eig(a)
+    assert a[a.index("--bis") + 1] == "2026-12-08T22:00" and f"RuntimeMaxSec={3600 + unit.GNADE_S}" in _eig(a)
     with pytest.raises(ValueError):
         unit.jetzt_argumente(unit.Nacht(), instanz="l", python=PY, jetzt=datetime(2026, 12, 8, 21, 0), bis=datetime(2026, 12, 8, 20, 0))
 

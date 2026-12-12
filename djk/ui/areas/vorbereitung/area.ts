@@ -1,7 +1,7 @@
 // Library preparation (library plan task 13): the area /vorbereitung. It shows what the runner (python -m vorbereitung lauf) does, starts and stops it,
 // puts tracks into its queue and writes the one fact the runner cannot know: whether the studio sounds.
 //   GET  /vorbereitung/stand   -> { ok, laeuft, verwaist?, lauf (stand.json or null),
-//                                   auftrag {offen, laeuft, fertig, fehler, ohne_datei, ausgeschlossen, gesamt},
+//                                   auftrag {offen, laeuft, fertig, fehler, ohne_datei, ausgeschlossen, ohne_takt, gesamt},   // ohne_takt: no beat found, not an error
 //                                   pause, ruhe {klingt, seit, grund?} | null, timer {geplant, naechster (ISO or null)}, bereit? }       open
 //        `?sha=<sha or 16 character id>[,...]` (also repeated, up to 200) adds `bereit`: per asked track that the queue or the readiness index knows,
 //        { stufen {name: version}, vollstaendig, kaputt, zustand (queue state or null) }, keyed by what was asked. The library browser filters
@@ -60,7 +60,7 @@ const FEHLER_STANDARD = 100, FEHLER_MAX = 1000;
 const PFLEGE_STANDARD = 50, PFLEGE_MAX = 200;
 const PFLEGE_CACHE_MS = 60_000;
 const INSTANZ = /^[a-z][a-z0-9]{0,7}$/;
-const ZUSTAENDE = ['offen', 'laeuft', 'fertig', 'fehler', 'ohne_datei', 'ausgeschlossen'] as const;
+const ZUSTAENDE = ['offen', 'laeuft', 'fertig', 'fehler', 'ohne_datei', 'ausgeschlossen', 'ohne_takt'] as const;
 
 export interface LaufErgebnis { code: number; aus: string; fehl: string }
 /** One command without a shell. The seam of the real seams below: tests hand in a function. */

@@ -3,7 +3,7 @@
 Read this when a Baukasten track needs a different sound and you do not know which knob does it (`klang_runde`), when a kick should be tuned to the
 bass (`kick-synth`), when a graph itself should move (`modulation`, `steckfeld`), when you need to know where a graph runs or why a signal does not arrive
 (`graph_plaetze`, `graph_studio`), when a drum or bass box (`maschine`) should become part of an arrangement, when a foreign plugin is to be used
-(`plugins`), or when the sound of the open project is to be saved or loaded as a snapshot (`proj_bk`). The tool descriptions hold the arguments; this card holds the order of work and the mistakes.
+(`plugins`), or when the sound of the open project is to be saved or loaded as a snapshot (`proj_bk`). The arguments of a `proj_aendern` command are in `proj_befehl {befehl}`, those of the other tools in their descriptions; this card holds the order of work and the mistakes.
 
 ## Find a sound for one track: klang_runde
 

@@ -1,4 +1,5 @@
 // Wave 22 lane A (names and strict inputs): the hand tools against a mock page server, no studio.
+import { projAendernVoll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -68,7 +69,7 @@ test('A2: proj_transport refuses an unknown field and names the right one; a kno
 
 test('A2: the description of proj_aendern states the limit of 8 clip_aus_muster per call', async (t) => {
   const { c } = await aufbau(t);
-  assert.match(await beschreibung(c, 'proj_aendern'), /at most 8 clip_aus_muster in one proj_aendern call, else argument_ungueltig/);
+  assert.match(projAendernVoll(await beschreibung(c, 'proj_aendern')), /at most 8 clip_aus_muster in one proj_aendern call, else argument_ungueltig/);
 });
 
 test('A3: proj_auto forwards strang_id and lists the lanes of the project without an id; the descriptions name lanes_neu and the hint of a held fader', async (t) => {
@@ -79,7 +80,7 @@ test('A3: proj_auto forwards strang_id and lists the lanes of the project withou
   const d = await beschreibung(c, 'proj_auto');
   assert.match(d, /lists EVERY lane of the project/);
   assert.match(d, /lanes_neu/);
-  const a = await beschreibung(c, 'proj_aendern');
+  const a = projAendernVoll(await beschreibung(c, 'proj_aendern'));
   assert.match(a, /lanes_neu/);
   assert.match(a, /fader has a lane is kept but answered with hinweise lane_treibt/);
 });
@@ -110,7 +111,7 @@ test('A5: a status 6 refusal for another reason (nur_hand) keeps its own text an
 
 test('A6: no tool description names a project command that does not exist (spur_setzen was spur_aendern)', async (t) => {
   const { c } = await aufbau(t);
-  const alle = (await c.listTools()).tools.map((x) => x.description).join('\n');
+  const alle = projAendernVoll((await c.listTools()).tools.map((x) => x.description).join('\n'));
   assert.doesNotMatch(alle, /\bspur_setzen\b/);
   assert.match(alle, /proj_aendern spur_aendern or insert values/);
 });
