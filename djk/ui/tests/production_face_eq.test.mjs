@@ -430,3 +430,10 @@ for (const [b, h] of [[390, 800], [1280, 900]]) {
     assert.ok(m.knopf.l >= m.face.l - 0.5 && m.knopf.r <= m.face.r + 0.5, 'inside the face: ' + JSON.stringify(m));
   });
 }
+
+test('the face guide line has a computed colour of its own (a token that refers to itself would leave the stroke at none)', { skip: !CHROME && 'no google-chrome' }, async (t) => {
+  const s = await seite(t, projekt(BAENDER));
+  await s.b.klick('[data-w="karte-teil"][data-teil="i1"]');
+  assert.equal(await s.w(`getComputedStyle(document.querySelector('.p-face .fa-eq-null')).stroke`), 'rgb(85, 102, 102)');
+  assert.equal(await s.w(`getComputedStyle(document.querySelector('.p-face')).getPropertyValue('--fa-aus').trim()`), '#6b6f7c');
+});

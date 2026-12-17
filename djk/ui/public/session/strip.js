@@ -6,48 +6,11 @@ import { el } from '../page_state.js';
 import { KERN, kernAusX, kernZuX } from '../curves.js';
 import { zeigeColorName } from '../color_kinds.js';
 
-// Rotary knob. Without `opt` it is the filter knob (-1..+1, double click 0). `opt` generalises it for the strip row: the knob works on
-// x = nachX(value) between nachX(min) and nachX(max); drag and keys move x, `beiWert` gets vonX(x) rounded to 1/rund; a double click sets `neutral`.
-export function knopf(wert, beiWert, opt = {}) {
-  const { klasse = 'knopf ld-filter', label = 'Filter', titel = 'Filter: low-pass left, high-pass right (double click: off)', min = -1, max = 1, neutral = 0,
-    nachX = (v) => v, vonX = (x) => x, schritt = 0.05, rund = 100 } = opt;
-  const x0 = nachX(min), x1 = nachX(max), spanne = x1 - x0;
-  const k = el('div', klasse); k.setAttribute('role', 'slider'); k.tabIndex = 0; k.setAttribute('tabindex', '0');
-  k.setAttribute('aria-label', label); k.title = titel;
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 48 48');
-  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle'); ring.setAttribute('class', 'ring'); ring.setAttribute('cx', '24'); ring.setAttribute('cy', '24'); ring.setAttribute('r', '20');
-  const zeiger = document.createElementNS('http://www.w3.org/2000/svg', 'line'); zeiger.setAttribute('class', 'zeiger'); zeiger.setAttribute('x1', '24'); zeiger.setAttribute('y1', '24');
-  svg.append(ring, zeiger); k.append(svg);
-  const xVon = (v) => Math.max(x0, Math.min(x1, nachX(Math.max(min, Math.min(max, v)))));
-  const runde = (v) => Math.round(v * rund) / rund;
-  let akt = wert;
-  const setze = (v) => {
-    const w = Math.max(min, Math.min(max, v)); akt = w;
-    const a = ((xVon(w) - x0) / spanne * 2 - 1) * 135 * Math.PI / 180;
-    zeiger.setAttribute('x2', (24 + 15 * Math.sin(a)).toFixed(2)); zeiger.setAttribute('y2', (24 - 15 * Math.cos(a)).toFixed(2));
-    k.setAttribute('aria-valuenow', w.toFixed(2));
-  };
-  const ausX = (x) => runde(Math.max(min, Math.min(max, vonX(Math.max(x0, Math.min(x1, x))))));
-  let start = null;
-  k.addEventListener('pointerdown', (e) => { start = { y: e.clientY ?? 0, x: xVon(akt) }; k.classList.add('gegriffen'); k.setPointerCapture?.(e.pointerId); });
-  k.addEventListener('pointermove', (e) => {
-    if (!start) return;
-    const v = ausX(start.x + (start.y - (e.clientY ?? 0)) / (e.shiftKey ? 600 : 150) * spanne);
-    setze(v); beiWert(v);
-  });
-  const ende = () => { start = null; k.classList.remove('gegriffen'); };
-  k.addEventListener('pointerup', ende); k.addEventListener('pointercancel', ende);
-  k.addEventListener('dblclick', () => { setze(neutral); beiWert(neutral); });
-  k.addEventListener('keydown', (e) => {
-    const d = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? schritt : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -schritt : null;
-    if (d === null) return;
-    e.preventDefault?.();
-    const v = ausX(xVon(akt) + d);
-    setze(v); beiWert(v);
-  });
-  setze(wert);
-  return { knoten: k, setze, gegriffen: () => start !== null };
-}
+// Rotary knob: the master knob (bedien/button.js) under its old name; signature and return value { knoten, setze, gegriffen } are unchanged.
+// Every knob draws the arc look now (opt.bogen is ignored: the arc is the standard).
+import { neuerKnopf } from '../bedien/button.js';
+import { neuerMeter } from '../bedien/meter.js';
+export function knopf(wert, beiWert, opt) { return neuerKnopf(wert, beiWert, opt); }
 
 // The knob laws of the lane strip, shared with the DJ place (loopdeck/view.js): EQ bands -200..+6 dB (fully left = band off, the isolator law),
 // HALL / DELAY sends -200..0 dB on the fader law (fully left = send off), COLOR -1..+1 (centre = dry).
@@ -102,7 +65,7 @@ export function baueZug(slot, opt = {}) {
     });
   };
 
-  const pegel = el('div', 'meter senkrecht'); pegel.append(el('i'));
+  const pegel = neuerMeter().knoten;   // the master meter (bedien/meter.js)
   const fader = el('input', 'live-regler zug-fader'); fader.type = 'range'; fader.setAttribute('type', 'range');
   fader.min = '-60'; fader.max = '6'; fader.step = '0.5'; fader.value = '0'; fader.title = 'Track volume (dB)'; fader.setAttribute('aria-label', 'Track volume');
   fader.addEventListener('pointerdown', () => gegriffen.add('fader'));
@@ -117,9 +80,9 @@ export function baueZug(slot, opt = {}) {
   const knoepfe = {}, knopfReihen = [el('div', 'zug-knoepfe'), el('div', 'zug-knoepfe')];
   KNOEPFE.forEach((d, i) => {
     const key = d.art;
-    const opts = d.eq ? { ...EQ_OPT, klasse: 'zug-knopf', label: d.label, titel: d.titel }
-      : d.send ? { ...SEND_OPT, klasse: 'zug-knopf', label: d.label, titel: d.titel }
-      : { klasse: 'zug-knopf', label: d.label, titel: d.titel };
+    const opts = d.eq ? { ...EQ_OPT, klasse: 'knopf zug-knopf', label: d.label, titel: d.titel }
+      : d.send ? { ...SEND_OPT, klasse: 'knopf zug-knopf', label: d.label, titel: d.titel }
+      : { klasse: 'knopf zug-knopf', label: d.label, titel: d.titel };
     const leer = d.eq ? 0 : d.send ? -200 : 0;
     const k = knopf(leer, (v) => {
       if (d.eq) {
@@ -151,7 +114,7 @@ export function baueZug(slot, opt = {}) {
   });
 
   const msr = el('div', 'zug-msr');
-  const mute = taste('zug-m', 'M', 'Mute');
+  const mute = taste('zug-m tb tb-mute tb-klein', 'M', 'Mute');
   mute.addEventListener('click', () => {
     const neu = !spalte?.mute, mein = spalte;
     if (mein) mein.mute = neu;
@@ -162,7 +125,7 @@ export function baueZug(slot, opt = {}) {
       const a = angenommen.mute ?? false; mein.mute = a; if (spalte === mein) schalte(mute, a);
     });
   });
-  const projekt = taste('zug-s', 'S', 'Solo');
+  const projekt = taste('zug-s tb tb-solo tb-klein', 'S', 'Solo');
   const spurFeld = (b, feld, wort, zurueck) => b.addEventListener('click', async () => {
     if (!spalte || !opt.spurAendern) return;
     const neu = !b.classList.contains('an'), mein = spalte;
@@ -181,7 +144,7 @@ export function baueZug(slot, opt = {}) {
   const fxReihe = el('div', 'zug-fxreihe'), fxTasten = {};
   const FX_TITEL = { 1: 'Beat FX 1', 2: 'Beat FX 2', 3: 'FX3 (Remix): this lane passes the Remix together with the other lanes on 3' };
   for (const u of FX_EINHEITEN) {
-    const b = taste('zug-fx', u, `Assign this lane to ${FX_TITEL[u]}`); b.dataset.einheit = u;
+    const b = taste('zug-fx tb tb-klein tb-fx', u, `Assign this lane to ${FX_TITEL[u]}`); b.dataset.einheit = u;
     b.addEventListener('click', () => {
       const key = `fx/${u}`, neu = !spalte?.fx?.[u], mein = spalte;
       if (mein) mein.fx = { ...(mein.fx ?? {}), [u]: neu };

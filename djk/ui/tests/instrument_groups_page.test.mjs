@@ -1,6 +1,6 @@
-// The real public/app.js against the DOM stand-in: the TYPE / ROLE buttons of the instrument pickers. What the markup tests in instrument_groups.test.mjs cannot
-// show: a click stores the axis, redraws the pickers, keeps the loaded instrument selected and sends nothing to the server; the INSTRUMENTS area opens on the
-// group of the loaded instrument on both axes; an instrument without `prinzip` is listed under Other and never dropped.
+// The real public/app.js against the DOM stand-in: the picker buttons of the instrument channels (INSTRUMENTS area, strip window) open the shared picker. What the
+// markup tests in instrument_groups.test.mjs cannot show: the click opens it under the loaded name, its Type / Role switch stores the axis and sends nothing to the
+// server, an instrument without `prinzip` is listed under Other and never dropped, and a choice loads the graph.
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -39,52 +39,55 @@ before(async () => {
   await new Promise((r) => setTimeout(r, 60));
 });
 
-const wahl = (k) => attrappe.body.querySelector(`select[data-graphwahl="${k}"]`);
-const kat = (k) => attrappe.body.querySelector(`select[data-graphkat="${k}"]`);
-const knopf = (k, achse) => attrappe.body.querySelector(`button[data-graphachse="${k}"][data-achse="${achse}"]`);
+const knopfVon = (k) => attrappe.body.querySelector(`button[data-graphwahl-knopf="${k}"]`);
 const klick = (b) => { for (const f of dokHoerer.click ?? []) f({ target: b, preventDefault() {} }); };
-const entsch = (t) => t.replace(/&amp;/g, '&');
-const gruppen = (sel) => sel.children.filter((c) => c.tagName === 'OPTGROUP').map((g) => entsch(g.attrs.label));
-const optionen = (sel) => sel.querySelectorAll('option');
-const gewaehlt = (sel) => optionen(sel).filter((o) => 'selected' in o.attrs).map((o) => o.attrs.value);
+const picker = () => attrappe.body.children.find((c) => /\biw\b/.test(c.className ?? ''));
+const kopfZeilen = (w) => w.querySelectorAll('.iw-gruppe').map((e) => e.textContent.replace(/\s+/g, ' ').trim().replace(/^[▾▸] /, ''));
+const zeilen = (w) => w.querySelectorAll('.iw-zeile').map((e) => e.querySelector('.iw-name').textContent);
 const nichtLesen = (von) => attrappe.anrufe.slice(von).filter((a) => a.methode !== 'GET');
+const sleep = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
-test('page: with nothing stored the pickers group by type; an instrument without prinzip sits under Other and is not dropped', () => {
-  assert.ok(wahl('erz/6'), 'a channel picker exists');
-  assert.deepEqual(gruppen(wahl('erz/6')), ['Analog', 'FM', 'Drum Synthesis', 'Other']);
-  assert.ok(optionen(wahl('erz/6')).some((o) => o.attrs.value === 'eigen'), 'the entry without prinzip is in the list');
-  assert.deepEqual(gewaehlt(wahl('erz/6')), ['drums-909']);
-  assert.equal(knopf('erz/5', 'prinzip').attrs['aria-pressed'], 'true', 'the buttons sit in the INSTRUMENTS area');
+test('page: every instrument channel shows a picker button with the loaded name; no select, no group select, no TYPE / ROLE buttons', () => {
+  assert.equal(knopfVon('erz/5').querySelector('.gw-name').textContent, 'fm-bass', 'the INSTRUMENTS area');
+  assert.equal(knopfVon('erz/6').querySelector('.gw-name').textContent, 'drums-909', 'a strip window');
+  assert.equal(attrappe.body.querySelectorAll('select[data-graphkat]').length + attrappe.body.querySelectorAll('select[data-graphwahl]').length + attrappe.body.querySelectorAll('button[data-graphachse]').length, 0);
 });
 
-test('page: the INSTRUMENTS area opens on the group of the loaded instrument, on both axes', () => {
-  assert.deepEqual(gewaehlt(kat('erz/5')), ['fm'], 'type axis: FM');
-  assert.deepEqual(gewaehlt(wahl('erz/5')), ['fm-bass']);
-  const von = attrappe.anrufe.length;
-  klick(knopf('erz/5', 'rolle'));
-  assert.deepEqual(gewaehlt(kat('erz/5')), ['bass'], 'role axis: Bass');
-  assert.deepEqual(gewaehlt(wahl('erz/5')), ['fm-bass']);
-  assert.deepEqual(nichtLesen(von), []);
-  klick(knopf('erz/5', 'prinzip'));
-  assert.deepEqual(gewaehlt(kat('erz/5')), ['fm']);
+test('page: a click opens the picker under the button; an instrument without prinzip sits under Other and is not dropped; Off comes first', async () => {
+  klick(knopfVon('erz/6')); await sleep();
+  const w = picker();
+  assert.ok(w, 'the shared picker is open');
+  assert.deepEqual(zeilen(w).filter((n) => n === 'Off' || n === 'eigen'), ['Off', 'eigen'], 'the empty choice is above, the untyped entry is listed');
+  assert.deepEqual(kopfZeilen(w).filter((t) => /^(Analog|FM|Drum Synthesis|Other)/.test(t)).map((t) => t.replace(/ \(\d+\)$/, '')), ['Analog', 'FM', 'Drum Synthesis', 'Other']);
+  assert.ok(!zeilen(w).includes('hall-a'), 'no effect graph');
+  assert.ok(w.querySelector('.iw-zeile.aktuell')?.textContent.includes('drums-909'), 'the loaded instrument is marked');
+  const { schliesseInstrumentWahl } = await import('../public/instrument_choice.js');
+  schliesseInstrumentWahl();
 });
 
-test('page: switching the axis stores it, redraws the channel pickers, keeps the loaded instrument selected and sends nothing', async () => {
+test('page: the Type / Role switch of the picker stores the axis, regroups it and sends nothing', async () => {
+  const { schliesseInstrumentWahl } = await import('../public/instrument_choice.js');
   const von = attrappe.anrufe.length;
-  klick(knopf('erz/5', 'rolle'));
-  await new Promise((r) => setTimeout(r, 30));
+  klick(knopfVon('erz/5')); await sleep();
+  const w = picker();
+  w.querySelectorAll('.iw-achse-knopf')[1].click(); await sleep();
   assert.equal(globalThis.localStorage.getItem('djk-instrument-achse'), 'rolle');
-  assert.deepEqual(gruppen(wahl('erz/6')), ['Drums', 'Bass', 'Other']);
-  assert.deepEqual(gewaehlt(wahl('erz/6')), ['drums-909']);
-  assert.ok(optionen(wahl('erz/6')).some((o) => o.attrs.value === 'eigen'), 'the entry without kategorie is in the list on the role axis too');
-  assert.equal(knopf('erz/5', 'rolle').attrs['aria-pressed'], 'true');
+  assert.deepEqual(kopfZeilen(w).filter((t) => /^(Drums|Bass|Other)/.test(t)).map((t) => t.replace(/ \(\d+\)$/, '')), ['Drums', 'Bass', 'Other']);
+  assert.ok(zeilen(w).includes('eigen'), 'the entry without kategorie is listed on the role axis too');
   assert.deepEqual(nichtLesen(von), [], 'no POST, no graph load');
-  assert.deepEqual(attrappe.anrufe.slice(von).filter((a) => a.url === '/graph'), []);
-  // the page keeps what is loaded: the server state still says the same
-  setzeGraphenGeladen({ 'erz/5': 'fm-bass', 'erz/6': 'drums-909' });
-  assert.deepEqual(gewaehlt(wahl('erz/6')), ['drums-909']);
-  klick(knopf('erz/5', 'prinzip'));
-  assert.deepEqual(gruppen(wahl('erz/6')), ['Analog', 'FM', 'Drum Synthesis', 'Other']);
-  assert.deepEqual(gewaehlt(wahl('erz/6')), ['drums-909']);
-  assert.deepEqual(nichtLesen(von), []);
+  w.querySelectorAll('.iw-achse-knopf')[0].click(); await sleep();
+  assert.equal(globalThis.localStorage.getItem('djk-instrument-achse'), 'prinzip');
+  schliesseInstrumentWahl();
+});
+
+test('page: a choice in the picker loads that graph on the channel (and Off loads none)', async () => {
+  const von = attrappe.anrufe.length;
+  klick(knopfVon('erz/6')); await sleep();
+  const w = picker();
+  const feld = w.querySelector('.iw-suche'); feld.value = 'ms20'; feld.dispatch('input');
+  feld.dispatch('keydown', { key: 'Enter' }); await sleep(80);
+  const graph = attrappe.anrufe.slice(von).filter((a) => a.url === '/graph' && a.methode === 'POST');
+  assert.equal(graph.length, 1, 'one graph load');
+  const k = typeof graph[0].koerper === 'string' ? JSON.parse(graph[0].koerper) : graph[0].koerper;
+  assert.deepEqual(k, { kanal: 'erz/6', name: 'ms20-bass' });
 });

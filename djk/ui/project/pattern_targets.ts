@@ -90,6 +90,8 @@ const POSITION: Zuordnung['umrechnung'] = { art: 'linear', von: [0, 1], nach: [0
 function generisch(spur: Spur, feld: string, bkRegler?: BkRegler): Zuordnung | { grund: 'kein_knopf'; text: string } | undefined {
   const g = spur.geraet;
   if (g === undefined || (g.art === 'intern' && g.name !== 'bk')) return undefined;
+  // pan is a role of the live stream (W2-D: a graph's Pan knob), but in a lane or a production text it still means the track's pan (the table row), not a knob
+  if (feld === 'pan') return undefined;
   if (istSurge(spur)) return surgeZiel(spur, feld);
   const nr0 = KNOPF_NR.exec(feld);
   if (!nr0 && rolleVon(feld) === null) return undefined;

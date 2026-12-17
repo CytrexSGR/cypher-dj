@@ -52,9 +52,12 @@ def test_schwanz_von_erz_ev_steht_in_beiden_erzeugten_dateien():
     assert ev["typen"] == ",iiiiddf" and ev["schwanz"]["typen"] == "if"
     dateien = erzeuge_osc.erzeuge(daten)
     assert 'inline constexpr std::string_view erz_ev = "if";' in dateien["osc_addresses.h"]
-    assert "enum class ErzParameter : std::int32_t { begin = 0, end = 1, speed = 2, halbton = 3, cut = 4, attack = 5, release = 6, halten = 7, laenge_beats = 8, regler = 16, cc = 128 };" in dateien["osc_addresses.h"]
+    # the first nine codes, the regler range and the cc range stay as they were; 80..107 came with the drum rack (tests/test_erz_rack.py)
+    assert "enum class ErzParameter : std::int32_t { begin = 0, end = 1, speed = 2, halbton = 3, cut = 4, attack = 5, release = 6, halten = 7, laenge_beats = 8, regler = 16, pan = 80, " in dateien["osc_addresses.h"]
+    assert "nudge = 106, variante = 107, cc = 128 };" in dateien["osc_addresses.h"]
     assert "schwanz: 'if'" in dateien["osc_addresses.ts"]
-    assert "export const ERZ_PARAMETER = { begin: 0, end: 1, speed: 2, halbton: 3, cut: 4, attack: 5, release: 6, halten: 7, laenge_beats: 8, regler: 16, cc: 128 } as const;" in dateien["osc_addresses.ts"]
+    assert "export const ERZ_PARAMETER = { begin: 0, end: 1, speed: 2, halbton: 3, cut: 4, attack: 5, release: 6, halten: 7, laenge_beats: 8, regler: 16, pan: 80, " in dateien["osc_addresses.ts"]
+    assert "nudge: 106, variante: 107, cc: 128 } as const;" in dateien["osc_addresses.ts"]
 
 
 def test_schwanz_mit_falschem_typ_ist_rot(tmp_path):
@@ -65,3 +68,18 @@ def test_schwanz_mit_falschem_typ_ist_rot(tmp_path):
     falsch.write_text(json.dumps(daten), encoding="utf-8")
     fehler = pruefe_osc.pruefe(vertragstext.VERTRAG, falsch, False)
     assert "/erz/ev: ungültiger Schwanz ix" in fehler
+
+
+# Live capture (plan 2026-12-16, block K): the click, the pad map with its triple tail and the pad event are in the contract
+def test_live_einspielen_adressen_und_pad_schwanz_stehen_in_beiden_erzeugten_dateien():
+    daten = json.loads(OSC.read_text(encoding="utf-8"))
+    nach = {e["adresse"]: e for e in daten["adressen"]}
+    assert nach["/k/live/klick"]["typen"] == ",hsidi" and nach["/k/live/klick"]["richtung"] == "an_kern"
+    assert [f["name"] for f in nach["/k/live/klick"]["felder"]] == ["id", "quelle", "an", "ab_beat", "takte"]
+    assert nach["/k/live/pads"]["typen"] == ",hsii" and nach["/k/live/pads"]["schwanz"]["typen"] == "iii"
+    assert nach["/e/pad"]["typen"] == ",iiiiiihd" and nach["/e/pad"]["richtung"] == "vom_kern"
+    assert [f["name"] for f in nach["/e/pad"]["felder"]] == ["quelle", "kanal", "ton", "vel", "spur", "ton_ziel", "sample", "beat"]
+    dateien = erzeuge_osc.erzeuge(daten)
+    assert 'inline constexpr std::string_view k_live_pads = "iii";' in dateien["osc_addresses.h"]
+    assert "k_live_klick{" in dateien["osc_addresses.h"] and "e_pad{" in dateien["osc_addresses.h"]
+    assert "'/k/live/pads': { typen: ',hsii', schwanz: 'iii'," in dateien["osc_addresses.ts"]

@@ -54,6 +54,14 @@ NODE_SUITE = {"hand": "hand", "conductor": "conductor", "cues": "cues", "cdj": "
               "generator": "generator", "contract/mock_core": "mock_core", "tools": "tools-node"}
 PY_SUITES = {"tools", "workshop", "contract", "carla", "bibliothek", "sound", "starter", "key_energy", "start", "generator",
              "structure_suggestion", "testbench", "ablage", "inhalt", "hand_bruecke", "loops", "quellen", "vorbereitung", "third_party"}
+# The settings gate (djk/tools/einstellungen_pruefen.py) reads the registry, the building block registry, its schema and the machine path baseline, and its test compares the generated
+# files with the registry; the Pins hook calls it. No test names these paths, so they select that one test file instead of escalating.
+EINSTELLUNGEN_PFADE = ("djk/config/einstellungen.json", "djk/config/einstellungen.schema.json", "djk/config/maschinenpfade_bestand.txt",
+                       "djk/config/umgebung.env.beispiel", "docs/veroeffentlichung/public/SETTINGS.md", "djk/tools/pins_follow_up.sh", "djk/config/bausteine.json")
+EINSTELLUNGEN_TEST = "djk/tools/tests/test_einstellungen_pruefen.py"
+# The settings gate also scans shipped code for environment names and unit names (rules 3 to 7: test_echter_baum_gruen runs it over the real tree), so a
+# change to the start scripts or their templates selects that test next to the start-sh suite (they stay selected; only the gate test is added).
+EINSTELLUNGEN_QUELLEN = ("djk/start/",)
 LOCK_NAMEN = {"package.json", "package-lock.json", "requirements.txt", "Cargo.lock", "pnpm-lock.yaml", "yarn.lock", "pytest.ini", "conftest.py"}
 KERN_KOPF = (".h", ".hpp", ".hh", ".inl", ".cmake")
 # Programs with a CMake project of their own (cmake -S djk/<name>, ctest there; the suite carries the folder's name). Nothing of djk/core links them, so a CMake
@@ -630,6 +638,11 @@ def plane(dateien, ui_shards=None, auswahl_fn=auswahl_einstieg, zeilen_fn=None):
         abgeleitet += namen_leser(worte, alle_pfade)
         if namen_leser(worte, alle_pfade, kern=True):
             suites.add("core")      # a core source, test script or CMake file names it (ctest reads contract files by path)
+    for rel in [r for r in dateien if r in EINSTELLUNGEN_PFADE]:
+        extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / EINSTELLUNGEN_TEST)
+        dateien.remove(rel)
+    if any(r.startswith(EINSTELLUNGEN_QUELLEN) and not r.endswith(".md") and (REPO / r).exists() for r in dateien):
+        extra_py.setdefault(schnell.DJK / "tools", set()).add(REPO / EINSTELLUNGEN_TEST)
     doku_node = {}
     for rel in list(dateien):
         if doku(rel):

@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import { element } from './support/dom_mock.mjs';
 import { bindeMitschnitt, uhrText, RUHE_TEXT } from '../public/capture_button.js';
 
-function aufbau(antworten) {
+function aufbau(antworten, opt = {}) {
   const knopf = element('button');
+  const projektKnopf = opt.ohneProjektKnopf ? undefined : element('button');
+  const geoeffnet = [];
   const aufrufe = [];
   const timer = { intervalle: new Map(), timeouts: new Map(), n: 0 };
   const zeit = {
@@ -14,9 +16,12 @@ function aufbau(antworten) {
   };
   let sichtbar = true;
   const ruf = async (methode, pfad, body) => { aufrufe.push(`${methode} ${pfad}`); const a = antworten[`${methode} ${pfad}`]; return typeof a === 'function' ? a(body) : a; };
-  const k = bindeMitschnitt({ knopf, ruf, zeit, sichtbar: () => sichtbar });
+  const melden = [], gewechselt = [];
+  const speicher = opt.speicher ?? (() => { let v = null; return { lies: () => v, schreib: (x) => { v = x; } }; })();
+  const k = bindeMitschnitt({ knopf, projektKnopf, ruf, zeit, sichtbar: () => sichtbar, speicher, melde: (t, f) => melden.push([t, f]), zeigeProduktion: () => gewechselt.push('produktion'),
+    oeffne: opt.oeffne ?? (async (slug) => { geoeffnet.push(slug); return { ok: true }; }) });
   const fertig = () => new Promise((ok) => setImmediate(ok));
-  return { knopf, aufrufe, timer, k, fertig, setzeSichtbar: (v) => { sichtbar = v; }, taktTick: () => { for (const f of [...timer.intervalle.values()]) f(); }, meldungAblaufen: () => { for (const [id, t] of [...timer.timeouts]) { timer.timeouts.delete(id); t.f(); } } };
+  return { knopf, projektKnopf, geoeffnet, melden, gewechselt, speicher, aufrufe, timer, k, fertig, setzeSichtbar: (v) => { sichtbar = v; }, taktTick: () => { for (const f of [...timer.intervalle.values()]) f(); }, meldungAblaufen: () => { for (const [id, t] of [...timer.timeouts]) { timer.timeouts.delete(id); t.f(); } } };
 }
 const STAND_AUS = { code: 200, j: { laeuft: false } };
 
@@ -123,4 +128,165 @@ test('a page server that does not answer shows a line, not a thrown error', asyn
   await a.fertig();
   await a.k.klick();
   assert.match(a.knopf.textContent, /did not answer/);
+});
+
+// ---- TO PROJECT (gap rank 1): after the stop a second key turns the recording into a project, then offers to open it ----
+const O = '/home/x/werke/mitschnitte/';
+const stoppAufbau = (extra = {}, opt = {}) => {
+  let gestoppt = false;
+  return aufbau({
+    'GET /mitschnitt/stand': () => ({ code: 200, j: gestoppt ? { laeuft: false } : { laeuft: true, sekunden: 3, datei: `${O}set-1.wav` } }),
+    'POST /mitschnitt/stopp': () => { gestoppt = true; return { code: 200, j: { ok: true, datei: `${O}set-1.wav`, sekunden: 12, luecken: 0, spruenge: 0 } }; },
+    ...extra,
+  }, opt);
+};
+const PROJEKT_OK = { code: 200, j: { slug: 'set-set-1', name: 'Set set-1', takte: 64, tempo_bpm: 128, versatz_s: 0.4, abschnitte: [{ name: 'A', von_takt: 1, bis_takt: 33 }, { name: 'B', von_takt: 33, bis_takt: 65 }],
+  spuren: [{ spur_id: 's1', name: 'Kick', quelle: 'strudel 1', clips: 3 }], hinweise: ['2 of 9 pattern texts could not be evaluated'] } };
+
+test('TO PROJECT: hidden at first and while a recording runs, shown after the stop', async () => {
+  const a = stoppAufbau();
+  await a.fertig();
+  assert.equal(a.projektKnopf.hidden, true, 'running (the stand says so): no key');
+  await a.k.klick();
+  assert.equal(a.projektKnopf.hidden, false);
+});
+
+test('TO PROJECT: after a stop the key shows, a click posts the recording name and announces the new project', async () => {
+  const a = stoppAufbau({ 'POST /mitschnitt/projekt': PROJEKT_OK });
+  await a.fertig();
+  await a.k.klick();   // the first click while running = stop (the stand says running)
+  assert.equal(a.projektKnopf.hidden, false);
+  assert.equal(a.projektKnopf.textContent, 'TO PROJECT');
+  a.aufrufe.length = 0;
+  await a.projektKnopf.ereignisse.click[0]();
+  assert.deepEqual(a.aufrufe, ['POST /mitschnitt/projekt']);
+  assert.equal(a.knopf.textContent, 'Project created', 'the key is 220 px wide: a short line on it');
+  assert.deepEqual(a.melden, [['Project "Set set-1": 64 bars, 128 BPM, 2 sections', false]], 'the full announcement goes to the message line');
+  assert.match(a.knopf.title, /Project "Set set-1": 64 bars/);
+  assert.match(a.knopf.title, /Kick/);
+  assert.match(a.knopf.title, /2 of 9 pattern texts/);
+  assert.equal(a.projektKnopf.textContent, 'OPEN PROJECT');
+  assert.equal(a.projektKnopf.hidden, false);
+});
+
+test('TO PROJECT: the body carries the plain recording name, the first segment of a cut set', async () => {
+  let body;
+  let gestoppt = false;
+  const a = aufbau({
+    'GET /mitschnitt/stand': () => ({ code: 200, j: gestoppt ? { laeuft: false } : { laeuft: true, sekunden: 3, datei: `${O}lang.wav` } }),
+    'POST /mitschnitt/stopp': () => { gestoppt = true; return { code: 200, j: { ok: true, datei: `${O}lang.wav`, sekunden: 7300, segmente: [{ datei: `${O}lang-01.wav` }, { datei: `${O}lang-02.wav` }] } }; },
+    'POST /mitschnitt/projekt': (b) => { body = b; return PROJEKT_OK; },
+  });
+  await a.fertig();
+  await a.k.klick();
+  await a.projektKnopf.ereignisse.click[0]();
+  assert.deepEqual(body, { datei: 'lang-01.wav' });
+});
+
+test('TO PROJECT: the key is busy during the call (a second click does nothing)', async () => {
+  let n = 0, frei;
+  const a = stoppAufbau({ 'POST /mitschnitt/projekt': () => { n++; return new Promise((ok) => { frei = () => ok(PROJEKT_OK); }); } });
+  await a.fertig();
+  await a.k.klick();
+  const klick = a.projektKnopf.ereignisse.click[0];
+  const p1 = klick();
+  await a.fertig();
+  assert.equal(a.projektKnopf.disabled, true);
+  await klick();
+  assert.equal(n, 1);
+  frei(); await p1;
+  assert.equal(a.projektKnopf.disabled, false);
+});
+
+test('TO PROJECT: a refusal shows its reason text on the main key and the key stays for another try', async () => {
+  const a = stoppAufbau({ 'POST /mitschnitt/projekt': { code: 404, j: { ok: false, grund: 'kein_journal', text: 'this recording has no set journal', detail: 'set-1.set.jsonl' } } });
+  await a.fertig();
+  await a.k.klick();
+  await a.projektKnopf.ereignisse.click[0]();
+  assert.equal(a.knopf.textContent, 'this recording has no set journal');
+  assert.equal(a.knopf.classList.contains('fehler'), true);
+  assert.equal(a.knopf.title, 'set-1.set.jsonl');
+  assert.equal(a.projektKnopf.hidden, false);
+  assert.equal(a.projektKnopf.textContent, 'TO PROJECT');
+});
+
+test('TO PROJECT: OPEN PROJECT opens the new slug through the host and hides the key; a refusal keeps it', async () => {
+  const a = stoppAufbau({ 'POST /mitschnitt/projekt': PROJEKT_OK });
+  await a.fertig();
+  await a.k.klick();
+  await a.projektKnopf.ereignisse.click[0]();
+  await a.projektKnopf.ereignisse.click[0]();
+  assert.deepEqual(a.geoeffnet, ['set-set-1']);
+  assert.deepEqual(a.gewechselt, ['produktion'], 'after OPEN PROJECT the page switches to the PRODUCTION view');
+  assert.equal(a.projektKnopf.hidden, true);
+  assert.equal(a.speicher.lies(), null, 'the stored offer is gone once the project is open');
+  assert.match(a.knopf.textContent, /Opened/);
+});
+
+test('TO PROJECT: a refused open shows the text and keeps OPEN PROJECT', async () => {
+  const a = stoppAufbau({ 'POST /mitschnitt/projekt': PROJEKT_OK }, { oeffne: async () => ({ ok: false, text: 'a freeze is running' }) });
+  await a.fertig();
+  await a.k.klick();
+  await a.projektKnopf.ereignisse.click[0]();
+  await a.projektKnopf.ereignisse.click[0]();
+  assert.equal(a.knopf.textContent, 'a freeze is running');
+  assert.deepEqual(a.gewechselt, [], 'a refused open does not switch the view');
+  assert.equal(a.projektKnopf.hidden, false);
+  assert.equal(a.projektKnopf.textContent, 'OPEN PROJECT');
+});
+
+test('TO PROJECT: a new recording hides the key again', async () => {
+  const a = stoppAufbau({ 'POST /mitschnitt/start': { code: 200, j: { ok: true, datei: `${O}set-2.wav` } } });
+  await a.fertig();
+  await a.k.klick();
+  assert.equal(a.projektKnopf.hidden, false);
+  a.meldungAblaufen(); await a.fertig();
+  await a.k.klick();   // start
+  assert.equal(a.projektKnopf.hidden, true);
+});
+
+test('TO PROJECT: a recording that ended by itself (stand: beendet) offers the key too', async () => {
+  const a = aufbau({ 'GET /mitschnitt/stand': { code: 200, j: { laeuft: false, beendet: { datei: `${O}voll.wav`, ende: 'disk_voll', sekunden: 5 } } } });
+  await a.fertig();
+  assert.equal(a.projektKnopf.hidden, false);
+});
+
+test('without a TO PROJECT key in the page the REC MIX key works as before', async () => {
+  const a = stoppAufbau({}, { ohneProjektKnopf: true });
+  await a.fertig();
+  await a.k.klick();
+  assert.equal(a.knopf.textContent, 'Saved: set-1.wav');
+});
+
+const neuerSpeicher = () => { let v = null; return { lies: () => v, schreib: (x) => { v = x; } }; };
+
+test('TO PROJECT: the offer survives a page reload; a project already made comes back as OPEN PROJECT', async () => {
+  const speicher = neuerSpeicher();
+  const a = stoppAufbau({ 'POST /mitschnitt/projekt': PROJEKT_OK }, { speicher });
+  await a.fertig();
+  await a.k.klick();
+  assert.deepEqual(speicher.lies(), { datei: 'set-1.wav', slug: null });
+  const b = aufbau({ 'GET /mitschnitt/stand': STAND_AUS, 'POST /mitschnitt/projekt': PROJEKT_OK }, { speicher });   // the reloaded page
+  await b.fertig();
+  assert.equal(b.projektKnopf.hidden, false);
+  assert.equal(b.projektKnopf.textContent, 'TO PROJECT');
+  b.aufrufe.length = 0;
+  await b.projektKnopf.ereignisse.click[0]();
+  assert.deepEqual(b.aufrufe, ['POST /mitschnitt/projekt'], 'the stored recording name is posted');
+  assert.deepEqual(speicher.lies(), { datei: 'set-1.wav', slug: 'set-set-1' });
+  const c = aufbau({ 'GET /mitschnitt/stand': STAND_AUS }, { speicher });   // reloaded again after the project was made
+  await c.fertig();
+  assert.equal(c.projektKnopf.textContent, 'OPEN PROJECT');
+  await c.projektKnopf.ereignisse.click[0]();
+  assert.deepEqual(c.geoeffnet, ['set-set-1']);
+  assert.equal(speicher.lies(), null);
+});
+
+test('TO PROJECT: a stored offer is dropped when a recording runs (the page was reloaded during a new one)', async () => {
+  const speicher = neuerSpeicher();
+  speicher.schreib({ datei: 'alt.wav', slug: null });
+  const a = aufbau({ 'GET /mitschnitt/stand': { code: 200, j: { laeuft: true, sekunden: 4, datei: `${O}neu.wav` } } }, { speicher });
+  await a.fertig();
+  assert.equal(a.projektKnopf.hidden, true);
+  assert.equal(speicher.lies(), null);
 });

@@ -60,6 +60,13 @@ export async function starteBrowser({ breite = 1920, hoehe = 1080, sichtbar = nu
     async maus(type, x, y, extra = {}) {
       await sende('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra });
     },
+    // A real key press (down + up) with modifiers (bit mask: alt 1, ctrl 2, meta 4, shift 8); `code` like 'KeyZ'. `text` stays empty: a shortcut types nothing.
+    async taste(key, code, modifiers = 0) {
+      const vk = key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0;
+      const k = { key, code, modifiers, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk };
+      await sende('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...k });
+      await sende('Input.dispatchKeyEvent', { type: 'keyUp', ...k });
+    },
     async mitte(selektor) {
       return b.werte(`(() => { const e = document.querySelector(${JSON.stringify(selektor)}); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; })()`);
     },

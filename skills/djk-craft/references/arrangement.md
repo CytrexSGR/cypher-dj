@@ -475,8 +475,8 @@ more work is hair-splitting. Even a weak track is worth finishing to the end, th
 **Vary:** Render the instruments early so sound design does not reopen. Listen to every part alone for 20 seconds; a weak one
 goes back to the idea stage, not to the mix.
 
-**Check:** `proj_export` returns `lufs_i`, `lra`, `true_peak_dbtp`; the length matches. `proj_version_sichern` keeps the state.
-The human decides the verdict.
+**Check:** an export reads without clipping (`mix.md` X13) and its length matches. Save a version before the export
+(`proj_version_sichern`; it is never tidied away). The human decides the verdict. A track that goes out: A23, then `djk-release`.
 
 **Pitfall:** Treating the checklist as a quality grade. It finds holes, not beauty.
 
@@ -660,3 +660,31 @@ why you started elsewhere.
 
 **Pitfall:** Taking this as a law. A genre whose drums are its identity may start with the drums; say which order you chose and
 why, and let the ear overrule it.
+
+## A23: A track made to go out: the ending and the loudness posture
+
+**When:** the human says the track is released, streamed or sent to a channel, and nobody will mix it out of the last bar.
+
+**Play:** decide both before the master move; the table gives a starting point per group of genres:
+
+| Genre | The ending | Tail after the last sound | Loudness posture |
+|---|---|---|---|
+| club pulse: techno, house, acid, drum and bass (G1 to G12, G14, G18) | remove parts in the order of A21 and end on the kick or the last hat on a bar line (A5) | 0 to 4 beats; more only when the last hit has a reverb | the level comes from the master chain (X13): the limiter takes about 3 dB at most; do not push further |
+| dub (G3, G13) | throw the last chord or horn into the delay and stop writing | until the last echo is under the floor: 16 to 32 beats | measure after the tail is in: the repeats take headroom |
+| ambient and drone (G15) | one part leaves per phrase, the pad last | the longest reverb decay of the last part in seconds x BPM / 60, rounded up (2.8 s at 124 BPM is 6 beats); often 32 to 64 | no loudness chase: read the true peak and leave the integrated value alone |
+| song forms (G16, G17) | end on the last chorus or one final hit | 4 to 8 beats of room | as club pulse, but the step from verse to chorus stays: do not squash it |
+
+The loudness number is not a genre rule. Start at the values of X13 (a true peak of -1 dBTP at most, about -14 LUFS integrated for
+streaming). A finished piece the human likes is a comparison, not a target: another track has other dynamics, so read the peak to
+short-term loudness ratio (PSR) and the platform convention instead of copying its `lufs_i` (Snoman 2025, PSR and PLR; `djk-release`
+step 3). Starting values from the rules above and from X25, not measured here; the human's ear decides.
+
+**Why it works:** a tail that is cut sounds like a mistake, and one that rings longer than the music sounds like a forgotten fader. The
+ending belongs to the track, the loudness to the master chain: write the first, measure the second.
+
+**Vary:** a longer tail for a track that should end soft, none for one that should end on the beat. The export carries it as
+`ausklang_beats` (0 to 64; `djk-release`).
+
+**Check:** the last bar of the export file: no tail cut, and no silence of more than one bar after the music.
+
+**Pitfall:** a fade on the master to hide an ending that was never written (A5).

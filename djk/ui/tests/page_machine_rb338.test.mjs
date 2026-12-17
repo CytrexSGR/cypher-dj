@@ -73,7 +73,7 @@ test('16 step keys with the note names of the cell; rests, ties and marks', asyn
   assert.equal(alle('button.rb-schritt').length, 16);
   assert.equal(schritt(0).querySelectorAll('.rb-name')[0].textContent, 'c1');
   assert.equal(schritt(1).querySelectorAll('.rb-name')[0].textContent, 'd1');
-  assert.ok(schritt(1).querySelectorAll('.rb-marken')[0].textContent.includes('ACC'));
+  assert.ok(schritt(1).classList.contains('akzent'), 'accent shown by the master design class');
   assert.equal(schritt(3).querySelectorAll('.rb-name')[0].textContent, '—', 'tie');
   assert.equal(schritt(5).querySelectorAll('.rb-name')[0].textContent, '·', 'rest');
   assert.equal(tonName(60), 'c3');
@@ -165,13 +165,30 @@ test('LEN 8 writes laenge_beats 2 and drops the notes behind the new end', async
   await aufbau();
   const z = frischeZelle(); z.noten.push({ id: 'n9', ton: 41, vel: 100, beat: 3, laenge: 0.125 });
   await aufbau({ zelle: z });
-  const f = eins('input.rb-len');
+  const f = eins('select.rb-len');
   f.value = '8';
   f.dispatch('change'); await warte();
   assert.equal(posts().length, 1, 'STEPS stays a whole-cell write');
   assert.equal(posts()[0].koerper.zelle.laenge_beats, 2);
   assert.ok(posts()[0].koerper.zelle.noten.every((n) => n.beat < 2));
   assert.equal(alle('button.rb-schritt').filter((b) => b.disabled).length, 8);
+});
+
+test('STEPS is a choice of 4, 8, 16, 32: no number field, a length from before shows as a disabled option, a new cell has 16', async () => {
+  const wahl = () => alle('select.rb-len option').map((o) => [o.getAttribute('value'), o.disabled === true]);
+  const waehle = async (n) => { const f = eins('select.rb-len'); f.value = String(n); f.dispatch('change'); await warte(); };
+  await aufbau();
+  assert.equal(alle('input.rb-len').length, 0);
+  assert.equal(eins('select.rb-len').value, '16');
+  assert.deepEqual(wahl(), [['4', false], ['8', false], ['16', false], ['32', false]]);
+  for (const frei of ['2', '3', '12', '64', '']) await waehle(frei);
+  assert.equal(posts().length, 0, 'a value outside the choice writes nothing');
+  await waehle(32); assert.equal(posts()[0].koerper.zelle.laenge_beats, 8);
+  await aufbau({ zelle: { ...frischeZelle(), laenge_beats: 3 } });   // 12 steps
+  assert.equal(eins('select.rb-len').value, '12');
+  assert.deepEqual(wahl(), [['4', false], ['8', false], ['12', true], ['16', false], ['32', false]]);
+  await waehle(12); assert.equal(posts().length, 0, 'the disabled option is never written back');
+  await waehle(4); assert.equal(posts()[0].koerper.zelle.laenge_beats, 1);
 });
 
 test('a knob drag of three moves: three live calls, nothing written until pointer up, then ONE write with regler.cutoff', async () => {
@@ -272,14 +289,14 @@ test('the running light sits on the step of the clock while the edit pattern pla
   stand.lauf = { muster: 1, ab_beat: 8, wartend: null, durchlauf: 0 };
   beat = 9.3;   // 1.3 beats into a 4 beat cell = step 5
   face.zeichne();
-  const an = alle('button.rb-schritt').map((b, i) => (b.classList.contains('laeuft') ? i : -1)).filter((i) => i >= 0);
+  const an = alle('button.rb-schritt').map((b, i) => (b.classList.contains('lauf') ? i : -1)).filter((i) => i >= 0);
   assert.deepEqual(an, [5]);
   beat = 13.3;   // the next pass
   face.zeichne();
-  assert.ok(schritt(5).classList.contains('laeuft'));
+  assert.ok(schritt(5).classList.contains('lauf'));
   edit = 2;
   face.zeichne();
-  assert.equal(alle('button.rb-schritt').filter((b) => b.classList.contains('laeuft')).length, 0, 'another pattern is edited');
+  assert.equal(alle('button.rb-schritt').filter((b) => b.classList.contains('lauf')).length, 0, 'another pattern is edited');
 });
 
 test('a cell with notes the face does not show carries the hint line', async () => {
@@ -657,7 +674,7 @@ test('computer keys and accent', async () => {
 
 test('computer keys leave text fields and other units alone', async () => {
   await recAufbau(); scharf(2);
-  const feldEl = feld(2, 'input.rb-len');
+  const feldEl = feld(2, 'select.rb-len');
   feldEl.dispatch('keydown', { key: 'x' }); await warte();
   assert.equal(noten().length, 0, 'typing into STEPS is no note');
   attrappe.anrufe.length = 0;
@@ -730,13 +747,13 @@ test('REC reports the focus', async () => {
 
 test('REC disables STEPS', async () => {
   await recAufbau();
-  assert.ok(!feld(1, 'input.rb-len').disabled && !feld(2, 'input.rb-len').disabled);
+  assert.ok(!feld(1, 'select.rb-len').disabled && !feld(2, 'select.rb-len').disabled);
   scharf(2);
-  assert.ok(feld(2, 'input.rb-len').disabled);
-  assert.equal(feld(2, 'input.rb-len').title, 'Stop REC to change the length');
-  assert.ok(!feld(1, 'input.rb-len').disabled);
+  assert.ok(feld(2, 'select.rb-len').disabled);
+  assert.equal(feld(2, 'select.rb-len').title, 'Stop REC to change the length');
+  assert.ok(!feld(1, 'select.rb-len').disabled);
   stand.spuren[1].aufnahme = null; face.zeichne();
-  assert.ok(!feld(2, 'input.rb-len').disabled);
+  assert.ok(!feld(2, 'select.rb-len').disabled);
 });
 
 test('the step editor keys do not edit while REC is lit', async () => {
@@ -920,4 +937,17 @@ test('KEYS marks the focused unit', async () => {
   const css = ctlMarkeStil(ctlMarkeSpur({ fokus: { spur_id: 's2' }, plaetze: [{ folgen: true }] }));
   assert.match(css, /\.rb-einheit-kopf\[data-spur="s2"\]::after \{ content: "KEYS"/);
   assert.doesNotMatch(css, /data-spur="s1"/, 'only the focused unit');
+});
+
+test('ghost steps and the count-in: open notes are dashed steps of the unit, the count-in number shows beside the grid', async () => {
+  await recAufbau();
+  scharf(2, { geister: [{ schritt: 1, ton: 40 }, { schritt: 5, ton: 43 }], einzaehl: 3, pass: 1, offen: 2 });
+  const gitter = einheit(2).querySelectorAll('button.rb-schritt');
+  assert.deepEqual(gitter.map((b, i) => (b.classList.contains('geist') ? i : -1)).filter((i) => i >= 0), [1, 5]);
+  const badge = feld(2, '.al-einzaehl');
+  assert.equal(badge.hidden, false); assert.equal(badge.textContent, 'COUNT-IN 3');
+  assert.equal(einheit(2).querySelectorAll('button.rb-rec').length, 1, 'one REC key in the unit');
+  scharf(2, { geister: [], einzaehl: null });
+  assert.equal(einheit(2).querySelectorAll('button.rb-schritt').filter((b) => b.classList.contains('geist')).length, 0);
+  assert.equal(feld(2, '.al-einzaehl').hidden, true);
 });

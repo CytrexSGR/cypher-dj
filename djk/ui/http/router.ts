@@ -5,6 +5,7 @@
 // bekommt eine tief eingefrorene Kopie der Felder, denn vomKern legt dieselben Felder in stand.* ab und verteilt sie an /strom.
 import type http from 'node:http';
 import type { Projekt } from '../project/model.ts';
+import type { MaschinenWerte } from '../areas/live/machine_values.ts';
 
 export type Methode = 'GET' | 'POST' | '*';
 export type Schutz = 'offen' | 'fremdePost';   // fremdePost: bei POST 415 nur_json / 403 fremde_herkunft vor dem Handler (http/transport.ts)
@@ -15,6 +16,11 @@ export interface Route {
   schutz: Schutz;
   handler: Handler;
   offenErlaubt?: true;   // nur für eine POST-/*-Route, die bewusst ohne fremdePost-Prüfung bleibt (heute keine)
+  // "Art: Grund" (Art = Diagnose | Lesedoppel | Altpfad | Brücke | Absicht, Grund mindestens 20 Zeichen): the page has no caller for this route on purpose.
+  // Read by tests/ui_aufrufer_pflicht.test.mjs (the guard: every route needs a caller in ui/public, this mark or a line in tools/ui_luecken.txt).
+  // Set it at the registration (`{ ...post('/x', h), nurAgent: 'Diagnose: ...' }`), never inside a shared helper.
+  // On a registration with a path list (`['/deck/start', '/deck/stopp']`) it covers the paths of the list that have no caller.
+  nurAgent?: string;
 }
 // ereignis (Spec D1 2.10): optionaler Haken. Der Server ruft ihn am Ende von vomKern für jedes Kern-Ereignis auf (nach der Zustands-
 // führung, vor dem Durchreichen an /strom, auch für Adressen, die nicht durchgereicht werden). So empfängt proj /e/regler und /zustand/arr.
@@ -64,6 +70,9 @@ export interface BereichKontext {
   deck?: DeckBruecke;   // learn page targets: only the server provides it
   baukasten?: BkBruecke;   // S17: optional, only the server and test contexts that need graphs provide it
   projekt?(): Projekt | null;   // the open project (read-only view of the live state), null without one; optional like baukasten
+  // S4 (controller focus): the sounding value, the edited cell and the hand write of a groove machine track, answered by the machine area (areas/live/machine.ts);
+  // optional like baukasten, absent in a test context. A track that is no machine track answers undefined / false.
+  maschine?: MaschinenWerte;
 }
 
 const trifft = (r: Route, pfad: string): boolean =>
@@ -103,6 +112,8 @@ export class Router {
     for (const { route } of this.eintraege) if ((route.methode === '*' || route.methode === methode) && trifft(route, pfad)) return route;
     return null;
   }
+  // The whole table incl. the route objects (pattern functions, nurAgent) for the guard test tests/ui_aufrufer_pflicht.test.mjs; liste() stays the pinned shape.
+  tabelle(): readonly { bereich: string; route: Route }[] { return this.eintraege; }
   liste(): { bereich: string; methode: Methode; pfad: string; schutz: Schutz }[] {
     return this.eintraege.map(({ bereich, route: r }) => ({ bereich, methode: r.methode, schutz: r.schutz,
       pfad: typeof r.pfad === 'string' ? r.pfad : typeof r.pfad === 'function' ? '(muster)' : r.pfad.join('|') }));

@@ -1,9 +1,8 @@
 # Sound: choosing and shaping it
 
 How to pick a sound for a part, shape it with envelope, filter, drive and space, layer two sounds, find a preset in this studio and
-stay inside the voice budget. Sound comes after the notes hold (rule 2 in `SKILL.md`). Fields in a pattern: `cutoff` and `resonance`
-play on an RB-338 track or a Baukasten graph with such a knob, `room` and `delay` need a send to a hall or delay return; anything
-else is ignored and the answer of `jam` says so.
+stay inside the voice budget. Sound comes after the notes hold (rule 2 in `SKILL.md`). Which pattern fields reach the sound
+(`cutoff`, `resonance`, `room`, `delay`) is stated once, in `SKILL.md`, "Writing a card's pattern".
 
 ## K1: Notes first, then the sound
 
@@ -342,6 +341,10 @@ reads the exported file itself.
 
 **Pitfall:** a long tail that overlaps the next kick, or a kick tuned right next to the bass fundamental.
 
+Source: Snoman 2025, techno kick: a kick synth starts from a sine of about 40 to 50 Hz with a positive pitch envelope, a fast
+amplitude attack and a slower decay that makes the body. The same book tunes a TR-808 kick to the key by ear against a held synth
+tone, then lengthens the decay (the weight rises) and compresses with a slow attack so the tail comes up, and so uses it as the bass.
+
 ## K15: The dub chord: echo and room on sends
 
 **When:** "dub", or a chord needs to float and move without more notes.
@@ -418,7 +421,8 @@ listens for phase cancellation on the low notes.
 **When:** the studio crackles or drops out after you add a sound, or you plan a busy arrangement.
 
 **Play:** count before adding. A monophonic Baukasten graph is one voice. A polyphonic graph (a chord pad, a poly synth) counts
-as four. Stay around five voices in total. Each rack member counts as its own graph.
+as four. Stay around five voices in total (a starting value measured when the catalogue was smaller; unchecked for the newer
+instruments, so watch `oszilloskop` for clicks after each one comes in). Each rack member counts as its own graph.
 When something must go: take one voice away before adding another, then replace a poly pad with a mono sound, or play fewer layers.
 In a project, bounce a finished part to audio (`proj_bounce`) and free its voices.
 
@@ -442,19 +446,21 @@ instruments. The human listens for ticks at note starts.
 **When:** "give me a warmer pad", "something like a dark dub bass", or a sound needs a starting point.
 
 **Play:** the path through the tools, one step at a time.
-1. Instruments: `graphen {text: "pad"}`. One-shots and loops: `klaenge`. Presets: `presets_suchen` covers every instrument and
+1. Instruments: `graphen {text: "pad"}`; `graphen {name}` lists the knobs of one, `graph_plaetze` every place that can hold a graph with
+   the knobs of what is loaded there. One-shots and loops: `klaenge`. Presets: `presets_suchen` covers every instrument and
    effect of the register (Baukasten graphs, the RB-338, the built-in EQ, reverb, saturation and compressor stages), so use it for an effect too: `familie`,
    `geraet`, `charakter`, `genre`, `energie`, `text`. A word outside the vocabulary returns the allowed ones. `graphen` tells
    you what an instrument is (`text`); for an effect it gives the name and the knobs only.
 2. `presets_lesen {id}` shows what it sets.
 3. `preset_vorhoeren {id}` plays a short preview on the human's headphones. No audio returns to you, so ask them and report only
-   what you measured.
-4. `presets_anwenden {id, ziel}` puts it on a track (one undo step; with `graph_laden` it loads its own instrument).
-   An effect device that you load by a tool, or that sits as a new insert stage, starts at the values of its panel (Mix, a scale, a delay
-   time), exactly as on the page; a value you give in the same request wins, and a stage that is already stored keeps its values. Apply a
-   factory preset (each of the newer effects has three) to move from the designed start to a character.
+   what you measured. More than two candidates: put the ids from `presets_suchen` on the listening bench instead
+   (`hoerbank {ids}`, speakers or headphones, the human keys through them and judges each; read `hoerbank_urteile` after).
+4. `presets_anwenden {id, ziel}` puts it on a track (one undo step; with `graph_laden` it loads its own instrument). A new effect
+   starts at the values of its panel; apply one of its factory presets (each of the newer effects has three) to move from the designed
+   start to a character. The details of loading are in `djk-production` and `djk-live`.
 5. Fine-tune with words on an RB-338 (`geraet_richtung`: `bright`, `dark`, `aggressive`, `soft`, `tight`, `deep`), or on a Baukasten
-   track with `klang_runde`, which offers three variants next to the current one and lets you hear each.
+   track with `klang_runde`, which offers three variants next to the current one and lets you hear each (live on a stream, and in a
+   project on the chosen Cypher Modular track).
 6. If it is good, keep it with `presets_speichern`.
 
 **Why it works:** searching by character narrows the field to a few presets, listening decides, and the word steps give small safe
@@ -575,6 +581,15 @@ from those tools, not from this list.
 | `synth-phoenix` | a recorded sound should be played on the keys, frozen at one moment, run backwards or morphed into a second sound |
 | `synth-hydra` | electric pianos, bells, FM basses, metallic hits, plucks, brass stabs, organs: six-operator FM |
 | `synth-sylphe` | pads that scan a recording, clouds and shimmers, frozen vowel choirs, noise textures, rhythmic stutters |
+| `synth-greif`, `synth-greif2` | a wavetable lead or bass: three tables, phase modulation, warp and chaos; `synth-greif2` has tables built so that Position alone sweeps from plain to buzz, formant growl and hard sync |
+| `synth-kraken` | a semi-modular voice (oscillators and filters, a folder and a gate, cross modulation) for a lead or bass that should change character with one knob |
+| `synth-neuro`, `bass-reese` | a reese or neuro bass: detuned saws, FM, fold, formant and filter moves; `synth-neuro` is the full machine, `bass-reese` the plain dark one |
+| `synth-mono`, `synth-poly` | `synth-mono` a full mono voice for a bass or lead (two oscillators, sub, five filter types); `synth-poly` a unison poly voice for stabs, supersaws and pads |
+| `pad-jitter` | a chorus pad whose pitch and level drift slowly per voice: a chord that stays alive without a lane |
+| `vcsl-grand-piano`, `-upright-piano`, `-harpsichord`, `-pipe-organ`, `-vibraphone` | an acoustic keyboard sound from CC0 recordings, no patch to design; the upright is close and woody, the harpsichord short and bright |
+| `drum-synth` | eight drum recipes as pads (kick, snare, clap, hats, tom, rim, cymbal) with knobs per pad: a whole synthetic kit from one graph on one stream |
+| `lowline-stimme`, `rawline-stimme` | the mono bass voice and the acid voice behind the groove machines LOWLINE and RAWLINE; slide and accent come from the machine's lanes (`machines.md` N1) |
+| `synth-golem` | physical models: guitar and harp strings (nylon, steel, palm mute), mallet bars, tuned bells, glass, membranes and plates, struck, bowed or blown, with a coupled body |
 | `takt-stimme` | one sample as a voice with a filter machine, bit reduction, overdrive and three synced LFOs (the voice of the groove box) |
 | `bass-wobble-mod` | a wobble bass: a velocity-scaled LFO and envelope on the cutoff |
 | `fx-fdn` | a reverb of eight delay lines that stays stable at every setting; Decay sets the length, Mod breaks up metallic ringing |
@@ -588,6 +603,11 @@ from those tools, not from this list.
 | `fx-kennlinie` | a dynamics curve with a signed slope: compress, flatten, expand, or reverse (louder in, quieter out); no mix knob |
 | `fx-eq4` | a flat-starting four-band utility EQ: low shelf, two bells, high shelf |
 | `fx-eq-pult` | the console colour of a passive tube program EQ: low boost and cut, a high bell, a high cut |
+| `fx-rotor` | a rotary speaker with its own rotor and horn speeds, brake and slow-down (K33) |
+| `fx-resonator` | a tuned resonator: Tune, Material, Brightness and Inharmonicity make the input ring like struck metal or wood |
+| `fx-vocoder-robot` | a robot voice: the input is held to a pitch (Root), with a knob for the hiss (Zisch) |
+| `fx-takt-pump` | a pump on one knob (Pump depth), the groove box's way to make a part breathe with the beat |
+| `fx-lofi-sp1200` | the lo-fi of an old sampler: Bits and Rate |
 
 **Why it works:** each line says what the device does to the sound, so the choice is made by the musical need and the
 search only confirms the name.
@@ -595,10 +615,11 @@ search only confirms the name.
 **Vary:** put a reverb of the list after an echo (K15) instead of a plain `room`; widen with `fx-micropitch` and keep the bass
 mono (K16).
 
-**Check:** the device docs call these sounds not yet judged by ear. After loading, measure with `pegel` and `spektrum`, ask the
+**Check:** most effect devices were played and kept by the owner in the listening bench 2026-12-16 (quick pass); fx-resonator, fx-vocoder-robot, fx-takt-pump and fx-lofi-sp1200 are still not heard. After loading, measure with `pegel` and `spektrum`, ask the
 human, and report only what you measured (K19 step 3).
 
-**Pitfall:** loading a flagship on a track that is already full (K18), or widening a bass.
+**Pitfall:** loading a flagship on a track that is already full (K18), or widening a bass. A name that is missing here is not missing
+in the studio: `graphen {art: "instrument"}` or `{art: "effekt"}` lists the whole catalogue (192 instruments, 79 effects when this was written).
 
 ## K24: The dub chord by ear: a build path
 
@@ -606,7 +627,7 @@ human, and report only what you measured (K19 step 3).
 
 **Play:** `klang_runde` with `bauweg` runs ten stations in order on the track. Each station offers up to three structural
 changes next to the current sound A, and each answers one musical question. The operation (starting, listening, picking, the
-refusals) is in `djk-production`; this is the musical side.
+refusals) is in `djk-production`; this is the musical side. The round runs live and, in a project, on the chosen Cypher Modular track.
 
 | Station | The question | Offered |
 |---|---|---|

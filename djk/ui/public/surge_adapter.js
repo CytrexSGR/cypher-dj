@@ -61,7 +61,7 @@ export function surgeAdapter(gruppe, opt) {
 // Plan 2026-11-11 task 9: the button that asks the Surge host to show or hide Surge's own editor window (host command `fenster`, POST /klang fenster).
 /** Markup of the header button; `an`: Surge's window is shown (as far as this page knows). */
 export const SURGE_FENSTER = '[data-surge-fenster]';
-export const surgeFensterKnopf = (an) => `<button type="button" class="fp-fenster" data-surge-fenster aria-pressed="${an ? 'true' : 'false'}" title="${an ? 'Close' : 'Open'} the real Surge window on the studio screen">${an ? 'Close' : 'Open'} Surge window</button>`;
+export const surgeFensterKnopf = (an) => `<button type="button" class="fp-fenster tb tb-klein${an ? ' an' : ''}" data-surge-fenster aria-pressed="${an ? 'true' : 'false'}" title="${an ? 'Close' : 'Open'} the real Surge window on the studio screen">${an ? 'Close' : 'Open'} Surge window</button>`;
 const FENSTER_GRUND = { anzeige_unerreichbar: 'DISPLAY is set but not reachable from the host (wrong display or authority)', keine_anzeige: 'the host has no display (restart the Surge host unit from the studio script)', kein_fenster: 'this Surge build has no editor window' };
 /** Sends the request; answers {an: whether the window is shown now, hinweis: a line for under the header ('' when all is well)}. The host's reason is shown, never swallowed. */
 export async function surgeFensterSenden(post, gruppe, an) {

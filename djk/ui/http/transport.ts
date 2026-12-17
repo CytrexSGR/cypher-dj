@@ -11,7 +11,17 @@ export function fremdePost(q: http.IncomingMessage, port: number, auch?: string)
   return herkunftOk(q.headers.origin, port, auch) ? null : 403;
 }
 
+// Broadcast page (regie event): what a request carried and what the handler answered, kept per request/response object so a tap
+// after the handler can read both. Weak: nothing is held past the request.
+const KOERPER_GELESEN = new WeakMap<http.IncomingMessage, Record<string, unknown>>();
+const ANTWORT_GESENDET = new WeakMap<http.ServerResponse, unknown>();
+export function gelesenerKoerper(q: http.IncomingMessage): Record<string, unknown> | null { return KOERPER_GELESEN.get(q) ?? null; }
+/** For body readers outside this file (areas/proj/area.ts leseKoerper): keep the parsed body so the regie tap sees it too. */
+export function merkeKoerper(q: http.IncomingMessage, j: Record<string, unknown>): void { KOERPER_GELESEN.set(q, j); }
+export function gesendeteAntwort(a: http.ServerResponse): unknown { return ANTWORT_GESENDET.get(a); }
+
 export function json(a: http.ServerResponse, code: number, daten: unknown): void {
+  ANTWORT_GESENDET.set(a, daten);
   a.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   a.end(JSON.stringify(daten));
 }
@@ -30,6 +40,7 @@ export async function koerper(q: http.IncomingMessage): Promise<Record<string, u
   for await (const teil of q) { s += teil; if (s.length > 32768) throw new Error('zu groß'); }
   const j = JSON.parse(s || '{}') as unknown;
   if (typeof j !== 'object' || j === null || Array.isArray(j)) throw new Error('kein Objekt');
+  KOERPER_GELESEN.set(q, j as Record<string, unknown>);
   return j as Record<string, unknown>;
 }
 

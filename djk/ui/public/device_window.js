@@ -75,7 +75,7 @@ export function controllerBelegung({ zuordnungen, katalog, controller, basis, sp
   if (typeof basis !== 'string' || basis === '') return [];
   const aus = [];
   const knopfVon = (z) => Number(z.pfad.slice(basis.length));
-  const nameVon = (z) => { const n = String(z.name ?? ''); return (spurName && n.startsWith(`${spurName} `) ? n.slice(spurName.length + 1) : n) || `Knob ${knopfVon(z)}`; };
+  const nameVon = (z) => { const n = String(z.name ?? ''); return (spurName && n.startsWith(`${spurName} `) ? n.slice(spurName.length + 1) : n) || `Param ${knopfVon(z)}`; };
   const boxVon = (z) => (Number.isInteger(z?.box) && z.box >= 0 ? { box: z.box } : {});   // the panel section index the server found for the knob (GET /lernen `box`)
   for (const c of controller ?? []) {
     const eigene = (zuordnungen ?? []).filter((z) => z.platz === c.platz && typeof z.pfad === 'string' && z.pfad.startsWith(basis) && /^[0-9]+$/.test(z.pfad.slice(basis.length)));
@@ -110,7 +110,7 @@ export function bindeGeraetFenster(opt) {
   hinweis.setAttribute('role', 'status'); meldung.setAttribute('role', 'status');
   const platte = el('div', 'gf-platte'), streifen = el('div', 'gf-ctl');
   streifen.hidden = true;
-  const folgeKnopf = el('button', 'gf-folgen', 'FOLLOW');
+  const folgeKnopf = el('button', 'gf-folgen tb tb-klein tb-folge', 'FOLLOW');
   folgeKnopf.type = 'button';
   const zeigeFolgen = () => {
     folgeKnopf.classList.toggle('an', folgt); folgeKnopf.setAttribute?.('aria-pressed', String(folgt));
@@ -238,7 +238,7 @@ export function bindeGeraetFenster(opt) {
     // LEARN sits next to SAVE MAPPING (2026-11-18, Andreas); a Baukasten synth with nothing mapped yet gets the head line alone, so LEARN is always there
     const kannLernen = zuletzt?.art === 'ok' && zuletzt.spur?.geraet?.art === 'intern' && zuletzt.spur.geraet.name === 'bk';
     const lernKnopf = () => {
-      const k = el('button', lernen.an() ? 'gf-ctl-lernen an' : 'gf-ctl-lernen', 'LEARN');
+      const k = el('button', lernen.an() ? 'gf-ctl-lernen tb tb-klein tb-lernen an' : 'gf-ctl-lernen tb tb-klein tb-lernen', 'LEARN');
       k.type = 'button';
       k.title = lernen.an() ? 'LEARN on: click a knob, then move a control on your controller. Click to stop' : 'MIDI learn: click, then a knob, then move a control on your controller';
       k.setAttribute?.('aria-pressed', String(lernen.an()));
@@ -256,11 +256,11 @@ export function bindeGeraetFenster(opt) {
     }
     streifen.replaceChildren(...belegung.map((b) => {
       const block = el('div', 'gf-ctl-geraet');
-      const kopfzeile = el('div', 'gf-ctl-kopf'), sichern = el('button', 'gf-ctl-sichern', 'SAVE MAPPING');
+      const kopfzeile = el('div', 'gf-ctl-kopf'), sichern = el('button', 'gf-ctl-sichern tb tb-klein', 'SAVE MAPPING');
       sichern.type = 'button';
       sichern.title = 'Keep this mapping for this synth: FOLLOW loads it whenever a track with this synth is in front';
       sichern.addEventListener?.('click', () => { void sichereBelegung(b.platz); });
-      const klappe = el('button', 'gf-ctl-klappe', zu ? 'SHOW' : 'HIDE');
+      const klappe = el('button', 'gf-ctl-klappe tb tb-klein', zu ? 'SHOW' : 'HIDE');
       klappe.type = 'button';
       klappe.title = zu ? 'Show the mapping: the controls of the device and the numbers on the knobs' : 'Fold the mapping: hide the controls of the device and the numbers on the knobs';
       klappe.setAttribute?.('aria-expanded', String(!zu));
@@ -268,7 +268,7 @@ export function bindeGeraetFenster(opt) {
       kopfzeile.append(klappe, el('span', 'gf-ctl-name', b.geraet));
       const pr = programme.get(b.platz);
       if (pr) {   // the program of this place: number, name, and the two steps Page up/down do on the device
-        const zurueck = el('button', 'gf-ctl-prog', '◀'), vor = el('button', 'gf-ctl-prog', '▶');
+        const zurueck = el('button', 'gf-ctl-prog tb tb-klein', '◀'), vor = el('button', 'gf-ctl-prog tb tb-klein', '▶');
         zurueck.type = 'button'; vor.type = 'button';
         zurueck.title = 'Previous program (Page up on the device)'; vor.title = 'Next program (Page down on the device)';
         zurueck.disabled = pr.nr <= 1; vor.disabled = pr.nr >= pr.von;

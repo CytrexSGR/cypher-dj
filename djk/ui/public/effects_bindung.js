@@ -2,15 +2,15 @@
 import { limiterZustand, fxInhaltText, GRAPH_KANAL_ART } from './effects.js';
 import { kanalAnwenden, bauePresetPanel, hostWechsel, istKernGeraet, kernGeraetWerte, presetAusKernKomp, kernGeraetAnfragen } from './presets.js';   // 1.16: preset browser
 import { bindeInstrumente } from './instruments_view.js';
-import { leseAchse, merkeAchse } from './instrument_groups.js';
 import { GERAETEKNOPF } from './panel_kopf.js';
 import { $, $$, zustand } from './page_state.js';
 import { fxGewaehlt, grJetzt, kompVerlauf, sendeWerkzeug, zeigeLimiter } from './effects_view.js';
 import { FX_KANAELE, istGeraeteseite, instrumenteSichtbar, kompWert, setzeBereich, setzeGeraeteseite, spektrumLeihe } from './effects_gemeinsam.js';
 import { fokus } from './controller_fokus.js';
 import { produktion } from './seitenrahmen.js';
-import { graphVon, graphenGeladen, holeBk, holeGraphen, holeHostNamen, hostNamen, instrDurchsucht, merkeInstrKat, speichereSound, waehleGraph, zeigeGraphWahl } from './graphs_view.js';
+import { graphVon, graphenGeladen, holeBk, holeGraphen, holeHostNamen, hostNamen, ladeSound, oeffneGraphWahl, speichereSound, waehleGraph, zeigeGraphWahl } from './graphs_view.js';
 import { bindeBkKnobs, holeLernen, lernAbbrechenFuer, lernSchicken, lernen } from './learn_view.js';
+import { taktSichtbar } from './sichtbar_bar.js';
 export let instrumenteAnsicht = null;   // INSTRUMENTS area (instruments_view.js), bound in bindeEffekte
 export function zeichneVerlaufIn(c, k) {
   const v = kompVerlauf[k] ?? [];
@@ -75,32 +75,28 @@ export function bindeEffekte() {
   $('#instrumente').addEventListener('click', (e) => { if (e.target.closest(GERAETEKNOPF)) setzeGeraeteseite(!istGeraeteseite()); });   // the button in a plate's title bar (panel_kopf.js)
   window.addEventListener('resize', () => { if (istGeraeteseite()) setzeGeraeteseite(true); });   // re-measure the header; no rebuild (an equals war)
   instrumenteAnsicht = bindeInstrumente({ beiWechsel: (alt, neu) => { lernAbbrechenFuer(alt); if (istGeraeteseite()) spektrumLeihe.oeffnen(neu); fokus.melde({ kanal: neu }, 'instrumente'); },   // the chosen channel tab is the synth in front (controller follow)
+    beiReiter: (k) => fokus.melde({ kanal: k }, 'instrumente', { erzwingen: true }),   // a click on the tab that is chosen already: another window may have moved the focus since
+    beiBedienung: (k) => fokus.melde({ kanal: k }, 'instrumente'),
     kanaele: Object.keys(GRAPH_KANAL_ART).filter((k) => GRAPH_KANAL_ART[k] === 'instrument'), graphVon,
     hostNameVon: (k) => (graphVon(k) ? null : hostNamen[k] ?? null), bindeKnobs: bindeBkKnobs, zeigeGraphWahl, geraeteseite: istGeraeteseite });
   fokus.registriere('instrumente', () => (instrumenteSichtbar() ? { kanal: instrumenteAnsicht.gewaehlt() } : null));   // window focus: the INSTRUMENTS area or the device page, while it is visible
-  document.addEventListener('change', (e) => {   // S12: graph pickers (INSTRUMENTS, the windows of the live dock, the Strudel sound column)
-    const kat = e.target.closest?.('select.graphkat');
-    if (kat) {   // group browsed to: remember it for this axis, show its instruments (the channel keeps what is loaded)
-      const k = kat.dataset.graphkat, achse = leseAchse();
-      instrDurchsucht[k] = { kat: kat.value, fuer: graphenGeladen[k] ?? '', achse };
-      merkeInstrKat(k, kat.value, achse);
-      kat.blur();
-      zeigeGraphWahl();
-      return;
-    }
+  document.addEventListener('change', (e) => {   // S12: the effect pickers (<select class="graphwahl">); an instrument channel has the picker button instead
     const sel = e.target.closest?.('select.graphwahl');
     if (sel) waehleGraph(sel.dataset.graphwahl, sel.value);
   });
-  document.addEventListener('click', (e) => {   // TYPE / ROLE: the page-wide grouping of the instrument pickers; it only redraws, nothing goes to the server
-    const b = e.target.closest?.('button.graphachse');
+  document.addEventListener('click', (e) => {   // an instrument channel: INSTRUMENTS area, the Strudel sound column, the window of the live dock
+    const b = e.target.closest?.('button[data-graphwahl-knopf]');
     if (!b) return;
-    b.blur();   // the picker it sits in is skipped by the redraw while it holds the focus
-    merkeAchse(b.dataset.achse);
-    zeigeGraphWahl();
+    b.blur?.();   // the picker takes the focus; a redraw of the button must not be skipped for it
+    oeffneGraphWahl(b.dataset.graphwahlKnopf, b);
   });
   document.addEventListener('click', (e) => {   // S17: SAVE SOUND
     const b = e.target.closest?.('button[data-bkmerken]');
     if (b) { const k = b.dataset.bkmerken; b.blur(); speichereSound(k); }
+  });
+  document.addEventListener('click', (e) => {   // LOAD SOUND
+    const b = e.target.closest?.('button[data-bkladen]');
+    if (b) { const k = b.dataset.bkladen; b.blur(); ladeSound(k); }
   });
   holeBk();
   holeHostNamen();
@@ -118,5 +114,5 @@ export function bindeEffekte() {
   let b = 'library';
   try { b = localStorage.getItem('djk-bereich') || 'library'; } catch { /* ohne Speicher: Library */ }
   setzeBereich(b === 'effekte' || b === 'presets' || b === 'instrumente' || b === 'controller' ? b : 'library');
-  setInterval(holeFxInhalt, 2000);
+  taktSichtbar(holeFxInhalt, 2000);
 }

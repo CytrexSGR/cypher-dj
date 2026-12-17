@@ -22,11 +22,13 @@
 #   rights (optional job, plan task 25); in the gate all seven skip.
 # py-carla 48 -> 49: test_instrument_host_latency.py (roll/slip plan, declared plugin latency) skips as a module where carla_backend (Carla 2.5) is not
 #   importable, as on the runner (measured in the CI container: the only new skip, CI 517/518).
+# instruments 57 -> 58: ecke_kurve_drucken (tests/rawline_stimme.rs) only prints the raw corner curve for the correction table;
+#   it is #[ignore]d on purpose and runs with --ignored (CI 596).
 cdj 14
 core 1
 cues 3
 hand 1
-instruments 57
+instruments 58
 py-carla 49
 py-generator 1
 py-inhalt 2

@@ -9,11 +9,12 @@ import { type Route } from '../../http/router.ts';
 import { sichereWerksProbenImStandardOrdner } from '../../sampler/werksproben.ts';
 import { raeumeWaisenImStandardOrdner } from '../../sampler/waisen.ts';
 import { projektWurzelVorgabe } from '../../project/storage.ts';
-import { raeumeAuf } from '../../working_inventory.ts';
+import { raeumeAuf, raeumeFassungen as raeumeFassungenIn, fassungsSchluessel } from '../../working_inventory.ts';
 import { raeumeImportReste } from '../../loop_import.ts';
 import { instanz } from '../../paths.ts';
 import { pruefeKatalogBeiStart } from '../../catalog_job.ts';
 import { modulBasisVon, KLANG_GRUPPEN } from '../../server_kopf.ts';
+import { beendeLautsprecher } from '../../hoerbank_output.ts';
 import type { Eintrag } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 
@@ -66,6 +67,7 @@ export async function starte(this: Oberflaeche): Promise<void> {
   const waisen = raeumeWaisenImStandardOrdner([this.opt.proj?.wurzel ?? projektWurzelVorgabe(instanz()), modulBasisVon(this.opt.modulOrdner, instanz())]);
   if (waisen.graphen.length + waisen.samples.length > 0 || waisen.uebersprungen !== null) this.opt.log?.({ typ: 'waisenbaenke_aufgeraeumt', ...waisen });
   await this.kern.starte();
+  this.raeumeFassungen('start', FASSUNGEN_START_MS);   // t_9f6d310c: unheld old versions of the working stock go, once the core has said which decks it holds
   this.ohrTakt = setInterval(() => { this.ohr.lies(); this.hoerscheinTakt(); }, 100);  // Ohr T5/T10: Ring 100 ms nachlesen, je neuem Takt Hörscheine
   this.graphTakt = setInterval(() => { if (this.generation !== null) this.fragGraphen('takt'); }, Oberflaeche.GRAPH_FRAGE_MS);   // Baukasten S16
   this.graphTakt.unref();
@@ -81,6 +83,31 @@ export async function starte(this: Oberflaeche): Promise<void> {
 }
 // The second listener (task 10): only when tablet.json says so, only on the home-network address found from the interfaces, only with a pairing cookie
 // (http/coupling.ts). Any problem leaves it off and the loopback page running; it never falls back to another address.
+// t_9f6d310c: the working stock (/dev/shm) only ever grew. Versions that no deck holds and that are not among the most recently loaded ones
+// (cap FASSUNGEN_DECKEL) are removed, a little after the start and after a deck was emptied. Debounced; it never runs before /zustand/deck
+// was heard (without that, held versions are unknown and nothing is removed).
+export const FASSUNGEN_START_MS = 10000;
+export const FASSUNGEN_ENTLADEN_MS = 2000;
+export function raeumeFassungen(this: Oberflaeche, grund: string, nachMs: number): void {
+  if (this.fassungsFrist) clearTimeout(this.fassungsFrist);
+  this.fassungsFrist = setTimeout(() => {
+    this.fassungsFrist = null;
+    if (Object.keys(this.stand.decks).length === 0) return;
+    const haltend = new Set<string>();
+    for (const z of Object.values(this.stand.decks)) {
+      if (Number(z.status) !== 0) haltend.add(fassungsSchluessel(String(z.material_id), Number(z.basis_bpm), Number(z.fassung)));
+    }
+    for (const z of Object.values(this.stand.geladen)) haltend.add(fassungsSchluessel(String(z.material_id), Number(z.basis_bpm), Number(z.fassung)));
+    try {
+      const r = raeumeFassungenIn(this.opt.arbeitsbestand, haltend, this.opt.fassungenDeckel);
+      if (r.geloescht.length > 0) {
+        this.opt.log?.({ typ: 'fassungen_aufgeraeumt', grund, anzahl: r.geloescht.length, bytes: r.bytes, behalten: r.behalten });
+        this.kiste.anlass();   // the crate file lists the stock
+      }
+    } catch (e) { this.opt.log?.({ typ: 'fassungen_aufraeumen_fehler', grund, text: (e as Error).message }); }
+  }, nachMs);
+  this.fassungsFrist.unref();
+}
 export async function starteTablet(this: Oberflaeche): Promise<void> {
   const t = this.opt.tablet;
   if (!t && instanz() !== '') return;   // a test instance never reads the live config
@@ -119,7 +146,7 @@ export function nurAndreasLoopback(this: Oberflaeche, q: http.IncomingMessage, a
 export function routenHand(this: Oberflaeche): Route[] {
   const F = 'fremdePost' as const, O = 'offen' as const;
   return [
-    { methode: 'GET', pfad: '/hand/bremse', schutz: O, handler: (_q, a) => this.json(a, 200, this.handStand()) },
+    { methode: 'GET', pfad: '/hand/bremse', schutz: O, nurAgent: 'Lesedoppel: read-back of the brake the page switches with POST /hand/bremse (Stop Cypher)', handler: (_q, a) => this.json(a, 200, this.handStand()) },
     { methode: 'POST', pfad: '/hand/bremse', schutz: F, handler: async (q, a) => {
       if (!this.nurAndreasLoopback(q, a, 'the agent brake is Andreas\'s')) return;
       const an = (await this.koerper(q)).an;
@@ -132,7 +159,7 @@ export function routenHand(this: Oberflaeche): Route[] {
       const n = Math.min(200, Math.max(1, Math.floor(Number(url.searchParams.get('n') ?? 50)) || 50));
       this.json(a, 200, { zeilen: this.handLog.letzte(n), datei: this.handLog.datei });
     } },
-    { methode: 'GET', pfad: '/hand/ich', schutz: O, handler: (_q, a) => {
+    { methode: 'GET', pfad: '/hand/ich', schutz: O, nurAgent: 'Diagnose: tells an agent who it is (id, level, stopped); the page has no agent identity', handler: (_q, a) => {
       const w = this.wer.getStore() ?? null;
       const gestoppt = this.kiGestoppt;
       this.json(a, 200, this.quelle() === 'cypher' && w ? { id: w.id, name: w.name, stufe: w.stufe, gestoppt } : { id: null, stufe: null, gestoppt });
@@ -205,6 +232,7 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   for (const s of this.stroeme) s.end();
   for (const t of this.wartend.values()) clearTimeout(t);
   if (this.ohrTakt) { clearInterval(this.ohrTakt); this.ohrTakt = null; }
+  if (this.fassungsFrist) { clearTimeout(this.fassungsFrist); this.fassungsFrist = null; }
   if (this.graphTakt) { clearInterval(this.graphTakt); this.graphTakt = null; }
   if (this.pumpeTimer) clearTimeout(this.pumpeTimer);
   if (this.offenerPlanTimer) { clearTimeout(this.offenerPlanTimer); this.offenerPlanTimer = null; }   // the restore that waits for the guard time
@@ -213,7 +241,7 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   this.vorbereiter.stoppe();
   this.abschnittLauf.stoppe();
   await this.katalogJob.schliesse();   // browser plan 1: kills a running catalogue build, at most 2 s
-  await this.vorhoeren.ende();
+  await Promise.all([this.vorhoeren.ende(), beendeLautsprecher()]);   // the Hoerbank's speaker previewer goes with the page
   // The awaits above take seconds while HTTP and the kern client run on: write what changed meanwhile (merkeNeustartStand holds since gestoppt).
   // Not while the restore of an accepted restart was pending: the file keeps the old kern's stand until that restore ran, and it never will
   if (!wiederLief) this.sichereNeustartStand(planWartete);

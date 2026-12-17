@@ -148,6 +148,9 @@ pub const ZIELE: &[ZielDef] = &[
     z("chorus", "mix", Linear, 1.0, 0.0, 1.0, false, true),
     z("hall", "mix", Linear, 1.0, 0.0, 1.0, false, true),
     z("delay", "mix", Linear, 1.0, 0.0, 1.0, false, true),
+    z("delay", "daempf", Oktave, 4.0, 200.0, 20_000.0, false, true),
+    z("delay", "tief", Linear, 500.0, 0.0, 2000.0, false, true),
+    z("delay", "breite", Linear, 1.0, 0.0, 1.0, false, true),
     z("phaser", "mix", Linear, 1.0, 0.0, 1.0, false, true),
     z("vocoder", "mix", Linear, 1.0, 0.0, 1.0, false, true),
     z("faltung", "mix", Linear, 1.0, 0.0, 1.0, false, true),
@@ -175,6 +178,24 @@ pub const ZIELE: &[ZielDef] = &[
     z("stromsvf", "reso", Linear, 1.0, 0.0, 1.0, false, false),
     z("klemme", "mix", Linear, 1.0, 0.0, 1.0, false, false),
     z("rchuelle", "tau", Oktave, 2.0, 0.001, 10.0, false, false),
+    // RAWLINE blocks: envelope times +-2 octaves, sweep depth, swarm width; the sum points (read from voice 0) take `ebene: szene` slots only
+    z("akzentkreis", "decay", Oktave, 2.0, 0.001, 60.0, false, false),
+    z("akzentkreis", "sweep", Linear, 1.0, 0.0, 1.0, false, false),
+    z("schwarm", "breite", Linear, 1.0, 0.0, 1.0, false, false),
+    z("dreiband", "eingang", Linear, 12.0, -12.0, 24.0, false, true),
+    z("dreiband", "resonator", Linear, 1.0, 0.0, 1.0, false, true),
+    z("dreiband", "charakter", Linear, 1.0, 0.0, 1.0, false, true),
+    // band edges in Hz, +-2 octaves at depth 1; the block smooths them internally (5 ms in ln f), so a modulation does not click
+    z("dreiband", "kante1", Oktave, 2.0, 20.0, 20000.0, false, true),
+    z("dreiband", "kante2", Oktave, 2.0, 20.0, 20000.0, false, true),
+    z("dreiband", "an1", Linear, 12.0, 0.0, 36.0, false, true),
+    z("dreiband", "an2", Linear, 12.0, 0.0, 36.0, false, true),
+    z("dreiband", "an3", Linear, 12.0, 0.0, 36.0, false, true),
+    z("dreiband", "g1", Linear, 15.0, -15.0, 15.0, false, true),
+    z("dreiband", "g2", Linear, 15.0, -15.0, 15.0, false, true),
+    z("dreiband", "g3", Linear, 15.0, -15.0, 15.0, false, true),
+    z("dreiband", "mix", Linear, 1.0, 0.0, 1.0, false, true),
+    z("dichte", "menge", Linear, 1.0, 0.0, 1.0, false, true),
 ];
 
 /// The target row of `art.port`, if the input is modulatable.
@@ -230,6 +251,8 @@ pub struct ModZiel<const N: usize> {
     lo: f32,
     hi: f32,
     audio: bool,
+    /// a base of 0 or less means "off" for this target and stays off whatever the slots say (delay `daempf`, `tief`)
+    null_aus: bool,
     slots: Vec<Slot>,
     phase: usize,
     /// current value of the ramp: a factor (multiplicative units, rests at 1) or an offset (linear units, rests at 0)
@@ -373,7 +396,7 @@ impl<const N: usize> ModZiel<N> {
         for v in 0..n {
             self.akt[v] += self.schritt[v];
             let w = if mal { b[v] * self.akt[v] } else { b[v] + self.akt[v] };
-            aus[v] = if w.is_finite() { w.clamp(lo, hi) } else { b[v] };
+            aus[v] = if self.null_aus && b[v] <= 0.0 { b[v] } else if w.is_finite() { w.clamp(lo, hi) } else { b[v] };
         }
         self.phase = if self.audio { 0 } else { (self.phase + 1) % BLOCK };
     }
@@ -588,6 +611,7 @@ pub fn baue<const N: usize>(mod_slots: &[ModSlot], ctx: &Kontext, n_slots: usize
                     lo: d.lo,
                     hi: d.hi,
                     audio: false,
+                    null_aus: d.art == "delay" && (d.port == "daempf" || d.port == "tief"),
                     slots: Vec::new(),
                     phase: 0,
                     akt: [basis_ruhe; N],

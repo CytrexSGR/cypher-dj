@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <memory>
 #include <vector>
 
 #include "cypherdj/generator.h"
@@ -20,7 +21,9 @@ struct Ev { int port; int64_t sample; uint8_t s, d1, d2; };
 
 struct Welt {
   cdj::Karte karte{128.0, 0};
-  cdj::Erzeuger erz;
+  // on the heap: with the sound parameters per event (drum rack) an Erzeuger no longer fits two or three times on the 8 MB stack
+  std::unique_ptr<cdj::Erzeuger> erz_p = std::make_unique<cdj::Erzeuger>();
+  cdj::Erzeuger& erz = *erz_p;
   std::vector<float> pl = std::vector<float>(cdj::MIX_KANAELE * NB), pr = pl;
   float* l[cdj::MIX_KANAELE];
   float* r[cdj::MIX_KANAELE];

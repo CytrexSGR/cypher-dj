@@ -77,14 +77,15 @@ def test_dependencies_only_point_backwards():
 def test_a_stage_may_run_only_after_its_dependencies_are_done(ctx):
     assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=True)] == ["analyse", "welle_cue", "welle_seite"]
     _material(ctx)
-    assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=True)] == ["inhalt", "welle_cue", "welle_seite"]
+    assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=True)] == ["inhalt", "welle_cue", "welle_seite", "abschnitte"]
 
 
-def test_render_abschnitte_and_eins_are_never_nightly():
-    assert [s.name for s in stufen.STUFEN if s.nacht] == ["pruefen", "analyse", "inhalt", "welle_cue", "welle_seite"]
+def test_render_and_eins_are_never_nightly_but_abschnitte_is():
+    erwartet = ["pruefen", "analyse", "inhalt", "welle_cue", "welle_seite", "abschnitte"]
+    assert [s.name for s in stufen.STUFEN if s.nacht] == erwartet
     nacht = stufen.nacht_stufen()
-    assert {"render", "abschnitte", "eins"}.isdisjoint(s.name for s in nacht)
-    assert [s.name for s in nacht] == ["pruefen", "analyse", "inhalt", "welle_cue", "welle_seite"]
+    assert {"render", "eins"}.isdisjoint(s.name for s in nacht)
+    assert [s.name for s in nacht] == erwartet
 
 
 def test_render_is_never_chosen_even_when_everything_else_is_done(ctx):
@@ -94,8 +95,10 @@ def test_render_is_never_chosen_even_when_everything_else_is_done(ctx):
     (ctx.cdj_welle / f"{SHA}.welle").write_bytes(_cue_welle())
     ctx.seite_welle.mkdir(parents=True)
     (ctx.seite_welle / f"datei-v2-{SHA}.welle").write_bytes(_seiten_welle())
+    assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=True)] == ["abschnitte"]   # nightly since 2026-12-16; render stays the page's own PREPARE
+    _schicht(ctx, "abschnitte", "3", name="werkstatt.abschnitte")
     assert stufen.bereit(SHA, PFAD, ctx, nacht=True) == []
-    assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=False)] == ["abschnitte"]   # on demand only; render is the page's own PREPARE
+    assert stufen.bereit(SHA, PFAD, ctx, nacht=False) == []
 
 
 def test_each_stage_has_a_cost_and_a_memory_figure():

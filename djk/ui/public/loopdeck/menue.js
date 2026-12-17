@@ -25,7 +25,7 @@ export function baueMenue(sende) {
   farbe.append(farben);
   const art = zeile('art', 'Type'), artKnoepfe = {};
   for (const [wert, text] of [['loop', 'Loop'], ['einmal', 'One-shot']]) {
-    const b = el('button', 'ld-art-wahl', text); b.type = 'button'; b.dataset.art = wert;
+    const b = el('button', 'ld-art-wahl tb tb-klein', text); b.type = 'button'; b.dataset.art = wert;
     b.addEventListener('click', () => { sende({ art: wert }); schliesse(); });
     art.append(b); artKnoepfe[wert] = b;
   }
@@ -33,7 +33,7 @@ export function baueMenue(sende) {
   gain.append(gainFeld);
   const beats = zeile('beats', 'Length (beats)'), beatsFeld = feld('number', 'ld-mfeld', 'Length of the loop in beats'); beatsFeld.min = '1'; beatsFeld.step = '1';
   beats.append(beatsFeld);
-  const leeren = el('button', 'ld-meintrag ld-leeren', 'Clear'); leeren.type = 'button'; leeren.dataset.eintrag = 'leeren'; leeren.title = 'Remove the audio from this cell';
+  const leeren = el('button', 'ld-meintrag ld-leeren tb tb-gefahr tb-klein', 'Clear'); leeren.type = 'button'; leeren.dataset.eintrag = 'leeren'; leeren.title = 'Remove the audio from this cell';
   leeren.addEventListener('click', () => { sende({ leeren: true }); schliesse(); });
 
   nameFeld.addEventListener('change', () => { const t = nameFeld.value.trim(); if (t) { sende({ name: t }); schliesse(); } });

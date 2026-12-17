@@ -26,7 +26,7 @@ struct KernKonfig {
   bool pruefmodus = false;
   bool hand_osc = false;  // Scheibe 35, B-O Weg 1: /test/hand auch ohne Prüfmodus (Oberfläche 60m)
   double filter_guete = 0.707;  // Scheibe 25: Güte des DJ-Filters, 0,5 bis 4 (A27 Weg a, Nachtrag 04)
-  bool hoerschein_pflicht = true;  // Ohr T13: schaltet PrueferI3 (I3a, §17) an
+  bool hoerschein_pflicht = false;  // Ohr T13: schaltet PrueferI3 (I3a, §17) an; default off since 2026-12-16 (owner: no locks on Cypher), true re-enables it
   // Keylock Task 2.5 (Plan 2026-10-06-keylock-echtzeit.md, Vertrag 17): Vorgabe 1 im Betrieb (Kern::keylock_nach_konfig,
   // dann keylock_bauen mit Fäden). Task 3: kern.toml-Schlüssel `keylock` (§2.1); false -> Kern ohne Dehner, der Regler
   // keylock wirkt dann nur auf die Loop-Boxen.
@@ -81,6 +81,9 @@ class KonfigFehler : public std::runtime_error {
 KernKonfig lies_kern_toml_text(std::string_view text, const std::string& quelle, int anzahl_cpus = -1);
 // Liest eine Datei; fehlt sie, wirft sie KonfigFehler.
 KernKonfig lies_kern_toml(const std::string& pfad);
+// Settings plan T4: checks the file the way the start does (parser plus the cross-field rules). 0 = accepted; 1 = rejected, `grund` holds the
+// parser's message (it names the key; a missing or unreadable file says so). Reads nothing else, starts nothing.
+int konfig_pruefen(const std::string& pfad, std::string& grund);
 // Standardpfad ~/.config/cypherdj[-<instanz>]/kern.toml (instanz "" oder a bis i, aus instance.h)
 std::string standard_konfig_pfad(const char* instanz);
 // Wendet Z2 an: udp_port + 1000·k, "/cypherdj/" in arbeitsbestand und arr_ordner -> "/cypherdj-<instanz>/".

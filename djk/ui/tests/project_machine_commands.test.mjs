@@ -192,7 +192,8 @@ test('platz_setzen handles maschine: a parked machine comes back by gruppe_id, n
 
 test('every command has an undo label', () => {
   assert.deepEqual(Object.keys(MASCHINE_LABEL).sort(),
-    ['maschine_aendern', 'maschine_einheit_neu', 'maschine_leeren', 'maschine_neu', 'maschine_noten_setzen', 'maschine_zelle_setzen']);
+    ['maschine_aendern', 'maschine_einheit_neu', 'maschine_leeren', 'maschine_midi_herein', 'maschine_mutiere', 'maschine_neu', 'maschine_noten_setzen',
+      'maschine_zelle_setzen', 'maschine_zufall']);
   assert.equal(MASCHINE_LABEL.maschine_einheit_neu, 'Add unit');
   assert.equal(MASCHINE_LABEL.maschine_noten_setzen, 'Edit pattern notes');
 });

@@ -571,10 +571,10 @@ test('Hand T2: /regler → /k/teil (Rampe über Takte, Start auf Takt), Quittung
   // nur Hand: Kern lehnt ab, Server meldet es
   const x = await postJson(url, '/regler', { pfad: 'cue/pegel', nach: -6 }, CYPHER);
   assert.equal(x.code, 200); assert.equal(x.j.quittung.status, 6); assert.equal(x.j.quittung.grund, 'nur_hand');
-  // D8: geschlossenen Kanal öffnen → 409 vom Server, nichts an den Kern
+  // 2026-12-16: opening a closed track channel is free for cypher (no kein_hoerschein), the part goes to the core
   const n0 = teile().length;
   const f = await postJson(url, '/regler', { pfad: 'deck/1/fader', nach: 0 }, CYPHER);
-  assert.equal(f.code, 409); assert.equal(f.j.fehler, 'kein_hoerschein'); assert.equal(teile().length, n0);
+  assert.equal(f.code, 200, JSON.stringify(f.j)); assert.equal(teile().length, n0 + 1);
   // Negativ-Kontrolle: offen (Hand −6) → leiser geht durch; andreas wird nie gesperrt
   o.stand.regler['deck/1/fader'] = -6;
   assert.equal((await postJson(url, '/regler', { pfad: 'deck/1/fader', nach: -10 }, CYPHER)).code, 200);
@@ -595,42 +595,42 @@ test('Hand Rev2 B2: Taste freigabe schickt /k/ki/frei (sonst bleibt Stop Cypher 
   assert.equal(log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/ki/frei').length, 1);
 });
 
-test('Hand Rev2 B1: Öffnen nach §1.6 (Trim + Fader > −26) und I3d (Sprung/Hotcue/Start auf offenem Deck) gesperrt für cypher', async (t) => {
+test('Hand Rev2 B1: Öffnen nach §1.6 (Trim + Fader > −26) und Sprung/Hotcue/Start auf offenem Deck sind für cypher frei (2026-12-16)', async (t) => {
   const { o, url, log } = await geladenesDeck(t);
   const n = () => log.filter((z) => z.typ === 'an_kern').length;
   o.stand.regler['deck/1/trim'] = 0; o.stand.regler['deck/1/fader'] = -40;
   let n0 = n();
   let r = await postJson(url, '/regler', { pfad: 'deck/1/fader', nach: 0 }, CYPHER);        // −40 → 0: öffnet
-  assert.equal(r.code, 409); assert.equal(r.j.fehler, 'kein_hoerschein');
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  o.stand.regler['deck/1/fader'] = -40;
   r = await postJson(url, '/regler', { pfad: 'deck/1/trim', nach: 24 }, CYPHER);           // Trim hebt −40 auf −16: öffnet
-  assert.equal(r.code, 409);
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  o.stand.regler['deck/1/trim'] = 0; o.stand.regler['deck/1/fader'] = -40;
   r = await postJson(url, '/regler', { pfad: 'deck/1/fader', nach: -30 }, CYPHER);         // bleibt zu: erlaubt
   assert.equal(r.code, 200);
-  assert.equal(n(), n0 + 1);
-  // offenes Deck: Sprung, Hotcue spielen, Start mit cypher → 409 ziel_ungehoert; andreas geht
+  assert.equal(n(), n0 + 3);
+  // open deck: jump, hotcue play and start are free for cypher (Andreas 2026-12-16, no ziel_ungehoert any more)
   o.stand.regler['deck/1/fader'] = -6;
   n0 = n();
   r = await postJson(url, '/deck/sprung', { deck: 1, delta: 4, raster: 0 }, CYPHER);
-  assert.equal(r.code, 409); assert.equal(r.j.fehler, 'ziel_ungehoert');
+  assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.equal((await postJson(url, '/deck/hotcue', { deck: 1, nr: 1, aktion: 'setzen', quell_beat: 8, art: 'shot', raster: 1 }, CYPHER)).code, 200);
   n0 = n();
   r = await postJson(url, '/deck/hotcue', { deck: 1, nr: 1, aktion: 'spielen', raster: 1 }, CYPHER);
-  assert.equal(r.code, 409); assert.equal(n(), n0);
+  assert.equal(r.code, 200, JSON.stringify(r.j)); assert.ok(n() > n0);
   assert.equal((await postJson(url, '/deck/sprung', { deck: 1, delta: 4, raster: 0 })).code, 200);
-  // Hörbares Ziehen auf offenem Deck: Griff und Zug wie der Sprung gesperrt, das Los (phase 0) nie
-  n0 = n();
+  // Audible scrubbing on an open deck is free for cypher too
   for (const phase of [1, 2]) {
     r = await postJson(url, '/deck/scrub', { deck: 1, phase, delta: 1 }, CYPHER);
-    assert.equal(r.code, 409); assert.equal(r.j.fehler, 'ziel_ungehoert');
+    assert.equal(r.code, 200, JSON.stringify(r.j));
   }
-  assert.equal(n(), n0);
   assert.equal((await postJson(url, '/deck/scrub', { deck: 1, phase: 0, delta: 1 }, CYPHER)).code, 200);
   assert.equal((await postJson(url, '/deck/scrub', { deck: 1, phase: 1, delta: 0 })).code, 200);
   // Loop auf offenem Deck ist frei (wiederholt Gehörtes)
   assert.equal((await postJson(url, '/deck/loop', { deck: 1, laenge: 4, raster: 4 }, CYPHER)).code, 200);
 });
 
-test('Hand T4/T5: GET /lage verdichtet; /deck/start synchron auf den Takt ab der Eins, /deck/stopp; Start auf offenem Deck gesperrt', async (t) => {
+test('Hand T4/T5: GET /lage verdichtet; /deck/start synchron auf den Takt ab der Eins, /deck/stopp; Start auf offenem Deck frei', async (t) => {
   const { o, url, log } = await geladenesDeck(t);
   const e = eins();
   const r = await postJson(url, '/deck/start', { deck: 1, ab: 'takt' }, CYPHER);
@@ -651,12 +651,12 @@ test('Hand T4/T5: GET /lage verdichtet; /deck/start synchron auf den Takt ab der
   // Stopp
   assert.equal((await postJson(url, '/deck/stopp', { deck: 1, ab: 'jetzt' }, CYPHER)).code, 200);
   assert.equal((await zustand(o, (x) => x.status === 1)).status, 1);
-  // offenes Deck: Start mit cypher gesperrt, nichts an den Kern
+  // open deck: start with cypher is free (no ziel_ungehoert)
   o.stand.regler['deck/1/fader'] = -6;
   const n0 = log.filter((x) => x.typ === 'an_kern').length;
   const s = await postJson(url, '/deck/start', { deck: 1, ab: 'takt' }, CYPHER);
-  assert.equal(s.code, 409); assert.equal(s.j.fehler, 'ziel_ungehoert');
-  assert.equal(log.filter((x) => x.typ === 'an_kern').length, n0);
+  assert.equal(s.code, 200, JSON.stringify(s.j));
+  assert.ok(log.filter((x) => x.typ === 'an_kern').length > n0);
 });
 
 test('Hand T7: cypher darf FX/Strudel nur bei AUTO an und ohne Stop Cypher; Andreas-Schalter 403', { skip: OHNE_STRUDEL }, async (t) => {
@@ -866,15 +866,13 @@ test('Ohr 1.5: ohne vergleich (nichts gehört) kein trim_vorschlag_db', async (t
 });
 
 // ---------- Ohr T10: Hörschein je Takt an den Kern, Öffnen mit Hörschein ----------
-test('Ohr T10: /regler öffnet ohne Hörschein weiter 409 kein_hoerschein, jetzt MIT urteil im Körper', async (t) => {
+test('Ohr T10: /regler öffnet ohne Hörschein jetzt frei (2026-12-16, kein kein_hoerschein mehr)', async (t) => {
   const { url } = await geladenesDeck(t);
   const f = await postJson(url, '/regler', { pfad: 'deck/1/fader', nach: 0 }, CYPHER);
-  assert.equal(f.code, 409);
-  assert.equal(f.j.fehler, 'kein_hoerschein');
-  assert.ok('urteil' in f.j, JSON.stringify(f.j));
+  assert.equal(f.code, 200, JSON.stringify(f.j));
 });
 
-test('Ohr T10: /regler öffnet MIT gültigem Hörschein (in o.hoerscheine gesetzt) -> /k/teil trägt hoerschein: hs_id', async (t) => {
+test('Ohr T10: /regler öffnet auch MIT gültigem Hörschein; der Server hängt keinen mehr an (2026-12-16)', async (t) => {
   const { o, url, log } = await geladenesDeck(t);
   // Deck 1 ist über NIGHTSHIFT geladen (geladenesDeck); Inhalt-Schlüssel wie §4.5 bauen
   const inhalt = `${NIGHTSHIFT}/128000_r1`;
@@ -890,7 +888,7 @@ test('Ohr T10: /regler öffnet MIT gültigem Hörschein (in o.hoerscheine gesetz
   const f = await postJson(url, '/regler', { pfad: 'deck/1/fader', nach: 0 }, CYPHER);
   assert.equal(f.code, 200, JSON.stringify(f.j));
   const teil = log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil').at(-1);
-  assert.equal(teil.felder.hoerschein, 'ohr-1-testschein', JSON.stringify(teil.felder));
+  assert.equal(teil.felder.hoerschein, '', JSON.stringify(teil.felder));
 });
 
 // ---------- Ohr T18: FX-Routing (Post Fader / Insert), Andreas' Taste ----------

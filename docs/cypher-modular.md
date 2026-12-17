@@ -55,13 +55,13 @@ code: `knoten` are nodes, `kanten` are wires, `art` is the block type, `stimmen`
 | Group | Blocks (`art`) |
 |---|---|
 | Notes and control | `note` (hz, gate, velocity, trigger), `konst`, `regler` (one of the knobs, mapped to a range, with an optional start value `vorgabe` and centre value `mitte`), `transponiere`, `glatt` (smoothing) |
-| Oscillators and noise | `saege`, `puls`, `dreieck`, `sinus`, `rauschen`; the saw, pulse and triangle also take a band-limited hard sync input and output (`hart`) |
+| Oscillators and noise | `saege`, `puls`, `dreieck`, `sinus`, `rauschen`; the saw, pulse and triangle also take a band-limited hard sync input and output (`hart`), `schwarm` (unison of up to seven band-limited saws with stereo spread, per voice), `subpumpe` (diode-pump sub oscillator, an octave divider) |
 | Sound sources | `trommeln` (a drum kit in one block: the note picks the drum), `wavetable` (band-limited tables with up to seven detuned copies in one voice), `fm` (six operators, 48 algorithms: sixteen of our own routings and the 32 classic DX7 routings; one envelope, one feedback amount and optionally a fixed frequency per operator, key scaling, three drawn operator waveforms next to the sine, and an optional 2x oversampling path), `granular` (grains of a generated source, of the block's own input or of a sample file; the file is read from a lower-resolution copy when it is moved up, so there is no aliasing), `resonator` (a modal bank of up to 32 modes per voice), `saite` (a digital waveguide string), `metall` (metallic oscillator bank for hi-hats and cymbals), `phoenix` (resynthesis: a held note moves through a file of partials that an analysis made, with a tilt of the overtones, a spread, a morph between two sounds and a noise part per voice), `takt` (the sample voice of the groove machines in one block; it renders bit for bit like the graph it replaces and costs less processor time), `sampler` (plays a sample file), `paula` (a bank of up to 32 sample slots with latched slot, start and direction, in the manner of an Amiga voice), `lfsr` (console-style shift-register noise, long or short register), `notenwahl` (the note picks one of eight pads: the index for a selector, so a kit of Cypher Modular sounds is one graph) |
-| Filters and shaping | `ladder`, `svf`, `allpass` (first or second order phase rotator), `schieber` (frequency shifter: every partial moves by the same number of Hz), `kreuz` (Linkwitz-Riley crossover with two or three bands), `saett` (saturation), `roehre` (one triode stage), `krume` (bit and sample rate reduction), `ms20` (low-pass and high-pass with saturating feedback), `sem` (12 dB state-variable filter that morphs from low-pass through notch to high-pass, plus a band-pass output), `diode` (diode-ladder low-pass), `kamm` (tuned feedback comb filter), `formant` (vowel filter of five parallel band-passes), `falter` (wavefolder with antialiasing and 2x oversampling), `labor` (Cypher Labor, see below), `lpg` (low-pass gate: a filter and amplifier opened by a model of a vactrol, fast to open and slow to close) |
-| Modulation | `adsr`, `lfo`, `mseg` (multi-stage envelope, up to eight stages with curves, a sustain stage and a loop), `sh` (sample and hold, clocked by a trigger, in beats or in Hz), `folger` (envelope follower), `drift` (per-voice analog drift), `jitter` (1/f pitch and level drift in cents and dB, per voice), `chaos` (a Lorenz or Roessler attractor as a never-repeating LFO with two outputs), `funktion` (a dual-slope function generator: envelope, slew limiter, LFO and audio oscillator in one block) |
+| Filters and shaping | `ladder`, `svf`, `allpass` (first or second order phase rotator), `schieber` (frequency shifter: every partial moves by the same number of Hz), `kreuz` (Linkwitz-Riley crossover with two or three bands), `saett` (saturation), `roehre` (one triode stage), `krume` (bit and sample rate reduction), `ms20` (low-pass and high-pass with saturating feedback), `sem` (12 dB state-variable filter that morphs from low-pass through notch to high-pass, plus a band-pass output), `diode` (diode-ladder low-pass), `kamm` (tuned feedback comb filter), `formant` (vowel filter of five parallel band-passes), `falter` (wavefolder with antialiasing and 2x oversampling), `labor` (Cypher Labor, see below), `lpg` (low-pass gate: a filter and amplifier opened by a model of a vactrol, fast to open and slow to close), `stromsvf` (current-controlled state-variable filter of the LOWLINE voice, low-pass or band-pass, up to 4x oversampling), `klemme` (input clamp before the gain, crossfaded with the dry input), `dreiband` (three-band drive, one stereo sum point like `komp`) |
+| Modulation | `adsr`, `lfo`, `mseg` (multi-stage envelope, up to eight stages with curves, a sustain stage and a loop), `sh` (sample and hold, clocked by a trigger, in beats or in Hz), `folger` (envelope follower), `drift` (per-voice analog drift), `jitter` (1/f pitch and level drift in cents and dB, per voice), `chaos` (a Lorenz or Roessler attractor as a never-repeating LFO with two outputs), `funktion` (a dual-slope function generator: envelope, slew limiter, LFO and audio oscillator in one block), `rchuelle` (RC envelope with legato detection: ASR for the amplifier or decay only for the filter), `akzentkreis` (accent circuit of a bass voice: main envelope, sweep capacitor, accent pulse, timed gate and slide) |
 | Arithmetic | `mul`, `add` |
 | Effects | `chorus`, `phaser`, `hall` (reverb), `delay`, `faltung` (convolution with an impulse response file, no added latency), `vocoder` (11-band channel vocoder), `tonhoehe` (real-time pitch shifter with windowed read heads; the dry path is delayed by half a window), `eq` (four band equaliser, see below), `fdn` (open feedback delay network reverb with eight modulated lines, decay time, size, damping and freeze, no added latency), `rueckwaerts` (reverse delay: two backward read heads under raised-cosine windows, with feedback), `multitap` (tapped delay with up to 64 taps and a spread and taper control), `feder` (spring reverb tank with up to three dispersive springs), `remix` (beat-synchronous remix station, see Cypher Remix below) |
-| Dynamics | `limiter`, `gate`, `komp`, `kennlinie` (signed dynamics curve: compression, flat level, reversal or expansion by one Function control, bit-exact at 0) |
+| Dynamics | `limiter`, `gate`, `komp`, `kennlinie` (signed dynamics curve: compression, flat level, reversal or expansion by one Function control, bit-exact at 0), `dichte` (one-knob three-band compressor, one stereo sum point like `komp`) |
 | Stereo | `pan` (pan and width per voice, bit-exact at centre and width 1) |
 | Wiring | `ausgang` (output), `eingang` (input, for effect graphs), `leitung` (a feedback path that can be wired freely), `wahl` (a selector over up to eight inputs, with a crossfade), `matrix` (a 16 by 16 pin matrix that routes sixteen sources to sixteen destinations, with two weight sets and a morph between them) |
 
@@ -87,7 +87,7 @@ the cut slope `s1`..`s4` (12 to 48 dB per octave, for high-pass and low-pass) ar
 rate and adds no latency. Like `komp` and `limiter` it is one stereo sum point: the voices are added and left and right go through the same four bands. The
 devices Cypher EQ 4 (four bands, twelve knobs) and Cypher EQ Pult (low boost and cut, high boost, high cut) are built on it.
 
-That makes 72 block types. The graph is checked when it loads and runs in a fixed order. Feedback is only allowed through
+That makes 81 block types. The graph is checked when it loads and runs in a fixed order. Feedback is only allowed through
 a wire marked `"verzoegerung": 1` or through `leitung`. Up to 32 voices run side by side (a graph that asks for 1 to 16
 voices keeps the narrow program, one that asks for 17 to 32 runs as a wide one); the audio callback does not allocate.
 
@@ -206,6 +206,9 @@ Entries that say "Built and measured" were checked for function and cost on synt
   factory sounds made from our own instruments. In the cut view of STUDIO the `PHOENIX` button analyses your own cut into a partial file
   and builds a device of the same kind from it. Built and measured; the shipped sounds were heard by Andreas on 2026-12-06 (the frozen
   sound was retuned and darkened afterwards).
+- **Golem** (`synth-golem`): a physical-modelling instrument with twelve voices: eight objects (guitar string, harp string, bar, marimba, tuned bell, glass, membrane, plate)
+  plucked, struck, bowed or blown, plus a coupled body. It uses the `saite` and `resonator` blocks; the bow and the breath are filtered saw and noise,
+  not a friction or reed model. Fifteen factory presets. Built and measured; the fifteen presets were played and kept by the owner in the listening bench 2026-12-16.
 - **TAKT voice** (`takt-stimme`): the sample voice of the TAKT-16 groove machine, one track per voice, with a one-shot, a grid and a slice
   mode, a bit reducer, overdrive, a sample rate reducer and six filter types.
 - **Drums 909 and Drums 808** (`drums-909`, `drums-808`): two drum machines built on the `trommeln` block.
@@ -236,7 +239,7 @@ Entries that say "Built and measured" were checked for function and cost on synt
   request wins, and a stage that is already stored keeps its values. The bare middle position (every knob at 0.5) exists only for a graph
   loaded with `vorgaben: false`.
   Ranges are chosen, not measured against any hardware. Built and measured for function and cost. Heard by Andreas on 2026-12-06: Nine
-  Rooms, Shimmer Hall, Diatonic Eight, Rotor, Triple Chorus, Torn Hall and Taps; the other 23 are not yet judged by a listener. Cost measured per
+  Rooms, Shimmer Hall, Diatonic Eight, Rotor, Triple Chorus, Torn Hall and Taps; the other 23 were played and kept in the listening bench 2026-12-16 (three presets each). Cost measured per
   device at 48 kHz on an idle machine, one core: from under 1 percent of one core (Four Band EQ, Time Align) to about 18 percent for the largest, Diatonic Eight (17.9 to 18.8 percent; Nine Rooms,
   Smooth Shifter Dual and Channel Strip XL are at about 14 percent).
   As an insert stage of a project a device costs that only while it has something to do: a stage with silence at its input, silence at
@@ -248,13 +251,13 @@ Entries that say "Built and measured" were checked for function and cost on synt
 - **Chaos Filter** (`fx-filter-chaos`, 2026-12-08), three presets: the 24 dB low pass of Filter Wobble, but its cutoff is moved by the
   Lorenz attractor of the `chaos` block instead of an LFO, so the sweep never repeats. Knobs: Rate, Depth (semitones), Cutoff, Resonance,
   Mix and Stereo (the two sides can follow different curves of the attractor). At Depth 0 it is the plain static filter. Rate is free, not
-  locked to the beat. Built and measured, not yet heard.
+  locked to the beat. Built and measured; its three presets were played and kept in the listening bench 2026-12-16.
 - **Cypher Labor** (`labor`, `fx-labor`): a two-channel feedback processor in one block: a model of a one-bit
   delay chip, a resonant filter whose resonance depends on the level, clipping, channel and cross feedback and one
   modulator, run sample by sample at twice the base rate. As an instrument a note pings both filters (key tracking,
   note gate, width); as an effect the left side runs through channel 1 and the right through channel 2. It is a labs
   feature (experimental, may change) and ships with five factory presets (drone, howl, kick, ping-pong, spring reverb),
-  measured by render and not yet heard.
+  measured by render; played and kept by the owner in the listening bench 2026-12-16 (three instrument and two effect presets).
 - **Cypher Remix** (`remix`, `fx-remix`): a beat-synchronous remix station in one block, after the public signal flow
   of a class of DJ remix hardware (no code, samples or presets of any device). Four sections: SCENE (one bipolar
   control: to the right five build-up effects, BPF echo, echo, noise, spiral up, reverb up; to the left five
@@ -275,7 +278,7 @@ been judged by a listener yet. The three wavetable synths (`wavetable-reese`, `w
 - the melody channel, as before, and the bass channel (the graph replaces that channel's sound, the pattern keeps
   playing through it);
 - erz/5 to erz/7, erz/9 and erz/10, each as an instrument on its own pattern stream (start the studio with
-  `djk/start/djk-start --strudel --bk-stroeme`); these streams can be recorded onto production tracks;
+  `djk/start/djk-start --strudel --bk-stroeme`, or `cypher-dj start` with the autostart setting on, which is the default); these streams can be recorded onto production tracks;
 - a production instrument track (the device is the graph and its knob values; up to 32 such tracks), played from the
   project's notes live and in the offline render;
 - an effect graph as an insert on a deck channel, on the DJ master sum, on a loop deck channel or on one of the three
@@ -291,6 +294,6 @@ In `djk/instruments/modular_dsp/demos/`: `juno-pad` (eight voices, chorus; with 
 `-hall`, `-echo` and `-dyn` variants), `lead` (sync lead), `bassmusik` (wobble bass with growl), `saite` (a plucked
 string), `rueckkopplung` (a feedback patch), `saege-ladder`, `fm-*` (bass, electric piano, bell, lead),
 `wavetable-*` (supersaw, reese, choir), `granular-*`, `resonator-*`, `metall-*` (hi-hat, ride, crash), `saite-*`
-(guitar, harp, piano, Karplus-Strong), `hartsync-*`, `sampler-fairlight`, `synth-mono`, `synth-poly`, `synth-neuro`, `drums-909`, `drums-808` and the `fx-*` effect graphs (among them `fx-filterbox`). 469 factory presets of our own devices ship with the preset browser, 421 of them for Cypher Modular graphs. Greif 2, the three Juno Pad variants and the sync lead example are no longer offered in the instrument pickers because they duplicate other graphs; they still load by name, and their sounds stay in the sound list. The subfolder
+(guitar, harp, piano, Karplus-Strong), `hartsync-*`, `sampler-fairlight`, `synth-mono`, `synth-poly`, `synth-neuro`, `drums-909`, `drums-808` and the `fx-*` effect graphs (among them `fx-filterbox`). 512 factory presets of our own devices ship with the preset browser, 464 of them for Cypher Modular graphs. Greif 2, the three Juno Pad variants and the sync lead example are no longer offered in the instrument pickers because they duplicate other graphs; they still load by name, and their sounds stay in the sound list. The subfolder
 `recipes/` holds 46 more, one per sub-type of the instrument vocabulary (bass 8, drums 5, fx 5, keys 6, lead 7, pad 6,
 percussion 5, pluck 4), each built from a written recipe card.

@@ -22,6 +22,11 @@
 #                                                  test_arr_naht_seite reads. Was: CYPHERDJ_FIXTURE_SCHREIBEN=1
 #   djk/instruments/modular_dsp/tests/common/ton-probe.json       sampler_tone_device.test.mjs. Was: TON_PROBE_SCHREIBEN=1
 # Regenerated here, other:
+#   djk/tools/ui_luecken.txt                       ui_aufrufer_pflicht.test.mjs: strikes the lines whose route got a UI caller (the list only shrinks;
+#                                                  new lines are never written here). The test reports a route without caller, mark or line, and fails
+#                                                  on it only when CYPHERDJ_UI_SPERRE_SCHARF=1 or SCHARF_VORGABE in the test is true (off until the
+#                                                  Strudel machine's rack routes have their callers). This script prints the test's [ui-sperre] report lines
+#                                                  (without failing) so the report is visible in pre-push and CI
 #   djk/tests/zaehlstaende.json                    node djk/tools/zaehlstaende.mjs --schreiben (command, tool and route counts)
 #   djk/contract/sequences/*.jsonl, INDEX.json     python3 djk/contract/generate_golden.py (compare: check_golden.py)
 # Needs a core build (listed in the output, never built here):
@@ -61,6 +66,13 @@ FRIST=${CYPHERDJ_PINS_FRIST:-120}   # seconds per test file; a hanging test fail
 DRIFT=()
 FEHLER=0
 
+# sperre_bericht <test output>: print the "[ui-sperre]" report block of ui_aufrufer_pflicht.test.mjs (from its head line to the "Ways out" line), if any.
+# The test only REPORTS a route without caller while its SCHARF switch is off and exits 0, and node_test drops the output of a passing test; without
+# this the report would never reach pre-push or CI stage 1. It never changes the verdict. Written for the TAP reporter (node --test off a terminal; lines start with "# ").
+sperre_bericht() {
+  printf '%s\n' "$1" | sed -n '/\[ui-sperre\]/,/Ways out/p' | sed 's/^# \{0,1\}//'
+}
+
 # node_test <file in djk/ui/tests> <pinned file(s) for the message> [needs chrome]
 node_test() {
   local datei=$1 pins=$2 chrome=${3:-0}
@@ -76,6 +88,8 @@ node_test() {
     elif [ $rc -eq 137 ]; then FEHLER=1; echo "FAILED djk/ui/tests/$datei: no answer within ${FRIST} s (killed)"
     else FEHLER=1; echo "FAILED djk/ui/tests/$datei (not pin drift: a real failure)"; printf '%s\n' "$out" | grep -A12 'not ok' | head -30; fi
   else echo "ok     $pins"; fi
+  # a passing test may still report (ui_aufrufer_pflicht: [ui-sperre] while the guard is report-only): show it, never fail on it
+  if printf '%s' "$out" | grep -q '\[ui-sperre\]'; then sperre_bericht "$out"; fi
 }
 
 # files generated from docs/interfaces/insert_module.json first: counts and goldens below are derived from them
@@ -86,7 +100,16 @@ if [ "$PRUEFEN" = 1 ]; then
 else
   "$PY" djk/contract/generate_insert.py > /dev/null || { FEHLER=1; echo "FAILED djk/contract/generate_insert.py"; }
 fi
+# settings registry: the gate (rules 1-7, includes the generated djk/config/umgebung.env.beispiel and public/SETTINGS.md)
+if [ "$PRUEFEN" = 1 ]; then
+  if out=$("$PY" djk/tools/einstellungen_pruefen.py --pruefen 2>&1); then echo "ok     settings registry (gate rules 1-7)"
+  else DRIFT+=("settings registry (generated files: run this script; unlisted name or key, wrong leser: add or correct the entry in djk/config/einstellungen.json, ADR 045, \`einstellungen_pruefen.py --fehlende\` lists names without entry)|$SELF")
+    echo "DRIFT  settings registry"; printf '%s\n' "$out" | tail -12; fi
+else
+  "$PY" djk/tools/einstellungen_pruefen.py --schreiben || { FEHLER=1; echo "FAILED djk/tools/einstellungen_pruefen.py --schreiben"; }
+fi
 node_test routes_golden.test.mjs "djk/ui/tests/support/routen_golden.json"
+node_test ui_aufrufer_pflicht.test.mjs "djk/tools/ui_luecken.txt"
 node_test production_groups_kopf.test.mjs "djk/ui/tests/support/gruppen_kopf_golden.json" 1
 node_test production_return_without_lane_golden.test.mjs "djk/ui/tests/golden/ret_seite_ohne_lane.json" 1
 node_test seam_core_playback.test.mjs "djk/core/tests/data/wiedergabe_*.json, render_regler_*.json"

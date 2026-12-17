@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { HAND_KLASSEN } from '../../ui/http/hand_klassen.ts';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -153,7 +154,7 @@ test('the schema, the description and the class table', async (t) => {
   assert.deepEqual(aktionen, ['start', 'lage', 'hoeren', 'waehlen', 'ende', 'noten_vorschlag']);
   assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['aktion', 'arten', 'groove', 'grund', 'kandidaten', 'platz', 'runde', 'spur_id', 'vergleich']);
   for (const wort of ['send levels', 'faders', 'pan', 'insert stage', 'return', 'removes or reorders stages', 'notes', 'ONE instrument track', 'noten_vorschlag', 'note variant', 'tempo', 'routing', 'instrument', 'up to 60 s', 'mix.md']) {
-    assert.ok(x.description.includes(wort), `the description names ${wort}`);
+    assert.ok(voll(x).includes(wort), `the description names ${wort}`);
   }
   const k = HAND_KLASSEN.mix_runde;
   assert.ok(k, 'mix_runde has a class');

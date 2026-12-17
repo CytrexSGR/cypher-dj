@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "cypherdj/loop.h"
+#include "cypherdj/capture.h"
 #include "cypherdj/net.h"
 #include "peer.h"
 #include "check.h"
@@ -14,9 +15,9 @@
 namespace v = cypherdj::osc;
 namespace fs = std::filesystem;
 
-static void rec(cdj::Netz& n, int64_t id, const char* quelle, int beats, const char* name, int summe = 0) {
+static void rec(cdj::Netz& n, int64_t id, const char* quelle, int beats, const char* name, const char* abgriff = "strom1") {
   cdj::osc::Schreiber s(v::k_loop_rec);
-  s.h(id).s(quelle).i(beats).s(name).i(summe);
+  s.h(id).s(quelle).i(beats).s(name).s(abgriff);
   n.paket(s.daten(), s.groesse());
 }
 
@@ -37,16 +38,44 @@ int main() {
       PRUEF(g.warte("/k/willkommen", 200));
     }
     // 1. /k/loop/rec: guter Aufruf reiht MITSCHNITT ein, der Puffer reicht bis 60 BPM (2 · mitschnitt_max_frames)
-    rec(netz, 69, "andreas", 4, "rec1", 1);
+    rec(netz, 69, "andreas", 4, "rec1", "strom_summe");
     PRUEF(bef->hole(b) && b.art == cdj::Befehl::MITSCHNITT && b.id == 69 && b.nr == 4 && !std::strcmp(b.pfad, "rec1"));
     cdj::Mitschnitt* mt = nullptr;
     if (b.zeiger) {
       mt = static_cast<cdj::Mitschnitt*>(const_cast<void*>(b.zeiger));
-      PRUEF(mt->beats == 4 && mt->frames == 90000 && mt->daten.size() == (size_t)cdj::mitschnitt_max_frames(4) * 2 && !std::strcmp(mt->name, "rec1") && mt->summe);
+      PRUEF(mt->beats == 4 && mt->frames == 90000 && mt->daten.size() == (size_t)cdj::mitschnitt_max_frames(4) * 2 && !std::strcmp(mt->name, "rec1") && mt->abgriff == cdj::MITSCHNITT_STROM_SUMME);
     }
-    rec(netz, 72, "andreas", 4, "rec9", 2);  // summe 2 ist weder 0 noch 1: ausserhalb_bereich, nichts im Ring
-    PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 72 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
-    PRUEF(!bef->hole(b));
+    // every tap name maps to its constant; unknown strings are refused with status 6 and never reach the ring
+    {
+      const struct { const char* name; int8_t wert; } taps[] = {
+        {"strom1", cdj::MITSCHNITT_STROM1}, {"strom_summe", cdj::MITSCHNITT_STROM_SUMME},
+        {"container/1", cdj::MITSCHNITT_CONTAINER1}, {"container/2", cdj::MITSCHNITT_CONTAINER1 + 1},
+        {"container/3", cdj::MITSCHNITT_CONTAINER1 + 2}, {"container/4", cdj::MITSCHNITT_CONTAINER1 + 3},
+        {"master", cdj::MITSCHNITT_MASTER}};
+      int nr = 0;
+      for (const auto& t : taps) {
+        rec(netz, 200 + nr++, "andreas", 4, "rect", t.name);
+        const bool da = bef->hole(b);
+        PRUEF(da && b.art == cdj::Befehl::MITSCHNITT);
+        if (da && b.zeiger) {
+          auto* mx = static_cast<cdj::Mitschnitt*>(const_cast<void*>(b.zeiger));
+          PRUEF(mx->abgriff == t.wert);
+          delete mx;
+        }
+      }
+      int id = 300;
+      for (const char* schlecht : {"container/5", "container/0", "summe", "", "Master"}) {
+        rec(netz, ++id, "andreas", 4, "recb", schlecht);
+        PRUEF(g.warte("/q", 200) && g.m.werte[0].h == id && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
+        PRUEF(!bef->hole(b));
+      }
+      // an old packet (,hsisi with an int in the last place) is a protocol error, not read as a tap
+      cdj::osc::Schreiber alt(v::k_loop_rec);
+      alt.h(310).s("andreas").i(4).s("reco").i(1);
+      netz.paket(alt.daten(), alt.groesse());
+      PRUEF(g.warte("/e/protokollfehler", 200));
+      PRUEF(!bef->hole(b));
+    }
     rec(netz, 70, "andreas", 13, "rec2");  // Beats 13 is not in {1..12, 14, 16, 18, 20, 22, 24, 28, 32}: ausserhalb_bereich, nichts im Ring
     PRUEF(g.warte("/q", 200) && g.m.werte[0].h == 70 && g.m.werte[2].i == 6 && !std::strcmp(g.s(5), "ausserhalb_bereich"));
     PRUEF(!bef->hole(b));

@@ -5,8 +5,9 @@ import { BK_KNOPF_VORGABE, RB_VORGABE_NORM } from './model.ts';
 import type { Gruppe, Maschine, MaschinenZelle, Note, Projekt, Spur } from './model.ts';
 import { RB_VORGABE_NORM7 } from './rb_mapping.ts';
 import { MaschinenFehler, masterBeats, rolleZeileAusTreffer } from './machine_ausrollen.ts';
-import { artenVon, haeltUeberlappung, hatKnoepfe, type SpurArt } from './machine_kind.ts';
+import { artenVon, graphenVon, haeltUeberlappung, hatKnoepfe, type SpurArt } from './machine_kind.ts';
 import type { MaschinenInfo, THit, TPass, TrefferStrom } from './machine_ausrollen.ts';
+import { AKZENT_AB, AKZENT_VEL, bassProfil } from './machine_bass_punkte.ts';
 
 export type Abschnitt = { muster: number; beats: number; fill: [number, number][] };
 export type FensterNote = Omit<Note, 'id'>;
@@ -58,11 +59,12 @@ function laeufe(ts: TrefferStrom, abs: Abschnitt): { passes: Lauf[]; P: number }
 export function fensterNoten(maschine: Maschine, spuren: Spur[], abschnitte: Abschnitt[], info: MaschinenInfo): { spur_id: string; fenster: Fenster[] }[] {
   const cache = new Map<number, (TrefferStrom | null)[]>();
   const arten = info.arten ?? artenVon(maschine, spuren);
+  const graphen = info.graphen ?? graphenVon(spuren);
   const strom = (muster: number): (TrefferStrom | null)[] => {
     let r = cache.get(muster);
     if (!r) {
       r = rolleZeileAusTreffer(maschine, zeile(spuren, muster),
-        { ...info, arten, slot: info.slot ?? muster, spurNamen: info.spurNamen ?? spuren.map((s) => s.name) }).spuren;
+        { ...info, arten, graphen, slot: info.slot ?? muster, spurNamen: info.spurNamen ?? spuren.map((s) => s.name) }).spuren;
       cache.set(muster, r);
     }
     return r;
@@ -129,7 +131,7 @@ export function fensterNoten(maschine: Maschine, spuren: Spur[], abschnitte: Abs
 // to learn the ids the route will see (ids are drawn from the project counters, so the same list on the same project gives the same ids).
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
-export const TYP_WORT: Record<string, string> = { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', frei: 'FREE BOX' };
+export const TYP_WORT: Record<string, string> = { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', rawline: 'RAWLINE', frei: 'FREE BOX' };
 const RB_ZIEL = ['lautstaerke', 'cutoff', 'resonanz', 'env_mod'];   // knobs with a clip envelope target (envelope.ts)
 const KIT_EPS = 1e-6;
 
@@ -192,6 +194,18 @@ function kurvenFuer(art: SpurArt, maschine: Maschine, s: Spur, f: Fenster, kit: 
   return out;
 }
 
+/** Task 23: the accent of a voice that also reads the velocity (profile `akzentVelocity`) travels in the note too, so a MIDI file of the arrangement has
+ *  it: a note whose `acc` lane is on at its start gets velocity 127; every other note keeps its velocity. The lane stays (it is what plays). */
+function akzentAlsVelocity(profil: NonNullable<ReturnType<typeof bassProfil>>): (f: Fenster) => void {
+  const acc = profil.bahnen.find((b) => b.alias === 'acc');
+  return (f) => {
+    const punkte = acc ? f.sperr.get(acc.k - 1) : undefined;
+    if (!punkte) return;
+    f.noten = f.noten.map((n) => (punkte.some(([beat, w]) => Math.abs(beat - n.beat) < EPS && w >= AKZENT_AB)
+      ? { ...n, vel: Math.max(n.vel, AKZENT_VEL) } : n));
+  };
+}
+
 /**
  * D8..D10: the command list that writes a machine sequence into `ziel` (the open production project): a plain group, one instrument track per
  * track that sounds somewhere, clips with relative lock and kit envelopes, equal windows as linked clips. Throws MaschinenFehler on an unusable
@@ -203,7 +217,9 @@ export function maschineZuArrangement(ziel: Projekt, quelle: { maschine: Maschin
   const ab0 = o.ab_beat ?? 0;
   if (typeof ab0 !== 'number' || !Number.isFinite(ab0) || ab0 < 0) throw new MaschinenFehler('argument_ungueltig', 'ab_beat: a beat >= 0 expected');
   const arten = artenVon(maschine, spuren);
-  const fen = fensterNoten(maschine, spuren, abschnitte, { rastend: o.rastend, arten });
+  const graphen = graphenVon(spuren);
+  const fen = fensterNoten(maschine, spuren, abschnitte, { rastend: o.rastend, arten, graphen });
+  fen.forEach((x, t) => { if (arten[t] === 'bass' && bassProfil(graphen[t])?.akzentVelocity) x.fenster.forEach(akzentAlsVelocity(bassProfil(graphen[t])!)); });
   const kits = kitVerlauf(maschine, spuren, abschnitte);
   const hinweise: string[] = [];
   const stumm: string[] = [];

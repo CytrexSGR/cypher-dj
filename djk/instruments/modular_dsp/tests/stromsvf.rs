@@ -187,6 +187,42 @@ fn resonanz_senkt_den_bass_nicht() {
     }
 }
 
+/// Whole graph: synth-mono at the knobs of the preset `mono-current-full-reso` (family switch 1, knob values as the studio applies them:
+/// every other knob at its `vorgabe`, so the Out drive stands at half and the clamp and the post saturator are in the path), a bass line
+/// F1 F2 F1 C2. Energy of the band 20..150 Hz (1 Hz bins) with the resonance at 0.92 against the resonance at 0: must stay within 1 dB.
+/// The filter alone loses nothing there (its low-pass has gain 1 at DC for every damping); the loss came from the resonance peak
+/// (+13 dB at 400 Hz and up, peaks at 3 x the input) driving the clamp drive and the saturator behind it, which squashed the bass. The
+/// limiter `VK` bounds that peak.
+#[test]
+fn resonanz_senkt_den_bass_im_graph_nicht() {
+    use baukasten_dsp::REGLER;
+    const GRAPH: &str = include_str!("../demos/synth-mono.json");
+    let band_db = |reso: f32| -> f64 {
+        let mut p = uebersetze(GRAPH, SR).unwrap_or_else(|e| panic!("{e}"));
+        let v = p.regler_vorgaben();
+        for nr in 1..=REGLER {
+            p.setze_regler(nr, v[nr - 1]);
+        }
+        // preset mono-current-full-reso (knob2 = reso)
+        for (n, w) in [(1, 0.3), (2, reso), (3, 0.4762), (4, 0.5), (8, 0.1), (9, 0.2), (14, 0.5), (20, 0.6711), (21, 0.353), (64, 1.0)] {
+            p.setze_regler(n, w);
+        }
+        let mut y = Vec::new();
+        for n in [29u8, 41, 29, 36] {
+            p.note_an(n, 0.9);
+            for _ in 0..(0.8 * SR) as usize { y.push(p.sample_stereo().0); }
+            p.note_aus(n);
+            for _ in 0..(0.2 * SR) as usize { y.push(p.sample_stereo().0); }
+        }
+        let e: f64 = (20..150).map(|hz| goertzel(&y, hz as f64).powi(2)).sum();
+        10.0 * e.max(1e-30).log10()
+    };
+    let bezug = band_db(0.0);
+    let d = band_db(0.92) - bezug;
+    zeile("stromsvf", "graph bass band 20..150 Hz, r 0.92 vs 0", ">= -1 dB", &format!("{d:.2} dB"), if d >= -1.0 { "PASS" } else { "FAIL" });
+    assert!(d >= -1.0, "band 20..150 Hz with the resonance at 0.92: {d} dB re r = 0");
+}
+
 /// Self-oscillation from one impulse: windows 1.0..1.5 s and 1.5..2.0 s after the kick, RMS level of `bp` (the ring sits a few Hz off
 /// the table value, so a Goertzel bin at 961 Hz would read leakage, not level).
 #[test]

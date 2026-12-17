@@ -34,7 +34,7 @@
 #include "check.h"
 #include "toolchain_text.h"
 
-static const uint64_t DIGEST_SET = 0x32e8afd05d51fb35ull;
+static const uint64_t DIGEST_SET = 0x61a21e34d6d9da9bull;   // equals DIGEST_PRODUKTION since card t_dfe62705: the neutral erz/4 strip bypasses the isolator (was 0x32e8afd05d51fb35 through the all-pass)
 static const uint64_t DIGEST_PRODUKTION = 0x61a21e34d6d9da9bull;
 // the toolchain the two digests and the sums below were recorded on (rustc 1.93.1 at the time). The rustc part is left out of the compare:
 // no Rust DSP runs in this render (review 2026-12-01, checked under gdb: none of the cypher_*_block functions of the Rust library is
@@ -44,7 +44,7 @@ static const char* ORAKEL_KETTE = "gcc 13.3.0 | opt=on | fma=none | std=gnu | x8
 struct Summen {
   double summe[2], betrag[2];
 };
-static const Summen SUMMEN_SET = {{0x1.5c215e982dbc8p+3, 0x1.27d0970e6ef8p+4}, {0x1.5ce0f1046e78ep+14, 0x1.6f9adb3ed7a32p+14}};
+static const Summen SUMMEN_SET = {{0x1.5664e9ba89d18p+3, 0x1.151001caee8bcp+4}, {0x1.5cd10c276e2e5p+14, 0x1.6f50cd31be612p+14}};   // equal to the production sums, see DIGEST_SET
 static const Summen SUMMEN_PRODUKTION = {{0x1.5664e9ba89d18p+3, 0x1.151001caee8bcp+4}, {0x1.5cd10c276e2e5p+14, 0x1.6f50cd31be612p+14}};
 
 namespace {

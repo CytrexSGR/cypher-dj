@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { FX_REITER } from '../public/effects_reiter.js';
 import {
   LIVE_KANAELE, LIVE_FRONT_MAX, liveKanaele, FX_INDEX, graphArtVon, liveModell, gestaltLive, knopfBereich, wertVonK, kVonWert,
-  chipPunkte, kartenPunkte, wechselWahl, effektWahl, spektrumWert,
+  chipPunkte, kartenPunkte, wechselQuellen, effektWahl, spektrumWert,
 } from '../public/live_dock/model.js';
 
 const front8 = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ param: `k${i}`, name: `Knob ${i}`, vorgabe: 0.5 }));
@@ -35,7 +35,7 @@ test('four container cards A..D with exact labels and colours, FX3, FX4, one MAS
   assert.deepEqual([m.zeilen[1].key, m.zeilen[1].titel, m.zeilen[1].w], ['fx', 'EFFECTS', 'dock-fx']);
   const kanaele = m.zeilen[0].karten;
   assert.deepEqual(kanaele.map((c) => [c.id, c.kurz, c.name, c.farbe]), [
-    ['deck/1', 'A', 'A', 'var(--a)'], ['deck/2', 'B', 'B', 'var(--b)'], ['pad/1', 'C', 'C', 'var(--c)'], ['pad/2', 'D', 'D', 'var(--c3)'],
+    ['deck/1', 'A', 'A', 'var(--a)'], ['deck/2', 'B', 'B', 'var(--b)'], ['pad/1', 'C', 'C', 'var(--l1)'], ['pad/2', 'D', 'D', 'var(--l2)'],
   ]);
   assert.ok(kanaele.every((c) => c.art === 'kanal'));
   const fx = m.zeilen[1].karten;
@@ -255,13 +255,14 @@ test('kartenPunkte: Spectrum for channels, nothing else (the loop box automation
   for (const id of ['deck/1', 'pad/1', 'pad/2']) assert.deepEqual(kartenPunkte(karte(m, id)), [{ text: 'Spectrum', aktion: 'spektrum' }], id);
 });
 
-test('wechselWahl and effektWahl', () => {
+test('wechselQuellen and effektWahl', () => {
   const s = stand();
-  const w = wechselWahl('erz/2', s);
-  assert.deepEqual(w[w.length - 1], { gruppe: 'No graph', text: 'Surge XT', name: '' });
-  assert.deepEqual(w.slice(0, -1).map((x) => [x.gruppe, x.text, x.name]), [['Cypher Modular', 'bass-acid', 'bass-acid'], ['Cypher Modular', 'lead-saw', 'lead-saw']]);
-  assert.equal(wechselWahl('erz/5', s).at(-1).text, 'Off');
-  assert.equal(wechselWahl('erz/2', stand({ hostNamen: { 'erz/2': 'Pianoteq' } })).at(-1).text, 'Pianoteq');
+  const w = wechselQuellen('erz/2', s);
+  assert.deepEqual(w.zusatz, [{ id: 'keiner', name: 'Host', oben: true, eintraege: [{ name: '', text: 'Surge XT' }] }], 'the host choice sits above the instruments');
+  assert.deepEqual(w.eintraege.map((x) => x.name), ['bass-acid', 'lead-saw'], 'the instrument graphs as catalog rows, no effects');
+  assert.deepEqual(wechselQuellen('erz/5', s).zusatz[0], { id: 'keiner', name: 'Off', oben: true, eintraege: [{ name: '', text: 'Off' }] });
+  assert.equal(wechselQuellen('erz/2', stand({ hostNamen: { 'erz/2': 'Pianoteq' } })).zusatz[0].eintraege[0].text, 'Pianoteq');
+  assert.ok(wechselQuellen('erz/5', stand({ geladen: { 'erz/5': 'eigen-weg' } })).eintraege.some((x) => x.name === 'eigen-weg'), 'a loaded graph that is not listed stays');
   const e = effektWahl('deck/1', stand({ geladen: { 'deck/1': 'echo-tape' } }));
   assert.deepEqual(e.find((x) => x.wert === 'echo-tape'), { text: 'echo-tape', wert: 'echo-tape', aus: true });
   assert.equal(e.find((x) => x.wert === 'a-very-long-effect-name').aus, false);
@@ -309,7 +310,7 @@ test('a deep-frozen snapshot does not throw', () => {
     kartenPunkte(c);
     for (const t of c.teile) chipPunkte(c, t.teil, s);
   }
-  wechselWahl('erz/2', s);
+  wechselQuellen('erz/2', s);
   effektWahl('deck/1', s);
 });
 

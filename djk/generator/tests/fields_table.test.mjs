@@ -76,7 +76,7 @@ test('(2) role table over all instrument graphs: count per role with and without
     // labels: one label, at most one role
     for (const [nr, label] of Object.entries(g.namen)) {
       const treffer = rollen.filter((r) => ROLLEN[r].labels.flat().includes(label.trim().toLowerCase()));
-      assert.ok(treffer.length <= 1, `${g.id} knob ${nr} "${label}" hits ${treffer.join('+')}`);
+      assert.ok(treffer.length <= 1 || (label.trim().toLowerCase() === 'crush' && treffer.join('+') === 'drive+crush'), `${g.id} knob ${nr} "${label}" hits ${treffer.join('+')}`);
     }
     // every row has a knob that exists in the graph, `auch` never holds the chosen knob
     for (const [r, f] of Object.entries(t.felder)) {
@@ -88,6 +88,8 @@ test('(2) role table over all instrument graphs: count per role with and without
   // labels and aliases: no label in two roles, an alias names exactly one role, a role name is never an alias of another role
   const gesehen = new Map();
   for (const r of rollen) for (const l of ROLLEN[r].labels.flat()) {
+    // one intended overlap: a Crush knob answers .drive() as it always did and .crush() (W2-D)
+    if (l === 'crush' && (gesehen.get(l) === 'drive' || r === 'drive')) { gesehen.set(l, r); continue; }
     assert.equal(gesehen.get(l), undefined, `label "${l}" in ${gesehen.get(l)} and ${r}`);
     gesehen.set(l, r);
   }

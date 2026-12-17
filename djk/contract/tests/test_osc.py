@@ -215,3 +215,13 @@ def test_midi_stufe_zaehler_im_vertrag():
     assert [f["name"] for f in e["felder"]] == ["spur", "gehalten", "ein", "aus", "verloren"]
     assert e["felder"][0]["bereich"] == [1, 128]
     assert "/zustand/arr/midi" in (HIER / "osc_addresses.ts").read_text(encoding="utf-8")
+
+
+def test_loop_rec_abgriff():
+    """/k/loop/rec carries the tap as a text (abgriff), not the old summe code."""
+    z = _zeile("/k/loop/rec")
+    assert z["typen"] == ",hsiss"
+    assert [f["name"] for f in z["felder"]] == ["id", "quelle", "beats", "name", "abgriff"]
+    assert z["felder"][4]["werte"] == "mitschnitt_abgriff"
+    liste = json.loads(OSC.read_text(encoding="utf-8"))["werte"]["mitschnitt_abgriff"]["liste"]
+    assert liste == ["strom1", "strom_summe", "container/1", "container/2", "container/3", "container/4", "master"]

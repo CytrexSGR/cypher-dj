@@ -36,6 +36,9 @@ double verhaeltnis(Art art) {
   if (art == Art::griff) st->hand(sw::Griff{e, (int16_t)r, sw::GriffArt::relativ, 1.0f, nullptr});
   auto kz = std::make_unique<Kanalzug>();
   kz->setze_sofort(Regler::fader, 0.0f);
+  // EQ high at +0.1 dB keeps the isolator active before the kill: from the neutral state it is bypassed and morphs in over 8192 samples (card t_dfe62705),
+  // which would hide the hard step this instrument has to see. The kill ramp itself is measured as before.
+  kz->setze_sofort(Regler::eq_hoch, 0.1f);
   std::vector<float> y, stufe(N);
   double ph = 0.0;
   for (int b = 0; b < 12; ++b) {

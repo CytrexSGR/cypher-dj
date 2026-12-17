@@ -42,5 +42,9 @@
  {
   "item": "akkord_dreiklang",
   "mehrstimmig": true
+ },
+ {
+  "item": "bass_gezupft",
+  "mehrstimmig": false
  }
 ]

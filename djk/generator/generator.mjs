@@ -19,6 +19,7 @@ import { NeustartRegel } from './src/generation.mjs';
 import { leseTaktart, TAKTART_DATEI } from './src/taktart_file.mjs';
 import { leseHarmonie, HARMONIE_DATEI } from './src/harmonie_file.mjs';
 import { leseFelder, FELDER_DATEI, FILTERZIEL_ALIAS } from './src/fields_file.mjs';
+import { leseKitZiel, kitZielText, kitStand, KIT_ZIEL_DATEI } from './src/kit_target.mjs';
 import { taubGruende } from './src/fields_bekannt.mjs';
 import { PORT_BASIS, PORT_SCHRITT } from '../contract/ports.ts';
 
@@ -39,17 +40,18 @@ const KERN = Number(opt['kern-port']);
 const STROM = Number(opt.strom);
 const log = (t) => process.stderr.write(`erzeuger: ${t}\n`);
 
-const ZUSATZ = opt['kit-zusatz'];
-const zusatzJson = ZUSATZ ? `${opt['kit-ordner']}/${ZUSATZ}/kit.json` : '';
-const zusatzStand = () => { try { return fs.statSync(zusatzJson).mtimeMs; } catch { return 0; } };
-let zusatzGesehen = 0;
+// The kit of a kit stream (plan 2026-12-16 W1-B): the command line gives the start kit, the file `kit_ziel` beside the pattern names the
+// live one (kitLesen). `ziel` is what plays now; the kit.json mtimes of both kits are watched, so a rebuilt kit reloads too.
 const MIDI = opt.ziel.startsWith('midi:') || opt.ziel.startsWith('bk:');  // Baukasten S3a: Noten ohne Kit
-const KIT_ZIEL = MIDI ? opt.ziel : ZUSATZ ? `kit:${opt.kit}+${ZUSATZ}` : `kit:${opt.kit}`;
-const kitLaden = () => MIDI ? { midi: true } : ladeKits(`${opt['kit-ordner']}/${opt.kit}`, ZUSATZ ? `${opt['kit-ordner']}/${ZUSATZ}` : '');
+let ziel = { basis: opt.kit, zusatz: opt['kit-zusatz'] };   // MVP 2 Scheibe 3: Mitschnitte (rec), live nachgeladen
+let KIT_ZIEL = MIDI ? opt.ziel : kitZielText(ziel);
+const kitLaden = (z) => ladeKits(`${opt['kit-ordner']}/${z.basis}`, z.zusatz ? `${opt['kit-ordner']}/${z.zusatz}` : '');
 let kit;
+let kitGesehen = '';   // kitStand of the kit that plays
+let kitGen = 0;        // counts kit changes: the unknown-name report is written again for the new kit
 try {
-  zusatzGesehen = zusatzStand();
-  kit = kitLaden();
+  kitGesehen = kitStand(opt['kit-ordner'], ziel);
+  kit = MIDI ? { midi: true } : kitLaden(ziel);
 } catch (e) {
   log(`Kit ${opt.kit} nicht lesbar: ${e.message}`);
   process.exit(2);
@@ -66,6 +68,7 @@ const planer = new Planer({ strom: STROM, kit, sende, jetztUs: () => Number(proc
   taktart: leseTaktart(path.dirname(opt.muster), 4), lane: leseHarmonie(path.dirname(opt.muster), []), tabelle: leseFelder(path.dirname(opt.muster), null) });
 const FELDER_PFAD = path.join(path.dirname(opt.muster), FELDER_DATEI);   // spec regler-ueberall: field table of this stream folder
 const ALIAS_PFAD = path.join(path.dirname(opt.muster), FILTERZIEL_ALIAS);   // filterziel.json of spec stromfilter, read as an alias for one build
+const KIT_ZIEL_PFAD = path.join(path.dirname(opt.muster), KIT_ZIEL_DATEI);   // W1-B: kit target of this stream folder
 const HARMONIE_PFAD = path.join(path.dirname(opt.muster), HARMONIE_DATEI);   // strand 7: harmony lane of this stream folder
 const neustartRegel = new NeustartRegel();   // S17: announce once per kern generation, not on the heartbeat repeat
 let id = BigInt(Date.now()) * 1000n;
@@ -86,21 +89,15 @@ function wecke() {  // kurz vor dem Taktanfang: die nächsten zwei Takte ersetze
   // WECHSEL_ABSTAND vor der Eins wecken: genau auf der Grenze käme das Ereignis auf der Eins beim Kern um den
   // Wecker-Jitter zu spät (gemessen 27.09.: 4 von ~5 Takten „1 Ereignisse zu spät“ bei bd*4).
   const n = Math.floor((beatJetzt() + WECHSEL_ABSTAND) / planer.proTakt + 1e-6);
-  if (ZUSATZ && zusatzStand() !== zusatzGesehen) {  // neuer Mitschnitt-Klang: Namen neu lesen, Kern lädt beide Kits neu
-    try {
-      zusatzGesehen = zusatzStand();
-      planer.kit = kit = kitLaden();
-      stromMelden();
-      log(`Kit ${KIT_ZIEL} neu geladen (${kit.note?.size ?? 'midi'} Klänge)`);
-    } catch (e) { log(`Kit ${ZUSATZ} nicht lesbar, das alte bleibt: ${e.message}`); }
-  }
+  kitLesen();   // a changed target or kit.json: /erz/strom now, the plan below already uses the new names
   let unbekannt = new Set();
   try {
     unbekannt = planer.takt(n);
   } catch (e) {  // Abschluss-Review Scheibe 3 Fund 6: ein Wurf (zu viele Ereignisse auf einem Beat) beendete den Erzeuger
     log(`Takt ${n} nicht geschickt: ${e.message} (der Erzeuger läuft weiter)`);
   }
-  if (unbekannt.size) log(`im Kit ${opt.kit} unbekannt: ${[...unbekannt].join(', ')}`);
+  if (unbekannt.size) log(`im Kit ${KIT_ZIEL} unbekannt: ${[...unbekannt].join(', ')}`);
+  unbekanntMelden(unbekannt);
   felderMelden();
   harmonieMelden();
   lebt();
@@ -110,7 +107,7 @@ function wecke() {  // kurz vor dem Taktanfang: die nächsten zwei Takte ersetze
 
 // Task 1.4: zuletzt geschriebener Stand; schreibeStatus ersetzt die ganze Datei, die Meldestelle ergänzt ihn nur
 let letzterStand = { taub: [], taub_muster: null };   // auch bei kaputtem ersten Muster vorhanden
-let gemeldet = { nr: 0, n: 0, u: 0, gen: 0 };   // für welches Muster, wie viele Felder, wie viele überzählige und welchen Tabellen-Stand (D4) status.json schon trägt
+let gemeldet = { nr: 0, n: 0, u: 0, a: 0, p: 0, gen: 0 };   // für welches Muster, wie viele Felder, wie viele überzählige und welchen Tabellen-Stand (D4) status.json schon trägt
 
 // Nach jedem Takt: taub + taub_muster schreiben, sobald ein neues Muster einen Takt gespielt hat (auch leer: taub_muster
 // === nr heißt „geprüft“) und wenn ein späterer Takt ein weiteres Feld findet. Log nur bei Zuwachs.
@@ -119,14 +116,64 @@ function felderMelden() {
   const gleich = gemeldet.nr === planer.nr && gemeldet.gen === planer.zielGen;   // a changed table (D4) is a new report, also when the set shrank
   const zuwachs = planer.felder.size > (gleich ? gemeldet.n : 0);
   const mehrUeber = planer.ueberzaehlig.size > (gleich ? gemeldet.u : 0);
-  if (gleich && !zuwachs && !mehrUeber) return;
-  gemeldet = { nr: planer.nr, n: planer.felder.size, u: planer.ueberzaehlig.size, gen: planer.zielGen };
+  const mehrAusser = planer.ausserhalb.size > (gleich ? gemeldet.a : 0);
+  const mehrPaare = planer.ueberzaehligPaare > (gleich ? gemeldet.p : 0);
+  if (gleich && !zuwachs && !mehrUeber && !mehrAusser && !mehrPaare) return;
+  gemeldet = { nr: planer.nr, n: planer.felder.size, u: planer.ueberzaehlig.size, a: planer.ausserhalb.size, p: planer.ueberzaehligPaare, gen: planer.zielGen };
   if (zuwachs) log(`Muster ${planer.nr}: Strudel-Felder ohne Weg in den Kern (klingen nicht): ${[...planer.felder].join(', ')}`);
   if (mehrUeber) log(`Muster ${planer.nr}: mehr als 4 Steuerungen in einem Ereignis, gezählt und nicht geschickt: ${[...planer.ueberzaehlig].join(', ')}`);
-  const { ueberzaehlig, ...rest } = letzterStand;
+  if (mehrAusser) log(`Muster ${planer.nr}: Töne außerhalb 0..127 verworfen: ${[...planer.ausserhalb].join(', ')}`);
+  if (mehrPaare) log(`Muster ${planer.nr}: ${planer.ueberzaehligPaare} Parameterpaare der niedrigsten Priorität verworfen (ein Beat passt sonst nicht in ein Bundle)`);
+  const { ueberzaehlig, ausserhalb, ueberzaehlig_paare, ...rest } = letzterStand;
   letzterStand = { ...rest, taub: [...planer.felder], taub_gruende: taubGruende([...planer.felder], !!kit?.midi, planer.tabelle), taub_muster: planer.nr,
-    ...(planer.ueberzaehlig.size ? { ueberzaehlig: planer.ueberzaehlig.size } : {}) };  // Task 1.4: Cypher sieht es über studio
+    ...(planer.ueberzaehlig.size ? { ueberzaehlig: planer.ueberzaehlig.size } : {}),
+    ...(planer.ausserhalb.size ? { ausserhalb: [...planer.ausserhalb] } : {}),
+    ...(planer.ueberzaehligPaare ? { ueberzaehlig_paare: planer.ueberzaehligPaare } : {}) };  // Task 1.4: Cypher sieht es über studio
   status(letzterStand);
+}
+
+// The target file or a kit.json changed: load the kit, tell the kern (/erz/strom, soft swap there) and replace the window already sent from the
+// next beat. A broken file, an unreadable kit or a missing kit keeps the playing kit; the reason is logged once per distinct cause, and a
+// failed attempt is not repeated until the file or a kit.json changes. Without a clock only the state changes (the first /uhr announces it).
+let kitFehler = null;     // last logged kit_ziel error text
+let kitVersuch = null;    // {text, stand} of the last failed load
+function kitLesen() {
+  if (MIDI) return;
+  const datei = leseKitZiel(path.dirname(opt.muster));
+  if (datei.fehler !== kitFehler) { kitFehler = datei.fehler; if (datei.fehler) log(`${datei.fehler} (the kit ${KIT_ZIEL} stays)`); }
+  const neu = datei.ziel ?? ziel;
+  const text = kitZielText(neu);
+  const stand = kitStand(opt['kit-ordner'], neu);
+  if (text === KIT_ZIEL && stand === kitGesehen) return;
+  if (kitVersuch?.text === text && kitVersuch.stand === stand) return;
+  try {
+    const geladen = kitLaden(neu);
+    kit = geladen;
+    ziel = neu;
+    kitGesehen = stand;
+    kitVersuch = null;
+    kitGen++;
+    const war = KIT_ZIEL;
+    KIT_ZIEL = text;
+    if (uhr) stromMelden();   // first: the kern must hold the new kit when the events with the new note numbers arrive
+    planer.setzeKit(kit, uhr ? beatJetzt() : -Infinity);
+    log(`Kit ${war} -> ${KIT_ZIEL} (${kit.note.size} Klänge)`);
+  } catch (e) {
+    kitVersuch = { text, stand };
+    log(`Kit ${text} nicht lesbar, ${KIT_ZIEL} bleibt: ${e.message}`);
+  }
+}
+
+// W1-B: sound names of the playing pattern that the kit does not have go into status.json (unbekannt + unbekannt_muster, like taub): the list is
+// written for every new pattern and every new kit (also empty: unbekannt_muster === nr means "checked") and again when a later bar finds one more.
+let unbekanntStand = { nr: -1, gen: -1, namen: new Set() };
+function unbekanntMelden(neu) {
+  if (!planer.nr || MIDI) return;
+  const frisch = unbekanntStand.nr !== planer.nr || unbekanntStand.gen !== kitGen;
+  if (!frisch && ![...neu].some((n) => !unbekanntStand.namen.has(n))) return;
+  const namen = new Set(frisch ? neu : [...unbekanntStand.namen, ...neu]);
+  unbekanntStand = { nr: planer.nr, gen: kitGen, namen };
+  status(letzterStand = { ...letzterStand, unbekannt: [...namen], unbekannt_muster: planer.nr });
 }
 
 // The meter file changed: the new bar length applies from the next bar of the NEW length (never refused); a broken file keeps the last value.
@@ -229,6 +276,8 @@ sock.on('message', (buf) => {
   }
 });
 
+kitLesen();   // a kit_ziel that is already there (restart of the process) wins over --kit; the first /uhr announces it
+
 sock.bind(Number(opt['abo-port']), '127.0.0.1', () => {
   const abo = sock.address().port;
   const hallo = () => sende(kodiere('/k/hallo', 'sii', [opt.name, abo, 1]));
@@ -237,6 +286,7 @@ sock.bind(Number(opt['abo-port']), '127.0.0.1', () => {
   fs.watchFile(opt.muster, { interval: 100 }, () => musterLesen());
   fs.watchFile(TAKTART_PFAD, { interval: 100 }, () => taktartLesen());
   fs.watchFile(HARMONIE_PFAD, { interval: 100 }, () => harmonieLesen());
+  fs.watchFile(KIT_ZIEL_PFAD, { interval: 100 }, () => kitLesen());
   fs.watchFile(FELDER_PFAD, { interval: 100 }, () => felderLesen());
   fs.watchFile(ALIAS_PFAD, { interval: 100 }, () => felderLesen());
   status(letzterStand);   // S15: report the note mode at once, a restarted process must not leave the previous process's file

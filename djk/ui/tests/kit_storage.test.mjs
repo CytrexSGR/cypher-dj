@@ -29,7 +29,7 @@ for (const [name, aendere, grund] of [
   ['NaN sample', (j, o) => { const b = fs.readFileSync(path.join(o, '36.f32')); b.writeFloatLE(NaN, 8); fs.writeFileSync(path.join(o, '36.f32'), b); }, 'kit_ungueltig'],
   ['frames 0', (j) => { j.klaenge[0].frames = 0; }, 'kit_ungueltig'],
   ['frames over 2880000', (j) => { j.klaenge[0].frames = 2880001; }, 'kit_ungueltig'],
-  ['schema 3', (j) => { j.schema = 3; }, 'kit_ungueltig'],
+  ['schema 4', (j) => { j.schema = 4; }, 'kit_ungueltig'],
   ['halbton in schema 1', (j) => { j.klaenge[0].halbton = 7; }, 'kit_ungueltig'],
   ['schema 2: ende beyond frames', (j) => { j.schema = 2; j.klaenge[0].ende = 101; }, 'kit_ungueltig'],
   ['schema 2: window shorter than 4', (j) => { j.schema = 2; j.klaenge[0].start = 10; j.klaenge[0].ende = 13; }, 'kit_ungueltig'],

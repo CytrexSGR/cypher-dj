@@ -233,6 +233,7 @@ export function uebernimm(this: ProjSitzung, w: Wirkung, meta: Meta): Promise<vo
     const { stummStart, rest: nachher } = teileStummStart(alt, geteilt.nachher);
     if (stummStart.length) o.merk.stummStart = stummStart;
     this.meldeRegler(o, await this.kern.setzeRegler(vorher, quelle));
+    if (neu.live) await this.sendeContainer(neu, 'vor', quelle);   // container core M5, as in vollziehe: a container that leaves a module goes before the swap
     const dekodiertAnders = neu.live ? dekodiert : this.betrifftWiedergabe(neu, this.gleicheDekodiertAb(neu, false));
     if (w.betrifft_wiedergabe || dekodiertAnders || basisWechselUnterKarte(alt, neu)) {
       const l = await this.ladeOderMerke(quelle);
@@ -245,6 +246,7 @@ export function uebernimm(this: ProjSitzung, w: Wirkung, meta: Meta): Promise<vo
         }
       }
     }
+    if (neu.live) await this.sendeContainer(neu, 'nach', quelle);   // a container that gets a module (TO DECK) is told after the swap: the module exists
     if (kanonisch(alt.loop) !== kanonisch(neu.loop)) await this.loopOderMerke(o, quelle);
     if (kanonisch(alt.metronom) !== kanonisch(neu.metronom)) await this.kern.metronom(neu, quelle);
     this.ctx.verteile({ a: 'proj', f: { slug: o.slug, rev: neu.rev, label: w.eintrag.label, quelle } });

@@ -8,16 +8,16 @@
   "knob1": 0.5,
   "knob10": 0.0,
   "knob11": 1.0,
-  "knob12": 0.5,
+  "knob12": 0.42,
   "knob13": 0.5,
   "knob14": 0.0,
-  "knob2": 0.5375,
-  "knob3": 0.6953,
+  "knob2": 0.525,
+  "knob3": 0.6172,
   "knob4": 0.375,
   "knob5": 0.0,
   "knob6": 0.5,
   "knob7": 0.5,
-  "knob8": 0.6953,
+  "knob8": 0.6172,
   "knob9": 0.375
  },
  "beschreibung": {
@@ -38,12 +38,12 @@
    "transition"
   ],
   "energie": 3,
-  "text": "Link Reverse: A +0.9 st, B the mirror; Cross Stereo at 60 % feedback, 45 ms; the repeats run apart, one side up and the other down."
+  "text": "Link Reverse: A +0.6 st, B the mirror; Cross Stereo at 50 % feedback, 45 ms; the repeats run apart, one side up and the other down."
  },
  "tags": [
   "fx-pitch-roh-dual"
  ],
- "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "notiz": "Set by the knob ranges of the graph (2026-12-05); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): 0,9 Halbtöne pro Durchlauf bei 60 % Rückkopplung und 50 % Mix ließen die Wiederholungen nach wenigen Durchläufen zum dissonanten Cluster auseinanderlaufen (Pause nur wenig leer, Wiederholungen so laut wie das Original) -> 0,6 Halbtöne, Rückkopplung 50 %, Mix 0,42 (Wiederholungen 4 dB unter dem Original, Pause 8,5 dB tief).",
  "angelegt": "2026-12-05T00:00:00.000Z",
- "geaendert": "2026-12-05T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const TEXT = 'fx-werkbank delays its signal by 23 samples (0.5 ms at 48000 Hz); the master takes none: the sum stays sample exact for the recording, the limiter chain and the published beat. It fits FX3, FX4, a deck or pad strip and an insert of a production track';
@@ -29,7 +30,7 @@ async function verbinde(t, antwort) {
 
 test('graph description: 128 samples on strips, sends and the erz insert, the master none, nothing compensated, Mix 100 % on a send', async (t) => {
   const { c } = await verbinde(t, () => [200, {}]);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'graph').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'graph'));
   for (const wort of ['at most 128', 'deck/1|2, pad/1|2, fx/3, fx/4', 'stream channel erz/<n>', 'nothing is compensated', 'the master takes none', 'latenz_zu_hoch', 'Mix to 100 %', 'already carries the dry signal']) {
     assert.ok(d.includes(wort), `description names: ${wort}`);
   }

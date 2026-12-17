@@ -34,7 +34,8 @@ async function aufbau(t, opt = {}) {
   const roh = maschinenBereich(ctx, z.zugang, { jetzt: () => wand, deckLaeuft: () => flags.deck, kanalOffen: () => flags.kanal, ...opt });
   // the methods throw refusals (the routes turn them into answers); the tests read the answer the route would send
   const bereich = roh;
-  for (const n of ['neu', 'leeren', 'raster', 'zelle', 'noten', 'muster', 'text', 'befehle', 'start', 'stopp', 'fuelle', 'live', 'kanal']) {
+  for (const n of ['neu', 'leeren', 'raster', 'zelle', 'noten', 'muster', 'zufall', 'mutiere', 'text', 'befehle', 'start', 'stopp', 'fuelle', 'live',
+    'kanal']) {
     const orig = roh[n].bind(roh);
     bereich[n] = async (d, q) => { try { return await orig(d, q); } catch (e) { return alsAntwort(e, ctx); } };
   }
@@ -376,17 +377,20 @@ test('befehle: one undo step; only maschine_aendern (this place) and maschine_ze
   assert.equal(fehler(await z.bereich.befehle({ platz: 4, befehle: [{ befehl: 'maschine_aendern', perform: true }] }, 'andreas')), 'maschine_fehlt');
 });
 
-test('routes: the table has the 23 routes, writes are fremdePost, the reads are offen', async (t) => {
+test('routes: the table has the 30 routes, writes are fremdePost, the reads are offen', async (t) => {
   const z = await aufbau(t);
   const r = z.bereich.routen().map((x) => `${x.methode} ${x.pfad} ${x.schutz}`);
   assert.deepEqual(r, ['GET /maschine/stand offen', 'POST /maschine/neu fremdePost', 'POST /maschine/leeren fremdePost', 'POST /maschine/start fremdePost',
     'POST /maschine/stopp fremdePost', 'POST /maschine/fill fremdePost', 'POST /maschine/raster fremdePost', 'POST /maschine/zelle fremdePost',
     'POST /maschine/noten fremdePost', 'POST /maschine/schritt fremdePost',
-    'POST /maschine/muster fremdePost', 'POST /maschine/note fremdePost',
-    'POST /maschine/aufnahme fremdePost', 'POST /maschine/aufnahme_zurueck fremdePost',
+    'POST /maschine/muster fremdePost', 'POST /maschine/zufall fremdePost', 'POST /maschine/mutiere fremdePost',
+    'POST /maschine/midi_hinaus fremdePost', 'POST /maschine/midi_herein fremdePost', 'POST /maschine/note fremdePost',
+    'POST /maschine/aufnahme fremdePost', 'POST /maschine/aufnahme_zurueck fremdePost', 'POST /maschine/aufnahme_quant fremdePost',
+    'POST /maschine/aufnahme_nachquant fremdePost',
     'POST /maschine/befehle fremdePost', 'POST /maschine/live fremdePost', 'POST /maschine/kanal fremdePost', 'POST /maschine/text fremdePost',
     'POST /maschine/modul fremdePost',
-      'POST /maschine/ins_studio fremdePost', 'GET /maschine/boxen offen', 'GET /maschine/verlauf offen', 'GET /maschine/text offen']);
+      'POST /maschine/ins_studio fremdePost', 'POST /maschine/werkboxen fremdePost', 'GET /maschine/boxen offen', 'GET /maschine/verlauf offen',
+        'GET /maschine/text offen']);
 });
 
 // M0: the run state event of a machine
@@ -818,4 +822,28 @@ test('live refusals name the track kind on a free box and keep their wording on 
   assert.match(await text({ platz: 3, spur: 2, param: 'cutoff', wert: 0.5 }), /expected on a Cypher Modular track$/);
   assert.equal((await z.bereich.live({ platz: 3, spur: 1, param: 'cutoff', wert: 0.5 }, 'andreas')).code, 200);
   assert.equal((await z.bereich.live({ platz: 3, spur: 2, param: 'k3', wert: 0.5 }, 'andreas')).code, 200);
+});
+
+// RAWLINE task 17: random and mutate through the routes
+test('zufall and mutiere write one cell each (slim answer, one undo step each, labels), refuse bad input and other track kinds', async (t) => {
+  const z = await aufbau(t);
+  // the repo has no RAWLINE voice graph yet (stage 1): a graph of that name in the test's graph folder lets the machine be built
+  fs.copyFileSync(new URL('../../instruments/modular_dsp/demos/lowline-stimme.json', import.meta.url), path.join(z.tmp, 'baukasten', 'rawline-stimme.json'));
+  await z.neu(1, 'rawline');
+  const vor = (await z.s.verlaufListe()).j.length;
+  const a = await z.bereich.zufall({ platz: 1, spur: 1, slot: 3, seed: 42, modus: 'alles' }, 'andreas');
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.deepEqual(Object.keys(a.j).sort(), ['gruppe_id', 'ok', 'rev', 'zellen']);
+  assert.deepEqual([a.j.zellen[0].spur, a.j.zellen[0].slot], [1, 3]);
+  const zelle1 = JSON.stringify(a.j.zellen[0].zelle);
+  assert.ok(a.j.zellen[0].zelle.noten.length > 0);
+  const m = await z.bereich.mutiere({ platz: 1, spur: 1, slot: 3, seed: 42 }, 'andreas');
+  assert.equal(m.code, 200, JSON.stringify(m.j));
+  assert.notEqual(JSON.stringify(m.j.zellen[0].zelle), zelle1);
+  const liste = (await z.s.verlaufListe()).j;
+  assert.deepEqual(liste.slice(vor).map((x) => x.label), ['Random pattern', 'Mutate pattern']);
+  assert.equal(fehler(await z.bereich.zufall({ platz: 1, spur: 1, slot: 3, seed: 1, modus: 'viel' }, 'andreas')), 'argument_ungueltig');
+  assert.equal(fehler(await z.bereich.zufall({ platz: 1, spur: 1, slot: 3, seed: 1, modus: 'alles', x: 1 }, 'andreas')), 'argument_unbekannt');
+  assert.equal(fehler(await z.bereich.mutiere({ platz: 1, spur: 1, slot: 4, seed: 1 }, 'andreas')), 'muster_leer');
+  assert.equal(fehler(await z.bereich.zufall({ platz: 1, spur: 2, slot: 1, seed: 1, modus: 'alles' }, 'andreas')), 'argument_ungueltig');
 });

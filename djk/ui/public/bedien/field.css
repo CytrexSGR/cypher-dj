@@ -1,0 +1,96 @@
+/* MASTER FIELD: the one look of every native form field of the page: menu (select), text input (text, number, search, password, email, url, tel),
+   multi-line text (textarea), checkbox and radio. A knob, fader, key and step have their own masters (button.js, fader.js, key.css, schritt.css).
+   Everything that draws comes from tokens; the accent (focus rim, checked box) is --farbe of the container (deck colour, machine colour, master light).
+   THEMES: another style is another set of token values, never other CSS in a component: put a theme class on any container, or set the tokens on :root.
+
+   THE BASE RULE sits on the element itself with zero specificity (:where), so every field of the page is uniform without a class, and any component rule
+   that needs a size wins. A component sizes a field only with the tokens (--feld-hoehe, --feld-schrift, --feld-pad-x, --feld-eingabe-pad-x, --feld-pad-y) or with width and
+   flex rules. It never sets background, border, border-radius or colour of a field (tests/field_master.test.mjs fails on that).
+   Why no `background:` shorthand: the arrow of a menu and the tick of a checkbox are background images; the shorthand deletes them.
+
+   Class for a deviation (optional): .fd-leise  dashed and quiet (an "add" menu). A size is not a class: set the tokens on the container.
+   Load order: field.css loads after style.css and before the page sheets. Every page that loads bedien.css loads field.css. */
+
+:root {
+  --feld-grund: #12141a;            /* inset field: darker than the panel */
+  --feld-grund-hover: #161920;
+  --feld-grund-gesperrt: #0f1014;
+  --feld-rand: var(--line, #2a2d36);
+  --feld-rand-hover: #3c404c;
+  --feld-fokus: var(--farbe, var(--a, #2fd6c3));
+  --feld-text: var(--text, #e8e8ec);
+  --feld-dim: var(--dim, #8a8d98);
+  --feld-falsch: #ff5a5a;
+  --feld-radius: 5px;
+  --feld-hoehe: 24px;               /* menu, one-line input */
+  --feld-schrift: 12px;
+  --feld-pad-x: 8px;
+  --feld-eingabe-pad-x: 4px;        /* text input: never wider than this (min with --feld-pad-x), so a field sized in ch or em keeps its room for the text; a page of big fields sets it */
+  --feld-pad-y: 3px;                /* textarea */
+  --feld-pfeil-platz: 16px;         /* room for the menu arrow on the right, added to --feld-pad-x */
+  --feld-pfeil: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8d98' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --feld-haken: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2.1 2.1L8 2.9' fill='none' stroke='%230e0f12' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --feld-gesperrt-deckkraft: .4;
+  --feld-box: 14px;                 /* checkbox and radio */
+  --feld-box-radius: 3px;
+}
+
+/* ---- menu, one-line input, multi-line text ---- */
+:where(select, textarea, input:not([type]), input[type="text"], input[type="number"], input[type="search"], input[type="password"], input[type="email"], input[type="url"], input[type="tel"]) {
+  font: inherit; font-size: var(--feld-schrift); line-height: 1.25; color: var(--feld-text);
+  background-color: var(--feld-grund); border: 1px solid var(--feld-rand); border-radius: var(--feld-radius);
+  box-sizing: border-box; margin: 0; min-width: 0; max-width: 100%; transition: border-color 60ms, background-color 60ms;
+}
+:where(select, input:not([type]), input[type="text"], input[type="number"], input[type="search"], input[type="password"], input[type="email"], input[type="url"], input[type="tel"]) {
+  height: var(--feld-hoehe); padding: 0 var(--feld-pad-x); user-select: text;
+}
+:where(input:not([type]), input[type="text"], input[type="number"], input[type="search"], input[type="password"], input[type="email"], input[type="url"], input[type="tel"]) {
+  padding: 0 min(var(--feld-pad-x), var(--feld-eingabe-pad-x));   /* border-box: `width: 5ch` is the whole field, so the padding of an input stays small (the system had 2 px) */
+}
+:where(textarea) { padding: var(--feld-pad-y) var(--feld-pad-x); user-select: text; resize: vertical; }
+:where(select) {
+  -webkit-appearance: none; appearance: none; cursor: pointer; text-overflow: ellipsis;
+  background-image: var(--feld-pfeil); background-repeat: no-repeat; background-position: right var(--feld-pad-x) center; background-size: 10px 6px;
+}
+:where(select:hover:not(:disabled):not(:focus), textarea:hover:not(:disabled):not(:focus), input:hover:not(:disabled):not(:focus):not([type="checkbox"]):not([type="radio"]):not([type="range"])) { border-color: var(--feld-rand-hover); background-color: var(--feld-grund-hover); }
+:where(select:focus-visible, textarea:focus-visible, input:focus-visible) { outline: none; border-color: var(--feld-fokus); box-shadow: 0 0 0 1px var(--feld-fokus); }
+:where(select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]))::placeholder { color: var(--feld-dim); opacity: 1; }   /* 4.98:1 on the field */
+:where(select:disabled, textarea:disabled, input:disabled) { opacity: var(--feld-gesperrt-deckkraft); cursor: default; }
+:where(select:disabled, textarea:disabled, input:disabled:not([type="checkbox"]):not([type="radio"]):not([type="range"])) { background-color: var(--feld-grund-gesperrt); }
+:where(input[type="number"]) { font-variant-numeric: tabular-nums; }
+:where(option, optgroup) { background-color: var(--feld-grund); color: var(--feld-text); }
+:where(input[type="search"])::-webkit-search-cancel-button { filter: grayscale(1) opacity(.6); }
+
+/* The room of the arrow is not up to a class: `.w-rknopf { padding: 2px 8px }` (a rule for buttons that a menu shares) would put the text under the arrow. !important on purpose, size it with the tokens. */
+select { padding-left: var(--feld-pad-x) !important; padding-right: calc(var(--feld-pad-x) + var(--feld-pfeil-platz)) !important; }
+
+/* ---- checkbox and radio ---- */
+:where(input[type="checkbox"], input[type="radio"]) {
+  -webkit-appearance: none; appearance: none; flex: none; box-sizing: border-box; margin: 0; padding: 0; vertical-align: middle; cursor: pointer;
+  width: var(--feld-box); height: var(--feld-box); background-color: var(--feld-grund); border: 1px solid var(--feld-rand-hover);
+  background-repeat: no-repeat; background-position: center; background-size: 100% 100%; transition: background-color 60ms, border-color 60ms;
+}
+/* the size of a box is not up to the width rules of a row (`.row input { width: 7ch }` would stretch a checkbox into a bar): !important on purpose, size it with --feld-box */
+input[type="checkbox"], input[type="radio"] { width: var(--feld-box) !important; height: var(--feld-box) !important; min-width: var(--feld-box) !important; max-width: var(--feld-box) !important; }
+:where(input[type="checkbox"]) { border-radius: var(--feld-box-radius); }
+:where(input[type="radio"]) { border-radius: 50%; }
+:where(input[type="checkbox"]:hover:not(:disabled), input[type="radio"]:hover:not(:disabled)) { border-color: var(--feld-fokus); }
+:where(input[type="checkbox"]:checked) { background-color: var(--feld-fokus); border-color: var(--feld-fokus); background-image: var(--feld-haken); }
+:where(input[type="radio"]:checked) { border-color: var(--feld-fokus); background-image: radial-gradient(circle, var(--feld-fokus) 0 38%, transparent 42%); }
+:where(input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible) { outline: 2px solid var(--feld-fokus); outline-offset: 2px; box-shadow: none; }
+:where(input[type="checkbox"]:disabled, input[type="radio"]:disabled) { cursor: default; }
+
+/* ---- the picker button: a menu that opens a dialog (instrument picker). Same look and size as a menu (select), the arrow is a character in the button ---- */
+button.graphwahl-knopf {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; max-width: 100%; box-sizing: border-box; margin: 0;
+  height: var(--feld-hoehe); padding: 0 var(--feld-pad-x); font: inherit; font-size: var(--feld-schrift); font-weight: 400; line-height: 1.25; letter-spacing: normal; text-transform: none; text-align: left;
+  color: var(--feld-text); background: var(--feld-grund); border: 1px solid var(--feld-rand); border-radius: var(--feld-radius); cursor: pointer; transition: border-color 60ms, background-color 60ms;
+}
+button.graphwahl-knopf:hover:not(:disabled):not(:focus-visible) { border-color: var(--feld-rand-hover); background: var(--feld-grund-hover); }
+button.graphwahl-knopf:focus-visible { outline: none; border-color: var(--feld-fokus); box-shadow: 0 0 0 1px var(--feld-fokus); }
+button.graphwahl-knopf:disabled { opacity: var(--feld-gesperrt-deckkraft); cursor: default; background: var(--feld-grund-gesperrt); }
+button.graphwahl-knopf .gw-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.graphwahl-knopf .gw-pfeil { flex: none; color: var(--feld-dim); }
+
+/* ---- class for a deviation ---- */
+.fd-leise { border-style: dashed; color: var(--feld-dim); background-color: transparent; }   /* an "add" menu: dashed, quiet until hovered */

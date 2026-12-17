@@ -1,25 +1,20 @@
 # Sampler and kits in production
 
 Read this when a loop or a recording is to be cut into slices, a kit is to be built or tuned, a folder of samples or an SFZ file is to
-become an instrument, a sound is to be resynthesised, a track is to be printed to audio, a MIDI file is to be imported, files are to be
-handed over, or material is to be found and brought in. The tools are `sampler` and `kits`, then the ones named in the sections below; their descriptions hold
+become an instrument, a sound is to be resynthesised, an audio clip is to be edited, a track is to be printed to audio, a MIDI file is to be imported, or material is to be found and brought in. The tools are `sampler` and `kits`, then the ones named in the sections below; their descriptions hold
 every argument and every refusal (the description of `sampler` is a summary: `proj_befehl {werkzeug: "sampler"}` has the full text). This card says which route to take and what trips an agent up.
 
 ## Pick the route
 
 | You want | Call | Notes |
 |---|---|---|
-| a break as a track in the open production project | `sampler {aktion: "bk_spur", id}` | one track on the slice device of the cut, one clip, one note per slice in the original order |
+| a break as a track in the open production project | `sampler {aktion: "bk_spur", id}` | `graphen {text: "break"}` lists the chop devices (`smp-*`); one track on the slice device of the cut, one clip, one note per slice in the original order, to be rebuilt with `proj_noten` and `proj_aendern` |
 | the same on a drum kit, one pad per slice | `sampler {aktion: "kit_spur", id}` | writes the kit too; the pads keep their own pitch and length |
 | the slices only as a kit | `sampler {aktion: "kit", id, nummern}` | place it with a `spur_neu` of `geraet {art: "intern", name: "kit", kit}` |
 | one slice as a tone that follows the keys | `sampler {aktion: "ton", id, von}` | needs an open workbench module |
 | a folder of audio files as a playable instrument | `sampler {aktion: "instrument", wurzel}` | `dateien` finds the folder; `sfz_import` and `sfz_export` do the same with an SFZ file |
+| an audio clip trimmed, faded, normalised, reversed, stretched or pitched, the original kept | `wave {aktion: "anwenden", rev, clip_id, ops}` | one undo step; `ops` are trim, loeschen, stille, fade, gain, normalisieren, umkehren, dehnen, tonhoehe, preverb; `wave {aktion: "lies"}` first; the tool description has the rest (also kits and clips from a range) |
 | a sound analysed and replayed as a frozen moment on the keys | `sampler {aktion: "phoenix", quelle}` | the answer names the device (`graph`); put it on a track with `werkbank_spur_neu` and `geraet {art: "intern", name: "bk", graph}` |
-
-**Chopped breaks in a first track** (from the production skill, first-track step 3): Chopped breaks: `graphen {text: "break"}` lists the break chop devices (`smp-*`, role drums). `sampler bk_spur {id}` puts one on a new
-   track with one clip that plays the slices in order (slice n on note n - 1, note n + 63 reversed); a cut tempo that differs from the
-   project is fitted by the SPEED knob. The notes are plain MIDI: rebuild the break afterwards with `proj_noten` and `proj_aendern`
-   (move, repeat, drop or double hits). `sampler kit_spur {id}` does the same on a drum kit with one pad per slice.
 
 `quelle` is what can be cut: `quellen` lists library loops and the audio of modules; a sample file from `dateien` is cut with `art: "datei"`.
 
@@ -39,7 +34,7 @@ every argument and every refusal (the description of `sampler` is a summary: `pr
 
 - `kits {aktion: "liste"}` shows the kits and whether each is global or of the open project. The `starter` kit ships with the studio.
   `kits {aktion: "zeige", name}` (or `proj_kits {name}`) answers the sound names of one kit with their variants and the length of each variant: read it before you write a name in a pattern.
-- Build a kit from files with `aus_dateien` (the order is the pad order, the first file becomes pad 36) or from a folder with `aus_ordner`.
+- Build a kit from files with `aus_dateien` (the order is the pad order, the first file becomes pad 36) or from a folder with `aus_ordner`. A kit holds up to 128 pads; several files of one bank become variants (`bd:0..n`) with a round-robin group, `rekursiv: true` reads subfolders. With `an: <kit>` instead of `name` both append to an existing kit in place (free notes only, undoable, `uebrig` lists what did not fit, `kit_voll` when nothing is free).
   `normieren_db` brings every pad to one peak.
 - A kit that a project names is never changed in place: `pad_bearbeiten` and `klang_einstellen` write a copy `<name>-2` and say so (`kopie: true`).
   Read `name` in the answer before you point a track at it.
@@ -52,6 +47,22 @@ every argument and every refusal (the description of `sampler` is a summary: `pr
 - A test instance that has no kit folder of its own is refused with `kit_ordner_fehlt` when it would write a kit (`aus_ordner`, `aus_dateien`, `stimmen`, `klang_einstellen`, `pad_bearbeiten`)
   instead of writing into the owner's kit folder: give it a folder of its own first (the environment variable `CYPHERDJ_KIT_ORDNER`).
 - `vorhoeren` plays a kit on the headphone cue; with no headphones it answers `kein_kopfhoerer`.
+
+## Rack: curating pads by numbers
+
+`rack` is the hand on the drum rack of a kit stream (the pad grid of the studio page). One tool, seven actions:
+
+- `zeige {strom}` reads the rack: the kit, the pads and their settings. With `pad` it also measures that pad as it is played (window, pitch, gain, kit level).
+- `kit_waehlen {strom, kit}` points the stream at another kit. `pad_setzen {strom, pad, sha | pfad}` puts a sound from the library on a pad and keeps the old
+  pad's pitch, gain and choke settings (not its window). `pad_einstellen {strom, pad, einstellung}` changes settings. Each of the two is one undo step; `rueckgaengig {strom, schritte}` takes steps back.
+- `aehnlich {strom, pad, richtung}` looks for library one-shots near the pad and measures them all. `richtung` is one step on the numbers: `dunkler` or `heller` (spectral centroid, at least a 1.10 ratio),
+  `punchiger` or `weicher` (crest factor of the first 30 ms, 2 dB), `kuerzer` or `laenger` (decay time, a 1.2 ratio). Without it the nearest come first. The answer lists the candidates with their
+  `sha` and numbers, the old pad's numbers for comparison, and `geprueft` against `messbar` (what could not be decoded is counted, not hidden).
+- `einpassen {strom, pad, sha, nach, tonart}` puts the candidate on the pad and levels it to the old sound by peak (`nach: "spitze"`) or short-term loudness (`nach: "lautheit"`) with one `gain` step, then measures again:
+  `abweichung_db` is what is left. With `tonart` (default `projekt`; `aus` switches it off) a tonal sound is also tuned by the smallest `halbton` step. One undo step per write is listed in `rueckgaengig_schritte`.
+
+Recipe for a hat that is too bright: `aehnlich {pad: 42, richtung: "dunkler"}`, pick a `sha` whose `zentroid_hz` is lower, `einpassen {pad: 42, sha}`, then `vorhoeren` it on the kit.
+The numbers describe the sample as played; filters and envelopes of the kit are not modelled. A number is a reading, not a verdict: listen before you keep it.
 
 ## Instruments from files and resynthesis
 
@@ -92,19 +103,9 @@ project tempo from the file, all in one undo step.
 - Channel 10 goes to a kit track on the GM kit `gm`. Every other part gets the RB-338, which plays one note at a time: a part with chords loses notes (hint `midi_mono`).
   `profil: "poly"` puts the chord parts on Baukasten graphs by GM family (at most eight); `zuordnung {"<track>.<channel>": "rb338" | "kit:<name>" | "bk:<graph>" | "surge" | "keins"}`
   decides per part.
-- In short (from the production skill, notes section): A `.mid` file becomes tracks with `proj_midi_import`: call it first with `vorschau: true`, it changes nothing and reports the parts, the tempo
-  and which parts lose notes on the one-note-at-a-time RB-338 (`polyphonie`, hint `midi_mono`).
 - Tempo changes inside the file are counted and not mapped; an empty project takes the first meter of the file when it is n/4, otherwise the project meter stays and the bar lines of
   the source will not line up. Check `taktart.abweichend` in the report.
 - Notes are exact (ticks to beats). A clip starts on the whole beat before its first note. After the import, work on them like any clip (`proj_noten`, `proj_aendern`).
-
-## Handing files over
-
-`proj_export {}` renders the mix of the loop range and reports `lufs_i`, `lra` and `true_peak_dbtp`. `proj_export_spuren {}` writes a folder with the mix, every unmuted track alone
-(its own fader and pan) and every fed return wet only. Use it when the human wants stems or a mastering engineer needs separate files. Without `abgabe` the files are 48 kHz
-32 bit float WAV; `abgabe {format: "wav" | "flac", bits, rate_hz, dither}` writes every file in that format. The folder is new every time, nothing is overwritten. An answer with `fluechtig: true` (also from `proj_export`) names a file or folder in a RAM folder of a test instance: it is gone when that instance stops, so copy it out first. With a plugin stage on
-(a foreign effect) it is refused with `host_insert_echtzeit`: export the mix with `proj_export`, which captures it in real time. An answer entry with `datei: null` is a muted track; `stumm: true`
-means a file of silence.
 
 ## Finding and bringing in material
 

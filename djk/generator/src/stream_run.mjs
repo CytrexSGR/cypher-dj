@@ -37,7 +37,7 @@ export class StromLauf {
     this.planer = new Planer({ strom, kit: { midi: true }, sende, jetztUs, taktart: leseTaktart(ordner, 4), lane: leseHarmonie(ordner, []), tabelle: leseFelder(ordner, null) });
     this.id = BigInt(Date.now()) * 1000n + BigInt(strom);   // per-stream ids stay distinct inside one process
     this.letzterStand = { taub: [], taub_muster: null };
-    this.gemeldet = { nr: 0, n: 0, u: 0, gen: 0 };   // pattern, deaf field count, over-count field count and table generation (D4) that status.json already carries
+    this.gemeldet = { nr: 0, n: 0, u: 0, a: 0, p: 0, gen: 0 };   // pattern, deaf field count, over-count field count and table generation (D4) that status.json already carries
   }
 
   log(t) { this.logRoh(`stream ${this.strom}: ${t}`); }
@@ -147,13 +147,19 @@ export class StromLauf {
     const gleich = this.gemeldet.nr === p.nr && this.gemeldet.gen === p.zielGen;   // a changed table (D4) is a new report, also when the set shrank
     const zuwachs = p.felder.size > (gleich ? this.gemeldet.n : 0);
     const mehrUeber = p.ueberzaehlig.size > (gleich ? this.gemeldet.u : 0);
-    if (gleich && !zuwachs && !mehrUeber) return;
-    this.gemeldet = { nr: p.nr, n: p.felder.size, u: p.ueberzaehlig.size, gen: p.zielGen };
+    const mehrAusser = p.ausserhalb.size > (gleich ? this.gemeldet.a : 0);
+    const mehrPaare = p.ueberzaehligPaare > (gleich ? this.gemeldet.p : 0);
+    if (gleich && !zuwachs && !mehrUeber && !mehrAusser && !mehrPaare) return;
+    this.gemeldet = { nr: p.nr, n: p.felder.size, u: p.ueberzaehlig.size, a: p.ausserhalb.size, p: p.ueberzaehligPaare, gen: p.zielGen };
     if (zuwachs) this.log(`pattern ${p.nr}: Strudel fields without a way into the kern (they do not sound): ${[...p.felder].join(', ')}`);
     if (mehrUeber) this.log(`pattern ${p.nr}: more than 4 controls in one event, counted and not sent: ${[...p.ueberzaehlig].join(', ')}`);
-    const { ueberzaehlig, ...rest } = this.letzterStand;
+    if (mehrAusser) this.log(`pattern ${p.nr}: notes outside 0..127 are dropped: ${[...p.ausserhalb].join(', ')}`);
+    if (mehrPaare) this.log(`pattern ${p.nr}: ${p.ueberzaehligPaare} parameter pairs of the lowest priority dropped (one beat does not fit a bundle)`);
+    const { ueberzaehlig, ausserhalb, ueberzaehlig_paare, ...rest } = this.letzterStand;
     this.letzterStand = { ...rest, taub: [...p.felder], taub_gruende: taubGruende([...p.felder], !!p.kit?.midi, p.tabelle), taub_muster: p.nr,
-      ...(p.ueberzaehlig.size ? { ueberzaehlig: p.ueberzaehlig.size } : {}) };
+      ...(p.ueberzaehlig.size ? { ueberzaehlig: p.ueberzaehlig.size } : {}),
+      ...(p.ausserhalb.size ? { ausserhalb: [...p.ausserhalb] } : {}),
+      ...(p.ueberzaehligPaare ? { ueberzaehlig_paare: p.ueberzaehligPaare } : {}) };
     this.status(this.letzterStand);
   }
 

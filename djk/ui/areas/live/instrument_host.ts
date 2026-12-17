@@ -13,6 +13,7 @@ import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { ALLE_STROEME, istBkStrom } from '../../../contract/streams.ts';
 import { SPEKTRUM_QUELLEN, KLANG_GRUPPEN, OFFENE_DECKS } from '../../server_kopf.ts';
 import type { Pruefmodus } from '../../server_kopf.ts';
+import { KLANG_FENSTER_MS, musikKlingt, type KlangZeuge } from '../../musik_klingt.ts';
 import type { Oberflaeche } from '../../server.ts';
 
 // A new run of a name waits until the previous run's in-flight wirt call (fahre answer and halte) has settled; bounded by the wirtRuf timeout
@@ -31,12 +32,24 @@ export function leseWirtMeldungen(this: Oberflaeche): Record<string, unknown> {
   }
   return aus;
 }
+// The foreign plugin instrument a live host plays (status file art "plugin" plus kennung "<format>:<path>#<uid>"), with the name the plugin index
+// knows it by ("Vital"); null for Surge and every other host. Used by /lage, GET /strudel, the director's labels.
+export function wirtPlugin(this: Oberflaeche, gruppe: string): { art: 'plugin'; name: string; kennung: string } | null {
+  const w = this.leseWirtMeldungen()[gruppe] as { art?: unknown; kennung?: unknown } | null | undefined;
+  if (!w || w.art !== 'plugin' || typeof w.kennung !== 'string' || w.kennung === '') return null;
+  const roh = w.kennung.replace(/^[a-z0-9]+:/, '').replace(/#.*$/, '').replace(/\/+$/, '');   // path or LV2 URI of the identity
+  const vonPfad = path.basename(roh).replace(/\.(vst3|lv2)$/i, '');
+  return { art: 'plugin', name: this.pluginAnzeige(w.kennung) ?? (vonPfad || 'plugin'), kennung: w.kennung };
+}
+// stream 2 = bass host, stream 3 = melody host
+export const STROM_GRUPPE: Readonly<Record<number, string>> = { 2: 'bass', 3: 'melodie' };
 // Task 4: Studio-Zustand für /lage: AUTO und Muster je Strom (Kurzform), geladener Surge-Klang je Gruppe (Name aus wirt-<g>.json)
 export function studioLage(this: Oberflaeche): { stroeme: unknown[]; klang: Record<string, string | null> } {
   // S18: streams 1..3 always; a Baukasten stream (5, 6, 7, 9, 10) only while its erzeuger heartbeat is fresh
   const stroeme = ALLE_STROEME.filter((s) => !istBkStrom(s) || this.erzeugerLebt(s)).map((strom) => {
     const m = leseMusterStand(this.musterOrdner(strom));
-    return { strom, autonom: m.autonom, von: m.von, bezeichnung: m.bezeichnung, text_kurz: m.text.slice(0, 200) };
+    const pl = STROM_GRUPPE[strom] ? this.wirtPlugin(STROM_GRUPPE[strom]) : null;
+    return { strom, autonom: m.autonom, von: m.von, bezeichnung: m.bezeichnung, text_kurz: m.text.slice(0, 200), ...(pl ? { instrument: { art: pl.art, name: pl.name } } : {}) };
   });
   const w = this.leseWirtMeldungen(), klang: Record<string, string | null> = {};
   for (const g of KLANG_GRUPPEN) klang[g] = (w[g] as { klang?: unknown } | null)?.klang as string | null ?? null;
@@ -121,6 +134,18 @@ export function musikLaeuft(this: Oberflaeche): boolean {
   const st = this.proj.sitzung.lage.arr?.status;
   return OFFENE_DECKS.some((n) => Number(this.deckStand(n)?.z.status) >= 2) || st === 1 || st === 2;
 }
+/** The witness of "music sounds" (settings plan D11, musik_klingt.ts): decks/arrangement, a playing stream, a playing SEQ deck, the master peak of the last 2 s. */
+export function klangZeuge(this: Oberflaeche): KlangZeuge {
+  const seq = this.seqPlaetzeOffen().seq;
+  const spitze = this.pegelPuffer.lies(KLANG_FENSTER_MS / 1000).master?.max_db;
+  return {
+    decksOderArr: this.musikLaeuft(),
+    stromSpielt: this.gewissen.material().some((z) => z.spielt),
+    seqSpielt: [...seq].some((n) => Number(this.deckStand(n)?.z.status) >= 2 || this.seqRampeLaeuft(n)),
+    masterSpitzeDb2s: typeof spitze === 'number' && Number.isFinite(spitze) ? spitze : null,
+  };
+}
+export function klingt(this: Oberflaeche): boolean { return musikKlingt(this.klangZeuge()); }
 export function pruefmodusAusKonfig(this: Oberflaeche): Pruefmodus {
   const k = this.opt.kernPruefmodus;
   return k === true ? 'an' : k === false ? 'aus' : 'unbekannt';

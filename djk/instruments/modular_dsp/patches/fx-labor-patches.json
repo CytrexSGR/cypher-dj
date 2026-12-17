@@ -2,7 +2,7 @@
  {
   "name": "Ping-Pong",
   "beschreibung": "Both feedbacks off and both cross paths up: the repeat jumps from the left channel to the right and back with the channel times.",
-  "notiz": "Measured by render, not yet heard (2026-11-15). Recipe: GERAET-labor.md section 4, ping-pong.",
+  "notiz": "Measured by render (2026-11-15); auditioned by the owner 2026-12-16 (Hoerbank). Recipe: GERAET-labor.md section 4, ping-pong.",
   "datum": "2026-11-15",
   "knobs": {
    "1": 0.5,
@@ -39,7 +39,7 @@
  {
   "name": "Spring Reverb",
   "beschreibung": "Both times at the minimum and all four feedback paths raised until the loop builds a short metallic tail, low-passed around 2 kHz.",
-  "notiz": "Measured by render, not yet heard (2026-11-15). Recipe: GERAET-labor.md section 4, spring-like reverb.",
+  "notiz": "Measured by render (2026-11-15); auditioned by the owner 2026-12-16 (Hoerbank). Recipe: GERAET-labor.md section 4, spring-like reverb.",
   "datum": "2026-11-15",
   "knobs": {
    "1": 0.7,

@@ -71,19 +71,19 @@
    0,
    0,
    1,
-   0.15
+   0.08
   ],
   [
    0,
    1,
    0,
-   0.2
+   0.1
   ],
   [
    0,
    2,
    0,
-   0.55
+   0.35
   ],
   [
    0,
@@ -93,15 +93,9 @@
   ],
   [
    0,
-   8,
-   0,
-   0.05
-  ],
-  [
-   0,
    10,
    2,
-   0.25
+   0.1
   ],
   [
    0,
@@ -133,7 +127,7 @@
   "synth-kraken",
   "semi-modular"
  ],
- "notiz": "Measured by render, not heard yet (2026-11-19).",
+ "notiz": "Measured by render (2026-11-19); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Vier Tonhöhen-Querverbindungen gleichzeitig (VCO1<->VCO2, VCO3->VCO1 6,6 Halbtöne, Env1->VCO1, Func1->VCO3): der Grundton streut 16-24 ct, der Bass verliert die Tonhöhe -> Pins VCO1->VCO2 0,15 -> 0,08, VCO2->VCO1 0,20 -> 0,10, VCO3->VCO1 0,55 -> 0,35, Func1->VCO3 0,25 -> 0,10, Env1->VCO1 0,05 -> 0 (Wobble auf dem Filter bleibt).",
  "angelegt": "2026-11-19T00:00:00.000Z",
- "geaendert": "2026-11-19T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

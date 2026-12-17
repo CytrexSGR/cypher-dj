@@ -1099,6 +1099,36 @@ fn gate_release_fuenf_sekunden_erste_note_gleich_dem_zwilling() {
     assert!(l.abstand < 1e-3, "the first note after the sleep differs from the twin by {}", l.abstand);
 }
 
+/// 12a. `dreiband` (a time class `Springt` like `komp`): the sleeper after a hold equals the twin on the first note
+#[test]
+fn dreiband_erste_note_gleich_dem_zwilling() {
+    for os in [1, 2] {
+        let g = stereo(&format!(r#"{{"id":"x","art":"dreiband","charakter":0.2,"an1":12,"an2":12,"an3":12,"mix":1,"os":{os}}}"#));
+        let eingabe = |n: usize| {
+            let (a, b) = (ton_bei(0, 0.9)(n), ton_bei(3 * SR as usize, 0.3)(n));
+            (a.0 + b.0, a.1 + b.1)
+        };
+        let l = zwilling_lauf(&g, 4 * SR as usize, &eingabe, &[], 3 * SR as usize);
+        assert!(l.erster_schlaf.is_some_and(|t| t < 3 * SR as usize), "os {os}: the stage must have slept before the note: {:?}", l.erster_schlaf);
+        assert!(l.spitze_ab > 0.001, "os {os}: the note must be audible in the twin, got {}", l.spitze_ab);
+        assert!(l.abstand < 1e-3, "os {os}: the first note after the sleep differs from the twin by {}", l.abstand);
+    }
+}
+
+/// 12a2. `dichte` (a time class `Springt` like `komp`): the sleeper after a hold equals the twin on the first note
+#[test]
+fn dichte_erste_note_gleich_dem_zwilling() {
+    let g = stereo(r#"{"id":"x","art":"dichte","menge":0.7}"#);
+    let eingabe = |n: usize| {
+        let (a, b) = (ton_bei(0, 0.9)(n), ton_bei(3 * SR as usize, 0.3)(n));
+        (a.0 + b.0, a.1 + b.1)
+    };
+    let l = zwilling_lauf(&g, 4 * SR as usize, &eingabe, &[], 3 * SR as usize);
+    assert!(l.erster_schlaf.is_some_and(|t| t < 3 * SR as usize), "the stage must have slept before the note: {:?}", l.erster_schlaf);
+    assert!(l.spitze_ab > 0.001, "the note must be audible in the twin, got {}", l.spitze_ab);
+    assert!(l.abstand < 1e-3, "the first note after the sleep differs from the twin by {}", l.abstand);
+}
+
 /// 12b. The other dynamics kinds the same way: the sleeper after a hold equals the twin on the first note
 #[test]
 fn kennlinie_folger_limiter_erste_note_gleich_dem_zwilling() {
@@ -2011,4 +2041,112 @@ fn lowline_stimme_schlaefer_gleicht_dem_zwilling() {
     // the drift and the noise are random sources (class `Zufall`): the woken voice has the same level and tone, not the same samples
     let (schlaefer, zwilling) = l.energie_nach_wecken;
     assert!(zwilling > 0.0 && (0.9..1.1).contains(&(schlaefer / zwilling)), "energy after the wake {schlaefer} against the twin's {zwilling}");
+}
+
+fn rawline_text() -> String {
+    std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/demos/rawline-stimme.json")).expect("demos/rawline-stimme.json")
+}
+
+/// The shipped acid voice may sleep in the idle: the accent circuit and the envelope are voice-gated, the oscillator and the jitter are heard
+/// only through the voice product
+#[test]
+fn rawline_stimme_ist_tauglich() {
+    let u = pruefe(&rawline_text(), SR);
+    assert!(u.tauglich, "{}", u.grund);
+}
+
+/// The shipped voice against its twin through a long silence: it falls asleep after the release, and the notes after the wake have the twin's
+/// level (the sweep capacitor, the slide and the filter state are the parts a sleep could leave stale)
+#[test]
+fn rawline_stimme_schlaefer_gleicht_dem_zwilling() {
+    let t = rawline_text();
+    let u = pruefe(&t, SR);
+    assert!(u.tauglich, "{}", u.grund);
+    let noten = [(0, 33, 0.8), (s(0.3), 33, 0.0), (s(30.0), 36, 0.9), (s(30.2), 36, 0.0), (s(30.25), 40, 0.8), (s(30.6), 40, 0.0)];
+    let l = instrument_zwilling(uebersetze(&t, SR).unwrap(), uebersetze(&t, SR).unwrap(), u.grenze, s(34.0), &noten);
+    let schlaf = l.erster_schlaf.expect("never slept");
+    println!(
+        "RAWLINE\tlast sound {:.2} s\tfirst sleep {:.2} s\tskipped {}\tdistance {:e}",
+        l.letzter_ton as f32 / SR, schlaf as f32 / SR, l.schlafbloecke, l.abstand
+    );
+    assert!(schlaf < s(30.0), "slept at {schlaf}");
+    assert!(schlaf >= l.letzter_ton, "slept at {schlaf} while the voice rang until {}", l.letzter_ton);
+    assert!(l.spitze_danach > 0.01, "the notes after the wake must sound: {}", l.spitze_danach);
+    // the drift is a random source (class `Zufall`): the woken voice has the same level and tone, not the same samples
+    let (schlaefer, zwilling) = l.energie_nach_wecken;
+    assert!(zwilling > 0.0 && (0.9..1.1).contains(&(schlaefer / zwilling)), "energy after the wake {schlaefer} against the twin's {zwilling}");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// RAWLINE blocks (scaffold): the sleep classes are decided before any body exists, so a voice built from them can sleep when idle
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/// `akzentkreis` is a voice-gated generator (`STIMMGEBUNDEN`) and copies `adsr`: same ports, same row of the table (an envelope that is not
+/// caught up, zero while gate and trigger are zero and the output has snapped to 0). `schwarm` has no gate and its saws run on after the release, so
+/// it is NOT voice-gated: it copies `saege` (a tone source, `TON`, same row of the table), and the voice sleeps through the VCA product.
+#[test]
+fn rawline_klassen_akzentkreis_wie_adsr_schwarm_wie_saege() {
+    use baukasten_dsp::ruhe::{STIMMGEBUNDEN, TON};
+    let ports = |a: &str| STIMMGEBUNDEN.iter().find(|(n, _)| *n == a).map(|(_, p)| *p);
+    assert_eq!(ports("akzentkreis"), ports("adsr"), "akzentkreis copies the gate/trig rule of adsr");
+    assert_eq!(ports("akzentkreis"), Some(&["gate", "trig"][..]));
+    assert_eq!(ports("schwarm"), None, "schwarm is not voice-gated");
+    assert!(TON.contains(&"schwarm") && TON.contains(&"saege"), "schwarm is a tone source like saege");
+    assert_eq!(tabelle("akzentkreis"), tabelle("adsr"), "akzentkreis copies the row of adsr");
+    assert_eq!(tabelle("schwarm"), tabelle("saege"), "schwarm copies the row of saege");
+    for a in ["akzentkreis", "schwarm"] {
+        assert_eq!(ueberschrieben(a), Some(Ueber::Entfaellt), "{a} has no audio memory");
+    }
+}
+
+/// `dreiband` and `dichte` are stereo sum points. Each copies the kind `komp` (class `Audio` on its audio ports `x`, `l`, `r`; row of the table
+/// `Kein` / `Springt` / `Entfaellt`), and the verdicts of the same graphs agree with the verdicts for `komp`.
+#[test]
+fn rawline_summenpunkte_kopieren_komp() {
+    for a in ["dreiband", "dichte"] {
+        assert_eq!(tabelle(a), tabelle("komp"), "{a} copies the row of komp");
+        assert_eq!(tabelle(a), Some((Speicher::Kein, Zeit::Springt)));
+        assert_eq!(ueberschrieben(a), ueberschrieben("komp"));
+    }
+    // effect mode: clean stereo pass, a source that runs on its own into `x` or `l` reaches the output (as for komp)
+    let verdikt = |art: &str, fremd: &str| {
+        let kn = format!(r#"{EIN_AUS},{{"id":"m","art":"lfo"}},{{"id":"x","art":"{art}"}}"#);
+        let weg = match fremd {
+            "" => r#"{"von":"e.l","nach":"x.l"},{"von":"e.r","nach":"x.r"}"#.to_string(),
+            p => format!(r#"{{"von":"m.aus","nach":"x.{p}"}}"#),
+        };
+        let u = pruefe(&graph(&kn, &format!(r#"{weg},{{"von":"x.l","nach":"o.l"}},{{"von":"x.r","nach":"o.r"}}"#)), SR);
+        (u.tauglich, u.grenze)
+    };
+    for fremd in ["", "x", "l", "r"] {
+        let komp = verdikt("komp", fremd);
+        assert_eq!(komp.0, fremd.is_empty(), "komp, source into {fremd:?}");
+        for a in ["dreiband", "dichte"] {
+            assert_eq!(verdikt(a, fremd), komp, "{a}, source into {fremd:?}: the verdict of komp");
+        }
+    }
+}
+
+/// A complete idle voice made of the four blocks may sleep while no note is held: the unison is a tone source that dies in the product with the
+/// accent envelope, the sum points sit behind it. A gate that does not come from the voice alone keeps the accent circuit awake, as for `adsr`;
+/// the unison straight into a sum point (no product with the voice) is refused, as for `saege`.
+#[test]
+fn rawline_stimme_darf_schlafen_und_fremdes_tor_nicht() {
+    let knoten = format!(
+        r#"{{"id":"sw","art":"schwarm","stimmen":3}},{{"id":"ak","art":"akzentkreis"}},{{"id":"m1","art":"mul"}},{{"id":"m2","art":"mul"}},
+        {{"id":"db","art":"dreiband"}},{{"id":"dc","art":"dichte","menge":0.5}},{{"id":"lf","art":"lfo"}}"#
+    );
+    let kanten = |gate: &str, links: &str| format!(
+        r#"{{"von":"n.hz","nach":"sw.hz"}},{{"von":"n.trig","nach":"sw.trig"}},{{"von":"{gate}","nach":"ak.gate"}},{{"von":"n.trig","nach":"ak.trig"}},
+        {{"von":"sw.l","nach":"m1.a"}},{{"von":"ak.meg","nach":"m1.b"}},{{"von":"sw.r","nach":"m2.a"}},{{"von":"ak.meg","nach":"m2.b"}},
+        {{"von":"{links}","nach":"db.l"}},{{"von":"m2.aus","nach":"db.r"}},{{"von":"db.l","nach":"dc.l"}},{{"von":"db.r","nach":"dc.r"}},
+        {{"von":"dc.l","nach":"o.l"}},{{"von":"dc.r","nach":"o.r"}}"#
+    );
+    let gut = pruefe(&instr(&knoten, &kanten("n.gate", "m1.aus")), SR);
+    assert!(gut.tauglich, "{}", gut.grund);
+    let fremdes_tor = pruefe(&instr(&knoten, &kanten("lf.aus", "m1.aus")), SR);
+    assert!(!fremdes_tor.tauglich && fremdes_tor.grund.contains("akzentkreis") && fremdes_tor.grund.contains("gate or trigger does not come from the voice"),
+        "{}", fremdes_tor.grund);
+    let ohne_vca = pruefe(&instr(&knoten, &kanten("n.gate", "sw.l")), SR);
+    assert!(!ohne_vca.tauglich && ohne_vca.grund.contains("a source that runs on its own"), "{}", ohne_vca.grund);
 }

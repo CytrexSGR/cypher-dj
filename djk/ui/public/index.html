@@ -8,31 +8,54 @@
 <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">   <!-- credentials: the tablet listener answers only with the pairing cookie, also for the manifest -->
 <meta name="theme-color" content="#0e0f12">
 <link rel="apple-touch-icon" href="tablet-icon-192.png">
+<link rel="stylesheet" href="bedien/theme.css">
+<link rel="stylesheet" href="bedien/meter.css">   <!-- before style.css: the place rules for .meter there must stay later -->
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="bedien/bedien.css">
+<link rel="stylesheet" href="bedien/field.css">
+<link rel="stylesheet" href="bedien/schritt.css">
+<link rel="stylesheet" href="bedien/chip.css">
+<link rel="stylesheet" href="bedien/key.css">
+<link rel="stylesheet" href="bedien/pad.css">
 <link rel="stylesheet" href="production/production.css">
 <link rel="stylesheet" href="werkbank/werkbank.css">
 <link rel="stylesheet" href="dock/bestaetigen.css">
+<link rel="stylesheet" href="snap/snap.css">
 <link rel="stylesheet" href="tracker/tracker.css">
 <link rel="stylesheet" href="browser/browser.css">
 <link rel="stylesheet" href="session/spalte.css">
 <link rel="stylesheet" href="graph/graph.css">
 <link rel="stylesheet" href="loopdeck/loopdeck.css">
 <link rel="stylesheet" href="loopdeck/gross.css">
+<link rel="stylesheet" href="loopdeck/szenen.css">
 <link rel="stylesheet" href="strudel_gross.css">
+<link rel="stylesheet" href="strudel_kompakt.css">
+<link rel="stylesheet" href="rack/rack.css">
+<link rel="stylesheet" href="rack/rack_kompakt.css">
+<link rel="stylesheet" href="rack/rack_einspiel.css">
 <link rel="stylesheet" href="maschine/machine.css">
+<link rel="stylesheet" href="maschine/recording_leiste.css">
+<link rel="stylesheet" href="maschine/gross_sequenz.css">
 <link rel="stylesheet" href="maschine/lowline.css">
+<link rel="stylesheet" href="maschine/rawline.css">
+<link rel="stylesheet" href="maschine/rawline_pages.css">
 <link rel="stylesheet" href="session/editor.css">
 <link rel="stylesheet" href="routing.css">
 <link rel="stylesheet" href="presets.css">
 <link rel="stylesheet" href="collections.css">
+<link rel="stylesheet" href="instrument_choice.css">
 <link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="button_list.css">
 <link rel="stylesheet" href="panel_curves.css">
 <link rel="stylesheet" href="live_dock/live_dock.css">
 <link rel="stylesheet" href="face/face.css">
 <script src="page_error.js"></script>
 <link rel="stylesheet" href="lab_marken.css">
+<link rel="stylesheet" href="stems_steuerung.css">
 <script type="module" src="lab_marken.js"></script>
+<script type="module" src="bedien/fuellung.js"></script>   <!-- fill of every range input (--k, --k0) for bedien/bedien.css -->
 <script type="module" src="app.js"></script>
+<script type="module" src="erststart_start.js"></script>
 </head>
 <body>
 <header id="kopf">
@@ -44,21 +67,28 @@
     <button data-ansicht="tracker" aria-pressed="false" title="Tracker view: the open project as rows, keyboard first">TRACKER</button>
     <button data-ansicht="graph" aria-pressed="false" title="Graph view: the studio as a graph (console, module, device graph)">GRAPH</button>
   </div>
-  <button id="browser-knopf" class="kopplung-knopf" type="button" aria-pressed="false" title="Show or hide the browser (B)">BROWSER</button>
+  <button id="browser-knopf" class="kopplung-knopf tb" type="button" aria-pressed="false" title="Show or hide the browser (B)">BROWSER</button>
   <div class="uhr">
     <div class="feld"><label>BAR</label><b id="takt">–</b></div>
     <div class="schlaege" id="schlaege"><i></i><i></i><i></i><i></i></div>
     <div class="feld"><label>PHRASE</label><b id="phrase">–</b></div>
     <div class="feld tempo"><label for="bpm">BPM</label><button id="bpm-minus" title="1 BPM slower (Shift: 0.1)" aria-label="Master tempo down">−</button><input id="bpm" value="–" inputmode="decimal" autocomplete="off" spellcheck="false" title="Master tempo: type a value, Enter sets it from the next bar" aria-label="Master tempo in BPM"><button id="bpm-plus" title="1 BPM faster (Shift: 0.1)" aria-label="Master tempo up">+</button><button id="keylock" class="an" aria-pressed="true" title="Keylock for all sources (decks and loop decks): pitch stays put at any tempo. Off: pitch follows the tempo (varispeed)" aria-label="Keylock for all sources">KEY</button><button id="link" class="fehlt" type="button" aria-pressed="false" title="Ableton Link: other Link programs on the network follow the studio's tempo and bar; the studio leads, their tempo changes are overwritten. The number counts the other participants." aria-label="Ableton Link">LINK –</button><button id="clock" class="unbekannt" type="button" aria-pressed="mixed" title="MIDI clock: 24 ticks per beat on the port cypherdj-kern:clock (connect it to your device with the audio server's patchbay, for example pw-link); switching on starts the device on the next bar one, switching off stops it. The studio leads." aria-label="MIDI clock">CLOCK ?</button></div>
   </div>
-  <button id="mitschnitt-knopf" class="kopplung-knopf mitschnitt-knopf" type="button" aria-pressed="false" title="Record the master mix of the studio to a WAV file; click again to stop">REC MIX</button>
-  <a id="sendung-knopf" class="kopplung-knopf" href="sendung/index.html" target="_blank" rel="noopener" style="text-decoration:none"
+  <button id="mitschnitt-knopf" class="kopplung-knopf mitschnitt-knopf tb tb-rec" type="button" aria-pressed="false" title="Record the master mix of the studio to a WAV file; click again to stop">REC MIX</button>
+  <button id="mitschnitt-projekt-knopf" class="kopplung-knopf mitschnitt-knopf mitschnitt-projekt tb" type="button" hidden title="Turn the recorded set into a new project with tracks and sections; the open project stays open">TO PROJECT</button>
+  <a id="sendung-knopf" class="kopplung-knopf tb" href="sendung/index.html" target="_blank" rel="noopener"
     title="Open the Broadcast page: send the master mix of the studio to an Icecast server as a live stream">BROADCAST</a>
-  <button id="cdj-knopf" class="kopplung-knopf" type="button" title="Open the CDJ page: fill USB sticks for the XDJ-XZ from the studio library">CDJ</button>
-  <button id="kopplung-knopf" class="kopplung-knopf" type="button" title="Pair a tablet in the home network: shows a QR code with a one-time link">PAIR TABLET</button>
+  <a id="einstellungen-knopf" class="kopplung-knopf tb" href="einstellungen/index.html" target="_blank" rel="noopener"
+    title="Open the Settings page: folders, programs, audio output and more, without editing files">SETTINGS</a>
+  <button id="cdj-knopf" class="kopplung-knopf tb" type="button" title="Open the CDJ page: fill USB sticks for the XDJ-XZ from the studio library">CDJ</button>
+  <button id="kopplung-knopf" class="kopplung-knopf tb" type="button" title="Pair a tablet in the home network: shows a QR code with a one-time link">PAIR TABLET</button>
+  <div id="snap" class="snap">
+    <button id="snap-knopf" class="kopplung-knopf tb" type="button" aria-expanded="false" aria-controls="snap-fenster" title="Snapshots and session setups: save the live set, load it back">SNAP</button>
+    <div id="snap-fenster" class="snap-fenster" hidden></div>
+  </div>
   <div class="kopfmix">
     <label class="phones">PHONES</label>
-    <button id="phones-knopf" type="button" aria-expanded="false" title="Headphone mix and level">PHONES</button>
+    <button id="phones-knopf" class="tb" type="button" aria-expanded="false" title="Headphone mix and level">PHONES</button>
       <div class="kopfhoerer">
         <div class="summe klein"><span>MIX</span><div class="knopf regler" data-griff="mix" data-pfad="cue/mix" role="slider" tabindex="0" aria-label="Headphone cue/master mix"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><output data-wert="cue/mix">–</output></div>
         <div class="summe klein"><span>LEVEL</span><div class="knopf regler" data-griff="pegel" data-pfad="cue/pegel" role="slider" tabindex="0" aria-label="Headphone level"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><output data-wert="cue/pegel">–</output></div>
@@ -67,46 +97,46 @@
   <div class="fxwege" id="fx" role="group" aria-label="Beat FX">
     <div class="fxrouting" role="group" aria-label="Beat FX routing">
       <label>ROUTING</label>
-      <button id="fx-routing" data-fx-routing title="Beat FX routing for both units and all channels · POST FADER: effect after the channel fader, headphone cue does not hear it · INSERT: effect before the fader, headphone cue hears it · click: switch">POST FADER</button>
+      <button id="fx-routing" class="tb tb-klein" data-fx-routing title="Beat FX routing for both units and all channels · POST FADER: effect after the channel fader, headphone cue does not hear it · INSERT: effect before the fader, headphone cue hears it · click: switch">POST FADER</button>
     </div>
     <div class="fxeinheit" id="fx-1" data-einheit="1" role="group" aria-label="Beat FX 1">
       <label>FX1</label>
-      <button data-fx-art title="Effect type · click: next · right click: previous · wheel">ECHO</button>
-      <div class="fxbeat"><button data-fx-beat-minus title="Shorter">◀</button><b data-fx-beat>1</b><button data-fx-beat-plus title="Longer">▶</button></div>
+      <button data-fx-art class="tb tb-klein" title="Effect type · click: next · right click: previous · wheel">ECHO</button>
+      <div class="fxbeat"><button data-fx-beat-minus class="tb tb-klein" title="Shorter">◀</button><b data-fx-beat>1</b><button data-fx-beat-plus class="tb tb-klein" title="Longer">▶</button></div>
       <div class="summe klein"><span>WET</span><div class="knopf fxknopf" data-fx="wet" role="slider" tabindex="0" aria-label="FX1 dry/wet"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div></div>
       <div class="summe klein"><span data-fx-param1-name>FEEDBACK</span><div class="knopf fxknopf" data-fx="param1" role="slider" tabindex="0" aria-label="FX1 parameter 1"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div></div>
       <div class="summe klein"><span>P2</span><div class="knopf fxknopf" data-fx="param2" role="slider" tabindex="0" aria-label="FX1 parameter 2 (reserved)"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div></div>
       <div class="summe klein"><span>P3</span><div class="knopf fxknopf" data-fx="param3" role="slider" tabindex="0" aria-label="FX1 parameter 3 (reserved)"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div></div>
-      <button data-fx-an title="Beat FX 1 on/off">ON</button>
-      <button data-fx-reset title="Reset FX1 parameters to default">RESET</button>
+      <button data-fx-an class="tb tb-klein" title="Beat FX 1 on/off">ON</button>
+      <button data-fx-reset class="tb tb-klein" title="Reset FX1 parameters to default">RESET</button>
     </div>
     <div class="fxeinheit" id="fx-2" data-einheit="2" role="group" aria-label="Beat FX 2">
       <label>FX2</label>
-      <button data-fx-art title="Effect type · click: next · right click: previous · wheel">ECHO</button>
-      <div class="fxbeat"><button data-fx-beat-minus title="Shorter">◀</button><b data-fx-beat>1</b><button data-fx-beat-plus title="Longer">▶</button></div>
+      <button data-fx-art class="tb tb-klein" title="Effect type · click: next · right click: previous · wheel">ECHO</button>
+      <div class="fxbeat"><button data-fx-beat-minus class="tb tb-klein" title="Shorter">◀</button><b data-fx-beat>1</b><button data-fx-beat-plus class="tb tb-klein" title="Longer">▶</button></div>
       <div class="summe klein"><span>WET</span><div class="knopf fxknopf" data-fx="wet" role="slider" tabindex="0" aria-label="FX2 dry/wet"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div></div>
       <div class="summe klein"><span data-fx-param1-name>FEEDBACK</span><div class="knopf fxknopf" data-fx="param1" role="slider" tabindex="0" aria-label="FX2 parameter 1"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div></div>
       <div class="summe klein"><span>P2</span><div class="knopf fxknopf" data-fx="param2" role="slider" tabindex="0" aria-label="FX2 parameter 2 (reserved)"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div></div>
       <div class="summe klein"><span>P3</span><div class="knopf fxknopf" data-fx="param3" role="slider" tabindex="0" aria-label="FX2 parameter 3 (reserved)"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div></div>
-      <button data-fx-an title="Beat FX 2 on/off">ON</button>
-      <button data-fx-reset title="Reset FX2 parameters to default">RESET</button>
+      <button data-fx-an class="tb tb-klein" title="Beat FX 2 on/off">ON</button>
+      <button data-fx-reset class="tb tb-klein" title="Reset FX2 parameters to default">RESET</button>
     </div>
     <div class="fxeinheit remixeinheit" id="remix-einheit" role="group" aria-label="FX3 Remix">
       <label title="FX3: the Remix as an insert on every channel with key 3 lit">FX3</label>
       <span class="remixziel" data-remix-ziel title="Channels on FX3 (key 3 on their strip)">–</span>
-      <button data-remix-oeffnen title="Open the Remix in its own small window: LOAD, channels, scene, isolate, release, pad">OPEN ↗</button>
+      <button data-remix-oeffnen class="tb tb-klein" title="Open the Remix in its own small window: LOAD, channels, scene, isolate, release, pad">OPEN ↗</button>
     </div>
     <div class="fxeinheit colorfx" id="colorfx" role="radiogroup" aria-label="Sound color FX (the FILTER knob of each channel is its COLOR knob; the type is global or set per channel)">
       <label>COLOR</label>
       <span class="colorhinweis">picks what the COLOR knob does</span>
       <select id="colorziel" aria-label="Which channel the type buttons set" title="ALL sets the default type of every channel; a channel can have its own type instead (the knob label shows it)"><option value="">ALL</option><option value="deck/1">A</option><option value="deck/2">B</option><option value="pad/1">C</option><option value="pad/2">D</option><option value="bus/1">BUS 1</option><option value="bus/2">BUS 2</option><option value="bus/3">BUS 3</option><option value="bus/4">BUS 4</option></select>
-      <button data-colorart="1" role="radio" title="SPACE: reverb · left: mids and lows · right: mids and highs · PARAMETER: feedback">SPACE</button>
-      <button data-colorart="2" role="radio" title="DUB ECHO: echo 3/4 beat · left: mids only · right: highs only · PARAMETER: feedback">DUB ECHO</button>
-      <button data-colorart="3" role="radio" title="SWEEP · left: gate, tighter · right: band pass, narrower · PARAMETER: gate / center frequency">SWEEP</button>
-      <button data-colorart="4" role="radio" title="NOISE: white noise through a filter · left: low pass falls · right: high pass rises · PARAMETER: noise level">NOISE</button>
-      <button data-colorart="5" role="radio" title="CRUSH · left: distortion · right: crushed through a rising high pass · PARAMETER: strength">CRUSH</button>
-      <button data-colorfolgen hidden title="This channel follows the global type again">FOLLOW</button>
-      <button data-colorart="0" role="radio" title="FILTER · left: low pass · right: high pass (pressing the lit type again also returns here)">FILTER</button>
+      <button data-colorart="1" class="chip" role="radio" title="SPACE: reverb · left: mids and lows · right: mids and highs · PARAMETER: feedback">SPACE</button>
+      <button data-colorart="2" class="chip" role="radio" title="DUB ECHO: echo 3/4 beat · left: mids only · right: highs only · PARAMETER: feedback">DUB ECHO</button>
+      <button data-colorart="3" class="chip" role="radio" title="SWEEP · left: gate, tighter · right: band pass, narrower · PARAMETER: gate / center frequency">SWEEP</button>
+      <button data-colorart="4" class="chip" role="radio" title="NOISE: white noise through a filter · left: low pass falls · right: high pass rises · PARAMETER: noise level">NOISE</button>
+      <button data-colorart="5" class="chip" role="radio" title="CRUSH · left: distortion · right: crushed through a rising high pass · PARAMETER: strength">CRUSH</button>
+      <button data-colorfolgen class="tb tb-klein" hidden title="This channel follows the global type again">FOLLOW</button>
+      <button data-colorart="0" class="chip" role="radio" title="FILTER · left: low pass · right: high pass (pressing the lit type again also returns here)">FILTER</button>
       <span class="colorparam" title="PARAMETER: strength of SPACE, DUB ECHO, SWEEP, NOISE and CRUSH; it does nothing on FILTER"><span>PARAMETER</span><input type="range" id="colorparam" min="0" max="1" step="0.01" value="0.5" aria-label="Sound color FX parameter"><output data-colorparam>–</output></span>
     </div>
   </div>
@@ -114,12 +144,12 @@
   <div class="ansage" id="ansage" title="Events reported by the control centre"></div>
   <div class="cypher" id="cypher">
     <span id="vorschlag" class="vorschlag" hidden></span>
-    <button id="t-annehmen" class="taste-c ja" hidden title="Accept Cypher's proposal (only you can start it)">Accept</button>
-    <button id="t-verwerfen" class="taste-c" hidden title="Reject Cypher's proposal">Reject</button>
+    <button id="t-annehmen" class="tb tb-play" hidden title="Accept Cypher's proposal (only you can start it)">Accept</button>
+    <button id="t-verwerfen" class="tb" hidden title="Reject Cypher's proposal">Reject</button>
     <span id="hand-gestoppt" class="hand-gestoppt" hidden title="Every agent write is refused until you press Release">AGENTS STOPPED</span>
-    <button id="t-stopp" class="taste-c stopp" title="Stop Cypher: no more proposals, loads or plans until released">Stop Cypher</button>
-    <button id="t-freigabe" class="taste-c" hidden title="Let Cypher act again">Release</button>
-    <button id="t-agentlog" class="taste-c" aria-expanded="false" title="What the agent called, newest first">AGENT LOG</button>
+    <button id="t-stopp" class="tb tb-gefahr tb-bereich" title="Stop Cypher: no more proposals, loads or plans until released">Stop Cypher</button>
+    <button id="t-freigabe" class="tb" hidden title="Let Cypher act again">Release</button>
+    <button id="t-agentlog" class="tb" aria-expanded="false" title="What the agent called, newest first">AGENT LOG</button>
     <div id="agentlog" class="hand-log" hidden></div>
   </div>
   <div class="verbindungen">
@@ -135,16 +165,13 @@
   <section id="deck-c" class="deckflaeche" data-platz-body="strudel" style="--farbe:var(--c)">
     <div class="deckkopf"><span class="buchstabe">C</span><span class="decktitel">STRUDEL</span><span class="sg-uhr" hidden></span><span class="sg-jetzt" hidden></span>
       <div class="recreihe">
-        <div class="reclaenge" role="radiogroup" aria-label="Recording length in bars">
-          <button data-recbeats="1">¼</button><button data-recbeats="2">½</button><button data-recbeats="4" class="an">1</button>
-          <button data-recbeats="8">2</button><button data-recbeats="16">4</button><button data-recbeats="32">8</button>
+        <div class="reclaenge chip-gruppe" role="radiogroup" aria-label="Recording length in bars">
+          <button data-recbeats="1" class="chip chip-klein">¼</button><button data-recbeats="2" class="chip chip-klein">½</button><button data-recbeats="4" class="chip chip-klein an">1</button>
+          <button data-recbeats="8" class="chip chip-klein">2</button><button data-recbeats="16" class="chip chip-klein">4</button><button data-recbeats="32" class="chip chip-klein">8</button>
         </div>
-        <button id="rec-knopf" class="recknopf" title="Record DRUMS (erz/1, pre-fader) into a new loop">REC</button>
+        <button id="rec-knopf" class="recknopf tb tb-rec" title="Record DRUMS (erz/1, pre-fader) into a new loop">REC</button>
       </div>
-      <div class="recziel nachzeile" aria-label="Record the Strudel sum into a loop deck">
-        <label class="nachbox" title="Record the Strudel sum (DRUMS + BASS + MELODY, pre-fader) for whole bars, at least the length chosen, and load it into the first empty cell of the track">LOOP →</label><button data-nachdeck hidden title="Target loop deck of the recording (click to switch)">LOOP 1</button><button data-recziel="1:1">1</button><button data-recziel="1:2">2</button><button data-recziel="1:3">3</button><button data-recziel="1:4">4</button>
-      </div>
-      <button class="sq-chip sq-gross" data-strudel-gross aria-pressed="false" title="Large view (Esc closes)">⤢</button>
+      <button class="chip chip-schalter sg-gross" data-strudel-gross aria-pressed="false" title="Large view (Esc closes)">⤢</button>
     </div>
     <div id="kanalband" class="kanalband" aria-label="Channel strips"></div>
     <div class="instanzen" id="strudel-zeilen"></div>
@@ -163,12 +190,14 @@
       </div>
       <div class="meterzeile"><div class="meter senkrecht" data-kanal="master"><i></i></div></div>
       <output class="pegelzahl" data-pegelzahl="master">−∞</output>
-      <button class="pfl schalter" data-pfad="master/pfl" title="Master cue: send the master to the PFL side of the headphones (MIX left = only what has PFL on)">PFL</button>
+      <button class="pfl schalter tb tb-pfl" data-pfad="master/pfl" title="Master cue: send the master to the PFL side of the headphones (MIX left = only what has PFL on)">PFL</button>
       <div class="fxzuweisung mfx">
-        <button data-fxzuweisung="1" data-kanal="master" title="Assign master to Beat FX 1">1</button>
-        <button data-fxzuweisung="2" data-kanal="master" title="Assign master to Beat FX 2">2</button>
-        <button data-fx3-alle title="FX3 (Remix) on everything: puts every channel on 3, or takes them all off">3</button>
+        <button class="tb tb-klein" data-fxzuweisung="1" data-kanal="master" title="Assign master to Beat FX 1">1</button>
+        <button class="tb tb-klein" data-fxzuweisung="2" data-kanal="master" title="Assign master to Beat FX 2">2</button>
+        <button class="tb tb-klein" data-fx3-alle title="FX3 (Remix) on everything: puts every channel on 3, or takes them all off">3</button>
       </div>
+      <div class="kanalexport masterexport" data-kanal-export="master"><label>→L</label><button class="tb tb-klein" data-kx-spur="1">1</button><button class="tb tb-klein" data-kx-spur="2">2</button><button class="tb tb-klein" data-kx-spur="3">3</button><button class="tb tb-klein" data-kx-spur="4">4</button>
+        <div class="kxgemeinsam"><button data-kx-deck hidden title="Target loop deck of the channel exports (click to switch)">LOOP 1</button><span data-kx-laengen class="kxlaengen" role="radiogroup" aria-label="Export length in bars"></span></div></div>
     </div>
     <div class="zug" data-deck="2" data-kanalzug="deck/2" data-mix-zeile="1" data-mix-spalte="4" style="--farbe:var(--b)"><div class="zugname">B</div></div>
     <div class="xfader">
@@ -205,35 +234,35 @@
   <div class="seitenspalte" data-seite="l"></div>
   <div class="seitenspalte" data-seite="r"></div>
   <div class="platzkopf" data-platz-kopf="1">
-    <button class="platzmini" data-platz-mini hidden>MINI</button>
+    <button class="platzmini tb tb-klein" data-platz-mini hidden>MINI</button>
     <span class="platztext" data-platz-text></span>
     <span class="platzhinweis" data-platz-hinweis role="status"></span>
-    <div class="platzwahl" role="group" aria-label="Type of place 1">
-      <button data-platz-typ="leer" title="Empty: nothing in this container">EMPTY</button><button data-platz-typ="track" title="Track: deck 1">TRACK</button><button data-platz-typ="strudel" title="Strudel: the generators of the Strudel module">STRUDEL</button><button data-platz-typ="seq" title="SEQ: patterns of notes, values and curves, plays on the strip of this place">SEQ</button><button data-platz-typ="loops" title="Loops: a loop deck">LOOPS</button><button data-platz-typ="stems" title="Stems: the separated stems of a module">STEMS</button><button data-platz-typ="maschine" title="Machine: an RB-338 or TAKT-16 groove machine">MACHINE</button>
+    <div class="platzwahl chip-gruppe" role="group" aria-label="Type of place 1">
+      <button data-platz-typ="leer" class="chip" title="Empty: nothing in this container">EMPTY</button><button data-platz-typ="track" class="chip" title="Track: deck 1">TRACK</button><button data-platz-typ="strudel" class="chip" title="Strudel: the generators of the Strudel module">STRUDEL</button><button data-platz-typ="seq" class="chip" title="SEQ: patterns of notes, values and curves, plays on the strip of this place">SEQ</button><button data-platz-typ="loops" class="chip" title="Loops: a loop deck">LOOPS</button><button data-platz-typ="stems" class="chip" title="Stems: the separated stems of a module">STEMS</button><button data-platz-typ="maschine" class="chip" title="Machine: an RB-338 or TAKT-16 groove machine">MACHINE</button>
     </div>
   </div>
   <div class="platzkopf" data-platz-kopf="2">
-    <button class="platzmini" data-platz-mini hidden>MINI</button>
+    <button class="platzmini tb tb-klein" data-platz-mini hidden>MINI</button>
     <span class="platztext" data-platz-text></span>
     <span class="platzhinweis" data-platz-hinweis role="status"></span>
-    <div class="platzwahl" role="group" aria-label="Type of place 2">
-      <button data-platz-typ="leer" title="Empty: nothing in this container">EMPTY</button><button data-platz-typ="track" title="Track: deck 2">TRACK</button><button data-platz-typ="strudel" title="Strudel: the generators of the Strudel module">STRUDEL</button><button data-platz-typ="seq" title="SEQ: patterns of notes, values and curves, plays on the strip of this place">SEQ</button><button data-platz-typ="loops" title="Loops: a loop deck">LOOPS</button><button data-platz-typ="stems" title="Stems: the separated stems of a module">STEMS</button><button data-platz-typ="maschine" title="Machine: an RB-338 or TAKT-16 groove machine">MACHINE</button>
+    <div class="platzwahl chip-gruppe" role="group" aria-label="Type of place 2">
+      <button data-platz-typ="leer" class="chip" title="Empty: nothing in this container">EMPTY</button><button data-platz-typ="track" class="chip" title="Track: deck 2">TRACK</button><button data-platz-typ="strudel" class="chip" title="Strudel: the generators of the Strudel module">STRUDEL</button><button data-platz-typ="seq" class="chip" title="SEQ: patterns of notes, values and curves, plays on the strip of this place">SEQ</button><button data-platz-typ="loops" class="chip" title="Loops: a loop deck">LOOPS</button><button data-platz-typ="stems" class="chip" title="Stems: the separated stems of a module">STEMS</button><button data-platz-typ="maschine" class="chip" title="Machine: an RB-338 or TAKT-16 groove machine">MACHINE</button>
     </div>
   </div>
   <div class="platzkopf" data-platz-kopf="3">
-    <button class="platzmini" data-platz-mini hidden>MINI</button>
+    <button class="platzmini tb tb-klein" data-platz-mini hidden>MINI</button>
     <span class="platztext" data-platz-text></span>
     <span class="platzhinweis" data-platz-hinweis role="status"></span>
-    <div class="platzwahl" role="group" aria-label="Type of place 3">
-      <button data-platz-typ="leer" title="Empty: nothing in this container">EMPTY</button><button data-platz-typ="track" title="Track: deck 3">TRACK</button><button data-platz-typ="strudel" title="Strudel: the generators of the Strudel module">STRUDEL</button><button data-platz-typ="seq" title="SEQ: patterns of notes, values and curves, plays on the strip of this place">SEQ</button><button data-platz-typ="loops" title="Loops: a loop deck">LOOPS</button><button data-platz-typ="stems" title="Stems: the separated stems of a module">STEMS</button><button data-platz-typ="maschine" title="Machine: an RB-338 or TAKT-16 groove machine">MACHINE</button>
+    <div class="platzwahl chip-gruppe" role="group" aria-label="Type of place 3">
+      <button data-platz-typ="leer" class="chip" title="Empty: nothing in this container">EMPTY</button><button data-platz-typ="track" class="chip" title="Track: deck 3">TRACK</button><button data-platz-typ="strudel" class="chip" title="Strudel: the generators of the Strudel module">STRUDEL</button><button data-platz-typ="seq" class="chip" title="SEQ: patterns of notes, values and curves, plays on the strip of this place">SEQ</button><button data-platz-typ="loops" class="chip" title="Loops: a loop deck">LOOPS</button><button data-platz-typ="stems" class="chip" title="Stems: the separated stems of a module">STEMS</button><button data-platz-typ="maschine" class="chip" title="Machine: an RB-338 or TAKT-16 groove machine">MACHINE</button>
     </div>
   </div>
   <div class="platzkopf" data-platz-kopf="4">
-    <button class="platzmini" data-platz-mini hidden>MINI</button>
+    <button class="platzmini tb tb-klein" data-platz-mini hidden>MINI</button>
     <span class="platztext" data-platz-text></span>
     <span class="platzhinweis" data-platz-hinweis role="status"></span>
-    <div class="platzwahl" role="group" aria-label="Type of place 4">
-      <button data-platz-typ="leer" title="Empty: nothing in this container">EMPTY</button><button data-platz-typ="track" title="Track: deck 4">TRACK</button><button data-platz-typ="strudel" title="Strudel: the generators of the Strudel module">STRUDEL</button><button data-platz-typ="seq" title="SEQ: patterns of notes, values and curves, plays on the strip of this place">SEQ</button><button data-platz-typ="loops" title="Loops: a loop deck">LOOPS</button><button data-platz-typ="stems" title="Stems: the separated stems of a module">STEMS</button><button data-platz-typ="maschine" title="Machine: an RB-338 or TAKT-16 groove machine">MACHINE</button>
+    <div class="platzwahl chip-gruppe" role="group" aria-label="Type of place 4">
+      <button data-platz-typ="leer" class="chip" title="Empty: nothing in this container">EMPTY</button><button data-platz-typ="track" class="chip" title="Track: deck 4">TRACK</button><button data-platz-typ="strudel" class="chip" title="Strudel: the generators of the Strudel module">STRUDEL</button><button data-platz-typ="seq" class="chip" title="SEQ: patterns of notes, values and curves, plays on the strip of this place">SEQ</button><button data-platz-typ="loops" class="chip" title="Loops: a loop deck">LOOPS</button><button data-platz-typ="stems" class="chip" title="Stems: the separated stems of a module">STEMS</button><button data-platz-typ="maschine" class="chip" title="Machine: an RB-338 or TAKT-16 groove machine">MACHINE</button>
     </div>
   </div>
 </main>
@@ -243,7 +272,7 @@
     <button id="schublade" title="Show or hide the library (L)">▾</button>
     <button id="gross" title="Big browser (G)" aria-pressed="false">⤢</button>
     <div class="bereich" role="tablist" aria-label="Bottom panel"><button data-bereich="library" class="an" role="tab" title="Library: tracks, loops, sets">LIBRARY</button><button data-bereich="effekte" role="tab" title="Effects: the effect stages of every channel, the send returns and the master">EFFECTS</button><button data-bereich="instrumente" role="tab" title="Instruments: front panel of each instrument channel">INSTRUMENTS</button><button data-bereich="presets" role="tab" title="Presets: saved settings of instruments and effects">PRESETS</button><button data-bereich="controller" role="tab" title="Opens the controller list in its own window">CONTROLLERS ↗</button></div>
-    <div class="reiter"><button data-reiter="tracks" class="an">TRACKS</button><button data-reiter="loops">LOOPS</button><button data-reiter="library" title="Browse the whole library by folder, artist and tag">BROWSE</button><button data-reiter="sets">SETS</button><button data-reiter="module" title="Saved live modules: place one into the open project">MODULES</button></div>
+    <div class="reiter chip-gruppe chip-reiter" role="group" aria-label="Library view"><button class="chip chip-tab an" data-reiter="tracks">TRACKS</button><button class="chip chip-tab" data-reiter="loops">LOOPS</button><button class="chip chip-tab" data-reiter="library" title="Browse the whole library by folder, artist and tag">BROWSE</button><button class="chip chip-tab" data-reiter="sets">SETS</button><button class="chip chip-tab" data-reiter="module" title="Saved live modules: place one into the open project">MODULES</button></div>
     <input id="suche" type="search" placeholder="Search title or key" aria-label="Search title or key" autocomplete="off">
     <span id="bestand-info"></span>
   </div>
@@ -279,21 +308,21 @@
       <nav class="st-baum" id="st-baum" aria-label="Folders and facets"></nav>
       <div class="st-mitte">
         <div class="st-kopf">
-          <div class="st-typen" role="tablist" aria-label="Media type">
-            <button data-typ="track" class="an" role="tab">ALL TRACKS</button><button data-typ="loop" role="tab">LOOPS</button><button data-typ="oneshot" role="tab">SAMPLES</button><button data-typ="strudel" role="tab">STRUDEL</button>
+          <div class="st-typen chip-gruppe" role="tablist" aria-label="Media type">
+            <button data-typ="track" class="chip an" role="tab" aria-selected="true">ALL TRACKS</button><button data-typ="loop" class="chip" role="tab" aria-selected="false">LOOPS</button><button data-typ="oneshot" class="chip" role="tab" aria-selected="false">SAMPLES</button><button data-typ="strudel" class="chip" role="tab" aria-selected="false">STRUDEL</button>
           </div>
           <div class="lib-filter">
             <input id="lib-suche" type="search" placeholder="Search: words, artist:, label:, genre:, release:, catalog:, isrc:, pack:, folder: … (Enter)" autocomplete="off" title="Words match as prefixes. field:value searches one field, quotes keep spaces: label:drumcode  artist:&quot;dj x&quot;  pack:battery kick. Patterns: words are substrings of name, code and role; only name: and rolle:.">
             <input id="lib-key" placeholder="Key" size="4" title="Camelot key, e.g. 8A"><label class="klein" title="Include ±1 and the relative key"><input type="checkbox" id="lib-nachbarn"> ±1</label>
             <input id="lib-bpm" placeholder="BPM 124-130" size="9" aria-label="BPM range, for example 124-130">
             <select id="lib-energie" title="Energy"><option value="">Energy</option><option value="0">low (1–5)</option><option value="1">mid (6–7)</option><option value="2">high (8–10)</option></select>
-            <button type="button" id="lib-mehr" class="lib-mehr" aria-expanded="false" title="Key, BPM and energy filters">FILTER</button>
+            <button type="button" id="lib-mehr" class="lib-mehr tb" aria-expanded="false" title="Key, BPM and energy filters">FILTER</button>
           </div>
         </div>
         <div class="st-liste">
           <table><thead><tr id="st-kopfzeile"></tr></thead><tbody id="libliste"></tbody></table>
         </div>
-        <div class="st-seiten"><button id="st-zurueck" title="Previous page">‹</button><span id="st-seite"></span><button id="st-weiter" title="Next page">›</button></div>
+        <div class="st-seiten"><button id="st-zurueck" class="tb tb-klein" title="Previous page">‹</button><span id="st-seite"></span><button id="st-weiter" class="tb tb-klein" title="Next page">›</button></div>
       </div>
       <aside class="st-detail" id="st-detail" aria-label="Details"></aside>
     </div>
@@ -301,8 +330,8 @@
   </div>
   <div class="tabelle" data-tabelle="sets" hidden>
     <div class="set-kopf"><select id="set-wahl" aria-label="Set"></select>
-      <input id="set-name" placeholder="New set name" size="16" aria-label="New set name"><button id="set-neu">NEW SET</button>
-      <span id="set-zusammenfassung"></span><select id="set-import" aria-label="Import a Traktor playlist"><option value="">Import Traktor playlist…</option></select><button id="set-alle" title="Run all tracks of this set through the workshop">PREPARE ALL</button><button id="set-loeschen" title="Move set to trash">DELETE SET</button></div>
+      <input id="set-name" placeholder="New set name" size="16" aria-label="New set name"><button id="set-neu" class="tb">NEW SET</button>
+      <span id="set-zusammenfassung"></span><select id="set-import" aria-label="Import a Traktor playlist"><option value="">Import Traktor playlist…</option></select><button id="set-alle" class="tb" title="Run all tracks of this set through the workshop">PREPARE ALL</button><button id="set-loeschen" class="tb tb-gefahr" title="Move set to trash">DELETE SET</button></div>
     <table>
       <thead><tr><th>Title</th><th>Artist</th><th>BPM</th><th>Key</th><th title="Energy 1–10: Mixed In Key where present, otherwise our own analysis">Energy</th><th>Genre</th><th>Length</th><th>Status</th><th></th></tr></thead>
       <tbody id="setliste"></tbody>
@@ -314,7 +343,7 @@
 
 <section id="werkbank" aria-label="Studio"></section>
 
-<section id="tracker" aria-label="Tracker"></section>
+<section id="tracker" class="sz-vars" aria-label="Tracker"></section>
 <aside id="browser" aria-label="Browser" hidden></aside>
 <section id="graph" aria-label="Graph"></section>
 
@@ -339,25 +368,24 @@
   <canvas class="ueber" data-ueber></canvas>
   <div class="bedienreihe">
     <div class="raster" role="radiogroup" aria-label="Snap grid for jump, cue and loop">
-      <button data-raster="0.25" title="Snap to ¼ beat">¼</button><button data-raster="1" title="Snap to 1 beat">1</button><button data-raster="4" class="an" title="Snap to the bar">BAR</button><button data-raster="16" title="Snap to 4 bars">4 BARS</button><button data-raster="0" title="No snap">OFF</button>
+      <button class="tb tb-klein" data-raster="0.25" title="Snap to ¼ beat">¼</button><button class="tb tb-klein" data-raster="1" title="Snap to 1 beat">1</button><button data-raster="4" class="tb tb-klein an" title="Snap to the bar">BAR</button><button class="tb tb-klein" data-raster="16" title="Snap to 4 bars">4 BARS</button><button class="tb tb-klein" data-raster="0" title="No snap">OFF</button>
     </div>
     <div class="pads" data-pads title="Cue 1–8: empty = set a SHOT or LOOP cue here (choose below) · set = jump in · 🗑 then a pad = delete"></div>
-    <button data-cuesvorschlag disabled title="Take the suggested cues of the sections into the free pads (set pads are never touched)">CUES</button>
+    <button class="tb tb-klein" data-cuesvorschlag disabled title="Take the suggested cues of the sections into the free pads (set pads are never touched)">CUES</button>
     <div class="loopreihe" data-loops></div>
     <div class="rollreihe" data-roll></div>
     <div class="gridreihe" data-grid title="Beat grid: ◀ ▶ move the grid 5 ms (shift: 1 ms) · right click on the value = back to analysis · FIX = keep for next load">
-      <button data-gridschritt="-1" title="Grid earlier (shift: fine)">◀</button><output data-gridwert>0.0 ms</output><button data-gridschritt="1" title="Grid later (shift: fine)">▶</button><button data-gridset title="Stop on the real downbeat, then SET: the beat under the playhead becomes bar 1">SET</button><button data-gridfix title="Keep this grid for this track (next load, next session)">FIX</button>
+      <button class="tb tb-klein" data-gridschritt="-1" title="Grid earlier (shift: fine)">◀</button><output data-gridwert>0.0 ms</output><button class="tb tb-klein" data-gridschritt="1" title="Grid later (shift: fine)">▶</button><button class="tb tb-klein" data-gridset title="Stop on the real downbeat, then SET: the beat under the playhead becomes bar 1">SET</button><button class="tb tb-klein" data-gridfix title="Keep this grid for this track (next load, next session)">FIX</button>
     </div>
   </div>
   <div class="meter waagrecht" data-kanal><i></i></div>
   <div class="tasten">
-    <button class="taste cue" data-pfad data-taste="cue">CUE</button>
-    <button class="taste play" data-pfad data-taste="play">PLAY</button>
-    <button class="taste sync" data-sync title="Start this deck in phase with the master on the next bar, from the first downbeat">SYNC</button>
+    <button class="taste cue tb tb-gross tb-cue" data-pfad data-taste="cue">CUE</button>
+    <button class="taste play tb tb-gross tb-play" data-pfad data-taste="play">PLAY</button>
+    <button class="taste sync tb tb-gross tb-sync" data-sync title="Start this deck in phase with the master on the next bar, from the first downbeat">SYNC</button>
     <div class="cuewahl" role="radiogroup" aria-label="Type of the next cue">
-      <label>CUE</label><button data-cueart="shot" class="an" title="Next empty pad sets a jump cue">SHOT</button><button data-cueart="loop" title="Next empty pad sets a loop cue (length from 1 2 4 8 16 32 64; in a running loop: that loop)">LOOP</button>
-      <button data-muell title="Delete: press, then the pad to delete">🗑</button>
-      <label class="nachbox">LOOP →</label><button data-nachdeck hidden title="Target loop deck of the export (click to switch)">LOOP 1</button><button data-nachspur="1">1</button><button data-nachspur="2">2</button><button data-nachspur="3">3</button><button data-nachspur="4">4</button>
+      <label>CUE</label><button data-cueart="shot" class="tb tb-klein an" title="Next empty pad sets a jump cue">SHOT</button><button data-cueart="loop" class="tb tb-klein tb-loop" title="Next empty pad sets a loop cue (length from 1 2 4 8 16 32 64; in a running loop: that loop)">LOOP</button>
+      <button data-muell class="tb tb-klein tb-gefahr" title="Delete: press, then the pad to delete">🗑</button>
     </div>
   </div>
 </template>
@@ -365,22 +393,23 @@
 <template id="zug-vorlage">
   <div class="knoepfe">
     <div class="knopfzeile"><div class="knopf regler" data-griff="trim" data-teil="trim"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><div class="beschrift"><label>GAIN</label><output data-wert-teil="trim">–</output><output class="auto-trim vorgabe" data-wert-teil="trim_auto" title="Automatic gain of the loaded track (read-only, adds to GAIN)"></output></div></div>
-    <div class="knopfzeile"><div class="knopf regler" data-griff="eq" data-teil="eq/hoch"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><div class="beschrift"><label>HIGH</label><output data-wert-teil="eq/hoch">–</output></div><button class="kill schalter" data-teil="kill/hoch" title="Kill (mute this band)">K</button></div>
-    <div class="knopfzeile"><div class="knopf regler" data-griff="eq" data-teil="eq/mitte"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><div class="beschrift"><label>MID</label><output data-wert-teil="eq/mitte">–</output></div><button class="kill schalter" data-teil="kill/mitte" title="Kill (mute this band)">K</button></div>
-    <div class="knopfzeile"><div class="knopf regler" data-griff="eq" data-teil="eq/tief"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><div class="beschrift"><label>LOW</label><output data-wert-teil="eq/tief">–</output></div><button class="kill schalter" data-teil="kill/tief" title="Kill (mute this band)">K</button></div>
+    <div class="knopfzeile"><div class="knopf regler" data-griff="eq" data-teil="eq/hoch"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><div class="beschrift"><label>HIGH</label><output data-wert-teil="eq/hoch">–</output></div><button class="kill schalter tb tb-mute" data-teil="kill/hoch" title="Kill (mute this band)">K</button></div>
+    <div class="knopfzeile"><div class="knopf regler" data-griff="eq" data-teil="eq/mitte"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><div class="beschrift"><label>MID</label><output data-wert-teil="eq/mitte">–</output></div><button class="kill schalter tb tb-mute" data-teil="kill/mitte" title="Kill (mute this band)">K</button></div>
+    <div class="knopfzeile"><div class="knopf regler" data-griff="eq" data-teil="eq/tief"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><div class="beschrift"><label>LOW</label><output data-wert-teil="eq/tief">–</output></div><button class="kill schalter tb tb-mute" data-teil="kill/tief" title="Kill (mute this band)">K</button></div>
     <div class="knopfzeile"><div class="knopf regler" data-griff="filter" data-teil="filter"><svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg></div><div class="beschrift"><label>FILTER</label><output data-wert-teil="filter">–</output></div></div>
   </div>
   <div class="faderspalte">
     <div class="regler senkrecht" data-griff="fader" data-teil="fader" role="slider" tabindex="0"><div class="bahn"><div class="kappe"></div></div></div>
     <div class="meter senkrecht" data-kanal><i></i></div>
     <output class="faderwert" data-wert-teil="fader">–</output>
-    <button class="pfl schalter" data-teil="pfl" title="Pre-fader listen: send this deck to the headphones">PFL</button>
+    <button class="pfl schalter tb tb-pfl" data-teil="pfl" title="Pre-fader listen: send this deck to the headphones">PFL</button>
     <div class="fxzuweisung">
-      <button data-fxzuweisung="1" title="Assign to Beat FX 1">1</button>
-      <button data-fxzuweisung="2" title="Assign to Beat FX 2">2</button>
-      <button data-fxzuweisung="3" title="Assign to FX3 (Remix): this channel passes the Remix together with the other channels on 3">3</button>
+      <button class="tb tb-klein" data-fxzuweisung="1" title="Assign to Beat FX 1">1</button>
+      <button class="tb tb-klein" data-fxzuweisung="2" title="Assign to Beat FX 2">2</button>
+      <button class="tb tb-klein" data-fxzuweisung="3" title="Assign to FX3 (Remix): this channel passes the Remix together with the other channels on 3">3</button>
     </div>
-    <div class="xzuweisung" data-teil="xseite" title="Crossfader assign: A side, through (not on the crossfader), B side"><button data-stufe="0">A</button><button data-stufe="1">THRU</button><button data-stufe="2">B</button></div>
+    <div class="xzuweisung" data-teil="xseite" title="Crossfader assign: A side, through (not on the crossfader), B side"><button class="tb tb-klein" data-stufe="0">A</button><button class="tb tb-klein" data-stufe="1">THRU</button><button class="tb tb-klein" data-stufe="2">B</button></div>
+    <div class="kanalexport" data-kanal-export><label title="Record this channel into a loop deck track">→L</label><button class="tb tb-klein" data-kx-spur="1">1</button><button class="tb tb-klein" data-kx-spur="2">2</button><button class="tb tb-klein" data-kx-spur="3">3</button><button class="tb tb-klein" data-kx-spur="4">4</button></div>
   </div>
 </template>
 <dialog id="kopplung" class="kopplung" aria-label="Pair tablet"><h2>Pair tablet</h2><div data-kopplung-inhalt></div></dialog>

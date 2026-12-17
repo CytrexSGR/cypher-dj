@@ -241,6 +241,7 @@ export interface TrackerRoutenOpt {
 export function trackerRouten(o: TrackerRoutenOpt): Route[] {
   return [
     { methode: 'GET', pfad: '/tracker/song', schutz: 'offen',
+      nurAgent: 'Lesedoppel: the tracker page reads the song from the project it already holds; this read is the agents tracker view',
       handler: (_q, a) => o.antworte(a, () => ({ code: 200, j: trackerSong(o.zugang.offen()?.projekt as Projekt) })) },
     { methode: 'GET', pfad: '/tracker/text', schutz: 'offen',
       handler: (_q, a, url) => o.antworte(a, () => ({ code: 200, j: trackerLesen(o.zugang.offen()?.projekt as Projekt, url.searchParams) })) },

@@ -138,7 +138,7 @@ export async function plusMenue(werk, id, anker) {
   host.oeffneMenue(punkte, q.left, q.bottom);
 }
 export function plusKnopf(werk, strangId) {
-  const b = knopfEl('w-chip-teil w-chip-plus', 'karte-plus', werk.T.plus, werk.T.plusTitel);
+  const b = knopfEl('w-chip-teil w-chip-plus chip', 'karte-plus', werk.T.plus, werk.T.plusTitel);
   if ((werk.strangVon(strangId)?.inserts.length ?? 0) >= MAX_PLAETZE) { b.disabled = true; b.title = PLUS_VOLL_TEXT; }
   b.addEventListener('click', (e) => { e.stopPropagation?.(); plusMenue(werk, strangId, b); });
   return b;

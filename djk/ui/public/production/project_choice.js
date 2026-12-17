@@ -10,6 +10,21 @@ export async function mitBestaetigung(holeJson, pfad, koerper, frage) {
   if (!(await frage(LIVE_LAEUFT_FRAGE))) return { ...r, abgelehnt: true };
   return holeJson(pfad, { ...koerper, bestaetigt: true });
 }
+// CLOSE (gap rank 34, POST /proj/schliessen {bestaetigt?}): the same question as an open, in the words of a close. The route answers {slug} (null: nothing was open).
+export const CLOSE_FRAGE = 'Modules are playing in the live container. Closing the project stops them. Close anyway?';
+export async function schliesseProjekt(holeJson, frage = (t) => bestaetige(t, { ok: 'CLOSE' })) {
+  const r = await mitBestaetigung(holeJson, '/proj/schliessen', {}, () => frage(CLOSE_FRAGE));
+  if (r.abgelehnt) return { ok: false };
+  if (r.status === 200) return { ok: true, slug: r.j?.slug ?? null };
+  return { ok: false, text: r.j?.text ?? `The request failed (${r.status || 'no connection'})` };
+}
+/** CLOSE of the PRODUCTION host: the view must have read /proj/aktuell (no project) BEFORE the PROJECTS section reads host.projekt() again,
+ *  so the reload is awaited; otherwise the row keeps 'open' with its CLOSE button until the next refresh. */
+export async function schliesseUndLade(holeJson, ladeAktuell, frage) {
+  const e = await schliesseProjekt(holeJson, frage);
+  if (e.ok) await ladeAktuell();
+  return e;
+}
 const frageAndreas = (t) => bestaetige(t, { ok: 'OK' });
 
 export function bindeProjektwahl(ctx) {

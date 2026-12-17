@@ -6,7 +6,7 @@ import { installiere, attrappe } from './helpers/pages_mock.mjs';
 
 installiere();
 const { bindeWerkbank } = await import('../public/werkbank/werkbank.js');
-const { KIT_TEXT, kitSpurBefehle } = await import('../public/werkbank/schnitt_kit.js');
+const { KIT_TEXT, kitSpurBefehle, padNote, padSchnittKoerper } = await import('../public/werkbank/schnitt_kit.js');
 const { NEU_TEXT } = await import('../public/werkbank/tracks.js');
 
 const bk = (nr, graph) => ({ id: `s${nr}`, nr, name: `T${nr}`, farbe: '#2fd6c3', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph, parameter: {} }, clips: [] });
@@ -372,4 +372,43 @@ test('kitSpurBefehle: the kit track gets the hits on a loop as long as the cut, 
   assert.deepEqual(kitSpurBefehle({ loop: { an: true, von_beat: 0, bis_beat: 32 } }, b, muster).befehle, [{ ...b, loop_beats: 16, noten: muster.noten }], 'a longer module stays');
   assert.deepEqual(kitSpurBefehle({ loop: { an: true, von_beat: 2, bis_beat: 6 } }, b, muster).takte, null, 'a loop of the person stays');
   assert.deepEqual(kitSpurBefehle(kurz, b, undefined), { befehle: [b], takte: null });
+});
+
+test('TO RACK PAD sends the slices and banks to the first pad note and writes no kit', async () => {
+  await oeffne();
+  assert.equal($w('kit-pad').textContent, 'TO RACK PAD');
+  assert.equal($w('kit-padnote').value, '36');
+  assert.equal($w('kit-pad').disabled, false);
+  attrappe.antworten['POST /rack/pad_aus_schnitt'] = { j: { ok: true, pads: [{ note: 5, name: 'bd', frames: 5625 }, { note: 6, name: 'sd', frames: 5625 }] } };
+  $w('kit-padnote').value = '5'; $w('kit-padnote').dispatch('input');
+  klick($w('kit-pad')); await ruhe();
+  assert.deepEqual(letzter('POST /rack/pad_aus_schnitt').koerper, { id: 'x', scheiben: [1, 3], note: 5, banken: ['bd', 'sd'] });
+  assert.equal($w('kit-text').textContent, 'Rack pads 5, 6: bd · sd');
+  assert.equal(POSTS('/sampler/kit').length, 0, 'the kit folder stays untouched');
+  assert.ok(!dialog().hidden);
+});
+
+test('TO RACK PAD refuses a bad note on the page and shows the refusal of the rack', async () => {
+  await oeffne();
+  for (const falsch of ['', '-1', '256', '1.5', 'x', '255']) {   // 255 + 2 slices run past the last note
+    $w('kit-padnote').value = falsch; $w('kit-padnote').dispatch('input');
+    assert.equal($w('kit-pad').disabled, true, `"${falsch}" blocks TO RACK PAD`);
+    assert.ok($w('kit-padnote').classList.contains('falsch'));
+  }
+  assert.equal(POSTS('/rack/pad_aus_schnitt').length, 0);
+  $w('kit-padnote').value = '9'; $w('kit-padnote').dispatch('input');
+  attrappe.antworten['POST /rack/pad_aus_schnitt'] = { code: 409, j: { fehler: 'kit_voll', text: 'the kit has no free note for slice 2' } };
+  klick($w('kit-pad')); await ruhe();
+  assert.equal($w('kit-text').textContent, 'The kit has no free note for slice 2');
+  assert.ok($w('kit-text').classList.contains('fehler'));
+  assert.equal($w('kit-pad').disabled, false, 'it can be tried again');
+});
+
+test('padNote and padSchnittKoerper: whole notes 0..255, the run stays inside', () => {
+  assert.deepEqual(['0', ' 36 ', '255', '256', '-1', '1.5', '', 'ab', '0x10', '0000'].map(padNote), [0, 36, 255, null, null, null, null, null, null, null]);
+  const wahl = { spur_id: 's1', schnitt_id: 'x', scheiben: [1, 3] };
+  assert.deepEqual(padSchnittKoerper(wahl, '5', ['bd', 'sd']), { id: 'x', scheiben: [1, 3], note: 5, banken: ['bd', 'sd'] });
+  assert.equal(padSchnittKoerper(wahl, '255', ['bd', 'sd']), null, 'two slices from 255 run past 255');
+  assert.equal(padSchnittKoerper(wahl, '254', ['bd', 'sd']).note, 254);
+  assert.equal(padSchnittKoerper(wahl, 'x', ['bd', 'sd']), null);
 });

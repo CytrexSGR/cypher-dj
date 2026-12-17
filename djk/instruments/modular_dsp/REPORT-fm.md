@@ -1,7 +1,7 @@
 # Baukasten: multi-operator FM synthesis (type 35)
 
 STATUS: built and verified on branch `claude/fm-synthesis-module-type-33-18g8ki` (2026-11-02), merged into main the same day after review; nothing
-installed, not heard. All numbers are measurements on synthetic signals in a cloud container (48 kHz unless stated).
+installed, not heard at build time (2026-11); the 9 presets of this family were played and kept by the owner in the listening bench 2026-12-16 (quick pass, no notes). All numbers are measurements on synthetic signals in a cloud container (48 kHz unless stated).
 
 ## Why
 
@@ -328,7 +328,7 @@ feedback crosses a 1/64 step; it is not in the per-sample cost. Not gated, read 
 
 ## Open
 
-1. **Not heard.** The example patches, the algorithm set and the feedback scale are numbers, not ear judgements.
+1. **Not heard as such.** The presets were kept in the listening bench 2026-12-16 (quick pass, no notes); the rest was not judged separately. The example patches, the algorithm set and the feedback scale are numbers, not ear judgements.
 2. **The guard dulls high notes.** It holds -80 dB per link, which is stricter than many hardware FM synths (they alias
    audibly). A ratio-14 e-piano tine is almost gone at A5 (880 Hz) and muted above 1.7 kHz; a bright 4-stack keeps
    27 % of its index at A5. A softer bound (e.g. -60 dB per link) or 2x oversampling would keep more brightness; both

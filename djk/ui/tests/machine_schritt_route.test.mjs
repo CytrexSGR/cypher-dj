@@ -14,6 +14,8 @@ async function aufbau(t) {
   const bk = path.join(z.tmp, 'baukasten');
   fs.mkdirSync(bk);
   fs.copyFileSync(new URL('../../instruments/modular_dsp/demos/fm-bass.json', import.meta.url), path.join(bk, 'takt-stimme.json'));
+  for (const n of ['lowline-stimme', 'rawline-stimme'])
+    fs.copyFileSync(new URL(`../../instruments/modular_dsp/demos/${n}.json`, import.meta.url), path.join(bk, `${n}.json`));
   fs.copyFileSync(new URL('../../instruments/modular_dsp/demos/fx-delay-sync.json', import.meta.url), path.join(bk, 'fx-delay-sync.json'));
   const alt = process.env.CYPHERDJ_BK_ORDNER;
   process.env.CYPHERDJ_BK_ORDNER = bk;
@@ -73,6 +75,17 @@ test('rb338 unit gets ton 36 and laenge 0.125', async (t) => {
   assert.deepEqual(strip(z.noten(1, 1)), [{ beat: 0, ton: 36, vel: 100, laenge: 0.125 }]);
 });
 
+test('bass machines (lowline, rawline) get ton 36 and the 0.25 length', async (t) => {
+  for (const typ of ['lowline', 'rawline']) {
+    const z = await aufbau(t);
+    await z.neu(1, typ);
+    await z.zelle(1, 1, 1);
+    const a = await z.schritt({ platz: 1, spur: 1, slot: 1, schritt: 1 });
+    assert.equal(a.code, 200, JSON.stringify(a.j));
+    assert.deepEqual(strip(z.noten(1, 1)), [{ beat: 0, ton: 36, vel: 100, laenge: 0.25 }], typ);
+  }
+});
+
 test('an empty slot gets a new 4-beat cell on; off on an empty slot writes nothing', async (t) => {
   const z = await aufbau(t);
   await z.neu(1, 'takt16');
@@ -103,4 +116,27 @@ test('a step beyond the cell length is 400 argument_ungueltig; unknown field and
   z.kern.ki = true;
   assert.equal((await z.schritt({ platz: 1, spur: 1, slot: 1, schritt: 2 }, 'cypher')).j.fehler, 'ki_gestoppt');
   assert.equal((await z.schritt({ platz: 1, spur: 99, slot: 1, schritt: 2 })).j.fehler, 'argument_ungueltig');
+});
+
+test('S-FEIN: on a 1/32 cell the default note length follows the step (TAKT 0.125, RB-338 half a step, bass 0.125) and the beat sits on the 1/32 step', async (t) => {
+  const erwartet = { takt16: [60, 0.125], rb338: [36, 0.0625], lowline: [36, 0.125] };
+  for (const typ of Object.keys(erwartet)) {
+    const z = await aufbau(t);
+    await z.neu(1, typ);
+    await z.zelle(1, 1, 1, { schritt: 0.125 });
+    const a = await z.schritt({ platz: 1, spur: 1, slot: 1, schritt: 3 });
+    assert.equal(a.code, 200, `${typ} ${JSON.stringify(a.j)}`);
+    assert.deepEqual(strip(z.noten(1, 1)), [{ beat: 0.25, ton: erwartet[typ][0], vel: 100, laenge: erwartet[typ][1] }], typ);
+  }
+});
+
+test('RAWLINE keeps its fixed 0.25 default length on every step rate (1/8, 1/32), as before S-FEIN', async (t) => {
+  for (const schritt of [0.5, 0.125]) {
+    const z = await aufbau(t);
+    await z.neu(1, 'rawline');
+    await z.zelle(1, 1, 1, { schritt });
+    const a = await z.schritt({ platz: 1, spur: 1, slot: 1, schritt: 2 });
+    assert.equal(a.code, 200, `${schritt} ${JSON.stringify(a.j)}`);
+    assert.deepEqual(strip(z.noten(1, 1)), [{ beat: schritt, ton: 36, vel: 100, laenge: 0.25 }], String(schritt));
+  }
 });

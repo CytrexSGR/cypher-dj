@@ -3,7 +3,8 @@
 // source in song time, through offset, warp and loop), keeps the last answer, and turns a correction piece of the surface into
 // `POST /inhalt/:sha/:art/korrektur { bereich, eintraege, grad }` (the answer is the merged envelope; the view is read again after it). A clip without content
 // says so and offers `POST /inhalt/analyse { clip_id }`. The lane reloads when the area's SSE message `{a:'proj', f:{inhalt}}` ends an analysis, when the clip
-// changed in the project (source, position, offset, warp, loop) and after its own correction.
+// changed in the project (source, position, offset, warp, loop) and after its own correction. While an analysis runs the note offers CANCEL
+// (`POST /inhalt/analyse/abbrechen`).
 // The small editor (key picker with the 24 keys, chord text field checked with harmonie.js akkordSymbol, "bar 1 here") is the DOM part and sits below; the
 // pure helpers before it (tonartEintrag, akkordEintrag) build the entry fields of the contract and are tested without a DOM.
 import { findeClip } from './draft.js';
@@ -14,6 +15,7 @@ export const INHALT_TEXT = {
   laedt: 'Loading content…', keiner: 'No content yet', analysiert: 'Analysing…', analyse: 'ANALYSE',
   analyse_titel: 'Analyse the audio of this clip: beats, bars, key, chords and tuning',
   analyse_aus: 'The audio of this clip is still being prepared',
+  abbrechen: 'CANCEL', abbrechen_titel: 'Stop the running analysis',
 };
 // the reasons of the content routes (djk/contract/inhalt.md); korrektur_ungueltig carries the rule text of the server in `text`
 export const INHALT_FEHLER = {
@@ -112,6 +114,15 @@ export function neuerInhaltAdapter(ctx, clipId, { ansicht = () => null, editor =
     return { ok: false };
   }
 
+  /** CANCEL at the progress: the job stops, the note ends at once (the SSE end message would too) and the view is read again (a half result may exist). */
+  async function abbrechen() {
+    if (beendet) return { ok: false };
+    const r = await ctx.holeJson('/inhalt/analyse/abbrechen', {});
+    if (r?.status !== 200) { ctx.melde(fehlerText(r), true); return { ok: false }; }
+    analyse = null; melde(); lade();
+    return { ok: true };
+  }
+
   const adapter = {
     sicht,
     oeffneEditor: (art, vorgabe, wo) => editor(art, vorgabe, wo),
@@ -119,7 +130,7 @@ export function neuerInhaltAdapter(ctx, clipId, { ansicht = () => null, editor =
     neuZeichnen: melde,
   };
   return Object.assign(adapter, {
-    lade, analysiere,
+    lade, analysiere, abbrechen,
     /** `keiner` | `laedt` | `da` | `fehler`, the text of the last failed read, and whether an analysis of this clip runs */
     zustand: () => ({ zustand, text, laeuft: analyse?.zustand === 'laeuft' }),
     abonniere(f) { hoerer.add(f); return () => { hoerer.delete(f); }; },

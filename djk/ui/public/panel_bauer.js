@@ -4,6 +4,8 @@
 import { spektrumFlaeche } from './spectrum.js';
 import { huellPunkte, lfoPunkte, filterPunkte, cutoffX, nullDbY, wtRahmen, wtGewarpt, wtLage, wtLinie, wtNull, wtTiefe } from './panel_curves.js';
 import { diskretWert, diskretIndex, klemme01 } from './panel_skala.js';
+import { GEO, knopfTeile, zeichneKnopf } from './bedien/button.js';   // the master knob and fader: one look for the whole page
+import { neuerFader } from './bedien/fader.js';
 // The CABLES toggle of the Cabinet view, remembered per device in localStorage ("0" = hidden); no storage, or one that throws: on, and only for this window.
 function kabelGemerkt(schluessel) {
   try { return globalThis.localStorage?.getItem(schluessel) !== '0'; } catch { return true; }
@@ -21,26 +23,20 @@ export function bauer(ctx) {
       const dreh = el('div', 'fp-knopf');
       dreh.tabIndex = 0;
       dreh.setAttribute('role', 'slider');
-      const svg = el('svg', null, undefined, true);
       const sc = c.scale ?? (opt.breit ? { ticks: SKALA_STRICHE } : null);   // the device page scales every knob; the small area only where asked
+      const teile = knopfTeile(GEO.panel, { spur: 'fp-spur', bogen: 'fp-bogen', ring: 'fp-kappe', zeiger: 'fp-strich' }, (t, kl) => el(t, kl || null, undefined, true), sc ? skala(c, nr, sc) : null), svg = teile.svg;   // legacy class names stay for the lookups
       svg.setAttribute('viewBox', sc ? '-14 -14 92 92' : '0 0 64 64');   // a scale needs room outside the arc
       svg.setAttribute('aria-hidden', 'true');
       if (sc) dreh.classList.add('fp-skaliert');
-      if (sc?.labels) dreh.classList.add('fp-beschriftet');   // step names stand above the knob: no negative top margin into the title
-      const spur = el('path', 'fp-spur', undefined, true), wert = el('path', 'fp-bogen', undefined, true), kappe = el('circle', 'fp-kappe', undefined, true), strich = el('line', 'fp-strich', undefined, true);
-      spur.setAttribute('d', bogenPfad(32, 32, 26, KNOB_START, KNOB_START + KNOB_BOGEN));
-      kappe.setAttribute('cx', '32'); kappe.setAttribute('cy', '32'); kappe.setAttribute('r', '19');
-      if (sc) svg.append(skala(c, nr, sc));
-      svg.append(spur, wert, kappe, strich);
+      if (sc?.labels?.length > 2) dreh.classList.add('fp-beschriftet');   // step names stand above the knob (a middle step is at the top): no negative top margin into the title; two steps only hang at the lower ends, the knob keeps the row height of the others
       if (modSchleife) { const mp = el('path', 'fp-mod', undefined, true); svg.append(mp); modKnoepfe.push({ nr, pfad: mp }); }
       dreh.append(svg);
       const anzeige = el('output', 'fp-wert');
       zelle.append(dreh, anzeige);
+      const rb = regler?.[nr];   // a range across zero (pan, transpose, filter) draws the arc from the middle
+      const mitte = rb && rb.min < 0 && rb.max > 0 ? (rb.mitte === 0 ? 0.5 : rb.mitte === undefined ? -rb.min / (rb.max - rb.min) : null) : null;
       zeiger.push(() => {
-        const w = knobWinkel(k[nr]);
-        wert.setAttribute('d', bogenPfad(32, 32, 26, KNOB_START, w));
-        const [x0, y0] = punkt(32, 32, 9, w), [x1, y1] = punkt(32, 32, 17, w);
-        strich.setAttribute('x1', x0.toFixed(2)); strich.setAttribute('y1', y0.toFixed(2)); strich.setAttribute('x2', x1.toFixed(2)); strich.setAttribute('y2', y1.toFixed(2));
+        zeichneKnopf(teile, klemme01(k[nr]), mitte, GEO.panel);
         anzeige.textContent = wertText(c, nr, k[nr], regler, parameter);
       });
       aria(dreh, c, nr);
@@ -51,12 +47,10 @@ export function bauer(ctx) {
       const nr = parameterVon(c)[0], waagrecht = c.orientation === 'horizontal';
       zelle.classList.add(waagrecht ? 'waagrecht' : 'senkrecht');
       beschrifte(zelle, c);
-      const bahn = el('div', 'fp-bahn');
+      const fd = neuerFader({ waagrecht, extra: { wurzel: 'fp-bahn', rille: 'fp-rille', kappe: 'fp-griff' }, erzeuge: (t, kl) => el(t, kl) }), bahn = fd.knoten, griff = fd.kappe;   // the master fader; legacy class names stay
       bahn.tabIndex = 0;
       bahn.setAttribute('role', 'slider');
       bahn.setAttribute('aria-orientation', waagrecht ? 'horizontal' : 'vertical');
-      const griff = el('i', 'fp-griff');
-      bahn.append(el('i', 'fp-rille'), griff);
       const anzeige = el('output', 'fp-wert');
       zelle.append(bahn, anzeige);
       const laenge = () => (waagrecht ? bahn.getBoundingClientRect().width : bahn.getBoundingClientRect().height) || 100;
@@ -428,7 +422,7 @@ export function bauer(ctx) {
       let ansicht = 0, ueber = null, st = null, rad = null, radT = null;   // ansicht: the set shown and edited (0 = A); ueber: the cell {z, s} under the pointer or the key cursor; st: a press; rad: the cell of a running wheel gesture
       const feldStifte = () => (typeof adapter.stifte === 'function' ? adapter.stifte() : sf.stifte) ?? [];
       const wertAn = (z, s) => stiftWert(feldStifte(), ansicht, z, s);
-      const knopf = (text, titel, bei) => { const b = el('button', 'fp-knopf-klein', text); b.type = 'button'; b.setAttribute('title', titel); b.addEventListener('click', bei); return b; };
+      const knopf = (text, titel, bei) => { const b = el('button', 'fp-knopf-klein tb tb-klein', text); b.type = 'button'; b.setAttribute('title', titel); b.addEventListener('click', bei); return b; };
       const leiste = el('div', 'fp-m-leiste'), wahl = el('div', 'fp-wahl');
       const satzKnoepfe = ['A', 'B'].map((t, i) => {
         const b = el('button', 'fp-option', t);

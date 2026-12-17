@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT_NAME } from './model.ts';
-import { KitFehler, kitsOrdnerVon, pruefeKitOrdner, type KitOpt } from './kit_storage.ts';
+import { KitFehler, kitSchemaVon, kitsOrdnerVon, pruefeKitOrdner, type KitOpt } from './kit_storage.ts';
 import { F0_KICK, F0_KLAR, F0_TOM, f0Verschoben, midiVonHz, schaetzeF0Gemerkt, type F0Bereich } from './kit_f0.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
 
@@ -88,6 +88,35 @@ export function stimmName(basis: string, tonika: number): string {
   return `${basis.slice(0, 32 - 1 - suffix.length).replace(/[-_]+$/, '')}-${suffix}`;
 }
 
+export type KlangStimmung = { f0: number | null; ziel: 'tonika' | 'quinte' | null; halbton: number; grund?: string };
+
+/** The tuning of ONE sound of a tonal class: the total `halbton` (given the shift `hat` it already carries) that puts it on the tonic or the fifth of `tonika`
+ * within +-3 semitones, rounded to 0.01. `ziel` null = it stays as it is, `grund` says why (`halbton` is then `hat`).
+ * Used by the kit tuner and by the rack tool. */
+export function stimmeKlang(daten: Float32Array, g: { bereich: F0Bereich; klar: number }, tonika: number, hat: number): KlangStimmung {
+  const f = schaetzeF0Gemerkt(daten, KIT_STIMMEN_RATE, g.bereich);
+  if (f.f0 === null || f.konfidenz < g.klar) return { f0: f.f0, ziel: null, halbton: hat, grund: 'no clear pitch' };
+  const f0 = Math.round(f.f0 * 10) / 10;
+  const pitch = (h: number): number | null => {
+    const e = f0Verschoben(daten, KIT_STIMMEN_RATE, g.bereich, h);
+    return e.f0 === null || e.konfidenz < g.klar ? null : midiVonHz(e.f0);
+  };
+  const m0 = pitch(hat);
+  const s = m0 === null ? null : stimmSchritt(m0, tonika);   // the first guess: the pitch it sounds at today, with the shift it already carries
+  if (!s || m0 === null) return { f0, ziel: null, halbton: hat, grund: 'no tonic or fifth within 3 semitones' };
+  // the target is decided by the converged shift: both notes (tonic, fifth) are solved, the cheaper one within +-3 semitones of today's shift wins
+  let best: { halbton: number; ziel: 'tonika' | 'quinte'; kosten: number } | null = null;
+  for (const [ziel, pc, zuschlag] of [['tonika', tonika, 0], ['quinte', (tonika + 7) % 12, 1]] as const) {
+    const zielMidi = m0 + (Math.round((m0 - pc) / 12) * 12 + pc - m0);
+    const l = loeseStimmung(pitch, zielMidi, hat + (zielMidi - m0));
+    if (!l || Math.abs(l.fehler) > STIMMEN_ANNAHME_HALBTON || Math.abs(l.halbton - hat) > STIMMEN_MAX_SCHRITT + 1e-9) continue;
+    const kosten = Math.abs(l.halbton - hat) + zuschlag;
+    if (!best || kosten < best.kosten) best = { halbton: l.halbton, ziel, kosten };
+  }
+  if (!best) return { f0, ziel: null, halbton: hat, grund: 'no tonic or fifth within 3 semitones' };
+  return { f0, ziel: best.ziel, halbton: Math.max(-48, Math.min(48, gerundet(best.halbton))) };
+}
+
 export async function stimmeKit(kit: string, tonartWert: unknown, o: KitOpt = {}): Promise<StimmErgebnis> {
   if (typeof kit !== 'string' || !KIT_NAME.test(kit)) throw new KitFehler(400, 'kit_name_ungueltig');
   const tonika = tonikaVon(tonartWert);
@@ -121,37 +150,17 @@ export async function stimmeKit(kit: string, tonartWert: unknown, o: KitOpt = {}
     if (!/^[A-Za-z0-9._-]+$/.test(datei)) throw new KitFehler(400, 'argument_ungueltig', `sound ${name} has an unusable file name`);
     const b = fs.readFileSync(path.join(quelle, datei));
     const daten = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength - (b.byteLength % 4)));
-    const f = schaetzeF0Gemerkt(daten, KIT_STIMMEN_RATE, g.bereich);
-    if (f.f0 === null || f.konfidenz < g.klar) { z.f0 = f.f0; z.grund = 'no clear pitch'; zeilen.push(z); continue; }
-    z.f0 = Math.round(f.f0 * 10) / 10;
-    const hat = typeof k.halbton === 'number' ? k.halbton : 0;
-    const pitch = (h: number): number | null => {
-      const e = f0Verschoben(daten, KIT_STIMMEN_RATE, g.bereich, h);
-      return e.f0 === null || e.konfidenz < g.klar ? null : midiVonHz(e.f0);
-    };
-    const m0 = pitch(hat);
-    const s = m0 === null ? null : stimmSchritt(m0, tonika);   // the first guess: the pitch it sounds at today, with the shift it already carries
-    if (!s || m0 === null) { z.grund = 'no tonic or fifth within 3 semitones'; zeilen.push(z); continue; }
-    // the target is decided by the converged shift: both notes (tonic, fifth) are solved, the cheaper one within +-3 semitones of today's shift wins
-    let best: { halbton: number; ziel: 'tonika' | 'quinte'; kosten: number } | null = null;
-    for (const [ziel, pc, zuschlag] of [['tonika', tonika, 0], ['quinte', (tonika + 7) % 12, 1]] as const) {
-      const zielMidi = m0 + (Math.round((m0 - pc) / 12) * 12 + pc - m0);
-      const l = loeseStimmung(pitch, zielMidi, hat + (zielMidi - m0));
-      if (!l || Math.abs(l.fehler) > STIMMEN_ANNAHME_HALBTON || Math.abs(l.halbton - hat) > STIMMEN_MAX_SCHRITT + 1e-9) continue;
-      const kosten = Math.abs(l.halbton - hat) + zuschlag;
-      if (!best || kosten < best.kosten) best = { halbton: l.halbton, ziel, kosten };
-    }
-    if (!best) { z.grund = 'no tonic or fifth within 3 semitones'; zeilen.push(z); continue; }
-    const neu = Math.max(-48, Math.min(48, gerundet(best.halbton)));
-    z.ziel = best.ziel; z.schritt = gerundet(neu - hat); z.halbton = neu;
-    if (neu !== 0 || typeof k.halbton === 'number') k.halbton = neu;
+    const r = stimmeKlang(daten, g, tonika, typeof k.halbton === 'number' ? k.halbton : 0);
+    z.f0 = r.f0;
+    if (r.ziel === null) { z.grund = r.grund; zeilen.push(z); continue; }
+    z.ziel = r.ziel; z.schritt = gerundet(r.halbton - (typeof k.halbton === 'number' ? k.halbton : 0)); z.halbton = r.halbton;
+    if (r.halbton !== 0 || typeof k.halbton === 'number') k.halbton = r.halbton;
     zeilen.push(z);
   }
   const gestimmt = zeilen.filter((z) => z.ziel !== null).length;
 
   const ausJ: KitJson = { ...j, name: ziel, gestimmt: { von: basis, tonika, version: 1 }, klaenge: neueKlaenge };
-  const schema2 = ['halbton', 'start', 'ende', 'attack_ms', 'release_ms', 'halten', 'choke', 'tasten'];
-  ausJ.schema = neueKlaenge.some((k) => schema2.some((key) => Object.hasOwn(k, key))) ? 2 : 1;
+  ausJ.schema = kitSchemaVon(ausJ);
   const stage = path.join(wurzel, `.einspielen-stimmen-${zufall()}`);
   const weg = path.join(wurzel, `.einspielen-alt-${zufall()}`);
   try {

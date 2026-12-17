@@ -1,6 +1,7 @@
 // The hand tool `gewissen` (wave 26): the counter per voice, how long each playing stream has held the same material (GET and POST /gewissen).
 // A sibling file of the tool tables, as hand_live.ts is at its size ceiling.
 import { type Json, http, fehlerAntwort, type Werkzeug } from './hand_core.ts';
+import { langText } from './commands_help.ts';
 
 /** The short form of the counter for `ueberblick` and `analyse_live`: the highest voice and how many are due; null while no stream is due (or the route did not answer). */
 export function gewissenFeld(antwort: unknown): Json | null {
@@ -31,7 +32,9 @@ const AKTIONEN = ['stand', 'rolle', 'gelobt', 'zu_viel', 'faktor', 'lassen'] as 
 const ROLLEN = ['geruest', 'textur', 'perkussion', 'bass', 'figur', 'lead'] as const;
 
 export const WERKZEUGE_GEWISSEN: Werkzeug[] = [
-  { name: 'gewissen', description: 'The counter per voice: how long has each playing stream held the SAME material? Read it when you decide what to change next; it names the one voice that is due. '
+  { name: 'gewissen', description: langText('gewissen',
+      'The counter per voice: how long has each playing stream held the SAME material? Read it when you decide what to change next; it names the one voice that is due. aktion: stand | rolle | gelobt | zu_viel | faktor | lassen.',
+      'The counter per voice: how long has each playing stream held the SAME material? Read it when you decide what to change next; it names the one voice that is due. '
     + 'aktion stand (the default, reads GET /gewissen) answers {takt, quelle: "seit_start", zaehlt_seit_takt, faktor, schwellen: {faellig: 24, ruhen: 48, ueberfaellig: 72}, '
     + 'stand: [{strom, rolle, rolle_quelle (vermutet until you set it | gesetzt), gewicht, material_seit_takt, takte_alt, nie_aus, quelle (muster | graph | klang | seit_start | gelobt), gewissen, urteil, gelassen_bis (only while left alone), unhoerbar (true only while the stream fader is closed, at or below -60 dB: it counts on, but zeile and the write hint never name it)}] sorted by gewissen downwards, zeile, grenzen}. '
     + 'gewissen = takte_alt x gewicht x 1.5 when nie_aus (the stream has not been silent for 8 bars since the piece began) x faktor. urteil: frisch below 24, faellig from 24, ruhen from 48, ueberfaellig from 72, gelassen while you left the voice alone (see lassen). '
@@ -43,7 +46,7 @@ export const WERKZEUGE_GEWISSEN: Werkzeug[] = [
     + 'aktion zu_viel {strom}: the human said that stream is too much, it goes to 72 at once; aktion faktor {wert 0.25 to 4} scales all counters (a long session at a fast tempo wants less than 1); '
     + 'aktion lassen {strom, takte 1 to 128, default 32}: you decided to leave this voice alone on purpose (a hook that carries the piece): its counter stands still for that many bars, its row reads urteil gelassen with gelassen_bis (the bar it ends), the hints and the line skip it, and afterwards it counts on from where it stood. New material, silence or zu_viel ends it early. '
     + 'The default role of a graph named resonator-, pluck-, keys- or lead- is lead. '
-    + 'Refused: strom_still (zu_viel or lassen on a stream that is silent), argument_ungueltig, rolle, strom, faktor, takte.',
+    + 'Refused: strom_still (zu_viel or lassen on a stream that is silent), argument_ungueltig, rolle, strom, faktor, takte.'),
     inputSchema: { type: 'object', properties: {
       aktion: { type: 'string', enum: [...AKTIONEN], description: 'stand (default) | rolle | gelobt | zu_viel | faktor | lassen' },
       strom: { type: 'integer', description: 'the stream for rolle, zu_viel and lassen (1, 2, 3, 5, 6, 7, 9, 10)' },

@@ -149,6 +149,7 @@
 3.0 kits_routes.test.mjs
 3.0 sampler_kit_route.test.mjs
 3.0 latency_send.test.mjs
+3.0 regie_ereignis.test.mjs
 2.8 state_mix_stream.test.mjs
 2.7 sse_first_frame.test.mjs
 2.5 collections_area.test.mjs
@@ -234,3 +235,6 @@
 15.0 abschnitt_run.test.mjs
 20.0 clock_controls.test.mjs
 30.0 fields.test.mjs
+31.3 snap_plan_route.test.mjs
+6.3 rack_recording_server.test.mjs
+0.4 core_leben_gen0.test.mjs

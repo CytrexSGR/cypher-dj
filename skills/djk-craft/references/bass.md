@@ -116,6 +116,9 @@ clouds the kick; shorten the decay or lower the send.
 
 **Pitfall:** Reverb on a bass track instead of on the kick. That is mud, not rumble.
 
+Source: Snoman 2025, techno bass: in some techno the bass is little more than the reverb tail of the kick, a hall with a long tail,
+followed by a compressor keyed by the kick; the ducking adds sideband content that enhances the bass.
+
 ## B5: Walking and house bass
 
 **When:** Funky, disco and French house, or any groove that needs a bass that dances and a simple lead above it.
@@ -470,3 +473,42 @@ On a project track a note's `beat` can be fractional: 0.04 beat at 120 BPM moved
 **Pitfall:** delaying the real bass; only the double gets the offset (`.late`, fractional note beats or `fx-zeitausgleich`).
 
 Source: Pejrolo/Metcalfe 2017, doubling the bass.
+
+## B18: Four starting patches by waveform, and mono for legato
+
+**When:** the bass line is right but the sound is not, or you build a bass patch from nothing and want a start that is known to sit
+with a kick. The choice is two questions: smooth or edgy, deep or light.
+
+**Play:** one low line, then the patch of the quadrant you want (`graphen` for a mono bass graph with a Cutoff knob; K4 for the
+knob):
+
+```strudel
+// key: F:minor
+n("0 ~ ~ 0 ~ 0 ~ 3").scale("F1:minor").clip(0.8).cutoff(800)
+```
+
+| Quadrant | Waveform | Filter | Sounds like |
+|---|---|---|---|
+| smooth, deep | sine | low-pass 12 dB at about 1000 Hz | round, deep, almost no edge |
+| smooth, light | sine plus triangle | low-pass about 2000 Hz, high-pass 12 dB at about 80 Hz | a little more definition, less weight |
+| edgy, deep | saw | low-pass about 800 Hz | sharp and punchy, goes well with an electronic kick |
+| edgy, light | square, or saw plus square | low-pass about 1000 Hz | hollower and less deep than the saw alone |
+
+Short attack on all four, one voice (mono).
+
+**Why it works:** the waveform sets the edge (sine and triangle smooth and deep, saw and square edgy and punchy); the envelope and
+the filter move it inside its quadrant. Mono makes overlapping notes legato: a note played while the last one is still held does
+not restart the attack, so the line is smoother and has no double stops. The bass must lock with the kick, so pair opposites: a
+deep kick with a lighter, edgier bass, a deep bass with an edgier kick.
+
+**Vary:** velocities all equal or limited to two or three values give the machine feel of a TB-303 line. A short pitch bend into or
+out of a long note (S18) covers the short release most bass patches have; use it sparingly. A bass with a tight, punchy kick can
+reach lower and fill the space under it; with a deep, low kick it takes the low-mid and adds the punch.
+
+**Check:** `spektrum` with kick and bass soloed together: the two peaks sit apart. The bass is centred and mono (`korrelation` close
+to 1).
+
+**Pitfall:** reverb on the bass: it takes away the punch and the definition that this kind of bass is for (B4 puts reverb on the
+kick instead).
+
+Source: Pejrolo/Metcalfe 2017, subtractive bass patches, sequencing and mixing the analog bass.

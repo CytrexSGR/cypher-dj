@@ -9,6 +9,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { bereichVon } from '../hand_areas.ts';
 import { autoAusText } from '../../ui/auto_off_text.ts';
+import { voll } from './support/proj_change_full.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const HAND = path.resolve(HIER, '..', 'hand.ts');
@@ -33,7 +34,7 @@ const rufe = async (c, name, args) => { const r = await c.callTool({ name, argum
 
 test('T1a warte: the description names bis_takt as an absolute bar from 1, takte up to 64 and that the two exclude each other', async (t) => {
   const { c } = await aufbau(t);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'warte').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'warte'));
   assert.match(d, /bis_takt N: wait until absolute bar N begins \(bars count from 1/);
   assert.match(d, /takte N waits N bars from now, N an integer 1-64/);
   assert.match(d, /takte and bis_takt exclude each other/);
@@ -91,7 +92,7 @@ test('T1c stille alles: with no readable project state the stop is still sent as
 });
 test('T1c stille: the description says the transport is listed only when it ran', async (t) => {
   const { c } = await aufbau(t);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'stille').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'stille'));
   assert.match(d, /gestoppt \[\{art, nr\?\}\] \(names only what was running/);
 });
 
@@ -100,14 +101,14 @@ test('T1d no tool text names a /dev/shm path; the files in memory sentence says 
   const werkzeuge = (await c.listTools()).tools;
   for (const w of werkzeuge) assert.equal(JSON.stringify(w).includes('/dev/shm'), false, `${w.name} names a /dev/shm path`);
   for (const n of ['proj_export', 'proj_export_spuren', 'proj_stems', 'mix_aufnahme']) {
-    const d = werkzeuge.find((x) => x.name === n).description;
+    const d = voll(werkzeuge.find((x) => x.name === n));
     assert.ok(d.includes('fluechtig: true') && d.includes('in memory (gone after the studio stops or the machine restarts)'), `${n} says what fluechtig means`);
   }
 });
 
 test('T1e regler: the description states the ranges of trim and the fx rows that the table names', async (t) => {
   const { c } = await aufbau(t);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'regler').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'regler'));
   assert.match(d, /trim -24\.\.24/);
   assert.match(d, /fx\/1\|2\/\(notenwert 1\/32\.\.4, rueckkopplung 0\.\.0\.95, rueckweg dB -200\.\.0\)/);
 });

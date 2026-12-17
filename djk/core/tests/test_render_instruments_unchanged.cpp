@@ -6,7 +6,11 @@
 // The FNV-1a hash over the master samples (L then R) plus the render geometry (frames, start sample, limiter lead) of each project is
 // pinned in tests/data/render_instrumente_unveraendert.hash, recorded on main 8afd2d88 BEFORE the first change of the package
 // (call with --schreibe). Re-recorded once for rb_audio on 2026-12-04: the loudness plan moved the RB-338 default volume from -12 dB to -2.3 dB (rb-only peak 0.047 -> 0.145,
-// RMS 0.0125 -> 0.0382, +9.7 dB); bk, routing and routing_regler kept their hashes. Every later change that touches the unchanged path of the sinks, the dispatcher or the render turns it red.
+// RMS 0.0125 -> 0.0382, +9.7 dB); bk, routing and routing_regler kept their hashes.
+// Re-recorded a second time on 2026-12-15, all four lines, for the isolator bypass at neutral EQ (f1531d6f7, 50381c15f): the channel strip passes its signal
+// unrotated instead of through the LR8 all-pass. Peaks fell (rb_audio 0.316 -> 0.204, bk 0.878 -> 0.633, routing 0.577 -> 0.353, routing_regler 0.335 -> 0.203), the RMS did not
+// move (rb_audio -23.905 dB both, bk -15.795 -> -15.787 dB, routing -16.793 dB both, routing_regler -22.817 dB both), frames, start and limiter lead are unchanged, and the old
+// file came out byte for byte with the bypass switched off in the strip constructor. Every later change that touches the unchanged path of the sinks, the dispatcher or the render turns it red.
 // Instrument checks: a hash over silence is not a hash. Every render must carry signal, and for rb_audio each of its two tracks must
 // contribute (muting either one changes the master and leaves signal).
 // Call: test_render_instrumente_unveraendert [--schreibe]

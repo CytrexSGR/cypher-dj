@@ -122,6 +122,16 @@ test('register/ziele prefix: every continuous target of a module without a cap, 
   assert.equal(d1.ziele.find((z) => z.pfad === 'deck/1/filter').name, undefined);
 });
 
+
+test('register/ziele prefix=aufnahme lists the six live recorder actions as actions with their names; the plain list leaves them out', async (t) => {
+  const { url } = await stapel(t);
+  const r = (await hole(url, '/register/ziele?prefix=aufnahme')).j;
+  assert.deepEqual(r.ziele.map((z) => z.pfad).sort(), ['aufnahme/klick', 'aufnahme/quant_weiter', 'aufnahme/rec', 'aufnahme/rec_alle', 'aufnahme/start_weiter', 'aufnahme/undo']);
+  assert.ok(r.ziele.every((z) => z.art === 'aktion' && z.einheit === 'aktion' && typeof z.name === 'string' && z.name.length > 3));
+  assert.equal(r.gesamt, 6);
+  assert.deepEqual((await hole(url, '/register/ziele?prefix=aufnahme/rec')).j.ziele.map((z) => z.pfad), ['aufnahme/rec'], 'a single action is its own prefix');
+  assert.deepEqual((await hole(url, '/register/ziele?q=aufnahme')).j.ziele, [], 'not a continuous target');
+});
 test('register: the learnable devices carry their control layout', async (t) => {
   const { url } = await stapel(t);
   const kat = (await hole(url, '/register')).j.katalog;
@@ -151,9 +161,9 @@ test('register/ziele prefix: switches and deck actions come with their art, the 
   assert.deepEqual(d1.slice(0, 18).map((z) => z.pfad), ['play', 'cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `hotcue/${n}`),
     'loop', 'sprung_plus', 'sprung_minus', 'roll/0.25', 'roll/0.5', 'roll/1', 'roll/2', 'slip'].map((x) => `deck/1/${x}`));
   const alle = (await hole(url, '/register/ziele?prefix=')).j;
-  assert.equal(alle.ziele.filter((z) => z.art === 'aktion').length, 72);
+  assert.equal(alle.ziele.filter((z) => z.art === 'aktion').length, 78);
   assert.equal(alle.ziele.filter((z) => z.art === 'aktion').map((z) => z.pfad).slice(0, 3).join(), 'deck/1/play,deck/1/cue,deck/1/hotcue/1');
-  assert.equal(alle.gesamt, REGLER.size + 72 + 8, 'every control of the table plus the 18 deck actions of four decks plus the 8 blend targets');
+  assert.equal(alle.gesamt, REGLER.size + 72 + 8 + 6, 'every control of the table plus the 18 deck actions of four decks plus the 8 blend targets plus the 6 live recorder actions');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=master')).j.ziele.filter((z) => z.art === 'schalter').map((z) => z.pfad), ['master/pfl']);
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2/pfl')).j.ziele.map((z) => [z.pfad, z.art]), [['deck/2/pfl', 'schalter']], 'a single switch is its own prefix');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2&q=cue')).j.ziele.map((z) => z.pfad), ['deck/2/cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `deck/2/hotcue/${n}`)], 'q still filters inside a prefix');

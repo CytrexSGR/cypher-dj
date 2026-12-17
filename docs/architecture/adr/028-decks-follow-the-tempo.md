@@ -25,7 +25,7 @@ Up to wave 2 the core rejected a tempo change as long as a deck was running (`co
 ## Consequences
 
 - Until the swap, a deck's pitch drifts: 128 → 132 +0.53 semitones, 128 → 140 +1.55. The page shows `VARI +0,5 st` on the deck.
-- Sound fidelity of the Catmull-Rom path calculated as in ADR 026, not heard. The old blend (128 frames) keeps reading integer in varispeed: at factor 1.03 it deviates over its length by about 4 frames (calculated, within the blend).
+- Sound fidelity of the Catmull-Rom path calculated as in ADR 026; heard by the owner on the decks 2026-10-06 ("yes, that fits": varispeed up, swap back to the original pitch) and 2026-10-08 (decks "sounds good"). The old blend (128 frames) keeps reading integer in varispeed: at factor 1.03 it deviates over its length by about 4 frames (calculated, within the blend).
 - Cost: in varispeed, per sample two `beat_at` calls and four frame reads per deck; real-time measurement in task 3 of the plan.
 
 Measured values: plan section "Ergebnisse" (Results), raw data `~/messungen/2026-10-06-welle3-beatmatch/`.

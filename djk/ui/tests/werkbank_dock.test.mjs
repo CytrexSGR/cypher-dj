@@ -12,6 +12,7 @@ installiere();
 const { bindeWerkbank } = await import('../public/werkbank/werkbank.js');
 const { frontKnoepfe } = await import('../public/dock/blocks.js');
 const { offenesFace, schliesseFace } = await import('../public/face/frame.js');
+const { schliesseInstrumentWahl } = await import('../public/instrument_choice.js');
 
 const PANELE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'instruments', 'modular_dsp', 'paneele');
 const post = (w, k) => fetch(w, { method: 'POST', body: JSON.stringify(k) });
@@ -186,11 +187,13 @@ test('+ LOAD EFFECT offers every effect graph and writes return_neu; + INSTRUMEN
   attrappe.antworten['POST /proj/aendern'] = { j: { rev: 4, projekt: modul({ rev: 4 }) } };
   await menue.punkte.find((x) => x.text === 'Hall').aktion(); await ruhe();
   assert.deepEqual(letzter().befehle, [{ befehl: 'return_neu', name: 'Hall' }]);
+  const wahlNamen = () => (attrappe.body.children.find((c) => /\biw\b/.test(c.className ?? '')) ?.querySelectorAll('.iw-zeile') ?? []).map((e) => e.querySelector('.iw-name').textContent);
   $w('karte-spur-neu').dispatch('click'); await ruhe();
-  assert.ok(menue.punkte.some((x) => x.text === 'bass-banddrive'), 'the track menu lists the instruments');
-  menue.punkte = null;
+  assert.ok(wahlNamen().includes('bass-banddrive'), 'the track picker lists the instruments');
+  schliesseInstrumentWahl();
   alle('karte-wechsel')[1].dispatch('click'); await ruhe();
-  assert.ok(menue.punkte.some((x) => x.text === 'bass-banddrive'));
+  assert.ok(wahlNamen().includes('bass-banddrive'), 'CHANGE opens the same picker');
+  schliesseInstrumentWahl();
 });
 
 test('a full rack: the menu of + LOAD EFFECT refuses every entry', async () => {
@@ -266,6 +269,7 @@ test('a Cypher Modular stage opens in a window with ON/OFF, earlier, later and r
   assert.equal(alle('fenster').length, 1);
   assert.ok(attrappe.anrufe.some((a) => a.url === '/graphen/panel?name=fx-delay-sync'));
   assert.equal($w('fenster-an').textContent, 'ON');
+  assert.ok($w('fenster-an').classList.contains('tb') && $w('fenster-an').classList.contains('an'), 'ON is a lit key of the master');
   assert.equal($w('fenster-rechts').disabled, true, 'the last stage cannot move later');
   attrappe.antworten['POST /proj/aendern'] = { j: { rev: 4, projekt: mit(4, [ins('i2', 'bk', { graph: 'fx-delay-sync' }), ins('i1', 'komp')]) } };
   $w('fenster-links').dispatch('click'); await ruhe();
@@ -274,6 +278,7 @@ test('a Cypher Modular stage opens in a window with ON/OFF, earlier, later and r
   $w('fenster-an').dispatch('click'); await ruhe();
   assert.deepEqual(letzter().befehle, [{ befehl: 'insert_an', insert_id: 'i2', an: false }]);
   assert.equal($w('fenster-an').textContent, 'OFF');
+  assert.ok(!$w('fenster-an').classList.contains('an') && $w('fenster-an').getAttribute('aria-pressed') === 'false', 'OFF is the unlit key, said by aria-pressed too');
   attrappe.antworten['POST /proj/aendern'] = { j: { rev: 6, projekt: mit(6, [ins('i1', 'komp')]) } };
   $w('fenster-weg').dispatch('click'); await ruhe();
   assert.deepEqual(letzter().befehle, [{ befehl: 'insert_entfernen', insert_id: 'i2' }]);

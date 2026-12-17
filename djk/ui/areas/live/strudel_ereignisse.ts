@@ -7,7 +7,8 @@ const HARMONIE = /\.(harm|akkordton)\s*\(/;
 
 export interface EreignisseAntwort { code: number; j: Record<string, unknown> }
 
-/** body `{text, takte?}` -> `{ok: true, ereignisse, hinweis?}` or 400 with the reason of the child */
+/** body `{text, takte?}` -> `{ok: true, ereignisse, periode_takte, hinweis?}` or 400 with the reason of the child. `periode_takte` is the loop length in bars
+ *  the child found inside the asked bars (null: no repeat); with `takte` above it the events are cut to that loop, so the page reads the loop from it. */
 export async function ereignisseVon(d: Record<string, unknown>): Promise<EreignisseAntwort> {
   if (typeof d.text !== 'string' || d.text.trim() === '') return { code: 400, j: { fehler: 'kein_text', text: 'text: the pattern as a string' } };
   if (d.text.length > EREIGNISSE_TEXT_MAX) return { code: 400, j: { fehler: 'text_zu_lang', max: EREIGNISSE_TEXT_MAX, text: 'the pattern is too long' } };
@@ -20,7 +21,7 @@ export async function ereignisseVon(d: Record<string, unknown>): Promise<Ereigni
   const r = ausCache(anfrage);
   if (r === null) return { code: 400, j: { fehler: 'muster_nicht_verfuegbar', text: 'the pattern could not be evaluated' } };
   if (!r.ok) return { code: 400, j: { fehler: r.grund, text: r.fehler } };
-  const j: Record<string, unknown> = { ok: true, ereignisse: r.ereignisse };
+  const j: Record<string, unknown> = { ok: true, ereignisse: r.ereignisse, periode_takte: r.periode_takte };
   if (HARMONIE.test(d.text)) j.hinweis = 'ohne_harmonie';
   return { code: 200, j };
 }

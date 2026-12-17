@@ -190,7 +190,7 @@ export function bindeRaster(ctx) {
     const spur = p.spuren.find((x) => x.id === s.spur_id) ?? {};
     const b = spurBreite(s);
     const id = esc(s.spur_id);
-    const sw = (a, text, titel, an) => `<button type="button" data-a="${a}" data-spur="${id}" aria-pressed="${an}" title="${titel}">${text}</button>`;
+    const sw = (a, text, titel, an) => `<button type="button" class="tb tb-klein tb-${a}${an ? ' an' : ''}" data-a="${a}" data-spur="${id}" aria-pressed="${an}" title="${titel}">${text}</button>`;
     const klein = (a, text, titel) => `<button type="button" data-a="${a}" data-spur="${id}" title="${titel}">${text}</button>`;
     let html = `<span class="t-kopf-spur${s.art === 'audio' ? ' t-audio' : ''}" style="width:${b}ch"><span class="t-kopf-zeile1"><span class="t-buchstabe">${s.buchstabe}</span><span class="t-name">${esc(s.name)}</span></span>`;
     html += `<span class="t-geraet">${esc(s.art === 'audio' ? 'audio' : s.geraet_text)}</span>`;

@@ -51,6 +51,12 @@ export function bereichKontext(this: Oberflaeche): BereichKontext {
       loopLaeuft: (deck) => { const st = this.deckStand(deck); return st !== null && (this.constructor as unknown as { loopScharf(z: Record<string, unknown>): boolean }).loopScharf(st.z); },
     },
     projekt: () => this.proj.zugang.offen()?.projekt ?? null,
+    maschine: {   // S4: the machine area registers itself at the project access (maschinenWerte); asked at call time, so the order of the areas does not matter
+      istMaschinenSpur: (id) => this.proj.zugang.maschinenWerte?.istMaschinenSpur(id) ?? false,
+      klingenderWert: (id, key) => this.proj.zugang.maschinenWerte?.klingenderWert(id, key),
+      bearbeiteteZelle: (id) => this.proj.zugang.maschinenWerte?.bearbeiteteZelle(id),
+      schreibeHand: (id, key, wert, q) => this.proj.zugang.maschinenWerte?.schreibeHand(id, key, wert, q) ?? Promise.resolve(false),
+    },
     baukasten: {   // S17: the proj Bereich restores and captures graphs through the same checks as POST /graph
       geladen: () => ({ ...this.stand.graphen_geladen }),
       setzeGraph: (kanal, name, quelle, opt) => this.graphSetzen({ kanal, name, ...(opt?.vorgaben === false ? { vorgaben: false } : {}) }, quelle),

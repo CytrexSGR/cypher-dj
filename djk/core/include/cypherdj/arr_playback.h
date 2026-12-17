@@ -14,6 +14,7 @@
 #include <memory>
 #include <new>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cypherdj/arr_mz_limits.h"   // groove machines: the ARR_MZ_* limits
@@ -793,9 +794,18 @@ class ArrAudioCache {
   int mstrom_aufgeschoben() const { return static_cast<int>(mstrom_aufgeschoben_.size()); }
   // K1-Fix 8: Schnappschuss nach dem Bau buchen und (wenn der Cache sperrt) sperren; false mit grund "zu_gross"
   bool sperre(ArrSnapshot& s, std::string& grund, std::string& meldung);
+  // Re-check of arr_budget once a load has named all its audio (shared audio now has ref > 1 and counts again; hole() cannot know the order of a load)
+  bool budget_pruefen(std::string& grund, std::string& meldung) const;
   void entsperre(ArrSnapshot& s);   // vor dem Löschen: entsperren und zurückbuchen
   int64_t gesperrt() const { return gesperrt_; }
   int64_t budget() const { return budget_; }
+  // Project switch (t_7e48295c): a snapshot handed to the kern is "out" until it comes back. While a new playback loads, the audio that only the
+  // out snapshots hold (reference count equals the count of the out snapshots naming it) leaves the arr_budget check: the new playback replaces them at the
+  // swap. Audio the new playback names too is shared (its count is higher) and stays counted. Only the arr_budget check relaxes, the shared account
+  // (speicher_budget) still counts everything that is mapped, and nothing is freed early (the return ring and the warp engine's deferral stay the only way back).
+  // Loader thread only; both calls key on the pointer, gib_wiedergabe ends the entry before the snapshot is deleted.
+  void ausgeliefert(const ArrSnapshot* s);
+  void zurueckgegeben(const ArrSnapshot* s);
   int eintraege() const { return static_cast<int>(audio_.size()); }
 
   // S20 graph store (same thread, same lifetime as the audio cache). The key is (track nr, graph name, hash of the file text): consecutive
@@ -864,6 +874,8 @@ class ArrAudioCache {
   bool sperren_;
   int64_t gesperrt_ = 0;
   std::map<std::string, std::unique_ptr<ArrAudio>> audio_;
+  std::vector<std::pair<const ArrSnapshot*, std::vector<std::string>>> draussen_;   // snapshots handed to the kern, with the sha256 of their audio
+  int64_t ausgehend_bytes() const;   // bytes of the audio that only the snapshots in draussen_ hold
   struct MzAufgeschoben {
     ArrMzStrom* m;
     int64_t gebucht;   // bytes booked on the account (and locked when the cache locks) by the snapshot that held it; 0 for a snapshot that was never booked

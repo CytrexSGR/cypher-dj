@@ -9,6 +9,7 @@
 // it covers no text or button and does not stick out of the card (the dock row clips overflow). The ring is an inset shadow, which takes no room either.
 const KARTEN_MARKE = 'content: "CTL"; position: absolute; top: -3px; right: 6px; z-index: 2; font-size: 7px; font-weight: 800; letter-spacing: .06em; line-height: 1;'
   + ' padding: 0 3px; border-radius: 2px; background: #ffd60a; color: #000; pointer-events: none;';
+const MASCHINEN_KOPF = ':is(.ma-kopf, .ll-kopf, .rw-kopf, .tg-kopf)';
 const KARTEN_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 /** The CSS for the mark of track `spurId` (null: none). The id is checked: only plain track ids like s12 go into the selector. Pure. */
@@ -23,7 +24,15 @@ export function ctlMarkeStil(spurId) {
     + `${karte}::after { ${KARTEN_MARKE} }\n`
     // the head of a machine unit (rb_unit.js sets data-spur): its keys play this unit and its notes are recorded when REC is lit
     + `.rb-einheit-kopf[data-spur="${spurId}"]::after { content: "KEYS"; margin-left: 6px; padding: 0 4px; border-radius: 2px;`
-    + ` background: #ffd60a; color: #000; font-size: 9px; font-weight: 800; letter-spacing: .06em; }\n`;
+    + ` background: #ffd60a; color: #000; font-size: 9px; font-weight: 800; letter-spacing: .06em; }\n`
+    // the head of a machine: the compact frame of a place and the pop-up (.ma-kopf), the housings (.ll-kopf, .rw-kopf, .tg-kopf). They carry the ids of the tracks they
+    // show in `data-ctl-spuren` (space separated: a TAKT-16 has many), set from the stand, so the mark follows the track id and not the place number.
+    // The badge is a normal box at the end of the head (a flex head puts it to the far end: margin-left:auto, align-self:flex-end), not an absolute one: it covers
+    // no key (the enlarge key and the range chips of .ma-kopf, the two rows of .ll-kopf and .rw-kopf) and the head's own positioning stays as the CSS set it.
+    // No ring on a machine head, only the badge: a framed first row looked like a layout fault (2026-12-16, Andreas: "warum hat takt-16 immer noch die umrandete
+    // zeile eins während alle anderen es nicht haben"). The badge sits centred in the row, not on its bottom edge.
+    + `${MASCHINEN_KOPF}[data-ctl-spuren~="${spurId}"]::after { content: "CTL"; display: inline-block; flex: 0 0 auto; align-self: center; margin-left: auto; z-index: 2;`
+    + ` font-size: 9px; font-weight: 800; letter-spacing: .06em; line-height: 1; padding: 1px 3px; border-radius: 2px; background: #ffd60a; color: #000; pointer-events: none; }\n`;
 }
 
 /** The track the mark goes on from a controller focus state ({ fokus: { spur_id }, plaetze: [{ folgen }] }), or null. Pure. */

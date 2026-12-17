@@ -1,0 +1,44 @@
+/* Master design of the element type "pad" (drum rack cell): the ONE look of a sound cell of a kit grid. The large Strudel view (rack/rack.css) and the compact deck
+   (rack/rack_kompakt.css) draw their grids with it; the sample tab and the drop targets of the library (W1-E) take the same cell. Components set the class below and,
+   for the colour, `--farbe` of their area; they never draw a pad. Another front-end style = another set of these variables on a container.
+
+   Markup:  <button class="pad" data-note="36"><span class="pad-name">bd:2</span><span class="pad-note">36</span></button>
+   Variants: .pad          a cell with a sound: name and note. Click plays it, the selected one is .an
+             .pad.leer     an empty cell (a drop target, no sound yet): dashed, quiet, not pressable
+             .pad-klein    the small cell of the compact deck: name only, no note
+   States:   .an (selected: filled with the colour of the area)   .spielt (just hit: a short glow)   .ablage (a library one-shot hovers over it)   [disabled]
+   Sizes:    --pad-hoehe (default 36 px) and --pad-schrift on the container or the cell. */
+
+:root {
+  --pad-grund: #1c1f27;
+  --pad-rand: #2a2d36;
+  --pad-text: #c9ccd4;
+  --pad-dim: #8a8f9c;
+  --pad-text-an: #0e0f12;
+  --pad-radius: 5px;
+  --pad-hoehe: 36px;
+  --pad-schrift: 11px;
+  --pad-leer-rand: #3a3e4a;
+  --pad-welle: var(--farbe, #2fd6c3);   /* the waveform of the selected pad (rack/pad_wave.js) */
+}
+
+.pad {
+  --pad-farbe: var(--farbe, #2fd6c3);
+  box-sizing: border-box; position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px;
+  min-width: 0; height: var(--pad-hoehe); padding: 2px 6px; margin: 0; border-radius: var(--pad-radius);
+  background: var(--pad-grund); border: 1px solid var(--pad-rand); color: var(--pad-text);
+  font-size: var(--pad-schrift); font-weight: 600; letter-spacing: .03em; line-height: 1.1; text-align: left; cursor: pointer;
+  transition: background-color 60ms, border-color 60ms, color 60ms, box-shadow 120ms;
+}
+.pad-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pad-note { font-size: calc(var(--pad-schrift) - 2px); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--pad-dim); }
+.pad:hover:not(.leer, [disabled]) { border-color: var(--pad-farbe); }
+.pad.an { background: var(--pad-farbe); border-color: var(--pad-farbe); color: var(--pad-text-an); }
+.pad.an .pad-note { color: inherit; opacity: .7; }
+.pad.spielt { box-shadow: 0 0 10px color-mix(in srgb, var(--pad-farbe) 70%, transparent), inset 0 0 0 1px var(--pad-farbe); }
+.pad.ablage { outline: 2px solid var(--pad-farbe); outline-offset: -2px; }   /* a library one-shot hovers over the cell (rack/rack_storage.js) */
+.pad.leer { background: transparent; border-style: dashed; border-color: var(--pad-leer-rand); color: var(--pad-dim); cursor: default; align-items: center; }
+.pad[disabled] { opacity: .35; cursor: default; }
+.pad-klein { --pad-hoehe: 18px; --pad-schrift: 9px; padding: 0 3px; justify-content: center; align-items: center; }
+.pad-klein .pad-note { display: none; }
+.pad:focus-visible { outline: 2px solid var(--pad-farbe); outline-offset: 1px; }

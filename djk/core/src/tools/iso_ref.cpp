@@ -15,6 +15,7 @@ int main(int argc, char** argv) {
   if (!cdj::lies_wav_f32(argv[1], l, r, f)) { std::fprintf(stderr, "%s\n", f.c_str()); return 2; }
   ol.resize(l.size()); orr.resize(r.size());
   cypherdj::dsp::Isolator iso;
+  iso.neutral_umgehen(true);   // as in the Kanalzug: neutral gains bypass the isolator (card t_dfe62705)
   const std::vector<float> eins(256, 1.0f);
   for (size_t i = 0; i < l.size(); i += 256) {
     const int m = static_cast<int>(std::min<size_t>(256, l.size() - i));

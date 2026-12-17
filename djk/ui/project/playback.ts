@@ -27,7 +27,7 @@ import { skalaMaske } from '../public/harmonie.js';
 import { tempoKopf, type WTempoKarte } from './tempo_playback.ts';
 import { beatsAusSek } from './tempo_rechnung.ts';
 import { rolleZeileAus, MaschinenFehler, type Strom } from './machine_ausrollen.ts';
-import { artenVon } from './machine_kind.ts';
+import { artenVon, graphenVon } from './machine_kind.ts';
 import { startKette, type StartLauf } from './machine_render.ts';
 import type { Gruppe, GliedGeraet, Modulator, AudioClip, Clip, Insert,
   InsertTraeger, Lane, Ziel, Projekt, Punkt, Spur, Warp, Zelle } from './model.ts';
@@ -624,12 +624,14 @@ export function maschinenStroeme(p: Projekt, g: Gruppe, rastend: (graph: string)
     return d?.name === 'bk' && d.graph ? new Set(rastend(d.graph) ?? ALLE_KNOEPFE) : new Set();
   };
   const arten = artenVon(g.maschine!, mitglieder);
+  const graphen = graphenVon(mitglieder);
   const je = new Map<string, (Strom | null)[]>(mitglieder.map((s) => [s.id, []]));
   for (let r = 0; r < MASCHINEN_ZELLEN; r++) {
     const zeile = mitglieder.map((s) => s.mzellen![r] ?? null);
     if (zeile.every((z) => z === null)) { for (const l of je.values()) l.push(null); continue; }
     try {
-      const { strom } = rolleZeileAus(g.maschine!, zeile, { rastend: rastet, slot: r + 1, spurNamen: mitglieder.map((s) => s.name), maschineId: g.id, arten });
+      const { strom } = rolleZeileAus(g.maschine!, zeile,
+        { rastend: rastet, slot: r + 1, spurNamen: mitglieder.map((s) => s.name), maschineId: g.id, arten, graphen });
       mitglieder.forEach((s, i) => je.get(s.id)!.push(strom[i]));
     } catch (e) {
       if (e instanceof MaschinenFehler) throw new WiedergabeFehler(e.grund, e.text);

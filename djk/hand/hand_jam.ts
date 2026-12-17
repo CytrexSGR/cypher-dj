@@ -3,6 +3,7 @@
 // project routes (/proj/neu, /proj/aendern with the commands werkbank_spur_neu, spur_aendern, tempo_setzen) and the transport through /proj/transport.
 // Moved unchanged out of hand.ts: not true here (new file); the phrase is the key by which tests/support/hand_source.mjs picks up the tool files.
 import { type Json, http, mitRev, fehlerAntwort, type Werkzeug } from './hand_core.ts';
+import { langText } from './commands_help.ts';
 
 type Antwort = { code: number; j: Json };
 
@@ -203,7 +204,9 @@ async function jam(p: Json): Promise<Antwort> {
 }
 
 export const WERKZEUGE_JAM: Werkzeug[] = [
-  { name: 'jam', description: 'Jam in a workbench module of STUDIO: up to 8 tracks, each plays a Strudel pattern as notes, and every change lands on the next bar line. '
+  { name: 'jam', description: langText('jam',
+      'Jam in a workbench module of STUDIO: up to 8 tracks, each plays a Strudel pattern as notes, and every change lands on the next bar line. A jam that should become a song belongs here and not on the DJ streams (strudel); the skill djk-jam says how to play it. Calls (one per call): {} reads the module (name, tempo, loop length, transport, take and jam bar, per track: number, name, instrument, source strudel/hand/leer, code or note count, label, author, pending change; the scenes and which one sounds).',
+      'Jam in a workbench module of STUDIO: up to 8 tracks, each plays a Strudel pattern as notes, and every change lands on the next bar line. '
     + 'A jam that should become a song belongs here and not on the DJ streams (strudel); the skill djk-jam says how to play it. '
     + 'Calls (one per call): {} reads the module (name, tempo, loop length, transport, take and jam bar, per track: number, name, instrument, source strudel/hand/leer, '
     + 'code or note count, label, author, pending change; the scenes and which one sounds); without an open module it says so. '
@@ -227,7 +230,7 @@ export const WERKZEUGE_JAM: Werkzeug[] = [
     + 'it brings back the tracks, not the mixer (faders, sends and knobs keep their values; a tempo change inside a take is not carried either; refused with takt_ungueltig, kein_take, muster_fehler). '
     + 'The text controls room and delay play only on a send of the track to a hall or delay return (a workbench module has none of its own: without one the answer lists ohne_ziel_saetze with kein_send); cutoff and resonance need an RB-338 track or a Baukasten graph with a Cutoff or Resonance knob; on a Baukasten graph the other role names of its knobs (drive, lpenv, wt, attack, decay, release, level, tune, detune, wobble) and k1..k64 work too (value = knob position 0..1), and a name the graph has no knob for is listed in ohne_ziel_saetze with kein_knopf. '
     + 'Faders, sends, inserts and sound parameters stay with regler, proj_aendern and klang. Refusals carry a reason and a next step: kein_modul, spur_voll, spur_unbekannt, muster_fehler, szene_unbekannt, szenen_voll, kein_take, takt_ungueltig, '
-    + 'handarbeit_vorhanden, wirt_fehlt, ki_gestoppt, live_laeuft, argument_ungueltig.',
+    + 'handarbeit_vorhanden, wirt_fehlt, ki_gestoppt, live_laeuft, argument_ungueltig.'),
     inputSchema: { type: 'object', additionalProperties: false, properties: {
       neu: { type: 'string', description: 'create and open a workbench module of this name' },
       tempo: { type: 'number', description: 'with neu: project tempo in BPM, set after the module is created' },

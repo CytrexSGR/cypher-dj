@@ -110,12 +110,12 @@ export function bindeRegal(ctx) {
     // SAVE AS and DELETE sit on the card (siblings of its button: a button inside a button is invalid); the open module has no DELETE
     const huelle = el('div', 'w-karte-huelle');
     const knoepfe = el('div', 'w-karte-knoepfe');
-    const kopie = el('button', 'w-karte-knopf', MODUL_TEXT.kopie); kopie.type = 'button'; kopie.setAttribute('data-w', 'modul-kopie');
+    const kopie = el('button', 'w-karte-knopf tb tb-klein', MODUL_TEXT.kopie); kopie.type = 'button'; kopie.setAttribute('data-w', 'modul-kopie');
     kopie.setAttribute('title', MODUL_TEXT.kopieTitel);
     kopie.addEventListener('click', () => frageKopie(m, knoepfe));
     knoepfe.append(kopie);
     if (!m.offen) {
-      const weg = el('button', 'w-karte-knopf', MODUL_TEXT.weg); weg.type = 'button'; weg.setAttribute('data-w', 'modul-weg');
+      const weg = el('button', 'w-karte-knopf tb tb-klein tb-gefahr', MODUL_TEXT.weg); weg.type = 'button'; weg.setAttribute('data-w', 'modul-weg');
       weg.setAttribute('title', MODUL_TEXT.wegTitel);
       weg.addEventListener('click', () => loescheModul(m));
       knoepfe.append(weg);
@@ -202,12 +202,12 @@ export function bindeRegal(ctx) {
     const host = $('vorlagen');
     host.replaceChildren(...e.vorlagen.map((v) => {
       const b = document.createElement('button');
-      b.className = 'w-vorlage'; b.title = v.text ?? ''; b.textContent = v.name;
+      b.className = 'w-vorlage tb'; b.title = v.text ?? ''; b.textContent = v.name;
       b.addEventListener('click', () => ctx.neuesModul({ name: v.name, vorlage: v.id }));
       return b;
     }), ...MASCHINEN_TYPEN.map((typ) => {
       const b = document.createElement('button');
-      b.className = 'w-vorlage'; b.title = MASCHINE_TEXT.neuTitel(typ); b.textContent = MASCHINE_TEXT.neu(typ);
+      b.className = 'w-vorlage tb'; b.title = MASCHINE_TEXT.neuTitel(typ); b.textContent = MASCHINE_TEXT.neu(typ);
       b.setAttribute('data-w', 'leer-neue-maschine'); b.setAttribute('data-typ', typ);
       b.addEventListener('click', () => ctx.neueMaschine({ name: `${TYP_WORT[typ]} Machine`, typ }));
       return b;
@@ -270,7 +270,7 @@ export function bindeRegal(ctx) {
       const k = el('div', `w-karte schnitt${stumm ? ' stumm' : ''}`);
       k.append(el('b', '', name), el('span', '', typeof beats === 'number' ? `${beats} beats` : ''));
       if (stumm) { k.prepend(el('i', 'w-karte-marke', 'silent')); k.setAttribute('title', STUMM); }
-      const b = el('button', 'w-schnitt-knopf', 'SLICE TO TRACK'); b.type = 'button'; b.setAttribute('data-w', 'slice-spur');
+      const b = el('button', 'w-schnitt-knopf tb', 'SLICE TO TRACK'); b.type = 'button'; b.setAttribute('data-w', 'slice-spur');
       if (stumm) b.setAttribute('data-stumm', '');
       b.addEventListener('click', () => schneide(quelle));
       k.append(b);
@@ -333,9 +333,9 @@ export function bindeRegal(ctx) {
     k.append(bt, el('span', '', `${zaehlText(s.scheiben, 'slice')} · ${s.beats} beats`));
     k.setAttribute('title', s.id);
     const zeile = el('div', 'w-schnitt-zeile');
-    const spur = el('button', 'w-schnitt-knopf', 'TO TRACK'); spur.type = 'button'; spur.setAttribute('data-w', 'schnitt-spur');
+    const spur = el('button', 'w-schnitt-knopf tb', 'TO TRACK'); spur.type = 'button'; spur.setAttribute('data-w', 'schnitt-spur');
     spur.addEventListener('click', () => schneide(null, { id: s.id }));
-    const weg = el('button', 'w-schnitt-knopf', 'DELETE'); weg.type = 'button'; weg.setAttribute('data-w', 'schnitt-weg');
+    const weg = el('button', 'w-schnitt-knopf tb tb-gefahr', 'DELETE'); weg.type = 'button'; weg.setAttribute('data-w', 'schnitt-weg');
     weg.setAttribute('title', 'Delete this cut with its audio and its tones');
     weg.addEventListener('click', () => loesche(s));
     zeile.append(spur, weg);
@@ -431,7 +431,7 @@ export function bindeRegal(ctx) {
 export function bindeRegalSchublade(ctx) {
   const { st, $ } = ctx;
   const regal = $('regal');
-  const knopf = el('button', 'w-regal-auf', 'SHELF ▾');
+  const knopf = el('button', 'w-regal-auf tb', 'SHELF ▾');
   knopf.type = 'button'; knopf.setAttribute('data-w', 'regal-auf'); knopf.title = 'Open or close the shelf of modules, loops and cuts';
   $('kopf').append(knopf);
   const gemerkt = () => ctx.lies('djk-wb-regal-auf', '0') === '1';

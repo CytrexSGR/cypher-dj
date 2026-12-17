@@ -1,7 +1,7 @@
 // PROJECTS section (browser plan 2, task 4): the pure rows and the actions against a stand-in host.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projekteZeilen, dupliziere, speichereUnter, umbenenne, loesche, importText, versionZeilen, ladeVersionen, sichereVersion, stelleWiederHer, importiereProjekt, WIEDERHERSTELLEN_FRAGE } from '../public/browser/sektion_projekte.js';
+import { projekteZeilen, schliesse, dupliziere, speichereUnter, umbenenne, loesche, importText, versionZeilen, ladeVersionen, sichereVersion, stelleWiederHer, importiereProjekt, WIEDERHERSTELLEN_FRAGE } from '../public/browser/sektion_projekte.js';
 
 const liste = [
   { slug: 'beat', name: 'Beat', geaendert: '2026-11-23T10:00:00.000Z', zuletzt: '2026-11-23T12:00:00.000Z' },
@@ -15,6 +15,7 @@ const host = (antworten = {}) => {
   g.holeGet = async (url) => antworten[url] ?? { status: 200, j: {} };
   g.nachWechsel = () => { g.gewechselt = (g.gewechselt ?? 0) + 1; };
   g.holeJson = async (url, body) => { g.posts.push([url, body]); return antworten[url] ?? { status: 200, j: { ok: true, slug: 'beat-copy' } }; };
+  g.schliesse = async () => { g.geschlossen = (g.geschlossen ?? 0) + 1; return antworten.schliesse ?? { ok: true }; };
   g.oeffne = async (slug) => { g.geoeffnet.push(slug); return { ok: true }; };
   g.melde = (t, fehler) => g.meldungen.push([t, fehler === true]);
   return g;
@@ -120,4 +121,24 @@ test('IMPORT PROJECT sends a project zip, shows importText and opens the slug; a
   const ab = host();
   assert.equal((await importiereProjekt(ab, datei, { route, sende: async () => ({ status: 400, j: { ok: false, grund: 'zip_abgelehnt', text: 'the zip was refused' } }) })).status, 'fehler');
   assert.deepEqual(ab.geoeffnet, []);
+});
+
+test('CLOSE on the open row asks the host once and says so; on another row it does nothing', async () => {
+  const h = host();
+  assert.equal((await schliesse(h, { slug: 'beat', name: 'Beat', offen: false })).ok, false);
+  assert.equal(h.geschlossen, undefined, 'not the open project: no call');
+  const r = await schliesse(h, { slug: 'beat', name: 'Beat', offen: true });
+  assert.equal(r.ok, true);
+  assert.equal(h.geschlossen, 1);
+  assert.deepEqual(h.meldungen, [['Closed Beat', false]]);
+});
+
+test('CLOSE shows the refusal text of the route and stays open; a question that Andreas declined is silent', async () => {
+  const h = host({ schliesse: { ok: false, text: 'a freeze is running; opening or creating a project waits until it is done' } });
+  const r = await schliesse(h, { slug: 'beat', name: 'Beat', offen: true });
+  assert.equal(r.ok, false);
+  assert.deepEqual(h.meldungen, [['a freeze is running; opening or creating a project waits until it is done', true]]);
+  const nein = host({ schliesse: { ok: false } });
+  await schliesse(nein, { slug: 'beat', name: 'Beat', offen: true });
+  assert.deepEqual(nein.meldungen, []);
 });

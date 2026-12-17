@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const SHA = 'a'.repeat(64);
@@ -33,9 +34,9 @@ test('listed with schema and a description that names the units', async (t) => {
   const x = (await c.listTools()).tools.find((y) => y.name === 'inhalt');
   assert.ok(x);
   for (const k of ['clip_id', 'sha', 'arten', 'korrigieren', 'zuruecknehmen', 'analyse']) assert.ok(x.inputSchema.properties[k], k);
-  assert.match(x.description, /SOURCE SECONDS/);
-  assert.match(x.description, /SONG beat/);
-  assert.match(x.description, /ki_gestoppt/);
+  assert.match(voll(x), /SOURCE SECONDS/);
+  assert.match(voll(x), /SONG beat/);
+  assert.match(voll(x), /ki_gestoppt/);
 });
 
 test('read by clip: GET /proj/clip/:id/inhalt?art=a,b', async (t) => {

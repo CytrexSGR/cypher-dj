@@ -130,20 +130,64 @@ void Mixer::master_graph(float* l, float* r, int n) noexcept {
 // S6: return of the effect graph on send bus 2 + s (fx/3, fx/4). S14: it reports its own knob row (fx/<n>/bk/1..32). The graph processes the summed send bus, runs every
 // block while a graph is set or blending (no wake gate: an echo tail must survive a silent send, D5), and its output is
 // added to the master sum scaled by fx/<n>/rueckweg (same gain expression as the hall). The bus itself is never written.
+// Idle gate (mixer.h MIX_RUECK_*): a return that has had no input and no knob move for MIX_RUECK_RUHE samples fades out, resets its graph and sleeps, so
+// a graph that holds its own sound (Remix roll) cannot play on for ever without a feed. Anything on the bus, a knob move or a graph change wakes it.
+bool Mixer::send_belegt(int s) const noexcept {
+  if (s == 0) {   // fx/3: the FX3 insert group (assigned, blending in or out)
+    for (int k = 0; k < MIX_QUELLEN; ++k)
+      if (fx3_zuw_[k] || fx3_gew_[k] > 0.0f || fx3_rest_[k] > 0) return true;
+  }
+  for (int k = 0; k < MIX_ZUEGE; ++k)   // the post-fader send 3 / 4 of any strip
+    if (kz_[k] && kz_[k]->send_offen(s + 2)) return true;
+  return false;
+}
+
 void Mixer::send_rueckweg(int s, int n) noexcept {
-  if (!send_bk_[s] && send_blende_[s] == 0) return;
+  if (!send_bk_[s] && send_blende_[s] == 0) {   // nothing set: the next graph starts open and fresh
+    rueck_graph_[s] = nullptr;
+    rueck_still_[s] = 0;
+    rueck_g_[s] = 1.0f;
+    rueck_zu_[s] = false;
+    return;
+  }
   int bus = s + 2;
   const int in_bus = bus;
+  const int zeile = MIX_BK_SEND_ZEILE + s;         // S14: fx/3 -> row 18 (fx/3/bk/*), fx/4 -> row 19 (fx/4/bk/*)
+  // activity of this block: a graph change or open blend, a sample on the bus, a knob that moved
+  bool aktiv = send_blende_[s] > 0 || send_bk_[s] != rueck_graph_[s] || send_belegt(s);   // an assigned channel keeps it awake
+  rueck_graph_[s] = send_bk_[s];
+  for (int i = 0; i < n && !aktiv; ++i)
+    aktiv = !(std::fabs(fx_l_[in_bus][i]) <= MIX_RUECK_SCHWELLE) || !(std::fabs(fx_r_[in_bus][i]) <= MIX_RUECK_SCHWELLE);   // NaN counts as activity
+  if (bk_wert_) {
+    for (int k = 0; k < cypherdj::stellwerk::BK_REGLER_N; ++k) {
+      if (bk_wert_[zeile][k] != rueck_knopf_[s][k]) { aktiv = true; rueck_knopf_[s][k] = bk_wert_[zeile][k]; }
+    }
+  }
+  if (aktiv) {
+    rueck_still_[s] = 0;
+    if (rueck_zu_[s]) { rueck_zu_[s] = false; rueck_g_[s] = 1.0f; }   // wakes from a reset graph: the feed starts it from empty
+  } else if (rueck_still_[s] < MIX_RUECK_RUHE + MIX_RUECK_FADE + n) {
+    rueck_still_[s] += n;
+  }
+  if (rueck_zu_[s]) return;   // asleep: no graph runs, nothing is added
+  const bool aus = rueck_still_[s] >= MIX_RUECK_RUHE;
   cypherdj::dsp::DenormalSchutz ds;
   GraphOptionen opt;
-  const int zeile = MIX_BK_SEND_ZEILE + s;         // S14: fx/3 -> row 18 (fx/3/bk/*), fx/4 -> row 19 (fx/4/bk/*)
   graph_platz_block({send_bk_[s], send_bk_alt_[s], send_blende_[s]}, fx_l_[in_bus], fx_r_[in_bus], send_aus_l_[s],
                     send_aus_r_[s], send_null_, send_null_, zeile, n, opt);
   const Wert& rw = fx_rueck_[bus];
+  const float ab = 1.0f / static_cast<float>(MIX_RUECK_FADE), auf = 1.0f / static_cast<float>(MIX_RUECK_AUF);
+  float g_tor = rueck_g_[s];
   for (int i = 0; i < n; ++i) {
-    const float g = lin(rw.vl ? rw.vl[i] : rw.w);
+    g_tor = aus ? std::fmax(0.0f, g_tor - ab) : std::fmin(1.0f, g_tor + auf);
+    const float g = lin(rw.vl ? rw.vl[i] : rw.w) * g_tor;
     sum_l_[i] += send_aus_l_[s][i] * g;
     sum_r_[i] += send_aus_r_[s][i] * g;
+  }
+  rueck_g_[s] = g_tor;
+  if (aus && g_tor <= 0.0f && send_bk_[s] && send_blende_[s] == 0) {   // faded out: empty the graph and sleep
+    cypher_bk_zuruecksetzen(send_bk_[s]);
+    rueck_zu_[s] = true;
   }
 }
 

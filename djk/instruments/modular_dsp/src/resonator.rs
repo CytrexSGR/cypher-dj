@@ -14,6 +14,7 @@
 //! | 4 | holzblock | thick wooden free-free block, Rayleigh-Timoshenko correction for shear and rotary inertia | as stab |
 //! | 5 | membran | ideal circular membrane, Bessel zeros j_mn / j_01 (conga, tom) | J_m(j_mn r) at r = 0.9 (1 - p) |
 //! | 6 | platte | simply supported rectangular plate, m^2 + (a n)^2 with a = 1.3 | 2 sin(m pi x) sin(n pi y) |
+//! | 7 | glocke_rein | tuned bell with the ideal ratios (hum 0.5, prime 1, tierce 1.2, quint 1.5, nominal 2, ...) and a level per partial that puts the prime on top and the tierce 13 dB under it | as glocke |
 //!
 //! **Decay.** A constant loss factor `eta` (hysteretic damping, the usual model for wood, metal and glass) gives every mode
 //! the decay time `T60 = 3 ln(10) / (pi eta f) = 2.198 / (eta f)`: higher modes die faster, in proportion to their
@@ -43,7 +44,7 @@ use std::f64::consts::PI;
 /// Most modes per voice.
 pub const MAX_MODEN: usize = 32;
 /// Names of the mode sets, index = value `satz`.
-pub const SAETZE: [&str; 7] = ["stab", "marimba", "glocke", "glas", "holzblock", "membran", "platte"];
+pub const SAETZE: [&str; 8] = ["stab", "marimba", "glocke", "glas", "holzblock", "membran", "platte", "glocke_rein"];
 /// Points of a mode shape table over the strike position 0..1.
 pub const STUETZ: usize = 257;
 /// Samples between coefficient updates.
@@ -133,6 +134,14 @@ fn bessel_nullen(m: usize, bis: f64) -> Vec<f64> {
 /// Tuned church bell (12 partials relative to the prime): hum, prime, tierce, quint, nominal, deciem, undeciem, duodeciem,
 /// upper octave and the next three, after Rossing & Perrin (1987), as reproduced in Fletcher & Rossing (1998), Table 21.1.
 pub const GLOCKE: [f64; 12] = [0.5, 1.0, 1.183, 1.506, 2.0, 2.514, 2.662, 3.011, 4.166, 5.433, 6.796, 8.215];
+/// Tuned bell with the ideal ratios of a bell founder's tuning (hum, prime, tierce, quint, nominal, then the deciem, undeciem,
+/// duodeciem, the upper octave and its next three): prime : nominal = 1 : 2, the upper partials on 2.5 : 2.667 : 3 : 4 (a major
+/// third, an 8 : 3 and a fifth above the nominal, the double octave).
+pub const GLOCKE_REIN: [f64; 12] = [0.5, 1.0, 1.2, 1.5, 2.0, 2.5, 2.667, 3.0, 4.0, 5.333, 6.0, 8.0];
+/// Level of every partial of `GLOCKE_REIN` in dB at strike gain: the prime on top (it is the pitch the ear hears), the nominal
+/// next (the octave that carries it), the hum an octave below and quieter, and the tierce 13 dB down so that a major chord of
+/// bells does not clash with its own minor thirds. The strike position and the mallet roll-off come on top of this.
+pub const GLOCKE_REIN_DB: [f64; 12] = [-5.0, 0.0, -13.0, -9.0, -2.0, -12.0, -14.0, -8.0, -9.0, -15.0, -18.0, -22.0];
 /// Circumferential order m (number of nodal meridians / 2) of the bell partials, from their usual (m, n) labels.
 const GLOCKE_ORDNUNG: [i32; 12] = [2, 2, 3, 3, 4, 4, 2, 5, 6, 7, 8, 9];
 /// Marimba bar tuning of the first three modes (Fletcher & Rossing 1998, section 19.3; Rossing 2000, ch. 6).
@@ -212,6 +221,13 @@ impl Satz {
                 }
                 GLOCKE.len()
             }
+            7 => {
+                verh[..GLOCKE_REIN.len()].copy_from_slice(&GLOCKE_REIN);
+                for &m in &GLOCKE_ORDNUNG {
+                    form.push(schale(m));
+                }
+                GLOCKE_REIN.len()
+            }
             3 => {
                 for m in 0..MAX_MODEN {
                     verh[m] = ring(m + 2);
@@ -265,7 +281,8 @@ impl Satz {
         let mut tabelle = vec![0.0f32; MAX_MODEN * STUETZ].into_boxed_slice();
         for m in 0..n {
             for k in 0..STUETZ {
-                tabelle[m * STUETZ + k] = (form[m](k as f64 / (STUETZ - 1) as f64) * skala[m]) as f32;
+                let pegel = if nr == 7 { 10f64.powf(GLOCKE_REIN_DB[m] / 20.0) } else { 1.0 };
+                tabelle[m * STUETZ + k] = (form[m](k as f64 / (STUETZ - 1) as f64) * skala[m] * pegel) as f32;
             }
         }
         Satz { name: SAETZE[nr], n, verh, anker: std::array::from_fn(|m| if m < n { anker(verh[m]) } else { 0.0 }), form: tabelle }

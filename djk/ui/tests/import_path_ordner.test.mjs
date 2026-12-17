@@ -206,3 +206,104 @@ test('POST /import/pfad: a path with a hidden segment under a root is refused as
   }
   assert.equal((await s.ordner(path.join(s.heim, '.versteckt'))).j.grund, 'pfad_ausserhalb');
 });
+
+test('dateien=1 lists files with ausfuehrbar next to the folders; hidden files and foreign symlinks stay out', async (t) => {
+  const s = await stapel(t);
+  fs.mkdirSync(path.join(s.heim, 'sub'));
+  fs.writeFileSync(path.join(s.heim, 'b.txt'), 'x');
+  fs.writeFileSync(path.join(s.heim, 'a10.sh'), 'x'); fs.chmodSync(path.join(s.heim, 'a10.sh'), 0o755);
+  fs.writeFileSync(path.join(s.heim, 'a2.sh'), 'x');
+  fs.writeFileSync(path.join(s.heim, '.hidden'), 'x');
+  fs.writeFileSync(path.join(s.aussen, 'fremd'), 'x');
+  fs.symlinkSync(path.join(s.aussen, 'fremd'), path.join(s.heim, 'ausweg'));
+  fs.symlinkSync(path.join(s.heim, 'b.txt'), path.join(s.heim, 'kurz'));
+  const r = await s.ruf('GET', `/dateisystem/ordner?pfad=${encodeURIComponent(s.heim)}&dateien=1`);
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.j.ordner.map((o) => o.name), ['sub']);
+  assert.deepEqual(r.j.dateien, [
+    { name: 'a2.sh', pfad: path.join(s.heim, 'a2.sh'), ausfuehrbar: false },
+    { name: 'a10.sh', pfad: path.join(s.heim, 'a10.sh'), ausfuehrbar: true },
+    { name: 'b.txt', pfad: path.join(s.heim, 'b.txt'), ausfuehrbar: false },
+    { name: 'kurz', pfad: path.join(s.heim, 'kurz'), ausfuehrbar: false },
+  ]);
+});
+
+test('art=programm filters executables before the 2000 cap and reports mehr; other arts keep the cap behaviour', async (t) => {
+  const s = await stapel(t);
+  const d = path.join(s.heim, 'viele'); fs.mkdirSync(d);
+  // 2001 plain files sort before the one executable: a cap before the filter would hide it
+  for (let i = 0; i < 2001; i++) fs.writeFileSync(path.join(d, `a${String(i).padStart(5, '0')}.txt`), 'x');
+  fs.writeFileSync(path.join(d, 'zz-tool'), 'x'); fs.chmodSync(path.join(d, 'zz-tool'), 0o755);
+  const alle = await s.ruf('GET', `/dateisystem/ordner?pfad=${encodeURIComponent(d)}&dateien=1`);
+  assert.equal(alle.j.dateien.length, 2000);
+  assert.equal(alle.j.mehr, true);
+  assert.ok(!alle.j.dateien.some((x) => x.name === 'zz-tool'));
+  const prog = await s.ruf('GET', `/dateisystem/ordner?pfad=${encodeURIComponent(d)}&dateien=1&art=programm`);
+  assert.deepEqual(prog.j.dateien.map((x) => x.name), ['zz-tool']);
+  assert.equal(prog.j.mehr, undefined);
+  // more executables than the cap: capped, mehr set
+  for (let i = 0; i < 2001; i++) { const f = path.join(d, `b${String(i).padStart(5, '0')}.sh`); fs.writeFileSync(f, 'x'); fs.chmodSync(f, 0o755); }
+  const viele = await s.ruf('GET', `/dateisystem/ordner?pfad=${encodeURIComponent(d)}&dateien=1&art=programm`);
+  assert.equal(viele.j.dateien.length, 2000);
+  assert.equal(viele.j.mehr, true);
+});
+
+test('without dateien the answer is byte-identical to the folder-only listing; dateien=0 too', async (t) => {
+  const s = await stapel(t);
+  fs.mkdirSync(path.join(s.heim, 'sub')); fs.writeFileSync(path.join(s.heim, 'a.wav'), 'x');
+  const roh = async (q) => (await fetch(`http://127.0.0.1:${s.port}/dateisystem/ordner?pfad=${encodeURIComponent(s.heim)}${q}`)).text();
+  const alt = await roh('');
+  assert.equal(await roh('&dateien=0'), alt);
+  assert.ok(!alt.includes('dateien'));
+  assert.ok(!(await s.ordner('')).j.dateien);
+});
+
+test('dateien=1 keeps the roots, the owner check, the host check and the error answers', async (t) => {
+  const s = await stapel(t);
+  const mit = (p, kopf) => s.ruf('GET', `/dateisystem/ordner?pfad=${encodeURIComponent(p)}&dateien=1`, undefined, kopf);
+  assert.equal((await mit(s.aussen)).j.grund, 'pfad_ausserhalb');
+  assert.equal((await mit(`${s.heim}/../aussen`)).j.grund, 'pfad_ausserhalb');
+  assert.equal((await mit('', { 'x-djk-quelle': 'cypher' })).j.grund, 'nur_andreas');
+  fs.writeFileSync(path.join(s.heim, 'f'), 'x');
+  assert.equal((await mit(path.join(s.heim, 'f'))).j.grund, 'kein_ordner');
+  assert.equal((await mit(path.join(s.heim, 'nope'))).j.grund, 'pfad_fehlt');
+  const top = await mit('');
+  assert.deepEqual([top.j.pfad, top.j.ordner], ['', []]);
+  const fremd = await new Promise((ok, err) => {
+    const q = http.request({ host: '127.0.0.1', port: s.port, path: '/dateisystem/ordner?pfad=&dateien=1', headers: { host: `evil.example:${s.port}` } }, (a) => { let b = ''; a.on('data', (c) => (b += c)); a.on('end', () => ok({ code: a.statusCode, j: JSON.parse(b) })); });
+    q.on('error', err); q.end();
+  });
+  assert.deepEqual([fremd.code, fremd.j.grund], [421, 'falscher_host']);
+});
+
+test('dateien=1: more than 2000 files answer the first 2000 with mehr: true', async (t) => {
+  const s = await stapel(t);
+  const gross = path.join(s.heim, 'gross'); fs.mkdirSync(gross);
+  for (let i = 0; i < 2003; i++) fs.writeFileSync(path.join(gross, `f${String(i).padStart(4, '0')}`), '');
+  const r = await s.ruf('GET', `/dateisystem/ordner?pfad=${encodeURIComponent(gross)}&dateien=1`);
+  assert.deepEqual([r.j.dateien.length, r.j.mehr], [2000, true]);
+});
+
+test('dateien=1: a symlink to a hidden target is not listed (no name, no X bit of the hidden file), also for folders', async (t) => {
+  const s = await stapel(t);
+  fs.mkdirSync(path.join(s.heim, '.ssh'));
+  fs.writeFileSync(path.join(s.heim, '.ssh', 'id'), 'x'); fs.chmodSync(path.join(s.heim, '.ssh', 'id'), 0o755);
+  fs.mkdirSync(path.join(s.heim, '.cfg'));
+  fs.symlinkSync(path.join(s.heim, '.ssh', 'id'), path.join(s.heim, 'harmlos'));
+  fs.symlinkSync(path.join(s.heim, '.cfg'), path.join(s.heim, 'ordnerlink'));
+  fs.writeFileSync(path.join(s.heim, 'echt'), 'x');
+  const r = await s.ruf('GET', `/dateisystem/ordner?pfad=${encodeURIComponent(s.heim)}&dateien=1&art=programm`);
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.j.dateien, []);
+  assert.deepEqual(r.j.ordner, []);
+  const alle = await s.ruf('GET', `/dateisystem/ordner?pfad=${encodeURIComponent(s.heim)}&dateien=1`);
+  assert.deepEqual(alle.j.dateien.map((x) => x.name), ['echt']);
+});
+
+test('GET /dateisystem/ordner: an unknown art answers 400 argument_ungueltig instead of being ignored; the known ones still work', async (t) => {
+  const s = await stapel(t);
+  const wo = encodeURIComponent(s.heim);
+  const r = await s.ruf('GET', `/dateisystem/ordner?pfad=${wo}&dateien=1&art=programmm`);
+  assert.deepEqual([r.code, r.j.grund], [400, 'argument_ungueltig']);
+  for (const art of ['', 'ordner', 'datei', 'programm']) assert.equal((await s.ruf('GET', `/dateisystem/ordner?pfad=${wo}&art=${art}`)).code, 200, art);
+});

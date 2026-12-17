@@ -2,7 +2,7 @@
  {
   "name": "Kick",
   "beschreibung": "A pinged low filter as a kick: Key track off, so every note is the same drum, and the modulator sweeps the pitch down.",
-  "notiz": "Measured by render, not yet heard (2026-11-15). Recipe: GERAET-labor.md section 4, kick or tom.",
+  "notiz": "Measured by render (2026-11-15); auditioned by the owner 2026-12-16 (Hoerbank). Recipe: GERAET-labor.md section 4, kick or tom.",
   "datum": "2026-11-15",
   "knobs": {
    "1": 0.06,
@@ -40,7 +40,7 @@
  {
   "name": "Drone",
   "beschreibung": "Both filters ring for ever and feed each other through the cross paths while the delay time of channel 2 drifts.",
-  "notiz": "Measured by render, not yet heard (2026-11-15). Recipe: GERAET-labor.md section 4, drone.",
+  "notiz": "Measured by render (2026-11-15); auditioned by the owner 2026-12-16 (Hoerbank). Recipe: GERAET-labor.md section 4, drone.",
   "datum": "2026-11-15",
   "knobs": {
    "1": 0.5,
@@ -78,7 +78,7 @@
  {
   "name": "Howl",
   "beschreibung": "Delay 1 off and Feedback 1 above the middle turn channel 1 into an oscillator that holds its pitch after the note ends.",
-  "notiz": "Measured by render, not yet heard (2026-11-15). Andreas, 2026-11-13, live test; pattern note('c3 ~ ~ ~ ~ ~ g2 ~').slow(2).",
+  "notiz": "Measured by render (2026-11-15); auditioned by the owner 2026-12-16 (Hoerbank). Andreas, 2026-11-13, live test; pattern note('c3 ~ ~ ~ ~ ~ g2 ~').slow(2).",
   "datum": "2026-11-15",
   "knobs": {
    "1": 0.55,

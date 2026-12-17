@@ -22,7 +22,7 @@ import pathlib
 HIER = pathlib.Path(__file__).resolve().parent
 ZIEL = HIER.parents[1] / "ui" / "presets" / "factory" / "modular"
 DATUM = "2026-12-08T00:00:00.000Z"
-NOTIZ = "Measured by level on render, not heard yet (2026-12-08)."
+NOTIZ = "Measured by level on render (2026-12-08); auditioned by the owner 2026-12-16 (Hoerbank)."
 
 SCHALTER = {"synth-mono": 64, "synth-neuro": 58}   # the family switch knob of each graph (patch_familie.py)
 

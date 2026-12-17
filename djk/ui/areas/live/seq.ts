@@ -51,6 +51,7 @@ import { leseSurgeZeilen, type SurgeZeile } from './fields.ts';
 import { REPO_PFADE } from '../../paths.ts';
 import path from 'node:path';
 import { SURGE_CC_TABELLE } from '../../project/surge_cc.ts';
+import { KernLeben } from './core_leben.ts';
 
 type Quelle = 'andreas' | 'cypher';
 // SEQ scenes: what the scene launch needs of the core. server.ts passes KernLage.zielLage and KernWeg.szenenTeile / abbruchPlan; tests inject a double.
@@ -181,6 +182,7 @@ export class SeqBereich {
   private wartet: { slot: number; ziel_beat: number; marke: number; quelle: Quelle } | null = null;   // a scene launched and not yet executed by the core
   private marke = 0;                                                                   // counts launches and clears: an old receipt must not write the model
   private generation: number | null = null;
+  private readonly leben = new KernLeben();
   constructor(ctx: BereichKontext, zugang: ProjZugang, o: SeqOptionen = {}) { this.ctx = ctx; this.zugang = zugang; this.o = o; }
 
   private info(g: Geraet | undefined): FolgeInfo { return this.o.geraetInfo ? this.o.geraetInfo(g) : geraetInfo(g, { ordner: this.o.samplerOrdner?.() }); }
@@ -486,8 +488,9 @@ export class SeqBereich {
     }
     if (adresse === '/zustand/kern' || adresse === '/e/neustart' || adresse === '/k/willkommen') {
       const g = Number(f.generation);
+      const lebenNeu = adresse === '/k/willkommen' && this.leben.willkommen(f);   // generation 0 again (no continuation): no /e/neustart
       if (Number.isFinite(g)) {
-        if (this.generation !== null && g !== this.generation) this.beendeWartet();
+        if ((this.generation !== null && g !== this.generation) || lebenNeu) this.beendeWartet();
         this.generation = g;
       }
     }

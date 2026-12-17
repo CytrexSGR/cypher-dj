@@ -6,9 +6,8 @@
 //   - the sound host div[data-w="klang"] with the cut strip of a sampler track (schnitt_streifen.js, schnitt_tone.js) and the kit dialog (schnitt_kit.js).
 //     The host is hidden and sits in the workbench root; the big view of an instrument track moves it into its window (window.js).
 // UI texts English.
-import { wechselBefehle } from '../seq_field.js';
+import { wechselBefehle, behalteVon } from '../seq_field.js';
 import { oeffneInstrumentMenue } from './tracks.js';
-import { oeffneMenue } from '../production/context_menu.js';
 import {
   insGrAufnehmen, insPegelAufnehmen,
 } from '../production/inserts.js';
@@ -39,8 +38,8 @@ export function bindeKlang(ctx) {
     const r = anker.getBoundingClientRect();
     const [g, kits] = await Promise.all([ctx.holeGet('/graphen'), ctx.holeGet('/proj/kits')]);
     const alt = spur.geraet;
-    oeffneInstrumentMenue(g?.j?.graphen, kits?.j?.kits, alt?.art === 'intern' && alt.name === 'bk' ? alt.graph : undefined, (e) => tausche(spur.id, e),
-      (punkte) => (ctx.oeffneMenue ?? oeffneMenue)(punkte, r.left, r.bottom));
+    oeffneInstrumentMenue(g?.j?.graphen, kits?.j?.kits, behalteVon(alt), (e) => tausche(spur.id, e),
+      { x: r.left, y: r.bottom });
   };
   async function tausche(id, eintrag) {
     const spur = spurVon(id); if (!spur) return;
@@ -49,7 +48,7 @@ export function bindeKlang(ctx) {
     if (w.meldung) { ctx.melde(w.meldung, true); return; }
     if (!w.befehle.length) return;
     if (w.frage && !(await ctx.frage(w.frage, 'OK'))) return;
-    await ctx.aendere(`Instrument ${spur.name}: ${eintrag.text}`, w.befehle);
+    await ctx.aendere(`Instrument ${spur.name}: ${eintrag.name}`, w.befehle);
   }
   bindeSchnittStreifen(ctx, $('schnitt'));   // sampler A1 task 8: the strip of a sampler cut (shown for a slice track only)
   bindeSchnittTon(ctx, $('schnitt'));        // sampler C task 5: TO TONE on the strip, the ROOT box of a tone track (after the strip: it resets schnittAktionen)

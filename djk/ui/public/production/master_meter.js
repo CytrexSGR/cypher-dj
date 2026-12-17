@@ -3,6 +3,7 @@
 // MM_MS (10 Hz), only while the view and the browser tab are visible, one request at a time. It sets a few texts and one bar width
 // per answer: no canvas, no requestAnimationFrame. A missing route or a failed request shows a dash and polling goes on.
 // Everything that computes is a pure function here (tested in node, no DOM at import).
+import { setzeBalken, setzeHalt } from '../bedien/meter.js';
 import { vektorPunkte, zeichneVektor } from '../werkbank/analysis_zeichnen.js';
 import { ZIEL_VORGABEN, SPEICHER_SCHLUESSEL, dialogVorgabe } from './export_dialog.js';
 
@@ -98,14 +99,13 @@ export function bindeMasterMeter(ctx) {
     el('abstand').textContent = z.abstand; el('i').title = iTitel(z.leer ? null : j, zustand.ziel);
     b('tp').textContent = z.tp; b('korr').textContent = z.korr;
     const lufs = z.leer ? null : (j.lufs_s ?? j.lufs_m);
-    el('balken').firstElementChild.style.width = `${(balkenAnteil(lufs) * 100).toFixed(1)}%`;
+    setzeBalken(el('balken').firstElementChild, balkenAnteil(lufs));
     el('ueber').hidden = !z.ueber;
     el('tp').classList.toggle('p-mm-heiss', !z.leer && endlich(j.tp_max_dbtp) && j.tp_max_dbtp > zustand.decke);
   }
   function ziel() {
     const t = el('ziel');
-    t.hidden = zustand.ziel === null;
-    if (zustand.ziel !== null) t.style.left = `${(balkenAnteil(zustand.ziel) * 100).toFixed(1)}%`;
+    setzeHalt(t, zustand.ziel === null ? null : balkenAnteil(zustand.ziel));
   }
   async function runde() {
     timer = null;
@@ -141,7 +141,7 @@ export function bindeMasterMeter(ctx) {
   const zeigeAb = () => {
     const a = abAnzeige(abBusy ? { zustand: 'misst' } : ab);
     const k = el('ab');
-    k.textContent = a.knopf; k.title = a.titel; k.disabled = abBusy; k.setAttribute('aria-pressed', String(a.gedrueckt));
+    k.textContent = a.knopf; k.title = a.titel; k.disabled = abBusy; k.setAttribute('aria-pressed', String(a.gedrueckt)); k.classList.toggle('an', a.gedrueckt);
     el('abseite').hidden = a.seite === null;
     k.classList.toggle('p-ab-ungleich', !a.abgeglichen);
     for (const s of ['a', 'b']) { el(s).setAttribute('aria-pressed', String(a.seite === s)); el(s).classList.toggle('an', a.seite === s); }

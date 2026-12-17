@@ -1,4 +1,4 @@
-/* Workbench SOUND region, sampler B task 3: the TO KIT dialog. A panel over the SOUND column; the buttons are the .w-effekt-knopf of sound.css. */
+/* Workbench SOUND region, sampler B task 3: the TO KIT dialog. A panel over the SOUND column; the buttons are keys of the master (.tb). */
 #werkbank .w-klang { position: relative; }
 #werkbank .w-kit {
   position: absolute; top: 34px; left: 6px; right: 6px; z-index: 6; max-height: calc(100% - 44px); overflow: auto; display: flex; flex-direction: column; gap: 8px;
@@ -7,11 +7,10 @@
 #werkbank .w-kit[hidden] { display: none; }
 #werkbank .w-kit-kopf { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 #werkbank .w-kit-titel { font-size: 10px; letter-spacing: .14em; font-weight: 700; color: var(--dim); }
-#werkbank .w-kit-name, #werkbank .w-kit-bank {
-  padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel2); color: var(--text); font: inherit; font-size: 12px;
-}
 #werkbank .w-kit-name { width: 170px; }
 #werkbank .w-kit-bank { width: 92px; }
+#werkbank .w-kit-padnote { width: 64px; }
+#werkbank .w-kit-padnote.falsch { border-color: #e5484d; }
 #werkbank .w-kit-name.falsch, #werkbank .w-kit-bank.falsch { border-color: #e5484d; }
 #werkbank .w-kit-name[readonly], #werkbank .w-kit-bank[readonly] { opacity: .65; }
 #werkbank .w-kit-liste { display: flex; flex-direction: column; gap: 4px; }
@@ -21,4 +20,4 @@
 #werkbank .w-kit-lang { font-size: 11px; color: #e5484d; font-weight: 700; }
 #werkbank .w-kit-text { margin: 0; font-size: 11px; color: var(--dim); }
 #werkbank .w-kit-text.fehler { color: #e5484d; }
-#werkbank .w-kit-knoepfe { display: flex; gap: 6px; justify-content: flex-end; }
+#werkbank .w-kit-knoepfe { display: flex; gap: 6px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }

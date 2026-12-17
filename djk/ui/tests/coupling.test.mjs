@@ -139,15 +139,24 @@ test('deny list: every golden POST route is classified, every entry names someth
   }
   for (const v of TABLET_VERBOTEN) {
     if (v.pfad === '/kopplung') continue;   // not a golden route, tested below
-    assert.ok(pfade.some((p) => p === v.pfad || p.startsWith(`${v.pfad}/`)) || GOLDEN.some((e) => e.p.split('?')[0].startsWith(v.pfad)) || ['/proj', '/analyse', '/plugins', '/presets', '/kollektionen', '/ansage', '/import', '/dateisystem', '/bibliothek/bauen', '/bibliothek/quellen', '/bibliothek/midi', '/plugins/pfade', '/kits/export', '/kits/import', '/kits/umbenennen', '/kits/kopie', '/kits/loeschen', '/kits/aus_ordner', '/kits/aus_dateien', '/analyse/referenz/kicks', '/kits/pad_bearbeiten', '/kits/klang_einstellen', '/kits/stimmen', '/sampler', '/vox', '/kits/vorhoeren', '/proj/export_zip', '/proj/import_zip', '/mitschnitt', '/cdj', '/wave/lies', '/wave/vorhoer', '/wave/huelle', '/wave/spektrum', '/wave/batch'].includes(v.pfad), `deny entry ${v.pfad} matches a known route`);
+    assert.ok(pfade.some((p) => p === v.pfad || p.startsWith(`${v.pfad}/`)) || GOLDEN.some((e) => e.p.split('?')[0].startsWith(v.pfad)) || ['/proj', '/analyse', '/plugins', '/presets', '/kollektionen', '/ansage', '/import', '/dateisystem', '/bibliothek/bauen', '/bibliothek/quellen', '/bibliothek/midi', '/plugins/pfade', '/kits/export', '/kits/import', '/kits/umbenennen', '/kits/kopie', '/kits/loeschen', '/kits/aus_ordner', '/kits/aus_dateien', '/analyse/referenz/kicks', '/kits/pad_bearbeiten', '/kits/klang_einstellen', '/kits/stimmen', '/sampler', '/vox', '/kits/vorhoeren', '/proj/export_zip', '/proj/import_zip', '/mitschnitt', '/cdj', '/einstellungen', '/bausteine', '/wave/lies', '/wave/vorhoer', '/wave/huelle', '/wave/spektrum', '/wave/batch'].includes(v.pfad), `deny entry ${v.pfad} matches a known route`);
   }
-  for (const e of GOLDEN.filter((x) => x.m === 'GET' && !x.p.startsWith('/kopplung') && !x.p.startsWith('/quellen') && !x.p.startsWith('/hand') && !x.p.startsWith('/wave/lies') && !x.p.startsWith('/wave/vorhoer') && !x.p.startsWith('/wave/huelle'))) assert.equal(tabletVerboten('GET', e.p.split('?')[0]), false, `GET ${e.p}`);
+  for (const e of GOLDEN.filter((x) => x.m === 'GET' && !x.p.startsWith('/kopplung') && !x.p.startsWith('/quellen') && !x.p.startsWith('/hand') && !x.p.startsWith('/einstellungen') && !x.p.startsWith('/bausteine') && !x.p.startsWith('/wave/lies') && !x.p.startsWith('/wave/vorhoer') && !x.p.startsWith('/wave/huelle'))) assert.equal(tabletVerboten('GET', e.p.split('?')[0]), false, `GET ${e.p}`);
   for (const m of ['GET', 'POST']) for (const p of ['/kopplung', '/kopplung/loeschen']) assert.equal(tabletVerboten(m, p), true);
   for (const p of ['/deck/start', '/deck/stopp', '/spur/stopp', '/abbruch', '/graph', '/geraete/eingang', '/geraete/midi', '/geraete/latenz', '/lernen', '/lernen/host', '/strudel', '/proj/stems', '/plugins/scan']) assert.equal(tabletVerboten('POST', p), true, p);
   for (const m of ['GET', 'POST']) assert.equal(tabletVerboten(m, '/bibliothek/midi'), true, `${m} /bibliothek/midi`);
   assert.equal(tabletVerboten('POST', '/regler'), false);
   assert.equal(tabletVerboten('PUT', '/regler'), true);
   assert.equal(tabletVerboten('DELETE', '/lage'), true);
+});
+
+test('deny list: the settings and the building blocks are closed to the tablet entirely, with a reason (settings plan task 7)', () => {
+  for (const p of ['/einstellungen', '/einstellungen/senken', '/einstellungen/orte.heim', '/einstellungen/anwenden', '/bausteine', '/bausteine/strudel']) {
+    for (const m of ['GET', 'POST', 'PUT']) assert.equal(tabletVerboten(m, p), true, `${m} ${p}`);
+  }
+  assert.match(tabletVerbotenGrund('/einstellungen/orte.heim') ?? '', /local paths/);
+  assert.match(tabletVerbotenGrund('/bausteine') ?? '', /local paths/);
+  assert.equal(tabletVerboten('GET', '/einstellungenx'), false, 'only the areas themselves, not a longer name');
 });
 
 test('deny list: the CDJ stick area is closed to the tablet for reads and writes, with a reason; the modules of its page too', () => {

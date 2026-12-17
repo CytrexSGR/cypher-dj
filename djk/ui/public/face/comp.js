@@ -119,7 +119,7 @@ export function baueKompFace(host, quelle) {
     schluesselEl.setAttribute('aria-label', 'Sidechain key of the compressor');
     for (const [w, text] of sl.optionen) { const o = d.createElement('option'); o.value = String(w); o.textContent = text; schluesselEl.append(o); }
     schluesselEl.addEventListener('change', () => sl.set(schluesselEl.value));
-  } else { schluesselEl = mk('span', 'fa-komp-schluessel-chip'); schluesselEl.title = 'Sidechain key source (change it in the parameter list of the stage)'; }
+  } else { schluesselEl = mk('span', 'fa-komp-schluessel-chip chip-fest'); schluesselEl.title = 'Sidechain key source (change it in the parameter list of the stage)'; }
   schluesselZeile.append(schluesselEl);
   const zeigeSchluessel = () => {
     if (Array.isArray(sl.optionen)) { const g = String(sl.get()); if (schluesselEl.value !== g) schluesselEl.value = g; }
@@ -206,7 +206,7 @@ export function baueKompFace(host, quelle) {
       const lab = mk('label', 'fa-glue-feld'), t = mk('span', 'fa-glue-name'); t.textContent = label;
       lab.append(t, w); glueHost.append(lab);
     }
-    glue.auto = mk('button', 'fa-glue-auto'); glue.auto.setAttribute('type', 'button'); glue.auto.textContent = 'AUTO'; glue.auto.title = 'Auto release: fast after a transient, slow after sustained reduction';
+    glue.auto = mk('button', 'fa-glue-auto chip chip-schalter'); glue.auto.setAttribute('type', 'button'); glue.auto.textContent = 'AUTO'; glue.auto.title = 'Auto release: fast after a transient, slow after sustained reduction';
     glue.auto.addEventListener('click', () => schreibe('auto', wert('auto') >= 0.5 ? 0 : 1));
     glue.stil = d.createElement('select');
     glue.stil.setAttribute('class', 'fa-glue-stil'); glue.stil.setAttribute('aria-label', 'Style');

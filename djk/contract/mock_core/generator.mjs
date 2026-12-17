@@ -98,7 +98,7 @@ const schussArt = {
 export default {
   name: 'erzeuger',
   init(K) {
-    K.erz = { stroeme: new Map(), ev: [], cc: [], gespielt: 0, ungehoert: 0 };
+    K.erz = { stroeme: new Map(), ev: [], cc: [], pads: [], gespielt: 0, ungehoert: 0 };
   },
   befehle: {
     '/erz/strom': (K, a, b) => {
@@ -109,6 +109,12 @@ export default {
     '/erz/fenster': (K, a, b, von) => K.protokollfehler('/erz/fenster', 'protokoll', von),
     '/erz/ev': (K, a, b, von) => K.protokollfehler('/erz/ev', 'protokoll', von),
     '/erz/cc': (K, a, b, von) => K.protokollfehler('/erz/cc', 'protokoll', von),
+    // a pad hit is a single message without receipt (INTERFACES 4.8); out-of-range values are a protocol error
+    '/erz/pad': (K, a, b, von) => {
+      const { strom, note, velocity } = a;
+      if (!(strom >= 1 && strom <= 16) || !(note >= 0 && note <= 255) || !(velocity >= 0 && velocity <= 1)) return K.protokollfehler('/erz/pad', 'protokoll', von);
+      K.erz.pads.push({ strom, note, velocity });
+    },
     '/k/schuss': (K, a, b) => {
       K.einsortieren(K.teilNeu(b, a, 'schuss', { material_id: a.material_id, fassung: a.fassung, schuss_nr: a.schuss_nr, pad: a.pad, pegel_db: a.pegel_db }));
     },

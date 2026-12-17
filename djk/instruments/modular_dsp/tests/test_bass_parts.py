@@ -629,7 +629,7 @@ def test_d1_tabelle_gleich_spezifikation():
 
 def test_d16_tabelle_gleich_spezifikation_und_rust():
     assert V.DAEMPFUNG_D16 == [(0.0, 2.0), (0.25, 1.41), (0.5, 0.82), (0.75, 0.235), (0.85, 0.0), (1.0, -0.35)]
-    assert V.VK_D16 == 1.0
+    assert V.VK_D16 == 0.4
     rs = (HIER / "src" / "stromsvf.rs").read_text()
     zeile = re.search(r"pub const DAEMPFUNG: .*= \[(.*)\];", rs).group(1)
     assert [(float(a), float(b)) for a, b in re.findall(r"\(([-\d.]+), ([-\d.]+)\)", zeile)] == V.DAEMPFUNG_D16

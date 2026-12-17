@@ -1,5 +1,6 @@
 // Effect graphs and device panels per channel (graph choice, host areas, panel header, sound save).
-import { htmlText, hostName, instrumentWahlHtml, graphWahlHtml, bkSpeichernHtml, bkMarke, latenzMaxAusPlaetzen } from './effects.js';
+import { htmlText, hostName, instrumentWahlHtml, graphWahlHtml, instrumentQuellen, bkSpeichernHtml, bkMarke, latenzMaxAusPlaetzen } from './effects.js';
+import { oeffneInstrumentWahl } from './instrument_choice.js';
 import { graphAblehnung } from './graph_ablehnung.js';
 import { vorgaben as panelVorgaben } from './panel.js';
 import { surgeFensterKnopf, SURGE_FENSTER, surgeFensterSenden } from './surge_adapter.js';
@@ -12,9 +13,9 @@ import { baueSendKnobs, hostLernOpt, lernModus, lernModusUmschalten, lernSchicke
 import { bindeKnobs } from './effects_view.js';
 import { instrumenteAnsicht, presetSenden, wendeKanalPresetAn } from './effects_bindung.js';
 import { zeigeRemix } from './remix_window.js';
-import { beiAchse, katMerken, katSpeicherLesen, leseAchse, ACHSEN, stufenGruppeVon } from './instrument_groups.js';
 import { zeigePlaetze } from './slots_view.js';
-import { stromKanal } from './kanaele.js';
+import { stromKanal, stromVonKanal } from './kanaele.js';
+import { fokus, istSynthKanal, neueKanalQuelle } from './controller_fokus.js';
 import { neueHostKarten } from './live_dock/instrument_host_map.js';
 // Baukasten S12: graph picker. graphenInfo = GET /graphen (the folder), graphenGeladen = what the page server sent per channel
 // (SSE: stand.graphen_geladen, then a:'graphen'). Pickers sit on the strips of the four containers and of the instrument streams of the Strudel module, in the detail view
@@ -31,13 +32,14 @@ export function graphVon(k) {
 // has no knobs at all, the slider field stays. Asked once per graph name and page load.
 const panelCache = new Map();   // name -> { panel, regler } | null
 const panelHol = new Map();     // name -> pending fetch
+const reglerCache = new Map();  // name -> the knob ranges of the answer, also when the graph has no panel (the knob grid wants the real knobs)
 export const feldModus = new Set();    // channels whose panel was switched to the plain slider field (the MIDI learn buttons live there)
 export const panelVon = (name) => (name ? panelCache.get(name) ?? null : null);
 /** The graph of a channel as the knob list wants it: its names plus, when the panel answer is cached, the knob ranges it defines (knob count 8..64). */
 export function graphMitBereich(k) {
   const g = graphVon(k);
-  const info = g ? panelVon(g.name) : null;
-  return g && info?.regler ? { ...g, regler: info.regler } : g;
+  const regler = g ? reglerCache.get(g.name) : null;
+  return g && regler ? { ...g, regler } : g;
 }
 export function holePanel(name) {
   if (!name || !graphenInfo.graphen.some((g) => g.name === name)) return Promise.resolve(null);   // unknown names would answer 404 (a console error)
@@ -50,6 +52,7 @@ export function holePanel(name) {
         if (r.ok) {
           const j = await r.json();
           aus = j.panel ? { panel: j.panel, regler: j.regler ?? {} } : null;
+          reglerCache.set(name, j.regler ?? {});
           if (j.fehler?.length) melde(`Panel file of ${name} refused, showing the automatic panel: ${j.fehler[0]}${j.fehler.length > 1 ? ` (+${j.fehler.length - 1} more)` : ''}`, true);
         }
       } catch { /* the page server is gone: sliders */ }
@@ -64,7 +67,7 @@ export function holePanel(name) {
 function ladePaneele() {
   for (const n of new Set(Object.values(graphenGeladen))) {
     if (panelCache.has(n)) continue;
-    holePanel(n).then((p) => { if (p) baueKnobsNeu(); });
+    holePanel(n).then((p) => { if (p || reglerCache.get(n)) baueKnobsNeu(); });
   }
 }
 // Front panels task 11: erz/2 (bass) and erz/3 (melodie) play a host while no Baukasten graph is loaded there. GET /klang says which one (wirt-<gruppe>.json, `art`):
@@ -86,7 +89,7 @@ export function holeSurge() {
 }
 /** One line in the knob area, optionally with a Retry button. */
 export function hostZeile(liste, text, neuLaden) {
-  liste.innerHTML = `<div class="bkzeile">${htmlText(text)}${neuLaden ? ' <button type="button" data-host-neu>Retry</button>' : ''}</div>`;
+  liste.innerHTML = `<div class="kl-leer bkzeile">${htmlText(text)}${neuLaden ? ' <button type="button" class="tb tb-klein" data-host-neu>Retry</button>' : ''}</div>`;
   if (neuLaden) liste.querySelector('[data-host-neu]').addEventListener('click', neuLaden);
 }
 export async function baueHostBereich(liste, k) {
@@ -269,9 +272,8 @@ export async function schickeVorgaben(kanal, werte) {
     if (!a.ok) { melde(`Panel defaults refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true); return; }
   }
 }
-// Instrument picker by group: the display name of the host of erz/2 (bass) and erz/3 (melodie), read from GET /klang; the group last chosen per channel AND axis
-// (localStorage, in try/catch: { <kanal>: { prinzip?: id, rolle?: id } }, an old string value is the role) and the group browsed to for the graph that was loaded
-// at that moment on that axis (it falls back to the loaded graph's own group). The axis itself (type or role) is the page-wide choice of instrument_groups.js.
+// Instrument picker: the display name of the host of erz/2 (bass) and erz/3 (melodie), read from GET /klang. The picker itself (search, groups by type or role,
+// Recent, Favourites) is instrument_choice.js; this file only opens it from the button of a channel and loads the graph that was chosen.
 export const hostNamen = {};
 /** GET /klang per host channel as last read: { <kanal>: { art, klang } }. */
 export const hostWirte = {};
@@ -282,18 +284,11 @@ export const hostKarten = neueHostKarten({
   holeRb338: () => holeRb338(), holeSurge: () => holeSurge(), holePanel: (n) => holePanel(n), graphen: () => graphenInfo.graphen, melde,
   beiAbgelehnt: (k) => hostListen.get(k)?._fp?.aktualisiere(true),
 });
-export const instrDurchsucht = {};
-let instrKat = {};
-try { instrKat = katSpeicherLesen(localStorage.getItem('djk-instrument-kat')); } catch { /* without storage: no memory */ }
-export function merkeInstrKat(k, kat, achse = leseAchse()) {
-  instrKat = katMerken(instrKat, k, achse, kat);
-  try { localStorage.setItem('djk-instrument-kat', JSON.stringify(instrKat)); } catch { /* without storage: only now */ }
-}
-function katFuer(k, achse) {
-  const geladen = graphenGeladen[k] ?? '';
-  const d = instrDurchsucht[k];
-  if (d && d.fuer === geladen && d.achse === achse) return d.kat;
-  return geladen === '' ? (instrKat[k]?.[achse] ?? null) : null;
+/** The picker button of an instrument channel was clicked: opens the shared picker under it; a choice loads the graph ('' = Off / the host). */
+export function oeffneGraphWahl(kanal, anker) {
+  const r = anker?.getBoundingClientRect?.() ?? { left: 0, bottom: 0 };
+  const geladen = graphenGeladen[kanal] ?? '';
+  oeffneInstrumentWahl({ ...instrumentQuellen(kanal, graphenInfo.graphen, geladen, hostNamen[kanal]), behalte: geladen || undefined, x: r.left, y: r.bottom, beiWahl: (e) => waehleGraph(kanal, e.name) });
 }
 export async function holeHostNamen() {
   try {
@@ -310,14 +305,12 @@ export async function holeHostNamen() {
     if (neu) { zeigeGraphWahl(); if (instrumenteSichtbar()) instrumenteAnsicht.neuBauen(); }
   } catch { /* the default name Surge XT stays */ }
 }
-beiAchse(() => zeigeGraphWahl());   // the page-wide grouping changed: the pickers that are not focused redraw; nothing is sent
 /** `erzwingen`: also the picker that has the focus (after a choice the list is closed, and a refused choice must not stay shown). */
 export function zeigeGraphWahl(erzwingen = false) {
   for (const platz of $$('[data-graphplatz]')) {
     const k = platz.dataset.graphplatz;
     if (!erzwingen && platz.contains(document.activeElement)) continue;   // do not pull the list away while it is open
-    const achse = leseAchse();
-    platz.innerHTML = (platz.closest('#instrumente') ? instrumentWahlHtml(k, graphenInfo.graphen, graphenGeladen[k] ?? '', hostNamen[k], katFuer(k, achse), achse) : graphWahlHtml(k, graphenInfo.graphen, graphenGeladen[k] ?? '', hostNamen[k], achse, platzLatenz[k]))
+    platz.innerHTML = (platz.closest('#instrumente') ? instrumentWahlHtml(k, graphenInfo.graphen, graphenGeladen[k] ?? '', hostNamen[k]) : graphWahlHtml(k, graphenInfo.graphen, graphenGeladen[k] ?? '', hostNamen[k], undefined, platzLatenz[k]))
       + bkSpeichernHtml(k, bkMarke(k, bkGespeichert, graphenGeladen[k], zustand.regler, panelVon(graphenGeladen[k])?.regler), bkGespeichert !== null, graphenGeladen[k]);   // S17
   }
 }
@@ -345,12 +338,32 @@ export async function speichereSound(kanal) {
   else if (r.j?.bk?.unbekannt?.length) melde(`Sound saved; ${r.j.bk.unbekannt.length} knob value(s) were unknown and kept as stored`, false);
   await holeBk();
 }
+/** LOAD SOUND: puts the sound saved in the project (graph and knob values) back on this channel. The server sends the graph again on an explicit load. */
+export async function ladeSound(kanal) {
+  let r;
+  try { r = await postJson('/proj/bk/laden', { kanaele: [kanal] }); } catch (e) { melde(`Page server unreachable: ${e.message}`, true); return; }
+  window.djkGesendet.push({ bk_laden: { kanal }, code: r.code, antwort: r.j });
+  if (!r.ok) melde(`Load sound refused: ${r.j?.text ?? r.j?.fehler ?? r.code}`, true);
+  else meldeBkErgebnis(r.j?.baukasten, kanal);
+  await holeBk();
+}
+/** The route answers 200 with one entry per saved channel ({kanal, ok, grund?, text?, hinweis?, hinweis_text?}); a failed slot is ok:false
+ *  (no core, time limit, refused, graph file missing) and a hint (graph file changed) rides on an ok slot. Both must reach Andreas. */
+function meldeBkErgebnis(liste, kanal) {
+  if (!Array.isArray(liste)) return;
+  if (liste.length === 0) { melde(`Load sound: nothing saved for ${kanal} in this project`, true); return; }
+  const fehler = liste.filter((e) => e?.ok === false);
+  if (fehler.length) { melde(`Load sound failed on ${fehler.map((e) => e.kanal ?? kanal).join(', ')}: ${fehler[0].text ?? fehler[0].hinweis_text ?? fehler[0].grund ?? 'unknown reason'}`, true); return; }
+  const hinweis = liste.find((e) => e?.hinweis_text ?? e?.hinweis);
+  if (hinweis) melde(`Sound loaded, but: ${hinweis.hinweis_text ?? hinweis.hinweis}`, true);
+}
 export async function holeGraphen() {
   try {
     const j = await (await fetch('/graphen')).json();
     if (Array.isArray(j.graphen)) { graphenInfo = { graphen: j.graphen, uebersprungen: j.uebersprungen ?? [] }; graphenGeladen = j.geladen ?? graphenGeladen; if (j.geladen) graphenErhalten = true; }
     try { const p = await (await fetch('/graph/plaetze?ebene=pult')).json(); platzLatenz = latenzMaxAusPlaetzen(p.plaetze); } catch { /* without the list nothing is greyed out */ }
     panelCache.clear();
+    reglerCache.clear();
     zeigeGraphWahl();
     zeigeRemix();
     baueSendKnobs();
@@ -370,10 +383,11 @@ export function setzeGraphenGeladen(neu) {
   if (instrumenteSichtbar()) instrumenteAnsicht.neuBauen();   // deferred until pointerup while a panel control is held
   ladePaneele();
 }
+const graphQuelle = neueKanalQuelle((k) => $$(`[data-graphplatz="${k}"]`).some((e) => e.offsetParent !== null));
+fokus.registriere('graph', () => graphQuelle.auswahl());   // window focus: the channel whose graph was chosen or loaded last, while a picker of it is shown
 export async function waehleGraph(kanal, name) {
   let r;
-  const gewaehlt = graphenInfo.graphen.find((g) => g.name === name);
-  if (gewaehlt) for (const a of ACHSEN) merkeInstrKat(kanal, stufenGruppeVon(gewaehlt, a), a);   // the group of the chosen instrument, on both axes: what shows after "Off"
+  const gewaehlt = graphenInfo.graphen.find((g) => g.name === name);   // its kind decides whether a strip graph is a synth in front
   if (lernen.wartet?.pfad?.startsWith(`${kanal}/bk/`)) lernSchicken('/lernen', { pfad: null });   // the knob it waited for is about to change meaning
   if (name) { const info = await holePanel(name); if (info) await schickeVorgaben(kanal, panelVorgaben(info.panel)); }   // every graph with knobs has a panel (file or automatic)
   try { r = await postJson('/graph', { kanal, name }); } catch (e) { melde(`Page server unreachable: ${e.message}`, true); zeigeGraphWahl(true); return; }
@@ -382,5 +396,9 @@ export async function waehleGraph(kanal, name) {
   if (abgelehnt) melde(`Graph refused: ${abgelehnt}`, true);
   else if (!r.j?.quittung) melde('Graph: no answer from the core yet (a large sampler loads slowly); check the picker', true);
   else if (r.j?.warnung) melde(`Graph loaded, but: ${r.j.warnung}`, true);   // kit-mode stream: Andreas is warned, not locked
+  if (!abgelehnt && r.j?.quittung && name) {   // an instrument loaded (or chosen again) is the synth in front; an effect graph on a strip, a removal and a refusal are not
+    const art = gewaehlt?.art === 'instrument' || stromVonKanal(kanal) !== null;
+    if (istSynthKanal(kanal, art ? { [kanal]: name } : {})) { graphQuelle.merke(kanal); fokus.melde({ kanal }, 'graph'); }
+  }
   zeigeGraphWahl(true);   // back to what is really loaded when refused: the select that was just used still has the focus and keeps the refused name otherwise
 }

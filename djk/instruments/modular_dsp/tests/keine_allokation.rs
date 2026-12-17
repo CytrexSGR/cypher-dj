@@ -194,6 +194,48 @@ const KLEMME_1: &str = concat!(
 /// Four voices of the jitter block: the gain curve on a saw's amplitude, the ratio curve on its pitch, all knobs on regler (jitter)
 const JITTER_1: &str = r#"{"format":"baukasten/2","name":"jitter-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},{"id":"k","art":"regler","nr":1,"min":0.01,"max":20,"log":1},{"id":"j","art":"jitter","saat":9},{"id":"h","art":"mul"},{"id":"m","art":"mul"},{"id":"o","art":"ausgang"}],"kanten":[{"von":"n.hz","nach":"h.a"},{"von":"j.ratio","nach":"h.b"},{"von":"h.aus","nach":"s.hz"},{"von":"k.aus","nach":"j.rate"},{"von":"s.aus","nach":"m.a"},{"von":"j.gain","nach":"m.b"},{"von":"m.aus","nach":"o.x"}]}"#;
 
+/// RAWLINE scaffold: four voices of the accent circuit on a saw's VCA, decay, accent and sweep on knobs, all five outputs summed
+const AKZENTKREIS_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"akzentkreis-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},"#,
+    r#"{"id":"k","art":"akzentkreis","torzeit":0.5},{"id":"kd","art":"regler","nr":1,"min":0.05,"max":3},"#,
+    r#"{"id":"ka","art":"regler","nr":2,"min":0,"max":1},{"id":"ks","art":"regler","nr":3,"min":0,"max":1},"#,
+    r#"{"id":"m","art":"mul"},{"id":"a","art":"add"},{"id":"b","art":"add"},{"id":"o","art":"ausgang"}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"n.gate","nach":"k.gate"},{"von":"n.trig","nach":"k.trig"},"#,
+    r#"{"von":"kd.aus","nach":"k.decay"},{"von":"ka.aus","nach":"k.akzent"},{"von":"ks.aus","nach":"k.sweep"},"#,
+    r#"{"von":"s.aus","nach":"m.a"},{"von":"k.meg","nach":"m.b"},{"von":"k.sweep","nach":"a.a"},{"von":"k.puls","nach":"a.b"},"#,
+    r#"{"von":"k.tor","nach":"a.c"},{"von":"k.legato","nach":"a.d"},{"von":"m.aus","nach":"b.a"},{"von":"a.aus","nach":"b.b"},"#,
+    r#"{"von":"b.aus","nach":"o.x"}]}"#,
+);
+/// RAWLINE scaffold: four voices of the unison, count, detune, spread and level on knobs, both sides to the output
+const SCHWARM_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"schwarm-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"w","art":"schwarm","retrig":1},"#,
+    r#"{"id":"k1","art":"regler","nr":1,"min":1,"max":7},{"id":"k2","art":"regler","nr":2,"min":0,"max":50},"#,
+    r#"{"id":"k3","art":"regler","nr":3,"min":0,"max":1},{"id":"k4","art":"regler","nr":4,"min":0,"max":1},{"id":"o","art":"ausgang"}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"w.hz"},{"von":"n.trig","nach":"w.trig"},{"von":"k1.aus","nach":"w.stimmen"},"#,
+    r#"{"von":"k2.aus","nach":"w.verstimmung"},{"von":"k3.aus","nach":"w.breite"},{"von":"k4.aus","nach":"w.pegel"},"#,
+    r#"{"von":"w.l","nach":"o.l"},{"von":"w.r","nach":"o.r"}]}"#,
+);
+/// RAWLINE scaffold: four voices of a saw into the three-band drive (sum point), seven knobs, both sides and the band levels out
+const DREIBAND_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"dreiband-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},"#,
+    r#"{"id":"d","art":"dreiband","os":4},{"id":"k1","art":"regler","nr":1,"min":-12,"max":24},{"id":"k2","art":"regler","nr":2,"min":0,"max":1},"#,
+    r#"{"id":"k3","art":"regler","nr":3,"min":0,"max":1},{"id":"k4","art":"regler","nr":4,"min":0,"max":36},"#,
+    r#"{"id":"k5","art":"regler","nr":5,"min":-15,"max":15},{"id":"k6","art":"regler","nr":6,"min":0,"max":3},"#,
+    r#"{"id":"k7","art":"regler","nr":7,"min":0,"max":1},{"id":"a","art":"add"},{"id":"o","art":"ausgang"}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"d.x"},{"von":"k1.aus","nach":"d.eingang"},"#,
+    r#"{"von":"k2.aus","nach":"d.resonator"},{"von":"k3.aus","nach":"d.charakter"},{"von":"k4.aus","nach":"d.an1"},"#,
+    r#"{"von":"k5.aus","nach":"d.g2"},{"von":"k6.aus","nach":"d.solo"},{"von":"k7.aus","nach":"d.mix"},"#,
+    r#"{"von":"d.p1","nach":"a.a"},{"von":"d.p2","nach":"a.b"},{"von":"d.p3","nach":"a.c"},"#,
+    r#"{"von":"a.aus","nach":"o.x"},{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}]}"#,
+);
+/// RAWLINE scaffold: four voices of a saw into the density block (sum point), the amount on a knob
+const DICHTE_1: &str = concat!(
+    r#"{"format":"baukasten/2","name":"dichte-1","stimmen":4,"knoten":[{"id":"n","art":"note"},{"id":"s","art":"saege"},"#,
+    r#"{"id":"d","art":"dichte"},{"id":"k","art":"regler","nr":1,"min":0,"max":1},{"id":"o","art":"ausgang"}],"#,
+    r#""kanten":[{"von":"n.hz","nach":"s.hz"},{"von":"s.aus","nach":"d.x"},{"von":"k.aus","nach":"d.menge"},"#,
+    r#"{"von":"d.l","nach":"o.l"},{"von":"d.r","nach":"o.r"}]}"#,
+);
+
 const GRAPHEN: &[&str] = &[
     include_str!("../demos/saege-ladder.json"),
     include_str!("../demos/juno-pad.json"),
@@ -323,6 +365,11 @@ const GRAPHEN: &[&str] = &[
     RCHUELLE_1,
     SUBPUMPE_1,
     KLEMME_1,
+    // RAWLINE scaffold: one case per new block
+    AKZENTKREIS_1,
+    SCHWARM_1,
+    DREIBAND_1,
+    DICHTE_1,
 ];
 
 #[test]
@@ -350,7 +397,8 @@ fn echtzeitpfad_allokiert_nicht() {
     std::fs::write(wurzel.join("orchester-schlag-schichten.f32"), baukasten_dsp::proben::bytes(&baukasten_dsp::proben::orchester_schlag(48_000.0))).unwrap();
     let sylphen: Vec<String> = (0..3u8).map(sylphe).collect();
     let alle = GRAPHEN.iter().copied().chain(sylphen.iter().map(|s| s.as_str()))
-        .chain([include_str!("../demos/synth-sylphe.json"), include_str!("../demos/lowline-stimme.json")]);
+        .chain([include_str!("../demos/synth-sylphe.json"), include_str!("../demos/lowline-stimme.json"),
+                 include_str!("../demos/rawline-stimme.json"), include_str!("../demos/synth-golem.json")]);
     for g in alle {
         let vor = ANFORDERUNGEN.load(Ordering::SeqCst);
         let mut p = uebersetze_mit_wurzel(g, 48_000.0, Some(&wurzel)).unwrap();

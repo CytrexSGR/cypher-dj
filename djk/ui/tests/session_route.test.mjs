@@ -168,6 +168,15 @@ test('the write routes go through the commands: one undo step each; szene_neu wi
   assert.equal(grund(await z.bereich.szeneLoeschen({ zeile: 0 }, 'andreas')), 'argument_ungueltig');
 });
 
+test('szene_neu and szene_fangen with nach 8 (after the last row) are zeilen_voll, not a bad argument; nach 9 is a bad argument', async (t) => {
+  const z = await aufbau(t);
+  const a = await z.bereich.szeneNeu({ nach: 8 }, 'andreas');
+  assert.deepEqual([a.code, grund(a)], [409, 'zeilen_voll']);
+  const b = await z.bereich.szeneFangen({ nach: 8 }, 'andreas');
+  assert.deepEqual([b.code, grund(b)], [409, 'zeilen_voll']);
+  assert.equal(grund(await z.bereich.szeneNeu({ nach: 9 }, 'andreas')), 'argument_ungueltig');
+});
+
 test('szene_neu with row 8 in use is zeilen_voll', async (t) => {
   const z = await aufbau(t);
   await z.aendern([{ befehl: 'zelle_setzen', spur_id: z.sp()[0].id, index: 8, zelle: Z({ name: 'last' }) }]);

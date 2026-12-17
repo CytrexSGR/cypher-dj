@@ -44,7 +44,7 @@ test('true claims of every kind pass (positive control)', () => {
     's("bd*4").cpm(120) // expect: hint=tempo',
     'silence // expect: silent',
     's("bd*4").slow(3) // expect: period=3 ; fields=s',
-    's("bd*4").lpf(800) // expect: jam[kit]=deaf:cutoff ; jam[kit]=reason:cutoff:kein_filter ; stream[kit]=deaf:cutoff',
+    's("bd*4").lpf(800) // expect: jam[kit]=deaf:cutoff ; jam[kit]=reason:cutoff:kein_filter ; stream[kit]=played',
     'note("c2").lpf(800) // expect: jam[rb338]=curve:geraet.cutoff ; jam[bk]=curve:geraet.k1',
     'note("c2").room(.5) // expect: jam[bk-send]=curve:send.r1 ; jam[bk]=reason:room:kein_send',
     's("perc") // expect: jam[kit]=refused:klang_unbekannt ; jam[kit808]=played ; stream[kit]=dropped:perc',

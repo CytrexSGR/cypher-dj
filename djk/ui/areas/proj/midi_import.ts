@@ -18,7 +18,7 @@ type Koerper = Record<string, unknown>;
 
 const graphArt = (name: string): 'instrument' | 'effekt' | null => findeGraph(name)?.art ?? null;
 
-function leseBytes(d: Koerper): { bytes: Uint8Array; name: string } {
+export function leseBytes(d: Koerper): { bytes: Uint8Array; name: string } {
   const b64 = d.daten_b64, pfad = d.pfad;
   if ((b64 === undefined) === (pfad === undefined)) throw new ProjFehler(400, 'argument_ungueltig',
     { text: 'exactly one of daten_b64 (the file as base64) and pfad (a local path) is required' });

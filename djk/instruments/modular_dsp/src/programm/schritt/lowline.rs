@@ -60,9 +60,10 @@ impl<const N: usize> Schritt<N> {
                 slots[*aus] = a;
                 slots[*roh] = r;
             }
-            Schritt::Lfo { rate, trig: t, form, takt, phase, aus, neustart, taktneustart, bl, versatz, einmal, l } => {
+            Schritt::Lfo { rate, trig: t, form, takt, phase, spiegel, aus, neustart, taktneustart, bl, versatz, einmal, l } => {
                 let (r, t) = (spur(*rate, slots, vorher), spur(*t, slots, vorher));
                 let (fo, tk, ph) = (spur(*form, slots, vorher), spur(*takt, slots, vorher), spur(*phase, slots, vorher));
+                let sp = spur(*spiegel, slots, vorher);
                 let mut o = [0.0; N];
                 for i in 0..n {
                     let (f, p) = (form_aus(fo[i]), phase_bruch(ph[i]));
@@ -73,9 +74,9 @@ impl<const N: usize> Schritt<N> {
                         // defaults (versatz 0, einmal off, phase 0, no taktneustart) this is the old arithmetic.
                         let a = TaktLage { beat, takt: tk[i], versatz: *versatz, einmal: *einmal, phase: p, neustart: *taktneustart && t[i] > 0.5 };
                         let ph = l[i].takt_phase(&a);
-                        o[i] = l[i].bei_phase_ex(ph, f, *bl);
+                        o[i] = l[i].bei_phase_sp(ph, f, *bl, sp[i] > 0.5);
                     } else {
-                        o[i] = l[i].sample_ex(r[i], f, *neustart && t[i] > 0.5, p, *bl, sr);
+                        o[i] = l[i].sample_sp(r[i], f, *neustart && t[i] > 0.5, p, *bl, sp[i] > 0.5, sr);
                     }
                 }
                 slots[*aus] = o;

@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { starteRelais } from './relay.mjs';
 import { hauptCheckout } from '../server.ts';
+import { erststartDateiFuer, markiere } from '../einstellungen/erststart.ts';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const OB = path.resolve(HIER, '..');
@@ -34,8 +35,18 @@ function bereit(p, name, muster) {
 // proj (D1 S3, Auftrag 14 e: Proben gegen den echten Server): { wurzel, arbeitsordner } gibt dem Seiten-Server eigene Ordner für Projekte und
 // Wiedergaben (--proj-wurzel, --arr-ordner) und der Kern-Attrappe eine eigene kern.toml mit demselben arr_ordner (ein Freeze schreibt seine Datei
 // dorthin, nie nach ~/.cache/cypherdj-<i>/arr). Ohne proj bleibt alles wie bisher (die Projekt-Attrappe beantwortet /proj/* vor dem Server).
-export async function starteStapel(ordner, instanz = 'g', env = {}, { bestand = bestandVorgabe(), vorher, serverArgs = [], proj = null } = {}) {
+// Guided first start: a fresh test instance has no marker and no music source, so the studio page would send every browser probe to the guide. The stack
+// therefore points the page at its own umgebung.env in the folder of the run (never the home's config folder) and writes the marker next to it, with the
+// same path function the page uses, unless the caller asks for the guide (`erststart: true`) or sets CYPHERDJ_UMGEBUNG itself.
+export function erststartUmwelt(ordner, env = {}, erststart = false) {
+  const umgebung = env.CYPHERDJ_UMGEBUNG ?? path.join(ordner, 'umgebung.env');
+  if (!erststart) markiere(erststartDateiFuer(umgebung), 'uebersprungen');
+  return { ...env, CYPHERDJ_UMGEBUNG: umgebung };
+}
+
+export async function starteStapel(ordner, instanz = 'g', env = {}, { bestand = bestandVorgabe(), vorher, serverArgs = [], proj = null, erststart = false } = {}) {
   fs.mkdirSync(ordner, { recursive: true });
+  env = erststartUmwelt(ordner, env, erststart);
   const abWurzel = fs.mkdtempSync(`/dev/shm/djk60m-${instanz}-`);
   const k = 1000 * (instanz.charCodeAt(0) - 96);
   const ports = { kern: 47100 + k, relais: 47199 + k, ls_ws: 47200 + k, ls_abo: 47110 + k, abo: 47150 + k, http: 47300 + k };

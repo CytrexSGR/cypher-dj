@@ -1,7 +1,7 @@
 # Baukasten: the 46 recipe cards as playable patches
 
 STATUS: built and verified in a cloud container on branch `claude/baukasten-recipe-patches-vz08l6` (2026-11-02), not
-merged into main the same day after review, nothing installed, **not heard**. Every number below is a measurement on the rendered output of the patch
+merged into main the same day after review, nothing installed, **not heard at build time** (2026-11); all 46 presets were played and kept by the owner in the listening bench 2026-12-16 (quick pass, no notes). Every number below is a measurement on the rendered output of the patch
 (`tests/rezepte.rs`), not a listening judgment.
 
 ## What was built
@@ -197,7 +197,7 @@ sweep now runs on all cores), release build, 4 cores.
 
 ## Limits
 
-- Not heard. The patches meet their numbers; whether they sound like their names is for a listening session.
+- Not heard when built. All 46 presets were played and kept in the listening bench 2026-12-16 (quick pass, no notes); the patches meet their numbers, whether they sound like their names was not judged separately.
 - `tests/keine_allokation.rs` and the reset tests (`reverb_ffi/tests/bk_zuruecksetzen_alle.rs`, `bk_ffi.rs`) still read
   only the top-level `beispiele/`; the recipes use no new block, so their real-time behaviour is that of the blocks they
   are made of, but they were not run through those tests.

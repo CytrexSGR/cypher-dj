@@ -184,4 +184,4 @@ Limits of the boxes:
    (INTERFACES §5.5b, additive, 50 Hz per box with a loop; test K4 in `test_kern_box_keylock` over the network, kein_platz with
    value 2, mutation `BOX_ZAEHLER_VERTAUSCHT` red; ring_voll only as a guard, always 0 in the test; `target_run_boxes.py` evaluates them in the
    gate). `frei_verloren` remains only as an access function.
-5. **Not heard:** sound live against the offline render; material `task-07/hoerprobe/` (1 to 5).
+5. **Partly heard:** real-time keylock on the decks was heard by the owner 2026-10-08 ("sounds good"); the loop boxes are pending: sound live against the offline render; material `task-07/hoerprobe/` (1 to 5).

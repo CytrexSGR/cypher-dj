@@ -193,6 +193,16 @@ impl Default for Osz {
 }
 
 impl Osz {
+    /// An oscillator that starts at `phase` (0..1), for the unison block that seeds and re-triggers its voices.
+    pub(crate) fn mit_phase(phase: f32) -> Self {
+        let mut o = Osz::default();
+        o.phase = phase.rem_euclid(1.0);
+        o
+    }
+
+    /// Current phase 0..1.
+    pub(crate) fn phase(&self) -> f32 { self.phase }
+
     /// Rücksetzen bei Sync. Gibt die Phase im Moment des Rücksetzens zurück (für die Sprunghöhe), sonst None.
     #[inline]
     fn sync(&mut self, sync: f32, inc: f32) -> Option<f32> {

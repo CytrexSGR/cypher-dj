@@ -6,17 +6,20 @@
 # A host without an entry here is not an error: hash_pruefen.cmake then checks only that every variant gives the bits of the plain run.
 # Re-measured 2026-12-04 (loudness merge: the RB-338 default volume -12 dB -> -2.3 dB changes every lane that plays an RB-338). Ryzen: measured here. i9-13900HX: the values of CI run 392
 # (it printed what it got; the rack and bk lanes there equal the Ryzen bits, the arr32ins lane differs per CPU as before; no graph of these lanes changed after that run).
+# Re-measured 2026-12-15 (isolator bypass, f1531d6f7 and 50381c15f: a channel strip at neutral EQ and kill passes its signal unrotated instead of through the LR8 all-pass). Only the out hash of every
+# lane moved; pm (the production master tap) is unchanged. Ryzen: measured here, all six pins came out again as the old values with the bypass switched off. i9-13900HX: the values
+# CI run 614 printed (all failing variants agree per lane; the rack and bk lanes equal the Ryzen bits as before, the arr32ins lane differs per CPU).
 host ryzen-7800x3d 7800X3D
 host i9-13900hx i9-13900HX
-pin ryzen-7800x3d arr32ins 256 bf20778560ccb9f8 e9c18d69dbc13c64
-pin ryzen-7800x3d arr32ins 128 dcd2897b6d432a17 fb641fc6f08a2257
-pin ryzen-7800x3d arr32rack 256 28d849f1e562e2eb 762a943bf1eea07f
-pin ryzen-7800x3d arr32rack 128 b360c01d2ef7847f 5d90d0a33c7847f3
-pin ryzen-7800x3d arr32bk 256 f7e3217c2bc57a07 7904d05d44c4f55b
-pin ryzen-7800x3d arr32bk 128 9df7f59b3b13d08f c1b4d92c47571f33
-pin i9-13900hx arr32ins 256 7c5a7e0914b85ef0 54fc9000b2001e2a
-pin i9-13900hx arr32ins 128 300eaf14dd955db6 686d4208391f6867
-pin i9-13900hx arr32rack 256 28d849f1e562e2eb 762a943bf1eea07f
-pin i9-13900hx arr32rack 128 b360c01d2ef7847f 5d90d0a33c7847f3
-pin i9-13900hx arr32bk 256 f7e3217c2bc57a07 7904d05d44c4f55b
-pin i9-13900hx arr32bk 128 9df7f59b3b13d08f c1b4d92c47571f33
+pin ryzen-7800x3d arr32ins 256 bf20778560ccb9f8 aa7df1c34474045c
+pin ryzen-7800x3d arr32ins 128 dcd2897b6d432a17 ca87cba1c2c1b345
+pin ryzen-7800x3d arr32rack 256 28d849f1e562e2eb 07fb6612fb8dce13
+pin ryzen-7800x3d arr32rack 128 b360c01d2ef7847f 9300306e52c6c0b3
+pin ryzen-7800x3d arr32bk 256 f7e3217c2bc57a07 d1b9403397751937
+pin ryzen-7800x3d arr32bk 128 9df7f59b3b13d08f 8441d6d5ce6fc7e3
+pin i9-13900hx arr32ins 256 7c5a7e0914b85ef0 7d46e211ac8753d6
+pin i9-13900hx arr32ins 128 300eaf14dd955db6 1779ccb9c013e792
+pin i9-13900hx arr32rack 256 28d849f1e562e2eb 07fb6612fb8dce13
+pin i9-13900hx arr32rack 128 b360c01d2ef7847f 9300306e52c6c0b3
+pin i9-13900hx arr32bk 256 f7e3217c2bc57a07 d1b9403397751937
+pin i9-13900hx arr32bk 128 9df7f59b3b13d08f 8441d6d5ce6fc7e3

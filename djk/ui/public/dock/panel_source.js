@@ -8,7 +8,7 @@ export function ersatzPanel(graph, reglerNamen, regler) {
     const b = Math.min(a + 7, n), controls = [];
     for (let k = a; k <= b; k++) {
       const v = regler?.[k]?.vorgabe;
-      controls.push({ id: `k${k}`, type: 'knob', label: String(reglerNamen?.[k] || `K${k}`).slice(0, 24), bind: { param: `k${k}` }, default: typeof v === 'number' ? v : 0.5 });
+      controls.push({ id: `k${k}`, type: 'knob', label: String(reglerNamen?.[k] || `Param ${k}`).slice(0, 24), bind: { param: `k${k}` }, default: typeof v === 'number' ? v : 0.5 });
     }
     sections.push({ id: `s${sections.length + 1}`, title: `KNOBS ${a}–${b}`, cols: Math.min(4, controls.length), controls });
   }

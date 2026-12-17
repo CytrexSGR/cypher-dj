@@ -6,6 +6,7 @@ import {
   GROOVE_RASTER_WAHL, GROOVE_ART_WAHL, SWING_MIN, SWING_MAX, HUMANISE_MAX, HUMANISE_VEL_MAX, VERSATZ_MAX,
   AKKORD_VORGABEN, AKKORD_AUS, AKKORD_FREI, SKALA_WAHL, GRUNDTON_WAHL, kettenVonSpur, intervalleLesen, neueSaat,
 } from './midi_stufe.js';
+import { knopfAnRange } from '../bedien/button_field.js';
 
 /** Binds the strip into `wurzel` (an empty element). zeige(spur) shows it for an instrument track, zeige(null) hides it. */
 export function bindeMidiStufe(ctx, wurzel, opt = {}) {
@@ -55,11 +56,25 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
   const versatz = el('input', 'p-ms-zahl'); versatz.type = 'number'; versatz.min = String(-VERSATZ_MAX); versatz.max = String(VERSATZ_MAX); versatz.step = '0.5';
   versatz.title = T.versatz_titel;
   const versatzFeld = feld('versatz', `${T.versatz} (ms)`, versatz);
+  // the continuous parameters are master knobs side by side (rule 4); the range inputs stay the carriers, so 'change' (the release) still sends one command.
+  // Every knob carries its full name (title, aria-label): "Humanise (timing)" and "Humanise (velocity)" stay apart when the cell wraps them.
+  for (const [r, f, t, name] of [[gate, gateFeld, gateText, T.gate], [kurve, kurveFeld, kurveText, T.kurve], [zufall, zufallFeld, zufallText, T.zufall], [chance, chanceFeld, chanceText, T.chance],
+    [swing, swingFeld, swingText, T.swing], [humanise, humaniseFeld, humaniseText, T.humanise], [humaniseVel, humaniseVelFeld, humaniseVelText, T.humanise_vel]]) {
+    f.classList?.add('knopf-zelle'); f.querySelector?.('.p-ms-name')?.classList?.add('knopf-name'); t.classList?.add('knopf-wert');
+    if (f.title !== undefined) f.title = name;
+    r.title = name; r.setAttribute?.('aria-label', name);
+    knopfAnRange(r, { klasse: 'knopf-klein' });
+  }
   const wuerfel = knopf('saat', '\u2684', T.saat_titel); wuerfel.removeAttribute('aria-pressed');
   const saatText = el('span', 'p-ms-wert');
-  wurzel.replaceChildren(kopf, an, arp, feld('muster', T.muster, muster), feld('rate', T.rate, rate), feld('hz', T.hz, hz), feld('oktaven', T.oktaven, oktaven), gateFeld,
-    akkordFeld, akkordTextFeld, skalaAn, skalaQuelle, grundton, skala, velAn, kurveFeld, zufallFeld, feld('fest', T.fest, fest), chanceAn, chanceFeld,
-    grooveAn, swingFeld, feld('groove_raster', T.grid, raster), humaniseFeld, feld('groove_art', T.groove_art, grooveArt), humaniseVelFeld, versatzFeld, el('span', 'p-ms-name', T.saat), wuerfel, saatText);
+  // the sections as labelled groups side by side (each with its switch and its knobs), so the strip reads as one row of devices and not as a heap of fields
+  const gruppe = (name, ...teile) => { const g = el('div', 'p-ms-gruppe knopf-gruppe'); g.dataset.gruppe = name; g.append(el('span', 'knopf-gruppe-kopf', name), ...teile); return g; };
+  const arpKnoepfe = [arp, feld('muster', T.muster, muster), feld('rate', T.rate, rate), feld('hz', T.hz, hz), feld('oktaven', T.oktaven, oktaven), gateFeld];
+  const kopfZeile = el('div', 'p-ms-kopf'); kopfZeile.append(kopf, an);
+  wurzel.replaceChildren(kopfZeile, gruppe(T.arp, ...arpKnoepfe), gruppe(T.akkord, akkordFeld, akkordTextFeld), gruppe(T.skala, skalaAn, skalaQuelle, grundton, skala),
+    gruppe(T.velocity, velAn, kurveFeld, zufallFeld, feld('fest', T.fest, fest)), gruppe(T.chance, chanceAn, chanceFeld),
+    gruppe(T.groove, grooveAn, swingFeld, feld('groove_raster', T.grid, raster), humaniseFeld, feld('groove_art', T.groove_art, grooveArt), humaniseVelFeld, versatzFeld),
+    gruppe(T.saat, wuerfel, saatText));
   wurzel.hidden = true;
   wurzel.setAttribute('role', 'group'); wurzel.setAttribute('aria-label', T.titel);
 
@@ -77,6 +92,7 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
     w.grooveArt = grooveArt.value; w.humaniseVel = Number(humaniseVel.value);
     return w;
   };
+  const frei = (e) => d.activeElement !== e && e.dataset?.gegriffen === undefined;   // not under the hand: the focused field, a knob that is being dragged
   const zeigeWerte = () => {
     const s = spurJetzt();
     if (!s || !kannMidiStufe(s)) { wurzel.hidden = true; return; }
@@ -88,12 +104,12 @@ export function bindeMidiStufe(ctx, wurzel, opt = {}) {
     if (d.activeElement !== rate) rate.value = w.rate;
     if (d.activeElement !== hz) hz.value = String(w.hz);
     if (d.activeElement !== oktaven) oktaven.value = String(w.oktaven);
-    if (d.activeElement !== gate) gate.value = String(w.gate);
+    if (frei(gate)) gate.value = String(w.gate);
     gateText.textContent = `${gate.value} %`;
     hz.hidden = w.rate !== RATE_FREI; hz.parentElement.hidden = hz.hidden;
     for (const e of [muster, rate, hz, oktaven, gate]) e.disabled = !w.arpAn;
     const k = kettenVonSpur(s);
-    const setze = (e, v) => { if (d.activeElement !== e) e.value = String(v); };
+    const setze = (e, v) => { if (frei(e)) e.value = String(v); };
     setze(akkord, k.akkord); setze(akkordText, k.akkordText);
     akkordTextFeld.hidden = k.akkord !== AKKORD_FREI;
     skalaAn.classList.toggle('an', k.skalaAn); skalaAn.setAttribute('aria-pressed', String(k.skalaAn));

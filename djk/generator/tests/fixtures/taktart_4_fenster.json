@@ -1809,129 +1809,209 @@
       "beat": 0,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 0.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 0.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 0.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 1,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 1.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 1.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 1.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 2,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 2.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 2.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 2.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 3,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 3.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 3.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 3.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      }
     ],
     "unbekannt": [],
@@ -1945,257 +2025,417 @@
       "beat": 4,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 4.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 4.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 4.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 5.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 5.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 5.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 6,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 6.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 6.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 6.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 7,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 7.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 7.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 7.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 8,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 8.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 8.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 8.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 9,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 9.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 9.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 9.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 10,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 10.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 10.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 10.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 11,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 11.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 11.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 11.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      }
     ],
     "unbekannt": [],
@@ -2209,337 +2449,547 @@
       "beat": 10.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 10.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 11,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 11.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 11.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 11.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 12,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 12.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 12.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 12.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 13,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 13.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 13.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 13.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 14,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 14.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 14.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 14.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 15,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 15.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 15.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 15.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 16,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 16.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 16.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 16.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 17,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 17.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 17.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 17.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 18,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 18.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 18.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 18.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 19,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 19.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 19.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 19.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 20,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 20.25,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 20.5,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      },
      {
       "beat": 20.75,
       "note": 1,
       "dauer": 0.25,
-      "velocity": 0.5,
+      "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        101,
+        0.5
+       ]
+      ]
      }
     ],
     "unbekannt": [],
@@ -2560,7 +3010,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      },
      {
       "beat": 2,
@@ -2568,7 +3023,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      }
     ],
     "unbekannt": [],
@@ -2584,7 +3044,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      },
      {
       "beat": 6,
@@ -2592,7 +3057,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      },
      {
       "beat": 8,
@@ -2600,7 +3070,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      },
      {
       "beat": 10,
@@ -2608,7 +3083,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      }
     ],
     "unbekannt": [],
@@ -2624,7 +3104,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      },
      {
       "beat": 14,
@@ -2632,7 +3117,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      },
      {
       "beat": 16,
@@ -2640,7 +3130,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      },
      {
       "beat": 18,
@@ -2648,7 +3143,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      },
      {
       "beat": 20,
@@ -2656,7 +3156,12 @@
       "dauer": 2,
       "velocity": 1,
       "muster": 1,
-      "param": []
+      "param": [
+       [
+        107,
+        1
+       ]
+      ]
      }
     ],
     "unbekannt": [],

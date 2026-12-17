@@ -779,3 +779,29 @@ def test_the_type_check_is_part_of_the_gate_and_an_escalation_runs_it():
     assert "typen" in alle
     # the gate itself escalates, and an escalation runs every suite of --liste (alles.sh: ESKALATION -> GEWAEHLT=ALLE)
     assert plan("djk/tools/alles_types_run.sh")[0]
+
+
+def test_settings_registry_files_select_the_gate_tests_and_do_not_escalate():
+    # the registry, its schema, the baseline, the generated files and the Pins hook are read by the settings gate test only
+    for rel in ("djk/config/einstellungen.json", "djk/config/einstellungen.schema.json", "djk/config/maschinenpfade_bestand.txt",
+                "djk/config/umgebung.env.beispiel", "docs/veroeffentlichung/public/SETTINGS.md", "djk/tools/pins_follow_up.sh", "djk/config/bausteine.json"):
+        g, suites, dateien, nichts = plan(rel)
+        assert not g and not suites and not nichts, rel
+        assert dateien == {"py-tools": {"tests/test_einstellungen_pruefen.py"}}, rel
+    g, suites, dateien, _ = plan("djk/tools/einstellungen_pruefen.py")
+    assert not g and "tests/test_einstellungen_pruefen.py" in dateien["py-tools"] and set(dateien) == {"py-tools"}
+
+
+def test_a_start_script_change_also_selects_the_settings_gate_test():
+    # the gate scans shipped code (the start scripts among it) for environment and unit names: rule 6 can turn red from a change in djk-start alone
+    g, suites, dateien, _ = plan("djk/start/djk-start")
+    assert not g and "start-sh" in suites
+    assert "tests/test_einstellungen_pruefen.py" in dateien["py-tools"]
+    g, suites, dateien, _ = plan("djk/start/README.md")      # prose of the start folder reads no names
+    assert "py-tools" not in dateien or "tests/test_einstellungen_pruefen.py" not in dateien["py-tools"]
+
+
+def test_settings_page_folders_select_the_page_suite():
+    for rel in ("djk/ui/einstellungen/register.ts", "djk/ui/areas/einstellungen/area.ts"):
+        g, suites, dateien, _ = plan(rel)
+        assert not g and "ui-seite" in dateien, rel

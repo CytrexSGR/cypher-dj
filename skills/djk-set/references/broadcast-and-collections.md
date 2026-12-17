@@ -1,6 +1,6 @@
 # Broadcast and collections: details
 
-Read from the code; not run against a real Icecast server or OBS.
+Read from the code.
 
 ## sendung
 
@@ -9,7 +9,8 @@ refused (`ziele` only with `start`, `ziel` only with `stopp`, `titel` only with 
 
 - `ziele`: the targets in short form (`oeffentlich`, `ausgewaehlt`, `agent_darf_starten`, `geheim` with `quelle` and
   `admin` each `gesetzt` or not). Passwords are never shown.
-- `stand`: `laeuft`, `ziele` (each with `zustand`, `kbit_s`, `hoerer`), `encoder`, `beendet`.
+- `stand`: `laeuft`, `ziele` (each with `zustand`, `kbit_s`, `hoerer`), `encoder`, `beendet`. `beendet {grund, detail, um}` says why
+  the last broadcast ended: read it instead of starting again.
 - `verlauf`: at most 20 entries, newest first, with `gesamt`, `offen`, `geschaetzt` (listener numbers are estimates).
 - `titel`: up to 200 bytes (`titel_zu_lang`, 400); `null` removes the manual title. The answer's `quelle` is `deck`,
   `manuell` or `name`. `quelle_titel_nicht_moeglich` (409) exists: a server that does not take a title.
@@ -48,7 +49,7 @@ Actions: `neu {name}`, `posten {hinzu?, weg?}`, `umbenennen`, `loeschen`. `erwar
 
 | Code | HTTP | Meaning |
 |---|---|---|
-| `nur_andreas_kollektion` | 403 | removing, renaming or deleting a collection you did not make |
+| (403, text names the human as owner) | 403 | removing, renaming or deleting a collection you did not make |
 | `feste_kollektion` | 409 | `favourites`, `recently-used` |
 | `name_ungueltig`, `slug_ungueltig`, `posten_ungueltig` | 400 | wrong field (`posten` says which item) |
 | `name_vergeben` | 409 | taken |
@@ -57,4 +58,4 @@ Actions: `neu {name}`, `posten {hinzu?, weg?}`, `umbenennen`, `loeschen`. `erwar
 | `kollektion_busy`, `json_kaputt`, `kollektion_ungueltig`, `zu_gross` | 409 | try again, or the file is damaged |
 | `argument_fehlt`, `aktion_unbekannt` | 400 | the tool call |
 
-A deleted collection moves to the wastebasket; the human can fetch it back. A collection the human renames becomes his.
+`loeschen` is destructive (rule 3 of `SKILL.md`). A deleted collection moves to the wastebasket; the human can fetch it back. A collection the human renames becomes his.

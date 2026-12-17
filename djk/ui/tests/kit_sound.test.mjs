@@ -55,7 +55,7 @@ test('halbton 7 makes schema 2 with the field and leaves the audio files untouch
   assert.equal(jsonText(kit), vorher);
 });
 
-test('a kit that a project names is copied: kopie true, the original stays schema 1', async (t) => {
+test('a kit that a project names is edited in place: kopie false, a frozen version keeps the saved schema 1 kit', async (t) => {
   const s = await stapel(t);
   const kit = path.join(s.kits, 'benutzt');
   schreibeKit(kit, { noten: [36], frames: 500 });
@@ -64,9 +64,13 @@ test('a kit that a project names is copied: kopie true, the original stays schem
   fs.writeFileSync(path.join(s.projekte, 'p1', 'project.json'), JSON.stringify({ spuren: [{ geraet: { art: 'intern', name: 'kit', kit: 'benutzt' } }] }));
   const r = await s.post({ name: 'benutzt', pad: 36, choke: 1 });
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.deepEqual([r.j.kopie, r.j.name, r.j.schema], [true, 'benutzt-2', 2]);
-  assert.equal(jsonText(kit), vorher);
-  assert.equal(JSON.parse(jsonText(path.join(s.kits, 'benutzt-2'))).klaenge[0].choke, 1);
+  assert.deepEqual([r.j.kopie, r.j.name, r.j.schema], [false, 'benutzt', 2]);
+  assert.match(r.j.fassung, /^benutzt-f[0-9a-f]{6}$/);
+  assert.equal(JSON.parse(jsonText(kit)).klaenge[0].choke, 1, 'the original is edited');
+  const frost = JSON.parse(jsonText(path.join(s.kits, r.j.fassung)));
+  assert.deepEqual([frost.schema, frost.fassung_von, frost.klaenge[0].choke], [1, 'benutzt', undefined]);
+  assert.deepEqual({ ...frost, name: 'benutzt', fassung_von: undefined }, { ...JSON.parse(vorher), fassung_von: undefined }, 'the frozen version is the saved kit apart from name and mark');
+  assert.ok(!fs.existsSync(path.join(s.kits, 'benutzt-2')), 'the copy rule is gone');
 });
 
 test('refusals: tasten overlap, tasten covering a sound, values out of range, nothing to set, unknown pad', async (t) => {

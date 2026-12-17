@@ -44,6 +44,19 @@ test('ctlMarkeStil: the dock card of the track gets the same outline and CTL bad
   assert.doesNotMatch(ctlMarkeStil('s3"] , body { x'), /karte-spur/, 'a bad id adds nothing for the card either');
 });
 
+test('ctlMarkeStil: the head of a machine (compact frame, pop-up, housings) is found by the track ids it shows', () => {
+  const css = ctlMarkeStil('s7');
+  const kopf = ':is(.ma-kopf, .ll-kopf, .rw-kopf, .tg-kopf)[data-ctl-spuren~="s7"]';
+  assert.ok(!css.includes(`${kopf} {`), 'no ring on the machine head: only the badge marks it (a framed row looked like a layout fault)');
+  const stil = css.split(`${kopf}::after {`)[1].split('}')[0];
+  assert.match(stil, /content: "CTL"/);
+  assert.doesNotMatch(stil, /position: absolute/, 'the badge is in the flow of the head: it covers no key of the head');
+  assert.match(stil, /margin-left: auto/);
+  assert.match(stil, /pointer-events: none/);
+  assert.doesNotMatch(ctlMarkeStil('s7"] , body { x'), /ctl-spuren/, 'a bad id adds nothing for the machine head either');
+  assert.equal(ctlMarkeStil(null), '');
+});
+
 test('ctlMarkeZiel: the stage in front while a place follows, else none', () => {
   assert.equal(ctlMarkeZiel({ fokus: { ziel: 'ins:i7' }, plaetze: [{ folgen: true }] }), 'i7');
   assert.equal(ctlMarkeZiel({ fokus: { ziel: 'ins:i7' }, plaetze: [{ folgen: false }] }), null);

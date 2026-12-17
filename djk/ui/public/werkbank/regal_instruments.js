@@ -100,12 +100,12 @@ export function bindeInstrumente(ctx, { host, setzeHinweis = () => {}, refusalTe
   function baueZeile(z) {
     const r = markiere(el('div', 'w-ins-zeile'), 'instrument-zeile'); r.setAttribute('data-id', z.id); r.setAttribute('title', z.id);
     r.append(el('span', 'w-ins-name', z.name), el('span', 'w-ins-info', z.info), el('span', 'w-ins-groesse', z.groesse));
-    const spur = el('button', 'w-ins-knopf', 'TO TRACK'); spur.type = 'button'; markiere(spur, 'instrument-spur');
+    const spur = el('button', 'w-ins-knopf tb tb-klein', 'TO TRACK'); spur.type = 'button'; markiere(spur, 'instrument-spur');
     spur.addEventListener('click', () => zuSpur(z));
-    const weg = el('button', 'w-ins-knopf', 'DELETE'); weg.type = 'button'; markiere(weg, 'instrument-weg');
+    const weg = el('button', 'w-ins-knopf tb tb-klein tb-gefahr', 'DELETE'); weg.type = 'button'; markiere(weg, 'instrument-weg');
     weg.setAttribute('title', INSTRUMENTE_TEXT.wegTitel);
     weg.addEventListener('click', () => loesche(z));
-    const karte = el('button', 'w-ins-knopf', 'MAP'); karte.type = 'button'; markiere(karte, 'instrument-karte');
+    const karte = el('button', 'w-ins-knopf tb tb-klein', 'MAP'); karte.type = 'button'; markiere(karte, 'instrument-karte');
     karte.setAttribute('title', INSTRUMENTE_TEXT.karteTitel);
     karte.addEventListener('click', () => oeffneKarte(ctx, z));   // ctx.fenster is read at click time
     r.append(karte, spur, weg);

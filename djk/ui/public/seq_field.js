@@ -86,10 +86,12 @@ export function zeileTitel(z) {
   if (z.art === 'noten') return z.ton === undefined ? 'pitch' : z.name;
   return `${z.art === 'werte' ? 'values' : 'curve'} · ${z.name}`;
 }
-// Classes of one cell: a note lane marks on, accent, tie, offset and count; a value lane cell is `wert`, `an` when it holds a value, `gesperrt` and `nurlesen`
-// when it is not free (a velocity or length cell without a note: it takes no pointer) and `geklemmt` where the knob position plus the offset leaves 0..1.
+// Classes of one cell. `sz` is the master step (bedien/schritt.css: look, colour of the place, playhead `lauf`); `sq-zelle` only sets the width on the time axis.
+// A note lane marks `an`, `akzent`, `halten` (tie: the note before still sounds), `versatz` and `mehrere`; a value lane cell is `wert` (the master value step),
+// `an` when it holds a value, `gesperrt` and `nurlesen` when it is not free (a velocity or length cell without a note: it takes no pointer) and `geklemmt`
+// where the knob position plus the offset leaves 0..1.
 export function zellKlassen(zelle, zeile) {
-  const k = ['sq-zelle'];
+  const k = ['sz', 'sq-zelle'];
   if (zeile.art === 'noten') {
     if (zeile.ton === undefined) k.push('ton');
     if (zelle.an) {
@@ -97,7 +99,7 @@ export function zellKlassen(zelle, zeile) {
       if (zelle.vel > AKZENT_VEL) k.push('akzent');
       if (zelle.versatz) k.push('versatz');
       if (zelle.zahl > 1) k.push('mehrere');
-    } else if (zelle.gebunden) k.push('gebunden');
+    } else if (zelle.gebunden) k.push('halten');
     return k;
   }
   k.push('wert');
@@ -307,6 +309,24 @@ export function geraetWahl(graphen, kits, behalte) {
   const kit = (kits ?? []).filter((k) => k && typeof k.name === 'string')
     .map((k) => ({ gruppe: 'Kit', text: `${k.name} (${k.klaenge})`, name: k.name, geraet: { art: 'intern', name: 'kit', kit: k.name } })).sort(nach);
   return [...bk, ...kit, { gruppe: 'RB-338', text: 'RB-338', name: 'RB-338', geraet: { art: 'intern', name: 'rb338', parameter: {} } }];
+}
+
+// The name a picker keeps listed (and marks as current) for the device a track plays: the graph of a Baukasten device, the kit of a kit track; the RB-338 is not in the
+// hidden lists, so it has none. Both exchange menus (SEQ deck, workbench) take it from here.
+export const behalteVon = (geraet) => (geraet?.art === 'intern' ? (geraet.name === 'bk' ? geraet.graph : geraet.name === 'kit' ? geraet.kit : undefined) : undefined);
+
+// The sources of the shared instrument picker (instrument_choice.js) for a SEQ or workbench menu: `eintraege` = the Baukasten instruments of geraetWahl as the
+// catalog rows of GET /graphen (so the picker can group, search and star them), each with the `geraet` the commands take; `zusatz` = the kits and the RB-338 as
+// sections of their own. A chosen entry carries `geraet` and `name`, so `beiWahl` of every caller works on it as before. Hidden instruments are the picker's business.
+export function wahlQuellen(graphen, kits, behalte) {
+  const w = geraetWahl(graphen, kits, behalte);
+  const bk = new Map(w.filter((e) => e.gruppe === 'Cypher Modular').map((e) => [e.name, e.geraet]));
+  const eintraege = (graphen ?? []).filter((g) => g && bk.has(g.name)).map((g) => ({ ...g, geraet: bk.get(g.name) }));
+  const kit = w.filter((e) => e.gruppe === 'Kit').map((e) => ({ ...e, kit: true }));
+  const zusatz = [];
+  if (kit.length) zusatz.push({ id: 'kits', name: 'Kits', eintraege: kit });
+  zusatz.push({ id: 'rb338', name: 'Drum machine', eintraege: w.filter((e) => e.gruppe === 'RB-338') });
+  return { eintraege, zusatz };
 }
 
 // A new pattern is named after its instrument; the deck refuses a name it holds already (ignoring case), so a second pattern of the same instrument is

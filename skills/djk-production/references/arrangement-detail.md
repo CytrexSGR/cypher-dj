@@ -1,8 +1,26 @@
 # Arrangement detail: lanes, envelopes, key, tracker, versions, hints
 
-Read this when you write a value on an automation lane or a lane answers `lane_treibt`, when a clip envelope is to drive a Surge parameter (`huellkurve_setzen`), when a key is to be read
+Read this when you plan how many bars each section gets, when you write a value on an automation lane or a lane answers `lane_treibt`, when a clip envelope is to drive a Surge parameter (`huellkurve_setzen`), when a key is to be read
 from audio (`harmonie`), when a groove is easier to say as rows (`tracker`), when you compare or restore a saved version, when you continue a draft that came out of a jam, or when
 `proj_aendern` answers the hint `wiedergabe_neu_geladen` or `clips_ueberlappen`. The arguments of a `proj_aendern` command are in `proj_befehl {befehl}`, those of the other tools in their descriptions; this card holds the order of work and the mistakes.
+
+## Section lengths
+
+What the books give, per part. A bar lasts 240 divided by the BPM in seconds. The sums in the starting plans of `djk-craft`, `arrangement.md` A12 are built from these figures; they are starting values, the human's ear decides.
+
+| Part | Bars | Source |
+|---|---|---|
+| Intro and outro a DJ can use | 16 or more, usually 32, of stripped beat; the beat is kick and hat, elements come in slowly, a riser or fill announces the drop or break. `djk-craft` takes 16 to 32 as the default and 8 to 16 as the short variant | Secrets of House Music Production 2015, intros and outros |
+| Intro in techno, measured on tracks | 16 (a techno track), 64 with sparse beats and the kick at full only from bar 18 (a trance track); one DJ gives 8 or 16 bars for today and 16 or 32 for the earlier days; 8 is the lowest value in the books | Butler 2006, formal analysis of two tracks and a DJ's account |
+| Outro | mirror image of the intro: parts leave one after another, the thin beat stays, the DJ has often started the next track; one techno track runs 64 | Butler 2006, outro |
+| Interval of change (new element, fill) | 8 at the least, more often 16, in progressive house up to 32 | Secrets of House Music Production 2015, structure |
+| Breakdown | the kick is almost always removed, usually most other parts too, one part or a few are tweaked; at least 4 bars, often longer, sometimes a minute or more; one techno track has 8, 12 and 4 | Butler 2006, breakdown and the analysis of that track; Secrets of House Music Production 2015, overview |
+| Build | no length is given; it comes at the end of the breakdown, with risers, building crashes, opening filters and new elements before the drop | Secrets of House Music Production 2015, overview |
+| Drum and bass | intro, build-up, drop (the start of the main section), main section, breakdown, build-up, drop, main section, outro; phrases are taken as multiples of 8 bars, an assumption of the cited system, not a measurement | Vande Veire and De Bie 2018, who take the layout from Snoman |
+
+Whole tracks, as measured: a techno track of 204 bars runs intro 16, build and core 16, breakdown 8, 48, breakdown 12, 36, breakdown 4, outro 64 (Butler 2006). Club arrangements are of two kinds. Minimal, tech and progressive tracks build and drop subtly, parts easing in by fader rides and automation inside blocks of 8 or 16 bars. Electro and fidget tracks have clear sections and parts that bang in (Secrets of House Music Production 2015, structure). A "transitional" record is built of two or three sections of different energy, with stripped breakdowns between them so the DJ can mix the next record in (same source).
+
+For dub, ambient, hip hop, pop and liquid drum and bass the books searched give no section lengths. Keep to the 8-bar grid, plan the length by the density curve (`djk-craft`, `arrangement.md` A16), and ask the human.
 
 ## Lanes
 

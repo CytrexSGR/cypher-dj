@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const SLOTS = [
@@ -48,7 +49,7 @@ test('modulation schema: aktion enum, name required, mod_id 1..64, slots at most
   assert.equal(p.mod_id.minimum, 1);
   assert.equal(p.mod_id.maximum, 64);
   assert.equal(p.slots.maxItems, 64);
-  for (const wort of ['baukasten/3', 'semitones', 'regler:k1', 'note.velocity', 'als', 'At most 64 slots']) assert.ok(w.description.includes(wort), `description names ${wort}`);
+  for (const wort of ['baukasten/3', 'semitones', 'regler:k1', 'note.velocity', 'als', 'At most 64 slots']) assert.ok(voll(w).includes(wort), `description names ${wort}`);
 });
 
 test('zeige: GET /graphen/modulation, one line per slot with its mod_id, no write', async (t) => {

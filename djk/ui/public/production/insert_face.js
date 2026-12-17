@@ -199,7 +199,7 @@ export function insertQuelleEq(ctx, strang, insert, stand = { band: 1 }, grStand
 function kopfKnoepfe(ctx, steuer, strangId, insertId, schliesse) {
   const d = steuer.ownerDocument ?? globalThis.document;
   const knopf = (text, titel, fn) => {
-    const b = d.createElement('button'); b.type = 'button'; b.className = 'p-face-knopf'; b.textContent = text; b.title = titel; b.setAttribute('aria-label', titel);
+    const b = d.createElement('button'); b.type = 'button'; b.className = 'p-face-knopf tb tb-klein'; b.textContent = text; b.title = titel; b.setAttribute('aria-label', titel);
     b.addEventListener('click', fn); return b;
   };
   const jetzt = () => finde(ctx, strangId, insertId);

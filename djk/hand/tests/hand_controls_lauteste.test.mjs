@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const kanal = (db) => ({ n: 9, max_db: db, median_db: db });
@@ -106,7 +107,7 @@ test('griffe: the raise inside a list gets the hint on its own entry', async (t)
 test('the tool text names the hint', async (t) => {
   const { c } = await verbinde(t, { pegel: {} });
   const w = (await c.listTools()).tools.find((x) => x.name === 'regler');
-  assert.match(w.description, /loudest/);
+  assert.match(voll(w), /loudest/);
 });
 
 // W28 B2/B3: the page server's own hints (a running arc moves the path; the highest fader of a ramp) travel on; the hint of the level read comes after them

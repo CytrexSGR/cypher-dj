@@ -1,0 +1,3429 @@
+{
+ "rb338": {
+  "lesen": [
+   {
+    "nr": 1,
+    "spuren": [
+     {
+      "nr": 1,
+      "zeile": 2,
+      "zelle": {
+       "art": "midi",
+       "laenge_beats": 4,
+       "noten": [
+        {
+         "beat": 0,
+         "laenge": 0.5,
+         "ton": 36,
+         "vel": 127
+        },
+        {
+         "beat": 0.75,
+         "laenge": 0.375,
+         "ton": 36,
+         "vel": 100
+        },
+        {
+         "beat": 1,
+         "laenge": 0.25,
+         "ton": 39,
+         "vel": 100
+        },
+        {
+         "beat": 1.75,
+         "laenge": 0.125,
+         "retrig": {
+          "rate": 9,
+          "vfad": 0
+         },
+         "ton": 48,
+         "vel": 100
+        },
+        {
+         "beat": 3,
+         "laenge": 0.25,
+         "ton": 36,
+         "vel": 100
+        },
+        {
+         "beat": 3.5,
+         "laenge": 0.5,
+         "ton": 43,
+         "vel": 100
+        }
+       ],
+       "regler": {
+        "cutoff": 0.4,
+        "env_mod": 0.75
+       }
+      }
+     }
+    ],
+    "zeile": 1
+   },
+   {
+    "nr": 2,
+    "spuren": [
+     {
+      "nr": 1,
+      "zeile": 8,
+      "zelle": {
+       "art": "midi",
+       "laenge_beats": 8,
+       "noten": [
+        {
+         "beat": 0,
+         "laenge": 0.5,
+         "ton": 36,
+         "vel": 100
+        },
+        {
+         "beat": 0.5,
+         "laenge": 0.5,
+         "ton": 38,
+         "vel": 100
+        },
+        {
+         "beat": 1,
+         "laenge": 0.5,
+         "ton": 40,
+         "vel": 100
+        },
+        {
+         "beat": 2,
+         "laenge": 0.75,
+         "ton": 43,
+         "vel": 100
+        },
+        {
+         "beat": 2.5,
+         "laenge": 0.5,
+         "ton": 45,
+         "vel": 100
+        },
+        {
+         "beat": 3.5,
+         "laenge": 0.5,
+         "ton": 48,
+         "vel": 100
+        },
+        {
+         "beat": 5.5,
+         "laenge": 0.5,
+         "ton": 43,
+         "vel": 100
+        },
+        {
+         "beat": 6.5,
+         "laenge": 0.5,
+         "ton": 40,
+         "vel": 100
+        }
+       ]
+      }
+     }
+    ],
+    "zeile": 7
+   }
+  ],
+  "befehle": [
+   {
+    "befehl": "maschine_zelle_setzen",
+    "slot": 1,
+    "zelle": {
+     "art": "midi",
+     "farbe": 0,
+     "laenge_beats": 4,
+     "name": "A01",
+     "noten": [
+      {
+       "beat": 0,
+       "laenge": 0.5,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "beat": 0.75,
+       "laenge": 0.375,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 1,
+       "laenge": 0.25,
+       "ton": 39,
+       "vel": 100
+      },
+      {
+       "beat": 1.75,
+       "laenge": 0.125,
+       "retrig": {
+        "rate": 9,
+        "vfad": 0
+       },
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "beat": 3,
+       "laenge": 0.25,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 3.5,
+       "laenge": 0.5,
+       "ton": 43,
+       "vel": 100
+      }
+     ],
+     "regler": {
+      "cutoff": 0.4,
+      "env_mod": 0.75
+     }
+    }
+   },
+   {
+    "befehl": "maschine_zelle_setzen",
+    "slot": 2,
+    "zelle": {
+     "art": "midi",
+     "farbe": 0,
+     "laenge_beats": 8,
+     "name": "A02",
+     "noten": [
+      {
+       "beat": 0,
+       "laenge": 0.5,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 0.5,
+       "laenge": 0.5,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "beat": 1,
+       "laenge": 0.5,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "beat": 2,
+       "laenge": 0.75,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 2.5,
+       "laenge": 0.5,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "beat": 3.5,
+       "laenge": 0.5,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "beat": 5.5,
+       "laenge": 0.5,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 6.5,
+       "laenge": 0.5,
+       "ton": 40,
+       "vel": 100
+      }
+     ]
+    }
+   }
+  ],
+  "text_1": "muster 1  1bar\nspur 1  kit cutoff .4 env_mod .75\nnoten bass  1/16  c1! ~ . c1^ d#1 . . c2 . . . . c1 . g1 ~\nwerte len  1/16  . . . . . . . .5 . . . . . . . .\nretrig bass  1/16  . . . . . . . r9 . . . . . . . .\n",
+  "text_2": "muster 2  2bar\nspur 1\nnoten bass  1/16  c1 ~ d1 ~ e1 ~ . . g1^ . a1 ~ . . c2 ~ | . . . . . . g1 ~ . . e1 ~ . . . .\n",
+  "text_1_nochmal": "muster 1  1bar\nspur 1  kit cutoff .4 env_mod .75\nnoten bass  1/16  c1! ~ . c1^ d#1 . . c2 . . . . c1 . g1 ~\nwerte len  1/16  . . . . . . . .5 . . . . . . . .\nretrig bass  1/16  . . . . . . . r9 . . . . . . . .\n",
+  "zellen": [
+   {
+    "mzellen": [
+     {
+      "art": "midi",
+      "farbe": 0,
+      "laenge_beats": 4,
+      "name": "A01",
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.5,
+        "ton": 36,
+        "vel": 127
+       },
+       {
+        "beat": 0.75,
+        "laenge": 0.375,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 1,
+        "laenge": 0.25,
+        "ton": 39,
+        "vel": 100
+       },
+       {
+        "beat": 1.75,
+        "laenge": 0.125,
+        "retrig": {
+         "rate": 9,
+         "vfad": 0
+        },
+        "ton": 48,
+        "vel": 100
+       },
+       {
+        "beat": 3,
+        "laenge": 0.25,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 3.5,
+        "laenge": 0.5,
+        "ton": 43,
+        "vel": 100
+       }
+      ],
+      "regler": {
+       "cutoff": 0.4,
+       "env_mod": 0.75
+      }
+     },
+     {
+      "art": "midi",
+      "farbe": 0,
+      "laenge_beats": 8,
+      "name": "A02",
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.5,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 0.5,
+        "laenge": 0.5,
+        "ton": 38,
+        "vel": 100
+       },
+       {
+        "beat": 1,
+        "laenge": 0.5,
+        "ton": 40,
+        "vel": 100
+       },
+       {
+        "beat": 2,
+        "laenge": 0.75,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 2.5,
+        "laenge": 0.5,
+        "ton": 45,
+        "vel": 100
+       },
+       {
+        "beat": 3.5,
+        "laenge": 0.5,
+        "ton": 48,
+        "vel": 100
+       },
+       {
+        "beat": 5.5,
+        "laenge": 0.5,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 6.5,
+        "laenge": 0.5,
+        "ton": 40,
+        "vel": 100
+       }
+      ]
+     },
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "name": "M1.1"
+   },
+   {
+    "mzellen": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "name": "M1.2"
+   }
+  ],
+  "fenster": [
+   {
+    "fenster": [
+     {
+      "laenge": 4,
+      "loop_beats": 4,
+      "muster": 1,
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.5,
+        "ton": 36,
+        "vel": 127
+       },
+       {
+        "beat": 0.75,
+        "laenge": 0.375,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 1,
+        "laenge": 0.25,
+        "ton": 39,
+        "vel": 100
+       },
+       {
+        "beat": 1.75,
+        "laenge": 0.25,
+        "ton": 48,
+        "vel": 100
+       },
+       {
+        "beat": 3,
+        "laenge": 0.25,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 3.5,
+        "laenge": 0.5,
+        "ton": 43,
+        "vel": 100
+       }
+      ],
+      "start": 0
+     },
+     {
+      "laenge": 4,
+      "loop_beats": 4,
+      "muster": 1,
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.5,
+        "ton": 36,
+        "vel": 127
+       },
+       {
+        "beat": 0.75,
+        "laenge": 0.375,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 1,
+        "laenge": 0.25,
+        "ton": 39,
+        "vel": 100
+       },
+       {
+        "beat": 1.75,
+        "laenge": 0.25,
+        "ton": 48,
+        "vel": 100
+       },
+       {
+        "beat": 3,
+        "laenge": 0.25,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 3.5,
+        "laenge": 0.5,
+        "ton": 43,
+        "vel": 100
+       }
+      ],
+      "start": 4
+     },
+     {
+      "laenge": 8,
+      "loop_beats": 8,
+      "muster": 2,
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.5,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 0.5,
+        "laenge": 0.5,
+        "ton": 38,
+        "vel": 100
+       },
+       {
+        "beat": 1,
+        "laenge": 0.5,
+        "ton": 40,
+        "vel": 100
+       },
+       {
+        "beat": 2,
+        "laenge": 0.75,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 2.5,
+        "laenge": 0.5,
+        "ton": 45,
+        "vel": 100
+       },
+       {
+        "beat": 3.5,
+        "laenge": 0.5,
+        "ton": 48,
+        "vel": 100
+       },
+       {
+        "beat": 5.5,
+        "laenge": 0.5,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 6.5,
+        "laenge": 0.5,
+        "ton": 40,
+        "vel": 100
+       }
+      ],
+      "start": 8
+     }
+    ]
+   },
+   {
+    "fenster": [
+     {
+      "laenge": 4,
+      "muster": 1,
+      "noten": [],
+      "start": 0
+     },
+     {
+      "laenge": 4,
+      "muster": 1,
+      "noten": [],
+      "start": 4
+     },
+     {
+      "laenge": 8,
+      "muster": 2,
+      "noten": [],
+      "start": 8
+     }
+    ]
+   }
+  ],
+  "midi_hex": "4d546864000000060001000201e04d54726b0000001d00ff0306676f6c64656e00ff510307a12000ff58040402180800ff2f004d54726b000000bf00ff0304426173730090247f817080240078902464789027643c8024003c80270081709030647880300083609024647880240078902b648170802b000090247f817080240078902464789027643c8024003c80270081709030647880300083609024647880240078902b648170802b000090246481708024000090266481708026000090286481708028008170902b648170902d6478802b0078802d00817090306481708030008550902b648170802b008170902864817080280000ff2f00",
+  "midi_gelesen": {
+   "hinweise": [],
+   "teile": [
+    {
+     "kanal": 0,
+     "name": "Bass",
+     "noten": [
+      {
+       "dauer": 240,
+       "tick": 0,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "dauer": 180,
+       "tick": 360,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 480,
+       "ton": 39,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 840,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 1440,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 1680,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 1920,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "dauer": 180,
+       "tick": 2280,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 2400,
+       "ton": 39,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 2760,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 3360,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 3600,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 3840,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 4080,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 4320,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "dauer": 360,
+       "tick": 4800,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 5040,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 5520,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 6480,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "dauer": 240,
+       "tick": 6960,
+       "ton": 40,
+       "vel": 100
+      }
+     ],
+     "programm": null,
+     "programme": [],
+     "spur": 1
+    }
+   ],
+   "tempi": [
+    {
+     "bpm": 120,
+     "tick": 0,
+     "us": 500000
+    }
+   ]
+  },
+  "import": {
+   "befehle": [
+    {
+     "art": "instrument",
+     "befehl": "spur_neu",
+     "geraet": {
+      "art": "intern",
+      "name": "rb338",
+      "parameter": {
+       "accent": 0.2,
+       "cutoff": 0.5518474483642343,
+       "env_mod": 0.1,
+       "resonanz": 0
+      }
+     },
+     "name": "Bass"
+    },
+    {
+     "art": "midi",
+     "befehl": "clip_neu",
+     "laenge_beats": 15,
+     "name": "Bass",
+     "noten": [
+      {
+       "beat": 0,
+       "laenge": 0.5,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "beat": 0.75,
+       "laenge": 0.375,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 1,
+       "laenge": 0.25,
+       "ton": 39,
+       "vel": 100
+      },
+      {
+       "beat": 1.75,
+       "laenge": 0.25,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "beat": 3,
+       "laenge": 0.25,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 3.5,
+       "laenge": 0.5,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 4,
+       "laenge": 0.5,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "beat": 4.75,
+       "laenge": 0.375,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 5,
+       "laenge": 0.25,
+       "ton": 39,
+       "vel": 100
+      },
+      {
+       "beat": 5.75,
+       "laenge": 0.25,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "beat": 7,
+       "laenge": 0.25,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 7.5,
+       "laenge": 0.5,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 8,
+       "laenge": 0.5,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 8.5,
+       "laenge": 0.5,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "beat": 9,
+       "laenge": 0.5,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "beat": 10,
+       "laenge": 0.75,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 10.5,
+       "laenge": 0.5,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "beat": 11.5,
+       "laenge": 0.5,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "beat": 13.5,
+       "laenge": 0.5,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 14.5,
+       "laenge": 0.5,
+       "ton": 40,
+       "vel": 100
+      }
+     ],
+     "start_beat": 0
+    }
+   ],
+   "bericht": {
+    "anlegbar": true,
+    "datei": {
+     "dauer_s": 7.5,
+     "format": 1,
+     "laenge_beats": 15,
+     "midi_spuren": 2,
+     "noten": 20,
+     "spuren_mit_noten": 1,
+     "ticks_pro_viertel": 480
+    },
+    "hinweise": [
+     {
+      "code": "midi_leere_spuren",
+      "text": "1 of 2 MIDI tracks hold no notes (tempo or marker tracks) and make no project track"
+     }
+    ],
+    "ignoriert": {
+     "aftertouch": 0,
+     "controller": 0,
+     "meta": 0,
+     "pitchbend": 0,
+     "sysex": 0
+    },
+    "nicht_angelegt": [],
+    "spuren": [
+     {
+      "bis_beat": 15,
+      "geraet": {
+       "art": "intern",
+       "name": "rb338",
+       "parameter": {
+        "accent": 0.2,
+        "cutoff": 0.5518474483642343,
+        "env_mod": 0.1,
+        "resonanz": 0
+       }
+      },
+      "geraet_text": "RB-338",
+      "hinweise": [
+       {
+        "code": "midi_mono",
+        "text": "up to 2 notes sound at once, the RB-338 plays one; assign a polyphonic instrument (profil poly or zuordnung)"
+       }
+      ],
+      "kanal": 1,
+      "name": "Bass",
+      "noten": 20,
+      "polyphonie": 2,
+      "programm": null,
+      "programm_name": null,
+      "schlagzeug": false,
+      "schluessel": "1.1",
+      "spur": 1,
+      "stumm": false,
+      "von_beat": 0
+     }
+    ],
+    "summe": {
+     "clips": 1,
+     "noten": 20,
+     "ohne_klang": 0,
+     "spuren": 1
+    },
+    "taktart": {
+     "abweichend": false,
+     "projekt": [
+      4,
+      4
+     ],
+     "quelle": [
+      4,
+      4
+     ],
+     "wechsel": 0
+    },
+    "tempo": {
+     "aenderungen": 0,
+     "aenderungen_liste": [],
+     "gesetzt_bpm": null,
+     "quelle_bpm": 120
+    }
+   }
+  }
+ },
+ "lowline": {
+  "lesen": [
+   {
+    "nr": 1,
+    "spuren": [
+     {
+      "nr": 1,
+      "zeile": 2,
+      "zelle": {
+       "art": "midi",
+       "huellkurven": [
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 1
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 1.5,
+           "form": "sprung",
+           "wert": 1
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 1
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 3.25,
+           "form": "sprung",
+           "wert": 0
+          }
+         ],
+         "ziel": "geraet.k25"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 1.5,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 1
+          },
+          {
+           "beat": 3.25,
+           "form": "sprung",
+           "wert": 1
+          }
+         ],
+         "ziel": "geraet.k26"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 1.5,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 3.25,
+           "form": "sprung",
+           "wert": 0
+          }
+         ],
+         "ziel": "geraet.k27"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 1.5,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 3.25,
+           "form": "sprung",
+           "wert": 0.5
+          }
+         ],
+         "ziel": "geraet.k28"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 1.5,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 3.25,
+           "form": "sprung",
+           "wert": 0.5
+          }
+         ],
+         "ziel": "geraet.k29"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 1.5,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 3.25,
+           "form": "sprung",
+           "wert": 0.5
+          }
+         ],
+         "ziel": "geraet.k30"
+        }
+       ],
+       "laenge_beats": 4,
+       "noten": [
+        {
+         "beat": 0,
+         "laenge": 0.125,
+         "ton": 36,
+         "vel": 100
+        },
+        {
+         "beat": 0.5,
+         "laenge": 0.125,
+         "ton": 38,
+         "vel": 100
+        },
+        {
+         "beat": 1.5,
+         "laenge": 0.125,
+         "ton": 40,
+         "vel": 100
+        },
+        {
+         "beat": 2,
+         "laenge": 0.125,
+         "ton": 36,
+         "vel": 127
+        },
+        {
+         "beat": 3,
+         "laenge": 0.375,
+         "ton": 43,
+         "vel": 100
+        },
+        {
+         "beat": 3.25,
+         "laenge": 0.125,
+         "ton": 45,
+         "vel": 100
+        }
+       ]
+      }
+     }
+    ],
+    "zeile": 1
+   },
+   {
+    "nr": 2,
+    "spuren": [
+     {
+      "nr": 1,
+      "zeile": 8,
+      "zelle": {
+       "art": "midi",
+       "huellkurven": [
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 1,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 4,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 6,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 7,
+           "form": "sprung",
+           "wert": 0
+          }
+         ],
+         "ziel": "geraet.k25"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 1,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 4,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 6,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 7,
+           "form": "sprung",
+           "wert": 0
+          }
+         ],
+         "ziel": "geraet.k26"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 1,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 4,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 6,
+           "form": "sprung",
+           "wert": 0
+          },
+          {
+           "beat": 7,
+           "form": "sprung",
+           "wert": 0
+          }
+         ],
+         "ziel": "geraet.k27"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 1,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 4,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 6,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 7,
+           "form": "sprung",
+           "wert": 0.5
+          }
+         ],
+         "ziel": "geraet.k28"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 1,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 4,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 6,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 7,
+           "form": "sprung",
+           "wert": 0.5
+          }
+         ],
+         "ziel": "geraet.k29"
+        },
+        {
+         "punkte": [
+          {
+           "beat": 0,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 0.5,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 1,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 2,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 3,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 4,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 6,
+           "form": "sprung",
+           "wert": 0.5
+          },
+          {
+           "beat": 7,
+           "form": "sprung",
+           "wert": 0.5
+          }
+         ],
+         "ziel": "geraet.k30"
+        }
+       ],
+       "laenge_beats": 8,
+       "noten": [
+        {
+         "beat": 0,
+         "laenge": 0.25,
+         "ton": 36,
+         "vel": 100
+        },
+        {
+         "beat": 0.5,
+         "laenge": 0.25,
+         "ton": 38,
+         "vel": 100
+        },
+        {
+         "beat": 1,
+         "laenge": 0.25,
+         "ton": 40,
+         "vel": 100
+        },
+        {
+         "beat": 2,
+         "laenge": 0.25,
+         "ton": 43,
+         "vel": 100
+        },
+        {
+         "beat": 3,
+         "laenge": 0.25,
+         "ton": 45,
+         "vel": 100
+        },
+        {
+         "beat": 4,
+         "laenge": 0.25,
+         "ton": 48,
+         "vel": 100
+        },
+        {
+         "beat": 6,
+         "laenge": 0.25,
+         "ton": 43,
+         "vel": 100
+        },
+        {
+         "beat": 7,
+         "laenge": 0.25,
+         "ton": 40,
+         "vel": 100
+        }
+       ]
+      }
+     }
+    ],
+    "zeile": 7
+   }
+  ],
+  "befehle": [
+   {
+    "befehl": "maschine_zelle_setzen",
+    "slot": 1,
+    "zelle": {
+     "art": "midi",
+     "farbe": 0,
+     "huellkurven": [
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 1
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 1.5,
+         "form": "sprung",
+         "wert": 1
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 1
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 3.25,
+         "form": "sprung",
+         "wert": 0
+        }
+       ],
+       "ziel": "geraet.k25"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 1.5,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 1
+        },
+        {
+         "beat": 3.25,
+         "form": "sprung",
+         "wert": 1
+        }
+       ],
+       "ziel": "geraet.k26"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 1.5,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 3.25,
+         "form": "sprung",
+         "wert": 0
+        }
+       ],
+       "ziel": "geraet.k27"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 1.5,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 3.25,
+         "form": "sprung",
+         "wert": 0.5
+        }
+       ],
+       "ziel": "geraet.k28"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 1.5,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 3.25,
+         "form": "sprung",
+         "wert": 0.5
+        }
+       ],
+       "ziel": "geraet.k29"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 1.5,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 3.25,
+         "form": "sprung",
+         "wert": 0.5
+        }
+       ],
+       "ziel": "geraet.k30"
+      }
+     ],
+     "laenge_beats": 4,
+     "name": "A01",
+     "noten": [
+      {
+       "beat": 0,
+       "laenge": 0.125,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 0.5,
+       "laenge": 0.125,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "beat": 1.5,
+       "laenge": 0.125,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "beat": 2,
+       "laenge": 0.125,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "beat": 3,
+       "laenge": 0.375,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 3.25,
+       "laenge": 0.125,
+       "ton": 45,
+       "vel": 100
+      }
+     ]
+    }
+   },
+   {
+    "befehl": "maschine_zelle_setzen",
+    "slot": 2,
+    "zelle": {
+     "art": "midi",
+     "farbe": 0,
+     "huellkurven": [
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 1,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 4,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 6,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 7,
+         "form": "sprung",
+         "wert": 0
+        }
+       ],
+       "ziel": "geraet.k25"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 1,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 4,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 6,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 7,
+         "form": "sprung",
+         "wert": 0
+        }
+       ],
+       "ziel": "geraet.k26"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 1,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 4,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 6,
+         "form": "sprung",
+         "wert": 0
+        },
+        {
+         "beat": 7,
+         "form": "sprung",
+         "wert": 0
+        }
+       ],
+       "ziel": "geraet.k27"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 1,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 4,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 6,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 7,
+         "form": "sprung",
+         "wert": 0.5
+        }
+       ],
+       "ziel": "geraet.k28"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 1,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 4,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 6,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 7,
+         "form": "sprung",
+         "wert": 0.5
+        }
+       ],
+       "ziel": "geraet.k29"
+      },
+      {
+       "punkte": [
+        {
+         "beat": 0,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 0.5,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 1,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 2,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 3,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 4,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 6,
+         "form": "sprung",
+         "wert": 0.5
+        },
+        {
+         "beat": 7,
+         "form": "sprung",
+         "wert": 0.5
+        }
+       ],
+       "ziel": "geraet.k30"
+      }
+     ],
+     "laenge_beats": 8,
+     "name": "A02",
+     "noten": [
+      {
+       "beat": 0,
+       "laenge": 0.25,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 0.5,
+       "laenge": 0.25,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "beat": 1,
+       "laenge": 0.25,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "beat": 2,
+       "laenge": 0.25,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 3,
+       "laenge": 0.25,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "beat": 4,
+       "laenge": 0.25,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "beat": 6,
+       "laenge": 0.25,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 7,
+       "laenge": 0.25,
+       "ton": 40,
+       "vel": 100
+      }
+     ]
+    }
+   }
+  ],
+  "text_1": "muster 1  1bar\nspur 1\nnoten bass  1/16  c1 . d1 . . . e1 . c1! . . . g1^ a1 . .\nwerte acc  1/16  1 . . . . . 1 . 1 . . . . . . .\nwerte slide  1/16  . . . . . . . . . . . . 1 . . .\n",
+  "text_2": "muster 2  2bar\nspur 1\nnoten bass  1/16  c1 . d1 . e1 . . . g1 . . . a1 . . . | c2 . . . . . . . g1 . . . e1 . . .\nwerte len  1/16  1 . 1 . 1 . . . 1 . . . 1 . . . | 1 . . . . . . . 1 . . . 1 . . .\n",
+  "text_1_nochmal": "muster 1  1bar\nspur 1\nnoten bass  1/16  c1 . d1 . . . e1 . c1! . . . g1^ a1 . .\nwerte acc  1/16  1 . . . . . 1 . 1 . . . . . . .\nwerte slide  1/16  . . . . . . . . . . . . 1 . . .\n",
+  "zellen": [
+   {
+    "mzellen": [
+     {
+      "art": "midi",
+      "farbe": 0,
+      "huellkurven": [
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 1
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 1.5,
+          "form": "sprung",
+          "wert": 1
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 1
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 3.25,
+          "form": "sprung",
+          "wert": 0
+         }
+        ],
+        "ziel": "geraet.k25"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 1.5,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 1
+         },
+         {
+          "beat": 3.25,
+          "form": "sprung",
+          "wert": 1
+         }
+        ],
+        "ziel": "geraet.k26"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 1.5,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 3.25,
+          "form": "sprung",
+          "wert": 0
+         }
+        ],
+        "ziel": "geraet.k27"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 1.5,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 3.25,
+          "form": "sprung",
+          "wert": 0.5
+         }
+        ],
+        "ziel": "geraet.k28"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 1.5,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 3.25,
+          "form": "sprung",
+          "wert": 0.5
+         }
+        ],
+        "ziel": "geraet.k29"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 1.5,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 3.25,
+          "form": "sprung",
+          "wert": 0.5
+         }
+        ],
+        "ziel": "geraet.k30"
+       }
+      ],
+      "laenge_beats": 4,
+      "name": "A01",
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.125,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 0.5,
+        "laenge": 0.125,
+        "ton": 38,
+        "vel": 100
+       },
+       {
+        "beat": 1.5,
+        "laenge": 0.125,
+        "ton": 40,
+        "vel": 100
+       },
+       {
+        "beat": 2,
+        "laenge": 0.125,
+        "ton": 36,
+        "vel": 127
+       },
+       {
+        "beat": 3,
+        "laenge": 0.375,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 3.25,
+        "laenge": 0.125,
+        "ton": 45,
+        "vel": 100
+       }
+      ]
+     },
+     {
+      "art": "midi",
+      "farbe": 0,
+      "huellkurven": [
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 1,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 4,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 6,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 7,
+          "form": "sprung",
+          "wert": 0
+         }
+        ],
+        "ziel": "geraet.k25"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 1,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 4,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 6,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 7,
+          "form": "sprung",
+          "wert": 0
+         }
+        ],
+        "ziel": "geraet.k26"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 1,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 4,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 6,
+          "form": "sprung",
+          "wert": 0
+         },
+         {
+          "beat": 7,
+          "form": "sprung",
+          "wert": 0
+         }
+        ],
+        "ziel": "geraet.k27"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 1,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 4,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 6,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 7,
+          "form": "sprung",
+          "wert": 0.5
+         }
+        ],
+        "ziel": "geraet.k28"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 1,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 4,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 6,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 7,
+          "form": "sprung",
+          "wert": 0.5
+         }
+        ],
+        "ziel": "geraet.k29"
+       },
+       {
+        "punkte": [
+         {
+          "beat": 0,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 0.5,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 1,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 2,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 3,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 4,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 6,
+          "form": "sprung",
+          "wert": 0.5
+         },
+         {
+          "beat": 7,
+          "form": "sprung",
+          "wert": 0.5
+         }
+        ],
+        "ziel": "geraet.k30"
+       }
+      ],
+      "laenge_beats": 8,
+      "name": "A02",
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.25,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 0.5,
+        "laenge": 0.25,
+        "ton": 38,
+        "vel": 100
+       },
+       {
+        "beat": 1,
+        "laenge": 0.25,
+        "ton": 40,
+        "vel": 100
+       },
+       {
+        "beat": 2,
+        "laenge": 0.25,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 3,
+        "laenge": 0.25,
+        "ton": 45,
+        "vel": 100
+       },
+       {
+        "beat": 4,
+        "laenge": 0.25,
+        "ton": 48,
+        "vel": 100
+       },
+       {
+        "beat": 6,
+        "laenge": 0.25,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 7,
+        "laenge": 0.25,
+        "ton": 40,
+        "vel": 100
+       }
+      ]
+     },
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "name": "M1.1"
+   }
+  ],
+  "fenster": [
+   {
+    "fenster": [
+     {
+      "laenge": 4,
+      "loop_beats": 4,
+      "muster": 1,
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.125,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 0.5,
+        "laenge": 0.125,
+        "ton": 38,
+        "vel": 100
+       },
+       {
+        "beat": 1.5,
+        "laenge": 0.125,
+        "ton": 40,
+        "vel": 100
+       },
+       {
+        "beat": 2,
+        "laenge": 0.125,
+        "ton": 36,
+        "vel": 127
+       },
+       {
+        "beat": 3,
+        "laenge": 0.375,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 3.25,
+        "laenge": 0.125,
+        "ton": 45,
+        "vel": 100
+       }
+      ],
+      "start": 0
+     },
+     {
+      "laenge": 4,
+      "loop_beats": 4,
+      "muster": 1,
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.125,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 0.5,
+        "laenge": 0.125,
+        "ton": 38,
+        "vel": 100
+       },
+       {
+        "beat": 1.5,
+        "laenge": 0.125,
+        "ton": 40,
+        "vel": 100
+       },
+       {
+        "beat": 2,
+        "laenge": 0.125,
+        "ton": 36,
+        "vel": 127
+       },
+       {
+        "beat": 3,
+        "laenge": 0.375,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 3.25,
+        "laenge": 0.125,
+        "ton": 45,
+        "vel": 100
+       }
+      ],
+      "start": 4
+     },
+     {
+      "laenge": 8,
+      "loop_beats": 8,
+      "muster": 2,
+      "noten": [
+       {
+        "beat": 0,
+        "laenge": 0.25,
+        "ton": 36,
+        "vel": 100
+       },
+       {
+        "beat": 0.5,
+        "laenge": 0.25,
+        "ton": 38,
+        "vel": 100
+       },
+       {
+        "beat": 1,
+        "laenge": 0.25,
+        "ton": 40,
+        "vel": 100
+       },
+       {
+        "beat": 2,
+        "laenge": 0.25,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 3,
+        "laenge": 0.25,
+        "ton": 45,
+        "vel": 100
+       },
+       {
+        "beat": 4,
+        "laenge": 0.25,
+        "ton": 48,
+        "vel": 100
+       },
+       {
+        "beat": 6,
+        "laenge": 0.25,
+        "ton": 43,
+        "vel": 100
+       },
+       {
+        "beat": 7,
+        "laenge": 0.25,
+        "ton": 40,
+        "vel": 100
+       }
+      ],
+      "start": 8
+     }
+    ]
+   }
+  ],
+  "midi_hex": "4d546864000000060001000201e04d54726b0000001d00ff0306676f6c64656e00ff510307a12000ff58040402180800ff2f004d54726b000000bb00ff030442617373009024643c80240081349026643c80260083249028643c802800813490247f3c8024008324902b6478902d643c802b0000802d00822c9024643c80240081349026643c80260083249028643c802800813490247f3c8024008324902b6478902d643c802b0000802d00822c90246478802400789026647880260078902864788028008268902b6478802b008268902d6478802d008268903064788030008648902b6478802b0082689028647880280000ff2f00",
+  "midi_gelesen": {
+   "hinweise": [],
+   "teile": [
+    {
+     "kanal": 0,
+     "name": "Bass",
+     "noten": [
+      {
+       "dauer": 60,
+       "tick": 0,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "dauer": 60,
+       "tick": 240,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "dauer": 60,
+       "tick": 720,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "dauer": 60,
+       "tick": 960,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "dauer": 180,
+       "tick": 1440,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "dauer": 60,
+       "tick": 1560,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "dauer": 60,
+       "tick": 1920,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "dauer": 60,
+       "tick": 2160,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "dauer": 60,
+       "tick": 2640,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "dauer": 60,
+       "tick": 2880,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "dauer": 180,
+       "tick": 3360,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "dauer": 60,
+       "tick": 3480,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 3840,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 4080,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 4320,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 4800,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 5280,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 5760,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 6720,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "dauer": 120,
+       "tick": 7200,
+       "ton": 40,
+       "vel": 100
+      }
+     ],
+     "programm": null,
+     "programme": [],
+     "spur": 1
+    }
+   ],
+   "tempi": [
+    {
+     "bpm": 120,
+     "tick": 0,
+     "us": 500000
+    }
+   ]
+  },
+  "import": {
+   "befehle": [
+    {
+     "art": "instrument",
+     "befehl": "spur_neu",
+     "geraet": {
+      "art": "intern",
+      "name": "rb338",
+      "parameter": {
+       "accent": 0.2,
+       "cutoff": 0.5518474483642343,
+       "env_mod": 0.1,
+       "resonanz": 0
+      }
+     },
+     "name": "Bass"
+    },
+    {
+     "art": "midi",
+     "befehl": "clip_neu",
+     "laenge_beats": 16,
+     "name": "Bass",
+     "noten": [
+      {
+       "beat": 0,
+       "laenge": 0.125,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 0.5,
+       "laenge": 0.125,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "beat": 1.5,
+       "laenge": 0.125,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "beat": 2,
+       "laenge": 0.125,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "beat": 3,
+       "laenge": 0.375,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 3.25,
+       "laenge": 0.125,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "beat": 4,
+       "laenge": 0.125,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 4.5,
+       "laenge": 0.125,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "beat": 5.5,
+       "laenge": 0.125,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "beat": 6,
+       "laenge": 0.125,
+       "ton": 36,
+       "vel": 127
+      },
+      {
+       "beat": 7,
+       "laenge": 0.375,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 7.25,
+       "laenge": 0.125,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "beat": 8,
+       "laenge": 0.25,
+       "ton": 36,
+       "vel": 100
+      },
+      {
+       "beat": 8.5,
+       "laenge": 0.25,
+       "ton": 38,
+       "vel": 100
+      },
+      {
+       "beat": 9,
+       "laenge": 0.25,
+       "ton": 40,
+       "vel": 100
+      },
+      {
+       "beat": 10,
+       "laenge": 0.25,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 11,
+       "laenge": 0.25,
+       "ton": 45,
+       "vel": 100
+      },
+      {
+       "beat": 12,
+       "laenge": 0.25,
+       "ton": 48,
+       "vel": 100
+      },
+      {
+       "beat": 14,
+       "laenge": 0.25,
+       "ton": 43,
+       "vel": 100
+      },
+      {
+       "beat": 15,
+       "laenge": 0.25,
+       "ton": 40,
+       "vel": 100
+      }
+     ],
+     "start_beat": 0
+    }
+   ],
+   "bericht": {
+    "anlegbar": true,
+    "datei": {
+     "dauer_s": 7.6,
+     "format": 1,
+     "laenge_beats": 15.25,
+     "midi_spuren": 2,
+     "noten": 20,
+     "spuren_mit_noten": 1,
+     "ticks_pro_viertel": 480
+    },
+    "hinweise": [
+     {
+      "code": "midi_leere_spuren",
+      "text": "1 of 2 MIDI tracks hold no notes (tempo or marker tracks) and make no project track"
+     }
+    ],
+    "ignoriert": {
+     "aftertouch": 0,
+     "controller": 0,
+     "meta": 0,
+     "pitchbend": 0,
+     "sysex": 0
+    },
+    "nicht_angelegt": [],
+    "spuren": [
+     {
+      "bis_beat": 15.25,
+      "geraet": {
+       "art": "intern",
+       "name": "rb338",
+       "parameter": {
+        "accent": 0.2,
+        "cutoff": 0.5518474483642343,
+        "env_mod": 0.1,
+        "resonanz": 0
+       }
+      },
+      "geraet_text": "RB-338",
+      "hinweise": [
+       {
+        "code": "midi_mono",
+        "text": "up to 2 notes sound at once, the RB-338 plays one; assign a polyphonic instrument (profil poly or zuordnung)"
+       }
+      ],
+      "kanal": 1,
+      "name": "Bass",
+      "noten": 20,
+      "polyphonie": 2,
+      "programm": null,
+      "programm_name": null,
+      "schlagzeug": false,
+      "schluessel": "1.1",
+      "spur": 1,
+      "stumm": false,
+      "von_beat": 0
+     }
+    ],
+    "summe": {
+     "clips": 1,
+     "noten": 20,
+     "ohne_klang": 0,
+     "spuren": 1
+    },
+    "taktart": {
+     "abweichend": false,
+     "projekt": [
+      4,
+      4
+     ],
+     "quelle": [
+      4,
+      4
+     ],
+     "wechsel": 0
+    },
+    "tempo": {
+     "aenderungen": 0,
+     "aenderungen_liste": [],
+     "gesetzt_bpm": null,
+     "quelle_bpm": 120
+    }
+   }
+  }
+ },
+ "rb_schritte": {
+  "zelle": {
+   "art": "midi",
+   "farbe": 3,
+   "laenge_beats": 4,
+   "name": "P1",
+   "noten": [
+    {
+     "beat": 0,
+     "laenge": 0.125,
+     "ton": 36,
+     "vel": 127
+    },
+    {
+     "beat": 0.5,
+     "laenge": 0.3125,
+     "ton": 39,
+     "vel": 100
+    },
+    {
+     "beat": 1,
+     "laenge": 0.375,
+     "ton": 43,
+     "vel": 100
+    },
+    {
+     "beat": 2,
+     "laenge": 0.3125,
+     "ton": 50,
+     "vel": 100
+    },
+    {
+     "beat": 3.75,
+     "laenge": 0.3125,
+     "ton": 35,
+     "vel": 100
+    }
+   ]
+  },
+  "zurueck": [
+   {
+    "gate": "note",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": true,
+    "slide": false
+   },
+   {
+    "gate": "pause",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "note",
+    "taste": 3,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "halten",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "note",
+    "taste": 7,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "halten",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "pause",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "pause",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "note",
+    "taste": 2,
+    "oktave": 1,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "halten",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "pause",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "pause",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "pause",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "pause",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "pause",
+    "taste": 0,
+    "oktave": 0,
+    "akzent": false,
+    "slide": false
+   },
+   {
+    "gate": "note",
+    "taste": 11,
+    "oktave": -1,
+    "akzent": false,
+    "slide": true
+   }
+  ]
+ }
+}

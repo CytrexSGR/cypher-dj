@@ -91,6 +91,7 @@ export function bindeMidiImport(ctx) {
   const gruppe = document.createElement('div');
   gruppe.className = 'p-gruppe p-midi-wahl';
   const knopf = document.createElement('button');
+  knopf.className = 'tb';
   knopf.dataset.p = 'midi-import'; knopf.textContent = 'IMPORT MIDI'; knopf.disabled = true;
   knopf.title = 'Import a Standard MIDI file: one instrument track with a clip per MIDI track and channel, tempo from the file';
   const datei = document.createElement('input');
@@ -120,8 +121,8 @@ export function bindeMidiImport(ctx) {
     }
     const hinweise = document.createElement('ul'); hinweise.className = 'p-midi-hinweise';
     for (const h of modell.hinweise) { const li = document.createElement('li'); li.textContent = h; hinweise.append(li); }
-    const los = document.createElement('button'); los.dataset.p = 'midi-los'; los.textContent = 'IMPORT'; los.disabled = !modell.anlegbar;
-    const weg = document.createElement('button'); weg.dataset.p = 'midi-weg'; weg.textContent = 'CANCEL';
+    const los = document.createElement('button'); los.className = 'tb'; los.dataset.p = 'midi-los'; los.textContent = 'IMPORT'; los.disabled = !modell.anlegbar;
+    const weg = document.createElement('button'); weg.className = 'tb'; weg.dataset.p = 'midi-weg'; weg.textContent = 'CANCEL';
     weg.addEventListener('click', schliesse);
     los.addEventListener('click', () => starte(liste, los));
     feld.replaceChildren(kopf, liste, hinweise, los, weg);

@@ -5,6 +5,20 @@ import { RB_PARAMETER, type Spur } from '../../project/model.ts';
 import { RB_VORGABE_NORM7 } from '../../project/rb_mapping.ts';
 
 export const WERTE_EVENT_MS = 50;
+
+/** What a controller (areas/controller, areas/learn) may ask of the machine area, reached through `BereichKontext.maschine` (S4 of the controller focus).
+ *  All of it is keyed by the track id of the open project; a track that is no machine track answers undefined / false. */
+export interface MaschinenWerte {
+  /** True when the track belongs to a groove machine of the open project (a track of a machine group with cells). */
+  istMaschinenSpur(spurId: string): boolean;
+  /** The value that sounds now: live value, else the kit of the running cell, else the device value, else where the graph of the track starts the knob (panel default, as the housing
+   *  draws it); undefined for a track that is no machine track or whose graph is unknown. */
+  klingenderWert(spurId: string, key: string): number | undefined;
+  /** The cell a controller grip edits: the one the track waits for, else the one it plays (1..16); 0 when it plays nothing, undefined for a track that is no machine track. */
+  bearbeiteteZelle(spurId: string): number | undefined;
+  /** A hand value like a housing knob: /k/arr/geraet_wert plus the live map and the event (no project write). false: refused or no machine track. */
+  schreibeHand(spurId: string, key: string, wert: number, quelle?: 'andreas' | 'cypher'): Promise<boolean>;
+}
 export type WerteEintrag = { wert: number; geraet: number | undefined };   // `geraet` = the device value when the live value was written
 
 const geraetWerte = (s: Spur): Record<string, number> => {
@@ -14,42 +28,56 @@ const geraetWerte = (s: Spur): Record<string, number> => {
   return aus;
 };
 
+// The live container and every workbench module name their tracks alike (s1, s2, ...): the map is keyed by the slug of the open project and the track id.
+export const LIVE_BEREICH = 'live';
+const schluessel = (bereich: string, spurId: string): string => `${bereich}\u0000${spurId}`;
+
 export class WerteKarte {
   private readonly karte = new Map<string, Map<string, WerteEintrag>>();
 
   // a live value of one key; remembers the device value of that moment
-  setze(s: Spur, key: string, wert: number): void {
-    let m = this.karte.get(s.id);
-    if (!m) { m = new Map(); this.karte.set(s.id, m); }
+  setze(bereich: string, s: Spur, key: string, wert: number): void {
+    const k = schluessel(bereich, s.id);
+    let m = this.karte.get(k);
+    if (!m) { m = new Map(); this.karte.set(k, m); }
     m.set(key, { wert, geraet: geraetWerte(s)[key] });
   }
 
   loesche(): void { this.karte.clear(); }
 
+  // the live value of one key that is still valid (written against the device value the track has now), else undefined
+  live(bereich: string, s: Spur, key: string): number | undefined {
+    const e = this.karte.get(schluessel(bereich, s.id))?.get(key);
+    return e && e.geraet === geraetWerte(s)[key] ? e.wert : undefined;
+  }
+
   // the live values of one track that are still valid (written against the device value it has now); what SAVE BOX writes into the box
-  nurLive(s: Spur): Record<string, number> {
+  nurLive(bereich: string, s: Spur): Record<string, number> {
     const geraet = geraetWerte(s), aus: Record<string, number> = {};
-    for (const [key, e] of this.karte.get(s.id) ?? []) if (e.geraet === geraet[key]) aus[key] = e.wert;
+    for (const [key, e] of this.karte.get(schluessel(bereich, s.id)) ?? []) if (e.geraet === geraet[key]) aus[key] = e.wert;
     return aus;
   }
 
   // drop every live value whose device value differs from the one it was written against (called on each project write)
-  pruefe(p: { spuren: Spur[] }): void {
+  pruefe(bereich: string, p: { spuren: Spur[] }): void {
     for (const s of p.spuren) {
-      const m = this.karte.get(s.id);
+      const m = this.karte.get(schluessel(bereich, s.id));
       if (!m) continue;
       const geraet = geraetWerte(s);
       for (const [key, e] of [...m]) if (e.geraet !== geraet[key]) m.delete(key);
     }
   }
 
-  // forget the tracks that are not in `ids` any more (a cleared or replaced machine)
-  behalte(ids: Set<string>): void { for (const id of [...this.karte.keys()]) if (!ids.has(id)) this.karte.delete(id); }
+  // forget the tracks of one project that are not in `ids` any more (a cleared or replaced machine); other projects are not touched
+  behalte(bereich: string, ids: Set<string>): void {
+    const vor = `${bereich}\u0000`;
+    for (const k of [...this.karte.keys()]) if (k.startsWith(vor) && !ids.has(k.slice(vor.length))) this.karte.delete(k);
+  }
 
   // The values of one track. A live value is dropped as soon as the device value of its key differs from the one it was written against (the core resets
   // a live value when a new snapshot carries a different device value, so the stand follows the core).
-  lies(s: Spur, rb: boolean): Record<string, number> {
-    const geraet = geraetWerte(s), live = this.karte.get(s.id);
+  lies(bereich: string, s: Spur, rb: boolean): Record<string, number> {
+    const geraet = geraetWerte(s), live = this.karte.get(schluessel(bereich, s.id));
     const gueltig = (key: string): number | undefined => {
       const e = live?.get(key);
       return e && e.geraet === geraet[key] ? e.wert : undefined;
@@ -63,6 +91,16 @@ export class WerteKarte {
     for (const key of live?.keys() ?? []) { const w = gueltig(key); if (w !== undefined) aus[key] = w; }
     return aus;
   }
+}
+
+/** The value of one knob that sounds on a machine track: the live value, else the kit of the cell that runs (`zelle` 1..16, 0 or a perform machine: none), else the device value.
+ *  undefined when none of them knows the key (the caller takes the default of the knob). */
+export function klingenderWert(karte: WerteKarte, bereich: string, s: Spur, key: string, zelle: number, perform = false): number | undefined {
+  const live = karte.live(bereich, s, key);
+  if (live !== undefined) return live;
+  const kit = !perform && zelle > 0 ? s.mzellen?.[zelle - 1]?.regler?.[key] : undefined;
+  if (typeof kit === 'number' && Number.isFinite(kit)) return kit;
+  return geraetWerte(s)[key];
 }
 
 type WerteFeld = { platz: number; spur: number; werte: Record<string, number> };

@@ -170,11 +170,11 @@ test('Mitschnitt (MVP 2 Scheibe 2): /loop rec schickt an den Kern, /e/mitschnitt
   const s = sse(url);
   assert.equal((await postJson(url, '/loop', { aktion: 'rec', beats: 1, name: 'c-143012-1b' })).code, 200);
   const an = log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/loop/rec')
-    .map((z) => [z.adresse, z.felder.quelle, z.felder.beats, z.felder.name, z.felder.summe]);
-  assert.deepEqual(an, [['/k/loop/rec', 'andreas', 1, 'c-143012-1b', 0]]);
+    .map((z) => [z.adresse, z.felder.quelle, z.felder.beats, z.felder.name, z.felder.abgriff]);
+  assert.deepEqual(an, [['/k/loop/rec', 'andreas', 1, 'c-143012-1b', 'strom1']]);
   // summe: the Strudel sum (erz/1+2+3) instead of erz/1; anything but 0/1/true/false is refused before the kern
   assert.equal((await postJson(url, '/loop', { aktion: 'rec', beats: 1, name: 'c-143012-1s', summe: 1 })).code, 200);
-  assert.equal(log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/loop/rec').at(-1).felder.summe, 1);
+  assert.equal(log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/loop/rec').at(-1).felder.abgriff, 'strom_summe');
   assert.equal((await postJson(url, '/loop', { aktion: 'rec', beats: 1, name: 'x', summe: 2 })).code, 400);
   const vorher = o.gesendet;
   for (const body of [{ aktion: 'rec', beats: 3, name: 'x' }, { aktion: 'rec', beats: 1, name: 'Gross' },

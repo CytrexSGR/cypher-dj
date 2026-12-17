@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   trigsAusZelle, setzeTrig, seitenAusPanel, kitWert, lockWert, setzeLock, normalisiereLocks, setzeKit,
-  lockPositionAusWert, wertAusLockPosition, lockPartnerVon, cutoffPos, cutoffHz, LAENGEN, RETRIG_RATEN,
+  lockPositionAusWert, wertAusLockPosition, lockPartnerVon, cutoffPos, cutoffHz, LAENGEN, RETRIG_RATEN, TRIG_VORGABE, trigVorgabe, seitenZahl,
 } from '../public/maschine/bar_model.js';
 
 const zelle = (extra = {}) => ({ id: 'z1', name: 'P1', farbe: '#fff', art: 'midi', laenge_beats: 8, noten: [], ...extra });
@@ -79,10 +79,10 @@ test('seitenAusPanel', () => {
   const s = seitenAusPanel(panel.panel, panel.regler, { k10: 'Reso' });
   assert.deepEqual(s.SRC, [{ nr: 3, name: 'Tune', rastet: true, vorgabe: 0.5 }]);
   assert.deepEqual(s.FLTR.map((k) => [k.nr, k.name, k.rastet, k.vorgabe]), [[9, 'Cutoff', false, 0.5], [10, 'Reso', false, 0.2]]);
-  assert.deepEqual(s.AMP, [{ nr: 23, name: 'K23', rastet: false, vorgabe: 0.5 }]);
+  assert.deepEqual(s.AMP, [{ nr: 23, name: 'Param 23', rastet: false, vorgabe: 0.5 }]);
   assert.deepEqual(s.FX, []);
-  assert.equal(s.MOD.length, 8);
-  assert.equal(s.MOD[7].nr, 37);
+  assert.equal(s.MOD.length, 10, 'a named page shows all its knobs');
+  assert.equal(s.MOD[9].nr, 39);
   const fremd = seitenAusPanel({ pages: [{ id: 'main' }], sections: [{ page: 'main', controls: Array.from({ length: 10 }, (_, i) => ({ type: 'knob', bind: { param: 'k' + (i + 1) } })) }] }, {});
   assert.deepEqual([fremd.SRC.length, fremd.FLTR.length, fremd.AMP.length], [8, 2, 0], 'unknown page names: panel order, eight per page');
   assert.equal(seitenAusPanel({ sections: [{ controls: [{ type: 'knob', bind: { param: 'k5' } }] }] }, {}).SRC[0].nr, 5, 'a panel without pages');
@@ -156,4 +156,104 @@ test('partner conversions: cutoff, reso, volume, pan, both directions', () => {
   assert.equal(lockPositionAusWert(5, 1, 1), null);
   assert.ok(Math.abs(cutoffHz(cutoffPos(440)) - 440) < 1e-6);
   function pos(n, g, b) { return lockPositionAusWert(n, g, b); }
+});
+
+// ---- S-FEIN F2: the step of the cell (1/16 default, 1/32 = schritt 0.125) -----------------------------------------------------------------------------------------
+// The fixed-1/16 code of main, copied here so the new readers and writers are compared with it on cells WITHOUT `schritt` (bit equality, no tolerance).
+// This copy goes when F2 is merged.
+const ALT_EPS = 1e-6;
+const altSchrittVon = (beat) => Math.floor(beat * 4 + ALT_EPS);
+function altTrigNoten(z, L) {
+  const karte = new Map();
+  for (const n of z?.noten || []) {
+    if (!(n.beat >= 0)) continue;
+    const i = altSchrittVon(n.beat);
+    if (i >= L) continue;
+    const alt = karte.get(i);
+    if (!alt || n.beat < alt.beat - ALT_EPS) karte.set(i, n);
+  }
+  return karte;
+}
+const altLaenge = (z, L) => L ?? Math.round((z?.laenge_beats ?? 4) * 4);
+const altTrigs = (z, L) => {
+  const len = altLaenge(z, L), aus = Array.from({ length: len }, () => null);
+  for (const [i, n] of altTrigNoten(z, len)) aus[i] = { ton: n.ton, vel: n.vel, laenge: n.laenge, note: n };
+  return aus;
+};
+const prng = (seed) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+const fein = (extra = {}) => zelle({ schritt: 0.125, laenge_beats: 4, ...extra });
+const NB = (beat, extra = {}) => ({ id: `n${beat}`, beat, laenge: 0.125, ton: 60, vel: 100, ...extra });
+
+test('F2: a cell without schritt reads and writes exactly as the fixed 1/16 code did (random cells)', () => {
+  const r = prng(7);
+  for (let k = 0; k < 60; k++) {
+    const laenge = [1, 2, 4, 8][Math.floor(r() * 4)];
+    const noten = Array.from({ length: Math.floor(r() * 10) }, (_, i) => ({ id: `n${i}`, beat: Math.floor(r() * laenge * 8) / 8 + (r() < 0.2 ? 0.01 : 0), laenge: 0.25, ton: 36 + Math.floor(r() * 5), vel: 90 }));
+    const z = zelle({ laenge_beats: laenge, noten });
+    const L = Math.round(laenge * 4);
+    assert.deepEqual(trigsAusZelle(z, L).map((t) => t && { ton: t.ton, vel: t.vel, laenge: t.laenge, id: t.note.id }), altTrigs(z, L).map((t) => t && { ton: t.ton, vel: t.vel, laenge: t.laenge, id: t.note.id }));
+    assert.equal(trigsAusZelle(z).length, altTrigs(z).length, 'no L: the steps of the cell');
+    const i = Math.floor(r() * L);
+    const neu = setzeTrig(z, i, {}, { ton: 61, vel: 80, laenge: 0.25 });
+    const da = altTrigs(z, L)[i];
+    if (!da) assert.deepEqual(neu.noten.at(-1), { beat: i / 4, ton: 61, vel: 80, laenge: 0.25 }, 'a new trig at i / 4');
+    // locks: points sit on i / 4 and are read there
+    const mitLock = setzeLock(setzeTrig(z, i, {}, { ton: 60 }), [i], 9, 0.8, 0.5);
+    assert.deepEqual(mitLock.huellkurven[0].punkte.map((q) => q.beat), mitLock.huellkurven[0].punkte.map((q) => Math.floor(q.beat * 4 + ALT_EPS) / 4));
+    assert.equal(lockWert(mitLock, i, 9, 0.5), 0.8);
+  }
+});
+
+test('F2: on a 1/32 cell the step is 0.125 beat: 32 steps over 4 beats, a note at 0.375 is step 3', () => {
+  const z = fein({ noten: [NB(0), NB(0.375), NB(3.875)] });
+  const t = trigsAusZelle(z);
+  assert.equal(t.length, 32);
+  assert.deepEqual(t.map((x, i) => (x ? i : -1)).filter((i) => i >= 0), [0, 3, 31]);
+  assert.equal(seitenZahl(32), 2);
+  assert.equal(trigsAusZelle(z, 16).filter(Boolean).length, 2, 'an explicit L still cuts');
+  // 1/16 reads the same beat as step 1 (0.25 / 0.25), 1/32 as step 2
+  assert.equal(trigsAusZelle(zelle({ noten: [NB(0.25)], laenge_beats: 4 }))[1].ton, 60);
+  assert.equal(trigsAusZelle(fein({ noten: [NB(0.25)] }))[2].ton, 60);
+});
+
+test('F2: setzeTrig adds at step * 0.125 with a note length of one 1/32 step, edits and removes by 1/32 step', () => {
+  let z = fein();
+  z = setzeTrig(z, 3, {}, { ton: 38 });
+  assert.deepEqual(z.noten.map(({ beat, ton, vel, laenge }) => ({ beat, ton, vel, laenge })), [{ beat: 0.375, ton: 38, vel: 100, laenge: 0.125 }]);
+  assert.equal(trigVorgabe(z).laenge, 0.125);
+  assert.equal(trigVorgabe(zelle()).laenge, TRIG_VORGABE.laenge);
+  // an explicit default length of the hand wins
+  assert.equal(setzeTrig(fein(), 1, {}, { laenge: 0.5 }).noten[0].laenge, 0.5);
+  z = setzeTrig(z, 3, { vel: 64 });
+  assert.equal(z.noten.length, 1); assert.equal(z.noten[0].vel, 64);
+  z = setzeTrig(z, 3, null);
+  assert.equal(z.noten.length, 0);
+  // step 2 is beat 0.25: a note at 0.2 + 0.1 does not belong to step 3
+  const w = setzeTrig(fein({ noten: [NB(0.375), NB(0.25)] }), 3, null);
+  assert.deepEqual(w.noten.map((n) => n.beat), [0.25]);
+});
+
+test('F2: locks sit on i * 0.125 on a 1/32 cell and are found there; normalisiereLocks keeps them', () => {
+  let z = fein({ noten: [NB(0), NB(0.375), NB(1.5)] });
+  z = setzeLock(z, [3], 9, 0.8, 0.5);
+  assert.deepEqual(z.huellkurven[0].punkte.map((q) => q.beat), [0, 0.375, 1.5]);
+  assert.equal(lockWert(z, 3, 9, 0.5), 0.8);
+  assert.equal(lockWert(z, 12, 9, 0.5), null, 'step 12 (beat 1.5) has a trig but no lock');
+  assert.equal(lockWert(z, 6, 9, 0.5), null, 'beat 0.75 is not a lock point');
+  const n = normalisiereLocks(z, { 9: 0.5 });
+  assert.deepEqual(n.huellkurven[0].punkte.map((q) => q.beat), [0, 0.375, 1.5]);
+  assert.equal(lockWert(n, 3, 9, 0.5), 0.8);
+  // a lock written on the 1/16 cell sits on i / 4 (bit-equal to before)
+  const grob = setzeLock(zelle({ noten: [NB(0.75)] }), [3], 9, 0.8, 0.5);
+  assert.deepEqual(grob.huellkurven[0].punkte.map((q) => q.beat), [0.75]);
+});
+
+test('F2: a cell from outside with another step (1/8, 1/16 triplet) is read in its own step', () => {
+  const acht = zelle({ schritt: 0.5, laenge_beats: 4, noten: [NB(0), NB(1.5)] });
+  const t = trigsAusZelle(acht);
+  assert.equal(t.length, 8);
+  assert.deepEqual(t.map((x, i) => (x ? i : -1)).filter((i) => i >= 0), [0, 3]);
+  assert.equal(setzeTrig(acht, 5, {}).noten.at(-1).beat, 2.5);
+  const tri = zelle({ schritt: 1 / 6, laenge_beats: 4 / 3 * 2, noten: [NB(1 / 6), NB(0.5)] });
+  assert.deepEqual(trigsAusZelle(tri).map((x, i) => (x ? i : -1)).filter((i) => i >= 0), [1, 3]);
 });

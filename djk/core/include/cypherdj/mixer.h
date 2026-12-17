@@ -218,6 +218,12 @@ class Mixer {
   // Ein Block, 1 <= n <= MIX_BLOCK. Schreibt Master und Cue (überschreibt die Ziele).
   void verarbeite(int n, float* master_l, float* master_r, float* cue_l, float* cue_r);
 
+  // Recorder tap (Mitschnitt, kanal-export): with k in 0..3 the container strip k is copied behind its fader and its inserts, in front of the crossfader and the route, each block
+  // (a sleeping strip copies exact zeros). -1 = off. Real-time safe: an int store; the buffers are members, nothing is allocated. Set before verarbeite().
+  void setze_mitschnitt_abgriff(int k) noexcept { mt_k_ = k >= 0 && k < MIX_QUELLEN ? k : -1; }
+  const float* mitschnitt_abgriff_l() const { return mt_l_; }
+  const float* mitschnitt_abgriff_r() const { return mt_r_; }
+
   const cypherdj::dsp::Kanalzug& kanalzug(int k) const { return *kz_[k]; }
   float wert(int regler) const;   // letzter Wert eines Mixer-Reglers (nicht Kanalzug): für Tests
   int ziel_ist(int k) const { return ziel_ist_[k]; }
@@ -280,6 +286,14 @@ class Mixer {
   float* arr_fx3_eingang_r(int k) noexcept { return arr3_r_[k]; }
   void arr_fx3_markiere(int k) noexcept { if (k >= 0 && k < MIX_QUELLEN) arr3_da_[k] = true; }
   bool fx3_graph_da() const noexcept { return send_bk_[0] != nullptr || send_blende_[0] > 0; }   // a graph sits on fx/3 (or its blend is still open): the slot test of route()
+  // Strudel machine W2-G (ADR 024, Sends): the stream send share of container strip k (0..MIX_QUELLEN-1) for send s (0 = fx/3 room, 1 = fx/4 delay). The core writes the share, already weighted by the
+  // track strips and the container module weight, into rack_send_eingang_l/r(k, s) and marks it; the strip then applies its trim and fader (one product, per sample) and its crossfader weight (1 on a
+  // group bus target) and adds the result into the send bus input while a graph sits on that bus (or its blend is open), else DROPS it: a bus without a graph is silent, there is no fallback to the master sum.
+  // A marked strip does not fall asleep. The mark is cleared by kanal(k).
+  float* rack_send_eingang_l(int k, int s) noexcept { return rack_l_[k][s]; }
+  float* rack_send_eingang_r(int k, int s) noexcept { return rack_r_[k][s]; }
+  void rack_send_markiere(int k, int s) noexcept { if (k >= 0 && k < MIX_QUELLEN && s >= 0 && s < 2) rack_da_[k][s] = true; }
+  bool send_graph_da(int s) const noexcept { return send_bk_[s] != nullptr || send_blende_[s] > 0; }   // a graph sits on fx/3 + s (or its blend is still open)
   int hall_ruhe() const { return hall_ruhe_; }
   // Audit F01: Blöcke, in denen Summe oder PFL nicht endlich war (Zustände geleert, Block still)
   int64_t nan_treffer() const { return nan_treffer_; }           // Test: Stillezähler des Halls (nur wach gezählt, gesättigt)
@@ -449,6 +463,12 @@ class Mixer {
   float arr3_aus_l_[MIX_BLOCK] = {}, arr3_aus_r_[MIX_BLOCK] = {};                    // ... and after the fader (one strip at a time)
   bool arr3_da_[MIX_QUELLEN] = {};
   void arr3_route(int k, int n) noexcept;
+  float rack_l_[MIX_QUELLEN][2][MIX_BLOCK] = {}, rack_r_[MIX_QUELLEN][2][MIX_BLOCK] = {};   // W2-G: the stream send shares per container strip and send (input of the trim/fader stage)
+  float rack_aus_l_[2][MIX_BLOCK] = {}, rack_aus_r_[2][MIX_BLOCK] = {};                      // ... and after it (one strip at a time)
+  bool rack_da_[MIX_QUELLEN][2] = {};
+  void rack_route(int k, int n) noexcept;
+  float mt_l_[MIX_BLOCK] = {}, mt_r_[MIX_BLOCK] = {};   // recorder tap of strip mt_k_ (setze_mitschnitt_abgriff)
+  int mt_k_ = -1;
   float ein_l_[MIX_ZUEGE][MIX_BLOCK] = {};
   float ein_r_[MIX_ZUEGE][MIX_BLOCK] = {};
   float master_ein_l_[MIX_BLOCK] = {}, master_ein_r_[MIX_BLOCK] = {};
@@ -533,6 +553,24 @@ class Mixer {
   float send_aus_l_[MIX_SENDS_GRAPH][MIX_BLOCK] = {}, send_aus_r_[MIX_SENDS_GRAPH][MIX_BLOCK] = {};
   float send_null_[MIX_BLOCK] = {};   // zero fallback: the dry path of a send return is silence
   void send_rueckweg(int s, int n) noexcept;
+  bool send_belegt(int s) const noexcept;   // a channel is assigned to this send return (fx/3: FX3 assignment or blend) or opens its send s+3 (post-fader)
+  // Idle gate of a send return (2026-12-16, FX3 after-sound): a graph that holds its own sound (a Remix roll repeating a captured sixteenth, a
+  // freeze, a loop at feedback 1) sounded for ever once its input was gone, because the return runs without a wake gate (D5: an echo tail must
+  // survive a silent send). Now a return whose bus input has been silent (every sample below MIX_RUECK_SCHWELLE) AND whose knob row did not move
+  // for MIX_RUECK_RUHE samples fades out over MIX_RUECK_FADE samples, the graph is reset (buffers empty, knobs stay) and the return sleeps (no
+  // graph runs, nothing is added to the sum). A sample on the bus, a moved knob, a new graph or a blend wakes it at once; the graph starts from empty.
+  // A decaying tail (hall, echo) is over long before MIX_RUECK_RUHE; one that is still ringing then gets the fade.
+  // Live rule (A, 2026-12-16): nothing that is running is taken away. The gate only closes while NO channel is assigned to the return any more
+  // (send_belegt); with one assigned (a held roll, the deck stopped) the return runs as before and never goes to sleep.
+  static constexpr long MIX_RUECK_RUHE = 4L * 48000;    // 4 s of silent input and still knobs
+  static constexpr long MIX_RUECK_FADE = 48000;         // 1 s fade to nothing
+  static constexpr long MIX_RUECK_AUF = 240;            // 5 ms to come back when woken while the fade is running
+  static constexpr float MIX_RUECK_SCHWELLE = 1e-6f;    // -120 dBFS
+  CypherBk* rueck_graph_[MIX_SENDS_GRAPH] = {};         // the graph the idle count belongs to (a new graph starts over)
+  long rueck_still_[MIX_SENDS_GRAPH] = {};              // samples of silent input and still knobs, saturated
+  float rueck_g_[MIX_SENDS_GRAPH] = {1.0f, 1.0f};       // gate gain 0..1
+  bool rueck_zu_[MIX_SENDS_GRAPH] = {};                 // asleep: graph reset, nothing runs
+  float rueck_knopf_[MIX_SENDS_GRAPH][cypherdj::stellwerk::BK_REGLER_N] = {};   // knob row of the block before
   // Master insert slot (see setze_master_graph). master_bk_ein_* is the dry copy of the sum: input and dry fallback of the slot.
   CypherBk* master_bk_ = nullptr;
   CypherBk* master_bk_alt_ = nullptr;

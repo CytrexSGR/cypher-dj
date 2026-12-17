@@ -21,9 +21,12 @@ import { TON_NAMEN, SKALEN, SKALA_TEXT, ARP_MODI, akkord, tonartOk, tonartText }
 import {
   fenster, blaettere, taktWahl, leiste, zaehlung, drumZeilen, tonZeilen, startOben, radOben, oktavLeiste, zustand, zellen, wertZellen, musterTakte, zuLang,
   sliceZeilen, klickBefehle, wertBefehle, rueckBefehle, pitchZellen, pitchBefehle, knopfSpuren, knopfZellen, knopfBefehle, knopfZiel,
-  PITCH_MIN, PITCH_MAX, SCHRITT, SCHRITTE_TAKT, MAX_TAKTE, musterZellen, fensterSpanne, weite,
+  PITCH_MIN, PITCH_MAX, SCHRITT, SCHRITTE_TAKT, MAX_TAKTE, SICHTEN, musterZellen, fensterSpanne, weite,
 } from './grid.js';
 import { klemme } from '../util.js';
+import { el } from '../page_state.js';
+import { chipGruppe } from '../bedien/chip.js';
+import { baueBereichWahl } from '../maschine/area_choice.js';
 
 export const RASTER_TEXT = {
   titel: 'NOTES',
@@ -57,7 +60,6 @@ const WERKZEUG_TITEL = {
   chord: 'Click sets the chord of the key on this pitch (a minor triad without a key), dragging sideways gives it a length',
   erase: 'Dragging clears steps', fill: 'Dragging over a range sets every 1st, 2nd or 4th step',
 };
-const SICHTEN_SEITE = [1, 2, 4];   // VIEW: a page shows 1, 2 or 4 bars
 const AUFL_SCHLUESSEL = 'djk-wb-aufl-';   // + track id: STEPS (cells per bar) of a track, a view state
 const SICHT_SCHLUESSEL = 'djk-wb-sicht';
 const FELDER = { vel: 'VELOCITY', chance: 'CHANCE', versatz: 'OFFSET', wdh: 'ROLL', laenge: 'LENGTH', rueck: 'REVERSE', pitch: 'PITCH' };
@@ -72,13 +74,35 @@ const EPS = 1e-9;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const betontNr = (nr) => nr % 4 === 1;
 const klassen = (...k) => k.filter(Boolean).join(' ');
+// The master chip (bedien/chip.js, chip.css) in a grid that is drawn as one string: the markup holds an empty place (`<span data-platz>`) for every group, and after the
+// innerHTML the places are replaced by real groups of chipGruppe() (baueGruppen), so the structure, the roving tabindex and the arrow keys of a tab row are the master's
+// own, not a copy. Gestures still read data-w / data-a / data-n from the chip: ausbau() writes them.
+const chipOpt = (w, aktion, daten, text, { an = false, titel = '', aus = false, extra = '', punkt = false } = {}) => ({
+  text: String(text), an, titel, aus,
+  ausbau(b) {
+    b.dataset.w = w;
+    if (aktion) b.dataset.a = aktion;
+    for (const [k, v] of Object.entries(daten)) b.dataset[k] = String(v);
+    for (const k of extra.split(' ').filter(Boolean)) b.classList.add(k);
+    if (punkt) b.append(el('i'));
+  },
+});
+// a key of the master (.tb): an action that does one thing (a page back, a semitone up, FIND). The data attributes are the same as before.
+const tasteHtml = (w, aktion, daten, inhalt, { titel = '', aus = false, extra = '', an = false } = {}) => {
+  const attr = Object.entries(daten).map(([k, v]) => ` data-${k}="${v}"`).join('');
+  return `<button type="button" data-w="${w}"${aktion ? ` data-a="${aktion}"` : ''}${attr} class="${klassen('tb tb-klein w-rknopf', extra, an && 'an')}"${titel ? ` title="${esc(titel)}"` : ''}${aus ? ' disabled' : ''}>${inhalt}</button>`;
+};
 
 export function bindeRaster(ctx) {
   const { st, $ } = ctx;
   const host = $('noten');
+  let platz = [];   // the groups the markup of this draw asks for (gruppeHtml), mounted by baueGruppen()
+  const gruppeHtml = (optionen, beschriftung, art = 'auswahl') => { platz.push({ optionen, beschriftung, art }); return `<span data-platz="${platz.length - 1}"></span>`; };
+  const bereichHtml2 = () => { platz.push({ bereich: true }); return `<span data-platz="${platz.length - 1}"></span>`; };
   const spurTexte = new Map();   // track id -> { start, oben, fold, reihe, feld } (D7, kept in memory per track)
-  let sicht = Number(ctx.lies(SICHT_SCHLUESSEL, '2'));
-  if (!SICHTEN_SEITE.includes(sicht)) sicht = 2;
+  let sicht = ctx.lies(SICHT_SCHLUESSEL, '2') === 'all' ? 'all' : Number(ctx.lies(SICHT_SCHLUESSEL, '2'));   // VIEW: 1, 2, 4 bars or 'all' (the whole module, up to ALLE_TAKTE bars)
+  if (!SICHTEN.includes(sicht)) sicht = 2;
+  const sichtSeite = { get bereich() { return sicht; }, set bereich(w) { sicht = w; } };   // the page state the shared chips "bars 1 2 4 all" read and write
   let werkzeug = 'draw', fuell = 2;   // the mouse tool and the step of FILL
   let nurSkala = ctx.lies(SKALA_SCHLUESSEL, '0') === '1', arpModus = 'up';
   const wz = (art) => (werkzeug === 'chord' && art !== 'note' ? 'draw' : werkzeug);   // CHORD exists in the note grid only
@@ -102,40 +126,40 @@ export function bindeRaster(ctx) {
   function kopfHtml(a) {
     const note = a.art === 'note';
     const frei = a.zust === 'muster';
-    const knopf = (w, an, n, inhalt, extra = '', titel = '', aus = false) => `<button data-w="${w}" data-a="${an}" data-n="${n}" class="w-rknopf${extra}" title="${esc(titel)}"${aus ? ' disabled' : ''}>${inhalt}</button>`;
+    const gruppeVon = (liste, art, beschriftung) => gruppeHtml(liste, beschriftung, art);
     return `<div class="w-rkopf" data-w="r-kopf">
 <h3 class="w-titel" data-w="r-titel">${RASTER_TEXT.titel}</h3>
 <span class="w-rspur" data-w="r-spur">${esc(a.spur.name)}</span>
 ${a.art ? `<span class="w-chip" data-w="r-art">${RASTER_TEXT[a.art]}</span>` : ''}
-<span class="w-etikett">STEPS</span>${STEPS_WAHL.map((n) => knopf('seq-schritte', 'aufl', n, n, klassen(a.ts.aufl === n && ' an'), `${n} steps per bar`, !a.f)).join('')}<span class="w-etikett">per bar</span>
-${a.f && frei ? `<span class="w-etikett">TOOL</span>${(note ? WERKZEUGE_NOTE : WERKZEUGE).map((k) => knopf('seq-werkzeug', 'werkzeug', k, k.toUpperCase(), klassen(wz(a.art) === k && ' an'), WERKZEUG_TITEL[k])).join('')}${werkzeug === 'fill' ? FUELL_SCHRITTE.map((n) => knopf('seq-fuell', 'fuell', n, `1/${n}`, klassen(fuell === n && ' an'), `Fill every ${n === 1 ? '' : `${n === 2 ? '2nd' : '4th'} `}step`)).join('') : ''}` : ''}
-${note && a.zeilenDa ? `<button data-w="r-fold" data-a="fold" class="w-rknopf${a.ts.fold ? ' an' : ''}" aria-pressed="${a.ts.fold}" title="Show only the pitches the pattern uses">FOLD</button>` : ''}
+<span class="w-etikett">STEPS</span>${gruppeVon(STEPS_WAHL.map((n) => chipOpt('seq-schritte', 'aufl', { n }, n, { an: a.ts.aufl === n, titel: `${n} steps per bar`, aus: !a.f })), 'auswahl', 'Steps per bar')}<span class="w-etikett">per bar</span>
+${a.f && frei ? `<span class="w-etikett">TOOL</span>${gruppeVon((note ? WERKZEUGE_NOTE : WERKZEUGE).map((k) => chipOpt('seq-werkzeug', 'werkzeug', { n: k }, k.toUpperCase(), { an: wz(a.art) === k, titel: WERKZEUG_TITEL[k] })), 'auswahl', 'Tool')}${werkzeug === 'fill' ? gruppeVon(FUELL_SCHRITTE.map((n) => chipOpt('seq-fuell', 'fuell', { n }, `1/${n}`, { an: fuell === n, titel: `Fill every ${n === 1 ? '' : `${n === 2 ? '2nd' : '4th'} `}step` })), 'auswahl', 'Fill every') : ''}` : ''}
+${note && a.zeilenDa ? gruppeVon([chipOpt('r-fold', 'fold', {}, 'FOLD', { an: a.ts.fold, titel: 'Show only the pitches the pattern uses' })], 'schalter', 'Fold') : ''}
 <span class="w-rabstand"></span>
-${a.zelle ? zellenMuster(a) : ''}${a.f ? `<span class="w-etikett">PAGE</span><button data-w="seq-seite" data-a="zurueck" data-richtung="-1" class="w-rknopf" title="Previous page">◀</button><b class="w-rfenster" data-w="r-fenster">${a.f.breite === 1 ? `BAR ${a.f.start + 1}` : `BAR ${a.f.start + 1} – ${a.f.start + a.f.breite}`}</b><button data-w="seq-seite" data-a="vor" data-richtung="1" class="w-rknopf" title="Next page">▶</button>
-<span class="w-etikett">VIEW</span>${SICHTEN_SEITE.map((n) => `<button data-w="r-sicht" data-a="sicht" data-n="${n}" class="w-rknopf${a.f.sicht === n ? ' an' : ''}" title="Show ${n} bar${n === 1 ? '' : 's'} at once">${n}</button>`).join('')}<span class="w-etikett">bars</span>` : ''}
+${a.zelle ? zellenMuster(a) : ''}${a.f ? `<span class="w-etikett">PAGE</span>${tasteHtml('seq-seite', 'zurueck', { richtung: -1 }, '◀', { titel: 'Previous page' })}<b class="w-rfenster" data-w="r-fenster">${a.f.breite === 1 ? `BAR ${a.f.start + 1}` : `BAR ${a.f.start + 1} – ${a.f.start + a.f.breite}`}</b>${tasteHtml('seq-seite', 'vor', { richtung: 1 }, '▶', { titel: 'Next page' })}
+${bereichHtml2()}` : ''}
 </div>${note && a.f ? tonartHtml(a) : ''}`;
   }
   // Cell mode (D11): the 1..16 pattern row selects the slot of the machine; a filled slot is marked.
   function zellenMuster(a) {
     const z = ctx.zelle;
-    return `<span class="w-etikett">${RASTER_TEXT.muster}</span>${Array.from({ length: 16 }, (_, i) => `<button data-w="r-zmuster" data-a="zmuster" data-n="${i + 1}" class="w-rknopf${z.slot() === i + 1 ? ' an' : ''}${z.voll(a.spur, i + 1) ? ' voll' : ''}" title="Pattern ${i + 1}">${i + 1}</button>`).join('')}`;
+    return `<span class="w-etikett">${RASTER_TEXT.muster}</span>${gruppeHtml(Array.from({ length: 16 }, (_, i) => chipOpt('r-zmuster', 'zmuster', { n: i + 1 }, i + 1, { an: z.slot() === i + 1, titel: `Pattern ${i + 1}`, extra: z.voll(a.spur, i + 1) ? 'voll' : '' })), 'Pattern')}`;
   }
   // The second head row of a note grid: the key of the project (root, scale, SCALE fold, FIND) and what is done to the selected notes (or to all).
   function tonartHtml(a) {
     const t = a.tonart, frei = a.zust === 'muster', aus = frei ? '' : ' disabled', ohne = t ? '' : ' disabled';
-    const k = (was, n, text, titel, zu = aus) => `<button data-w="r-forme" data-a="forme" data-was="${was}" data-n="${n}" class="w-rknopf" title="${esc(titel)}"${zu}>${text}</button>`;
+    const k = (was, n, text, titel, zu = aus) => tasteHtml('r-forme', 'forme', { was, n }, text, { titel, aus: !!zu });
     return `<div class="w-rkopf w-rkopf2" data-w="r-kopf2">
 <span class="w-etikett">KEY</span>
-<select data-w="r-grundton" class="w-rknopf w-wahl" title="Root of the key: its pitches are marked in the grid" aria-label="Root of the key"><option value="">–</option>${TON_NAMEN.map((x, i) => `<option value="${i}"${t?.grundton === i ? ' selected' : ''}>${x}</option>`).join('')}</select>
-<select data-w="r-skala" class="w-rknopf w-wahl" title="Scale of the key" aria-label="Scale of the key">${Object.keys(SKALEN).map((x) => `<option value="${x}"${(t?.skala ?? 'minor') === x ? ' selected' : ''}>${SKALA_TEXT[x]}</option>`).join('')}</select>
-<button data-w="r-nurskala" data-a="skala" class="w-rknopf${nurSkala && t ? ' an' : ''}" aria-pressed="${nurSkala && !!t}" title="Show only the pitches of the key"${ohne}>SCALE</button>
-<button data-w="r-finde" data-a="finde" class="w-rknopf" title="Find the key that fits the notes of this pattern and set it">FIND</button>
+<select data-w="r-grundton" class="w-wahl" title="Root of the key: its pitches are marked in the grid" aria-label="Root of the key"><option value="">–</option>${TON_NAMEN.map((x, i) => `<option value="${i}"${t?.grundton === i ? ' selected' : ''}>${x}</option>`).join('')}</select>
+<select data-w="r-skala" class="w-wahl" title="Scale of the key" aria-label="Scale of the key">${Object.keys(SKALEN).map((x) => `<option value="${x}"${(t?.skala ?? 'minor') === x ? ' selected' : ''}>${SKALA_TEXT[x]}</option>`).join('')}</select>
+${gruppeHtml([chipOpt('r-nurskala', 'skala', {}, 'SCALE', { an: nurSkala && !!t, titel: 'Show only the pitches of the key', aus: !!ohne })], 'Scale', 'schalter')}
+${tasteHtml('r-finde', 'finde', {}, 'FIND', { titel: 'Find the key that fits the notes of this pattern and set it' })}
 <span class="w-rtrenner"></span>
 <span class="w-etikett" title="These act on the selected steps (Shift and drag for a range, Ctrl and click for single ones), or on every note of the pattern when nothing is selected">NOTES</span>
 ${k('halb', -1, '−1', 'A semitone down (Alt+Down)')}${k('halb', 1, '+1', 'A semitone up (Alt+Up)')}${k('halb', -12, 'OCT−', 'An octave down (Alt+Shift+Down)')}${k('halb', 12, 'OCT+', 'An octave up (Alt+Shift+Up)')}
 ${k('stufe', -1, 'STEP−', 'One step of the key down', t ? aus : ' disabled')}${k('stufe', 1, 'STEP+', 'One step of the key up', t ? aus : ' disabled')}
 ${k('umkehr', -1, 'INV▼', 'Inversion: the highest note of every chord an octave down')}${k('umkehr', 1, 'INV▲', 'Inversion: the lowest note of every chord an octave up')}
-<button data-w="r-arp" data-a="arp" class="w-rknopf" title="Arpeggio: every chord becomes single steps, one note after the other"${aus}>ARP</button><select data-w="r-arpmodus" class="w-rknopf w-wahl" title="Order of the arpeggio" aria-label="Order of the arpeggio">${ARP_MODI.map((m) => `<option value="${m}"${arpModus === m ? ' selected' : ''}>${ARP_TEXT[m]}</option>`).join('')}</select>
+${tasteHtml('r-arp', 'arp', {}, 'ARP', { titel: 'Arpeggio: every chord becomes single steps, one note after the other', aus: !!aus })}<select data-w="r-arpmodus" class="w-wahl" title="Order of the arpeggio" aria-label="Order of the arpeggio">${ARP_MODI.map((m) => `<option value="${m}"${arpModus === m ? ' selected' : ''}>${ARP_TEXT[m]}</option>`).join('')}</select>
 ${k('tonart', 0, 'FIT', 'Move every note outside the key to the nearest pitch of the key', t ? aus : ' disabled')}
 ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` : ''}
 </div>`;
@@ -157,7 +181,8 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     const belegt = barBelegt(a.clip, a.takte, a.art);
     const L = leiste(a.takte, a.f);
     const erste = L.findIndex((b) => b.sichtbar), letzte = L.length - 1 - [...L].reverse().findIndex((b) => b.sichtbar);
-    return `<div class="w-rleiste" data-w="r-leiste">${L.map((b, i) => `<div data-w="r-takt" data-a="takt" data-n="${b.takt}" class="${klassen('w-rtakt', b.betont && 'betont', b.sichtbar && 'sichtbar', i === erste && 'von', i === letzte && 'bis')}" title="Show bar ${b.nr}">${b.nr}${belegt.has(b.takt) ? '<i></i>' : ''}</div>`).join('')}</div>`;
+    // every bar of the module is a master chip; the bars of the window are the active ones (filled in the colour of the track), a dot marks a bar that holds notes
+    return `<div class="w-rleiste" data-w="r-leiste">${gruppeHtml(L.map((b, i) => chipOpt('r-takt', 'takt', { n: b.takt }, b.nr, { an: b.sichtbar, punkt: belegt.has(b.takt), titel: `Show bar ${b.nr}`, extra: klassen('w-rtakt', b.betont && 'betont', b.sichtbar && 'sichtbar', i === erste && 'von', i === letzte && 'bis') })), 'Bars of the module')}</div>`;
   }
 
   const spaltenZahl = (a) => { const [von, bis] = fensterSpanne(a.f); return bis - von; };
@@ -186,7 +211,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     // a note of more than one step is tied into the next steps (note grid only: the 909 ignores note off)
     const ausw = new Set(a.ts.auswahl.map((k) => `${k.ton}:${k.quelle}`)), cur = a.ts.cursor;
     const fuellt = ZELLEN_FELDER.includes(a.feld) && ['vel', 'laenge', 'chance'].includes(a.feld);
-    return zs.map((z, i) => `<div data-w="zelle" data-a="zelle" data-ton="${z.ton}" data-schritt="${z.schritt}" data-quelle="${z.quelle}" class="${klassen('w-st', betontNr(z.schritt % a.aufl + 1) && 'betont', z.wiederholung && 'wiederholung', z.an && 'an', z.an && fuellt && 'mitfuell', z.rueck && 'w-rueck', !z.an && z.fort && 'fort', z.griff && 'griff', z.ende && 'ende', (ausw.has(`${z.ton}:${z.quelle}`) || (z.fort && ausw.has(`${z.ton}:${z.kopf}`))) && 'gewaehlt', cur && cur.ton === z.ton && cur.schritt === z.schritt && 'cursor')}">${zellInhalt(z, a.feld)}</div>`).join('');
+    return zs.map((z, i) => `<div data-w="zelle" data-a="zelle" data-ton="${z.ton}" data-schritt="${z.schritt}" data-quelle="${z.quelle}" class="${klassen('w-st sz', betontNr(z.schritt % a.aufl + 1) && 'betont viertel', z.wiederholung && 'wiederholung', z.an && 'an', z.an && fuellt && 'mitfuell', z.rueck && 'w-rueck', !z.an && z.fort && 'fort halten', z.griff && 'griff', z.ende && 'ende', (ausw.has(`${z.ton}:${z.quelle}`) || (z.fort && ausw.has(`${z.ton}:${z.kopf}`))) && 'gewaehlt', cur && cur.ton === z.ton && cur.schritt === z.schritt && 'cursor')}">${zellInhalt(z, a.feld)}</div>`).join('');
   }
 
   // The row head of a drum grid: the name (click plays it), LENGTH in steps (empty = pattern length), SWING in percent, direction (pendulum).
@@ -196,9 +221,9 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     const d = zeileDaten(a.clip, z.ton), aus = a.zust === 'muster' ? '' : ' disabled';
     return `${name}<input data-w="zeile-laenge" data-ton="${z.ton}" class="w-zin" inputmode="numeric" autocomplete="off" value="${d.schritte == null ? '' : zeilenLaengeInZellen(d.schritte, a.aufl)}" placeholder="${musterZellen(a.clip, a.aufl)}" title="Row length in steps of the view (empty: the pattern length)" aria-label="${esc(z.name)} length"${aus}>`
       + `<input data-w="zeile-swing" data-ton="${z.ton}" class="w-zin" inputmode="numeric" autocomplete="off" value="${d.swing ?? ''}" placeholder="0" title="Swing in percent: every second sixteenth is delayed" aria-label="${esc(z.name)} swing"${aus}>`
-      + `<button data-w="zeile-richtung" data-a="richtung" data-ton="${z.ton}" class="w-rknopf w-zrichtung${d.richtung === 'pendel' ? ' an' : ''}" aria-pressed="${d.richtung === 'pendel'}" title="Direction: every second pass runs backwards"${aus}>⇄</button>`
-      + `<button data-w="zeile-schieb" data-a="schieb" data-r="-1" data-ton="${z.ton}" class="w-rknopf w-zschieb" title="Shift this row one step earlier" aria-label="${esc(z.name)} one step earlier"${aus}>◀</button>`
-      + `<button data-w="zeile-schieb" data-a="schieb" data-r="1" data-ton="${z.ton}" class="w-rknopf w-zschieb" title="Shift this row one step later" aria-label="${esc(z.name)} one step later"${aus}>▶</button>`;
+      + `<button data-w="zeile-richtung" data-a="richtung" data-ton="${z.ton}" class="tb w-rknopf w-zrichtung${d.richtung === 'pendel' ? ' an' : ''}" aria-pressed="${d.richtung === 'pendel'}" title="Direction: every second pass runs backwards"${aus}>⇄</button>`
+      + `<button data-w="zeile-schieb" data-a="schieb" data-r="-1" data-ton="${z.ton}" class="tb w-rknopf w-zschieb" title="Shift this row one step earlier" aria-label="${esc(z.name)} one step earlier"${aus}>◀</button>`
+      + `<button data-w="zeile-schieb" data-a="schieb" data-r="1" data-ton="${z.ton}" class="tb w-rknopf w-zschieb" title="Shift this row one step later" aria-label="${esc(z.name)} one step later"${aus}>▶</button>`;
   }
   function bereichHtml(a) {
     const b = bereichDaten(st.projekt), von = (b.gesetzt ? b.von : 0) * a.aufl / 4, bis = (b.gesetzt ? b.bis : b.modul ?? a.takte * 4) * a.aufl / 4;
@@ -228,18 +253,19 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     const da = reglerVon(a).map((r) => r.nr);
     return [...new Set([...knopfSpuren(a.clip), ...a.ts.knoepfe])].filter((nr) => da.includes(nr)).sort((x, y) => x - y);
   };
-  const reglerName = (a, nr) => reglerVon(a).find((r) => r.nr === nr)?.name ?? `Knob ${nr}`;
+  const reglerName = (a, nr) => reglerVon(a).find((r) => r.nr === nr)?.name ?? `Param ${nr}`;
   function feldTabs(a) {
-    const fest = TABS[a.art].map((k) => `<button data-w="seq-wert-tab" data-a="feld" data-feld="${k}" class="w-rknopf${k === a.feld ? ' an' : ''}">${FELDER[k]}</button>`).join('');
+    const reiter = (feld, text) => chipOpt('seq-wert-tab', 'feld', { feld }, text, { an: feld === a.feld });
+    const fest = TABS[a.art].map((k) => reiter(k, FELDER[k]));
     const lanes = knopfLanes(a);
-    const knoepfe = lanes.map((nr) => `<button data-w="seq-wert-tab" data-a="feld" data-feld="k${nr}" class="w-rknopf${a.feld === `k${nr}` ? ' an' : ''}">${esc(reglerName(a, nr).toUpperCase())}</button>`).join('');
+    const knoepfe = lanes.map((nr) => reiter(`k${nr}`, reglerName(a, nr).toUpperCase()));
     const frei = reglerVon(a).filter((r) => !lanes.includes(r.nr));
-    const wahl = frei.length && a.zust === 'muster' ? `<select data-w="r-lane-neu" class="w-rknopf w-lane-neu" title="${RASTER_TEXT.laneNeuTitel}" aria-label="${RASTER_TEXT.laneNeuTitel}"><option value="">${RASTER_TEXT.laneNeu}</option>${frei.map((r) => `<option value="${r.nr}">${esc(r.name)}</option>`).join('')}</select>` : '';
-    return fest + knoepfe + wahl;
+    const wahl = frei.length && a.zust === 'muster' ? `<select data-w="r-lane-neu" class="w-lane-neu fd-leise" title="${RASTER_TEXT.laneNeuTitel}" aria-label="${RASTER_TEXT.laneNeuTitel}"><option value="">${RASTER_TEXT.laneNeu}</option>${frei.map((r) => `<option value="${r.nr}">${esc(r.name)}</option>`).join('')}</select>` : '';
+    return gruppeHtml([...fest, ...knoepfe], 'Value lane', 'reiter') + wahl;
   }
   // A knob lane: over all rows, a bar from the bottom for the knob position of the step; amber where the step holds its own value, dim where it plays the knob.
   function knopfHtml(a, nr) {
-    const weg = a.zust === 'muster' ? `<button data-w="r-lane-weg" data-a="lane-weg" data-n="${nr}" class="w-rknopf" title="${RASTER_TEXT.laneWeg}">×</button>` : '';
+    const weg = a.zust === 'muster' ? `<button data-w="r-lane-weg" data-a="lane-weg" data-n="${nr}" class="tb tb-klein tb-gefahr" title="${RASTER_TEXT.laneWeg}">×</button>` : '';
     const kopf = `<div class="w-werte" data-w="r-werte"><span class="w-etikett">${RASTER_TEXT.werte}</span>${feldTabs(a)}${weg}<span class="w-hinweis" data-w="r-hinweis">${RASTER_TEXT.hinweisAlle}</span></div>`;
     const zs = knopfZellen(a.spur, a.clip, a.f, a.info, nr);
     const zellenHtml2 = zs.map((z) => `<div data-w="wert" data-schritt="${z.schritt}" data-quelle="${z.quelle}" data-da="1" data-wert="${z.wert}" title="${Math.round(z.wert * 100)} %${z.eigen ? '' : ' (knob)'}" class="${klassen('w-val', 'w-kn-lane', betontNr(z.schritt % a.aufl + 1) && 'betont', z.eigen && 'eigen', z.wiederholung && 'wiederholung')}"><i style="height:${klemme(z.wert * 100, 3, 100).toFixed(1)}%"></i></div>`).join('');
@@ -275,7 +301,41 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     return kopf + lane(a, { html: FELDER[feld] }, zellenHtml2, 'w-ln-zaehlung');
   }
 
+  // Mount the groups the markup asked for: chipGruppe() (the master) for every place, and the shared "bars 1 2 4 all" chips for the VIEW place.
+  function baueGruppen() {
+    for (const p of host.querySelectorAll?.('[data-platz]') ?? []) {
+      const spec = platz[Number(p.dataset.platz)];
+      if (!spec) { p.remove(); continue; }
+      let knoten;
+      if (spec.bereich) {
+        const wahl = baueBereichWahl(null, { seite: sichtSeite, beiAenderung: () => { ctx.merke(SICHT_SCHLUESSEL, String(sicht)); zeichne(); } });
+        for (const b of wahl.knoten.querySelectorAll('button')) b.dataset.w = 'r-sicht';
+        knoten = wahl.knoten;
+      } else {
+        const an = spec.optionen.flatMap((o, i) => (o.an ? [i] : []));
+        const schalter = spec.art === 'schalter';
+        knoten = chipGruppe(spec.optionen.map((o, i) => ({ wert: i, text: o.text, titel: o.titel || undefined, aus: o.aus, ausbau: o.ausbau })),
+          { art: spec.art, beschriftung: spec.beschriftung, wert: schalter ? an : an.length > 1 ? an : an[0] }).knoten;
+      }
+      p.parentElement.insertBefore(knoten, p);
+      p.remove();
+    }
+  }
+  // The chip, key or tab that was pressed is gone after a redraw. A mouse click hands the focus back to the grid (so the keys of the grid go on working at once);
+  // a click from the keyboard (detail 0, also el.click()) puts it on the same chip again, found by its data attributes.
+  let tastaturKlick = false;
+  host.addEventListener('click', (e) => { tastaturKlick = !e.detail; }, true);   // a mouse or touch click has detail >= 1, el.click() and Enter / Space on a button 0
   function zeichne() {
+    const fok = typeof document !== 'undefined' ? document.activeElement : null;
+    const knopf = fok && fok !== host && fok.tagName === 'BUTTON' && host.contains?.(fok) ? fok : null;
+    const merkmale = knopf ? Object.entries(knopf.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${String(v).replace(/"/g, '\\"')}"]`).join('') : '';
+    platz = [];
+    zeichneRoh();
+    if (!knopf) return;
+    const neu = tastaturKlick && merkmale ? host.querySelector?.(`button${merkmale}`) : null;
+    (neu ?? host).focus?.({ preventScroll: true });
+  }
+  function zeichneRoh() {
     if (!st.sichtbar) { veraltet = true; return; }
     veraltet = false;
     kopfSchritt = null; kopfEls = [];
@@ -295,6 +355,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
       akt = null;
       const text = zust === 'gesperrt' && !clip ? RASTER_TEXT.gesperrt : !clip ? RASTER_TEXT.keinClip : RASTER_TEXT.laedt;
       host.innerHTML = `${kopfHtml(kopfA)}<p class="w-rtext" data-w="r-text">${text}</p>`;
+      baueGruppen();
       return;
     }
     const takte = (zelle ? null : modulTakte(st.projekt)) ?? klemme(Math.ceil(musterTakte(clip) - EPS), 1, MAX_TAKTE);   // D6: a module length that is no length of the top bar falls back to the pattern
@@ -316,7 +377,8 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
     akt = a;
     const hinweis = zelle ? RASTER_TEXT.zelle : zust === 'gesperrt' ? RASTER_TEXT.gesperrt : zust === 'strudel' ? JAM_TEXT.nurStrudel : '';
     const text = hinweis ? `<p class="w-rtext" data-w="r-text">${hinweis}</p>` : '';
-    host.innerHTML = `${kopfHtml(a)}${text}<div class="${klassen('w-raster', `sicht-${f.sicht}`, REIHEN_ART(art) && 'reihen', zust !== 'muster' && 'gesperrt')}" data-w="r-raster">${leisteHtml(a)}${a.zelle ? '' : bereichHtml(a)}${zaehlungHtml(a)}${zeilenHtml(a)}${wertHtml(a)}</div>`;
+    host.innerHTML = `${kopfHtml(a)}${text}<div class="${klassen('w-raster sz-vars', `sicht-${f.sicht}`, REIHEN_ART(art) && 'reihen', zust !== 'muster' && 'gesperrt')}" data-w="r-raster">${leisteHtml(a)}${a.zelle ? '' : bereichHtml(a)}${zaehlungHtml(a)}${zeilenHtml(a)}${wertHtml(a)}</div>`;
+    baueGruppen();
     setzeKopf(kopfSchrittJetzt(performance.now()));
   }
 
@@ -330,10 +392,10 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
   }
   function setzeKopf(schritt) {
     if (schritt === kopfSchritt) return;
-    for (const e of kopfEls) e.classList.remove('kopf');
+    for (const e of kopfEls) e.classList.remove('kopf', 'lauf');
     kopfSchritt = schritt;
     kopfEls = schritt === null ? [] : host.querySelectorAll(`[data-schritt="${schritt}"]`);
-    for (const e of kopfEls) e.classList.add('kopf');
+    for (const e of kopfEls) { e.classList.add('kopf'); if (e.classList.contains('sz')) e.classList.add('lauf'); }   // .lauf: the playhead of the step master (schritt.css)
   }
 
   // ----- gestures -----
@@ -388,7 +450,7 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
   }
   host.addEventListener('click', (e) => {
     const a = e.target?.closest?.('[data-a]');
-    if (!a || !akt && !['sicht'].includes(a.dataset.a)) return;
+    if (!a || !akt) return;
     if (a.dataset.a !== 'zelle') skipKlick = false;
     const n = Number(a.dataset.n);
     switch (a.dataset.a) {
@@ -407,7 +469,6 @@ ${t ? `<span class="w-hinweis" data-w="r-tonart">${esc(tonartText(t))}</span>` :
         mitFehler(() => sende(`${spur.name}: shift row`, schiebeBefehle(clip, ton, Number(a.dataset.r), akt.aufl)));
         break;
       }
-      case 'sicht': sicht = n; ctx.merke(SICHT_SCHLUESSEL, String(n)); zeichne(); break;
       case 'zurueck': akt.ts.start = blaettere(akt.f, -1, akt.takte).start; zeichne(); break;
       case 'vor': akt.ts.start = blaettere(akt.f, 1, akt.takte).start; zeichne(); break;
       case 'takt': akt.ts.start = taktWahl(akt.f, n, akt.takte).start; zeichne(); break;

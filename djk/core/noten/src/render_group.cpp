@@ -1,4 +1,4 @@
-// Pitch-only render of the engine `teilton-2`: a port of the pitch edit of m21_k_teilton.py as BERICHT_teilton2.md section 8, B states it
+// Pitch-only render of the engine `teilton-3`: a port of the pitch edit of m21_k_teilton.py as BERICHT_teilton2.md section 8, B states it
 // (steps 6 to 13, without the time edit): edit groups, shift per sample with raised cosine ramps, the oscillator bank of the moved partials
 // and y = x - h + h'. The envelope and phase readings are in hull.cpp and phase.cpp. What differs from the numpy prototype, and why:
 //  - the fundamental phase and the partials are per channel (A5 analyses against the partial 1 of each channel, as the prototype does);

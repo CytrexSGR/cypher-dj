@@ -37,3 +37,42 @@ test('the grid has one line per beat and marks every bar start with its number',
   assert.deepEqual(r.filter((x) => x.eins).map((x) => [x.beat, x.takt]), [[0, 1], [4, 2], [8, 3], [12, 4]]);
   assert.deepEqual(raster(4).filter((x) => x.eins).map((x) => x.takt), [1]);
 });
+
+// /loop rec: the tap of the recording (quelle, alias summe) becomes the abgriff field of /k/loop/rec
+import { loopRec } from '../areas/live/loop_wave.ts';
+function recLauf(body) {
+  const gesendet = [];
+  const antwort = {};
+  const dies = {
+    id: 0, gesendet: 0, proTakt: () => 4, quelle: () => 'andreas',
+    kern: { sende: (adresse, felder) => gesendet.push([adresse, felder]) },
+    warteQuittung: async () => ({ status: 2 }),
+    json: (a, code, j) => { antwort.code = code; antwort.j = j; },
+  };
+  return loopRec.call(dies, { aktion: 'rec', beats: 4, name: 'x', ...body }, {}).then(() => ({ gesendet, antwort }));
+}
+
+test('rec: quelle names the tap, summe is the alias for strom_summe, the default is strom1', async () => {
+  for (const q of ['strom1', 'strom_summe', 'container/1', 'container/2', 'container/3', 'container/4', 'master']) {
+    const r = await recLauf({ quelle: q });
+    assert.equal(r.antwort.code, 200, q);
+    assert.equal(r.gesendet[0][1].abgriff, q);
+    assert.equal('summe' in r.gesendet[0][1], false, 'the old field is gone');
+  }
+  assert.equal((await recLauf({ summe: true })).gesendet[0][1].abgriff, 'strom_summe');
+  assert.equal((await recLauf({ summe: 1 })).gesendet[0][1].abgriff, 'strom_summe');
+  assert.equal((await recLauf({ summe: false })).gesendet[0][1].abgriff, 'strom1');
+  assert.equal((await recLauf({})).gesendet[0][1].abgriff, 'strom1');
+});
+
+test('rec: unknown quelle is unbekannte_quelle, quelle with summe is argument_doppelt, nothing reaches the kern', async () => {
+  for (const q of ['x', 'container/5', 'Master', '', 7]) {
+    const r = await recLauf({ quelle: q });
+    assert.deepEqual([r.antwort.code, r.antwort.j.fehler], [400, 'unbekannte_quelle'], String(q));
+    assert.equal(r.gesendet.length, 0);
+  }
+  const r = await recLauf({ quelle: 'master', summe: true });
+  assert.deepEqual([r.antwort.code, r.antwort.j.fehler], [400, 'argument_doppelt']);
+  assert.equal(r.gesendet.length, 0);
+  assert.equal((await recLauf({ summe: 2 })).antwort.code, 400);
+});

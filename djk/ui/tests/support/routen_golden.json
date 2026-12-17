@@ -1,5 +1,5 @@
 {
- "n": 243,
+ "n": 258,
  "tabelle": [
   "POST /seite/fehler",
   "GET /strom",
@@ -104,6 +104,16 @@
   "POST /import/datei",
   "POST /import/pfad",
   "GET /dateisystem/ordner",
+  "GET /einstellungen/senken",
+  "GET /einstellungen/erststart",
+  "GET /einstellungen/erststart/stand",
+  "POST /einstellungen/erststart/abschluss",
+  "POST /einstellungen/erststart/ueberspringen",
+  "GET /einstellungen",
+  "POST /einstellungen/anwenden",
+  "* (muster)",
+  "GET /bausteine",
+  "POST (muster)",
   "POST /bibliothek/bauen",
   "GET /bibliothek/stand",
   "GET /bibliothek/midi",
@@ -246,6 +256,8 @@
   "GET /loopdeck/effekte",
   "POST /loopdeck/leeren",
   "POST /loopdeck/neu",
+  "POST /loopdeck/mitschnitt",
+  "GET /loopdeck/mitschnitt",
   "GET /maschine/stand",
   "POST /maschine/neu",
   "POST /maschine/leeren",
@@ -257,15 +269,22 @@
   "POST /maschine/noten",
   "POST /maschine/schritt",
   "POST /maschine/muster",
+  "POST /maschine/zufall",
+  "POST /maschine/mutiere",
+  "POST /maschine/midi_hinaus",
+  "POST /maschine/midi_herein",
   "POST /maschine/note",
   "POST /maschine/aufnahme",
   "POST /maschine/aufnahme_zurueck",
+  "POST /maschine/aufnahme_quant",
+  "POST /maschine/aufnahme_nachquant",
   "POST /maschine/befehle",
   "POST /maschine/live",
   "POST /maschine/kanal",
   "POST /maschine/text",
   "POST /maschine/modul",
   "POST /maschine/ins_studio",
+  "POST /maschine/werkboxen",
   "GET /maschine/boxen",
   "GET /maschine/verlauf",
   "GET /maschine/text",
@@ -334,6 +353,7 @@
   "GET /vox/woerter",
   "POST /vox/loop",
   "GET /kits",
+  "GET /kits/welle",
   "GET /kits/klaenge",
   "GET /kits/export",
   "POST /kits/import",
@@ -346,6 +366,18 @@
   "POST /kits/pad_bearbeiten",
   "POST /kits/klang_einstellen",
   "POST /kits/stimmen",
+  "GET /rack/zustand",
+  "POST /rack/kit_waehlen",
+  "POST /rack/pad_setzen",
+  "POST /rack/pad_einstellen",
+  "POST /rack/rueckgaengig",
+  "POST /rack/auswahl",
+  "GET /rack/messung",
+  "POST /rack/anspielen",
+  "POST /rack/resample",
+  "POST /rack/pad_aus_schnitt",
+  "GET /rack/aufnahme",
+  "POST /rack/aufnahme",
   "GET /wave/lies",
   "GET /wave/vorhoer",
   "GET /wave/spitzen",
@@ -410,6 +442,8 @@
   "GET (muster)",
   "POST (muster)",
   "POST (muster)",
+  "GET (muster)",
+  "POST (muster)",
   "GET /geraete",
   "POST /geraete/eingang",
   "POST /geraete/midi",
@@ -428,6 +462,8 @@
   "POST /controller/stellung",
   "POST /controller/programm",
   "POST /controller/fokus/tasten",
+  "GET /controller/fokus/ring",
+  "POST /controller/fokus/schritt",
   "POST /controller/fokus",
   "GET /controller/pult",
   "POST /controller/ansicht",
@@ -439,6 +475,20 @@
   "POST /lernen/host/loeschen",
   "GET /register/ziele",
   "GET /register",
+  "POST /presets/hoerbank/start",
+  "POST /presets/hoerbank/spiele",
+  "POST /presets/hoerbank/stopp",
+  "POST /presets/hoerbank/umschalten",
+  "POST /presets/hoerbank/weiter",
+  "POST /presets/hoerbank/zurueck",
+  "POST /presets/hoerbank/ende",
+  "POST /presets/hoerbank/gehe",
+  "POST /presets/hoerbank/ausgang",
+  "POST /presets/hoerbank/urteil",
+  "POST /presets/hoerbank/notiz",
+  "POST /presets/hoerbank/zuruecknehmen",
+  "GET /presets/hoerbank/stand",
+  "GET /presets/hoerbank/urteile",
   "POST /presets/vorhoeren",
   "GET /presets/export",
   "POST /presets/import",
@@ -1224,6 +1274,45 @@
    "p": "/app.js",
    "code": 200,
    "art": "text/javascript; charset=utf-8"
+  },
+  {
+   "m": "GET",
+   "p": "/rack/zustand",
+   "code": 404,
+   "art": "application/json; charset=utf-8",
+   "fehler": "kit_unbekannt",
+   "form": {
+    "fehler": "string",
+    "grund": "string",
+    "ok": "boolean",
+    "text": "string"
+   }
+  },
+  {
+   "m": "GET",
+   "p": "/rack/messung",
+   "code": 400,
+   "art": "application/json; charset=utf-8",
+   "fehler": "argument_ungueltig",
+   "form": {
+    "fehler": "string",
+    "grund": "string",
+    "ok": "boolean",
+    "text": "string"
+   }
+  },
+  {
+   "m": "GET",
+   "p": "/kits/welle",
+   "code": 400,
+   "art": "application/json; charset=utf-8",
+   "fehler": "kit_name_ungueltig",
+   "form": {
+    "fehler": "string",
+    "grund": "string",
+    "ok": "boolean",
+    "text": "string"
+   }
   },
   {
    "m": "POST",
@@ -3407,6 +3496,158 @@
    "fehler": "methode",
    "form": {
     "fehler": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/kit_waehlen",
+   "kopf": "json",
+   "code": 400,
+   "art": "application/json; charset=utf-8",
+   "fehler": "argument_ungueltig",
+   "form": {
+    "fehler": "string",
+    "grund": "string",
+    "ok": "boolean",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/kit_waehlen",
+   "kopf": "text",
+   "code": 415,
+   "art": "application/json; charset=utf-8",
+   "fehler": "nur_json",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/kit_waehlen",
+   "kopf": "fremd",
+   "code": 403,
+   "art": "application/json; charset=utf-8",
+   "fehler": "fremde_herkunft",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/pad_setzen",
+   "kopf": "json",
+   "code": 400,
+   "art": "application/json; charset=utf-8",
+   "fehler": "ausserhalb_bereich",
+   "form": {
+    "fehler": "string",
+    "grund": "string",
+    "ok": "boolean",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/pad_setzen",
+   "kopf": "text",
+   "code": 415,
+   "art": "application/json; charset=utf-8",
+   "fehler": "nur_json",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/pad_setzen",
+   "kopf": "fremd",
+   "code": 403,
+   "art": "application/json; charset=utf-8",
+   "fehler": "fremde_herkunft",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/pad_einstellen",
+   "kopf": "json",
+   "code": 400,
+   "art": "application/json; charset=utf-8",
+   "fehler": "ausserhalb_bereich",
+   "form": {
+    "fehler": "string",
+    "grund": "string",
+    "ok": "boolean",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/pad_einstellen",
+   "kopf": "text",
+   "code": 415,
+   "art": "application/json; charset=utf-8",
+   "fehler": "nur_json",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/pad_einstellen",
+   "kopf": "fremd",
+   "code": 403,
+   "art": "application/json; charset=utf-8",
+   "fehler": "fremde_herkunft",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/rueckgaengig",
+   "kopf": "json",
+   "code": 404,
+   "art": "application/json; charset=utf-8",
+   "fehler": "kit_unbekannt",
+   "form": {
+    "fehler": "string",
+    "grund": "string",
+    "ok": "boolean",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/rueckgaengig",
+   "kopf": "text",
+   "code": 415,
+   "art": "application/json; charset=utf-8",
+   "fehler": "nur_json",
+   "form": {
+    "fehler": "string",
+    "text": "string"
+   }
+  },
+  {
+   "m": "POST",
+   "p": "/rack/rueckgaengig",
+   "kopf": "fremd",
+   "code": 403,
+   "art": "application/json; charset=utf-8",
+   "fehler": "fremde_herkunft",
+   "form": {
+    "fehler": "string",
+    "text": "string"
    }
   },
   {

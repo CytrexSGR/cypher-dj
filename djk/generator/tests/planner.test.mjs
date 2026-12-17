@@ -71,7 +71,7 @@ test('unbekannter Klang wird gemeldet und nicht geschickt; gain wird velocity; n
   assert.deepEqual([...unbekannt], ['xyz']);
   const evs = w.fenster().flatMap((x) => x.evs).filter((e) => e.beat < 8);
   assert.deepEqual(evs.map((e) => [e.beat, e.note]), [[4, 0], [6, 2], [7, 2]]);   // hh:3 → 3 mod 2 = hh:1
-  assert.equal(evs[0].velocity, 0.5);
+  assert.equal(evs[0].velocity, 1, 'gain is no longer folded into velocity on a kit stream (W2-D)');
 });
 
 test('Negativ-Kontrolle: ohne Muster ein leeres Fenster (Stille ersetzt), keine Ereignisse', () => {
@@ -118,21 +118,21 @@ test('Bundles bleiben mit Schwanz unter 1 400 Bytes und lückenlos', () => {
   assert.equal(f.flatMap((x) => x.evs).length, 40);
 });
 
-test('unbekannte Strudel-Felder werden gemeldet (crush), bekannte nicht (speed seit P3-kit)', () => {
+test('unbekannte Strudel-Felder werden gemeldet (hpenv), bekannte nicht (speed seit P3-kit, crush seit W2-D)', () => {
   const w = welt();
-  w.p.setze(m('s("bd").speed(2).crush(4).begin(0.5).gain(0.8)'), -Infinity);
+  w.p.setze(m('s("bd").speed(2).crush(4).hpenv(2).begin(0.5).gain(0.8)'), -Infinity);
   w.p.takt(0);
-  assert.deepEqual([...w.p.felder], ['crush']);
+  assert.deepEqual([...w.p.felder], ['hpenv']);
 });
 
 // Task 1.4 Review Fund 1: Felder sammeln über alle Takte des Musters, nicht nur bis zur ersten Meldung
 test('Felder eines späten Zweigs (alle 4 Takte) kommen nach dem ersten Takt noch dazu', () => {
   const w = welt();
-  w.p.setze(m('stack(s("bd").lpf(800), s("<~ ~ ~ bd>").room(0.3))'), -Infinity);
+  w.p.setze(m('stack(s("bd").hpenv(2), s("<~ ~ ~ bd>").size(0.3))'), -Infinity);
   w.p.takt(0);
-  assert.deepEqual([...w.p.felder], ['cutoff']);
+  assert.deepEqual([...w.p.felder], ['hpenv']);
   for (let n = 1; n < 6; n++) w.p.takt(n);
-  assert.deepEqual([...w.p.felder].sort(), ['cutoff', 'room']);
+  assert.deepEqual([...w.p.felder].sort(), ['hpenv', 'roomsize']);
 });
 
 // Fund 2: ein neues Muster verdrängt die Felder des alten
@@ -140,7 +140,7 @@ test('zwei Musterwechsel vor dem nächsten Takt: Felder des verdrängten Musters
   const w = welt();
   w.p.setze(m('s("bd")'), -Infinity);
   w.p.takt(0);
-  w.p.setze(m('s("bd").lpf(800)'), 1);
+  w.p.setze(m('s("bd").hpenv(2)'), 1);
   w.p.setze(m('s("bd").gain(0.8)'), 1.5);
   w.p.takt(1);
   assert.deepEqual([...w.p.felder], []);

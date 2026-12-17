@@ -20,29 +20,20 @@
 .ldg-szenen .ld-szene { flex: 1 1 0; min-height: 22px; }
 
 /* the lane strip: a long fader with its meter at the left; at the right the knob rows HI MID LOW and COLOR HALL DLY, the keys M S and the keys 1 2 3.
-   Do not use the class names of the mixer strip (.knopf, .kill, .knoepfe, .fxzuweisung): style.css has rules for them under .zug. */
+   Knobs, keys, meter and fader are the masters (bedien/): .knopf, .tb, .meter, input[type=range]; this file only sizes and places them.
+   Do not use the other class names of the mixer strip (.kill, .knoepfe, .knopfzeile, .fxzuweisung): style.css has rules for them under .zug. */
 .spalte .zug { display: grid; grid-template-columns: 34px minmax(0, 1fr); grid-template-rows: auto auto auto auto; align-content: space-between; column-gap: 6px; row-gap: 4px; min-width: 0; box-sizing: border-box; padding: 4px 4px 0; }
 .spalte[data-variante="voll"] .zug { height: 150px; }
 .zug .zug-vf { grid-row: 1 / 5; display: flex; gap: 4px; justify-content: center; min-height: 0; }
-.zug .meter.senkrecht { position: relative; flex: 0 0 6px; width: 6px; height: 100%; border-radius: 2px; background: #0a0b0e; overflow: hidden; }
-.zug .meter.senkrecht i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(to top, var(--gut, #58d66b) 70%, var(--warn, #ffb020) 88%, var(--rec, #ff4d5e)); }
-.zug .zug-fader { flex: 0 0 18px; width: 18px; height: 100%; margin: 0; writing-mode: vertical-lr; direction: rtl; accent-color: var(--text, #e8e8ec); }
+.zug .meter.senkrecht { flex: 0 0 6px; height: 100%; --meter-breite: 6px; --meter-radius: 2px; --meter-warn-bis: 88%; --meter-kill: var(--rec, #ff4d5e); }   /* master meter (bedien/meter.css): size and zones only */
+.zug .zug-fader { flex: 0 0 18px; width: 18px; height: 100%; margin: 0; writing-mode: vertical-lr; direction: rtl; --fader-richtung: to top; --fader-strich-form: calc(100% - 8px) 2px; }   /* vertical range input (bedien/bedien.css) */
 .zug .zug-knoepfe { display: flex; gap: 4px; justify-content: space-between; min-width: 0; }
 .zug .zug-einheit { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
-.zug .zug-knopf { width: 28px; height: 28px; cursor: ns-resize; touch-action: none; }
-.zug .zug-knopf svg { width: 100%; height: 100%; display: block; }
-.zug .zug-knopf .ring { fill: var(--panel2, #1c1f27); stroke: var(--line, #2a2d36); stroke-width: 5; }
-.zug .zug-knopf .zeiger { stroke: var(--text, #e8e8ec); stroke-width: 5; stroke-linecap: round; }
-.zug .zug-knopf.gegriffen .ring { stroke: var(--sel, #7fb6ff); }
+.zug .zug-knopf { width: 28px; height: 28px; }   /* master knob (.knopf, bedien/bedien.css): only the size is its own */
 .zug .zug-name { font-size: 8px; font-weight: 800; letter-spacing: .06em; color: var(--dim, #8a8d98); white-space: nowrap; }
 .zug .zug-name.color-an { color: var(--warn, #ffb020); }   /* the COLOR knob names the chosen COLOR type in its colour, as on a mixer channel */
 .zug .zug-msr, .zug .zug-fxreihe { display: flex; gap: 3px; }
-.zug .zug-m, .zug .zug-s, .zug .zug-fx { flex: 1 1 0; min-width: 0; height: 18px; padding: 0; border: 1px solid var(--line, #2a2d36); border-radius: 4px; background: transparent; font-size: 9px; font-weight: 800; color: var(--dim, #8a8d98); cursor: pointer; }
-.zug .zug-m.an { background: var(--warn, #ffb020); border-color: var(--warn, #ffb020); color: #111; }
-.zug .zug-s.an { background: var(--sel, #7fb6ff); border-color: var(--sel, #7fb6ff); color: #111; }
-.zug .zug-fx[data-einheit="1"].an { background: var(--text, #e8e8ec); border-color: var(--text, #e8e8ec); color: #0e0f12; }   /* the colours of the 1 2 3 keys of a mixer channel */
-.zug .zug-fx[data-einheit="2"].an { background: var(--warn, #ffb020); border-color: var(--warn, #ffb020); color: #0e0f12; }
-.zug .zug-fx[data-einheit="3"].an { background: var(--l2); border-color: var(--l2); color: #0e0f12; }   /* FX3 = Remix, its colour */
+.zug .zug-m, .zug .zug-s, .zug .zug-fx { --tb-hoehe: 18px; flex: 1 1 0; min-width: 0; padding: 0; font-size: 9px; letter-spacing: 0; }   /* master keys (.tb: M .tb-mute, S .tb-solo, 1 2 3 .tb-fx) */
 
 /* The bottom area (mockup v6): tabs CLIP | DEVICES, 300 px; CLIP = cell properties and the clip editor side by side, each pane scrolls inside.
    The editor and dock styles key on #session-unten (editor.css, dock/dock.css, werkbank/mix.css): one pop-up at a time. */
@@ -59,7 +50,7 @@
 #session-unten .pr-chip { width: 12px; height: 12px; border-radius: 3px; background: var(--cf, var(--a)); }
 #session-unten .pr { display: flex; align-items: center; gap: 8px; margin: 4px 0; min-width: 0; }
 #session-unten .pr > label, #session-unten .ed-zeile > .pr > label { flex: 0 0 72px; font-size: 9px; font-weight: 800; letter-spacing: .12em; color: var(--dim); }
-#session-unten input { min-width: 0; background: var(--bg, #0e0f12); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font-size: 12px; }
+#session-unten { --feld-pad-x: 6px; }   /* fields of the master (bedien/field.css) */
 #session-unten input[type="number"] { width: 72px; }
 #session-unten input:disabled, #session-unten button:disabled { opacity: .4; cursor: default; }
 #session-unten .ed-einheit { font-size: 10px; color: var(--dim); }

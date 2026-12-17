@@ -162,7 +162,7 @@ test('the header offers STEPS 4, 8, 16, the tools and the page buttons', async (
   await zeigen();
   assert.deepEqual(alle('seq-schritte').map((b) => b.textContent), ['4', '8', '16']);
   assert.ok(alle('seq-schritte')[2].classList.contains('an'), '16 steps per bar is the default');
-  assert.deepEqual(alle('r-sicht').map((b) => b.textContent), ['1', '2', '4']);
+  assert.deepEqual(alle('r-sicht').map((b) => b.textContent), ['1', '2', '4', 'all']);
   assert.deepEqual(alle('seq-werkzeug').map((b) => b.dataset.n), ['draw', 'erase', 'fill']);
   assert.equal(alle('seq-fuell').length, 0, 'the fill step shows with the FILL tool');
   werkzeug('fill').dispatch('click');
@@ -209,7 +209,7 @@ test('VIEW and PAGE over a module of 64 bars: 1, 2 or 4 bars a page, the bar str
   await zeigen();
   assert.equal(alle('r-takt').length, 64);
   assert.equal($w('r-fenster').textContent, 'BAR 1 – 2');
-  alle('r-sicht').find((b) => Number(b.dataset.n) === 4).dispatch('click');
+  alle('r-sicht').find((b) => b.dataset.maBereich === '4').dispatch('click');
   assert.equal($w('r-fenster').textContent, 'BAR 1 – 4');
   assert.equal(alle('zelle').filter((z) => Number(z.dataset.ton) === 36).length, 64);
   for (let i = 0; i < 20; i++) alle('seq-seite').find((b) => Number(b.dataset.richtung) === 1).dispatch('click');

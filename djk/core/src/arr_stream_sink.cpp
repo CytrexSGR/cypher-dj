@@ -32,6 +32,12 @@ void ArrStromSenke::block(int spur, int64_t, int m, float* l, float* r) noexcept
   aktiv_[spur].store(laut, std::memory_order_relaxed);
 }
 
+const float* ArrStromSenke::send(int spur, int s, int kanal) const noexcept {
+  const int e = strom_von(spur);
+  if (e < 0 || s < 0 || s >= ERZ_SENDS || !q_.snd.da[s][e]) return nullptr;
+  return kanal == 0 ? q_.snd.l[s][e] : q_.snd.r[s][e];
+}
+
 bool ArrStromSenke::leer(int spur) const noexcept {
   if (strom_von(spur) < 0) return true;
   return !aktiv_[spur].load(std::memory_order_relaxed);

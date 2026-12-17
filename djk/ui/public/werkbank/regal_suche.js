@@ -57,7 +57,7 @@ export function bindeSuche(ctx, { kopf, host, tabHost, bauer, zeigeAlle = () => 
   feld.setAttribute('title', SUCHE_TEXT.hinweis);
   host.setAttribute('tabindex', '-1'); host.style.outline = 'none';   // a click on a row that takes no focus itself leaves the focus in the hits: Escape still reaches the search
   const inRegal = (z) => (imRegal ? imRegal(z) : kopf.contains(z) || host.contains(z));
-  const knopf = markiere(el('button', 'w-such-passt', SUCHE_TEXT.passt), 'suche-passt'); knopf.type = 'button';
+  const knopf = markiere(el('button', 'w-such-passt tb tb-klein', SUCHE_TEXT.passt), 'suche-passt'); knopf.type = 'button';
   kopf.append(feld, knopf);
   // FITS counts only while a module is open (the server has nothing to fit to without one): the toggle and the query both use this
   const passtAn = () => passt && !!st.projekt;

@@ -246,6 +246,15 @@ fn pad_familie_haelt_die_knopfnummern_1_bis_5() {
     assert_eq!(gesehen, 4, "juno-pad, -hall, -echo, -dyn");
 }
 
+/// The node `id` is a regler or one of its inputs (the sources of the edges into it, up to 8 steps back) is.
+fn stammt_von_regler(j: &serde_json::Value, k: &[(String, String)], id: &str, tiefe: usize) -> bool {
+    if knoten(j).iter().any(|r| r["id"] == id && r["art"] == "regler") {
+        return true;
+    }
+    tiefe < 8 && k.iter().filter(|(_, nach)| nach.split('.').next() == Some(id)).any(|(von, _)| stammt_von_regler(j, k, von.split('.').next().unwrap(),
+        tiefe + 1))
+}
+
 #[test]
 fn delay_und_hall_mix_haengen_an_einem_knopf() {
     let mut geprueft = 0;
@@ -258,10 +267,8 @@ fn delay_und_hall_mix_haengen_an_einem_knopf() {
             let ziel = format!("{id}.mix");
             let speisende: Vec<&String> = k.iter().filter(|(_, nach)| *nach == ziel).map(|(von, _)| von).collect();
             assert!(!speisende.is_empty(), "{name}: {} node {id} has a fixed mix, wire a regler to {ziel}", n["art"]);
-            let von_regler = speisende.iter().any(|v| {
-                let q = v.split('.').next().unwrap();
-                knoten(&j).iter().any(|r| r["id"] == q && r["art"] == "regler")
-            });
+            // a knob may reach the mix through a clamp or a modulation sum (rawline-stimme: knob + LFO term): trace the edges back to a regler
+            let von_regler = speisende.iter().any(|v| stammt_von_regler(&j, &k, v.split('.').next().unwrap(), 0));
             assert!(von_regler, "{name}: {ziel} is fed by {speisende:?}, not by a regler");
             geprueft += 1;
         }
@@ -306,7 +313,33 @@ const LOWLINE_LEGATO: &str = concat!(
     "the slide acts only on a legato note (a note that starts while the previous one is held); the probe plays one single note ",
     "(tests/lowline_stimme.rs plays the slide on two legato notes)"
 );
+const RAWLINE_AKZENT_AUS: &str = concat!(
+    "Accent, Accent decay and Accent sweep act only on a note with the latched Accent step k25 set; the probe plays one plain note ",
+    "(tests/rawline_stimme.rs zeile_3, zeile_4 and k14_accent_decay_haelt_den_akzentimpuls_laenger and reverb_ffi/tests/bk_rawline_instanz.rs play the accent)"
+);
+const RAWLINE_SCHICHT_AUS: &str = concat!(
+    "the layer knobs act only through the layer level k18, which the probe leaves at its default 0 (the layer is silent); ",
+    "tests/rawline_stimme.rs zeile_6_unison_7_spread_1 and schichtpegel_0 play the layer and the unison"
+);
+const RAWLINE_ECHO_AUS: &str = concat!(
+    "the echo knobs act only through the echo mix k29, which the probe leaves at its default 0 (dry only); ",
+    "tests/rawline_stimme.rs echo_mix_0_ist_trocken plays time, feedback, width and the cuts"
+);
+const RAWLINE_MOD_AUS: &str = concat!(
+    "a modulator acts only with a target and a depth: the probe leaves the target Off and the depth 0, where the LFO is not heard ",
+    "(tests/rawline_stimme.rs mod1_*, mod2_* play rate, shape, sync, mode and target)"
+);
+const RAWLINE_BAND_AUS: &str = concat!(
+    "the band knobs act through the bands: the probe sweeps them at the default Band mix 0, where the bands are bypassed, so the resonator, character, ",
+    "input, drives, gains and edges are dead there and Band solo changes nothing audible; ",
+    "tests/rawline_stimme.rs band_knoepfe_wirken_bei_band_mix_1 (k52..k54, k59..k61), band_solo_*, die_split_knoepfe_*, mod_ziel_band_drive_* and band_mix_0_* \
+        play them"
+);
 const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
+    ("rawline-stimme", 52, RAWLINE_BAND_AUS), ("rawline-stimme", 53, RAWLINE_BAND_AUS), ("rawline-stimme", 54, RAWLINE_BAND_AUS),
+    ("rawline-stimme", 56, RAWLINE_BAND_AUS), ("rawline-stimme", 57, RAWLINE_BAND_AUS), ("rawline-stimme", 58, RAWLINE_BAND_AUS),
+    ("rawline-stimme", 59, RAWLINE_BAND_AUS), ("rawline-stimme", 60, RAWLINE_BAND_AUS), ("rawline-stimme", 61, RAWLINE_BAND_AUS),
+    ("rawline-stimme", 62, RAWLINE_BAND_AUS), ("rawline-stimme", 63, RAWLINE_BAND_AUS), ("rawline-stimme", 64, RAWLINE_BAND_AUS),
     ("synth-phoenix", 15, "Sound B is heard only while Morph is above 0; the probe leaves Morph at its default 0, where the output is sound A alone (tests/synth_phoenix.rs compares the two ends of Sound B at Morph 1)"),
     ("drums-909", 27, "the filter resonance acts only while the DJ filter is engaged; the probe leaves the filter at its neutral position 0.5, where it is bypassed"),
     ("drums-808", 29, "the filter resonance acts only while the DJ filter is engaged; the probe leaves the filter at its neutral position 0.5, where it is bypassed"),
@@ -319,6 +352,20 @@ const REGLER_OHNE_WIRKUNG_AUF_DER_PROBE: &[(&str, usize, &str)] = &[
         "(tests/lowline_stimme.rs sub_mode_k15 plays it)"
     )),
     ("lowline-stimme", 26, LOWLINE_LEGATO),
+    ("rawline-stimme", 5, RAWLINE_AKZENT_AUS), ("rawline-stimme", 14, RAWLINE_AKZENT_AUS), ("rawline-stimme", 15, RAWLINE_AKZENT_AUS),
+    ("rawline-stimme", 16, concat!(
+        "Slide time acts only on a slide note (a legato note with the latched Slide step k26 set); the probe plays one single plain note ",
+        "(tests/rawline_stimme.rs zeile_5 and reverb_ffi/tests/bk_rawline_instanz.rs play the slide)"
+    )),
+    ("rawline-stimme", 19, RAWLINE_SCHICHT_AUS), ("rawline-stimme", 20, RAWLINE_SCHICHT_AUS), ("rawline-stimme", 21, RAWLINE_SCHICHT_AUS),
+    ("rawline-stimme", 22, RAWLINE_SCHICHT_AUS), ("rawline-stimme", 27, RAWLINE_SCHICHT_AUS),
+    ("rawline-stimme", 28, RAWLINE_ECHO_AUS), ("rawline-stimme", 30, RAWLINE_ECHO_AUS), ("rawline-stimme", 32, RAWLINE_ECHO_AUS),
+    ("rawline-stimme", 33, RAWLINE_ECHO_AUS), ("rawline-stimme", 34, RAWLINE_ECHO_AUS),
+    ("rawline-stimme", 38, RAWLINE_MOD_AUS), ("rawline-stimme", 39, RAWLINE_MOD_AUS), ("rawline-stimme", 40, RAWLINE_MOD_AUS),
+    ("rawline-stimme", 41, RAWLINE_MOD_AUS), ("rawline-stimme", 42, RAWLINE_MOD_AUS), ("rawline-stimme", 43, RAWLINE_MOD_AUS),
+    ("rawline-stimme", 44, RAWLINE_MOD_AUS), ("rawline-stimme", 45, RAWLINE_MOD_AUS), ("rawline-stimme", 46, RAWLINE_MOD_AUS),
+    ("rawline-stimme", 47, RAWLINE_MOD_AUS), ("rawline-stimme", 48, RAWLINE_MOD_AUS), ("rawline-stimme", 49, RAWLINE_MOD_AUS),
+    ("rawline-stimme", 50, RAWLINE_MOD_AUS), ("rawline-stimme", 51, RAWLINE_MOD_AUS),
     ("lowline-stimme", 31, LOWLINE_LEGATO),
     ("lowline-stimme", 28, "Pitch env decay shapes the pitch envelope; the probe leaves Pitch env depth at its default 0, where there is no envelope"),
     ("wavetable-chor", 8, WAVE_HUELLE_AUS),

@@ -58,13 +58,16 @@ run() { : > "$LOG"; PATH="$T/stubbin:$PATH" HOME="$T/home" CYPHERDJ_UID=${CYPHER
 run "$CJ" start
 [ "$RC" = 0 ]; check $? "start rc 0 (rc $RC)"
 grep -qx "djk-starter " "$LOG"; check $? "start runs djk-starter"
-grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --strudel --instrumente --bk-stroeme --melodie baukasten --bass rb338" "$LOG"
+grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG"
 check $? "start args: sink, no Surge adds baukasten/rb338"
+
+# the wrapper no longer names the blocks: they come from the autostart settings (djk-start --autostart-vorgaben, defaults strudel, instruments, bk streams)
+! grep -q -- '--strudel\|--instrumente\|--bk-stroeme' "$LOG"; check $? "start passes none of --strudel, --instrumente, --bk-stroeme (the settings decide)"
 
 # with Surge
 mkdir -p "$T/home/.local/lib/cypherdj/lv2/Surge XT.lv2"; : > "$T/home/.local/lib/cypherdj/lv2/Surge XT.lv2/manifest.ttl"
 run "$CJ" start
-grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --strudel --instrumente --bk-stroeme" "$LOG"
+grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --autostart-vorgaben" "$LOG"
 check $? "start args with Surge: no melodie/bass override"
 rm -rf "$T/home/.local"
 
@@ -77,6 +80,27 @@ STUB_PACTL_FAIL=1 run "$CJ" start
 grep -q '^djk-start ' "$LOG" && ! grep -q -- '--master\|--ton-frei' "$LOG"
 check $? "no sink (pactl fails): no --master/--ton-frei"
 grep -qi "silent" "$T/out" "$T/err"; check $? "no sink (pactl fails): a line says silent sink"
+
+# audio output setting (CYPHERDJ_MASTER, registry audio.master): the wrapper passes no --master then, still --ohne-cue --ton-frei
+unset CYPHERDJ_MASTER CYPHERDJ_UMGEBUNG
+CYPHERDJ_MASTER=alsa_output.eigene run "$CJ" start
+grep -qx "djk-start --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG" && ! grep -q -- '--master' "$LOG"
+check $? "setting in the environment: no --master, --ohne-cue --ton-frei kept"
+mkdir -p "$T/home/.config/cypherdj"; echo 'CYPHERDJ_MASTER="alsa_output.aus-datei"' > "$T/home/.config/cypherdj/umgebung.env"
+run "$CJ" start
+grep -qx "djk-start --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG" && ! grep -q -- '--master' "$LOG"
+check $? "setting in the owner umgebung file: no --master"
+STUB_SINK="" run "$CJ" start
+grep -qx "djk-start --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG" && ! grep -qi "silent" "$T/out" "$T/err"
+check $? "setting set, no default sink: no silent-sink note, same args"
+printf '# CYPHERDJ_MASTER=x\nCYPHERDJ_MASTER=""\nCYPHERDJ_MASTERX=y\n' > "$T/home/.config/cypherdj/umgebung.env"
+run "$CJ" start
+grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG"
+check $? "commented, empty or look-alike lines do not count as the setting"
+CYPHERDJ_MASTER="" run "$CJ" start
+grep -qx "djk-start --master alsa_output.test:playback_F --ohne-cue --ton-frei --autostart-vorgaben --melodie baukasten --bass rb338" "$LOG"
+check $? "empty setting counts as unset"
+rm -rf "$T/home/.config"
 
 # already running
 STUB_ZUSTAND_RC=0 run "$CJ" start

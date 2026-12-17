@@ -24,8 +24,9 @@ pub const ARTEN: &[ArtDef] = &[
     ArtDef { art: "dreieck", ein: &["hz", "sync", "hart"], aus: &["aus", "zyklus", "hart"], werte: &[], frei: &[] },
     ArtDef { art: "sinus", ein: &["hz", "fm", "sync"], aus: &["aus", "zyklus", "hart"], werte: &[], frei: &[] },
     ArtDef { art: "rauschen", ein: &[], aus: &["aus"], werte: &[], frei: &[] },
-    ArtDef { art: "lfo", ein: &["rate", "trig", "form", "takt", "phase"], aus: &["aus"], werte: &[],
-             frei: &[("form", 0.0), ("neustart", 0.0), ("takt", 0.0), ("versatz", 0.0), ("einmal", 0.0), ("phase", 0.0), ("taktneustart", 0.0), ("bl", 0.0)] },
+    ArtDef { art: "lfo", ein: &["rate", "trig", "form", "takt", "phase", "spiegel"], aus: &["aus"], werte: &[],
+             frei: &[("form", 0.0), ("neustart", 0.0), ("takt", 0.0), ("versatz", 0.0), ("einmal", 0.0), ("phase", 0.0), ("taktneustart", 0.0), ("bl", 0.0),
+                 ("spiegel", 0.0)] },
     ArtDef { art: "transponiere", ein: &["hz", "st", "cent"], aus: &["aus"], werte: &[], frei: &[] },
     ArtDef { art: "ladder", ein: &["x", "cutoff", "reso"], aus: &["aus"], werte: &[], frei: &[] },
     ArtDef { art: "svf", ein: &["x", "cutoff", "reso"], aus: &["tp", "bp", "hp"], werte: &[], frei: &[("pole", 2.0)] },
@@ -38,8 +39,9 @@ pub const ARTEN: &[ArtDef] = &[
     ArtDef { art: "chorus", ein: &["x", "mix"], aus: &["l", "r"], werte: &[], frei: &[("modus", 1.0), ("mix", 1.0)] },
     ArtDef { art: "hall", ein: &["x", "l", "r", "mix"], aus: &["l", "r"], werte: &[],
              frei: &[("mix", 0.3), ("decay", 2.0), ("groesse", 60.0), ("pre", 10.0), ("frueh", 0.5), ("breite", 1.0), ("tief", 1.2), ("hoch", 0.6), ("rahmen", 2.0)] },
-    ArtDef { art: "delay", ein: &["x", "l", "r", "zeit", "fb", "mix"], aus: &["l", "r"], werte: &[],
-             frei: &[("zeit", 375.0), ("fb", 0.35), ("mix", 0.3), ("max", 1000.0), ("daempf", 4000.0), ("glatt", 100.0), ("pingpong", 0.0), ("takt", 0.0)] },
+    ArtDef { art: "delay", ein: &["x", "l", "r", "zeit", "fb", "mix", "daempf", "tief", "breite"], aus: &["l", "r"], werte: &[],
+             frei: &[("zeit", 375.0), ("fb", 0.35), ("mix", 0.3), ("max", 1000.0), ("daempf", 4000.0), ("glatt", 100.0), ("pingpong", 0.0), ("takt", 0.0),
+                     ("tief", 0.0), ("breite", 1.0), ("zeit_beats", 0.0)] },
     ArtDef { art: "limiter", ein: &["x", "l", "r"], aus: &["l", "r"], werte: &[], frei: &[("decke", -1.0), ("vorlauf", 2.0), ("release", 60.0)] },
     ArtDef { art: "gate", ein: &["x", "l", "r", "kl", "kr"], aus: &["l", "r"], werte: &[],
              frei: &[("schwelle", -50.0), ("hyst", 6.0), ("tiefe", 80.0), ("attack", 1.0), ("release", 100.0)] },
@@ -264,4 +266,22 @@ pub const ARTEN: &[ArtDef] = &[
     // octave bands below `rate` Hz. `cent` / `dezibel` are the curves times the depths, `ratio` (x hz) and `gain` (x signal) the factors. `saat` seeds.
     ArtDef { art: "jitter", ein: &["rate", "ct", "db"], aus: &["cent", "dezibel", "ratio", "gain"], werte: &[],
              frei: &[("rate", 1.0), ("ct", 8.0), ("db", 1.0), ("saat", 0.0)] },
+    // RAWLINE blocks, appended after jitter in this order (akzentkreis.rs, schwarm.rs, dreiband.rs, dichte.rs).
+    // `akzentkreis`: accent circuit of the voice (per voice); `meg` main envelope, `sweep` sweep capacitor, `puls` accent pulse, `tor` timed gate, `legato`.
+    // `torzeit` is in beats when the value `takt` is 1 (fixed value, 0 or 1). `slide` (0..1, held per note, last input): wired, only a `trig` on a held
+    // gate with slide >= 0.5 is legato, every other `trig` is a new attack; NOT wired, every `trig` on a held gate is legato (the old behaviour).
+    ArtDef { art: "akzentkreis", ein: &["gate", "trig", "akzent", "decay", "acc_decay", "sweep", "attack", "torzeit", "slide"],
+             aus: &["meg", "sweep", "puls", "tor", "legato"], werte: &[],
+             frei: &[("akzent", 0.0), ("decay", 0.6), ("acc_decay", 0.2), ("sweep", 1.0), ("attack", 0.0), ("torzeit", 0.0), ("takt", 1.0)] },
+    // `schwarm`: unison of up to 7 band-limited saws with stereo spread (per voice).
+    ArtDef { art: "schwarm", ein: &["hz", "trig", "stimmen", "verstimmung", "breite", "pegel"], aus: &["l", "r"], werte: &[],
+             frei: &[("stimmen", 1.0), ("verstimmung", 0.0), ("breite", 0.0), ("pegel", 1.0), ("retrig", 0.0), ("saat", 0.0)] },
+    // `dreiband`: three-band drive; a sum point like `komp` (the result stands in voice 0); `p1`..`p3` are the band levels for the page.
+    ArtDef { art: "dreiband", ein: &["x", "l", "r", "eingang", "resonator", "charakter", "kante1", "kante2", "an1", "an2", "an3", "g1", "g2", "g3",
+                    "solo", "mix"],
+             aus: &["l", "r", "p1", "p2", "p3"], werte: &[],
+             frei: &[("eingang", 0.0), ("resonator", 0.0), ("charakter", 0.0), ("kante1", 748.0), ("kante2", 2100.0), ("an1", 0.0), ("an2", 0.0),
+                     ("an3", 0.0), ("g1", 0.0), ("g2", 0.0), ("g3", 0.0), ("solo", 0.0), ("mix", 0.0), ("angleich", 1.0), ("os", 2.0), ("rueck", 0.0)] },
+    // `dichte`: one-knob three-band compressor; a sum point like `komp`.
+    ArtDef { art: "dichte", ein: &["x", "l", "r", "menge"], aus: &["l", "r"], werte: &[], frei: &[("menge", 0.0)] },
 ];

@@ -128,8 +128,8 @@ def test_instanz_vorgabe_ausserhalb_des_studios(tmp_path):
         k, s, n, notes = kerne.plane(4, sysfs=root, instanz=True, meide=meide)
         assert kerne.bereiche(k, " ") == "4-7 12-15" and n == 4
         assert not (k & STUDIO)
-        # 16 CPUs: studio + kern take all of them, so the stems keep the shared choice (the studio CPUs) and say so
-        assert s == STUDIO and len(notes) == 1 and "no CPU outside the studio CPUs" in notes[0]
+        # 16 CPUs: studio + kern take all of them, so the stems share the instance's own kern CPUs (never the studio CPUs) and say so
+        assert s == k and not (s & STUDIO) and len(notes) == 1 and "share the kern CPUs" in notes[0]
 
 
 def test_instanz_nimmt_die_letzten_freien_kerne(tmp_path):
@@ -164,8 +164,8 @@ def test_instanz_stems_ohne_studio_cpus(tmp_path):
 def test_instanz_stems_leer_alte_wahl_mit_hinweis(tmp_path):
     root = rechner16(tmp_path)
     k, s, _, notes = kerne.plane(4, sysfs=root, instanz=True, meide=STUDIO)
-    assert s == STUDIO and not (s & k)   # plain choice: all other online CPUs
-    assert len(notes) == 1 and "test instance: no CPU outside the studio CPUs (0-3,8-11) is left for the stems" in notes[0]
+    assert s == k and not (s & STUDIO)   # the stems share the instance's own kern CPUs, never the studio CPUs
+    assert len(notes) == 1 and "test instance: no CPU outside the studio CPUs (0-3,8-11) and the kern CPUs is left for the stems" in notes[0]
 
 
 def test_instanz_stems_explizit_gewinnt_auch_im_studio(tmp_path):
@@ -207,7 +207,7 @@ def test_aufruf_instanz(tmp_path):
     root = rechner16(tmp_path)
     prog = str(HIER.parent / "cores.py")
     r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz", "--meide", "0-3 8-11"], capture_output=True, text=True)
-    assert r.returncode == 0 and r.stdout.split("\n")[:3] == ["KERN_CPUS=4-7 12-15", "STEMS_CPUS=0-3,8-11", "KERN_KERNE=4"]
+    assert r.returncode == 0 and r.stdout.split("\n")[:3] == ["KERN_CPUS=4-7 12-15", "STEMS_CPUS=4-7,12-15", "KERN_KERNE=4"]
     r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz"], capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout.split("\n")[0] == "KERN_CPUS=4-7 12-15"
     r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz", "--meide", "0-3,8-11", "--kern-cpus", "3 4"], capture_output=True, text=True)
@@ -219,7 +219,7 @@ def test_aufruf_instanz(tmp_path):
     r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz", "--meide", "0-1 8-9"], capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout == "KERN_CPUS=4-7 12-15\nSTEMS_CPUS=2-3,10-11\nKERN_KERNE=4\n" and r.stderr == ""
     r = subprocess.run([sys.executable, prog, "--sysfs", root, "--instanz", "--meide", "0-3 8-11"], capture_output=True, text=True)
-    assert r.returncode == 0 and "for the stems" in r.stderr and r.stdout.split("\n")[1] == "STEMS_CPUS=0-3,8-11"
+    assert r.returncode == 0 and "for the stems" in r.stderr and r.stdout.split("\n")[1] == "STEMS_CPUS=4-7,12-15"
     # production call (no --instanz) stays byte for byte
     r = subprocess.run([sys.executable, prog, "--sysfs", root], capture_output=True, text=True)
     assert r.stdout == "KERN_CPUS=0-3 8-11\nSTEMS_CPUS=4-7,12-15\nKERN_KERNE=4\n"

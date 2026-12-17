@@ -20,6 +20,7 @@
 #include "cypherdj/recording_thread.h"
 #include "cypherdj/core.h"
 #include "cypherdj/keylock_render.h"
+#include "cypherdj/kit_cache.h"
 #include "cypherdj/osc.h"
 #include "cypherdj/signalbox/controls.h"
 #include "cypherdj/telemetry.h"
@@ -168,6 +169,7 @@ class Netz {
   void erz_bundle(const char* p, size_t n);
   bool erz_ereignis(const Ereignis& e);
   std::string kit_ordner_;
+  KitCache kit_cache_;     // rack W1-A: the f32 data of the stream kits, net thread only (kit_cache.h)
   std::string bk_ordner_;  // Baukasten S3a
   // S12 task 1: per stream (1..16) the last ACCEPTED non-graph target (kit:/midi:) net thread only. `bk:`
   // with an empty name replays it, so an instrument graph can be taken off again. Graph targets are never stored.

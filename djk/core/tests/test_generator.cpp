@@ -59,6 +59,19 @@ cdj::ErzFenster fenster(int sendung, double ab, double bis, std::initializer_lis
   return f;
 }
 
+// Rack W2-C: ERZ_STIMMEN voices no longer fit in one window (ERZ_FENSTER_EV = 64 events), so the steal cases send `n` events at the beats
+// `abstand * j` in two windows (the first n/2 events, then the rest; the beat ranges do not overlap, the second inserts, it replaces nothing).
+void sende_geteilt(cdj::Erzeuger& erz, double jetzt, int n, double abstand, double bis, int (*note)(int)) {
+  const int h = n / 2;
+  cdj::ErzFenster a = fenster(1, 0.0, abstand * h, {}), b = fenster(1, abstand * h, bis, {});
+  for (int j = 0; j < n; ++j) {
+    cdj::ErzFenster& f = j < h ? a : b;
+    f.ev[f.n++] = cdj::ErzEv{abstand * j, note(j), 1, 1.0f};
+  }
+  erz.fenster(a, jetzt);
+  erz.fenster(b, jetzt);
+}
+
 // erster Index i >= von mit |aus[i]| > 1e-6, sonst -1
 int64_t einsatz(const std::vector<float>& a, int64_t von) {
   for (int64_t i = von; i < (int64_t)a.size(); ++i)
@@ -133,8 +146,10 @@ int main() {
   }
   {  // 6. Kit tauschen (F11, Glanz 2.4.1): das alte kommt zurück; seine klingende Stimme klingt aus einer Kopie über
      // ERZ_AUSKLANG Frames aus. Vorher (kit_tausch, Erhebung): Sprung 0,4965 an der Tauschgrenze.
+     // Rack W1-A: seit dem weichen Tausch gilt das nur noch ohne freien Retire-Platz (setze_retire(0) stellt F11 nach; der Fall mit vollen Plätzen läuft in test_erzeuger_weich).
     auto wp = std::make_unique<Welt>();
     Welt& w = *wp;
+    w.erz.setze_retire(0);
     cdj::Kit lang;
     lang.klang[36].frames = 48000;
     lang.klang[36].daten.assign(96000, 0.5f);
@@ -159,6 +174,7 @@ int main() {
      // wäre jedes Lesen danach ein heap-use-after-free; im Normalbau prüft Fall 6 dasselbe über die 9,0.
     auto wp = std::make_unique<Welt>();
     Welt& w = *wp;
+    w.erz.setze_retire(0);   // F11 path (see case 6)
     auto lang = std::make_unique<cdj::Kit>();
     lang->klang[36].frames = 48000;
     lang->klang[36].daten.assign(96000, 0.5f);
@@ -312,7 +328,7 @@ int main() {
     std::printf("F16: 8-s-Klang klingt bis Sample %lld (Soll 383999)\n", (long long)letzt);
     PRUEF(letzt == 8 * 48000 - 1);  // letzter Frame -0,0144 · 1/97 (F50-Ausblende) ist nicht 0
   }
-  {  // F16 Raub mit Ausklang: 33 lange Gleichwert-Klänge (0,5), alle 1/4 Beat. Der 33. (Beat 8, Sample 180000) raubt den
+  {  // F16 Raub mit Ausklang: ERZ_STIMMEN+1 lange Gleichwert-Klänge (0,5), alle 1/4 Beat bei 32 Stimmen (W2-C: alle 1/8 Beat bei 64). Der letzte (Beat 8, Sample 180000) raubt den
      // ältesten (Beat 0); der klingt nach der Blockgrenze 180224 über ERZ_AUSKLANG Frames aus, statt um 0,5 zu springen.
     cdj::Kit dc;
     dc.klang[0].frames = 8 * 48000;
@@ -321,12 +337,10 @@ int main() {
     auto wp = std::make_unique<Welt>();
     Welt& w = *wp;
     w.erz.setze_strom(1, &dc);
-    cdj::ErzFenster f = fenster(1, 0.0, 16.0, {});
-    for (int j = 0; j < 33; ++j) f.ev[f.n++] = cdj::ErzEv{0.25 * j, 0, 1, 1.0f};
-    w.erz.fenster(f, w.jetzt());
+    sende_geteilt(w.erz, w.jetzt(), cdj::ERZ_STIMMEN + 1, 8.0 / cdj::ERZ_STIMMEN, 16.0, [](int) { return 0; });
     w.bis(706 * N);
-    PRUEF(w.erz.stimmen() == 32);
-    PRUEF(w.aus_l[180223] == 16.5f);  // 31 + geraubte (Rest des Blocks) + neue ab 180000
+    PRUEF(w.erz.stimmen() == cdj::ERZ_STIMMEN);
+    PRUEF(w.aus_l[180223] == 0.5f * (float)(cdj::ERZ_STIMMEN + 1));  // ERZ_STIMMEN-1 + geraubte (Rest des Blocks) + neue ab 180000
     const double s = groesster_sprung(w.aus_l, 180224, 180224 + cdj::ERZ_AUSKLANG + 1);
     std::printf("F16 Raub: groesster Sprung nach der Blockgrenze %.5f (Schwelle %.5f, vorher 0,5)\n", s, 0.5 / cdj::ERZ_AUSKLANG);
     PRUEF(s <= 0.5 / cdj::ERZ_AUSKLANG + 1e-5);
@@ -360,39 +374,36 @@ int main() {
     }
     auto wp = std::make_unique<Welt>();
     Welt& w = *wp;
+    w.erz.setze_retire(0);   // F11 path (see case 6)
     w.erz.setze_strom(1, k1.get());
-    cdj::ErzFenster f = fenster(1, 0.0, 16.0, {});
-    for (int j = 0; j < 33; ++j) f.ev[f.n++] = cdj::ErzEv{0.25 * j, 0, 1, 1.0f};
-    w.erz.fenster(f, w.jetzt());
+    sende_geteilt(w.erz, w.jetzt(), cdj::ERZ_STIMMEN + 1, 8.0 / cdj::ERZ_STIMMEN, 16.0, [](int) { return 0; });
     w.bis(704 * N);  // Block mit Sample 180000 ist [179968, 180224): der 33. Einsatz raubt dort
     const int64_t t = w.s;
     w.erz.setze_strom(1, k2.get());  // Kit-Tausch als Befehl vor dem nächsten Block
-    PRUEF(w.erz.stimmen() == 0 && w.erz.ausklaenge() == 33);
+    PRUEF(w.erz.stimmen() == 0 && w.erz.ausklaenge() == cdj::ERZ_STIMMEN + 1);
     w.bis(t + 2 * N);
     const double s = groesster_sprung(w.aus_l, t, t + cdj::ERZ_AUSKLANG + 2);
-    const double grenze = 0.5 * 33 / (cdj::ERZ_AUSKLANG + 1) + 1e-5;
+    const double grenze = 0.5 * (cdj::ERZ_STIMMEN + 1) / (cdj::ERZ_AUSKLANG + 1) + 5e-5;
     std::printf("F16 Fix A: Raub + Tausch, groesster Sprung %.5f (Grenze %.5f, Pruefer vorher 0,566)\n", s, grenze);
     PRUEF(s <= grenze);
   }
-  {  // F16 Fix B1 (Prüfung 06.10.): 32 belegte Stimmen verschiedenen Alters, die 33. raubt die ÄLTESTE. Klang i hat den
-     // Wert 0,01 · (i + 1), Einsatz i alle 1/64 Beat (351,56 Samples). Nach dem Ausklang bleibt die Summe der Klänge 1..32.
+  {  // F16 Fix B1 (Prüfung 06.10.): ERZ_STIMMEN belegte Stimmen (32 vor W2-C) verschiedenen Alters, die 33. raubt die ÄLTESTE. Klang i hat den
+     // Wert 0,01 · (i + 1), Einsatz i alle 1/(2 · ERZ_STIMMEN) Beat. Nach dem Ausklang bleibt die Summe der Klänge 1..ERZ_STIMMEN.
     auto kk = std::make_unique<cdj::Kit>();
-    for (int i = 0; i < 33; ++i) {
+    for (int i = 0; i < cdj::ERZ_STIMMEN + 1; ++i) {
       kk->klang[i].frames = 16384;
       kk->klang[i].daten.assign(2 * 16384, 0.01f * (float)(i + 1));
     }
-    kk->n = 33;
+    kk->n = cdj::ERZ_STIMMEN + 1;
     auto wp = std::make_unique<Welt>();
     Welt& w = *wp;
     w.erz.setze_strom(1, kk.get());
-    cdj::ErzFenster f = fenster(1, 0.0, 1.0, {});
-    for (int j = 0; j < 33; ++j) f.ev[f.n++] = cdj::ErzEv{j / 64.0, j, 1, 1.0f};
-    w.erz.fenster(f, w.jetzt());
+    sende_geteilt(w.erz, w.jetzt(), cdj::ERZ_STIMMEN + 1, 1.0 / (2.0 * cdj::ERZ_STIMMEN), 1.0, [](int j) { return j; });
     w.bis(14000);
     double soll = 0.0;
-    for (int i = 1; i < 33; ++i) soll += 0.01 * (i + 1);
+    for (int i = 1; i < cdj::ERZ_STIMMEN + 1; ++i) soll += 0.01 * (i + 1);
     std::printf("F16 Fix B1: Summe nach dem Raub %.4f (Soll %.4f: Klang 0 geraubt)\n", (double)w.aus_l[13000], soll);
-    PRUEF(w.erz.stimmen() == 32 && w.erz.ausklaenge() == 0);
+    PRUEF(w.erz.stimmen() == cdj::ERZ_STIMMEN && w.erz.ausklaenge() == 0);
     PRUEF_NAH(w.aus_l[13000], soll, 1e-3);
   }
   {  // F11 Fix B2: Kit-Tausch mit 20 klingenden Stimmen: jede bekommt einen eigenen Ausklang. Summensprung höchstens 20
@@ -405,6 +416,7 @@ int main() {
     }
     auto wp = std::make_unique<Welt>();
     Welt& w = *wp;
+    w.erz.setze_retire(0);   // F11 path (see case 6)
     w.erz.setze_strom(1, k1.get());
     cdj::ErzFenster f = fenster(1, 0.0, 1.0, {});
     for (int j = 0; j < 20; ++j) f.ev[f.n++] = cdj::ErzEv{j / 64.0, 0, 1, 1.0f};

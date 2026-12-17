@@ -65,7 +65,7 @@ test('the deck 3 bar is gone: no bar code, no STREIFEN_DECKS, and the deck secti
   assert.doesNotMatch(app, /STREIFEN_DECKS|baueStreifen|zeigeStreifen|streifenPost/);
   assert.doesNotMatch(html, /id="deck-3"|deckstreifen|data-deck3/);
   assert.doesNotMatch(css, /#deck-3/);
-  assert.match(html, /<button class="taste sync" data-sync /);
+  assert.match(html, /<button class="taste sync tb tb-gross tb-sync" data-sync /);
   assert.match(app, /\$\('\[data-sync\]', d\)\.addEventListener\('click', \(\) => deckPost\('\/deck\/start', \{ deck: n, ab: 'takt' \}/);
 });
 

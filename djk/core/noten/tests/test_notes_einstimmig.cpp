@@ -31,7 +31,7 @@ static json leseJson(const std::string& pfad) {
 
 int main() {
   const json faelle = leseJson(GOLD + "mono_faelle.json");
-  PRUEF(faelle.size() == 11);
+  PRUEF(faelle.size() == 12);
 
   size_t geprueft = 0;
   for (const json& fall : faelle) {
@@ -61,7 +61,7 @@ int main() {
     if (name == "kurz") PRUEF(m.geprueft_frames == g.geprueft_frames);   // the library function has no short-source rule: the gold mono
     ++geprueft;
   }
-  PRUEF(geprueft == 11);
+  PRUEF(geprueft == 12);
 
   // the checked frames: the voiced ones are among the frames of the gold HRR table
   for (const std::string name : {"stimme_vibrato", "bass_ende", "saege_legato", "akkord_terz"}) {

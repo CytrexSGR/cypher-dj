@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -16,7 +17,7 @@ test('proj_export description lists the tempo refusals of the real-time export',
   const c = new Client({ name: 'test', version: '0' });
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [HAND, '--seite', `http://127.0.0.1:${s.address().port}`] }));
   t.after(async () => { await c.close(); s.close(); });
-  const d = (await c.listTools()).tools.find((x) => x.name === 'proj_export').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'proj_export'));
   const echtzeit = d.slice(d.indexOf('Foreign plugins'));
   for (const grund of ['deck_laeuft', 'tempo_abgelehnt', 'kein_kern', 'rampe_haengt']) assert.ok(echtzeit.includes(grund), `${grund} missing from the real-time refusals`);
 });
@@ -37,8 +38,8 @@ test('proj_export takes abgabe (array, at most 4 entries) and its text names the
   assert.deepEqual(a.items.properties.rate_hz.enum, [44100, 48000, 88200, 96000]);
   assert.deepEqual(a.items.properties.dither.enum, ['tpdf', 'aus']);
   assert.deepEqual(a.items.properties.kbps.enum, [96, 128, 160, 192, 256, 320]);
-  for (const g of ['abgaben', '16bit-44k']) assert.ok(w.description.includes(g), `${g} missing from the proj_export text`);
-  assert.ok(w.description.includes('Foreign plugins'), 'the real-time sentence stays');
+  for (const g of ['abgaben', '16bit-44k']) assert.ok(voll(w).includes(g), `${g} missing from the proj_export text`);
+  assert.ok(voll(w).includes('Foreign plugins'), 'the real-time sentence stays');
 });
 
 test('proj_export passes abgabe through to POST /proj/export unchanged', async (t) => {
@@ -75,7 +76,7 @@ test('proj_export takes ziel (two numbers), names the check in its text and pass
   assert.equal(z.properties.lufs_i.maximum, 0);
   assert.equal(z.properties.true_peak_dbtp.minimum, -20);
   assert.equal(z.properties.true_peak_dbtp.maximum, 0);
-  for (const g of ['ziel_ok', 'ziel_pruefung', 'tp_ueber', 'never normalised']) assert.ok(w.description.includes(g), `${g} missing from the proj_export text`);
+  for (const g of ['ziel_ok', 'ziel_pruefung', 'tp_ueber', 'never normalised']) assert.ok(voll(w).includes(g), `${g} missing from the proj_export text`);
   const ziel = { lufs_i: -14, true_peak_dbtp: -1 };
   const r = await c.callTool({ name: 'proj_export', arguments: { ziel } });
   assert.ok(!r.isError, r.content[0].text);

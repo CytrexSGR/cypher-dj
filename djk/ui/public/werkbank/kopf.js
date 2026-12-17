@@ -5,6 +5,7 @@ import { undoStand, labelText } from '../production/history.js';
 import { nurJuengste } from '../production/load.js';
 import { fehlerText } from '../production/production.js';
 import { WERKBANK_TEXT } from './werkbank.js';
+import { maschinenGruppe } from './machine.js';
 
 export const LAENGEN = [1, 2, 4, 8, 16, 32, 64, 128];
 const MAX_NOTEN = 65536;   // MAX_NOTEN of project/model.ts, notes of the whole project
@@ -124,12 +125,12 @@ export function tempoBefehl(text) {
 
 const KOPF = `
 <span class="w-name" data-w="name"></span>
-<button data-w="play" class="w-play" title="Play from the start (starts on the next bar)" disabled>▶ PLAY</button>
-<button data-w="stopp" title="Stop" disabled>■ STOP</button>
-<button data-w="undo" title="Undo (Ctrl+Z)" disabled>UNDO</button>
-<button data-w="redo" title="Redo (Ctrl+Shift+Z)" disabled>REDO</button>
+<button data-w="play" class="w-play tb tb-play" title="Play from the start (starts on the next bar)" disabled>▶ PLAY</button>
+<button data-w="stopp" class="tb tb-stop" title="Stop" disabled>■ STOP</button>
+<button data-w="undo" class="tb" title="Undo (Ctrl+Z)" disabled>UNDO</button>
+<button data-w="redo" class="tb" title="Redo (Ctrl+Shift+Z)" disabled>REDO</button>
 <span class="w-etikett">BPM</span><input data-w="bpm" class="w-bpm" inputmode="decimal" autocomplete="off" spellcheck="false" title="Tempo: type a value, Enter sets it" placeholder="–" aria-label="Tempo in BPM" disabled>
-<span class="w-etikett">Length</span>${LAENGEN.map((n) => `<button data-w="laenge-${n}" class="w-laenge" aria-pressed="false" title="Length of the module and of every pattern: ${n} bar${n === 1 ? '' : 's'}" disabled>${n}</button>`).join('')}<span class="w-etikett">bars</span>
+<span class="w-etikett">Length</span><span class="chip-gruppe w-laengen" role="group" aria-label="Length in bars">${LAENGEN.map((n) => `<button data-w="laenge-${n}" class="chip w-laenge" aria-pressed="false" title="Length of the module and of every pattern: ${n} bar${n === 1 ? '' : 's'}" disabled>${n}</button>`).join('')}</span><span class="w-etikett">bars</span>
 `;
 
 export function bindeKopf(ctx) {
@@ -143,6 +144,7 @@ export function bindeKopf(ctx) {
   const zeigePlay = () => {
     const s = st.arr?.status;
     play.classList.toggle('wartet', wartet || s === 1);
+    play.classList.toggle('wartend', (wartet || s === 1) && s !== 2);   // master state of the key (bedien/key.css)
     play.classList.toggle('an', s === 2);
     play.setAttribute('aria-pressed', String(s === 2));
   };
@@ -165,8 +167,12 @@ export function bindeKopf(ctx) {
   async function stopp() {
     if (!st.projekt) return;
     setzeWartet(false);
+    // A machine run is a launcher cell, independent of the transport: the transport stop leaves it playing. STOP ends the machine of the module too.
+    const maschine = maschinenGruppe(st.projekt) ? ctx.holeJson('/maschine/stopp', { platz: 1, raster: '1/4' }) : null;
     const r = await ctx.holeJson('/proj/transport', { aktion: 'stopp' });
     if (r.status !== 200) ctx.melde(ctx.antwortText(r), true);
+    const m = await maschine;
+    if (m && m.status !== 200) ctx.melde(ctx.antwortText(m), true);
   }
   play.addEventListener('click', start);
   $('stopp').addEventListener('click', stopp);

@@ -8,6 +8,7 @@
 // The pure rules are in modulation_model.js. UI texts English.
 import { knopfName, quelleName, zielName, slotListe, slotsFuerKnopf, zaehlerJeKnopf, ringBereich, setzeFeld, loescheSlot, hinzuSlot, MOD_MAX, NOTE_NAMEN } from './modulation_model.js';
 import { bogenPfad, knobWinkel } from '../panel.js';
+import { knopfAnRange } from '../bedien/button_field.js';
 
 export const MOD_TEXT = {
   taste: 'MOD', tasteTitel: 'Modulation matrix of this track',
@@ -106,6 +107,7 @@ export function bindeModulation(opt) {
     r.addEventListener('change', () => { ende(); void aendere(i, 'tiefe', Math.round(Number(r.value) * 100) / 100); });
     z.addEventListener('change', () => { const v = Math.max(-1, Math.min(1, Number(z.value))); if (Number.isFinite(v)) void aendere(i, 'tiefe', v); });
     wrap.append(r, z);
+    knopfAnRange(r, { klasse: 'knopf-klein' });   // the depth is a master knob (bipolar: the arc starts at the centre); the range input stays the carrier
     return wrap;
   };
   function zeile(s, i, kompakt) {
@@ -144,7 +146,7 @@ export function bindeModulation(opt) {
     by.append(cb, el('span', '', 'BYP'));
     row.append(by);
     if (!kompakt) {
-      const x = el('button', 'fp-knopf-klein fp-mod-loeschen', '×'); x.type = 'button'; x.title = 'Delete this slot'; x.setAttribute('aria-label', `Delete slot ${i + 1}`);
+      const x = el('button', 'fp-knopf-klein tb tb-klein fp-mod-loeschen', '×'); x.type = 'button'; x.title = 'Delete this slot'; x.setAttribute('aria-label', `Delete slot ${i + 1}`);
       x.addEventListener('click', () => { void schreibe(loescheSlot(liste().slots, i), i); });
       row.append(x);
     }
@@ -161,11 +163,11 @@ export function bindeModulation(opt) {
     const kopf = el('div', 'fp-modkopf');
     const marke = el('span', `fp-modmarke ${l.art}`, l.art === 'track' ? MOD_TEXT.track : MOD_TEXT.werk); marke.title = l.art === 'track' ? MOD_TEXT.trackTitel : MOD_TEXT.werkTitel;
     kopf.append(el('b', '', 'MODULATION'), marke, el('span', 'fp-modzahl-gesamt', `${l.slots.length}/${MOD_MAX}`), el('span', 'fp-sp'));
-    const neu = el('button', 'fp-knopf-klein fp-mod-neu', MOD_TEXT.neu); neu.type = 'button'; neu.disabled = l.slots.length >= MOD_MAX; if (neu.disabled) neu.title = MOD_TEXT.voll;
+    const neu = el('button', 'fp-knopf-klein tb tb-klein fp-mod-neu', MOD_TEXT.neu); neu.type = 'button'; neu.disabled = l.slots.length >= MOD_MAX; if (neu.disabled) neu.title = MOD_TEXT.voll;
     neu.addEventListener('click', () => { void schreibe(hinzuSlot(liste().slots, kat), liste().slots.length); });
     kopf.append(neu);
     if (l.art === 'track') {
-      const z = el('button', 'fp-knopf-klein fp-mod-zurueck', MOD_TEXT.zurueck); z.type = 'button'; z.title = MOD_TEXT.zurueckTitel;
+      const z = el('button', 'fp-knopf-klein tb tb-klein fp-mod-zurueck', MOD_TEXT.zurueck); z.type = 'button'; z.title = MOD_TEXT.zurueckTitel;
       z.addEventListener('click', () => { void schreibe(null, undefined); });
       kopf.append(z);
     }
@@ -205,7 +207,7 @@ export function bindeModulation(opt) {
     const eigene = slotsFuerKnopf(liste().slots, kat, popNr);
     if (!eigene.length) { popNr = null; popover.hidden = true; return; }
     const kopf = el('div', 'fp-modpop-kopf');
-    const x = el('button', 'fp-knopf-klein', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => { popNr = null; popover.hidden = true; });
+    const x = el('button', 'fp-knopf-klein tb tb-klein', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => { popNr = null; popover.hidden = true; });
     kopf.append(el('b', '', knopfName(popNr, kat, namen)), el('span', 'fp-sp'), x);
     popover.replaceChildren(kopf, ...eigene.map(({ slot, index }) => zeile(slot, index, true)));
     popover.hidden = false;
@@ -230,7 +232,7 @@ export function bindeModulation(opt) {
   opt.platte?.addEventListener?.('keydown', beiBewegung);
 
   // the MOD button of the plate's title bar
-  const knopf = el('button', 'fp-knopf-klein fp-modtaste', MOD_TEXT.taste); knopf.type = 'button'; knopf.title = MOD_TEXT.tasteTitel; knopf.setAttribute('aria-pressed', 'false');
+  const knopf = el('button', 'fp-knopf-klein tb tb-klein fp-modtaste', MOD_TEXT.taste); knopf.type = 'button'; knopf.title = MOD_TEXT.tasteTitel; knopf.setAttribute('aria-pressed', 'false');
   knopf.addEventListener('click', () => { offen = !offen; knopf.setAttribute('aria-pressed', String(offen)); knopf.classList.toggle('an', offen); tafel.hidden = !offen; if (offen) zeichneTafel(); });
   const kopfZeile = opt.platte?.querySelector?.('.fp-kopf');
   (kopfZeile ?? opt.platte)?.append(knopf);

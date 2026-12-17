@@ -35,7 +35,7 @@ constexpr double SPITZE_GRENZE = 0.5026;            // measured 0.50007 (E4, n =
 constexpr double SPITZE_TIEF = 0.5084;              // deterministic cases E1, E2, E3: measured 0.50578 (E2 chain, n = 32)
 constexpr double SPITZE_TIEF_ZUFALL = 0.5280;       // E3b random targets, one new target after 1..3 units of 256 samples: measured 0.52528 (n = 64)
 constexpr double SPITZE_TIEF_ZUFALL_BLOCK = 0.5364; // E3c random targets after 1..3 blocks of n samples (1.5 kHz at n = 32): measured 0.53370 (n = 32, seed 2)
-constexpr double SPITZE_TIEF_DREHEN = 0.5219;       // E4 continuous turning 100 -> 20 Hz: measured 0.51922 (n = 128, update every 256 samples)
+constexpr double SPITZE_TIEF_DREHEN = 0.5256;       // E4 continuous turning 100 -> 20 Hz: measured 0.52291 (n = 32, update every 256 samples); 0.51922 (n = 128) before the isolator bypass at neutral EQ (the 60 Hz sine now enters the crossover unrotated), still below 1.07x the twin's peak
 // Lag of the active crossover (definition of Z7). The 50 ms hold for updates at least 128 samples (2.7 ms, 375 Hz) apart.
 constexpr double LAG_OBEN_MS = 50.0;                // measured 45.33 (n = 128, update every 128 samples)
 // Updates in every block of 32 or 64 samples (1.5 kHz / 750 Hz control rate, far above any real knob): measured 52.67 ms (n = 32), 47 ms (n = 64).

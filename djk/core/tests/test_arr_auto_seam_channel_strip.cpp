@@ -1,12 +1,12 @@
 // Automation slice 1, Z2 diagnosis step 3: which stage behind arr.block smooths the lane step at the loop wrap.
 // The production output enters the mixer as source channel erz/4 (core_signalbox.cpp), and every source channel runs the
-// DJ channel strip (Kanalzug: trim, LR8 isolator 246/2484 Hz, filter, fader). The isolator always runs; at neutral EQ its
-// three bands sum to an allpass, so the steady level is unchanged but a level step is not.
+// DJ channel strip (Kanalzug: trim, LR8 isolator 246/2484 Hz, filter, fader). At neutral EQ and kill the isolator is bypassed
+// (card t_dfe62705; before, its three bands summed to an allpass that smoothed a level step), so the strip leaves the step as it is.
 // The test runs the Z2 case of test_arr_auto case 3c (sine 440 Hz 0.3, loop 0..16, lane 0 -> -30 dB over 0..16, against
 // the same loop without a lane) and measures the Z2 quantity (level of the 10 ms after the wrap, lane run minus control
 // run, dB) twice: at the arrangement output and behind a neutral Kanalzug.
-// Expected: at the arrangement output 0 dB within 0.03 (the hold tolerance) (the core is exact, case 3c); behind the Kanalzug the target
-// value of Z2 (-0.486 dB, docs/architecture/stand/produktion-automation.md item 10) within 0.1 dB.
+// Expected: at the arrangement output 0 dB within 0.03 (the hold tolerance) (the core is exact, case 3c); behind the neutral Kanalzug the
+// same value within 0.005 dB (the old target -0.486 dB of docs/architecture/stand/produktion-automation.md item 10 came from the all-pass).
 // Negative control: a run without the lane step (constant lane at 0 dB) gives 0 dB behind the Kanalzug as well.
 #include <algorithm>
 #include <cmath>
@@ -94,9 +94,9 @@ int main() {
   const double voll = 20.0 * std::log10(0.3 * 0.70710677 / std::sqrt(2.0));   // sine 0.3 at centre pan (-3 dB), RMS
 
   std::printf("Z2 at the arrangement output: lane minus control %.3f dB\n", arr_z2);
-  std::printf("Z2 behind a neutral Kanalzug: lane minus control %.3f dB (target measurement: -0.486, channel strip alone measured -0.200)\n", kz_z2);
+  std::printf("Z2 behind a neutral Kanalzug: lane minus control %.3f dB (before the isolator bypass: -0.200 through the all-pass)\n", kz_z2);
   std::printf("negative control behind the Kanalzug (lane without a step): %.3f dB\n", kz_nk);
-  std::printf("control behind the Kanalzug, 10 ms before / after the wrap: %.3f / %.3f dB re full (target: -0.217 / -0.638)\n",
+  std::printf("control behind the Kanalzug, 10 ms before / after the wrap: %.3f / %.3f dB re full\n",
               kz_vor - voll, kz_nach - voll);
 
   if (std::getenv("CYPHERDJ_Z2_VERSATZ")) {   // diagnosis: the three target numbers with the measurement window shifted by d samples
@@ -107,7 +107,9 @@ int main() {
     }
   }
   PRUEF(std::fabs(arr_z2) < 0.03);   // the hold tolerance of the gain step (AUTO_HALT_DB 0.03 dB)
-  PRUEF(kz_z2 < -0.15 && kz_z2 > -0.25);   // the channel strip smooths the step: -0.200 dB measured
+  // Since card t_dfe62705 the neutral strip bypasses the isolator (bit-identical), so it no longer smooths the step: the Z2 quantity behind it
+  // equals the one at the arrangement output (-0.018 dB measured); before, the all-pass gave -0.200 dB.
+  PRUEF(std::fabs(kz_z2 - arr_z2) < 0.005);
   PRUEF(std::fabs(kz_nk) < 0.01);
   PRUEF_ENDE();
 }

@@ -1,8 +1,10 @@
 {
  "insert_pfad_laenge_max": 24,
- "befehle_gesamt": 154,
+ "befehle_gesamt": 157,
  "befehle_main": 82,
- "hand_werkzeuge": 151,
- "routen_tabelle": 458,
- "routen_probe": 243
+ "hand_werkzeuge": 155,
+ "routen_tabelle": 508,
+ "routen_probe": 258,
+ "routen_nur_agent": 42,
+ "ui_luecken": 45
 }

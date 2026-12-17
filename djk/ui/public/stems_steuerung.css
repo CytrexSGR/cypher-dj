@@ -1,0 +1,9 @@
+/* The controls of a stems place that holds a live module (stems_view.js): a row of master keys (.tb, bedien/key.css) and chips (.chip, bedien/chip.css),
+   so this file only lays them out. The look of a key or a chip is never set here. */
+.st-steuer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.st-steuer[hidden], .st-status[hidden], .st-steuer [data-st][hidden] { display: none; }
+.st-gruppe { display: inline-flex; align-items: center; gap: 6px; }
+.st-einheit { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--dim); }
+.st-status { font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-status[data-art="fehler"] { color: var(--tb-gefahr, #ff5a5a); white-space: normal; }
+.st-status[data-art="trennt"] { color: var(--text, #e8e8ec); }

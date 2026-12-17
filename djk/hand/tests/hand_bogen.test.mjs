@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -36,7 +37,7 @@ test('bogen: description and schema name the arc concepts', async (t) => {
   const { c } = await aufbau(t);
   const w = (await c.listTools()).tools.find((x) => x.name === 'bogen');
   assert.ok(w, 'tool bogen is listed');
-  for (const wort of ['schichten', 'bruch', 'behalte', 'rein', 'raus', 'bis_takt', 'probe', 'kompiliert', 'plan', 'spur_stopp', 'bogen_schleife', 'spur_ende', 'bogen.naechste']) assert.ok(w.description.includes(wort), `names ${wort}`);
+  for (const wort of ['schichten', 'bruch', 'behalte', 'rein', 'raus', 'bis_takt', 'probe', 'kompiliert', 'plan', 'spur_stopp', 'bogen_schleife', 'spur_ende', 'bogen.naechste']) assert.ok(voll(w).includes(wort), `names ${wort}`);
   assert.deepEqual(w.inputSchema.required, ['name', 'takte', 'schichten']);
   assert.equal(w.inputSchema.properties.anker_takt.type, 'integer');
   assert.equal(w.inputSchema.properties.probe.type, 'boolean');

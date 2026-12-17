@@ -5,7 +5,8 @@
 // What "current values" and "apply" mean depends on where the panel sits; the page passes both in (host.aktuell, host.anwenden).
 // The page imports it (app.js, 1.16 preset browser).
 import { htmlText, werkzeugAnfrage } from './effects.js';
-import { ohneVerborgene } from './instrument_groups.js';   // the graph select of the save panel does not offer hidden duplicates
+import { anzeigeVon } from './instrument_groups.js';
+import { oeffneInstrumentWahl } from './instrument_choice.js';   // the graph of a Baukasten preset is chosen in the shared picker (it hides the hidden duplicates itself)
 import { planMitFrage } from './preset_graph_frage.js';   // D28: a sound of another instrument asks to load it
 import { bestaetige } from './dock/bestaetigen.js';
 import { PRESET_TYP, presetNutzlast } from './production/preset_target.js';   // 1.16 rest U7: the drag payload (pure, shared with the drop side)
@@ -215,7 +216,7 @@ const optionen = (werte, gewaehlt, leer) => `<option value="">${htmlText(leer)}<
 function beschreibungKurz(b) {
   if (!b) return '';
   return `<span class="preset-art">${htmlText(wortText(b.art))} · ${htmlText(wortText(b.unterart))}</span>`
-    + `<span class="preset-charakter">${b.charakter.map((w) => `<i>${htmlText(wortText(w))}</i>`).join('')}</span>`
+    + `<span class="preset-charakter">${b.charakter.map((w) => `<i class="chip-fest chip-klein">${htmlText(wortText(w))}</i>`).join('')}</span>`
     + `<span class="preset-energie" title="energy ${b.energie} of 5">${energieText(b.energie)}</span>`;
 }
 
@@ -242,10 +243,10 @@ export function panelHtml(z) {
       <span class="preset-geraet">${htmlText(titel)}</span>
       <span class="preset-herkunft ${e.herkunft}">${HERKUNFT_TEXT[e.herkunft]}</span>${e.autor === 'cypher' ? '<span class="preset-autor" title="Saved by Cypher">by Cypher</span>' : ''}
       <span class="preset-beschreibung">${beschreibungKurz(b)}</span>
-      <span class="preset-tags">${(e.tags ?? []).map((t) => `<i>${htmlText(t)}</i>`).join('')}${e.fehler ? `<i class="preset-fehler">${htmlText(FEHLER_TEXT[e.fehler] ?? e.fehler)}</i>` : ''}</span>
+      <span class="preset-tags">${(e.tags ?? []).map((t) => `<i class="chip-fest chip-klein">${htmlText(t)}</i>`).join('')}${e.fehler ? `<i class="chip-fest chip-klein preset-fehler">${htmlText(FEHLER_TEXT[e.fehler] ?? e.fehler)}</i>` : ''}</span>
       <span class="preset-knoepfe">
-        ${ziehbar ? '' : `<button data-preset-aktion="anwenden" data-preset-id="${htmlText(id)}" ${e.fehler || !z.kannAnwenden?.(e.geraet) ? 'disabled' : ''} title="Apply to the selected channel">APPLY</button>`}
-        ${e.herkunft === 'nutzer' ? `<button data-preset-aktion="umbenennen" data-preset-id="${htmlText(id)}" ${e.fehler ? 'disabled' : ''} title="Rename">✎</button><button data-preset-aktion="loeschen" data-preset-id="${htmlText(id)}" title="Delete (moved to the trash folder)">✕</button>` : ''}${z.zeilenZusatz?.(e, id) ?? ''}
+        ${ziehbar ? '' : `<button class="tb tb-klein" data-preset-aktion="anwenden" data-preset-id="${htmlText(id)}" ${e.fehler || !z.kannAnwenden?.(e.geraet) ? 'disabled' : ''} title="Apply to the selected channel">APPLY</button>`}
+        ${e.herkunft === 'nutzer' ? `<button class="tb tb-klein" data-preset-aktion="umbenennen" data-preset-id="${htmlText(id)}" ${e.fehler ? 'disabled' : ''} title="Rename">✎</button><button class="tb tb-klein tb-gefahr" data-preset-aktion="loeschen" data-preset-id="${htmlText(id)}" title="Delete (moved to the trash folder)">✕</button>` : ''}${z.zeilenZusatz?.(e, id) ?? ''}
       </span></li>`;
   };
   const d = z.detail, db = d?.beschreibung;
@@ -278,8 +279,8 @@ export function panelHtml(z) {
     ${Array.isArray(ziele) && ziele.length ? `<select data-preset-ziel aria-label="Save from">${ziele.map((x) => `<option value="${htmlText(x.wert)}"${x.wert === zielWahl ? ' selected' : ''}>${htmlText(x.text)}</option>`).join('')}</select>` : ''}
     ${feld('name', g ? `Name for the current ${g.titel} settings` : 'Pick a device to save its current settings', 'maxlength="64"')}
     ${feld('tags', 'tags, comma separated')}
-    ${g?.id === 'baukasten' && !Array.isArray(ziele) ? `<select data-preset-graph aria-label="Graph" ${aus}>${optionen(z.graphen ?? [], z.graph ?? '', 'graph…')}</select>` : ''}
-    <button data-preset-aktion="speichern" ${aus} title="Save the current settings of the selected device as a preset; the description is required">SAVE CURRENT</button>
+    ${g?.id === 'baukasten' && !Array.isArray(ziele) ? `<button type="button" class="preset-graph" data-preset-aktion="graph-wahl" data-preset-graph="${htmlText(z.graph ?? '')}" aria-label="Graph" aria-haspopup="dialog" title="Choose the instrument graph of this preset" ${aus}>${htmlText(graphText(z))} ▾</button>` : ''}
+    <button class="tb" data-preset-aktion="speichern" ${aus} title="Save the current settings of the selected device as a preset; the description is required">SAVE CURRENT</button>
     <span class="preset-meldung${z.meldung?.fehler ? ' fehler' : ''}" role="status">${htmlText(z.meldung?.text ?? '')}</span>
   </div>
   <div class="preset-fuss preset-bform" aria-label="Description (required)">
@@ -294,8 +295,8 @@ export function panelHtml(z) {
   </div>`;
   // browser column (browser plan 2, task 11): the seven fields of the form stay folded behind SAVE AS PRESET until the user opens them
   const speichern = !z.speichernFalten ? formular : z.speichernOffen
-    ? `<div class="preset-fuss"><button data-preset-aktion="speichern-zu" title="Fold the save form">CLOSE</button></div>${formular}`
-    : `<div class="preset-fuss"><button data-preset-aktion="speichern-auf" title="Save the current settings of a device as a preset">SAVE AS PRESET</button><span class="preset-meldung${z.meldung?.fehler ? ' fehler' : ''}" role="status">${htmlText(z.meldung?.text ?? '')}</span></div>`;
+    ? `<div class="preset-fuss"><button class="tb" data-preset-aktion="speichern-zu" title="Fold the save form">CLOSE</button></div>${formular}`
+    : `<div class="preset-fuss"><button class="tb" data-preset-aktion="speichern-auf" title="Save the current settings of a device as a preset">SAVE AS PRESET</button><span class="preset-meldung${z.meldung?.fehler ? ' fehler' : ''}" role="status">${htmlText(z.meldung?.text ?? '')}</span></div>`;
   return `<div class="preset-kopf" role="search">
     <select data-preset-feld="geraet" aria-label="Device"><option value="">All devices</option>${geraete.map((x) => `<option value="${htmlText(x.id)}"${x.id === z.filter.geraet ? ' selected' : ''}>${htmlText(x.titel)} · ${TYP_TEXT[x.typ]}</option>`).join('')}</select>
     <select data-preset-feld="herkunft" aria-label="Origin"><option value="">Mine and factory</option><option value="nutzer"${z.filter.herkunft === 'nutzer' ? ' selected' : ''}>Mine</option><option value="werk"${z.filter.herkunft === 'werk' ? ' selected' : ''}>Factory</option></select>
@@ -303,7 +304,7 @@ export function panelHtml(z) {
   </div>
   <div class="preset-kopf preset-bfilter">${filterSelects}</div>
   ${ziehbar ? '<p class="preset-ziehen-hinweis">Drag a preset onto a track row (instrument or effect) or onto an insert stage.</p>' : ''}
-  <div class="preset-tagleiste">${tags.map((t) => `<button data-preset-aktion="tag" data-preset-tag="${htmlText(t)}" class="${t === z.filter.tag ? 'an' : ''}" aria-pressed="${t === z.filter.tag}">${htmlText(t)}</button>`).join('')}</div>
+  <div class="preset-tagleiste">${tags.map((t) => `<button data-preset-aktion="tag" data-preset-tag="${htmlText(t)}" class="chip chip-klein${t === z.filter.tag ? ' an' : ''}" aria-pressed="${t === z.filter.tag}">${htmlText(t)}</button>`).join('')}</div>
   <div class="preset-rumpf"><ul class="preset-liste" aria-label="Presets">${sichtbar.length ? sichtbar.map(zeile).join('') : `<li class="preset-leer">${z.laedt ? 'Loading…' : 'No presets match.'}</li>`}</ul>${detail}</div>
   ${speichern}`;
 }
@@ -325,6 +326,9 @@ const VORGABE_HOST = {
   speichernFalten: false,               // browser column: fold the save form behind SAVE AS PRESET
   geaendert: () => {},                  // U7 review R1: a preset was saved, renamed or deleted (PRODUCTION: the origin marks are asked again)
 };
+
+/** The label of the graph button of the save panel: the display name of the chosen graph, or the prompt. */
+const graphText = (z) => { const g = (z.graphen ?? []).find((x) => x.name === z.graph); return g ? anzeigeVon(g) : (z.graph || 'graph…'); };
 
 export class PresetPanel {
   constructor(wurzel, host = {}) {
@@ -355,7 +359,7 @@ export class PresetPanel {
       // 1.16 F2: a Baukasten preset names its graph; the instrument graphs the kern knows (a missing route only leaves the list empty)
       if (!this.z.graphen) {
         const gr = await this.host.holen('/graphen');
-        this.z.graphen = gr.code === 200 && Array.isArray(gr.j?.graphen) ? ohneVerborgene(gr.j.graphen.filter((x) => x.art === 'instrument')).map((x) => x.name).sort() : [];
+        this.z.graphen = gr.code === 200 && Array.isArray(gr.j?.graphen) ? gr.j.graphen.filter((x) => x.art === 'instrument') : [];
       }
       const r = await this.host.holen('/presets');
       if (r.code !== 200) return this.melde(`Presets: ${fehlerText(r)}`, true);
@@ -474,7 +478,6 @@ export class PresetPanel {
       if (feld && feld !== 'q') { this.setzeFilter({ [feld]: t.value }); return null; }
       const k = t?.dataset?.presetEntwurf;
       if (k && ENTWURF_FELDER.includes(k)) this.setzeEntwurf(k, t.value);
-      if (t?.dataset?.presetGraph !== undefined) this.z.graph = t.value;
       if (t?.dataset?.presetZiel !== undefined) this.z.zielWahl = t.value;
       return null;
     }
@@ -490,11 +493,17 @@ export class PresetPanel {
       case 'umbenennen': return this.umbenennen(id);
       case 'loeschen': return this.loesche(id);
       case 'tag': this.setzeFilter({ tag: this.z.filter.tag === b.dataset.presetTag ? '' : b.dataset.presetTag }); return null;
+      case 'graph-wahl': this.waehleGraphPicker(b); return null;
       case 'speichern': return this.speichereAusFeldern();
       case 'speichern-auf': this.z.speichernOffen = true; this.zeige(); return null;
       case 'speichern-zu': this.z.speichernOffen = false; this.zeige(); return null;
       default: return null;
     }
+  }
+  // The graph of a Baukasten preset: the shared instrument picker under the button; the choice is the graph the preset is saved for
+  waehleGraphPicker(knopf) {
+    const r = knopf.getBoundingClientRect?.() ?? { left: 0, bottom: 0 };
+    (this.host.oeffneInstrumentWahl ?? oeffneInstrumentWahl)({ eintraege: this.z.graphen ?? [], behalte: this.z.graph || undefined, x: r.left, y: r.bottom, beiWahl: (e) => { this.z.graph = e.name; this.zeige(); } });
   }
   // 1.16 rest U7: a row of the list is dragged (PRODUCTION only); the payload is {id (register id), geraet, name}
   ziehe(ev) {

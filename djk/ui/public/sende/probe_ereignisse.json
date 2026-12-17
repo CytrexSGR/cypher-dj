@@ -1,0 +1,1515 @@
+{
+ "hinweis": "synthetic events for sende.html?probe=1, shapes per plan-sendeansicht.md; nach_ms = time since start",
+ "ereignisse": [
+  {
+   "nach_ms": 0,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 0,
+    "takt": 0,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 0,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 484,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 1,
+    "takt": 0,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 484,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 968,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 2,
+    "takt": 0,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 968,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 968,
+   "a": "regie",
+   "f": {
+    "t": 0,
+    "quelle": "cypher",
+    "art": "muster",
+    "ziel": {
+     "strom": 3,
+     "kanal": "erz/3"
+    },
+    "ab_beat": 4,
+    "text": "note(\"<[a3,c4,e4,g4] [f3,a3,c4,e4] [c4,e4,g4] [g3,b3,d4,f4]>/2\")\n  .velocity(\"<0.5 0.7>\")\n  .room(0.4)",
+    "label": "Grand piano chords written into stream 3"
+   }
+  },
+  {
+   "nach_ms": 1452,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 3,
+    "takt": 0,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 1452,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 1936,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 4,
+    "takt": 1,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 1936,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 2420,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 5,
+    "takt": 1,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 2420,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 2904,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 6,
+    "takt": 1,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 2904,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 3388,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 7,
+    "takt": 1,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 3388,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 3872,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 8,
+    "takt": 2,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 3872,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 4356,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 9,
+    "takt": 2,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 4356,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 4840,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 10,
+    "takt": 2,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 4840,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 4840,
+   "a": "regie",
+   "f": {
+    "t": 0,
+    "quelle": "cypher",
+    "art": "muster",
+    "ziel": {
+     "strom": 3,
+     "kanal": "erz/3"
+    },
+    "ab_beat": 12,
+    "text": "note(\"<[a3,c4,e4,g4] [f3,a3,c4,e4] [c4,e4,g4] [g3,b3,d4,f4]>/2\")\n  .velocity(\"<0.5 0.7>\")\n  .room(0.4)\n  .delay(\"<0 0.25>\").delaytime(0.375)",
+    "label": "A dotted delay joins the piano"
+   }
+  },
+  {
+   "nach_ms": 5324,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 11,
+    "takt": 2,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 5324,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 5808,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 12,
+    "takt": 3,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 5808,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 6292,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 13,
+    "takt": 3,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 6292,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 6776,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 14,
+    "takt": 3,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 6776,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 7260,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 15,
+    "takt": 3,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 7260,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 7744,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 16,
+    "takt": 4,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 7744,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 7744,
+   "a": "regie",
+   "f": {
+    "t": 0,
+    "quelle": "cypher",
+    "art": "maschine",
+    "ziel": {
+     "platz": 2,
+     "spur": 1
+    },
+    "param": "cutoff",
+    "von": 0.2,
+    "nach": 0.7,
+    "takte": 16,
+    "label": "RB-338 cutoff opens over 16 bars"
+   }
+  },
+  {
+   "nach_ms": 8228,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 17,
+    "takt": 4,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 8228,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 8712,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 18,
+    "takt": 4,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 8712,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 9196,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 19,
+    "takt": 4,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 9196,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 9680,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 20,
+    "takt": 5,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 9680,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 10164,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 21,
+    "takt": 5,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 10164,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 10648,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 22,
+    "takt": 5,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 10648,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 10648,
+   "a": "regie",
+   "f": {
+    "t": 0,
+    "quelle": "andreas",
+    "art": "regler",
+    "ziel": {
+     "kanal": "erz/3",
+     "pfad": "erz/3/fader"
+    },
+    "von": -12,
+    "nach": -4,
+    "takte": 0,
+    "label": "Andreas takes the piano fader"
+   }
+  },
+  {
+   "nach_ms": 10648,
+   "a": "/e/regler",
+   "f": {
+    "pfad": "erz/3/fader",
+    "wert": -4,
+    "halter": "andreas",
+    "beat": 22
+   }
+  },
+  {
+   "nach_ms": 11132,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 23,
+    "takt": 5,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 11132,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 11616,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 24,
+    "takt": 6,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 11616,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 12100,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 25,
+    "takt": 6,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 12100,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 12584,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 26,
+    "takt": 6,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 12584,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 12584,
+   "a": "regie",
+   "f": {
+    "t": 0,
+    "quelle": "cypher",
+    "art": "loop",
+    "ziel": {
+     "platz": 4,
+     "spur": 1
+    },
+    "takte": 4,
+    "label": "Recording 4 bars of percussion into the loop deck"
+   }
+  },
+  {
+   "nach_ms": 12584,
+   "a": "/zustand/rec",
+   "f": {
+    "laeuft": true,
+    "ziel": "loopdeck/4/1/1",
+    "takte": 4,
+    "ab_beat": 28
+   }
+  },
+  {
+   "nach_ms": 13068,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 27,
+    "takt": 6,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 13068,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 13552,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 28,
+    "takt": 7,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 13552,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 14036,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 29,
+    "takt": 7,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 14036,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 14520,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 30,
+    "takt": 7,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 14520,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 14520,
+   "a": "ansage",
+   "f": {
+    "text": "Break in 4 bars, then the drop",
+    "art": "tat",
+    "von": "cypher",
+    "zeit": 0,
+    "in_takten": 4
+   }
+  },
+  {
+   "nach_ms": 15004,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 31,
+    "takt": 7,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 15004,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 15488,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 32,
+    "takt": 8,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 15488,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 15972,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 33,
+    "takt": 8,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 15972,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 16456,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 34,
+    "takt": 8,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 16456,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 16940,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 35,
+    "takt": 8,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 16940,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 17424,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 36,
+    "takt": 9,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 17424,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -8,
+     "r": -8,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 17424,
+   "a": "/zustand/spektrum",
+   "f": {
+    "baender": [
+     -30,
+     -23,
+     -29,
+     -22,
+     -28,
+     -21,
+     -27,
+     -20,
+     -26,
+     -19,
+     -25,
+     -18,
+     -24,
+     -30,
+     -23,
+     -29,
+     -22,
+     -28,
+     -21,
+     -27,
+     -20,
+     -26,
+     -19,
+     -25,
+     -18,
+     -24,
+     -30,
+     -23,
+     -29
+    ]
+   }
+  },
+  {
+   "nach_ms": 17908,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 37,
+    "takt": 9,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 17908,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 18392,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 38,
+    "takt": 9,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 18392,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  },
+  {
+   "nach_ms": 18876,
+   "a": "/uhr",
+   "f": {
+    "bpm": 124,
+    "beat": 39,
+    "takt": 9,
+    "taktart": [
+     4,
+     4
+    ]
+   }
+  },
+  {
+   "nach_ms": 18876,
+   "a": "/pegel",
+   "f": {
+    "erz/1": {
+     "l": -14,
+     "r": -14,
+     "spitze": -8
+    },
+    "erz/3": {
+     "l": -20,
+     "r": -21,
+     "spitze": -17
+    },
+    "erz/2": {
+     "l": -16,
+     "r": -16,
+     "spitze": -11
+    }
+   }
+  }
+ ]
+}

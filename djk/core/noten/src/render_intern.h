@@ -1,5 +1,5 @@
 // Shared by render.cpp, render_group.cpp and render_mischung.cpp: the constants, the edit group types and the helpers of the pitch and
-// time render of the engine `teilton-2` (split from render.cpp, moved as is). Internal to the noten library; not a public interface.
+// time render of the engine `teilton-3` (split from render.cpp, moved as is). Internal to the noten library; not a public interface.
 #pragma once
 #include "render.h"
 

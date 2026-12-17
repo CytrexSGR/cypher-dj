@@ -270,13 +270,13 @@ test('taubeFelder: ccn and ccv are known on an instrument stream without a graph
 test('a kit stream ignores the table: fields stay deaf and add no pair; an extra role is deaf with the reason nur_instrument (Q8)', () => {
   const kit = { note: new Map([['bd:0', 0]]), bank: new Map([['bd', 1]]) };
   const r = ereignisse(plan('s("bd").cutoff(300).reso(.3).drive(.2)'), kit, 0, 4, 4, GRAPH);
-  assert.deepEqual([...r.felder].sort(), ['cutoff', 'drive', 'reso']);
-  assert.equal(r.evs[0].param.length, 0);
-  assert.deepEqual(taubGruende(['cutoff', 'drive', 'reso'], false, GRAPH), { cutoff: 'kein_weg', drive: 'kein_weg', reso: 'nur_instrument' });
+  assert.deepEqual([...r.felder].sort(), ['drive', 'reso']);
+  assert.deepEqual(r.evs[0].param, [[81, 300]], 'cutoff is a kit sound field since W2-D (code 81), not a knob of the table');
+  assert.deepEqual(taubGruende(['drive', 'reso'], false, GRAPH), { drive: 'kein_weg', reso: 'nur_instrument' });
   const p = new Planer({ strom: 1, kit, sende: () => {} });
   p.setze(kompiliere('s("bd").reso(.3).cutoff(300)').muster, -Infinity);
   p.takt(0);
-  assert.deepEqual([...p.felder].sort(), ['cutoff', 'reso']);
+  assert.deepEqual([...p.felder].sort(), ['reso']);
 });
 
 const dekodiereBundle = (buf) => dekodiere(buf).elemente;
@@ -292,7 +292,7 @@ test('status.json: taub stays the list of names, taub_gruende says why (kein_kno
   l.takt(0);
   const st = leseStatus(o);
   assert.deepEqual([...st.taub].sort(), ['hcutoff', 'wt']);
-  assert.deepEqual(st.taub_gruende, { hcutoff: 'kein_weg', wt: 'kein_knopf' });
+  assert.deepEqual(st.taub_gruende, { hcutoff: 'kein_knopf', wt: 'kein_knopf' }, 'hcutoff is a role since W2-D: this graph has no high-pass knob');
   const o2 = tmp();
   fs.writeFileSync(path.join(o2, 'strom1.js'), 'note("c2").k3(.5).speed(2)');
   schreibe(o2, SURGE);

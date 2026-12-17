@@ -1,4 +1,4 @@
-// Pitch-only render of the engine `teilton-2`: a port of the pitch edit of m21_k_teilton.py as BERICHT_teilton2.md section 8, B states it
+// Pitch-only render of the engine `teilton-3`: a port of the pitch edit of m21_k_teilton.py as BERICHT_teilton2.md section 8, B states it
 // (steps 6 to 13, without the time edit): edit groups, shift per sample with raised cosine ramps, the oscillator bank of the moved partials
 // and y = x - h + h'. The envelope and phase readings are in hull.cpp and phase.cpp, the one-group renders in render_group.cpp, the mixing estimate in render_mischung.cpp, the shared types in render_intern.h. What differs from the numpy prototype, and why:
 //  - the fundamental phase and the partials are per channel (A5 analyses against the partial 1 of each channel, as the prototype does);
@@ -7,6 +7,7 @@
 //  - the estimate of the envelope mixing reads the refined analysis (the port has no analysis without the f0 refinement).
 #pragma GCC diagnostic ignored "-Wpsabi"
 #include "render_intern.h"
+#include "notenfit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -367,9 +368,25 @@ std::variant<RenderErgebnis, Fehler> rendere(const Stereo& quelle, const Kurve& 
   int64_t fertig = 0;
   for (const Gruppe* g : zu) {
     const int64_t w0 = std::max<int64_t>(0, g->r0 - RAND), w1 = std::min<int64_t>(n, g->r1 + RAND);
-    const Teiltoene an = analysiere(quelle, k, w0, w1);
     bool zeit = false;
     for (const Eintrag& it : g->it) zeit |= it.zeit;
+    // note fit (teilton-3): in a pitch edit of a note the detector calls unvoiced in many frames, the periodic frames get their measured pitch
+    // before the partial analysis; the curve file and the curve of the vibrato and drift form are not touched
+    const Kurve* kg = &k;
+    Kurve kfit;
+    std::vector<double> mono;   // the mean of the channels around a note, for the gate of the fit
+    for (const Eintrag& it : g->it) {
+      if (it.zeit || std::fabs(it.st) < 1e-9) continue;
+      const AudioNote& nt = liste[static_cast<size_t>(it.index)];
+      // the windows of the gate reach 3072 samples past a frame centre; outside the source: zeros
+      const int64_t m0 = std::max<int64_t>(0, static_cast<int64_t>(nt.qa * SR) - 3200), m1 = std::min<int64_t>(n, static_cast<int64_t>(nt.qe * SR) + 3200 + HOP);
+      if (m1 <= m0) continue;
+      mono.resize(static_cast<size_t>(m1 - m0));
+      for (int64_t i = m0; i < m1; ++i) mono[static_cast<size_t>(i - m0)] = 0.5 * (static_cast<double>(quelle.l[static_cast<size_t>(i)]) + quelle.r[static_cast<size_t>(i)]);
+      if (kg == &k) kfit = k;
+      if (fuelleNote(kfit, mono, m0, nt.qa, nt.qe, nt.qton)) kg = &kfit;
+    }
+    const Teiltoene an = analysiere(quelle, *kg, w0, w1);
     if (abbruchAngefordert() || !(zeit ? rendereGruppeZeit(quelle, an, *g, mischung, aus) : rendereGruppe(quelle, an, *g, mischung, aus)))
       return Fehler{"abbruch", "interrupted"};
     if (!teil) erg.bereiche.push_back({g->r0, g->r1});

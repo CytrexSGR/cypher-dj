@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -29,7 +30,7 @@ test('tracker import_mod: in the schema and the description, pfad is a text', as
   const x = (await c.listTools()).tools.find((y) => y.name === 'tracker');
   assert.ok(x.inputSchema.properties.aktion.enum.includes('import_mod'));
   assert.equal(x.inputSchema.properties.pfad.type, 'string');
-  assert.match(x.description, /import_mod \{pfad\}/);
+  assert.match(voll(x), /import_mod \{pfad\}/);
 });
 
 test('tracker import_mod posts the path; a missing or empty pfad is refused before any request', async (t) => {

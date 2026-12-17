@@ -1,6 +1,6 @@
 ---
 name: djk-live
-description: 'Use when a human wants to make music live with you over the running decks and streams of the cypher-dj studio (tools strudel, klang, regler, fx, maschine, rec): "give me drums", "now a piano", "quieter", "more reverb", "acid", "start the groove machine", "say something over it", "record that into the loop deck", "keep going on your own", "stop everything". Also when they redirect or take over while you play and then hand the controls back, and when something sounds off-beat, inaudible, stressful or on the wrong channel. A jam in a workbench module with eight tracks that may become a song belongs to djk-jam (tool jam); what to play is in djk-craft. Not for producing finished songs and not for building new studio features.'
+description: 'Use when a human wants to make music live with you over the running decks and streams of the cypher-dj studio (tools strudel, klang, regler, fx, maschine, loopdeck, rec): "give me drums", "now a piano", "quieter", "more reverb", "acid", "start the groove machine", "say something over it", "record that into the loop deck", "launch the next scene", "keep going on your own", "stop everything". Also when they redirect or take over while you play and then hand the controls back, and when something sounds off-beat, inaudible, stressful or on the wrong channel. A jam in a workbench module with eight tracks that may become a song belongs to djk-jam (tool jam); what to play is in djk-craft. Not for producing finished songs and not for building new studio features.'
 ---
 
 # djk live: playing with a human
@@ -21,21 +21,22 @@ is missing before you have read it. If `fehlt` holds `route lage did not answer`
 
 `lage` answering `seite_nicht_erreichbar` means the studio is off. A connected `djk-hand` only says the hand runs, not the
 studio. Start it with `djk/start/djk-start` (see `INSTALL.md`) with `--strudel` (pattern channels), `--instrumente` (BASS and
-MELODY) and `--bk-stroeme` (Baukasten streams); `djk-start --zustand` shows instances, ports and flags.
+MELODY) and `--bk-stroeme` (Baukasten streams); `djk-start --zustand` shows instances, ports and flags. `cypher-dj start`
+starts the blocks its autostart settings name instead (default: Strudel, instruments and Baukasten streams on; see the settings page).
 
 - `klang` answers `wirt not running`: add the instruments with `instrumente` while everything else plays; announce it (BASS and MELODY re-set for about a second). Never stop and restart the studio for this.
 - An instance without `--strudel` accepts patterns but stays silent (`studio.status` null, `pegel` at −200 everywhere). It needs a restart, which interrupts sound: ask first.
-- After a start the faders are down. Stream aliases `erz/<n>` you may open yourself (`regler … nach:-6 takte:0`); container strips follow the hearing rules under "Locks".
+- After a start the faders are down. Stream aliases `erz/<n>` you may open yourself (`regler … nach:-6 takte:0`); a container strip of any place type you open as a ramp.
 - A test pattern loops until it is replaced: announce a steady tone first.
 
-Read `references/studio-start.md` for the compressor, the trim and the rules for opening a strip.
+Read `references/studio-start.md` for the compressor, the trim, the table of the four places and how each opens.
 
 ## Record the set (at the start)
 
 Once the studio plays and before your first move: `mix_aufnahme {aktion: "start", name?, segment_min?}` writes the master mix of
 the session to WAV files (cut without a gap every `segment_min` minutes, 1 to 180, default 60). Check with `{aktion: "stand"}`:
 `laeuft: true` and, after a few seconds, `spitze_db`. `stopp` answers `{ok, datei, sekunden, luecken, spruenge, segmente}`;
-`luecken` and `spruenge` both 0 is a clean take. `rec` is another thing: it records the Strudel generators into the loop library.
+`luecken` and `spruenge` both 0 is a clean take. `{aktion: "projekt"}` turns the journal of a finished take into a production project (`references/jam-to-production.md`). `rec` is another thing: it records the Strudel generators into the loop library.
 File names, `platte_voll`, `kern_fehlt`: `references/studio-start.md`.
 
 ## Before every move: think about what it does
@@ -53,9 +54,38 @@ Then three silent questions:
 3. **What does `lade` do?** Loading a patch resets its volume to the patch value. Never load into a running, open
    channel.
 
+**Bringing something in, the human's own way** (his words, `docs/architecture/00-anforderungen.md` A4; this is how he
+mixes, follow it without being told):
+1. **Pre-listen first.** Never bring anything in unheard: `hoeren {deck}` (or the cue bus) to check that it runs in
+   sync and whether it is basically too loud or too quiet; fix the trim before the fader moves.
+2. **Make room first.** Turn the dominant element of the incoming material down with the EQ, usually the bass that
+   would overpower.
+3. **Go in slowly, with rising volume,** over bars, not in one step, so the turn-in can be heard and judged.
+4. **Swap elements, don't stack them.** While the new one comes in, plan what goes out on the other side (bass for
+   bass, lead for lead), on a phrase boundary.
+5. **Long transitions.** His shape per track, 2026-12-16: „ich denke in 2 min rein 2-3 min main 2 min out, bei
+   kürzeren tracks in ähnlichem verhältnis" (I think 2 min in, 2–3 min main, 2 min out; shorter tracks in a similar
+   ratio). So a transition overlaps two tracks for about 2 minutes, never a quick cut by default.
+6. **Use the breaks.** „ich nutze breaks eines tracks um elemente des neuen tracks reinzubringen" (I use a track's
+   breaks to bring in elements of the new track): when the running track drops into a break, that is the moment to
+   bring in the new track's elements (its percussion, a loop, its melody), so they are already there when the break
+   ends.
+7. **Know the dominant element and its band, then swap the band.** Before a transition, know for both tracks what
+   the dominant element is and in which of the three EQ bands of the master it sits (low, mid, high; `spektrum` per
+   deck). Then turn that band out of the outgoing track while turning it into the incoming one, in the same move.
+   The filter works the same way: „man dreht sie quasi gleichzeitig in entgegengesetzte richtung" (you turn them at
+   the same time in opposite directions), the outgoing filter closing while the incoming one opens.
+8. **Pumping on hard beats.** „bei harten beats pumpe ich auch gerne mal mit dem kanalfader, ne base gezielt weg und
+   wieder rein" (on hard beats I like to pump with the channel fader, take a bass out on purpose and back in): fader
+   dips in time with the beat, or the low band cut for a beat or a bar and slammed back in on the one. A gesture,
+   always on the grid, never a fade. This is what he means by „pumpen" (open question in A8). Two ways, both build
+   tension: „pumpen kann man auf beat und sie auch wegnehmen, das baut spannung auf" (you can pump on the beat and
+   also take it away, that builds tension). Pump on the beat, or hold the bass out for longer; the release comes
+   when it slams back in on the one.
+
 The smallest change first: "melody lower" is an octave in the pattern, immediate and seamless, not a new sound.
 
-Looking for a sound: search first, then build (`bestand_karte` once, then `klaenge`, `bibliothek`, `stoebern`), and read what is already wired (`graphen` `geladen`, `graph_plaetze`). Details: `references/hand-tools.md`, "Finding a sound".
+Looking for a sound: search first, then build (`bestand_karte` once, then `klaenge`, `bibliothek`, `stoebern`), and read what is already wired (`graphen` `geladen`, `graph_plaetze`). `klaenge` finds it, `box` puts it into the live set; the variant round (`klang_runde`) belongs to production. Details: `references/hand-tools.md`, "Finding a sound".
 
 ## First move
 
@@ -81,21 +111,23 @@ do not start neutral: pick a pairing yourself that fits the time and the last th
 | What | Tool |
 |---|---|
 | Set a pattern (from the next bar) | `strudel {strom: 1 DRUMS · 2 BASS · 3 MELODY, code, bezeichnung}`; always name what you play. `pruefen: true` is a dry run. Read `hinweise` of the answer: empty is clean, a `Strudel:` line means Strudel skipped something. The streams 5, 6, 7, 9, 10 sound only through a Baukasten graph |
-| Tell the room what you do | `ansage {text}`: one line (up to 300 characters) over every view of the studio page, it fades by itself. Send one at every section change (break, drop, new element, outro) with what you do now and what comes next, in the human's language; `ansage {text: ""}` hides it |
+| Tell the room what you do | `ansage {text}`: one line (up to 300 characters) over every view of the studio page, it fades by itself. Send one at every section change (break, drop, new element, outro) with what you do now and what comes next, in the human's language; `ansage {text: ""}` hides it. With `ziel {strom, kanal, platz, spur, pfad, einheit}` and `in_takten` it announces a cut for a broadcast page, which cuts one beat before the bar (`djk-set`) |
 | Read the state | `lage` (clock, decks, mixer), `studio` (patterns and AUTO), `analyse_live` (`stillstand`) |
 | Levels | `pegel {sek 1..10}`: per channel `max_db`, `median_db` |
 | Mixer | `regler {pfad, nach, takte?, ab?, form?}`; several moves on one bar line: `regler {griffe: [...]}` (1 to 8) |
-| Surge sound (BASS, MELODY) | `klang {gruppe: bass\|melodie, aktion: liste\|lade\|setze\|fahre\|zeige\|speichere\|hoere}` |
+| Surge sound (BASS, MELODY) | `klang {gruppe: bass\|melodie, aktion: liste\|lade\|setze\|fahre\|zeige\|speichere\|hoere\|params\|param}`; `params` and `param` read and set the eight knobs (`Knob 1..8`, 0..1) |
 | Baukasten instrument or effect | `graphen` (read) · `graph {kanal, name}` |
 | Tempo / wait | `tempo {bpm 60..200}` · `warte {takte 1..64}` or `warte {bis_takt N}` |
 | Arcs, scenes | `aufbau`, `bogen`, `spur`, `spuren`, `mischung`, `szene` (see "The routine") |
 | Silence | `stille` silences the Strudel streams (wait ~12 s, then `pegel`); `stille {alles: true}` also stops decks, groove machines, loop decks and the arrangement transport. `abbrechen` ends your running ramps and arcs and stops `klang fahre` fades |
 | Groove machines | `maschine {aktion, platz 1..4, ...}`: read `references/groovebox.md` before the first call |
-| Record the Strudel channels | `rec {beats 1 · 2 · 4 · 8 · 16 · 32, name, summe?}`: the loop lands in `loops`; `loopdeck laden {quelle: {loop: name}}` plays it |
-| Take a deck loop into the set | `modul_export {deck 1..4, slot?}` (`live_oeffnen` once before): the running loop of a library track becomes a module of the live container; it sounds at once on a closed channel, the stems follow in the background (`modul_stand`). The human opens the channel. Refused: `kanal_offen`, `slot_belegt` (`modul_leeren` first), `kein_loop`, `kein_bibliothekstrack`, `kein_liveprojekt`, `ki_gestoppt` |
+| Loop decks and the session grid | `loopdeck` (two decks, 4 tracks of 8 cells), `session` (one grid over both decks: scenes, cells, slices), `box`, `loop`, `loops`: read `references/loop-decks.md` before the first call |
+| Record into the loop library | `rec {beats 1 · 2 · 4 · 8 · 16 · 32, name, quelle?}`: the loop lands in `loops`; `loopdeck laden {quelle: {loop: name}}` loads it, `loopdeck start` plays it |
+| SEQ deck, tracker | `seq` holds patterns as text on a place, `tracker` is the raster of a production project: `references/hand-tools.md`; writing patterns as notes is `djk-jam` |
+| Take a deck loop into the set | `modul_export {deck 1..4, slot?}` (`live_oeffnen` once before): the running loop of a library track becomes a module of the live container; it sounds at once on the closed channel of its place, the stems follow in the background (`modul_stand`). Open that strip yourself as a ramp. Refused: `kanal_offen` (an open channel takes no new module: close it first), `slot_belegt` (`modul_leeren` first), `kein_loop`, `kein_bibliothekstrack`, `kein_liveprojekt`, `ki_gestoppt` |
 | Blend a stem of a module | `modul_blend {slot, stem, wert 0..1, takte?}`: 0 is the original stem alone, 1 its new instrument path (Drums and Bass, once their MIDI is in), in between an equal-power crossfade. `takte` 0, 1, 2, 4, 8 or 16 ramps it (default 0 = now): ramp it. Refused: `kein_neuer_pfad`, `slot_leer`, `kein_liveprojekt`, `rampe_laeuft`, `ki_gestoppt` |
 
-Read `references/hand-tools.md` for the other tools and full arguments (library, sets, loops, `fx`, voice, `deck_start`, `pad`, `hoeren`, `kits`, `loop_klang`, `.rein`/`.raus`, Link, `weiter`).
+Read `references/hand-tools.md` for the other tools and full arguments (library, sets, `fx`, voice, `deck_start`, `pad`, `hoeren`, `kits`, `loop_klang`, `.rein`/`.raus`, Link, `weiter`, `instrumente`, `plugins`, `einstellungen`, `geraete_lage`).
 
 Pattern language: DRUMS (kit samples) understands `s n gain velocity begin end`; BASS and MELODY (MIDI to the instrument) take
 `note freq n velocity gain`. `speed shape pan` are swallowed: tone colour comes from the instrument (`klang setze/fahre`).
@@ -109,11 +141,7 @@ Knob roles (`cutoff`, `drive`, `k1`...): `references/pattern-fields.md`; the dia
   writes nothing and names `tief_auf_tief`, `ohne_loch`, `oben_dicht`. Move every low note (below c3, 131 Hz) that shares a
   step with the kick one step aside or an octave up. A bass on the kick on purpose is a style choice: say so, read it on the cue.
 - **Text first, EQ last.** Move the steps, measure, and reach for the EQ only for what is left, reading which band moves (`djk-measure`).
-- **Measure a channel on the cue BEFORE it reaches main.** The order before a channel is opened: (1) it is closed, (2) set its
-  `pfl` (`regler <kanal>/pfl 1`; `cue/pegel` is the human's), (3) read `cue` in `pegel`, and `master` again, (4) only then
-  open the fader as a ramp, (5) read `master` once more. The cue goes to the human's headphones too: say so first. Never open
-  a channel "to see how it sounds". A new pattern goes live from the next bar: bring every change in under a filter dip or a
-  fader ramp and measure `pegel` for 4 bars afterwards.
+- **Measure a channel on the cue before it reaches main.** Every strip is yours to open, so this is craft, not a gate: with the channel closed set its `pfl` (`regler <kanal>/pfl 1`), read `cue` and `master` in `pegel` (for a deck `hoeren {deck}` adds bands, level difference and a trim suggestion), then open the fader as a ramp and read `master` again. The cue goes to the human's headphones too: say so first. Never open a channel "to see how it sounds". A new pattern goes live from the next bar: bring every change in under a filter dip or a fader ramp and measure `pegel` for 4 bars afterwards.
 - **Read a graph or preset before its channel goes to main:** its own delay (`takt` or fixed `zeit`; `graphen {name}`, `eingebaut`), an LFO in Hz against the tempo, a "cutting" stab preset, a stab without a note on the one. No level meter shows these.
 - Before a new sample: onset-to-peak ≤ ~20 ms for drums, true peak, correlation; `pegel` on every kit change. A new instrument sound: first `setze volume=-40`, then `fahre` it up; measure a bass at the instrument.
 - **The master is the measure, not the channel:** kick on top, bass just below, the rest back. After every change `pegel`:
@@ -202,37 +230,38 @@ Mixing layer (`regler`, all off by default): sidechain `duck/tiefe` (dB, −6 to
 
 ## Tempo
 
-The core clock is the master tempo. You may set it with `tempo` (60 to 200 BPM, a 4-beat ramp from the next bar); Stop
-Cypher blocks it (`ki_gestoppt`). Pattern channels, loop boxes, recordings and decks follow. Decks keep their pitch at any
+The core clock is the master tempo. You may set it with `tempo` (60 to 200 BPM, a 4-beat ramp from the next bar). Refused:
+`ki_gestoppt` (Stop Cypher), `tempo_karte` (a project with a tempo map plays and the map holds the tempo: `proj_transport
+tempo_karte_aus` or change the map), `beschaeftigt` (a freeze or export runs: ask again when it is done), `kein_stretcher`
+(the core refuses the change while a deck plays that cannot be stretched). Pattern channels, loop boxes, recordings and decks follow. Decks keep their pitch at any
 tempo and during the ramp (keylock in real time, the KEY button); after each deck event a bridge of about 0.1 s plays in
 varispeed. What does not follow: `loop_klang` sounds (stored rate) and running `klang fahre` / `spur` rides (their
-duration is computed in seconds at the start). Link and MIDI clock (`tempo {link: true}`, `tempo {clock: true}`) only when the human asks; the studio always leads (`references/hand-tools.md`).
+duration is computed in seconds at the start). Link and MIDI clock (`tempo {link: true}`, `tempo {clock: true}`) only when the human asks; the studio always leads, and `link_bruecke_fehlt` means the Link program is not running (`references/hand-tools.md`).
 
 ## Locks (held by the server, do not work around them)
 
-- AUTO off → `auto_aus`: only the human can switch AUTO on (the button of that stream on the studio page); ask, or play in a `jam` module or a `proj_*` project where AUTO does not matter. `stille` over a held stream is refused (`detail.gesperrt`): if the human asked for silence, close the strip in `streifen` (`regler pad/1/fader` to -200), check `pegel`, say which stream is held; do not keep sending `silence`.
-- Stop Cypher → `ki_gestoppt` (also stops FX routing, live keys and the deck grid).
-- Human only (`nur_hand`, or 403 `nur_andreas`): `cue/pegel`, `deck/<n>/transport`, the AUTO switch, releasing Stop Cypher, accepting or dropping proposals, the hand grip, MIDI learn and arming, pairing, plugin scan and windows. Everything else on the mixer you may turn.
-- A raise of the master level, a bus fader or a loops or stems container fader or trim by more than 6 dB must be a ramp of at least 1 bar, else `nur_rampe`. Faders are in dB (−200 to 0); a value outside comes back `ausserhalb_bereich` (the refusal names `bereich`).
-- Opening a closed deck without a hearing check → `kein_hoerschein` (call `hoeren`; at `zu_laut`/`zu_leise` correct `deck/<n>/trim` by `pegel_diff_db`). `deck_start` or a jump while its fader is open → `ziel_ungehoert`: pre-listen on a closed deck.
+- `auto_aus`: AUTO of that stream is off, the human holds it. Only they can switch it on; ask, or play in a `jam` module or a `proj_*` project where AUTO does not matter. `stille` over a held stream is refused (`detail.gesperrt`): close its strip (`regler pad/1/fader` to -200), check `pegel`, say which stream is held; do not keep sending `silence`.
+- `ki_gestoppt`: Stop Cypher is set (it also stops FX routing, live keys and the deck grid).
+- `nur_hand`, or the 403 `nur_andreas` (the owner-only code of page actions; it is the one place this skill spells it): human only are `cue/pegel`, `deck/<n>/transport`, the AUTO switch, releasing Stop Cypher, accepting or dropping proposals, the hand grip, MIDI learn and arming, pairing, plugin scan and windows. Everything else on the mixer you may turn, every container fader and every deck included.
+- `nur_rampe`: a raise of more than 6 dB on `master/pegel`, a bus fader or the strip of a loops, stems or machine place must be a ramp of at least 1 bar. Open every strip as a ramp anyway.
+- `zu_schnell`: 429, wait the seconds the text names. Every stop counts as destructive (3 tokens, one back per 20 s): `stille`, `deck_stopp`, `maschine stopp`, `loopdeck stopp`, `box stopp`, `session stopp`, `modul_leeren`, `proj_transport stopp`, and deleting or overwriting. Stopping several sources one after another runs into it.
 - **HTTP 200 means nothing:** read `quittung.status` (6 = rejected) and `grund`.
 - `ab: takt` starts at the NEXT downbeat: a 4-bar ride from bar 41 ends on bar 49. A ramp has `form: "s"` (default) or `"linear"`.
-- Writes are rate limited: 20, refilled at 2 per second; 3 for calls that delete, overwrite without undo, export or stop sound (`stille`, `szene ersetzen`). Over it: 429 `zu_schnell`, wait the seconds the text names instead of looping.
 
-Full list (overlapping ramps `verschoben_auf`, the fade-out tail): `references/locks-and-ramps.md`.
+Which strips need the ramp, the exact rates, overlapping ramps (`verschoben_auf`) and the fade-out tail: `references/locks-and-ramps.md`. A hearing pass is not part of the default setup: if an answer carries `kein_hoerschein` (or `ziel_ungehoert`), call `hoeren {deck}` and correct `deck/<n>/trim` by the measured `pegel_diff_db`, then listen again. The switch behind it is the owner's and not readable for you.
 
 ## Restarting
 
 A restart interrupts their sound: only with their yes, at a moment they choose. A different tempo needs no restart.
-Save instrument sounds first (`klang speichere`), note the faders (`lage.regler`), and tell them afterwards what they need
-to switch back on. Restarting only the page server costs no sound.
+Note the faders (`lage.regler`) and tell them afterwards what they need to switch back on. Restarting only the page server costs no sound.
 After a core restart the four container channel faders (`deck/1`, `deck/2`, `pad/1`, `pad/2`) start closed at -200 dB:
 a stream on a live place measures at its track and group but is silent at `pm` and `master` until its container fader
-is raised again (as a ramp of at least 1 bar). `aufbau laden` raises them: it opens the four faders as 2-bar ramps; a fader on a track place needs a hearing check and then comes back under `ausgelassen` with `kein_hoerschein`. A restart also creates a new agent key; an MCP server started before it
+is raised again (as a ramp of at least 1 bar). `aufbau laden` raises them: it opens the four faders as 2-bar ramps, whatever the place holds, and restores the graphs of the Baukasten streams; `ausgelassen` lists what it did not restore, with the reason. Graphs of the instrument streams and live knob turns survive a studio restart; save a Surge sound you built from scratch (`klang speichere`) all the same. A restart also creates a new agent key; an MCP server started before it
 must be reconnected.
 
 ## More
 
-- A jam that should become a song: skill `djk-jam`. A live set that must become a production project: `references/jam-to-production.md`.
+- A jam that should become a song: skill `djk-jam`. A live set that must become a production project: `references/jam-to-production.md`. A set that is broadcast: skill `djk-set`.
+- The settings page holds what used to live in config files: read a value with `einstellungen {aktion: "lesen", id?}` instead of guessing (`gesperrt`, `ausstehend` say whether it is held or waits for a restart); `setzen` on an owner-only entry is `nur_mensch`.
 - `references/studio-gotchas.md`: tool behaviour that does not do what it looks like (effects, chord patches, arcs, graph channels, measuring, what the studio holds). Read it before you reach for FX, a chord patch or a mix verdict. When a call surprises you, note it in `references/own-notes.md`.
 - Only if `djk-hand` is missing: `references/without-mcp.md`.

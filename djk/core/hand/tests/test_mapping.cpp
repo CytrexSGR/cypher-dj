@@ -295,6 +295,83 @@ FALL(modul_ziele_sind_seitenziele) {
   }
 }
 
+FALL(aufnahme_aktionen_sind_lernbare_seitenziele) {
+  // Live capture K3 (§7.2): aufnahme/<aktion> with the closed list rec, rec_alle, undo, quant_weiter, start_weiter, klick is a page target like modul/, but a key only;
+  // an unknown action or the prefix alone is no target, a knob or a relative encoder is refused.
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  const std::string kopf = R"({"version":1,"geraet":"s","quelle_port":"q","eintraege":[)";
+  auto eintrag = [](const char* ziel, const char* art, const char* typ = "note", int nr = 36) {
+    return std::string(R"({"nachricht":{"typ":")") + typ + R"(","kanal":1,"nr":)" + std::to_string(nr) + R"(},"ziel":")" + ziel +
+           R"(","art":")" + art + "\"}";
+  };
+  const char* aktionen[] = {"rec", "rec_alle", "undo", "quant_weiter", "start_weiter", "klick"};
+  std::string t = kopf;
+  for (int i = 0; i < 6; ++i) t += (i ? "," : "") + eintrag((std::string("aufnahme/") + aktionen[i]).c_str(), "taste", "note", 36 + i);
+  t += "]}";
+  PRUEFE(lade(t.c_str(), tab(), m.get(), &f));
+  if (f.text[0]) std::printf("  %s\n", f.text);
+  PRUEFE_GLEICH(m->n_eintraege, 6);
+  for (int i = 0; i < 6 && i < m->n_eintraege; ++i) {
+    PRUEFE(m->eintrag[i].ziel_art == ZielArt::seite && m->eintrag[i].art == Art::taste && m->eintrag[i].regler == -1);
+    PRUEFE(std::string(m->eintrag[i].ziel) == std::string("aufnahme/") + aktionen[i]);
+  }
+  // the learn path of a pad key: the same target as a CC button
+  t = kopf + eintrag("aufnahme/rec", "taste", "cc", 21) + "]}";
+  PRUEFE(lade(t.c_str(), tab(), m.get(), &f));
+  // a knob and an encoder are no record keys
+  for (const char* art : {"absolut", "beruehrung"}) {
+    t = kopf + eintrag("aufnahme/undo", art, std::strcmp(art, "absolut") == 0 ? "cc" : "note", 21) + "]}";
+    PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+    PRUEFE(std::strstr(f.text, "aufnahme nur taste") != nullptr);
+  }
+  t = kopf + R"({"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"aufnahme/rec","art":"relativ","kodierung":"zweierkomplement"}]})";
+  PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  // unknown action, the prefix alone, a look-alike prefix, a longer action, another case
+  for (const char* z : {"aufnahme/", "aufnahme", "aufnahmen/rec", "aufnahme/rec/x", "aufnahme/recx", "aufnahme/REC", "aufnahme/loeschen", "aufnahme/"}) {
+    t = kopf + eintrag(z, "taste") + "]}";
+    PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::unbekanntes_ziel);
+  }
+}
+
+FALL(rack_pad_ziele_sind_lernbare_seitenziele) {
+  // Drum rack W1-F (§7.2): strom/<n>/rack/<name> is a page target (the knobs of the selected pad of a kit stream), a knob only (art absolut). The name is a
+  // lowercase identifier (the page server owns the list, so a new rack knob needs no core change); the stream is 1..16, no leading zero. Everything else
+  // under strom/ is still decided by the control table (strom/1/rack/x is no row of it).
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  const std::string kopf = R"({"version":1,"geraet":"s","quelle_port":"q","eintraege":[)";
+  auto eintrag = [](const char* ziel, const char* art, const char* typ = "cc", int nr = 21) {
+    return std::string(R"({"nachricht":{"typ":")") + typ + R"(","kanal":1,"nr":)" + std::to_string(nr) + R"(},"ziel":")" + ziel +
+           R"(","art":")" + art + "\"}";
+  };
+  const char* ziele[] = {"strom/1/rack/halbton", "strom/1/rack/pad", "strom/3/rack/start_ms", "strom/16/rack/release_ms"};
+  std::string t = kopf;
+  for (int i = 0; i < 4; ++i) t += (i ? "," : "") + eintrag(ziele[i], "absolut", "cc", 21 + i);
+  t += "," + eintrag("strom/1/bk/1", "absolut", "cc", 40) + "]}";
+  PRUEFE(lade(t.c_str(), tab(), m.get(), &f));
+  if (f.text[0]) std::printf("  %s\n", f.text);
+  PRUEFE_GLEICH(m->n_eintraege, 5);
+  for (int i = 0; i < 4 && i < m->n_eintraege; ++i) {
+    PRUEFE(m->eintrag[i].ziel_art == ZielArt::seite && m->eintrag[i].art == Art::absolut && m->eintrag[i].regler == -1);
+    PRUEFE(std::string(m->eintrag[i].ziel) == ziele[i]);
+  }
+  PRUEFE(m->eintrag[4].ziel_art == ZielArt::regler);   // the real stream row stays a control row
+  // a knob only: a key or an encoder is refused
+  for (const char* art : {"taste", "beruehrung"}) {
+    t = kopf + eintrag("strom/1/rack/halbton", art, "note", 36) + "]}";
+    PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  }
+  t = kopf + R"({"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"strom/1/rack/halbton","art":"relativ","kodierung":"zweierkomplement"}]})";
+  PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  // not a target: no name, a look-alike, an upper case name, a stream out of range or with a leading zero, a deeper path
+  for (const char* z : {"strom/1/rack/", "strom/1/rack", "strom/1/rackx/halbton", "strom/1/rack/Halbton", "strom/0/rack/halbton", "strom/17/rack/halbton",
+                        "strom/01/rack/halbton", "strom/x/rack/halbton", "strom/1/rack/halbton/x", "strom//rack/halbton", "strom/1/rack/halb-ton"}) {
+    t = kopf + eintrag(z, "absolut") + "]}";
+    PRUEFE(!lade(t.c_str(), tab(), m.get(), &f) && f.art == FehlerArt::unbekanntes_ziel);
+  }
+}
+
 FALL(steuermakro_laedt_ziele_mit_eigenem_bereich) {
   // Control macros task 5 (§7.2): steuermakro/<1..32> carries 1..8 core rows, each with von/bis in the row's unit (a linear curve
   // min = von, max = bis; von > bis inverts). Every other target keeps its index -1 in Mapping::makro.

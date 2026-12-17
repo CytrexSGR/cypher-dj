@@ -1,31 +1,9 @@
 // The DJ mixer's middle column and the look of the mixer knobs (2026-11-14). Kept out of app.js, which is already far too long.
 
-const SVG = 'http://www.w3.org/2000/svg';
-
-// The value arc of a knob (viewBox 0 0 60 60, radius 24, 270 degrees from bottom left).
-export function bogenPfad(x) {
-  const w0 = -135, w = w0 + 270 * x;
-  const p = (g) => [30 + 24 * Math.sin((g * Math.PI) / 180), 30 - 24 * Math.cos((g * Math.PI) / 180)];
-  const [x0, y0] = p(w0), [x1, y1] = p(w);
-  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A 24 24 0 ${w - w0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-}
-
-// The knobs take the look of the device panels (panel.css .fp-knopf; Andreas: "das aussehen im remix der knöpfe und schieber wirkt besser"):
-// a dark track under the value arc, a separate cap and a short pointer on the cap. Done once per knob on its first drawing, so every knob of the
-// page (strips, master, headphones, beat FX) changes without touching the markup.
-export function veredleKnopf(el) {
-  if (el.dataset.fp) return;
-  el.dataset.fp = '1';
-  const svg = el.querySelector('svg'), ring = el.querySelector('.ring'), bogen = el.querySelector('.bogen'), zeiger = el.querySelector('.zeiger');
-  if (!svg || !ring || !bogen || !zeiger) return;
-  const spur = document.createElementNS(SVG, 'path');
-  spur.setAttribute('class', 'spur');
-  spur.setAttribute('d', bogenPfad(1));
-  svg.insertBefore(spur, bogen);
-  svg.append(ring, zeiger);   // the cap lies over the arcs, the pointer over the cap
-  ring.setAttribute('r', '18');
-  zeiger.setAttribute('y1', '22'); zeiger.setAttribute('y2', '14');
-}
+// The knob look lives in the master knob (bedien/button.js, tokens in bedien/bedien.css). Re-exported under the old names for the page modules.
+import { bogenPfad as bogenPfadMaster, veredleKnopf, zeichneKnopf } from './bedien/button.js';
+export { veredleKnopf };
+export const bogenPfad = (x) => bogenPfadMaster(0, x);
 
 // DJ view (Andreas: master strip back in the middle, FX1 and 2 below it, headphones not lost in the header corner): the beat FX units, COLOR and the REMIX unit move
 // into the middle column under the master, the headphone knobs into the master strip; the other views keep them in the header. Only the nodes move
@@ -50,11 +28,10 @@ export function colorKnopf(input) {
   k.innerHTML = '<svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg>';
   input.hidden = true;
   input.after(k);
-  veredleKnopf(k);
+  const teile = veredleKnopf(k);
   const zeichne = () => {
     const x = Math.max(0, Math.min(1, Number(input.value)));
-    k.querySelector('.zeiger').setAttribute('transform', `rotate(${-135 + 270 * x} 30 30)`);
-    k.querySelector('.bogen').setAttribute('d', x > 0.001 ? bogenPfad(x) : '');
+    if (teile) zeichneKnopf(teile, x);
     k.setAttribute('aria-valuenow', x.toFixed(2));
   };
   const setze = (x) => {

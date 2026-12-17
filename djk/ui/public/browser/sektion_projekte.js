@@ -1,4 +1,4 @@
-// PROJECTS (browser plan 2, task 4): the stored projects, most recently opened first, with NEW, OPEN, SAVE AS, RENAME, DUPLICATE and DELETE.
+// PROJECTS (browser plan 2, task 4): the stored projects, most recently opened first, with NEW, OPEN, CLOSE, SAVE AS, RENAME, DUPLICATE and DELETE.
 // Every action goes through a route the hand can reach too; a refusal shows the route's own text through host.melde(text, true).
 import { baueAbschnitt, holeAbschnitt } from './abschnitt.js';
 import { bestaetige } from '../dock/bestaetigen.js';
@@ -33,6 +33,13 @@ export async function speichereUnter(host, z, name) {
 export async function umbenenne(host, z, name) {
   const r = antwort(await host.holeJson('/proj/umbenennen', { slug: z.slug, name }));
   melde(host, r);
+  return r;
+}
+// CLOSE (gap rank 34): the open project is closed on purpose and stays stored; a question comes only when the live container plays (host.schliesse)
+export async function schliesse(host, z) {
+  if (!z.offen) return { ok: false };
+  const r = await host.schliesse();
+  if (!r.ok && r.text) host.melde(r.text, true); else if (r.ok) host.melde(`Closed ${z.name}`, false);
   return r;
 }
 // DELETE moves the project to the bin of the project folder after one question; the open project is never deleted from here
@@ -103,9 +110,9 @@ export async function stelleWiederHer(host, id, frage = (t) => bestaetige(t, { o
   return { status: 'ok', gesichert_als: r.j?.gesichert_als };
 }
 
-const taste = (text, titel, fn, aus = false) => {
+const taste = (text, titel, fn, aus = false, rolle = '') => {
   const b = document.createElement('button');
-  b.type = 'button'; b.className = 'b-taste'; b.textContent = text; b.title = titel; b.disabled = aus;
+  b.type = 'button'; b.className = `b-taste tb tb-klein${rolle ? ` ${rolle}` : ''}`; b.textContent = text; b.title = titel; b.disabled = aus;
   b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
   return b;
 };
@@ -202,10 +209,11 @@ export function baueProjekteAbschnitt(host) {
       r.append(u);
       if (z.art !== 'broken') {
         r.addEventListener('click', async (e) => { e.stopPropagation(); if (z.offen) return; const o = await host.oeffne(z.slug); if (!o.ok && o.text) host.melde(o.text, true); else if (o.ok) laden(); });
+        if (z.offen) r.append(taste('CLOSE', 'Close the open project; it stays stored. A running transport stops', async () => { const o = await schliesse(host, z); if (o.ok) laden(); }));
         if (z.offen) r.append(taste('SAVE AS', 'Copy the open project under a new name and open the copy', () => { r.textContent = ''; frageName(r, `${z.name} copy`, async (n) => { const o = await speichereUnter(host, z, n); if (o.ok) laden(); return o; }); }));
         else r.append(taste('RENAME', 'Change the name of this project', () => { r.textContent = ''; frageName(r, z.name, (n) => umbenenne(host, z, n)); }));
         r.append(taste('COPY', 'Make a copy named after this project', async () => { const o = await dupliziere(host, z); if (o.ok) laden(); }));
-        r.append(taste('DELETE', z.offen ? 'The open project cannot be deleted; open another one first' : 'Move this project to the bin', async () => { const o = await loesche(host, z); if (o.ok) laden(); }, z.offen));
+        r.append(taste('DELETE', z.offen ? 'The open project cannot be deleted; open another one first' : 'Move this project to the bin', async () => { const o = await loesche(host, z); if (o.ok) laden(); }, z.offen, 'tb-gefahr'));
       }
       a.rumpf.append(r);
     }

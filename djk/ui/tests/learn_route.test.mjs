@@ -8,12 +8,13 @@ import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
 import { ruf, CYPHER, anKern } from './support/proj_stack.mjs';
 import { innen } from './support/inside.mjs';
+import { schreibeKit } from './support/kit_build.mjs';
 
-async function aufbau(t) {
+async function aufbau(t, extra = {}) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-lernen-route-'));
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   const konfigPfad = path.join(d, 'geraete.json'), ordner = path.join(d, 'controller');
-  const s = await stapel(t, { geraete: { konfigPfad, kantenPfad: path.join(d, 'kanten'), cacheMs: 0 }, lernen: { ordner, geraeteKonfig: konfigPfad } });
+  const s = await stapel(t, { geraete: { konfigPfad, kantenPfad: path.join(d, 'kanten'), cacheMs: 0 }, lernen: { ordner, geraeteKonfig: konfigPfad }, ...extra });
   return { ...s, d, ordner };
 }
 
@@ -299,4 +300,79 @@ test('control macros route: all 32 numbers used gives 409 steuermakro_voll; /ler
   assert.deepEqual([voll.code, voll.j.fehler], [409, 'steuermakro_voll']);
   const s = await ruf(url, 'POST', '/lernen/setzen', { pfad: 'steuermakro/1', platz: 1, kanal: 1, nr: 1 });
   assert.deepEqual([s.code, s.j.fehler], [400, 'argument_ungueltig']);
+});
+
+test('POST /lernen/setzen gives a pad or a key a live recorder action: art taste, written to the table, named, loaded by the kern; an unknown name and the capture are refused', async (t) => {
+  const { url, log, ordner } = await aufbau(t);
+  await ruf(url, 'POST', '/geraete/midi', { profil: 'midi-controller', port: 'X:Y' });
+  for (const [pfad, nr, typ] of [['aufnahme/rec', 36, 'note'], ['aufnahme/undo', 37, 'note'], ['aufnahme/quant_weiter', 104, 'cc']]) {
+    const r = await ruf(url, 'POST', '/lernen/setzen', { pfad, platz: 1, kanal: 1, nr, typ });
+    assert.equal(r.code, 200, `${pfad} ${JSON.stringify(r.j)}`);
+  }
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ordner, 'lernen.json'), 'utf8')).eintraege.map((e) => [e.ziel, e.nachricht.typ, e.art]),
+    [['aufnahme/rec', 'note', 'taste'], ['aufnahme/undo', 'note', 'taste'], ['aufnahme/quant_weiter', 'cc', 'taste']]);
+  assert.equal(anKern(log, '/k/mapping').length, 3, 'the kern reloaded the table after each assignment');
+  const g = (await ruf(url, 'GET', '/lernen')).j.zuordnungen.map((z) => [z.pfad, z.name]);
+  assert.deepEqual(g.find(([p]) => p === 'aufnahme/rec'), ['aufnahme/rec', 'Live recorder: Record: arm or end the take']);
+  assert.equal((await ruf(url, 'POST', '/lernen/setzen', { pfad: 'aufnahme/stop', platz: 1, kanal: 1, nr: 40, typ: 'note' })).code, 400);
+  assert.equal((await ruf(url, 'POST', '/lernen', { pfad: 'aufnahme/rec' })).code, 400, 'the capture learns continuous targets only: an action is assigned by its key number');
+});
+
+test('page targets: a press of aufnahme/* with no machine unit in front is counted as without effect, a release and an unknown name as before', async (t) => {
+  const { o, url } = await aufbau(t);
+  const press = (ziel, wert = 1) => innen(o).vomKern('/e/seitenziel', { ziel, wert, quelle: 1, sample: 0, beat: 0 });
+  press('aufnahme/rec', 0);              // a release is ignored
+  press('aufnahme/rec');                 // no machine unit in front
+  press('aufnahme/undo');
+  let z;
+  for (const t0 = Date.now(); Date.now() - t0 < 30000; ) {
+    z = (await ruf(url, 'GET', '/lernen')).j.seitenziele;
+    if (z.ohne_wirkung === 2) break;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  assert.deepEqual(z, { ausgefuehrt: 0, abgelehnt: 0, ohne_wirkung: 2 });
+});
+
+test('POST /lernen/setzen and the capture take a rack knob: art absolut, named, loaded by the kern; an unknown key or a note is refused', async (t) => {
+  const { url, log, ordner } = await aufbau(t);
+  await ruf(url, 'POST', '/geraete/midi', { profil: 'midi-controller', port: 'X:Y' });
+  const r = await ruf(url, 'POST', '/lernen/setzen', { pfad: 'strom/1/rack/halbton', platz: 1, kanal: 1, nr: 21, typ: 'cc' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ordner, 'lernen.json'), 'utf8')).eintraege.map((e) => [e.ziel, e.nachricht.typ, e.art]),
+    [['strom/1/rack/halbton', 'cc', 'absolut']]);
+  assert.equal(anKern(log, '/k/mapping').length, 1);
+  assert.equal(r.j.zuordnungen[0].name, 'Rack Pitch');
+  assert.equal((await ruf(url, 'POST', '/lernen/setzen', { pfad: 'strom/1/rack/pad', platz: 1, kanal: 1, nr: 22, typ: 'cc' })).code, 200);
+  assert.equal((await ruf(url, 'POST', '/lernen/setzen', { pfad: 'strom/1/rack/zzz', platz: 1, kanal: 1, nr: 23, typ: 'cc' })).code, 400);
+  assert.equal((await ruf(url, 'POST', '/lernen/setzen', { pfad: 'strom/1/rack/start_ms', platz: 1, kanal: 1, nr: 36, typ: 'note' })).code, 400);
+  const warte = await ruf(url, 'POST', '/lernen', { pfad: 'strom/1/rack/attack_ms' });   // the capture of a knob (the hand of the pad knob next to its label)
+  assert.deepEqual([warte.code, warte.j.wartet.pfad], [200, 'strom/1/rack/attack_ms']);
+  assert.equal((await ruf(url, 'POST', '/lernen', { pfad: 'strom/1/rack/zzz' })).code, 400);
+});
+
+test('end to end: a CC on a learned rack knob reaches the kit of the stream through /e/seitenziel and one undo restores it', async (t) => {
+  const kits = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-lernen-rack-'));
+  t.after(() => fs.rmSync(kits, { recursive: true, force: true }));
+  const muster = path.join(kits, 'muster');
+  fs.mkdirSync(muster);
+  fs.writeFileSync(path.join(muster, 'kit_ziel'), 'kit:techno\n');
+  const { o, url, optionen } = await aufbau(t, { musterOrdner: muster });
+  const kit = path.join(optionen.kits, 'techno');
+  schreibeKit(kit, { noten: [36, 38], frames: 480 });
+  const vorher = fs.readFileSync(path.join(kit, 'kit.json'), 'utf8');
+  assert.equal((await ruf(url, 'POST', '/rack/auswahl', { note: 38 })).code, 200);
+  const press = (ziel, wert) => innen(o).vomKern('/e/seitenziel', { ziel, wert, quelle: 1, sample: 0, beat: 0 });
+  press('strom/1/rack/halbton', 127);
+  let z;
+  for (const t0 = Date.now(); Date.now() - t0 < 20000; ) {
+    z = (await ruf(url, 'GET', '/rack/zustand?strom=1')).j;
+    if (z.pads?.find((p) => p.note === 38)?.params?.halbton === 48) break;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  assert.equal(z.pads.find((p) => p.note === 38).params.halbton, 48);
+  assert.equal(z.pads.find((p) => p.note === 36).params.halbton, undefined);
+  assert.equal(z.rueckgaengig, 1);
+  assert.equal((await ruf(url, 'GET', '/lernen')).j.seitenziele.ausgefuehrt, 1);
+  assert.equal((await ruf(url, 'POST', '/rack/rueckgaengig', {})).code, 200);
+  assert.equal(fs.readFileSync(path.join(kit, 'kit.json'), 'utf8'), vorher);
 });

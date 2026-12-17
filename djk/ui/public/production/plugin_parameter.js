@@ -3,7 +3,9 @@
 // ONE POST /proj/insert/<id>/param {werte: {<index>: <0..1>}}. The server owns the values; the project never holds them (a host stage has `werte: {}`).
 import { merkePluginParameter, MAX_PLUGIN_LANEN } from './lanes.js';
 import { esc as html } from '../util.js';
+import { knopfAnBereich } from '../bedien/button_field.js';
 export const PARAM_ENTPRELLEN_MS = 30;
+export const SEITE = 120;   // parameters drawn at once; the next page follows the scroll
 export const LANE_VOLL_TEXT = '16 lanes per plugin';   // = MAX_PLUGIN_LANEN in lanes.js
 
 
@@ -46,11 +48,14 @@ const midiHtml = (q, zustand) => {
   return `<button type="button" class="p-hp-midi${z.klasse}" data-index="${q.index}" title="${html(z.titel)}" aria-label="MIDI controller for ${html(q.name)}">${html(z.text)}</button>`;
 };
 // lanen: the Set of parameter indices that have a lane (null: this list offers no lane button); max: lanes per stage
-const zeileHtml = (q, lanen, max, midi, mods) => `<label class="p-hp-zeile${lanen ? ' p-hp-mit-lane' : ''}" data-index="${q.index}">`
-  + `<span class="p-hp-name" title="${html(q.name)}">${html(q.name)}</span>`
-  + `<input type="range" class="p-hp-regler" min="0" max="1" step="0.001" value="${Number(q.wert) || 0}" data-index="${q.index}" aria-label="${html(q.name)}">`
-  + `<output class="p-hp-wert">${html(paramWertText(q, q.wert))}</output>${lanen ? laneHtml(q, laneKnopfZustand(q.index, lanen, max)) : ''}`
-  + `${mods ? modHtml(q, mods(q.index)) : ''}${midi ? midiHtml(q, midi.get(q.index)) : ''}</label>`;
+// One parameter = one CELL of the master knob (knob, value, name; the range input stays the carrier, see bedien/button_field.js); the row buttons sit under it.
+const zeileHtml = (q, lanen, max, midi, mods) => {
+  const tasten = `${lanen ? laneHtml(q, laneKnopfZustand(q.index, lanen, max)) : ''}${mods ? modHtml(q, mods(q.index)) : ''}${midi ? midiHtml(q, midi.get(q.index)) : ''}`;
+  return `<label class="p-hp-zeile knopf-zelle${lanen ? ' p-hp-mit-lane' : ''}" data-index="${q.index}">`
+    + `<span class="p-hp-name knopf-name" title="${html(q.name)}">${html(q.name)}</span>`
+    + `<input type="range" class="p-hp-regler" min="0" max="1" step="0.001" value="${Number(q.wert) || 0}" data-index="${q.index}" aria-label="${html(q.name)}">`
+    + `<output class="p-hp-wert knopf-wert">${html(paramWertText(q, q.wert))}</output>${tasten ? `<span class="p-hp-tasten">${tasten}</span>` : ''}</label>`;
+};
 // midi: Map index -> 'wartet' | 'frage' (null: this list offers no MIDI button)
 // mods (optional): index -> {aktiv, gesperrt, titel}, the state of the row's Mod button (null: this list offers no Mod button)
 export const paramListeHtml = (liste, lanen = null, max = 16, midi = null, mods = null) => liste.map((q) => zeileHtml(q, lanen, max, midi, mods)).join('');
@@ -71,11 +76,23 @@ export function baueParameterListe(el, { holeListe, sende, fehler, lane = null, 
   let alle = [], offen = {}, timer = null, lanen = new Set(), mods = new Set();
   const midiZustand = new Map();   // index -> 'wartet' | 'frage'
   let midiTimer = null, midiBis = 0;
+  // a plugin can have thousands of parameters and a knob costs a few DOM nodes and an SVG: the list shows a page of them and adds the next page when the scroll comes near the end
+  let gezeigt = SEITE, gefiltert = [];
+  const zeilen = (von, bis) => paramListeHtml(gefiltert.slice(von, bis).map((q) => ({ ...q, wert: offen[q.index] ?? q.wert })), lane ? lanen : null, MAX_PLUGIN_LANEN, midi ? midiZustand : null, mod ? (i) => mod.zustand(i, mods.has(i)) : null);
   const zeige = () => {
-    const t = paramFilter(alle, feld.value);
-    liste.innerHTML = paramListeHtml(t.map((q) => ({ ...q, wert: offen[q.index] ?? q.wert })), lane ? lanen : null, MAX_PLUGIN_LANEN, midi ? midiZustand : null, mod ? (i) => mod.zustand(i, mods.has(i)) : null);
-    zahl.textContent = t.length === alle.length ? `${alle.length} parameters` : `${t.length} of ${alle.length}`;
+    gefiltert = paramFilter(alle, feld.value);
+    const y = liste.scrollTop > 0 ? liste.scrollTop : 0;
+    liste.innerHTML = zeilen(0, gezeigt);
+    knopfAnBereich(liste);   // the master knob in front of each range input
+    if (y > 0) liste.scrollTop = y;
+    zahl.textContent = gefiltert.length === alle.length ? `${alle.length} parameters` : `${gefiltert.length} of ${alle.length}`;
   };
+  liste.addEventListener('scroll', () => {
+    if (gezeigt >= gefiltert.length || liste.scrollTop + liste.clientHeight < liste.scrollHeight - 160) return;
+    const von = gezeigt; gezeigt = Math.min(gefiltert.length, gezeigt + SEITE);
+    liste.insertAdjacentHTML('beforeend', zeilen(von, gezeigt));
+    knopfAnBereich(liste);
+  });
   const schicke = async () => {
     timer = null;
     const werte = offen; offen = {};
@@ -146,7 +163,7 @@ export function baueParameterListe(el, { holeListe, sende, fehler, lane = null, 
     offen[idx] = v;
     if (timer === null) timer = setTimeout(schicke, PARAM_ENTPRELLEN_MS);   // a fixed-interval throttle: a further move does not restart the timer, so a long drag sends while it goes on
   });
-  feld.addEventListener('input', zeige);
+  feld.addEventListener('input', () => { gezeigt = SEITE; if (liste.scrollTop > 0) liste.scrollTop = 0; zeige(); });   // a new filter starts at the top
   const neu = async () => {
     zahl.textContent = 'Loading…';
     const r = await holeListe();

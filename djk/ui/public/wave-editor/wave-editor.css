@@ -18,15 +18,13 @@ h3 { margin: 14px 0 6px; font-size: 12px; letter-spacing: .12em; text-transform:
 .meldung.fehler { color: var(--warn); border-color: var(--warn); }
 .spalten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 12px; align-items: start; }
 @media (min-width: 900px) { .spalten { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-button, input, select { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; }
-button { padding: 6px 12px; cursor: pointer; touch-action: manipulation; }
+body { --feld-hoehe: 30px; --feld-schrift: 13px; --feld-pad-x: 8px; --feld-eingabe-pad-x: 8px; --feld-box: 16px; }   /* the look is the master field (bedien/field.css) */
+button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; touch-action: manipulation; }
 button:hover { border-color: #3c404c; }
 button:disabled { opacity: .35; cursor: default; }
-button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+button:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
 button.haupt { border-color: var(--a); color: var(--a); font-weight: 600; }
-input[type=text], input[type=number], select { padding: 6px 8px; min-width: 0; }
 input[type=number] { width: 6em; }
-input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--a); flex: none; }
 input[type=range] { accent-color: var(--a); background: none; border: 0; vertical-align: middle; }
 .zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 12px; align-items: center; }

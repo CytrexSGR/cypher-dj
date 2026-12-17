@@ -43,6 +43,8 @@ const schreibt = () => attrappe.anrufe.filter((a) => a.methode === 'POST' && a.u
 const zelle = (ton, schritt) => alle('zelle').find((z) => Number(z.dataset.ton) === ton && Number(z.dataset.schritt) === schritt);
 const wertZelle = (schritt) => alle('wert').find((z) => Number(z.dataset.schritt) === schritt);
 const knopf = (a, n) => alle(`r-${a}`).find((b) => n === undefined || Number(b.dataset.n) === n);
+// VIEW is the shared chips "bars 1 2 4 all" (maschine/area_choice.js): the width sits in data-ma-bereich
+const sicht = (n) => alle('r-sicht').find((b) => b.dataset.maBereich === String(n));
 const seite = (r) => alle('seq-seite').find((b) => Number(b.dataset.richtung) === r);
 const schr = (n) => alle('seq-schritte').find((b) => Number(b.dataset.n) === n);
 const zeigen = async () => { w.zeige(); await ruhe(); };
@@ -128,7 +130,7 @@ test('VIEW 1 pages with the arrows and the bar strip (review focus 3)', async ()
   aufbau(projektMit([spuren().bass], { takte: 4 }), { klaenge: [] });
   await zeigen();
   assert.equal($w('r-fenster').textContent, 'BAR 1 – 2');
-  knopf('sicht', 1).dispatch('click');
+  sicht(1).dispatch('click');
   assert.equal($w('r-fenster').textContent, 'BAR 1');
   assert.equal(alle('zelle').filter((z) => Number(z.dataset.ton) === 40).length, 16);
   seite(1).dispatch('click');
@@ -507,4 +509,89 @@ test('+ lane adds a knob lane; a press writes the step value, shift removes it, 
   $w('r-lane-weg').dispatch('click'); await ruhe();
   assert.deepEqual(schreibt().at(-1).koerper.befehle, [{ befehl: 'huellkurve_loeschen', clip_id: 'c_Bass', ziel: 'geraet.k2' }]);
   assert.ok(alle('seq-wert-tab').find((b) => b.textContent === 'VELOCITY').classList.contains('an'));
+});
+
+// ---------- the masters (bedien/: chip.js, key.css, schritt.css) ----------
+test('the grid is drawn from the masters: steps are .sz, chips come from chipGruppe, keys are .tb, the playhead is .lauf', async () => {
+  aufbau(projektMit([spuren().bass], { takte: 4 }), { klaenge: [] });
+  await zeigen();
+  assert.ok(alle('zelle').every((z) => z.classList.contains('sz') && z.classList.contains('w-st')), 'every step carries the master class');
+  for (const n of ['seq-schritte', 'seq-werkzeug', 'r-fold', 'r-takt']) {
+    const chips = alle(n);
+    assert.ok(chips.length && chips.every((b) => b.classList.contains('chip') && b.parentElement.classList.contains('chip-gruppe')), `${n}: master chips in a chip group`);
+  }
+  assert.ok(alle('seq-schritte').every((b) => !b.classList.contains('chip-klein')), 'the head chips take the height of the keys (--chip-hoehe of the row), not the small chip');
+  assert.ok(alle('r-fold').every((b) => b.classList.contains('chip-schalter') && b.getAttribute('aria-pressed') === 'false'), 'FOLD is a switch chip');
+  assert.ok(alle('seq-wert-tab').every((b) => b.classList.contains('chip-tab') && b.getAttribute('role') === 'tab'), 'the value lanes are master tabs');
+  for (const n of ['seq-seite', 'r-finde', 'r-arp', 'r-forme']) {
+    const tasten = alle(n);
+    assert.ok(tasten.length && tasten.every((b) => b.classList.contains('tb') && b.classList.contains('tb-klein')), `${n}: master keys, small`);
+  }
+  assert.equal(alle('r-takt').filter((b) => b.classList.contains('an')).length, 2, 'the bars of the window are the active chips');
+  w.ctx.kopfBeat = () => 5.0; w.ctx.vorBild.forEach((h) => h(0));
+  assert.ok(zelle(40, 20).classList.contains('lauf') && zelle(40, 20).classList.contains('kopf'), 'the playhead is the master .lauf');
+});
+
+test('VIEW is the shared "bars 1 2 4 all": all shows the whole module, never more than 16 bars a page', async () => {
+  aufbau(projektMit([spuren().drums], { takte: 8 }), { klaenge: KLAENGE });
+  await zeigen();
+  assert.deepEqual(alle('r-sicht').map((b) => b.textContent), ['1', '2', '4', 'all']);
+  assert.ok(alle('r-sicht').every((b) => b.classList.contains('chip')), 'master chips');
+  assert.ok(sicht(2).classList.contains('an'));
+  sicht('all').dispatch('click');
+  assert.ok(sicht('all').classList.contains('an') && !sicht(2).classList.contains('an'), 'the chip moves');
+  assert.equal($w('r-fenster').textContent, 'BAR 1 – 8', 'all = the whole module of 8 bars');
+  assert.equal(alle('zelle').filter((z) => Number(z.dataset.ton) === 36).length, 8 * 16);
+  assert.equal(localStorage.getItem('djk-wb-sicht'), 'all', 'the choice is remembered');
+  aufbau(projektMit([spuren().drums], { takte: 32 }), { klaenge: KLAENGE });
+  await zeigen();
+  sicht('all').dispatch('click');
+  assert.equal($w('r-fenster').textContent, 'BAR 1 – 16', 'a long module is shown in pages of 16 bars');
+  seite(1).dispatch('click');
+  assert.equal($w('r-fenster').textContent, 'BAR 17 – 32');
+  sicht(2).dispatch('click');   // leave the shared state as it was
+});
+
+test('a tab row of the grid is the master: one tab stop, the arrow keys select the next tab and the focus stays on it', async () => {
+  aufbau(projektMit([spuren().bass], { takte: 4 }), { klaenge: [] });
+  await zeigen();
+  const tab = (feld) => alle('seq-wert-tab').find((b) => b.dataset.feld === feld);
+  const stopp = () => alle('seq-wert-tab').map((b) => b.getAttribute('tabindex'));
+  assert.deepEqual(stopp(), ['0', '-1', '-1', '-1', '-1'], 'one tab stop: the active tab');
+  const erster = alle('seq-wert-tab')[0];
+  erster.focus();
+  erster.dispatch('keydown', { key: 'ArrowRight' }); await ruhe();
+  assert.ok(tab('chance').classList.contains('an'), 'the arrow selects the next tab');
+  assert.deepEqual(stopp(), ['-1', '0', '-1', '-1', '-1']);
+  assert.equal(document.activeElement.dataset.feld, 'chance', 'the focus follows to the new tab although the grid was redrawn');
+  assert.equal(alle('seq-wert-tab').find((b) => b === document.activeElement)?.getAttribute('aria-selected'), 'true');
+});
+
+test('after a click on a bar the keys of the grid still work: a mouse click hands the focus to the grid, a key press keeps it on the bar', async () => {
+  aufbau(projektMit([spuren().drums], { takte: 4 }), { klaenge: KLAENGE });
+  await zeigen();
+  const host = $w('noten');
+  const takt = (n) => alle('r-takt').find((b) => Number(b.dataset.n) === n);
+  takt(3).focus();
+  takt(3).dispatch('click', { detail: 1 }); await ruhe();
+  assert.equal(document.activeElement, host, 'a mouse click on a bar: the focus is on the grid (arrows, Enter, Delete work at once)');
+  takt(1).focus();
+  takt(1).dispatch('click', { detail: 0 }); await ruhe();
+  assert.equal(document.activeElement, takt(1), 'a click from the keyboard: the focus stays on the same bar');
+  assert.ok(takt(1).classList.contains('an') || takt(1).classList.contains('sichtbar'));
+  // and the grid takes keys right after the mouse click
+  takt(2).focus();
+  takt(2).dispatch('click', { detail: 1 }); await ruhe();
+  host.dispatch('keydown', { key: 'Enter' }); await ruhe();
+  assert.equal(schreibt().length, 1, 'Enter after a click on the strip writes the step under the cursor');
+});
+
+test('the look: the region takes the track colour, a tied step keeps its strength, the chips of the head rows are as high as the keys', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../public/werkbank/grid.css', import.meta.url), 'utf8');
+  const schritt = readFileSync(new URL('../public/bedien/schritt.css', import.meta.url), 'utf8');
+  assert.match(css, /#werkbank \.w-noten \{ --farbe: var\(--spurfarbe, var\(--d3\)\); \}/, 'head rows and value lanes light in the colour of the track (rule 3)');
+  assert.match(css, /--sz-halten-grund: color-mix\(in srgb, var\(--farbe\) 72%/, 'a tied step is 72 % of the track colour as before the master');
+  assert.match(schritt, /\.sz\.halten \{\s*background: var\(--sz-halten-grund, /, 'the master reads the token');
+  assert.match(css, /#werkbank \.w-rkopf, #werkbank \.w-werte \{[^}]*--chip-hoehe: 20px/, 'chips and keys of a head row have one height');
 });

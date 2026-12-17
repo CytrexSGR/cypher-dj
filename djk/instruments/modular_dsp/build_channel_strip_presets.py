@@ -75,7 +75,7 @@ def main():
             "beschreibung": {"art": "compressor", "unterart": "channel", "charakter": charakter, "genre": genre, "einsatz": einsatz,
                              "energie": energie, "text": text},
             "tags": ["fx-kanalzug"],
-            "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+            "notiz": "Set by the knob ranges of the graph (2026-12-05); auditioned by the owner 2026-12-16 (Hoerbank).",
             "angelegt": DATUM, "geaendert": DATUM,
         }
         (AUS / f"fx-kanalzug-{slug(name)}.preset.json").write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n")

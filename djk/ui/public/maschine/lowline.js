@@ -2,7 +2,9 @@
 // A LOWLINE machine has ONE track (the bass voice). Its cell is a normal machine cell (spec 3.5): per step the note carries `ton`, `laenge` (the gate) and
 // `chance` / `bed`; accent, slide, pitch envelope (depth, decay), mod step and fine tune are `sprung` points on the six latched knobs k25..k30, and every
 // writer puts a point in each of the six lanes on EVERY note start (the neutral value where nothing is set) so no step inherits the value of the one before.
-// Gate: `laenge` = gate percent of a step (a step is 0.25 beat); 100 percent is legato, the note reaches a little over the next start (no retrigger).
+// A step is `schritt` beats of the cell (S-FEIN: absent = 1/16 = 0.25 beat, 1/32 = 0.125, GRID on the face); every function reads it from the cell (schrittBeats) and
+// gives the exact result of the old fixed-1/16 code for 0.25.
+// Gate: `laenge` = gate percent of a step; 100 percent is legato, the note reaches a quarter step over the next start (no retrigger).
 // Probability: the percent row is `chance` (90 75 50 25 10), the fraction row is `bed` `n/8`; each is its own field of the note.
 // Swing: the machine field (50..80); the housing shows 0..50 and writes 50 + 0.6 x value (SWING_D9, lowline_vorgaben.py).
 // Model functions: schritteAusZelle, zelleAusSchritten, setzeSchritt, verborgenes, kuerze, laeuferSchritt. Face: baueLowlineFace(slot, ctx, schreiber) with the
@@ -12,6 +14,14 @@ import { starteTakt } from '../session/waves.js';
 import { neuerNotenSender } from './write.js';
 import { baueRbEingabe } from './rb_eingabe.js';
 import { tonName } from './rb338.js';
+import { baueBereichWahl, bereichVon } from './area_choice.js';
+import { fensterVon, seitenImFenster } from './gross_sequenz.js';
+import { baueLaengenWahl, zeigeLaenge, gewaehlteLaenge } from './length_choice.js';
+import { neuerMusterVerlauf, bindeVerlauf, verlaufSchluessel } from './pattern_history.js';
+import { schrittBeats, taktKlassen, SCHRITT_VORGABE } from './schritt_grid.js';
+import { geisterSchritte, baueEinzaehler } from './recording_leiste.js';
+import { baueGridWahl, zeigeGrid, gewaehltesGrid, gridWechsel } from './grid_choice.js';
+const DICHT_AB = 2 * 16;   // more than two bars of steps: the grid draws dense cells (step count, not a knob limit)
 
 export const LL_SEITE = 16;           // steps a page
 export const LL_SEITEN = 4;           // pages
@@ -22,7 +32,7 @@ export const LL_OKTAVEN = 6;          // octaves 0..5, the last one with the C a
 export const LL_TON = 36;             // pitch of a new note without a note before it
 export const LL_GATE = 50;            // gate of a new note
 export const LL_VEL = 100;
-export const LL_UEBERLAPP = 0.0625;   // legato: how far a note reaches over the next start
+export const LL_UEBERLAPP = 0.0625;   // legato: how far a note reaches over the next start at 1/16 (a quarter step: sb / 4)
 export const SWING_D9 = 0.6;
 export const RICHTUNGEN = ['fwd', 'bwd', 'rnd', 'pp', 'pp2'];
 export const RICHTUNG_TEXT = { fwd: 'FWD', bwd: 'BWD', rnd: 'RND', pp: 'PP', pp2: 'PP2' };
@@ -44,6 +54,7 @@ export const LL_BAHNEN = [
 const EPS = 1e-6;
 const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const rund6 = (x) => Math.round(x * 1e6) / 1e6;
+const rund9 = (x) => Math.round(x * 1e9) / 1e9;
 const zielVon = (b) => `geraet.k${b.k}`;
 const istBahn = (h) => LL_BAHNEN.some((b) => zielVon(b) === h.ziel);
 
@@ -81,8 +92,8 @@ export function reihenfolge(n, richtung) {
     default: return vor;
   }
 }
-/** The steps of a cell (a step is a quarter beat), at least two. */
-export const zellenLaenge = (z) => Math.max(LL_MIN, Math.round((z?.laenge_beats ?? 4) * 4));
+/** The steps of a cell at its own step (1/16 unless the cell says `schritt`), at least two. */
+export const zellenLaenge = (z) => Math.max(LL_MIN, Math.round((z?.laenge_beats ?? 4) / schrittBeats(z)));
 export const seitenZahl = (n) => klemme(Math.ceil(n / LL_SEITE), 1, LL_SEITEN);
 
 /** The 0-based step the playing pass is at, or null: follows the direction (bwd, pp, pp2 with their longer pass) and tempo_faktor, swing ignored. A random
@@ -91,7 +102,7 @@ export function laeuferSchritt(lauf, zelle, beat) {
   if (!lauf || lauf.muster == null || !zelle || beat == null || !Number.isFinite(beat) || beat < (lauf.ab_beat ?? 0)) return null;
   const n = zellenLaenge(zelle), p = passSchritte(n, zelle.richtung), order = reihenfolge(n, zelle.richtung);
   if (order === null) return null;
-  const P = p / 4 / (zelle.tempo_faktor ?? 1);
+  const P = p * schrittBeats(zelle) / (zelle.tempo_faktor ?? 1);
   if (!(P > 0)) return null;
   const pos = Math.floor((((beat - (lauf.ab_beat ?? 0)) % P + P) % P) / P * p);
   return order[Math.min(p - 1, pos)] ?? null;
@@ -99,19 +110,21 @@ export function laeuferSchritt(lauf, zelle, beat) {
 
 // ---------- steps ----------
 export const schrittLeer = () => ({ an: false, ton: LL_TON, gate: LL_GATE, acc: 0, slide: 0, penv: 0, penvd: 5, mod: 0, tune: 0, chance: null, bed: null });
-const schrittVon = (beat) => Math.floor(beat * 4 + EPS);
-export const gateAus = (laenge) => (!(laenge > 0) ? 10 : laenge > 0.25 + EPS ? 100 : klemme(Math.round(laenge / 0.25 * 100), 10, 100));
-export const gateLaenge = (gate) => (gate >= 100 ? 0.25 + LL_UEBERLAPP : rund6(0.25 * klemme(gate, 10, 100) / 100));
+const schrittVon = (beat, sb = SCHRITT_VORGABE) => Math.floor(beat / sb + EPS);
+/** The gate percent of a note of `laenge` beats at a step of `sb` beats (more than a step: 100 = legato). */
+export const gateAus = (laenge, sb = SCHRITT_VORGABE) => (!(laenge > 0) ? 10 : laenge > sb + EPS ? 100 : klemme(Math.round(laenge / sb * 100), 10, 100));
+/** The note length (beats) of a gate percent at a step of `sb` beats: a part of the step; 100 reaches a quarter step over the next start. */
+export const gateLaenge = (gate, sb = SCHRITT_VORGABE) => (gate >= 100 ? sb + sb / 4 : rund6(sb * klemme(gate, 10, 100) / 100));
 export const oktaveVon = (ton) => klemme(Math.floor((ton - LL_BASIS) / 12), 0, LL_OKTAVEN - 1);
 export const tasteVon = (ton) => ton - LL_BASIS - 12 * oktaveVon(ton);   // 0..12, outside 0..12 the pitch is beyond the keyboard
 export const tonVon = (oktave, taste) => klemme(LL_BASIS + 12 * klemme(oktave, 0, LL_OKTAVEN - 1) + taste, 0, 127);
 
 // the notes of the cell by step: every note of a step, and the primary one (the lowest)
-function nachSchritt(noten, L) {
+function nachSchritt(noten, L, sb) {
   const karte = new Map();
   for (const n of noten ?? []) {
     if (!(n.beat >= 0)) continue;
-    const i = schrittVon(n.beat);
+    const i = schrittVon(n.beat, sb);
     if (i >= L) continue;
     if (!karte.has(i)) karte.set(i, []);
     karte.get(i).push(n);
@@ -124,12 +137,12 @@ function nachSchritt(noten, L) {
 /** The `L` steps of a cell (null: empty). A step is { an, ton, gate, acc, slide, penv, penvd, mod, tune, chance, bed };
  *  lanes read their value at the note start. */
 export function schritteAusZelle(zelle, L) {
-  const len = L ?? zellenLaenge(zelle);
+  const len = L ?? zellenLaenge(zelle), sb = schrittBeats(zelle);
   const aus = Array.from({ length: len }, schrittLeer);
   if (!zelle) return aus;
-  for (const [i, n] of nachSchritt(zelle.noten, len).haupt) {
+  for (const [i, n] of nachSchritt(zelle.noten, len, sb).haupt) {
     const s = aus[i];
-    s.an = true; s.ton = n.ton; s.gate = gateAus(n.laenge);
+    s.an = true; s.ton = n.ton; s.gate = gateAus(n.laenge, sb);
     s.chance = typeof n.chance === 'number' && n.chance < 100 ? n.chance : null;
     s.bed = typeof n.bed === 'string' ? n.bed : null;
     for (const b of LL_BAHNEN) { const q = punktBei(laneVon(zelle, b), n.beat); if (q) s[b.alias] = bahnWert(b, q.wert); }
@@ -141,22 +154,23 @@ const gleicherSchritt = (a, b) => a.an === b.an && a.ton === b.ton && a.gate ===
   && LL_BAHNEN.every((x) => a[x.alias] === b[x.alias]);
 
 /** A cell from the steps. Only the steps the hand changed (against what the reader shows for `alt`) are written; notes the reader cannot place (off the
- *  16th grid, beyond the steps, a chord on one step), lanes of other knobs and every field of the cell stay as they are. Every note start gets a point in
- *  each of the six lanes: the step's own value for a changed step, else the point it had, else the neutral value. */
+ *  step grid, beyond the steps, a chord on one step), lanes of other knobs and every field of the cell stay as they are. Every note start gets a point in
+ *  each of the six lanes: the step's own value for a changed step, else the point it had, else the neutral value. A new cell (no `alt`) is at the step
+ *  `vorgabe.schritt` (default 1/16). */
 export function zelleAusSchritten(schritte, alt, vorgabe = {}) {
-  const L = schritte.length;
-  const basis = alt ? { ...alt } : { name: vorgabe.name, farbe: vorgabe.farbe, art: 'midi', laenge_beats: L / 4, noten: [] };
-  const { karte, haupt } = nachSchritt(alt?.noten, L);
+  const L = schritte.length, sb = alt ? schrittBeats(alt) : schrittBeats(vorgabe);
+  const basis = alt ? { ...alt } : { name: vorgabe.name, farbe: vorgabe.farbe, art: 'midi', laenge_beats: L * sb, noten: [], ...(sb !== SCHRITT_VORGABE ? { schritt: sb } : {}) };
+  const { karte, haupt } = nachSchritt(alt?.noten, L, sb);
   const vorher = alt ? schritteAusZelle(alt, L) : Array.from({ length: L }, schrittLeer);
   const aendert = schritte.map((s, i) => !gleicherSchritt(s, vorher[i]));
   const neu = [];
-  for (const n of alt?.noten ?? []) if (!(n.beat >= 0) || schrittVon(n.beat) >= L) neu.push(n);
+  for (const n of alt?.noten ?? []) if (!(n.beat >= 0) || schrittVon(n.beat, sb) >= L) neu.push(n);
   for (let i = 0; i < L; i++) {
     const s = schritte[i];
     if (!aendert[i]) { for (const n of karte.get(i) ?? []) neu.push(n); continue; }
     if (!s.an) continue;
     const alte = haupt.get(i);
-    const n = { ...(alte ?? {}), ton: s.ton, vel: alte?.vel ?? LL_VEL, beat: i / 4, laenge: gateLaenge(s.gate) };
+    const n = { ...(alte ?? {}), ton: s.ton, vel: alte?.vel ?? LL_VEL, beat: rund9(i * sb), laenge: gateLaenge(s.gate, sb) };
     if (s.chance === null) delete n.chance; else n.chance = s.chance;
     if (s.bed === null) delete n.bed; else n.bed = s.bed;
     neu.push(n);
@@ -169,8 +183,8 @@ export function zelleAusSchritten(schritte, alt, vorgabe = {}) {
   for (const b of LL_BAHNEN) {
     const alteBahn = laneVon(alt, b);
     const punkte = starts.map((t) => {
-      const i = schrittVon(t);
-      const eigen = i < L && aendert[i] && Math.abs(t - i / 4) < EPS;
+      const i = schrittVon(t, sb);
+      const eigen = i < L && aendert[i] && Math.abs(t - i * sb) < EPS;
       const q = punktBei(alteBahn, t);
       return { beat: t, wert: eigen ? bahnPos(b, schritte[i][b.alias]) : q ? q.wert : neutralPos(b), form: 'sprung' };
     });
@@ -203,13 +217,13 @@ export function setzeSchritt(schritte, i, aenderung) {
   return aus;
 }
 
-/** True when the cell holds what the step row cannot show: more than 64 steps, a note off the 16th grid or beyond the steps, a chord on one step. */
+/** True when the cell holds what the step row cannot show: more than 64 steps, a note off the step grid of the cell or beyond the steps, a chord on one step. */
 export function verborgenes(zelle, schritte) {
   if (!zelle) return false;
-  const L = schritte.length, belegt = new Set();
+  const L = schritte.length, sb = schrittBeats(zelle), belegt = new Set();
   if (L > LL_MAX) return true;
   for (const n of zelle.noten ?? []) {
-    const q = n.beat * 4;
+    const q = n.beat / sb;
     if (!(n.beat >= 0) || Math.abs(q - Math.round(q)) > EPS || Math.floor(q + EPS) >= L) return true;
     const i = Math.floor(q + EPS);
     if (belegt.has(i)) return true;
@@ -218,9 +232,9 @@ export function verborgenes(zelle, schritte) {
   return false;
 }
 
-/** The cell with a new length of `n` steps: notes and lane points at or after the new end go. */
+/** The cell with a new length of `n` steps (of its own step): notes and lane points at or after the new end go. */
 export function kuerze(zelle, n) {
-  const ende = n / 4;
+  const ende = rund9(n * schrittBeats(zelle));
   const aus = { ...zelle, laenge_beats: ende, noten: (zelle.noten ?? []).filter((x) => x.beat < ende - EPS) };
   const huell = (zelle.huellkurven ?? []).map((h) => ({ ...h, punkte: h.punkte.filter((q) => q.beat < ende - EPS) })).filter((h) => h.punkte.length > 0);
   if (huell.length) aus.huellkurven = huell; else delete aus.huellkurven;
@@ -257,10 +271,19 @@ export function baueZellenSchreiber(ctx, mSlot, beiAenderung) {
   return { spurObjekt, projektZelle, zelle, neueZelle, abgleich, schreibe, mSlot };
 }
 
+/** The pattern history of a machine with ONE track (LOWLINE, RAWLINE): the cell of the track in the edited slot, written by the cell writer `w`.
+ *  `ctx.verlauf` (the history of the open machine, shared with the frame) is used when there is one; `einzeln`: RAWLINE's own, ended by a pattern change. */
+export function bauePlatzVerlauf(ctx, w, opt) {
+  return bindeVerlauf(opt?.einzeln ? neuerMusterVerlauf(opt) : (ctx.verlauf ?? neuerMusterVerlauf(opt)), { schluessel: () => verlaufSchluessel(ctx.platz, 1, w.mSlot(), ctx.stand?.()?.gruppe_id), zelle: () => w.zelle(),
+    schreibe: (z) => w.schreibe(z), neueZelle: () => w.neueZelle(), neuZeichnen: () => ctx.beiAenderung?.() });
+}
+
 // ---------- the step face ----------
 const taste = (klasse, text, titel) => { const b = el('button', klasse, text); b.setAttribute('type', 'button'); if (titel) b.title = titel; return b; };
 const tippFeld = (t) => { const tag = String(t?.tagName ?? '').toUpperCase(); return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
   || t?.isContentEditable === true; };
+const LEN_TITEL = 'Length of the pattern in steps (4, 8, 16 or 32)';
+const LEN_TITEL_FEIN = 'Length of the pattern in steps (4, 8, 16 or 32; at 1/32 that is 0.5 to 4 beats)';
 const feld = (text, ...kinder) => { const l = el('label', 'll-feld'); l.append(el('span', 'll-feld-name', text), ...kinder); return l; };
 const zahlFeld = (klasse, min, max, titel) => {
   const i = el('input', klasse);
@@ -289,10 +312,11 @@ const ZELLEN_TEXT = {
 /**
  * The step face: the head fields (direction, length, swing: `felder`, placed in the head by the housing) and the step row (`knoten`): page keys, ten rows of
  * 16 steps, the editor of the selected step (mini keyboard, octave, gate, accent, slide, pitch env, mod step, fine tune, the two probability rows).
- * Returns { knoten, felder, zeichne(), recAus(), schliesse() }. While REC is lit the mini keyboard and the computer keys play the track (rb_eingabe.js).
+ * `hist` is the pattern history of the housing (pattern_history.js `bindeVerlauf`): every hand edit of the pattern keeps the cell before it for UNDO; without one
+ * the face keeps its own. Returns { knoten, felder, zeichne(), recAus(), schliesse() }. While REC is lit the mini keyboard and the computer keys play the track (rb_eingabe.js).
  */
-export function baueLowlineFace(slot, ctx, w) {
-  let zu = false, sel = 0, seite = 0, abo = null, spielOkt = 1, recZuletzt = false;
+export function baueLowlineFace(slot, ctx, w, hist = bauePlatzVerlauf(ctx, w)) {
+  let zu = false, sel = 0, fest = null, fen = { ab: 0, n: LL_SEITE }, abo = null, spielOkt = 1, recZuletzt = false;
   const notenSender = ctx.noten ?? neuerNotenSender({ melde: ctx.melde });
   const wurzel = el('div', 'll-face'); wurzel.tabIndex = 0; wurzel.setAttribute('tabindex', '0');
   const spur0 = () => ctx.stand()?.spuren?.[0] ?? null;
@@ -303,40 +327,57 @@ export function baueLowlineFace(slot, ctx, w) {
   // head fields
   const felder = el('div', 'll-felder');
   const richtungWahl = waehler('ll-richtung', RICHTUNGEN.map((r) => [r, RICHTUNG_TEXT[r]]), 'Play direction of the pattern');
-  const lenFeld = zahlFeld('ll-len', LL_MIN, LL_MAX, 'Length of the pattern in steps (2 to 64)');
+  const lenFeld = baueLaengenWahl('ll-len', LEN_TITEL);
+  const gridFeld = baueGridWahl('ll-grid');   // the step of the cell, 1/16 or 1/32, the time stays (schritt_grid.js)
   const swingFeld = zahlFeld('ll-swing', 0, 50, 'Swing 0 to 50 (the machine swing is 50 + 0.6 x this)');
-  felder.append(feld('DIRECTION', richtungWahl), feld('STEPS', lenFeld), feld('SWING', swingFeld));
+  felder.append(feld('DIRECTION', richtungWahl), feld('STEPS', lenFeld), feld('GRID', gridFeld), feld('SWING', swingFeld));
 
   // page keys and the step row
   const seitenReihe = el('div', 'll-seiten'), seitenTasten = [];
   for (let p = 0; p < LL_SEITEN; p++) {
-    const b = taste('ll-seite', String(p + 1), `Steps ${p * LL_SEITE + 1} to ${(p + 1) * LL_SEITE}`); b.dataset.seite = String(p);
-    b.addEventListener('click', () => { if (b.disabled) return; seite = p; if (Math.floor(sel / LL_SEITE) !== p) sel = p * LL_SEITE; zeichne(); });
+    const b = taste('ll-seite tb tb-klein', String(p + 1), `Steps ${p * LL_SEITE + 1} to ${(p + 1) * LL_SEITE}`); b.dataset.seite = String(p);
+    b.addEventListener('click', () => { if (b.disabled) return; fest = p * LL_SEITE; if (Math.floor(sel / LL_SEITE) !== p) sel = p * LL_SEITE; zeichne(); });
     seitenTasten.push(b); seitenReihe.append(b);
   }
-  const gitter = el('div', 'll-gitter'), zellen = {};   // zellen[feld][c]
+  const gitter = el('div', 'll-gitter sz-vars'), zellen = {}, reihen = {};   // zellen[feld][c]: c counts from the first step of the window
+  let spalten = 0;
   for (const [fk, name] of REIHEN) {
     const reihe = el('div', 'll-reihe'); reihe.dataset.feld = fk;
     reihe.append(el('span', 'll-reihe-name', name));
-    zellen[fk] = Array.from({ length: LL_SEITE }, (_, c) => {
-      const b = taste('ll-zelle', '', `${name}, step ${c + 1} of the page`); b.dataset.feld = fk; b.dataset.schritt = String(c);
-      b.addEventListener('click', () => {
-        if (b.disabled) return;
-        const i = seite * LL_SEITE + c;
-        sel = i;
-        if ((fk === 'acc' || fk === 'slide') && !rec()) { const s = schritteJetzt()[i]; if (s?.an) { aendere({ [fk]: s[fk] ? 0 : 1 }); return; } }
-        zeichne();
-      });
-      b.addEventListener('dblclick', () => {
-        if (b.disabled || fk !== 'ton' || rec()) return;
-        sel = seite * LL_SEITE + c;
-        aendere({ an: !schritteJetzt()[sel].an });
-      });
-      reihe.append(b);
-      return b;
-    });
+    reihen[fk] = { reihe, name }; zellen[fk] = [];
     gitter.append(reihe);
   }
+  // the grid holds as many columns as the window shows (at least one page); only rebuilt when that number changes
+  function baueSpalten(n) {
+    if (n === spalten) return;
+    spalten = n; gitter.classList.toggle('dicht', n > DICHT_AB); gitter.style.setProperty('--ll-spalten', String(n)); gitter.style.setProperty('--ll-zmin', n > DICHT_AB ? '17px' : n > 16 ? '24px' : '30px');
+    for (const [fk] of REIHEN) {
+      const { reihe, name } = reihen[fk];
+      for (const b of zellen[fk]) b.remove();
+      zellen[fk] = Array.from({ length: n }, (_, c) => {
+        const b = taste('sz ll-zelle', '', `${name}, step ${c + 1} of the window`); b.dataset.feld = fk; b.dataset.schritt = String(c);
+        b.addEventListener('click', () => {
+          if (b.disabled) return;
+          const i = fen.ab + c;
+          sel = i;
+          if ((fk === 'acc' || fk === 'slide') && !rec()) { const s = schritteJetzt()[i]; if (s?.an) { aendere({ [fk]: s[fk] ? 0 : 1 }); return; } }
+          zeichne();
+        });
+        b.addEventListener('dblclick', () => {
+          if (b.disabled || fk !== 'ton' || rec()) return;
+          sel = fen.ab + c;
+          aendere({ an: !schritteJetzt()[sel].an });
+        });
+        reihe.append(b);
+        return b;
+      });
+    }
+  }
+  baueSpalten(LL_SEITE);
+  const bereichReihe = el('div', 'll-bereich-reihe');
+  const bereichWahl = baueBereichWahl(null, { seite: ctx.seite ?? (ctx.seite = {}), beiAenderung: () => { fest = null; zeichne(); ctx.beiAenderung?.(); } });
+  const einzaehler = baueEinzaehler();
+  bereichReihe.append(bereichWahl.knoten, seitenReihe, einzaehler.knoten);
 
   // the editor of the selected step
   const bearbeiten = el('div', 'll-bearbeiten');
@@ -356,7 +397,7 @@ export function baueLowlineFace(slot, ctx, w) {
     klaviertasten.push(b); klavier.append(b);
   }
   const oktBox = el('div', 'll-oktave');
-  const runter = taste('ll-okt', 'DOWN', 'Octave down'), hoch = taste('ll-okt', 'UP', 'Octave up'), oktWert = el('span', 'll-okt-wert', '–');
+  const runter = taste('tb ll-okt', 'DOWN', 'Octave down'), hoch = taste('tb ll-okt', 'UP', 'Octave up'), oktWert = el('span', 'll-okt-wert', '–');
   for (const [b, d] of [[runter, -1], [hoch, 1]]) b.addEventListener('click', () => {
     if (b.disabled) return;
     if (rec()) { spielOkt = klemme(spielOkt + d, 0, LL_OKTAVEN - 1); zeichne(); return; }
@@ -364,14 +405,14 @@ export function baueLowlineFace(slot, ctx, w) {
     if (cur?.an) aendere({ ton: tonVon(oktaveVon(cur.ton) + d, tasteVon(cur.ton)) });
   });
   oktBox.append(runter, oktWert, hoch);
-  const anTaste = taste('ll-an', 'NOTE', 'Switch the step on or off (space)');
+  const anTaste = taste('tb ll-an', 'NOTE', 'Switch the step on or off (space)');
   anTaste.addEventListener('click', () => { if (!rec()) aendere({ an: !schritteJetzt()[sel]?.an }); });
   const gateFeld = zahlFeld('ll-gate', 10, 100, 'Gate in percent of a step; 100 is legato (the note reaches over the next start)');
   gateFeld.setAttribute('step', '10');
   gateFeld.addEventListener('change', () => zahlAendern(gateFeld, 'gate'));
-  const legato = taste('ll-legato', 'LEGATO', 'Gate 100 percent: the note is held into the next one, no retrigger');
+  const legato = taste('tb ll-legato', 'LEGATO', 'Gate 100 percent: the note is held into the next one, no retrigger');
   legato.addEventListener('click', () => { if (!rec() && schritteJetzt()[sel]?.an) aendere({ gate: 100 }); });
-  const accTaste = taste('ll-acc', 'ACCENT', 'Accent (a)'), slideTaste = taste('ll-slide', 'SLIDE', 'Slide into this note (s)');
+  const accTaste = taste('tb ll-acc', 'ACCENT', 'Accent (a)'), slideTaste = taste('tb ll-slide', 'SLIDE', 'Slide into this note (s)');
   accTaste.addEventListener('click', () => { if (!rec() && schritteJetzt()[sel]?.an) aendere({ acc: schritteJetzt()[sel].acc ? 0 : 1 }); });
   slideTaste.addEventListener('click', () => { if (!rec() && schritteJetzt()[sel]?.an) aendere({ slide: schritteJetzt()[sel].slide ? 0 : 1 }); });
   const penvWahl = waehler('ll-penv', Array.from({ length: 10 }, (_, i) => [i, i === 0 ? 'OFF' : String(i)]), 'Pitch envelope depth, 1 to 9 (0: off)');
@@ -384,12 +425,12 @@ export function baueLowlineFace(slot, ctx, w) {
   tuneFeld.addEventListener('change', () => zahlAendern(tuneFeld, 'tune'));
   const chanceReihe = el('div', 'll-chance-reihe'), bedReihe = el('div', 'll-bed-reihe'), chanceTasten = [], bedTasten = [];
   for (const c of [100, ...CHANCE_REIHE]) {
-    const b = taste('ll-chance', String(c), c === 100 ? 'Always' : `Plays with a chance of ${c} percent`); b.dataset.chance = String(c);
+    const b = taste('tb tb-klein ll-chance', String(c), c === 100 ? 'Always' : `Plays with a chance of ${c} percent`); b.dataset.chance = String(c);
     b.addEventListener('click', () => { if (!rec() && schritteJetzt()[sel]?.an) aendere({ chance: c === 100 ? null : c }); });
     chanceTasten.push(b); chanceReihe.append(b);
   }
   for (const n of ['', ...BED_REIHE]) {
-    const b = taste('ll-bed', n === '' ? '—' : n, n === '' ? 'No fraction' : `Plays ${n.replace('/8', ' of 8')} passes (fixed pattern)`); b.dataset.bed = n;
+    const b = taste('tb tb-klein ll-bed', n === '' ? '—' : n, n === '' ? 'No fraction' : `Plays ${n.replace('/8', ' of 8')} passes (fixed pattern)`); b.dataset.bed = n;
     b.addEventListener('click', () => { if (!rec() && schritteJetzt()[sel]?.an) aendere({ bed: n === '' ? null : n }); });
     bedTasten.push(b); bedReihe.append(b);
   }
@@ -400,7 +441,7 @@ export function baueLowlineFace(slot, ctx, w) {
     zeile(el('span', 'll-feld-name', 'PROB %'), chanceReihe, el('span', 'll-feld-name', 'PROB n/8'), bedReihe));
   const hinweis = el('p', 'll-hinweis', 'This pattern has notes or steps the row does not show (kept as they are)'); hinweis.hidden = true;
   const knoten = el('div', 'll-schritte');
-  knoten.append(seitenReihe, gitter, bearbeiten, hinweis);
+  knoten.append(bereichReihe, gitter, bearbeiten, hinweis);
   wurzel.append(knoten);
   slot.append(wurzel);
   const eingabe = baueRbEingabe({ tasten: klaviertasten, wurzel, oktave: () => spielOkt - 1, akzent: () => false, sender: notenSender,
@@ -411,7 +452,7 @@ export function baueLowlineFace(slot, ctx, w) {
     const s = schritteJetzt();
     if (sel >= s.length) return;
     const alt = w.zelle();
-    w.schreibe(zelleAusSchritten(setzeSchritt(s, sel, patch), alt, { name: `P${w.mSlot()}`, farbe: w.mSlot() - 1 }));
+    hist.schreibe(zelleAusSchritten(setzeSchritt(s, sel, patch), alt, { name: `P${w.mSlot()}`, farbe: w.mSlot() - 1 }));
   }
   function zahlAendern(feldKnoten, name) {
     const v = Number(feldKnoten.value);
@@ -423,15 +464,24 @@ export function baueLowlineFace(slot, ctx, w) {
     if (!RICHTUNGEN.includes(r)) { zeichne(); return; }
     const z = { ...(w.zelle() ?? w.neueZelle()) };
     if (r === 'fwd') delete z.richtung; else z.richtung = r;
-    w.schreibe(z);
+    hist.schreibe(z);
   });
   lenFeld.addEventListener('change', () => {
-    const v = Number(lenFeld.value);
-    if (!Number.isFinite(v) || lenFeld.value === '') { zeichne(); return; }
-    const n = klemme(Math.round(v), LL_MIN, LL_MAX), alt = w.zelle();
+    const n = gewaehlteLaenge(lenFeld);
+    if (n === null) { zeichne(); return; }
+    const alt = w.zelle();
     if (alt && n === zellenLaenge(alt)) { zeichne(); return; }
     if (sel >= n) sel = n - 1;
-    w.schreibe(kuerze(alt ? zelleAusSchritten(schritteAusZelle(alt, n), alt) : w.neueZelle(), n));
+    hist.schreibe(kuerze(alt ? zelleAusSchritten(schritteAusZelle(alt, n), alt) : w.neueZelle(), n));
+  });
+  // GRID: the cell at the other step with the time fixed; a cell that cannot go keeps its option locked (the title says why), so only a free one is written
+  gridFeld.addEventListener('change', () => {
+    const sb = gewaehltesGrid(gridFeld), alt = w.zelle();
+    if (sb === null || rec()) { zeichne(); return; }
+    const r = gridWechsel(alt, sb, ctx.stand()?.swing ?? 50, { name: `P${w.mSlot()}`, farbe: w.mSlot() - 1 });
+    if (!r.zelle) { zeichne(); return; }
+    sel = sb < SCHRITT_VORGABE ? sel * 2 : Math.floor(sel / 2); fest = null;
+    hist.schreibe(r.zelle);
   });
   swingFeld.addEventListener('change', () => {
     const v = Number(swingFeld.value);
@@ -444,7 +494,7 @@ export function baueLowlineFace(slot, ctx, w) {
     if (tippFeld(e.target) || rec()) return;
     const s = schritteJetzt(), cur = s[sel];
     const tu = (f) => { e.preventDefault?.(); f(); };
-    const gehe = (n) => { sel = klemme(n, 0, Math.min(s.length, LL_MAX) - 1); seite = Math.floor(sel / LL_SEITE); zeichne(); };
+    const gehe = (n) => { sel = klemme(n, 0, Math.min(s.length, LL_MAX) - 1); fest = sel; zeichne(); };
     switch (e.key) {
       case 'ArrowLeft': return tu(() => gehe(sel - 1));
       case 'ArrowRight': return tu(() => gehe(sel + 1));
@@ -463,7 +513,11 @@ export function baueLowlineFace(slot, ctx, w) {
     const l = lauf();
     const spielt = l && l.muster != null && l.muster === w.mSlot();
     const i = spielt ? laeuferSchritt(l, w.zelle(), ctx.beat?.()) : null;
-    for (const fk of Object.keys(zellen)) zellen[fk].forEach((b, c) => b.classList.toggle('laeuft', i !== null && seite * LL_SEITE + c === i));
+    if (i !== null && fest === null) {   // the window follows the playhead: a new page is a redraw, nothing else is rebuilt
+      const nf = fensterVon({ bereich: bereichVon(ctx.seite), laenge: Math.min(zellenLaenge(w.zelle()), LL_MAX), lauf: i, fest, sb: schrittBeats(w.zelle()) });
+      if (nf.ab !== fen.ab || nf.n !== fen.n) { zeichne(); return; }
+    }
+    for (const fk of Object.keys(zellen)) zellen[fk].forEach((b, c) => b.classList.toggle('lauf', i !== null && fen.ab + c === i));
   }
   function takt() {
     const l = lauf();
@@ -478,15 +532,26 @@ export function baueLowlineFace(slot, ctx, w) {
     const z = w.zelle(), s = schritteAusZelle(z, zellenLaenge(z));
     const seiten = seitenZahl(s.length);
     if (sel >= s.length) sel = s.length - 1;
-    if (seite >= seiten) seite = seiten - 1;
-    seitenTasten.forEach((b, p) => { b.disabled = p >= seiten; b.classList.toggle('an', p === seite); b.setAttribute('aria-pressed', String(p === seite)); });
+    const l = lauf(), spielt = l && l.muster != null && l.muster === w.mSlot();
+    const sb = schrittBeats(z), fein = sb < SCHRITT_VORGABE - 1e-9;
+    fen = fensterVon({ bereich: bereichVon(ctx.seite), laenge: Math.min(s.length, LL_MAX), lauf: spielt ? laeuferSchritt(l, z, ctx.beat?.()) : null, fest, sb });
+    baueSpalten(Math.max(LL_SEITE, fen.n));
+    bereichWahl.zeichne();
+    const imFenster = seitenImFenster(fen);
+    seitenTasten.forEach((b, p) => { const an = imFenster.includes(p); b.disabled = p >= seiten; b.classList.toggle('an', an); b.setAttribute('aria-pressed', String(an)); });
+    einzaehler.zeige(ctx.stand?.(), 1);
+    const geister = geisterSchritte(ctx.stand?.(), 1);   // the open notes of the take: dashed steps on the NOTE row
     for (const [fk] of REIHEN) {
       zellen[fk].forEach((b, c) => {
-        const i = seite * LL_SEITE + c, st = s[i], aus = i >= s.length || i >= LL_MAX;
+        const i = fen.ab + c, st = s[i], aus = c >= fen.n || i >= s.length || i >= LL_MAX;
         b.dataset.schritt = String(i);   // the step number of the whole pattern, not of the page
         b.disabled = aus;
         b.classList.toggle('aus', aus);
+        const marke = aus ? '' : taktKlassen(i, sb);
+        b.classList.toggle('takt', marke === 'takt');
+        b.classList.toggle('viertel', fein && (marke === 'viertel'));   // on 1/32 every beat start is marked (at 1/16 only the bar, as ever)
         b.classList.toggle('gewaehlt', i === sel && !aus);
+        b.classList.toggle('geist', fk === 'ton' && !aus && geister.has(i));
         b.classList.toggle('an', !aus && !!st?.an);
         const bahn = LL_BAHNEN.find((x) => x.alias === fk);
         b.classList.toggle('lock', !aus && !!st?.an && !!bahn && st[fk] !== bahn.neutral);
@@ -512,8 +577,9 @@ export function baueLowlineFace(slot, ctx, w) {
     chanceTasten.forEach((b) => b.classList.toggle('an', an && (cur.chance ?? 100) === Number(b.dataset.chance)));
     bedTasten.forEach((b) => b.classList.toggle('an', an && (cur.bed ?? '') === b.dataset.bed));
     setzeWert(richtungWahl, z?.richtung ?? 'fwd');
-    setzeWert(lenFeld, s.length > LL_MAX ? LL_MAX : s.length);
-    lenFeld.disabled = gespielt; lenFeld.title = gespielt ? 'Stop REC to change the length' : 'Length of the pattern in steps (2 to 64)';
+    zeigeLaenge(lenFeld, s.length > LL_MAX ? LL_MAX : s.length);
+    lenFeld.disabled = gespielt; lenFeld.title = gespielt ? 'Stop REC to change the length' : fein ? LEN_TITEL_FEIN : LEN_TITEL;
+    zeigeGrid(gridFeld, z, ctx.stand()?.swing ?? 50, gespielt);
     setzeWert(swingFeld, swingAnzeige(ctx.stand()?.swing));
     hinweis.hidden = !verborgenes(z, s);
     if (gespielt !== recZuletzt) { recZuletzt = gespielt; if (gespielt) eingabe.an(); else eingabe.aus(); }

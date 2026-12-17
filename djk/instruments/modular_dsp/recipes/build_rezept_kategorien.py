@@ -24,8 +24,8 @@ KATEGORIE = {'bass': 'bass', 'lead': 'lead', 'pad': 'pad', 'keys': 'keys',
 # Synthesis type by the node types of the graph, first match wins (plan 2026-11-18-instrument-picker-by-type). A recipe has no fm, granular or
 # sampler node today, so in practice: drums category, wavetable node, else analog; the other rules keep the table total for a future recipe.
 QUELLEN_PHYSIK = ('saite', 'resonator', 'kamm')
-# Decided by hand where the node types miss the sound: these two build FM from sine operators (no fm node), and a person looks for them under FM.
-PRINZIP_FEST = {'bass-fm': 'fm', 'lead-fm': 'fm'}
+# Decided by hand where the node types miss the sound: these three build FM from sine operators (no fm node), and a person looks for them under FM.
+PRINZIP_FEST = {'bass-fm': 'fm', 'lead-fm': 'fm', 'keys-bell': 'fm'}   # keys-bell: its own description says FM bell
 
 
 def prinzip(kategorie, arten):
@@ -68,6 +68,9 @@ def eintraege():
 if __name__ == '__main__':
     ziel = sys.argv[1] if len(sys.argv) > 1 else os.path.join(MOD, 'kategorien.json')
     kat = json.load(open(ziel))
-    kat.update(eintraege())   # dict.update keeps the place of an existing key and appends new ones
+    # dict.update keeps the place of an existing key and appends new ones; fields set by hand in the file (search tags, picker name) survive the rebuild
+    HAND = ('tags', 'anzeige', 'sample', 'verborgen', 'stufe')
+    for n, neu in eintraege().items():
+        kat[n] = {**neu, **{f: kat[n][f] for f in HAND if n in kat and f in kat[n]}}
     open(ziel, 'w').write(json.dumps(kat, indent=1, ensure_ascii=False) + '\n')
     print(len(eintraege()), 'recipe categories in', ziel)

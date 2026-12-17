@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "name": "komp-roh-drums",
+ "klaenge": [
+  {
+   "note": 36,
+   "name": "bd:0",
+   "datei": "36.f32",
+   "frames": 5645,
+   "quelle": "schnitt:komp-roh-drums-6916/1"
+  },
+  {
+   "note": 37,
+   "name": "hh:0",
+   "datei": "37.f32",
+   "frames": 5449,
+   "quelle": "schnitt:komp-roh-drums-6916/3"
+  },
+  {
+   "note": 38,
+   "name": "bd:1",
+   "datei": "38.f32",
+   "frames": 5642,
+   "quelle": "schnitt:komp-roh-drums-6916/5"
+  }
+ ]
+}

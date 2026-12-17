@@ -229,6 +229,17 @@ def test_step_hit_posts_the_step_of_the_page():
     assert n.noten == []                                  # STEP mode plays nothing
 
 
+def test_step_hit_on_an_entry_without_tracks_is_silent():
+    # an entry with no tracks (empty list, a missing key, None) must not raise in STEP mode: it does nothing, as before the step hit counted beyond the tracks
+    for e in ({"typ": "rawline", "spuren": []}, {"typ": "rawline"}, {"typ": "rawline", "spuren": None}):
+        n = FakeNetz({"2": e})
+        b = box(n)
+        taste(b, "step")
+        b.pad(pad("pad_down", 0, 900))
+        b.pad(pad("pad_up", 0, 0))
+        assert n.posts == [] and n.noten == [], e
+
+
 def test_step_hit_on_page_1_of_a_long_cell_and_the_slot_of_the_track():
     e = eintrag("takt16", 16, lauf={"muster": 3, "ab_beat": 0})
     e["spuren"][0]["zellen"][2] = {"id": "z3", "name": "C", "farbe": 0, "laenge_beats": 8}   # 32 steps = 2 pages
@@ -417,3 +428,27 @@ def test_control_switches_to_desk_mode_where_groups_and_transport_are_the_desks(
     assert [x[3] for x in n.noten][-1] == 0 and len(n.noten) == 2
     taste(b, "control")
     assert b.desk is False and "control" not in b.knopf_leds() and taste(b, "group_b") is True
+
+
+def test_default_pitch_is_36_for_the_bass_types_and_60_otherwise():
+    for typ, ton in (("rawline", 36), ("lowline", 36), ("rb338", 36), ("takt16", 60), ("frei", 60)):
+        n = FakeNetz({"1": eintrag(typ, 1)})
+        b = box(n)
+        b.pad(pad("pad_down", 12, 900))
+        b.pad(pad("pad_aftertouch", 12, 900))
+        b.pad(pad("pad_aftertouch", 12, 700))
+        assert n.noten == [(1, 1, ton, B.geschwindigkeit(900))], typ
+        b.pad(pad("pad_up", 0 + 12, 0))
+        assert n.noten[-1] == (1, 1, ton, 0), typ
+
+
+def test_rawline_one_track_pad_lights_and_step_toggles_through_the_route():
+    n = FakeNetz({"3": eintrag("rawline", 1, lauf={"muster": 2, "ab_beat": 0})})
+    b = box(n)
+    f = b.rahmen()
+    assert [i for i in range(16) if any(farbe_von(f, i))] == [12]
+    taste(b, "step")
+    b.pad(pad("pad_down", 5, 900))
+    b.pad(pad("pad_up", 5, 0))
+    assert n.posts == [("/maschine/schritt", {"platz": 3, "spur": 1, "slot": 2, "schritt": 6})]
+    assert n.noten == []

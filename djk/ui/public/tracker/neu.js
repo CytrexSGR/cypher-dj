@@ -25,7 +25,7 @@ export function neuKoerper(eintrag, name) {
 export function bindeNeu(ctx) {
   const { $ } = ctx;
   const el = (tag, klasse, t) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (t) e.setAttribute('data-t', t); return e; };
-  const knopfEl = (t, text, titel) => { const b = el('button', 't-knopf', t); b.setAttribute('type', 'button'); b.textContent = text; b.setAttribute('title', titel); return b; };
+  const knopfEl = (t, text, titel) => { const b = el('button', 't-knopf tb', t); b.setAttribute('type', 'button'); b.textContent = text; b.setAttribute('title', titel); return b; };
   let laeuft = false;
 
   // the creation: the confirmation of the live container, then the view takes the new project; a refusal is shown, "no" sends nothing more

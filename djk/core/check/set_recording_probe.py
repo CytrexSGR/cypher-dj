@@ -126,6 +126,12 @@ def stoerungslauf(prog, extra, erwartete_dateien):
     p, wav, stopp = starte(prog, d, ring, extra)
     time.sleep(0.3)
     ring.schreibe(3.0)
+    # the start sidecar is there while the recording still runs (before any stop)
+    try:
+        start_sidecar = json.load(open(wav + ".start.json"))
+    except (OSError, ValueError) as e:
+        start_sidecar = None
+        start_fehler = f"start sidecar not readable while recording: {e}"
     # 2. the reader stalls (SIGSTOP) for 2 s while the ring runs on: more than the ring holds, so an overrun
     p.send_signal(signal.SIGSTOP)
     ring.schreibe(2.0)
@@ -152,6 +158,10 @@ def stoerungslauf(prog, extra, erwartete_dateien):
     n = len(werte) // 2
     meta = json.load(open(wav + ".json"))
     s0 = meta["s0"]
+    if start_sidecar is None:
+        fehler.append(start_fehler)
+    elif start_sidecar.get("s0") != s0 or not isinstance(start_sidecar.get("start_unix_ns"), int):
+        fehler.append(f"start sidecar {start_sidecar} does not match s0 {s0} of the end file")
     arten = [e["art"] for e in meta["ereignisse"]]
     if arten.count("luecke") != 1 or arten.count("sprung") != 1:
         fehler.append(f"events {arten}")

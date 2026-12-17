@@ -1,7 +1,7 @@
 # Baukasten: modal resonator bank (type 34)
 
 STATUS: built and verified on branch `claude/modal-resonator-bank-type-35-08fwj1` (2026-11-02), merged into main the same day after review; nothing
-installed, not heard. All numbers are measurements on synthetic signals in a cloud container.
+installed, not heard at build time (2026-11); the 8 presets of this family were played and kept by the owner in the listening bench 2026-12-16 (quick pass, no notes). All numbers are measurements on synthetic signals in a cloud container.
 
 ## Why
 
@@ -278,7 +278,7 @@ ones are the cost runs and other runs on request), on the final state of the bra
    would be louder for transients and up to +50 dB on a sine at a long mode; a choice for a later slice.
 5. **Pitch modulation** is stepped every 32 samples (0.67 ms); fast vibrato or FM through `hz` will show the steps. A mode
    that crosses 0.45 sr during a glide is switched off at once.
-6. **Not heard.** The examples were checked by numbers only (level, DC, every knob changes the sound).
+6. **Not heard as such.** The presets were kept in the listening bench 2026-12-16 (quick pass, no notes); the rest was not judged separately. The examples were checked by numbers only (level, DC, every knob changes the sound).
 7. **Cost** was measured on a loaded shared host; a quiet run under the real-time lock is still to do.
 
 **Type number at merge (2026-11-02).** Types are numbered in merge order and never move afterwards: wavetable 32,

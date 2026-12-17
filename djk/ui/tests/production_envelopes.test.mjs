@@ -134,7 +134,13 @@ test('U10 T10.4 the chosen target per clip lives in page state; switching clips 
 // sets display:flex, which beats the user agent's [hidden] rule: with no clip selected the tab row and the envelope toolbar were on screen.
 test('U10 probe finding: every detail element that detail.js hides with the hidden attribute has a [hidden] rule next to its display rule', () => {
   const css = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'production', 'production.css'), 'utf8');
-  for (const klasse of ['p-detail-reiter', 'p-clip-hk']) {
+  // the tab row gets its display from the .chip-gruppe master (chip.css, with its own [hidden] rule); p-clip-hk still sets it in production.css
+  const chipCss = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'bedien', 'chip.css'), 'utf8');
+  assert.match(chipCss, /\.chip-gruppe\s*\{[^}]*display:\s*inline-flex/, 'chip-gruppe sets display (the case this guards)');
+  assert.match(chipCss, /\.chip-gruppe\[hidden\][^{]*\{[^}]*display:\s*none/, 'chip-gruppe[hidden] must hide it');
+  assert.match(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'production', 'detail.js'), 'utf8'), /class="p-detail-reiter chip-gruppe chip-reiter"/, 'the tab row is a chip-gruppe');
+  assert.match(css, /\.p-detail-reiter\[hidden\][^{]*\{[^}]*display:\s*none/, 'p-detail-reiter[hidden] must hide it');
+  for (const klasse of ['p-clip-hk']) {
     assert.match(css, new RegExp(`\\.${klasse}\\s*\\{[^}]*display:\\s*flex`), `${klasse} sets display (the case this guards)`);
     assert.match(css, new RegExp(`\\.${klasse}\\[hidden\\][^{]*\\{[^}]*display:\\s*none`), `${klasse}[hidden] must hide it`);
   }

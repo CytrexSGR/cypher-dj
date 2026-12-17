@@ -1,5 +1,5 @@
 // djk-hand proj_noten (note editor slice 1, task B5): read the notes of a clip, start the detection and wait for its end, cancel it; against a stub page server.
-import { projAendernVoll } from './support/proj_change_full.mjs';
+import { projAendernVoll, voll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -60,16 +60,16 @@ test('proj_noten: the description names the notes, the render states, every refu
     'kein_projekt', 'clip_unbekannt', 'feld_nur_audio', 'audio_fehlt', 'stems_laeuft', 'ki_gestoppt', 'nur_andreas_spur', 'argument_ungueltig', 'argument_unbekannt',
     'kein_auftrag', 'zu_spaet', 'abgebrochen', 'veraltet', 'keine_noten', 'wenig_stimmhaft', 'netz_fehler', 'laeuft', 'auftrag_id', 'DJK_HAND_FRIST_PROJ_NOTEN_MS',
     'More than one note at a time', 'No notes found in this clip.', 'Little pitched sound found', 'mass', 'With a pitch curve every note carries mass', 'messung = [{id, ton_ist, fehler_ct}]', 'a_ms', 'laenge_ms', 'dehnung', 'ton_ct', 'zeit_um', 'mit_nachbarn', 'noten_dehnung_grenze', 'noten_ueberlappen', '0.25..4']) {
-    assert.ok(w.description.includes(wort), `description names ${wort}`);
+    assert.ok(voll(w).includes(wort), `description names ${wort}`);
   }
-  assert.ok(!/—/.test(w.description), 'no em dash');
+  assert.ok(!/—/.test(voll(w)), 'no em dash');
 });
 
 test('proj_aendern: the description names the time fields of audio_noten_aendern and their limits', async (t) => {
   const { c } = await aufbau(t, () => null);
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern');
   for (const wort of ['audio_noten_aendern {clip_id, ids, ton | ton_um, a, e, zeit_um, vib | vib_um, drift | drift_um, mit_nachbarn?}', 'vib_um', 'drift_um', 'argument_ungueltig', 'SOURCE seconds', 'noten_dehnung_grenze', 'noten_ueberlappen', '0.25..4', 'until render is bereit', 'audio_noten_raster {clip_id, ids?, zeit?, ton?, staerke?, tonart?}', 'vibrato and drift stay', 'staerke 0..1']) {
-    assert.ok(projAendernVoll(w.description).includes(wort), `description names ${wort}`);
+    assert.ok(projAendernVoll(voll(w)).includes(wort), `description names ${wort}`);
   }
 });
 
@@ -77,7 +77,7 @@ test('proj_noten: the description names the vibrato and drift widths of mass', a
   const { c } = await aufbau(t, () => null);
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_noten');
   for (const wort of ['vib_ct', 'drift_ct', 'vib_ziel_ct', 'drift_ziel_ct', 'vib | vib_um | drift | drift_um']) {
-    assert.ok(w.description.includes(wort), `description names ${wort}`);
+    assert.ok(voll(w).includes(wort), `description names ${wort}`);
   }
 });
 
@@ -173,7 +173,7 @@ test('proj_noten reads the notes of a MIDI clip: wahl and max become query field
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_noten');
   assert.equal(w.inputSchema.properties.wahl.type, 'object');
   assert.equal(w.inputSchema.properties.max.maximum, 5000);
-  assert.match(w.description, /MIDI CLIP/);
+  assert.match(voll(w), /MIDI CLIP/);
 });
 
 test('proj_noten: wahl and max are refused before any request when they cannot mean a read', async (t) => {

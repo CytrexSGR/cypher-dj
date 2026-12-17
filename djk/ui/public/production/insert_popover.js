@@ -6,13 +6,16 @@
 // Every change goes through ctx.aendere (insert_param_setzen, coalesced per parameter), like the old rows did.
 import {
   ARTEN, KOPF, BK_PARAMETER, EQ_BAENDER, EQ_BAND_PARAMETER, MB_BAENDER, MB_BAND_PARAMETER, MB_UP_PARAMETER, bandText, mbBandName, mbUpName, POS_MAX, bkZahl, eqBandName, freqVonPos, posVonFreq, parameterVon, wertText, paramBefehl, straenge,
-  gemapptVon, rackWerte, makroWert,
+  gemapptVon, rackWerte, makroWert, merkeGraphKnoepfe,
 } from './inserts.js';
 import { baueParameterListe } from './plugin_parameter.js';
 import { PLUGIN_ZIEL } from './lanes.js';
 import { baueModFeld, insertModZiel, pluginModZiel, pluginModIndizes, modKnopfZustand } from './mod_line.js';
+import { knopfAnBereich } from '../bedien/button_field.js';
+import { esc } from '../util.js';
 import { SC_EIGEN, schluesselGruppen, schluesselBefehl, schluesselWert, schluesselLabel, hostHatSchluessel, ohneSpurPre } from './key_choice.js';
 
+// a continuous parameter is a CELL of the master knob (knob, value, name; bedien/button_field.js turns the range input into the knob); a menu or a switch keeps its row
 const zeileHtml = (art, q, name, beschriftung) => {
   const wahl = q.typ === 'wahl', schalter = q.typ === 'schalter';
   const titel = `Double click: ${wertText(art, name, q.vorgabe)}`;
@@ -21,8 +24,13 @@ const zeileHtml = (art, q, name, beschriftung) => {
   else if (wahl) steuer = `<select class="p-ins-param" data-param="${name}">${q.optionen.map((o, k) => `<option value="${k}">${o}</option>`).join('')}</select>`;
   else if (q.skala === 'log') steuer = `<input class="p-ins-param" data-param="${name}" data-skala="log" type="range" min="0" max="${POS_MAX}" step="1" title="${titel}">`;
   else steuer = `<input class="p-ins-param" data-param="${name}" type="range" min="${q.min}" max="${q.max}" step="${q.schritt}" title="${titel}">`;
-  return `<label class="p-ins-zeile">${beschriftung}${steuer}<output class="p-ins-wert" data-param="${name}"></output></label>`;
+  if (wahl || schalter) return `<label class="p-ins-zeile">${esc(beschriftung)}${steuer}<output class="p-ins-wert" data-param="${name}"></output></label>`;
+  return `<label class="p-ins-zeile knopf-zelle"><span class="p-ins-name knopf-name" title="${esc(beschriftung)}">${esc(beschriftung)}</span>${steuer}<output class="p-ins-wert knopf-wert" data-param="${name}"></output></label>`;
 };
+// a labelled group of cells side by side (rule 4: every knob visible at once)
+const gruppeHtml = (kopf, zeilen, extra = '') => `<div class="p-ins-band knopf-gruppe"${extra}><span class="p-ins-band-kopf knopf-gruppe-kopf">${kopf}</span>${zeilen}</div>`;
+// Baukasten knob k<n>: the name the graph gives it (regler_namen {"1": "Cutoff"}), else "Knob n"
+const bkName = (namen, nr) => { const n = namen?.[nr] ?? namen?.[String(nr)]; return typeof n === 'string' && n.trim() !== '' ? n.trim() : `Knob ${nr}`; };
 const SC_NAME = { komp: 'compressor', mb: 'multiband', eq: 'EQ' };   // the stage kinds with a key and how the labels call them
 // the value a control carries: a log slider maps its position, a checkbox is 0/1, everything else is the number in it
 const lies = (r, q) => (r.type === 'checkbox' ? (r.checked ? 1 : 0) : r.dataset.skala === 'log' ? freqVonPos(Number(r.value), q) : Number(r.value));
@@ -48,7 +56,7 @@ export function stufenZustand(ctx) {
     // a plain fetch: a missing list must neither throw nor change the connection state the project calls keep (holeGet does)
     let j = null;
     try { const r = await fetch('/graphen'); if (r.ok) j = await r.json(); } catch { /* no list: the popover shows k1..k8 */ }
-    for (const g of j?.graphen ?? []) if (g && typeof g.name === 'string') { z.graphNamen.set(g.name, g.regler_namen); if (Number.isFinite(g.latenz)) z.graphLatenzen[g.name] = g.latenz; }
+    for (const g of j?.graphen ?? []) if (g && typeof g.name === 'string') { z.graphNamen.set(g.name, g.regler_namen); merkeGraphKnoepfe(g.name, g.regler_namen); if (Number.isFinite(g.latenz)) z.graphLatenzen[g.name] = g.latenz; }
   };
   zustaende.set(ctx, z);
   return z;
@@ -73,6 +81,11 @@ export function baueStufenPopover(ctx, strang, i0) {
       if (ok !== false) ctx.waehle?.(s.id, ziel);
       return ok;
     };
+    // The paths are built from `pfad` (/proj/insert/<id>), so the guard (tests/ui_aufrufer_pflicht.test.mjs) cannot see them:
+    // ui-ruft: GET /proj/insert/:insert/parameter
+    // ui-ruft: POST /proj/insert/:insert/param
+    // ui-ruft: POST /proj/insert/:insert/lernen
+    // ui-ruft: POST /proj/insert/:insert/lernen/loeschen
     const pl = baueParameterListe(el, { holeListe: () => ctx.holeGet(`${pfad}/parameter`), sende: (w) => ctx.holeJson(`${pfad}/param`, { werte: w }),
       fehler: (r) => ctx.melde(ctx.antwortText(r), true), lane: { insertId: i.id, anlegen },
       mod: { zustand: (index) => modKnopfZustand(ctx.st.projekt, s.id, pluginModZiel(i.id, index)), knopf: (index) => modFeld.knopf(pluginModZiel(i.id, index)) },
@@ -131,43 +144,48 @@ export function baueStufenPopover(ctx, strang, i0) {
   }
 
   function baue() {
-    const kopfZeilen = i.art === 'bk' ? BK_PARAMETER.slice(0, bkZahl(graphNamen.get(i.graph))) : KOPF[i.art];
-    let html = kopfZeilen.map((q) => zeileHtml(i.art, q, q.name, q.label)).join('');
+    // a Baukasten stage: the knobs carry the names of the graph (regler_namen), in groups of eight
+    const bkNamen = i.art === 'bk' ? graphNamen.get(i.graph) : null;
+    const kopfZeilen = i.art === 'bk' ? BK_PARAMETER.slice(0, bkZahl(bkNamen)).map((q, k) => ({ ...q, label: bkName(bkNamen, k + 1) })) : KOPF[i.art];
+    const kopfHtml = kopfZeilen.map((q) => zeileHtml(i.art, q, q.name, q.label));
+    let html = '';
+    if (i.art === 'bk') for (let a = 0; a < kopfHtml.length; a += 8) html += gruppeHtml(`Knobs ${a + 1}\u2013${Math.min(a + 8, kopfHtml.length)}`, kopfHtml.slice(a, a + 8).join(''));
+    else html = gruppeHtml(ARTEN[i.art].name, kopfHtml.join(''), ' data-gruppe="kopf"');
     if (i.art === 'komp' || i.art === 'mb' || i.art === 'eq') html += `<label class="p-ins-zeile">Key<select class="p-ins-sc" aria-label="Sidechain key of the ${SC_NAME[i.art]} on ${s.name}"></select><output></output></label>`;
     if (i.art === 'eq') {
       for (let m = 1; m <= EQ_BAENDER; m++) {
-        html += `<div class="p-ins-band" data-band="${m}"><span class="p-ins-band-kopf">Band ${m}</span>`
-          + EQ_BAND_PARAMETER.map((q) => { const n = eqBandName(m, q.name); return zeileHtml('eq', parameterVon('eq', n), n, q.label); }).join('') + '</div>';
+        html += gruppeHtml(`Band ${m}`, EQ_BAND_PARAMETER.map((q) => { const n = eqBandName(m, q.name); return zeileHtml('eq', parameterVon('eq', n), n, q.label); }).join(''), ` data-band="${m}"`);
       }
     }
     if (i.art === 'mb') {   // the three bands as groups: b1 Low, b2 Mid, b3 High
       for (let m = 1; m <= MB_BAENDER; m++) {
-        html += `<div class="p-ins-band" data-band="${m}"><span class="p-ins-band-kopf">${bandText('mb', m)}</span>`
-          + MB_BAND_PARAMETER.map((q) => { const n = mbBandName(m, q.name); return zeileHtml('mb', parameterVon('mb', n), n, q.label); }).join('')
-          + MB_UP_PARAMETER.map((q) => { const n = mbUpName(m, q.name); return zeileHtml('mb', parameterVon('mb', n), n, q.label); }).join('') + '</div>';
+        html += gruppeHtml(bandText('mb', m), MB_BAND_PARAMETER.map((q) => { const n = mbBandName(m, q.name); return zeileHtml('mb', parameterVon('mb', n), n, q.label); }).join('')
+          + MB_UP_PARAMETER.map((q) => { const n = mbUpName(m, q.name); return zeileHtml('mb', parameterVon('mb', n), n, q.label); }).join(''), ` data-band="${m}"`);
       }
     }
     const zu = el.querySelector(':scope > .p-ins-zu'), umschalter = el.querySelector(':scope > .p-ins-liste');   // what a caller put in front survives a rebuild
     el.innerHTML = html;
+    knopfAnBereich(el);   // the range inputs of the cells get the master knob (the inputs stay the carriers below)
     if (umschalter) el.prepend(umschalter);
     el.prepend(modFeld.el);
     if (zu) el.prepend(zu);
     for (const r of el.querySelectorAll('.p-ins-param')) {
       const name = r.dataset.param, k = `${i.id}:${name}`, q = parameterVon(i.art, name);
+      const lbl = i.art === 'bk' ? bkName(bkNamen, Number(name.slice(1))) : q.label;   // the graph's name of a Baukasten knob
       const m = /^[bu]([1-8])\//.exec(name), bt = m ? bandText(i.art, Number(m[1])) : '';
       r.closest('.p-ins-zeile').dataset.name = name;
-      r.setAttribute('aria-label', `${bt ? `${bt} ` : ''}${q.label} of the ${ARTEN[i.art].name} on ${s.name}`);
+      r.setAttribute('aria-label', `${bt ? `${bt} ` : ''}${lbl} of the ${ARTEN[i.art].name} on ${s.name}`);
       const sende = () => {
         const v = lies(r, q);
         el.querySelector(`.p-ins-wert[data-param="${name}"]`).textContent = wertText(i.art, name, v);
-        ctx.aendere(`${bt ? `${bt} ` : ''}${q.label} ${ARTEN[i.art].name} on ${s.name}`, [paramBefehl(i.id, name, v)], k);
+        ctx.aendere(`${bt ? `${bt} ` : ''}${lbl} ${ARTEN[i.art].name} on ${s.name}`, [paramBefehl(i.id, name, v)], k);
       };
       const stetig = r.type === 'range';
       const modZiel = insertModZiel(i, name, q);   // a continuous parameter of a built-in stage: a Mod button at its row
       if (modZiel) {
         const mb = document.createElement('button');
         mb.type = 'button'; mb.className = 'p-ins-mod'; mb.textContent = 'Mod'; mb.dataset.ziel = modZiel;
-        mb.setAttribute('aria-label', `Modulate ${q.label} of the ${ARTEN[i.art].name} on ${s.name}`);
+        mb.setAttribute('aria-label', `Modulate ${lbl} of the ${ARTEN[i.art].name} on ${s.name}`);
         mb.addEventListener('click', () => { modFeld.knopf(modZiel).then(() => modKnoepfe()); });
         r.closest('.p-ins-zeile').append(mb);
       }

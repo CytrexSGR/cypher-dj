@@ -78,17 +78,15 @@ for variante in home aussen; do
   [ "$R" = 2 ] && grep -q "kit techno missing: run djk/start/djk-starter" "$O/e.txt" && [ ! -e "$O/v" ]; pruef $? "K2 $variante: no kit: return $R with the hint, nothing written"
 done
 
-# K3 the erzeuger block, cut out of djk-start and run against stubs
-BLOCK=$(sed -n '/^    ZIEL=""$/,/^    UNITS+=("\$U")$/p' "$START/djk-start")
-[ -n "$BLOCK" ] || { echo "FEHL erzeuger block not found in djk-start"; exit 1; }
+# K3 the erzeuger function (generator.sh, shared by djk-start and djk-baustein), run against stubs
+[ -f "$START/generator.sh" ] || { echo "FEHL generator.sh not found"; exit 1; }
 erzeuger() {  # $1 HOME, $2 kit folder as djk-start would hold it (KIT_ORDNER, may be empty), $3 INSTR
   env -i PATH="$PATH" HOME="$1" DJK=/D NODE=/usr/bin/node STRUDEL_ORDNER="$1/strudel" KIT_ORDNER="$2" INSTR="$3" SFX="" I="" P_KERN=47100 P_ERZ=47300 KIT=techno KIT2=battery KIT3=battery \
     KITS="${2:-$1/.config/cypherdj/kits}" bash -c '
+    . "$1/erzeuger.sh"
     systemd-run() { echo "RUN $*"; }; mkdir() { :; }; warte() { :; }; abbruch() { echo "ABBRUCH $1"; exit 5; }; w() { echo "$1"; }
     UNITS=()
-    for s in 1 2 3; do
-'"$BLOCK"'
-    done'
+    for s in 1 2 3; do erzeuger_starten "$s"; done' _ "$START"
 }
 KH="$O/k3h"; EXT="$O/k3ext"
 for d in "$KH/.config/cypherdj/kits" "$EXT"; do kit "$d" techno; kit "$d" battery; done

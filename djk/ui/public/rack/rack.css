@@ -1,0 +1,40 @@
+/* The drum rack of the large Strudel view (rack/rack.js): head (kit chips, kit menu, page chips, UNDO), the grid of 16 pads with the selected pad and its waveform,
+   and the knob groups of the selected pad below. Layout only: the pad is bedien/pad.css, the chips chip.css, the keys key.css, the menu field.css, the knobs
+   button_list.css (rule 1 of bedien/README.md). The block sits in the sound part of a kit column (strudel_gross.css `.sg-klang`), which is 260 to 700 px wide. */
+/* the sound part is a block of the rack, not the name line and the grid of front knobs of an instrument column (same specificity as strudel_gross.css, loaded after it) */
+#deck-c.deckflaeche.gross .sg-klang.mit-rack .sg-klang-kopf { display: none; }
+#deck-c.deckflaeche.gross .sg-klang.mit-rack .sg-klang-knoepfe { display: block; min-width: 0; }
+.rack { container: rack / inline-size; display: flex; flex-direction: column; gap: 8px; min-width: 0; --feld-hoehe: 20px; --feld-schrift: 11px; --feld-pad-x: 6px; }
+.rack-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.rack-titel { font-size: 11px; font-weight: 800; letter-spacing: .1em; color: var(--dim); }
+.rack-kitmenue { min-width: 84px; max-width: 140px; }
+.rack-kopf .rack-seiten { flex-wrap: wrap; }
+.rack-undo { margin-left: auto; }
+
+.rack-mitte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.rack-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.rack-grid > .pad { width: 100%; }
+.rack-detail { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rack-padname { font-size: 12px; font-weight: 700; min-height: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rack-welle { display: block; width: 100%; height: 56px; border-radius: 3px; background: color-mix(in srgb, var(--farbe) 6%, transparent); }
+@container rack (min-width: 400px) {
+  .rack-mitte { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .rack-welle { height: 96px; }
+}
+
+.rack-knoepfe { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 14px; min-width: 0; }
+.rack-gruppe { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-top: 3px; border-top: 1px solid var(--line); }
+.rack-gruppe.ohne-pad { opacity: .45; }
+.rack-gruppentitel { font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--dim); }
+.rack-gruppeninhalt { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 6px; min-width: 0; }
+.rack-gruppe .kl-gitter { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 4px; }
+.rack-gruppe .kl { width: 56px; flex: none; }
+.rack-gruppe .kl-knopf { width: 40px; height: 40px; }
+.rack-choke { flex-wrap: wrap; max-width: 220px; }
+.rack-typ { flex: 1 0 100%; flex-wrap: wrap; }   /* the filter slope chips sit on a row of their own above the knobs */
+.rack-taub { cursor: help; }                    /* a deaf send knob: the knob itself is .knopf.gesperrt (bedien.css), the cell keeps the reason as its tooltip */
+.rack-sendinfo { display: flex; flex-direction: column; gap: 1px; align-self: center; max-width: 150px; font-size: 10px; color: var(--dim); }
+.rack-sendzeile { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rack-sendzeile[data-grund] { color: var(--warn, var(--dim)); cursor: help; }   /* kein_graph: the send is silent until a graph is loaded on the channel */
+.rack-hinweis { font-size: 11px; color: var(--dim); }
+.rack-hinweis:empty { display: none; }

@@ -89,7 +89,7 @@ export function bindeSchnittStreifen(ctx, host) {
   const empfWert = markiere(el('span', 'w-schnitt-empfwert'), 'schnitt-empf-wert');
   const pause = markiere(el('input', 'w-schnitt-pause'), 'schnitt-pause');
   const einheit = markiere(el('select', 'w-schnitt-wahl'), 'schnitt-einheit');
-  const neu = markiere(el('button', 'w-effekt-knopf', SCHNITT_TEXT.neu), 'schnitt-neu');
+  const neu = markiere(el('button', 'w-effekt-knopf tb', SCHNITT_TEXT.neu), 'schnitt-neu');
   methode.setAttribute('title', SCHNITT_TEXT.methodeTitel); methode.setAttribute('aria-label', 'Method');
   zahl.setAttribute('title', SCHNITT_TEXT.zahlTitel); zahl.setAttribute('aria-label', 'Slices');
   empf.type = 'range'; empf.setAttribute('type', 'range'); empf.setAttribute('min', '0'); empf.setAttribute('max', '1'); empf.setAttribute('step', '0.05');
@@ -432,7 +432,7 @@ export function bindeSchnittStreifen(ctx, host) {
       b.classList.toggle('gewaehlt', an); b.setAttribute('aria-pressed', String(an));
     }
     const knopf = (name, t, titelText, aus, klickt) => {
-      const b = markiere(el('button', 'w-effekt-knopf', t), name);
+      const b = markiere(el('button', 'w-effekt-knopf tb', t), name);
       b.type = 'button'; b.setAttribute('title', titelText); b.disabled = aus;
       b.addEventListener('click', klickt);
       return b;
@@ -452,7 +452,7 @@ export function bindeSchnittStreifen(ctx, host) {
     if (!hinweis) { text.textContent = ''; text.hidden = true; return; }
     text.textContent = hinweis.text; text.hidden = false;
     if (hinweis.ursprung) {
-      const b = markiere(el('button', 'w-effekt-knopf', SCHNITT_TEXT.ursprung), 'schnitt-ursprung');
+      const b = markiere(el('button', 'w-effekt-knopf tb', SCHNITT_TEXT.ursprung), 'schnitt-ursprung');
       b.type = 'button'; b.setAttribute('title', `${SCHNITT_TEXT.ursprungTitel} (${spur.name})`); b.disabled = schreibt;
       b.addEventListener('click', () => schreibeUrsprung());
       text.append(' ', b);

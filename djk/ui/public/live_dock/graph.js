@@ -3,12 +3,20 @@
 // effect the same way. The window shows today's knob area of the channel (bindeBkKnobs: front panel or sliders with LEARN, preset header, host areas)
 // under the picker of the channel; the page rebuilds every .sendzeile row itself when a graph changes (baueSendKnobs), this window included.
 // ctx = { host, fenster, popover, tick(), stand(), karte(id) } (host.js).
-import { menuePunkte, oeffneAchsenMenue } from '../instrument_groups.js';
-import { waehleGraph, zeigeGraphWahl, graphenGeladen } from '../graphs_view.js';
+import { oeffneInstrumentWahl } from '../instrument_choice.js';
+import { waehleGraph, zeigeGraphWahl, graphenGeladen, graphenInfo } from '../graphs_view.js';
 import { bindeBkKnobs } from '../learn_view.js';
-import { wechselWahl, effektWahl } from './model.js';
+import { fokus, istSynthKanal, neueKanalQuelle } from '../controller_fokus.js';
+import { wechselQuellen, effektWahl } from './model.js';
 
 const unten = (anker) => { const r = anker?.getBoundingClientRect?.() ?? { left: 0, bottom: 0 }; return [r.left, r.bottom]; };
+/** Whether the channel plays an instrument now: a stream of the page, or a strip with an instrument graph loaded (an effect graph on a strip is no synth). */
+const istSynth = (kanal) => istSynthKanal(kanal, graphenInfo.graphen.find((g) => g.name === graphenGeladen[kanal])?.art === 'instrument' ? graphenGeladen : {});
+/** The instrument window of a channel as the source 'live-fenster' of the window focus: the channel touched last, while its window is open. */
+let fensterCtx = null;
+const fensterQuelle = neueKanalQuelle((k) => !!fensterCtx?.fenster?.offen?.().includes(`live:inst:${k}`));
+fokus.registriere('live-fenster', () => fensterQuelle.auswahl());
+const meldeFenster = (ctx, kanal) => { if (!istSynth(kanal)) return; fensterCtx = ctx; fensterQuelle.merke(kanal); fokus.melde({ kanal }, 'live-fenster'); };
 const nachher = async (ctx, p) => { await p; ctx.tick(); };
 
 /** The flat effect menu of a slot at the anchor: the loaded one greyed, Remove last (not from + INSERT). */
@@ -20,21 +28,21 @@ function effektMenue(ctx, kanal, anker, mitWeg = true) {
   ctx.host.oeffneMenue(punkte, ...unten(anker));
 }
 
-/** CHANGE: the instruments of the channel grouped by role or type (the menu of PRODUCTION and STUDIO); on FX3 and FX4 the effects. */
+/** CHANGE: the shared instrument picker (search, Recent, Favourites, groups by type or role); on FX3 and FX4 the effects. */
 export function wechsel(ctx, karte, anker) {
   const kanal = karte.id, stand = ctx.stand();
   if (!stand) return;
   if (karte.art === 'ret') { effektMenue(ctx, kanal, anker); return; }
-  oeffneAchsenMenue(
-    (achse, umschalten) => menuePunkte(wechselWahl(kanal, stand), stand.graphen, achse, (e) => nachher(ctx, waehleGraph(kanal, e.name)), umschalten, stand.geladen?.[kanal]),
-    (punkte) => ctx.host.oeffneMenue(punkte, ...unten(anker)),
-  );
+  const [x, y] = unten(anker), q = wechselQuellen(kanal, stand);
+  if (!q.eintraege.length && !q.zusatz.length) { ctx.host.melde('No instrument graph to load here'); return; }   // a channel without a graph slot (the host's own stream)
+  oeffneInstrumentWahl({ ...q, behalte: stand.geladen?.[kanal] || undefined, x, y, beiWahl: (e) => nachher(ctx, waehleGraph(kanal, e.name)) });
 }
 
 /** The window of a slot: picker on top, the knob area below. id `live:inst:<kanal>` for an instrument, `live:fx:<kanal>` for an effect. */
 function slotFenster(ctx, kanal, art) {
   const karte = ctx.karte(kanal);
   const name = () => graphenGeladen[kanal] || karte?.untertitel || kanal;
+  if (art === 'live-inst') meldeFenster(ctx, kanal);   // opening the instrument window puts it in front
   return ctx.fenster?.oeffne({
     id: `live:${art === 'live-inst' ? 'inst' : 'fx'}:${kanal}`, titel: name(), untertitel: karte?.name ?? kanal, art,
     bauen(koerper) {
@@ -49,6 +57,8 @@ function slotFenster(ctx, kanal, art) {
       zeile.append(platz, liste);
       koerper.append(zeile);
       bindeBkKnobs(zeile, kanal);
+      // an instrument window: a knob of its panel in your hand makes the instrument the synth in front (an effect window does not)
+      if (art === 'live-inst') zeile.addEventListener('pointerdown', () => meldeFenster(ctx, kanal), true);
       zeigeGraphWahl();
       return {
         aktualisiere: () => {

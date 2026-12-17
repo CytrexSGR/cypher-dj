@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -63,9 +64,9 @@ test('loopdeck: every aktion hits its route with the right body and the cypher h
   assert.deepEqual(Object.keys(e.fx.properties), ['1', '2', '3']);
   assert.deepEqual(Object.keys(e.send.properties), ['hall', 'delay']);
   assert.deepEqual([e.graph.type, e.an.type], ['string', 'boolean']);
-  for (const grund of ['kein_platz', 'graph_unbekannt', 'tief', 'mitte', 'hoch', 'container', 'strip']) assert.ok(w.description.includes(grund), `description names ${grund}`);
+  for (const grund of ['kein_platz', 'graph_unbekannt', 'tief', 'mitte', 'hoch', 'container', 'strip']) assert.ok(voll(w).includes(grund), `description names ${grund}`);
   for (const grund of ['ki_gestoppt', 'zelle_leer', 'deck_voll', 'audio_budget', 'zu_lang', 'quelle_unbekannt', 'kein_loopdeck', 'nichts_gespielt', 'set_unbekannt', 'projekt_offen', 'modul_nicht_umwandelbar', 'set_defekt', 'audio_fehlt', 'keine_uhr', 'zelle_laedt']) {
-    assert.ok(w.description.includes(grund), `description names ${grund}`);
+    assert.ok(voll(w).includes(grund), `description names ${grund}`);
   }
   for (const [args, methode, pfad, koerper] of FAELLE) {
     const r = await c.callTool({ name: 'loopdeck', arguments: args });

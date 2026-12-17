@@ -18,7 +18,7 @@ export function bindeJam(ctx) {
   const szenenEl = document.createElement('span');
   szenenEl.className = 'w-jamszenen'; szenenEl.setAttribute('data-w', 'jam-szenen'); szenenEl.setAttribute('role', 'group'); szenenEl.setAttribute('aria-label', 'Scenes');
   const produktionEl = document.createElement('button');   // TO PRODUCTION: right in the bar, does not scroll out
-  produktionEl.type = 'button'; produktionEl.className = 'w-jamproduktion'; produktionEl.setAttribute('data-w', 'jam-produktion');
+  produktionEl.type = 'button'; produktionEl.className = 'w-jamproduktion tb tb-bereich'; produktionEl.setAttribute('data-w', 'jam-produktion');
   produktionEl.setAttribute('title', JAM_TEXT.produktionTitel); produktionEl.textContent = JAM_TEXT.produktion;
   leiste.append(kopfEl, szenenEl, produktionEl);
   $('kopf').after(leiste);

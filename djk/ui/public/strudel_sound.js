@@ -1,16 +1,22 @@
 // Strudel module, SOUND column of a stream row (2026-11-14, Andreas: "weiß auch nicht wie ich da jetzt ein instrument wählen würde"): per stream the instrument
 // picker and the first four knobs of the instrument it plays, right beside the pattern editor. The picker is the shared graph picker
-// (a [data-graphplatz] element, filled by zeigeGraphWahl, changed through the page-wide select.graphwahl handler); the knobs drive the
+// (a [data-graphplatz] element, filled by zeigeGraphWahl; a click on its button opens the shared picker); the knobs drive the
 // knob rows <channel>/bk/1..4 through the same adapter as the INSTRUMENTS area. DRUMS plays the sample kit, which has no instrument to pick.
 import { $, $$, melde } from './page_state.js';
 import { oeffneFensterRoh, FENSTER_GESPERRT } from './window_open.js';
-import { graphenGeladen, graphenInfo, kanalAdapter } from './graphs_view.js';
+import { graphenGeladen, graphenInfo, hostNamen, kanalAdapter } from './graphs_view.js';
 import { zeichne } from './controls_view.js';
 import { knopfNamen } from './effects.js';
 import { stromKanal, stromName } from './kanaele.js';
+import { fokus, istSynthKanal, neueStimmenQuelle } from './controller_fokus.js';
+import { instanzen } from './instanzen.js';
+import { kitStrom } from './strudel_gross_sound.js';
+import { baueRackKompakt } from './rack/rack_kompakt.js';
 
 const SAMPLE_KIT = 1;   // stream 1 plays the sample kit: the pattern names the sounds, there is no instrument to pick
 const KNOPF_SVG = '<svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg>';
+const stimmen = neueStimmenQuelle();
+fokus.registriere('strudel', () => stimmen.auswahl());   // window focus: the voice touched last, while its column is shown
 const adapter = new Map();
 const adapterVon = (k) => { if (!adapter.has(k)) adapter.set(k, kanalAdapter(k)); return adapter.get(k); };
 
@@ -44,9 +50,13 @@ export function baueSoundStimme(n) {
   const k = stromKanal(n), kit = n === SAMPLE_KIT;
   const s = document.createElement('div');
   s.className = 'sound-stimme'; s.dataset.sound = k; s.setAttribute('aria-label', `Sound of ${stromName(n)}`);
-  s.innerHTML = `<div class="sound-kopf">${stromName(n)}`
+  s.innerHTML = `<div class="sound-kopf"><span class="sound-name">${stromName(n)}</span>`
     + (kit ? '' : `<button type="button" data-synth-oeffnen="${k}" title="Open the full panel of this instrument in its own window">OPEN ↗</button>`) + '</div>'
     + (kit ? '' : `<div class="graphplatz" data-graphplatz="${k}"></div>`) + '<div class="sound-knoepfe"></div>';
+  s._rack = baueRackKompakt(n);   // the drum rack strip: shown instead of the kit hint while the stream plays a kit (rack/rack_kompakt.js)
+  s.append(s._rack.wurzel);
+  // Touching the voice (the picker, a knob, the head) makes its instrument the synth in front; the sample kit and a stream with no instrument loaded (no graph, no host) do not (the picker reports after the load, waehleGraph) (the focus stays at the last synth).
+  s.addEventListener('pointerdown', () => { if (!istSynthKanal(k) || !(graphenGeladen[k] || hostNamen[k])) return; stimmen.merke(k); fokus.melde({ kanal: k }, 'strudel'); }, true);
   // OPEN: the device page (#tablet) of this stream in its own window. The page opens on the channel stored as the chosen instrument tab.
   for (const b of $$('[data-synth-oeffnen]', s)) b.addEventListener('click', () => {
     try { localStorage.setItem('djk-instrument', k); } catch { /* the window opens on its first tab */ }
@@ -60,5 +70,7 @@ export function auffrischeSound() {
     if (s.offsetParent === null) continue;   // hidden (the place shows something else)
     const f = $('.sound-knoepfe', s);
     baueKnoepfe(f, s.dataset.sound); zeigeWerte(f, s.dataset.sound);
+    const n = Number(s.dataset.sound.split('/')[1]);
+    s._rack?.auffrische(kitStrom(n, instanzen.get(n)?.server?.ziel));
   }
 }

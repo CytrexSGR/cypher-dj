@@ -18,7 +18,7 @@ from build_hydra import K, KK, OPTIONEN, NAME, NEU_BELEGT
 from presets_basis import slug
 
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
-NOTIZ = "Measured by render, not heard yet (2026-12-03)."
+NOTIZ = "Measured by render (2026-12-03); auditioned by the owner 2026-12-16 (Hoerbank)."
 
 
 def dx(n):

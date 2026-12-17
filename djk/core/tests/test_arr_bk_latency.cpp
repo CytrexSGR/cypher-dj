@@ -203,7 +203,10 @@ int main() {
     const Off r = render(o.pfad, bk, zwei, 0);
     std::printf("3 null: live hash %llu, render hash %llu, delay places %d / pdc %d\n", static_cast<unsigned long long>(l.h), static_cast<unsigned long long>(r.h), l.delays, r.pdc);
     PRUEF(l.delays == 0 && r.pdc == 0);
-    PRUEF(l.h == 4272189527821843392ull && r.h == 3920127184220718927ull);   // re-pinned 2026-11-30: table BLEP saw (osz.rs)
+    // live hash re-pinned 2026-12-15: the channel strip bypasses the isolator at neutral EQ and kill (f1531d6f7), so the live master no longer carries the
+    // phase rotation of the neutral all-pass; with only the three isolator files of c6bbc3920 back it was 4272189527821843392. The render hash (production tap,
+    // no strip) and every onset / latency number of this test did not move. Render re-pinned 2026-11-30: table BLEP saw (osz.rs).
+    PRUEF(l.h == 15577010624138216015ull && r.h == 3920127184220718927ull);
   }
   // 4 grenze
   {

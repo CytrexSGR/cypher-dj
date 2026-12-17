@@ -182,3 +182,17 @@ test('K3: the end labels hang inward from the knob box and a shared unit is writ
   const a = zelle('a').finde('fp-skala')[0].finde('fp-skalatext');
   assert.deepEqual(a.map((x) => x.textContent), ['0.00 Hz', '1.00 kHz'], 'different units stay whole');
 });
+
+test('B-instruments: a two-step knob (KEY FOLLOW: off, 1:1) keeps the row height of its neighbours, a knob with a middle step keeps clear of its title; texts under the lower end marks hang below the marks', () => {
+  const p = panelMit();
+  p.sections[1].controls[0].scale = { labels: ['off', '1:1'] };
+  p.sections[2].controls[0].scale = { labels: ["32'", "16'", "8'"] };
+  const { zelle } = baue(p);
+  assert.equal(zelle('b').finde('fp-beschriftet').length, 0, 'two steps hang at the lower ends only: no extra top margin');
+  assert.equal(zelle('c').finde('fp-beschriftet').length, 1, 'a middle step stands at the top');
+  const ende = zelle('b').finde('fp-skala')[0].finde('fp-skalatext');
+  const mitte = zelle('c').finde('fp-skala')[0].finde('fp-skalatext');
+  // the range-end and lower step texts sit 2.5 units lower than the plain position (y of the mark circle r 38/40 + 2.5), the top step does not
+  assert.ok(Number(ende[0].attr.y) > 32 + 38 * Math.SQRT1_2 + 2.5 + 2, 'lower end text clears the mark');
+  assert.ok(Number(mitte[1].attr.y) < 10, 'the top step text is not moved down');
+});

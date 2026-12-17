@@ -51,7 +51,7 @@ test('kopfHtml: select.fp-preset with one option per preset, step and save butto
 test('kopfHtml: the LEARN toggle shows its state (aria-pressed, class an) and is escaped-free of other markup', () => {
   const aus = kopfHtml({ titel: 'x', lernen: true, lernAn: false }), an = kopfHtml({ titel: 'x', lernen: true, lernAn: true });
   assert.match(aus, /data-fp-lernen[^>]*aria-pressed="false"/);
-  assert.match(an, /class="fp-knopf-klein an"[^>]*data-fp-lernen[^>]*aria-pressed="true"/);
+  assert.match(an, /class="fp-knopf-klein tb tb-klein an"[^>]*data-fp-lernen[^>]*aria-pressed="true"/);
   assert.doesNotMatch(kopfHtml({ titel: 'x', lernen: false, lernAn: true }), /data-fp-lernen/);
 });
 

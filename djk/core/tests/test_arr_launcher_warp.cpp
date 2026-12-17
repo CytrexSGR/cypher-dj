@@ -846,6 +846,29 @@ void fall20_faeden_karte() {
   PRUEF(x.t.arr.warp_kein_platz() == 0);
 }
 
+
+// Channel export: a recorded strip comes back at the level it was recorded at. A 48 Hz bass (a whole number of periods in 4 beats at 128 BPM) of -21 dBFS,
+// stored as a 128 BPM loop cell (gain 0 dB), played at 131 BPM: the peak of the track bus stays within 0.5 dB of the source, keylock and re-pitch alike.
+void fall21_pegel(int modus) {
+  ++g_faelle;
+  const int64_t frames = 90000;   // 4 beats at 128 BPM
+  const float amp = 0.0893f;      // -21 dBFS
+  auto src = Audio::sinus(frames, 48.0, amp);
+  Lauf x;
+  x.t.k = cdj::Karte(131.0, 0);
+  ArrZelle z = zelle(*src, 4.0);
+  z.modus = modus;
+  x.t.laden(bauen({z}));
+  PRUEF(x.t.arr.launch_start(ID, 1, 8.0, 0.0, 1, false) == LaunchGrund::ok);
+  x.bis(static_cast<int64_t>(x.t.k.sample_at(8.0 + 4.0 * 4)));
+  const int64_t T = static_cast<int64_t>(std::llround(x.t.k.sample_at(12.0)));
+  float spitze = 0.0f;
+  for (int64_t i = T; i < T + 60000; ++i) spitze = std::max(spitze, std::fabs(x.at(i)));
+  const double db = 20.0 * std::log10(static_cast<double>(spitze) / static_cast<double>(amp));
+  std::printf("Fall 21 (modus %d): bass -21 dBFS in a 128 BPM cell at 131 BPM: bus peak %.4f = %.2f dB against the source\n", modus, spitze, db);
+  PRUEF(std::fabs(db) < 0.5);
+}
+
 }  // namespace
 
 int main() {
@@ -868,10 +891,12 @@ int main() {
   fall16_repitch_modus0();
   fall17_pool_voll_karte();
   fall18_kosten();
+  fall21_pegel(2);
+  fall21_pegel(0);
   fall19_blende();
   fall20_faeden_karte();
   std::printf("test_arr_launcher_warp: %d cases executed\n", g_faelle);
-  PRUEF(g_faelle == 21);   // 1, 2, 3, 4, 5 (two runs), 6, 7, 8, 9, 10, 11, 12 to 19, 20
+  PRUEF(g_faelle == 23);   // 1, 2, 3, 4, 5 (two runs), 6, 7, 8, 9, 10, 11, 12 to 19, 20
   PRUEF_ENDE();
 }
 

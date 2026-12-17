@@ -3,12 +3,14 @@
 // A control that is moved sends with one request in flight and the latest value following it (pattern of loopdeck/view.js); a control in the hand or
 // with a write in flight ignores the stand until it is released, so a turned knob does not jump back. The stand (`stand.kanal[ziel]`) is the truth when
 // the control is idle: a refused write shows the server sentence (the write chain does) and the control returns to the stand value.
+// Every knob shows its value under its name (button_value.js: "40 %", "800 Hz", "-12.0 dB", PAN "L 30" / "C" / "R 30"), like the knobs of the LOWLINE and RAWLINE decks.
 // baueKanal(slot, { sende(pfad, daten) -> Promise<{ok, j}>, platz, ziel, stand?() -> KanalStand | null, melde?(text, isError), kompakt?,
 //   felder?: string[] (a subset of mix pan dist pcf komp delay mute: only these controls are built; absent = the full set, or the compact one),
 //   kopf?: string | null (the head text; null = no head) }) -> { zeichne(stand: KanalStand | null), schliesse() }.
 import { el } from '../page_state.js';
 import { knopf, SEND_OPT } from '../session/strip.js';
 import { KERN, kernAusX, kernZuX } from '../curves.js';
+import { kanalWertText } from './button_value.js';
 
 const FADER_MIN = -200, FADER_MAX = 6;   // mirrors FADER_MIN / FADER_MAX of project/model_types.ts
 const PCF_MODI = ['lp', 'bp', 'hp'];
@@ -76,16 +78,18 @@ export function baueKanal(slot, opt) {
   // a knob: `feld(v)` makes the request fields, `von(stand)` the value shown
   function knopfBox(key, text, o, feld, von, titel) {
     if (!hat(key)) return null;
-    const b = box(key, text);
+    const b = box(key, text), wert = el('span', 'kz-wert', kanalWertText(key, o.neutral ?? o.min));   // the readout, as under a LOWLINE knob
     let gesperrt = false;
     const k = knopf(o.neutral ?? o.min, (v) => {
-      if (gesperrt) { k.setze(von(letzter) ?? o.neutral ?? o.min); return; }
+      if (gesperrt) { const w = von(letzter) ?? o.neutral ?? o.min; k.setze(w); wert.textContent = kanalWertText(key, w); return; }
+      wert.textContent = kanalWertText(key, v);
       schicke(key, feld(v));
     }, { klasse: 'knopf kz-knopf', label: text, titel: titel ?? text, schritt: 0.02, rund: 1000, ...o });
     k.knoten.dataset.kz = key;
     b.prepend(k.knoten);
+    b.append(wert);
     regler[key] = {
-      setze: (s) => { if (!k.gegriffen() && frei(key)) { const w = von(s); if (typeof w === 'number' && Number.isFinite(w)) k.setze(w); } },
+      setze: (s) => { if (!k.gegriffen() && frei(key)) { const w = von(s); if (typeof w === 'number' && Number.isFinite(w)) { k.setze(w); wert.textContent = kanalWertText(key, w); } } },
       sperre: (an, grund) => {
         gesperrt = an; k.knoten.setAttribute('aria-disabled', String(an)); k.knoten.classList.toggle('gesperrt', an);
         k.knoten.title = an ? grund : (titel ?? text);
@@ -102,10 +106,10 @@ export function baueKanal(slot, opt) {
   if (hat('pcf')) {
     const g = el('div', 'kz-gruppe'); g.dataset.gruppe = 'pcf';
     g.append(el('span', 'kz-gruppen-name', 'PCF'));
-    const modus = taste('kz-modus', 'LP', 'PCF mode: low-pass, band-pass, high-pass'); modus.dataset.kz = 'pcf-modus';
+    const modus = taste('kz-modus tb tb-klein', 'LP', 'PCF mode: low-pass, band-pass, high-pass'); modus.dataset.kz = 'pcf-modus';
     let modusJetzt = 'lp';
     modus.addEventListener('click', () => schicke('pcf-modus', { pcf: { modus: PCF_MODI[(PCF_MODI.indexOf(modusJetzt) + 1) % PCF_MODI.length] } }));
-    const an = taste('kz-pcf-an', 'ON', 'PCF filter on or off'); an.dataset.kz = 'pcf-an';
+    const an = taste('kz-pcf-an tb tb-klein', 'ON', 'PCF filter on or off'); an.dataset.kz = 'pcf-an';
     let anJetzt = false;
     an.addEventListener('click', () => schicke('pcf-an', { pcf: { an: !anJetzt } }));
     const lf = Math.log(PCF_FREQ[0]), hf = Math.log(PCF_FREQ[1]);
@@ -132,7 +136,7 @@ export function baueKanal(slot, opt) {
 
   let mute = null, muteJetzt = false;
   if (hat('mute')) {
-    mute = taste('kz-mute', 'MUTE', master ? 'Mute the machine' : `Mute unit ${ziel}`); mute.dataset.kz = 'mute';
+    mute = taste('kz-mute tb tb-mute tb-klein', 'MUTE', master ? 'Mute the machine' : `Mute unit ${ziel}`); mute.dataset.kz = 'mute';
     mute.addEventListener('click', () => schicke('mute', { mute: !muteJetzt }));
     wurzel.append(mute);
   }

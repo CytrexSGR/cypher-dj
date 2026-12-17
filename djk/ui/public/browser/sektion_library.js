@@ -5,6 +5,7 @@ import { baueAbschnitt } from './abschnitt.js';
 import { ZIEH_TYP, nutzlast, clipName } from '../production/drag.js';
 import { menuePunkte, postenVonSample } from '../collections.js';
 import { oeffneMenue } from '../production/context_menu.js';
+import { oneshotZiehbar } from '../rack/rack_storage.js';
 import { suche as tagSuche } from './tags_client.js';
 import { baueChipWahl } from './suche.js';
 import { setzeTagsBatch, zeigeVerwandt } from './verwandt.js';
@@ -195,7 +196,15 @@ export async function midiHinzufuegen(host, pfad) {
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
 const taste = (text, titel, fn) => {
-  const b = el('button', 'b-taste', text);
+  const b = el('button', 'b-taste tb tb-klein', text);
+  b.type = 'button'; b.title = titel;
+  b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
+  return b;
+};
+
+// a chip of the master (bedien/chip.css): the choice of the list (TRACKS / LOOPS ..., readiness filter)
+const chipKnopf = (text, titel, fn) => {
+  const b = el('button', 'chip', text);
   b.type = 'button'; b.title = titel;
   b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
   return b;
@@ -208,13 +217,14 @@ export function bauZeile(z, host, opt = {}) {
   r.children?.[0] && (r.children[0].title = z.name);
   if (z.zusatz) r.append(el('span', 'b-zusatz', z.zusatz));
   if (z.pruefen) r.append(el('span', 'b-zusatz b-pruefen', 'PREPARE'));
-  if (z.roh?.typ !== 'strudel') { const v = taste('▶', 'Preview on the cue output', () => host.vorhoeren?.(z.roh)); v.className = 'b-taste b-vorschau'; r.append(v); }
+  if (z.roh?.typ !== 'strudel') { const v = taste('▶', 'Preview on the cue output', () => host.vorhoeren?.(z.roh)); v.className = 'b-taste tb tb-klein b-vorschau'; r.append(v); }
   if (opt.verwandt && z.sha) r.append(taste('RELATED', 'Where this file comes from, where it is used, what fits it', (b) => opt.verwandt(`datei:${z.sha}`, b)));
   if (opt.waehle && z.sha) r.addEventListener('click', (e) => { if (e.ctrlKey || e.shiftKey || e.metaKey) { e.preventDefault(); opt.waehle(r, z, e.shiftKey); } });
   if (z.nutzlast) {
     r.draggable = true;
     r.title = 'Drag onto an audio track';
     r.addEventListener('dragstart', (e) => { e.dataTransfer.setData(ZIEH_TYP, JSON.stringify(z.nutzlast)); e.dataTransfer.effectAllowed = 'copy'; });
+    if (oneshotZiehbar(r, z.roh)) r.title = 'Drag onto an audio track, or onto a pad of the drum rack';
   } else if (z.grund) r.title = z.grund;
   if (opt.rechts && postenVonSample(z.roh)) r.addEventListener('contextmenu', (e) => { e.preventDefault(); opt.rechts(z.roh, e.clientX, e.clientY); });
   return r;
@@ -234,7 +244,7 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
   const einlesen = el('div', 'b-bib-stand b-bib-einlesen');
   const kopf = el('div', 'b-bib-kopf'), zustand = el('div', 'b-bib-stand'), hinweis = el('div', 'b-bib-hinweis'), balken = el('div', 'b-bib-balken'), fuell = el('div', 'b-bib-fuell');
   balken.append(fuell);
-  const tabs = el('div', 'b-bib-tabs'), liste = el('div', 'b-bib-liste'), wahlLeiste = el('div', 'b-bib-wahl');   // the one search field of the browser drives filtere
+  const tabs = el('div', 'b-bib-tabs chip-gruppe'), liste = el('div', 'b-bib-liste'), wahlLeiste = el('div', 'b-bib-wahl');   // the one search field of the browser drives filtere
   wahlLeiste.hidden = true;
   const gewaehlt = new Map();   // sha -> row element (Ctrl or Shift click)
   let letzteWahl = null;
@@ -304,16 +314,16 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
   function zeichneTabs() {
     tabs.textContent = '';
     for (const [typ, titel] of TABS) {
-      const b = taste(titel, titel, () => { z.tab = typ; z.seite = 0; zeichneTabs(); ladeListe(); });
+      const b = chipKnopf(titel, titel, () => { z.tab = typ; z.seite = 0; zeichneTabs(); ladeListe(); });
       b.setAttribute('aria-pressed', String(z.tab === typ));
       if (z.tab === typ) b.classList.toggle('an', true);
       tabs.append(b);
     }
     if (z.tab !== 'track') return;
     // readiness filter of the loaded track rows; ALL is the list as it was
-    const gruppe = el('span', 'b-bib-bereit');
+    const gruppe = el('span', 'b-bib-bereit chip-gruppe');
     for (const f of BEREIT_FILTER) {
-      const b = taste(f.titel, f.hinweis, () => { z.bereit = f.id; zeichneTabs(); ladeListe(); });
+      const b = chipKnopf(f.titel, f.hinweis, () => { z.bereit = f.id; zeichneTabs(); ladeListe(); });
       b.setAttribute('aria-pressed', String(z.bereit === f.id));
       if (z.bereit === f.id) b.classList.toggle('an', true);
       gruppe.append(b);
@@ -450,6 +460,7 @@ export function baueBibliothekAbschnitt(host, dienste = {}) {
       wahlLeiste.append(wahl.wurzel);
     });
     const weg = taste('CLEAR', 'Deselect all', () => { for (const r2 of gewaehlt.values()) r2.classList.remove('gewaehlt'); gewaehlt.clear(); zeichneWahl(); });
+    weg.classList.add('tb-gefahr');
     wahlLeiste.append(art, tagKnopf, weg);
   }
 

@@ -13,16 +13,15 @@
 //     span[data-w="spur-rechts"]     controls (task 9): input[range] spur-fader + span spur-faderwert, button spur-mute (M), spur-solo (S),
 //                                    spur-loeschen (x), and the meter div.meter.waagrecht[data-kanal="spur/<nr>"] (filled by the page's /pegel path:
 //                                    stream event /pegel {kanal, spitze_db} -> zeigePegel in deck_view.js)
-// Below the rows: button[data-w="spur-neu"] "+ INSTRUMENT TRACK" (menu of instruments, ctx.oeffneMenue for tests).
+// Below the rows: button[data-w="spur-neu"] "+ INSTRUMENT TRACK" (the instrument picker).
 // Rows are kept per track id and updated in place, so later additions to a row survive a project change. Hook for those additions:
 // ctx.spurZeile = [fn(zeileEl, spur)] runs after a row was created (once) and after every update.
 import { geraetText } from '../seq_field.js';
 import { geraetArt } from '../seq_logic.js';
 import { neuerInfoSpeicher } from './info.js';
-import { geraetWahl, freierName } from '../seq_field.js';
+import { wahlQuellen, freierName } from '../seq_field.js';
 import { REGLER_MAX, REGLER_SCHRITT, reglerVonDb, dbVonRegler, tasteMerke, tasteWert } from '../production/fader_curve.js';
-import { oeffneMenue } from '../production/context_menu.js';
-import { menuePunkte, oeffneAchsenMenue } from '../instrument_groups.js';
+import { oeffneInstrumentWahl } from '../instrument_choice.js';
 import { modulTakte } from './kopf.js';
 import { spurAusSha, istRegalZug, regalNutzlast, markiereZiel } from './catalog_storage.js';
 import { returnListe, sendWert, sendBefehl, sendLabel } from '../production/routing.js';
@@ -45,15 +44,10 @@ export function neueSpurBefehl(p, eintrag) {
   return { befehl: 'werkbank_spur_neu', name: freierName(eintrag.name, (p?.spuren ?? []).map((s) => s.name)), geraet: eintrag.geraet, loop_beats: takte === null ? 16 : takte * 4 };
 }
 
-// The instrument menu of the workbench (new track and CHANGE): geraetWahl, with the Baukasten entries grouped by the page-wide axis (synthesis type or role,
-// instrument_groups.js; graphs without the field under "Other") instead of one alphabetical list of over a hundred names. The first entry switches the axis;
-// the kits and the RB-338 follow in their own groups. `aktion(eintrag)` runs on a click; `umschalten` (the switch) comes from oeffneAchsenMenue.
-export function instrumentMenue(graphen, kits, behalte, aktion, achse, umschalten) {
-  return menuePunkte(geraetWahl(graphen, kits, behalte), graphen, achse, aktion, umschalten, behalte);
-}
-// Opens that menu where the button is; the switch reopens it there.
-export function oeffneInstrumentMenue(graphen, kits, behalte, aktion, oeffne) {
-  oeffneAchsenMenue((achse, umschalten) => instrumentMenue(graphen, kits, behalte, aktion, achse, umschalten), oeffne);
+// The instrument picker of the workbench (new track and CHANGE): the shared surface (instrument_choice.js) over wahlQuellen of seq_field.js. `aktion(eintrag)` runs on a
+// choice with the entry ({name, geraet}); `ort` = {x, y} where the button is.
+export function oeffneInstrumentMenue(graphen, kits, behalte, aktion, ort) {
+  oeffneInstrumentWahl({ ...wahlQuellen(graphen, kits, behalte), behalte, x: ort.x, y: ort.y, beiWahl: aktion });
 }
 
 // D8: a kit, or an instrument whose info lists sounds, is a drum grid; anything else a note grid. A sampler cut (info.schnitt, D11) is a slice grid,
@@ -79,7 +73,7 @@ export function spurZeilen(projekt, infoVon) {
 export function bindeSpuren(ctx) {
   const { st, $ } = ctx;
   const host = $('spuren');
-  host.innerHTML = `<h3 class="w-titel" data-w="spuren-titel">${SPUREN_TEXT.titel}</h3><div class="w-spurliste" data-w="spurliste"></div><button type="button" class="w-spurneu" data-w="spur-neu">${NEU_TEXT.knopf}</button><p class="w-andere" data-w="spuren-andere"></p>`;
+  host.innerHTML = `<h3 class="w-titel" data-w="spuren-titel">${SPUREN_TEXT.titel}</h3><div class="w-spurliste" data-w="spurliste"></div><button type="button" class="w-spurneu tb" data-w="spur-neu">${NEU_TEXT.knopf}</button><p class="w-andere" data-w="spuren-andere"></p>`;
   const liste = $('spurliste'), andere = $('spuren-andere');
   const neuKnopf = $('spur-neu');
   // drop target: the whole TRACKS panel; a shelf sample dropped anywhere on it makes a new track (a STUDIO track has no clip lane).
@@ -113,7 +107,7 @@ export function bindeSpuren(ctx) {
     return r;
   }
   const feld = (r, n) => r.querySelector(`[data-w="${n}"]`);
-  const knopf = (name, text, titel) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'w-knopf'; b.setAttribute('data-w', name); b.textContent = text; b.setAttribute('title', titel); b.setAttribute('aria-pressed', 'false'); return b; };
+  const knopf = (name, text, titel, rolle = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = rolle ? `w-knopf tb tb-klein tb-${rolle}` : 'w-knopf tb tb-klein'; b.setAttribute('data-w', name); b.textContent = text; b.setAttribute('title', titel); b.setAttribute('aria-pressed', 'false'); return b; };
   const aktuell = (id) => st.projekt?.spuren?.find((x) => x.id === id);
 
   // Builds the controls of a row once; later calls only set their values.
@@ -124,8 +118,8 @@ export function bindeSpuren(ctx) {
     f.type = 'range'; f.className = 'w-fader'; f.setAttribute('data-w', 'spur-fader');
     f.setAttribute('min', '0'); f.setAttribute('max', String(REGLER_MAX)); f.setAttribute('step', String(REGLER_SCHRITT)); f.setAttribute('aria-label', 'Level');
     const wert = teil('spur-faderwert', 'w-faderwert');
-    const m = knopf('spur-mute', 'M', 'Mute'), so = knopf('spur-solo', 'S', 'Solo');
-    const weg = knopf('spur-loeschen', '\u2715', 'Delete track'); weg.removeAttribute('aria-pressed');
+    const m = knopf('spur-mute', 'M', 'Mute', 'mute'), so = knopf('spur-solo', 'S', 'Solo', 'solo');
+    const weg = knopf('spur-loeschen', '\u2715', 'Delete track', 'gefahr'); weg.removeAttribute('aria-pressed');
     const pegel = document.createElement('div');
     pegel.className = 'meter waagrecht'; pegel.setAttribute('data-kanal', 'spur/0'); pegel.append(document.createElement('i'));
     f.zieht = false; f.zuletzt = 0;
@@ -187,7 +181,7 @@ export function bindeSpuren(ctx) {
   function zeigeSteuerung(r, spur) {
     const f = feld(r, 'spur-fader'), db = typeof spur.fader_db === 'number' ? spur.fader_db : 0;
     if (!f.zieht && Date.now() - f.zuletzt > 400) { f.value = String(reglerVonDb(db)); feld(r, 'spur-faderwert').textContent = faderText(db); }
-    for (const [n, fn] of [['spur-mute', 'mute'], ['spur-solo', 'solo']]) feld(r, n).setAttribute('aria-pressed', spur[fn] === true ? 'true' : 'false');
+    for (const [n, fn] of [['spur-mute', 'mute'], ['spur-solo', 'solo']]) { feld(r, n).setAttribute('aria-pressed', spur[fn] === true ? 'true' : 'false'); feld(r, n).classList.toggle('an', spur[fn] === true); }
     r.querySelector('.meter').setAttribute('data-kanal', `spur/${spur.nr}`);
   }
 
@@ -225,7 +219,7 @@ export function bindeSpuren(ctx) {
     if (!st.projekt || anzahlInstrument(st.projekt) >= MAX_SPUREN_MODUL) return;
     const r = anker.getBoundingClientRect();
     const [g, kits] = await Promise.all([ctx.holeGet('/graphen'), ctx.holeGet('/proj/kits')]);
-    oeffneInstrumentMenue(g?.j?.graphen, kits?.j?.kits, undefined, legeAn, (punkte) => (ctx.oeffneMenue ?? oeffneMenue)(punkte, r.left, r.bottom));
+    oeffneInstrumentMenue(g?.j?.graphen, kits?.j?.kits, undefined, legeAn, { x: r.left, y: r.bottom });
   }
   ctx.spurNeuMenue = neuMenue;
   neuKnopf.addEventListener('click', () => { if (!neuKnopf.disabled) neuMenue(neuKnopf); });

@@ -51,6 +51,16 @@ function letzteZeile(k: ChildProcess, sammler: { text: string }): void {
 }
 const zeileAus = (t: string): string => t.split('\n').map((x) => x.trim()).filter(Boolean).pop() ?? '';
 
+// One stop handler from the start: a stop that arrives while the sink is being made is held and carried out once the source
+// stands. Without a handler in that window SIGTERM took the default action and the unit died without cleaning up (seen on a
+// loaded runner). The handler is never swapped: removing the last listener of a signal closes node's signal watcher, and a
+// signal that arrives in that moment is lost.
+let steht = false;
+let fruehStopp = false;
+const aufStopp = (): void => { if (steht) void beende(0); else fruehStopp = true; };
+process.on('SIGTERM', aufStopp);
+process.on('SIGINT', aufStopp);
+
 try {
   await senke.raeumeAuf();
   await senke.bereite(process.pid);
@@ -112,5 +122,5 @@ pw.on('close', (code, signal) => {
   if (beendet) return;
   void beende(1, 'quelle_senke_fehlt', `pw-cat ended (${signal ?? `status ${code}`})${zeileAus(pwFehl.text) ? `: ${zeileAus(pwFehl.text)}` : ''}`);
 });
-process.on('SIGTERM', () => { void beende(0); });
-process.on('SIGINT', () => { void beende(0); });
+steht = true;
+if (fruehStopp) void beende(0);

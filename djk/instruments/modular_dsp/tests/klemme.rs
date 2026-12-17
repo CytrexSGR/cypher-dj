@@ -7,6 +7,7 @@
 //!   9a. alias lines: a saw of 1046.5 Hz driven into the clamp, `os` 4, mix 1: strongest non-harmonic line below 20 kHz under -60 dBFS.
 //!   Robustness: non-finite input, out-of-range controls, the history flushing to exact zeros (sleep), reset.
 //! Run: cargo test -p baukasten_dsp --test klemme -- --nocapture
+mod klemme_alt;
 mod pruefstand_common;
 use baukasten_dsp::klemme::{Klemme, ANPASS_STANDARD_DB, GAIN, KNIE, PEGEL_EIN};
 use baukasten_dsp::{uebersetze, Programm};
@@ -248,6 +249,86 @@ fn mix_von_null_weg_klickt_nicht() {
             assert!(ok, "os {os}, mix {von} -> {nach}: largest sample step {groesster} (the signal's own: {eigener_schritt})");
         }
     }
+}
+
+/// The wet share `w` rests at 1 (and at 0) while `mix` is constant: with `os` 1 and the adaptation at 0 dB the wet branch is `roh` itself, so at a
+/// constant mix of 1 the output is `roh` bit for bit once the ramp is up. (The ramp used to take a step down from 1 and up again on every sample.)
+#[test]
+fn konstantes_mix_eins_haelt_den_nassanteil_bitgenau() {
+    let x = sinus(220.0, 0.8, 4800);
+    let mut k = neu(1, 0.0);
+    let (aus, roh) = lauf(&mut k, &x, 1.0);
+    let ab = (0.011 * SR as f64) as usize + 8; // the ramp takes 10 ms
+    for i in ab..x.len() {
+        assert_eq!(aus[i].to_bits(), roh[i].to_bits(), "sample {i}: the output is not the clamp output at a constant mix of 1");
+    }
+    // a constant mix of 0 stays the input bit for bit (already pinned by test 5; here after a ramp down)
+    let (_, _) = lauf(&mut k, &x, 0.0);
+    let (aus0, _) = lauf(&mut k, &x, 0.0);
+    assert!(aus0.iter().zip(&x).all(|(a, b)| a.to_bits() == b.to_bits()));
+}
+
+/// ulp distance of two finite f32 of the same sign (equal values are 0 apart, so are +0.0 and -0.0).
+fn ulp_abstand(a: f32, b: f32) -> i64 {
+    if a == b {
+        return 0;
+    }
+    if a.is_sign_positive() != b.is_sign_positive() {
+        return i64::MAX;
+    }
+    (a.to_bits() as i64 - b.to_bits() as i64).abs()
+}
+
+/// The RAWLINE configuration (`demos/rawline-stimme.json` lm_kl, lm_kr): `os` 1, adaptation 0 dB, `pegel_ein` 1, `gain` 1, knee 0.891 (-1 dBFS), `mix` 1 held.
+/// Below the knee the wet branch is the input itself, so the ramp fix 7a5935e05 must not move a single byte there: the output of the old block
+/// (frozen copy in `tests/klemme_alt`) and of the live block are both the input, within 1 ulp, from the first sample on.
+/// (RAWLINE routes `roh` only, which does not depend on the ramp at all.)
+#[test]
+fn rawline_unter_dem_knie_alt_gleich_neu_innerhalb_einem_ulp() {
+    let knie = 0.8912509381337456f32;
+    let x: Vec<f32> = signal(9600).iter().zip(sinus(220.0, 0.85, 9600)).map(|(s, t)| t + 0.03 * (s - t)).collect();
+    let spitze = x.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+    assert!(spitze < knie && spitze > 0.5, "the test signal must stay below the knee: peak {spitze}");
+    let mut k_neu = Klemme::neu(SR, 1, 1.0, knie, 1.0, 0.0);
+    let mut k_alt = klemme_alt::Klemme::neu(SR, 1, 1.0, knie, 1.0, 0.0);
+    let mut groesster = 0i64;
+    for (i, v) in x.iter().enumerate() {
+        let (a_neu, r_neu) = k_neu.schritt(*v, 1.0);
+        let (a_alt, r_alt) = k_alt.schritt(*v, 1.0);
+        assert_eq!(r_neu.to_bits(), r_alt.to_bits(), "sample {i}: roh differs between old and new");
+        for (name, a) in [("new", a_neu), ("old", a_alt)] {
+            let d = ulp_abstand(a, *v);
+            groesster = groesster.max(d);
+            assert!(d <= 1, "sample {i}: {name} aus {a:e} is {d} ulp from the input {v:e}");
+        }
+        assert!(ulp_abstand(a_neu, a_alt) <= 1, "sample {i}: old {a_alt:e} and new {a_neu:e} differ by more than 1 ulp");
+    }
+    println!("MESS rawline below the knee: largest distance of aus to the input {groesster} ulp (old and new)");
+}
+
+/// The other side of the same claim, at the default parameters of LOWLINE / synth-mono / synth-neuro (`os` 4, gain 6.9, adaptation -8 dB), `mix` 1 held:
+/// the old ramp oscillation is a step of `rampe` (10 ms at 48 kHz, 1/480) of the distance between the input and the wet branch, so old and new
+/// differ, and by at most that step (with the margin of the f32 rounding). Pins the size of the change that the commit message names.
+#[test]
+fn standardwerte_alt_und_neu_unterscheiden_sich_um_hoechstens_einen_rampenschritt() {
+    let x = signal(9600);
+    let mut k_neu = neu(4, ANPASS_STANDARD_DB);
+    let mut k_alt = klemme_alt::Klemme::neu(SR, 4, PEGEL_EIN, KNIE, GAIN, ANPASS_STANDARD_DB);
+    let (mut groesster, mut hoechster_schritt, mut verschieden) = (0.0f64, 0.0f64, 0usize);
+    for (i, v) in x.iter().enumerate() {
+        let (a_neu, _) = k_neu.schritt(*v, 1.0);
+        let (a_alt, _) = k_alt.schritt(*v, 1.0);
+        // the wet branch of the new block once the ramp is up is `a_neu` itself; the old output differs from it by the ramp step times (input - wet)
+        let d = (a_neu as f64 - a_alt as f64).abs();
+        groesster = groesster.max(d);
+        if i > 600 {
+            hoechster_schritt = hoechster_schritt.max((*v as f64 - a_neu as f64).abs() / 480.0);
+            verschieden += (a_neu.to_bits() != a_alt.to_bits()) as usize;
+            assert!(d <= (*v as f64 - a_neu as f64).abs() / 480.0 * 1.001 + 1e-6, "sample {i}: old and new differ by {d:e}, more than one ramp step");
+        }
+    }
+    assert!(verschieden > 1000, "at the default parameters the old oscillation must show: {verschieden} samples differ");
+    println!("MESS defaults mix 1: largest |old - new| {:.2} dBFS, bound by one ramp step {:.2} dBFS, {verschieden} of 8999 samples differ", db(groesster), db(hoechster_schritt));
 }
 
 // ---------------------------------------------------------------- 9a. aliasing

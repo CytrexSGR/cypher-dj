@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const WURZEL = path.resolve(HIER, '..', '..', '..');
 const INSTALL = path.join(WURZEL, 'docs', 'veroeffentlichung', 'public', 'hermes', 'install.sh');
-const ALLE = ['djk-live', 'djk-jam', 'djk-production', 'track-analysis', 'djk-craft', 'djk-measure', 'djk-set'];
+const ALLE = ['djk-live', 'djk-jam', 'djk-production', 'track-analysis', 'djk-craft', 'djk-measure', 'djk-set', 'djk-release'];
 
 const FAKE_HERMES = `#!/bin/sh
 # profile install <dir> --name N --force -y: every skill folder is replaced whole, the rest is copied over.

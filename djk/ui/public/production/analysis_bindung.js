@@ -13,8 +13,15 @@ export function bindeAnalyseProduktion(ctx) {
   const { st } = ctx;
   const anker = ctx.$('mastermeter');
   bindeAnalyse(ctx, {
-    klasse: 'p-analyse-auf', attribut: 'data-p',
-    ort: (knopf) => { if (anker?.parentElement) anker.parentElement.insertBefore(knopf, anker); else ctx.$('meldung')?.after(knopf); },
+    klasse: 'p-analyse-auf tb', attribut: 'data-p',
+    ort: (knopf) => {
+      if (!anker?.parentElement) { ctx.$('meldung')?.after(knopf); return; }
+      // The button and the master meter wrap as one pair: a growing status text ("Analysing · 12 s") in the row above must not push the button alone
+      // into the next row and back (it jumped at 1920 px with a long project name). The pair is one flex item of the transport bar.
+      let paar = String(anker.parentElement.className).split(' ').includes('p-analyse-paar') ? anker.parentElement : null;
+      if (!paar) { paar = document.createElement('div'); paar.className = 'p-gruppe p-analyse-paar'; anker.parentElement.insertBefore(paar, anker); paar.append(anker); }
+      paar.insertBefore(knopf, anker);
+    },
     quellen: produktionQuellen,
     bereich: produktionBereich,
     wahl: () => ctx.einzelSpur?.() ?? null,

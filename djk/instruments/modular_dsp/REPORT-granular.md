@@ -1,7 +1,7 @@
 # Baukasten: granular engine (type 36)
 
 STATUS: built and verified on branch `claude/granular-engine-type-38-53snql` (2026-11-02). Not merged, nothing
-installed, not heard. All numbers are measurements on synthetic signals in a cloud container.
+installed, not heard at build time (2026-11); the 6 presets of this family were played and kept by the owner in the listening bench 2026-12-16 (quick pass, no notes). All numbers are measurements on synthetic signals in a cloud container.
 
 ## Why
 
@@ -296,7 +296,7 @@ WORKSPACE_LINE
 
 ## Open
 
-1. **Not heard.** Window shapes, grain gain law, the example sounds and levels are numbers, not ear judgements.
+1. **Not heard as such.** The presets were kept in the listening bench 2026-12-16 (quick pass, no notes); the rest was not judged separately. Window shapes, grain gain law, the example sounds and levels are numbers, not ear judgements.
 2. **Cost of the full pool** (40 % of the period with the wavetable at 16 voices x 16 grains). Possible cuts: a grain
    reader that caches the frame offsets (needs a new method on `wavetable::Tabelle`, so not done in this slice), a
    recursive raised cosine instead of the table lookup, SIMD over the pool, or a smaller pool per voice when many

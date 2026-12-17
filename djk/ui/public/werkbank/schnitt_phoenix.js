@@ -49,7 +49,7 @@ export function bindePhoenix(ctx, streifenHost) {
   const box = markiere(el('div', 'w-phoenix'), 'phoenix');
   box.hidden = true;
   const text = markiere(el('span', 'w-phoenix-text'), 'phoenix-text');
-  const spur = markiere(el('button', 'w-phoenix-spur', PHOENIX_TEXT.spur), 'phoenix-spur');
+  const spur = markiere(el('button', 'w-phoenix-spur tb', PHOENIX_TEXT.spur), 'phoenix-spur');
   spur.setAttribute('type', 'button'); spur.setAttribute('title', PHOENIX_TEXT.spurTitel);
   box.append(text, spur);
   (streifenHost.nextElementSibling ?? streifenHost).after(box);   // behind the ROOT box of schnitt_tone.js, which sits right after the strip

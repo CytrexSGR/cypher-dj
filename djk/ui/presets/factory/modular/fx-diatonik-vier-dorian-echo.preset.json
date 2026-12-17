@@ -9,7 +9,7 @@
   "knob27": 0.5,
   "knob25": 0.45,
   "knob31": 0.5833,
-  "knob32": 0.5769,
+  "knob32": 0.5,
   "knob30": 0.5,
   "knob33": 0.1818,
   "knob34": 0.2857,
@@ -19,7 +19,7 @@
   "knob28": 0.5333,
   "knob29": 0.5,
   "knob17": 0.25,
-  "knob1": 0.8333,
+  "knob1": 0.625,
   "knob5": 0.2,
   "knob9": 0.0,
   "knob13": 0.0,
@@ -31,13 +31,13 @@
   "knob14": 0.0,
   "knob22": 0.5,
   "knob19": 0.5714,
-  "knob3": 0.6667,
+  "knob3": 0.7083,
   "knob7": 0.35,
   "knob11": 0.36,
   "knob15": 0.0,
   "knob23": 0.5,
   "knob20": 0.6786,
-  "knob4": 0.5833,
+  "knob4": 0.625,
   "knob8": 0.65,
   "knob12": 0.5133,
   "knob16": 0.0,
@@ -60,12 +60,12 @@
    "outro"
   ],
   "energie": 2,
-  "text": "Dorian on D at 90 BPM: an octave and a fifth below, a third and a fourth above, repeated by a loop echo that follows the tempo."
+  "text": "Dorian on D at 90 BPM: an octave and a fifth below, a third and a fourth above, repeated by a softer loop echo that follows the tempo."
  },
  "tags": [
   "fx-diatonik-vier"
  ],
- "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "notiz": "Set by the knob ranges of the graph (2026-12-05); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Die Oktave-tiefer-Stimme lag mit -4 dB fast auf Eingangspegel und der Loop-Echo mit 0,4 Rückkopplung wiederholte sie: Tiefen unter 200 Hz stiegen von 3 auf 13 % der Energie, dumpfer Matsch statt dunklem Echo -> Stimmenpegel -9 / -8 / -7 / -9 dB, Loop-Rückkopplung 0,3 (Anteil unter 200 Hz 7 %).",
  "angelegt": "2026-12-05T00:00:00.000Z",
- "geaendert": "2026-12-05T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

@@ -105,6 +105,7 @@ export function bindeBrowser(opt = {}) {
     document.body.classList.toggle('browser-zu', ansicht === 'produktion' && !an);
     document.body.classList.toggle('browser-offen', ansicht !== 'produktion' && an);
     knopf?.setAttribute('aria-pressed', String(an));
+    knopf?.classList.toggle('an', an);   // key master: open = lit
     wurzel.hidden = !an;
     if (!an) return;
     if (vokabular === undefined) {   // asked once before the first build, so the chip row, RELATED and multi-select exist from the start

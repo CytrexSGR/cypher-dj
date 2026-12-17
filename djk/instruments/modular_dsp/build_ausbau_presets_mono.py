@@ -48,6 +48,6 @@ for p in PRESETS:
     werte = dict(sorted(werte.items(), key=lambda kv: int(kv[0][4:])))
     doc = {"schema": 1, "name": p["name"], "geraet_typ": "instrument", "geraet": "baukasten", "graph": "synth-mono", "werte": werte,
            "beschreibung": p["beschreibung"], "tags": ["synth-mono"],
-           "notiz": "Measured by level on render, not yet heard (2026-11-12).", "angelegt": STAND, "geaendert": STAND}
+           "notiz": "Measured by level on render (2026-11-12); auditioned by the owner 2026-12-16 (Hoerbank).", "angelegt": STAND, "geaendert": STAND}
     (WERK / f"{p['slug']}.preset.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
     print(p["slug"], len(werte), "knobs")

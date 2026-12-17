@@ -5,11 +5,11 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ACHSEN, PRINZIPIEN, GRAPH_KATEGORIEN, gruppenVon, gruppeVon, nebenText, mitNeben, sortiere, leseAchse, merkeAchse, beiAchse, andereAchse,
-  katSpeicherLesen, katMerken, menuePunkte, oeffneAchsenMenue, ohneVerborgene, stufenGruppen, stufenGruppeVon } from '../public/instrument_groups.js';
+  katSpeicherLesen, katMerken, wahlAbschnitte, ohneVerborgene, stufenGruppen, stufenGruppeVon, anzeigeVon } from '../public/instrument_groups.js';
 import * as effekte from '../public/effects.js';
-import { graphWahlHtml, graphWahlOptionen, instrumentWahlHtml, instrumentKategorien } from '../public/effects.js';
-import { geraeteHtml, eintraege } from '../public/production/devices_browser.js';
-import { instrumentMenue } from '../public/werkbank/tracks.js';
+import { graphWahlHtml, graphWahlOptionen, instrumentWahlHtml, instrumentQuellen } from '../public/effects.js';
+import { geraeteHtml, eintraege, geraetKey } from '../public/production/devices_browser.js';
+import { wahlQuellen } from '../public/seq_field.js';
 import { katalog } from '../presets/area.ts';
 
 const G = [
@@ -26,8 +26,6 @@ const G = [
 const INSTRUMENTE = G.filter((g) => g.art === 'instrument').map((g) => g.name);
 
 const text = (t) => t.replace(/&amp;/g, '&');   // the page escapes the ampersand of "Strings & Bodies"
-const optgruppen = (h) => [...h.matchAll(/<optgroup label="([^"]*)">(.*?)<\/optgroup>/gs)].map((m) => ({ name: text(m[1]), optionen: [...m[2].matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)</g)].map((o) => ({ wert: o[1], text: text(o[3]), an: / selected/.test(o[2]) })) }));
-const opts = (html, sel) => [...new RegExp(`<select[^>]*class="${sel}"[^>]*>(.*?)</select>`, 's').exec(html)[1].matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)</g)].map((m) => ({ wert: m[1], text: text(m[3]), an: / selected/.test(m[2]) }));
 
 // ---- the module ----
 let speicher;
@@ -133,50 +131,29 @@ test('remembered group per channel and axis: the old string value is the role, o
 });
 
 // ---- single select with optgroups ----
-test('single picker: grouped by type by default; option text is name + role, the value stays the graph name; Off first and ungrouped', () => {
+
+
+
+
+
+test('single picker: an instrument channel is the picker button (no select, no optgroup); effects stay a flat select; no picker where no graph can go', () => {
   const h = graphWahlHtml('erz/5', G, 'ms20-bass');
-  assert.match(h, /<select class="graphwahl"[^>]*><option value="">Off<\/option><optgroup label="Analog">/);
-  const gr = optgruppen(h);
-  assert.deepEqual(gr.map((x) => x.name), ['Analog', 'FM', 'Strings & Bodies', 'Drum Synthesis', 'Other']);
-  assert.deepEqual(gr[0].optionen, [{ wert: 'diode-acid-bass', text: 'diode-acid-bass · Bass', an: false }, { wert: 'ms20-bass', text: 'ms20-bass · Bass', an: true }]);
-  assert.deepEqual(gr.at(-1).optionen.map((o) => o.wert), ['rolle-nur', 'eigen', 'unbekannt'], 'no type, or a type the page does not know: under Other (the one with a known role first, then by name)');
-  assert.deepEqual(gr.at(-1).optionen.map((o) => o.text), ['rolle-nur · Lead', 'eigen', 'unbekannt']);
-  assert.equal(h, graphWahlHtml('erz/5', G, 'ms20-bass', undefined, 'prinzip'), 'the default axis is the type');
-});
-
-test('single picker: by role the groups are the old ones, the text carries the type', () => {
-  const h = graphWahlHtml('erz/5', G, 'ms20-bass', undefined, 'rolle');
-  const gr = optgruppen(h);
-  assert.deepEqual(gr.map((x) => x.name), ['Drums', 'Bass', 'Lead', 'Keys & Plucks', 'Other']);
-  assert.deepEqual(gr[1].optionen.map((o) => o.text), ['diode-acid-bass · Analog', 'ms20-bass · Analog', 'fm-bass · FM'], 'inside a group by the type order, then by name');
-  assert.deepEqual(gr.at(-1).optionen.map((o) => o.wert), ['eigen', 'unbekannt']);
-});
-
-test('single picker: no instrument is ever dropped, on both axes, with a graph that has no prinzip or ids nobody knows', () => {
-  for (const achse of ACHSEN) {
-    const alle = optgruppen(graphWahlHtml('erz/5', G, '', undefined, achse)).flatMap((x) => x.optionen.map((o) => o.wert));
-    assert.deepEqual([...alle].sort(), [...INSTRUMENTE].sort(), achse);
-  }
-  const ohne = optgruppen(graphWahlHtml('erz/5', [{ name: 'alt', art: 'instrument', regler_namen: {} }], '', undefined, 'prinzip'));
-  assert.deepEqual(ohne.map((x) => [x.name, x.optionen.map((o) => o.wert)]), [['Other', ['alt']]]);
-});
-
-test('single picker: the loaded instrument is selected on both axes; one that is not in the list stays, under Other', () => {
-  for (const achse of ACHSEN) {
-    const sel = optgruppen(graphWahlHtml('erz/5', G, 'fm-bass', undefined, achse)).flatMap((x) => x.optionen).filter((o) => o.an).map((o) => o.wert);
-    assert.deepEqual(sel, ['fm-bass'], achse);
-    const weg = optgruppen(graphWahlHtml('erz/5', G, 'geloescht', undefined, achse));
-    assert.equal(weg.at(-1).name, 'Other', achse);
-    assert.ok(weg.at(-1).optionen.some((o) => o.wert === 'geloescht' && o.an), achse);
-  }
-});
-
-test('single picker: the host entry of erz/2 and erz/3 stays first and ungrouped, effects stay flat with no optgroup', () => {
-  assert.match(graphWahlHtml('erz/2', G, '', 'Cypher Modular'), /<option value="" selected>Cypher Modular<\/option><optgroup/);
+  assert.match(h, /^<button type="button" class="graphwahl-knopf" data-graphwahl-knopf="erz\/5"/);
+  assert.ok(!h.includes('<select') && !h.includes('optgroup') && !h.includes('graphachse'), 'the axis lives in the picker, not in the markup');
   assert.ok(!graphWahlHtml('deck/1', G, '').includes('optgroup'));
-  assert.ok(!graphWahlHtml('deck/1', G, '', undefined, 'rolle').includes('optgroup'));
+  assert.match(graphWahlHtml('deck/1', G, ''), /^<select class="graphwahl"/);
   assert.equal(graphWahlHtml('erz/1', G, ''), '');
-  assert.ok(!graphWahlHtml('erz/5', G, '').includes('graphachse'), 'no axis control in the single select: it follows the page-wide choice');
+});
+
+test('picker sources: no instrument is dropped, on both axes, with a graph that has no prinzip or ids nobody knows; the grouping is the picker\'s', () => {
+  const q = instrumentQuellen('erz/5', G, '', undefined);
+  assert.deepEqual(q.eintraege.map((e) => e.name), INSTRUMENTE);
+  for (const achse of ACHSEN) {
+    const alle = wahlAbschnitte(q.eintraege, { achse }).abschnitte.flatMap((x) => x.eintraege.map((e) => e.name));
+    assert.deepEqual([...alle].sort(), [...INSTRUMENTE].sort(), achse);
+    const ohneTyp = wahlAbschnitte([{ name: 'alt', art: 'instrument' }], { achse }).abschnitte;
+    assert.deepEqual(ohneTyp.map((a) => [a.name, a.eintraege.map((e) => e.name)]), [['Other', ['alt']]], 'no prinzip, no kategorie: under Other');
+  }
 });
 
 test('graphWahlOptionen marks the host entry; the other entries carry kategorie and prinzip as the file gave them', () => {
@@ -188,153 +165,51 @@ test('graphWahlOptionen marks the host entry; the other entries carry kategorie 
 });
 
 // ---- INSTRUMENTS area ----
-test('INSTRUMENTS area: TYPE and ROLE buttons first, then the group select, the instrument select and the description line', () => {
-  const h = instrumentWahlHtml('erz/5', G, 'ms20-bass');
-  assert.match(h, /^<span class="graphachsen"[^>]*><button type="button" class="graphachse" data-graphachse="erz\/5" data-achse="prinzip" aria-pressed="true">TYPE<\/button><button type="button" class="graphachse" data-graphachse="erz\/5" data-achse="rolle" aria-pressed="false">ROLE<\/button><\/span><select class="graphkat"/);
-  assert.ok(h.indexOf('<select class="graphkat"') < h.indexOf('<select class="graphwahl"') && h.indexOf('<select class="graphwahl"') < h.indexOf('graphtext'));
-  const r = instrumentWahlHtml('erz/5', G, 'ms20-bass', undefined, undefined, 'rolle');
-  assert.match(r, /data-achse="prinzip" aria-pressed="false">TYPE<\/button><button[^>]*data-achse="rolle" aria-pressed="true">ROLE</);
-});
 
-test('INSTRUMENTS area: groups of the axis; only groups that hold a graph; the loaded instrument\'s group is the one shown, on both axes', () => {
-  const t = instrumentWahlHtml('erz/5', G, 'fm-bass', undefined, null, 'prinzip');
-  assert.deepEqual(opts(t, 'graphkat').map((o) => o.text), ['Analog', 'FM', 'Strings & Bodies', 'Drum Synthesis', 'Other']);
-  assert.deepEqual(opts(t, 'graphkat').filter((o) => o.an).map((o) => o.wert), ['fm']);
-  assert.deepEqual(opts(t, 'graphwahl'), [{ wert: '', text: 'Off', an: false }, { wert: 'fm-bass', text: 'fm-bass · Bass', an: true }]);
-  const r = instrumentWahlHtml('erz/5', G, 'fm-bass', undefined, null, 'rolle');
-  assert.deepEqual(opts(r, 'graphkat').map((o) => o.text), ['Drums', 'Bass', 'Lead', 'Keys & Plucks', 'Other']);
-  assert.deepEqual(opts(r, 'graphkat').filter((o) => o.an).map((o) => o.wert), ['bass']);
-  assert.deepEqual(opts(r, 'graphwahl').map((o) => o.wert), ['', 'diode-acid-bass', 'ms20-bass', 'fm-bass'], 'Off, then the group sorted by type (Analog before FM), by name');
-  assert.deepEqual(opts(r, 'graphwahl').filter((o) => o.an).map((o) => o.wert), ['fm-bass']);
-  assert.equal(instrumentKategorien('erz/5', G, 'fm-bass', null, 'prinzip').gewaehlt, 'fm');
-  assert.equal(instrumentKategorien('erz/5', G, 'fm-bass', null, 'rolle').gewaehlt, 'bass');
-});
 
-test('INSTRUMENTS area: a graph without prinzip is under Other (and under its role on the other axis); it is selected there when loaded', () => {
-  const t = instrumentWahlHtml('erz/5', G, 'eigen', undefined, null, 'prinzip');
-  assert.deepEqual(opts(t, 'graphkat').filter((o) => o.an).map((o) => o.wert), ['sonst']);
-  assert.deepEqual(opts(t, 'graphwahl').filter((o) => o.an).map((o) => o.wert), ['eigen']);
-  assert.deepEqual(opts(t, 'graphwahl').map((o) => o.wert), ['', 'rolle-nur', 'eigen', 'unbekannt'], 'Off plus everything the file did not type: nothing dropped');
-  const rolleNur = instrumentWahlHtml('erz/5', G, 'rolle-nur', undefined, null, 'prinzip');
-  assert.deepEqual(opts(rolleNur, 'graphkat').filter((o) => o.an).map((o) => o.wert), ['sonst'], 'a role but no type: Other when grouped by type');
-  assert.deepEqual(opts(instrumentWahlHtml('erz/5', G, 'rolle-nur', undefined, null, 'rolle'), 'graphkat').filter((o) => o.an).map((o) => o.wert), ['lead']);
-  for (const achse of ACHSEN) {
-    const ids = opts(instrumentWahlHtml('erz/5', G, '', undefined, null, achse), 'graphkat').map((o) => o.wert);
-    const alle = ids.flatMap((id) => opts(instrumentWahlHtml('erz/5', G, '', undefined, id, achse), 'graphwahl').map((o) => o.wert)).filter((v) => v !== '');
-    assert.deepEqual([...new Set(alle)].sort(), [...INSTRUMENTE].sort(), `${achse}: browsing every group reaches every instrument`);
-  }
-});
 
-test('INSTRUMENTS area: the remembered group shows when nothing is loaded, the loaded graph beats it; the host group is first for an empty erz/3 on both axes', () => {
-  const o = instrumentWahlHtml('erz/5', G, '', undefined, 'fm', 'prinzip');
-  assert.deepEqual(opts(o, 'graphkat').filter((x) => x.an).map((x) => x.wert), ['fm'], 'nothing loaded: the remembered group');
-  assert.deepEqual(opts(o, 'graphwahl').map((x) => [x.wert, x.an]), [['', true], ['fm-bass', false]]);
-  const anders = instrumentWahlHtml('erz/5', G, 'ms20-bass', undefined, 'fm', 'prinzip');
-  assert.deepEqual(opts(anders, 'graphkat').filter((x) => x.an).map((x) => x.wert), ['fm'], 'browsed to another group while ms20-bass is loaded');
-  assert.match(anders, /<option value="" disabled selected hidden>Choose/, 'a group that does not hold the loaded graph shows Choose');
-  assert.deepEqual(opts(instrumentWahlHtml('erz/5', G, 'ms20-bass', undefined, 'zzz', 'prinzip'), 'graphkat').filter((x) => x.an).map((x) => x.wert), ['analog'], 'a remembered id this axis does not offer: the loaded graph decides');
-  for (const achse of ACHSEN) {
-    const h = instrumentWahlHtml('erz/3', G, '', 'Surge XT', null, achse);
-    assert.deepEqual(opts(h, 'graphkat').filter((x) => x.an).map((x) => x.wert), ['host'], achse);
-    assert.deepEqual(opts(h, 'graphwahl'), [{ wert: '', text: 'Surge XT', an: true }], achse);
-    assert.equal(opts(h, 'graphkat').at(-1).wert, 'sonst');
-    assert.equal(opts(h, 'graphkat').at(-2).wert, 'host');
-    const geladen = instrumentWahlHtml('erz/3', G, 'saite', 'Surge XT', null, achse);
-    assert.deepEqual(opts(geladen, 'graphkat').filter((x) => x.an).map((x) => x.wert), [achse === 'prinzip' ? 'physik' : 'keys'], 'a loaded graph wins over the host');
-  }
-});
 
-test('INSTRUMENTS area: switching the axis keeps the loaded instrument selected (same value, the other group), and the escaped control texts hold', () => {
-  for (const name of ['ms20-bass', 'saite', 'drums-909', 'eigen', 'unbekannt']) {
-    for (const achse of ACHSEN) {
-      const h = instrumentWahlHtml('erz/6', G, name, undefined, null, achse);
-      assert.deepEqual(opts(h, 'graphwahl').filter((x) => x.an).map((x) => x.wert), [name], `${name} on ${achse}`);
-      assert.ok(!/disabled selected hidden/.test(h), `${name} on ${achse}: not "Choose"`);
-    }
-  }
-  assert.match(instrumentWahlHtml('erz/5', [{ name: '<b>', art: 'instrument', kategorie: 'bass', prinzip: 'fm', regler_namen: {} }], ''), /&lt;b&gt; · Bass/);
-});
 
-// ---- menus (SEQ and workbench) ----
-const WAHL = [
-  { gruppe: 'Cypher Modular', text: 'ms20-bass', name: 'ms20-bass', geraet: { art: 'intern', name: 'bk', graph: 'ms20-bass' } },
-  { gruppe: 'Cypher Modular', text: 'fm-bass', name: 'fm-bass', geraet: { art: 'intern', name: 'bk', graph: 'fm-bass' } },
-  { gruppe: 'Cypher Modular', text: 'eigen', name: 'eigen', geraet: { art: 'intern', name: 'bk', graph: 'eigen' } },
-  { gruppe: 'Cypher Modular', text: 'saite', name: 'saite', geraet: { art: 'intern', name: 'bk', graph: 'saite' } },
-  { gruppe: 'Kit', text: '909 (12)', name: '909', geraet: { art: 'intern', name: 'kit', kit: '909' } },
-  { gruppe: 'RB-338', text: 'RB-338', name: 'RB-338', geraet: { art: 'intern', name: 'rb338', parameter: {} } },
-];
-const kopf = (punkte) => punkte.filter((p) => p.gruppe).map((p) => p.text);
+// ---- hidden instruments (duplicates leave the pickers, the graph files stay) ----
+const VG = [...G, { name: 'dup-a', art: 'instrument', regler_namen: {}, kategorie: 'bass', prinzip: 'analog', verborgen: true, latenz: 0 },
+  { name: 'dup-b', art: 'instrument', regler_namen: {}, kategorie: 'bass', prinzip: 'analog', verborgen: true, latenz: 0 }];
 
-test('menu: the last entry switches the axis (Enter on a fresh menu still picks the first instrument); headers are the groups of the axis without "Cypher Modular ·"; kit and RB-338 stay in their own groups at the end', () => {
-  const p = menuePunkte(WAHL, G, 'prinzip', () => {}, () => {});
-  assert.equal(p.at(-1).text, 'Group by role');
-  assert.ok(!p.at(-1).gruppe);
-  assert.ok(p[0].gruppe && !p[1].gruppe && p[1].text === 'ms20-bass · Bass', 'the first item that takes the focus is an instrument');
-  assert.deepEqual(kopf(p), ['Analog', 'FM', 'Strings & Bodies', 'Other', 'Kit', 'RB-338', 'View']);
-  assert.deepEqual(p.slice(0, -1).filter((x) => !x.gruppe).map((x) => x.text), ['ms20-bass · Bass', 'fm-bass · Bass', 'saite · Keys & Plucks', 'eigen', '909 (12)', 'RB-338']);
-  const r = menuePunkte(WAHL, G, 'rolle', () => {}, () => {});
-  assert.equal(r.at(-1).text, 'Group by type');
-  assert.deepEqual(kopf(r), ['Bass', 'Keys & Plucks', 'Other', 'Kit', 'RB-338', 'View']);
-  assert.deepEqual(r.slice(0, -1).filter((x) => !x.gruppe).map((x) => x.text), ['ms20-bass · Analog', 'fm-bass · FM', 'saite · Strings & Bodies', 'eigen', '909 (12)', 'RB-338'],
-    'inside Bass the type order (Analog before FM) is the sort key');
-});
-
-test('menu: a click runs the action with the entry of the picker list (device untouched); the last entry runs the switch; entries without graph info stay in Other', () => {
-  const gewaehlt = [];
-  let umgeschaltet = 0;
-  const p = menuePunkte(WAHL, [], 'prinzip', (e) => gewaehlt.push(e), () => { umgeschaltet++; });
-  assert.deepEqual(kopf(p), ['Other', 'Kit', 'RB-338', 'View'], 'no graph info: all four Cypher Modular entries under Other, none dropped');
-  p.filter((x) => !x.gruppe).forEach((x) => x.aktion());
-  assert.equal(umgeschaltet, 1);
-  assert.deepEqual(gewaehlt.map((e) => e.text), ['eigen', 'fm-bass', 'ms20-bass', 'saite', '909 (12)', 'RB-338'], 'sorted by name inside Other, then kit and RB-338');
-  assert.deepEqual(gewaehlt.find((e) => e.name === 'ms20-bass').geraet, { art: 'intern', name: 'bk', graph: 'ms20-bass' });
-  assert.equal(gewaehlt.find((e) => e.name === 'ms20-bass').text, 'ms20-bass', 'the entry keeps its plain text (the label of a command uses it)');
-  assert.deepEqual(menuePunkte(undefined, undefined, 'prinzip', () => {}, () => {}).map((x) => x.text), ['View', 'Group by role'], 'nothing to pick: only the switch under its header');
-});
-
-test('menu switch: stores the other axis, redraws the pickers that listen, and reopens the same menu with the other grouping; nothing else happens', () => {
-  merkeAchse('prinzip');
-  const gehoert = [];
-  beiAchse((a) => gehoert.push(a));
-  const offen = [];
-  oeffneAchsenMenue((achse, um) => menuePunkte(WAHL, G, achse, () => assert.fail('no instrument is chosen by the switch'), um), (punkte) => offen.push(punkte));
-  assert.equal(offen.length, 1);
-  assert.equal(offen[0].at(-1).text, 'Group by role');
-  offen[0].at(-1).aktion();
-  assert.equal(offen.length, 2, 'the menu opened again');
-  assert.equal(offen[1].at(-1).text, 'Group by type');
-  assert.deepEqual(kopf(offen[1]), ['Bass', 'Keys & Plucks', 'Other', 'Kit', 'RB-338', 'View']);
-  assert.equal(leseAchse(), 'rolle');
-  assert.ok(gehoert.includes('rolle'), 'a picker listening to the axis is told');
-  offen[1].at(-1).aktion();
-  assert.equal(offen.length, 3);
-  assert.equal(leseAchse(), 'prinzip');
-});
-
-test('workbench instrument menu: the same grouping, the latency rule of geraetWahl unchanged, the switch last', () => {
+test('menu sources: Baukasten instruments as catalog rows with their geraet, kits and the RB-338 as sections of their own, the latency rule unchanged', () => {
   const graphen = [...G, { name: 'langsam', art: 'instrument', regler_namen: {}, kategorie: 'lead', prinzip: 'analog', latenz: 64 }];
-  const gewaehlt = [];
-  const p = instrumentMenue(graphen, [{ name: '909', klaenge: 12 }], undefined, (e) => gewaehlt.push(e), 'prinzip', () => {});
-  assert.equal(p.at(-1).text, 'Group by role');
-  assert.deepEqual(kopf(p), ['Analog', 'FM', 'Strings & Bodies', 'Drum Synthesis', 'Other', 'Kit', 'RB-338', 'View']);
-  assert.ok(!p.some((x) => /langsam/.test(x.text)), 'a graph with latency is not offered for a live-played pattern');
-  const mit = instrumentMenue(graphen, [], 'langsam', () => {}, 'rolle', () => {});
-  assert.ok(mit.some((x) => /^langsam/.test(x.text)), 'the graph the pattern already plays stays in its own menu');
-  assert.deepEqual(kopf(mit), ['Drums', 'Bass', 'Lead', 'Keys & Plucks', 'Other', 'RB-338', 'View']);
-  p.find((x) => x.text === 'drums-909').aktion();   // drums is a group on both axes: no " · Drums" behind an instrument that sits under Drum Synthesis
-  assert.equal(gewaehlt[0].geraet.graph, 'drums-909');
-  assert.ok(!p.some((x) => x.text?.startsWith('Cypher Modular')), 'no "Cypher Modular ·" prefix any more');
+  const q = wahlQuellen(graphen, [{ name: '909', klaenge: 12 }], undefined);
+  const namen = q.eintraege.map((e) => e.name);
+  assert.ok(namen.includes('ms20-bass') && !namen.includes('langsam'), 'a graph with latency is not offered for a live-played pattern');
+  const ms = q.eintraege.find((e) => e.name === 'ms20-bass');
+  assert.deepEqual(ms.geraet, { art: 'intern', name: 'bk', graph: 'ms20-bass' });
+  assert.equal(ms.kategorie, 'bass', 'the catalog row is passed through, so the picker can group and search it');
+  assert.equal(ms.text, 'Gritty bass.', 'the description stays the description');
+  assert.deepEqual(q.zusatz.map((z) => [z.id, z.name, z.eintraege.map((e) => e.text)]), [['kits', 'Kits', ['909 (12)']], ['rb338', 'Drum machine', ['RB-338']]]);
+  assert.deepEqual(q.zusatz[0].eintraege[0].geraet, { art: 'intern', name: 'kit', kit: '909' });
+  assert.ok(q.zusatz[0].eintraege[0].kit, 'kits are marked so a test kit can be hidden');
+  assert.ok(wahlQuellen(graphen, [], 'langsam').eintraege.some((e) => e.name === 'langsam'), 'the graph the pattern already plays stays in its own menu');
+  assert.deepEqual(wahlQuellen(graphen, [], undefined).zusatz.map((z) => z.id), ['rb338'], 'no kits: no empty Kits section');
+  assert.deepEqual(wahlQuellen(undefined, undefined).eintraege, []);
 });
 
-test('SEQ and workbench code use the module: the menus carry the switch and read the axis when they open', () => {
+test('menu sources feed the section builder: hidden duplicates are not offered, except the one the pattern or track plays (behalte)', () => {
+  const q = wahlQuellen([...G, ...VG], [], undefined);
+  const namen = (a) => a.abschnitte.flatMap((x) => x.eintraege.map((e) => e.name));
+  const a1 = wahlAbschnitte(q.eintraege, { achse: 'prinzip' }), a2 = wahlAbschnitte(q.eintraege, { achse: 'prinzip', behalte: 'dup-a' });
+  assert.ok(!namen(a1).includes('dup-a'));
+  assert.ok(namen(a2).includes('dup-a'));
+  assert.ok(a1.ausgeblendet >= 1, 'the hidden duplicate is counted for Show all');
+});
+
+test('SEQ, workbench and live dock use the shared picker', () => {
   const lies = (n) => readFileSync(new URL(`../public/${n}`, import.meta.url), 'utf8');
   const seq = lies('seq_view.js');
-  assert.match(seq, /from '\.\/instrument_(gruppen|groups)\.js'/);   // groups: the file name in the public export
-  assert.equal((seq.match(/oeffneAchsenMenue\(/g) ?? []).length, 2, 'the + pattern menu and the instrument exchange menu');
-  assert.doesNotMatch(seq, /function menuePunkte/, 'no second grouping in the SEQ page');
-  assert.match(lies('werkbank/tracks.js'), /oeffneAchsenMenue\(/);
-  for (const n of ['werkbank/tracks.js', 'werkbank/sound.js']) assert.match(lies(n), /oeffneInstrumentMenue\(/, `${n} opens its menu through the one helper`);
+  assert.match(seq, /from '\.\/instrument_wahl\.js'/);
+  assert.equal((seq.match(/oeffneInstrumentWahl\(/g) ?? []).length, 2, 'the + pattern menu and the instrument exchange menu');
+  assert.doesNotMatch(seq, /function menuePunkte|oeffneAchsenMenue/, 'no second grouping in the SEQ page');
+  for (const n of ['werkbank/tracks.js', 'live_dock/graph.js']) assert.match(lies(n), /oeffneInstrumentWahl\(/, n);
+  for (const n of ['werkbank/tracks.js', 'werkbank/sound.js']) assert.match(lies(n), /oeffneInstrumentMenue\(/, `${n} opens its picker through the one helper`);
+  const gruppen = lies('instrument_groups.js');
+  assert.doesNotMatch(gruppen, /export function (menuePunkte|oeffneAchsenMenue)/, 'the menu builders are gone');
 });
 
 // ---- PRODUCTION device browser ----
@@ -342,7 +217,7 @@ const KAT = katalog(G);
 test('catalogue: instrument rows carry kategorie and prinzip when the graph has them, nothing invented when it has not', () => {
   const rows = KAT.instrumente;
   assert.deepEqual(rows.slice(0, 2).map((r) => r.geraet), ['rb338', 'surge']);
-  assert.deepEqual(rows.find((r) => r.graph === 'ms20-bass'), { geraet: 'bk', titel: 'ms20-bass', ziel: 'spur_neu', graph: 'ms20-bass', kategorie: 'bass', prinzip: 'analog' });
+  assert.deepEqual(rows.find((r) => r.graph === 'ms20-bass'), { geraet: 'bk', titel: 'ms20-bass', ziel: 'spur_neu', graph: 'ms20-bass', kategorie: 'bass', prinzip: 'analog', text: 'Gritty bass.' });
   assert.deepEqual(rows.find((r) => r.graph === 'eigen'), { geraet: 'bk', titel: 'eigen', ziel: 'spur_neu', graph: 'eigen' });
   assert.deepEqual(rows.find((r) => r.graph === 'rolle-nur'), { geraet: 'bk', titel: 'rolle-nur', ziel: 'spur_neu', graph: 'rolle-nur', kategorie: 'lead' });
   assert.deepEqual(katalog([{ name: 'x', art: 'instrument' }]).instrumente[2], { geraet: 'bk', titel: 'x', ziel: 'spur_neu', graph: 'x' }, 'an entry without both is byte for byte as before');
@@ -356,7 +231,7 @@ test('device browser: RB-338 and Surge first, then h5 groups of the axis inside 
   const h = geraeteHtml(KAT, 'prinzip');
   assert.deepEqual(ueberschriften(h), ['Analog', 'FM', 'Strings & Bodies', 'Drum Synthesis', 'Other']);
   const inst = h.split('<h4>EFFECTS</h4>')[0];
-  assert.match(inst, /INSTRUMENTS<\/h4><p class="geraete-hinweis">[^<]*<\/p><ul class="geraete-liste"><li data-geraet-i="0"[^>]*>.*?RB-338.*?<li data-geraet-i="1"[^>]*>.*?Surge.*?<li class="geraete-gruppe"><h5>Analog<\/h5><\/li>/s);
+  assert.match(inst, /INSTRUMENTS<\/h4><p class="geraete-hinweis">[^<]*<\/p><ul class="geraete-liste"><li data-geraet-i="0"[^>]*>.*?RB-338.*?<li data-geraet-i="1"[^>]*>.*?Surge.*?<li class="geraete-gruppe" data-gruppe="analog"[^>]*><h5>Analog<\/h5><span class="geraete-zahl">2<\/span><\/li>/s);
   const ohne = inst.slice(inst.indexOf('<h5>Other</h5>'));
   assert.ok(['eigen', 'rolle-nur', 'unbekannt'].every((n) => ohne.includes(`>${n}<`)), 'nothing dropped');
   assert.equal(geraeteHtml(KAT), h, 'the default axis is the type');
@@ -390,19 +265,6 @@ test('device browser without graphs or with a catalogue of the old shape: no gro
   assert.match(geraeteHtml(null), /Loading/);
 });
 
-test('page code: the pickers read the axis, the TYPE/ROLE click stores it and sends nothing', () => {
-  const lies = (n) => readFileSync(new URL(`../public/${n}`, import.meta.url), 'utf8');
-  const bindung = lies('effects_bindung.js');
-  const block = /button\.graphachse[\s\S]{0,400}/.exec(bindung)?.[0] ?? '';
-  assert.match(block, /merkeAchse\(/);
-  assert.doesNotMatch(block, /postJson|waehleGraph|fetch/, 'switching the axis sends nothing');
-  assert.match(lies('graphs_view.js'), /beiAchse\(/, 'the pickers redraw when the axis changes');
-  assert.match(lies('collections.js'), /geraeteZeilen\(katalog, leseAchse\(\)\)\[Number\(e\.target\?\.closest\?\.\('\[data-geraet-i\]'\)/, 'the right click on a device row finds its entry in display order');
-});
-
-// ---- hidden instruments (duplicates leave the pickers, the graph files stay) ----
-const VG = [...G, { name: 'dup-a', art: 'instrument', regler_namen: {}, kategorie: 'bass', prinzip: 'analog', verborgen: true, latenz: 0 },
-  { name: 'dup-b', art: 'instrument', regler_namen: {}, kategorie: 'bass', prinzip: 'analog', verborgen: true, latenz: 0 }];
 
 test('ohneVerborgene: drops entries with verborgen === true except the kept name; pure; tolerant of nothing', () => {
   const l = [{ name: 'a' }, { name: 'b', verborgen: true }, { name: 'c', verborgen: true }, { name: 'd', verborgen: false }];
@@ -413,28 +275,18 @@ test('ohneVerborgene: drops entries with verborgen === true except the kept name
   assert.deepEqual(ohneVerborgene([{ wert: 'x', verborgen: true }, { wert: 'y' }], 'x', (e) => e.wert).map((e) => e.wert), ['x', 'y'], 'name accessor');
 });
 
-test('single picker and INSTRUMENTS area: a hidden instrument is not offered, but stays as the selected one where it is loaded', () => {
-  const namen = (h) => [...h.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
-  assert.ok(!namen(graphWahlHtml('erz/5', VG, '')).some((n) => n.startsWith('dup-')));
+
+test('picker sources: a hidden instrument is a row of the sources but the picker does not offer it, except where it is loaded', () => {
   assert.ok(!graphWahlOptionen('erz/5', VG, '').some((o) => o.wert.startsWith('dup-')));
-  const h = graphWahlHtml('erz/5', VG, 'dup-a');
-  assert.ok(namen(h).includes('dup-a') && !namen(h).includes('dup-b'));
-  assert.match(h, /<option value="dup-a" selected>/);
   const o = graphWahlOptionen('erz/5', VG, 'dup-a').find((x) => x.wert === 'dup-a');
   assert.equal(o.gewaehlt, true);
   assert.equal(o.kategorie, 'bass', 'it keeps its group, not "Other"');
-  const w = instrumentWahlHtml('erz/5', VG, 'dup-a', '', null, 'prinzip');
-  assert.ok(opts(w, 'graphwahl').some((x) => x.wert === 'dup-a'));
-  assert.ok(!opts(instrumentWahlHtml('erz/5', VG, 'ms20-bass', '', 'analog', 'prinzip'), 'graphwahl').some((x) => x.wert.startsWith('dup-')));
-});
-
-test('menus: menuePunkte drops hidden instruments except the one the pattern or track plays (behalte)', () => {
-  const wahl = [...WAHL, { gruppe: 'Cypher Modular', text: 'dup-a', name: 'dup-a', geraet: { art: 'intern', name: 'bk', graph: 'dup-a' } }];
-  const texte = (p) => p.filter((x) => !x.gruppe).map((x) => x.text);
-  assert.ok(!texte(menuePunkte(wahl, VG, 'prinzip', () => {}, () => {})).some((t) => t.startsWith('dup-a')));
-  assert.ok(texte(menuePunkte(wahl, VG, 'prinzip', () => {}, () => {}, 'dup-a')).some((t) => t.startsWith('dup-a')));
-  assert.deepEqual(texte(menuePunkte(WAHL, G, 'prinzip', () => {}, () => {})), texte(menuePunkte(WAHL, G, 'prinzip', () => {}, () => {}, undefined)));
-  assert.ok(!texte(instrumentMenue(VG, [], undefined, () => {}, 'prinzip', () => {})).some((t) => t.startsWith('dup-')));
+  const q = instrumentQuellen('erz/5', VG, 'dup-a', undefined);
+  assert.ok(q.eintraege.some((e) => e.name === 'dup-b'), 'the sources carry every row');
+  const namen = (a) => a.abschnitte.flatMap((x) => x.eintraege.map((e) => e.name));
+  assert.ok(!namen(wahlAbschnitte(q.eintraege, { achse: 'prinzip' })).some((n) => n.startsWith('dup-')), 'hidden ones are not offered');
+  assert.deepEqual(namen(wahlAbschnitte(q.eintraege, { achse: 'prinzip', behalte: 'dup-a' })).filter((n) => n.startsWith('dup-')), ['dup-a'], 'the loaded one stays');
+  assert.match(instrumentWahlHtml('erz/5', VG, 'dup-a', ''), /gw-name">dup-a</, 'the button shows what is loaded');
 });
 
 test('device browser: the catalogue carries verborgen, the browser does not list those rows', () => {
@@ -442,9 +294,11 @@ test('device browser: the catalogue carries verborgen, the browser does not list
   assert.equal(k.instrumente.find((r) => r.graph === 'dup-a').verborgen, true);
   assert.ok(!('verborgen' in k.instrumente.find((r) => r.graph === 'ms20-bass')));
   const titel = (a) => eintraege(k, a).map((e) => e.titel);
-  for (const a of ACHSEN) assert.ok(!titel(a).some((t) => t.startsWith('dup-')), a);
+  for (const a of ACHSEN) assert.ok(titel(a).some((t) => t.startsWith('dup-')), `${a}: eintraege() holds every entry, so an index never moves`);
   assert.ok(!geraeteHtml(k, 'prinzip').includes('dup-a'));
   assert.ok(geraeteHtml(k, 'prinzip').includes('ms20-bass'));
+  assert.match(geraeteHtml(k, 'prinzip'), /Show all \(\d+\)/);
+  assert.ok(geraeteHtml(k, 'prinzip', { zeigeAlle: true }).includes('dup-a'), 'behind Show all');
 });
 
 // ---- tiers: Flagship first on both axes, everything else under "Simple" ----
@@ -454,7 +308,6 @@ const SG = [
   { name: 'drums-808', art: 'instrument', regler_namen: {}, kategorie: 'drums', prinzip: 'drums', stufe: 'flagship', latenz: 0 },
   { name: 'dup-flag', art: 'instrument', regler_namen: {}, kategorie: 'bass', prinzip: 'analog', stufe: 'flagship', verborgen: true, latenz: 0 },
 ].map((g) => (g.name === 'drums-909' ? { ...g, stufe: 'flagship' } : g));
-const SWAHL = SG.map((g) => ({ gruppe: 'Cypher Modular', text: g.name, name: g.name, geraet: { art: 'intern', name: 'bk', graph: g.name } }));
 
 test('tiers: stufenGruppen puts Flagship first and names the others Simple; an entry without the field is simple; the host entry never is flagship', () => {
   for (const a of ACHSEN) {
@@ -480,43 +333,16 @@ test('tiers: sortiere lists the flagship entries first on both axes, the rest in
   }
 });
 
-test('tiers: single picker and INSTRUMENTS area show Flagship first, once, hidden flagship stays hidden, type shown on the flagship entries', () => {
-  for (const a of ACHSEN) {
-    const og = optgruppen(graphWahlHtml('erz/5', SG, '', '', a));
-    assert.equal(og[0].name, 'Flagship');
-    const flag = og[0].optionen.map((o) => o.wert);
-    assert.deepEqual([...flag].sort(), ['drums-808', 'drums-909', 'synth-greif']);
-    assert.ok(og.slice(1).every((g) => g.name.startsWith('Simple \u00b7 ')));
-    const alle = og.flatMap((g) => g.optionen.map((o) => o.wert));
-    assert.equal(new Set(alle).size, alle.length, 'no entry twice');
-    assert.ok(!alle.includes('dup-flag'));
-    assert.ok(alle.includes('eigen') && alle.includes('unbekannt'), 'entries without the field are simple, none drops out');
-    const greif = og[0].optionen.find((o) => o.wert === 'synth-greif').text;
-    assert.ok(greif === (a === 'prinzip' ? 'synth-greif \u00b7 Lead' : 'synth-greif \u00b7 Wavetable'), greif);
-    const w = instrumentWahlHtml('erz/5', SG, '', '', null, a);
-    const ks = opts(w, 'graphkat');
-    assert.ok(ks[0].wert === 'flagship' && ks[0].text === 'Flagship');
-    assert.ok(ks.slice(1).every((k) => k.text.startsWith('Simple \u00b7 ')));
-    const imFlag = opts(instrumentWahlHtml('erz/5', SG, '', '', 'flagship', a), 'graphwahl').map((o) => o.wert).filter((x) => x);
-    assert.deepEqual([...imFlag].sort(), ['drums-808', 'drums-909', 'synth-greif']);
-    assert.ok(opts(instrumentWahlHtml('erz/5', SG, 'dup-flag', '', null, a), 'graphwahl').some((o) => o.wert === 'dup-flag'), 'a loaded hidden one stays selectable');
-  }
-  assert.deepEqual(instrumentKategorien('erz/5', SG, '', null, 'prinzip').ids[0], 'flagship');
-  assert.equal(instrumentKategorien('erz/5', SG, 'synth-greif', null, 'rolle').gewaehlt, 'flagship', 'the loaded flagship graph selects the Flagship group');
-});
 
-test('tiers: menus put the group Flagship first with every flagship entry once', () => {
+test('tiers: the picker puts the group Flagship first with every flagship entry once', () => {
   for (const a of ACHSEN) {
-    const p = menuePunkte(SWAHL, SG, a, () => {}, () => {});
-    assert.deepEqual(p[0], { gruppe: true, text: 'Flagship' });
-    const kopf = p.filter((x) => x.gruppe).map((x) => x.text);
-    assert.ok(kopf.slice(1, -1).every((t) => t.startsWith('Simple \u00b7 ')), kopf.join('|'));
-    const ersterRest = p.findIndex((x, i) => i > 0 && x.gruppe);
-    assert.deepEqual(p.slice(1, ersterRest).map((x) => x.text.split(' \u00b7 ')[0]).sort(), ['drums-808', 'drums-909', 'synth-greif']);
-    const eintr = p.filter((x) => !x.gruppe).map((x) => x.text.split(' \u00b7 ')[0]);
-    assert.equal(new Set(eintr).size, eintr.length);
-    assert.ok(!eintr.includes('dup-flag'));
-    assert.ok(menuePunkte(SWAHL, SG, a, () => {}, () => {}, 'dup-flag').some((x) => x.text === 'dup-flag' || x.text?.startsWith('dup-flag \u00b7')), 'behalte keeps a hidden one');
+    const r = wahlAbschnitte(SG, { achse: a });
+    assert.equal(r.abschnitte[0].id, 'flagship');
+    assert.deepEqual(r.abschnitte[0].eintraege.map((x) => x.name).sort(), ['drums-808', 'drums-909', 'synth-greif']);
+    const alle = r.abschnitte.flatMap((x) => x.eintraege.map((e) => e.name));
+    assert.equal(new Set(alle).size, alle.length, 'every entry once');
+    assert.ok(!alle.includes('dup-flag'));
+    assert.ok(wahlAbschnitte(SG, { achse: a, behalte: 'dup-flag' }).abschnitte.some((x) => x.eintraege.some((e) => e.name === 'dup-flag')), 'behalte keeps a hidden one');
   }
 });
 
@@ -529,9 +355,202 @@ test('tiers: the device browser lists Flagship first, once, with the other axis 
     assert.equal(kopf[0], 'Flagship');
     assert.ok(kopf.slice(1).every((t) => t.startsWith('Simple \u00b7 ')));
     const titel = eintraege(k, a).filter((e) => e.graph).map((e) => e.titel);
-    assert.deepEqual([...titel.slice(0, 3)].sort(), ['drums-808', 'drums-909', 'synth-greif']);
+    assert.deepEqual([...titel.slice(0, 4)].sort(), ['drums-808', 'drums-909', 'dup-flag', 'synth-greif'], 'the fixed order holds the hidden flagship entry too');
     assert.equal(new Set(titel).size, titel.length);
-    assert.ok(!titel.includes('dup-flag'));
-    assert.equal((h.match(/data-geraet-i/g) ?? []).length, eintraege(k, a).length);
+    assert.ok(!h.includes('dup-flag'), 'but it is not listed');
+    assert.equal((h.match(/data-geraet-i/g) ?? []).length, eintraege(k, a).length - 1);
   }
+});
+
+// ---- the sections of the one picker: search, Recent, Favourites, groups, Samples, hidden entries (wahlAbschnitte) ----
+const E = (name, f = {}) => ({ name, art: 'instrument', kategorie: 'bass', prinzip: 'analog', ...f });
+const ABSCH = [
+  E('bass-acid', { text: 'Squelchy acid bass.', tags: ['acid', '303'] }), E('lead-acid', { kategorie: 'lead', text: 'Acid lead.' }), E('synth-poly', { stufe: 'flagship', kategorie: 'pad', text: 'Poly synth.' }),
+  E('fm-bass', { prinzip: 'fm' }), E('saite', { kategorie: 'keys', prinzip: 'physik' }), E('eigen', { kategorie: undefined, prinzip: undefined }),
+  E('smp-perc-3-aa37', { kategorie: 'sampler', prinzip: 'sampler', sample: true, anzeige: 'Perc 3' }), E('smp-kick-1111', { kategorie: 'drums', prinzip: 'sampler', sample: true, anzeige: 'Kick · Wobble Kit' }),
+  E('vcsl-grand-piano', { kategorie: 'keys', prinzip: 'sampler', sample: true, anzeige: 'Grand Piano (VCSL)', text: 'Grand piano sampled from CC0 recordings.' }),
+  E('tk-perc-3-aa37', { kategorie: 'sampler', prinzip: 'sampler', sample: true, verborgen: true, anzeige: 'Perc 3 (TAKT)' }), E('falter-demo', { verborgen: true, kategorie: 'textur' }),
+  { name: 'pruef-impuls', kit: true, text: 'pruef-impuls' }, { name: 'drumkit-a', kit: true, text: 'drumkit-a' }, { name: 'rec', kit: true, text: 'rec' }, { name: 'th-vox', kit: true, text: 'th-vox' },
+];
+const namen = (r) => r.abschnitte.map((s) => `${s.id}:${s.eintraege.map((e) => e.name).join(',')}`);
+
+test('wahlAbschnitte: order Flagship, the groups of the axis, Samples last; counts; empty sections fall away; Samples is closed at first', async () => {
+  const { wahlAbschnitte } = await import('../public/instrument_groups.js');
+  const r = wahlAbschnitte(ABSCH, { achse: 'prinzip' });
+  assert.deepEqual(r.abschnitte.map((s) => s.id), ['flagship', 'analog', 'fm', 'physik', 'sonst', 'samples']);
+  assert.deepEqual(r.abschnitte.map((s) => s.anzahl), [1, 2, 1, 1, 2, 3]);
+  const sa = r.abschnitte.find((s) => s.id === 'samples');
+  assert.equal(sa.name, 'Samples'); assert.equal(sa.offen, false, 'Samples starts closed');
+  assert.ok(r.abschnitte.filter((s) => s.id !== 'samples').every((s) => s.offen), 'the other groups start open');
+  assert.deepEqual(sa.eintraege.map((e) => e.name), ['vcsl-grand-piano', 'smp-kick-1111', 'smp-perc-3-aa37'], 'by the shown name, tk is hidden');
+  assert.equal(r.abschnitte[0].name, 'Flagship');
+  assert.equal(r.abschnitte.at(-1).id, 'samples');
+  const rolle = wahlAbschnitte(ABSCH, { achse: 'rolle' });
+  assert.equal(rolle.abschnitte.at(-1).id, 'samples', 'last on the other axis too');
+  assert.ok(!rolle.abschnitte.some((s) => s.id === 'sampler'), 'no hash names left in the group Sampler');
+});
+
+test('behalteOffen: the group of the playing entry (Samples) is open at first; without it, or while it is not listed, the stored choice rules', async () => {
+  const { wahlAbschnitte } = await import('../public/instrument_groups.js');
+  const samples = (o) => wahlAbschnitte(ABSCH, { achse: 'prinzip', ...o }).abschnitte.find((s) => s.id === 'samples');
+  assert.equal(samples({ behalte: 'smp-kick-1111' }).offen, false, 'as before without the option');
+  assert.equal(samples({ behalte: 'smp-kick-1111', behalteOffen: true }).offen, true);
+  assert.equal(samples({ behalte: 'bass-acid', behalteOffen: true }).offen, false, 'another group holds it');
+  assert.equal(samples({ behalteOffen: true }).offen, false, 'no playing entry');
+  const r = wahlAbschnitte(ABSCH, { achse: 'prinzip', behalte: 'tk-perc-3-aa37', behalteOffen: true });
+  assert.equal(r.abschnitte.find((s) => s.id === 'samples').offen, true, 'a hidden playing sample is listed and its group opens');
+});
+
+test('search: every word must hit (any case) in name, anzeige, group names of both axes, flagship, text or tags', async () => {
+  const { wahlAbschnitte, passtSuche } = await import('../public/instrument_groups.js');
+  const treffer = (suche) => wahlAbschnitte(ABSCH, { achse: 'prinzip', suche }).abschnitte.flatMap((s) => s.eintraege.map((e) => e.name)).sort();
+  assert.deepEqual(treffer('acid'), ['bass-acid', 'lead-acid']);
+  assert.deepEqual(treffer('ACID bass'), ['bass-acid'], 'words are ANDed');
+  assert.deepEqual(treffer('303'), ['bass-acid'], 'tags');
+  assert.deepEqual(treffer('perc'), ['smp-perc-3-aa37'], 'the anzeige finds the sample; the hidden tk twin does not show');
+  assert.deepEqual(treffer('piano'), ['vcsl-grand-piano'], 'piano is found in the VCSL name');
+  assert.deepEqual(treffer('flagship'), ['synth-poly']);
+  assert.deepEqual(treffer('physik'), [], 'the id is not a search word');
+  assert.ok(treffer('strings').includes('saite'), 'the group name of the type axis');
+  assert.ok(treffer('lead').includes('lead-acid'), 'the group name of the role axis');
+  assert.deepEqual(treffer('zzzz'), []);
+  assert.equal(passtSuche(E('x'), ''), true); assert.equal(passtSuche(E('x'), '   '), true);
+  const mitSuche = wahlAbschnitte(ABSCH, { achse: 'prinzip', suche: 'perc' });
+  assert.ok(mitSuche.abschnitte.every((s) => s.offen), 'with a search every group with a hit is open, Samples too');
+});
+
+test('Recent: at most 8, no duplicates, newest first, unknown and hidden names fall away; none while searching', async () => {
+  const { wahlAbschnitte } = await import('../public/instrument_groups.js');
+  const viele = Array.from({ length: 12 }, (_, i) => E(`i-${i}`));
+  const zu = viele.map((e) => e.name);
+  const r = wahlAbschnitte(viele, { achse: 'prinzip', zuletzt: ['i-3', 'i-3', 'weg', ...zu] });
+  assert.deepEqual(r.abschnitte[0].eintraege.map((e) => e.name), ['i-3', 'i-0', 'i-1', 'i-2', 'i-4', 'i-5', 'i-6', 'i-7'].slice(0, 8));
+  assert.equal(r.abschnitte[0].id, 'zuletzt'); assert.equal(r.abschnitte[0].name, 'Recent');
+  assert.equal(wahlAbschnitte(ABSCH, { achse: 'prinzip', zuletzt: ['falter-demo', 'saite'] }).abschnitte[0].eintraege.map((e) => e.name).join(), 'saite', 'a hidden one is not recent');
+  assert.ok(!wahlAbschnitte(ABSCH, { achse: 'prinzip', zuletzt: ['saite'], suche: 'saite' }).abschnitte.some((s) => s.id === 'zuletzt'));
+});
+
+test('Favourites: a set or a list gives one section after Recent; empty gives none', async () => {
+  const { wahlAbschnitte } = await import('../public/instrument_groups.js');
+  const r = wahlAbschnitte(ABSCH, { achse: 'prinzip', zuletzt: ['saite'], favoriten: new Set(['fm-bass', 'smp-perc-3-aa37', 'nirgends']) });
+  assert.deepEqual(r.abschnitte.slice(0, 2).map((s) => s.id), ['zuletzt', 'favoriten']);
+  assert.deepEqual(r.abschnitte[1].eintraege.map((e) => e.name).sort(), ['fm-bass', 'smp-perc-3-aa37']);
+  assert.equal(r.abschnitte[1].name, 'Favourites');
+  assert.ok(!wahlAbschnitte(ABSCH, { achse: 'prinzip', favoriten: [] }).abschnitte.some((s) => s.id === 'favoriten'));
+  assert.deepEqual(wahlAbschnitte(ABSCH, { achse: 'prinzip', favoriten: ['fm-bass'] }).abschnitte[0].eintraege.map((e) => e.name), ['fm-bass']);
+});
+
+test('hidden entries: tk, falter-demo and test kits stay out unless zeigeAlle or behalte; the number behind "Show all" counts them', async () => {
+  const { wahlAbschnitte } = await import('../public/instrument_groups.js');
+  const alleNamen = (r) => r.abschnitte.filter((s) => !['zuletzt', 'favoriten'].includes(s.id)).flatMap((s) => s.eintraege.map((e) => e.name));
+  const r = wahlAbschnitte(ABSCH, { achse: 'prinzip' });
+  assert.ok(!alleNamen(r).some((n) => ['tk-perc-3-aa37', 'falter-demo', 'pruef-impuls', 'rec', 'th-vox'].includes(n)));
+  assert.ok(alleNamen(r).includes('drumkit-a'), 'a real kit stays');
+  assert.equal(r.ausgeblendet, 5);
+  const alle = wahlAbschnitte(ABSCH, { achse: 'prinzip', zeigeAlle: true });
+  assert.ok(['tk-perc-3-aa37', 'falter-demo', 'pruef-impuls'].every((n) => alleNamen(alle).includes(n)));
+  assert.equal(alle.ausgeblendet, 5, 'the count does not change with the switch');
+  assert.ok(alleNamen(wahlAbschnitte(ABSCH, { achse: 'prinzip', behalte: 'tk-perc-3-aa37' })).includes('tk-perc-3-aa37'), 'the playing graph stays');
+  assert.equal(wahlAbschnitte(ABSCH, { achse: 'prinzip', behalte: 'tk-perc-3-aa37' }).ausgeblendet, 4);
+  assert.equal(wahlAbschnitte(ABSCH, { achse: 'prinzip', suche: 'perc' }).ausgeblendet, 1, 'only matching hidden entries count');
+});
+
+test('no entry is lost: the entries of the groups plus the hidden ones are the input, on both axes, with and without flagship or samples', async () => {
+  const { wahlAbschnitte } = await import('../public/instrument_groups.js');
+  for (const achse of ['prinzip', 'rolle']) for (const liste of [ABSCH, ABSCH.filter((e) => !e.stufe), ABSCH.filter((e) => !e.sample), [E('a'), E('b', { prinzip: 'zzz', kategorie: 'zzz' })]]) {
+    const r = wahlAbschnitte(liste, { achse, zuletzt: ['a'], favoriten: ['b'] });
+    const inGruppen = r.abschnitte.filter((s) => !['zuletzt', 'favoriten'].includes(s.id)).reduce((n, s) => n + s.anzahl, 0);
+    assert.equal(inGruppen + r.ausgeblendet, liste.length, `${achse} ${liste.length}`);
+    assert.equal(new Set(r.abschnitte.filter((s) => !['zuletzt', 'favoriten'].includes(s.id)).flatMap((s) => s.eintraege.map((e) => e.name))).size, inGruppen, 'each entry sits in exactly one group');
+  }
+});
+
+test('Recent and open groups live in localStorage (djk-instrument-zuletzt, djk-instrument-offen); damaged or blocked storage is harmless', async () => {
+  const m = await import('../public/instrument_groups.js');
+  speicher.clear();
+  assert.deepEqual(m.zuletztLesen(), []);
+  for (let i = 0; i < 10; i++) m.merkeZuletzt(`n${i}`);
+  m.merkeZuletzt('n5');
+  assert.deepEqual(m.zuletztLesen(), ['n5', 'n9', 'n8', 'n7', 'n6', 'n4', 'n3', 'n2'], 'newest first, 8, no duplicates');
+  assert.deepEqual(JSON.parse(speicher.get('djk-instrument-zuletzt')), m.zuletztLesen());
+  m.merkeZuletzt(''); m.merkeZuletzt(null);
+  assert.equal(m.zuletztLesen().length, 8);
+  speicher.set('djk-instrument-zuletzt', '{kaputt'); assert.deepEqual(m.zuletztLesen(), []);
+  speicher.set('djk-instrument-zuletzt', '[1,"a",null,"a"]'); assert.deepEqual(m.zuletztLesen(), ['a']);
+  assert.deepEqual(m.offenLesen('prinzip'), {});
+  assert.equal(m.istOffen({}, 'samples'), false); assert.equal(m.istOffen({}, 'analog'), true);
+  m.merkeOffen('prinzip', 'samples', true); m.merkeOffen('rolle', 'bass', false);
+  assert.deepEqual(m.offenLesen('prinzip'), { samples: true }); assert.deepEqual(m.offenLesen('rolle'), { bass: false });
+  assert.deepEqual(JSON.parse(speicher.get('djk-instrument-offen')), { prinzip: { samples: true }, rolle: { bass: false } });
+  assert.equal(m.istOffen(m.offenLesen('prinzip'), 'samples'), true);
+  speicher.set('djk-instrument-offen', 'kaputt'); assert.deepEqual(m.offenLesen('prinzip'), {});
+  const alt = globalThis.localStorage;
+  globalThis.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  try {
+    m.merkeZuletzt('blockiert'); assert.equal(m.zuletztLesen()[0], 'blockiert', 'holds until the page is reloaded');
+    m.merkeOffen('prinzip', 'x', true); assert.equal(m.offenLesen('prinzip').x, true);
+  } finally { globalThis.localStorage = alt; }
+});
+
+test('istTestKit: pruef-*, *-probe-*, hoerrunde-*, rec, rec-a and th-*; a real kit is none', async () => {
+  const { istTestKit } = await import('../public/instrument_groups.js');
+  for (const n of ['pruef-impuls', 'pruef-ton', 'sampler-probe-kit', 'hoerrunde-3011', 'rec', 'rec-a', 'th-vox', 'th-a']) assert.equal(istTestKit(n), true, n);
+  for (const n of ['drumkit-a', 'recorder', 'rec-b', 'thx', 'probe', 'kit-recht', '', null]) assert.equal(istTestKit(n), false, String(n));
+});
+
+// ---- the device browsers: the same search, groups, Samples and hidden entries as the picker ----
+const GK = katalog([
+  ...G.filter((g) => g.art === 'instrument' && g.name !== 'eigen'),
+  { name: 'smp-perc-3-aa37', art: 'instrument', kategorie: 'sampler', prinzip: 'sampler', sample: true, anzeige: 'Perc 3', regler_namen: {} },
+  { name: 'vcsl-grand-piano', art: 'instrument', kategorie: 'keys', prinzip: 'sampler', sample: true, anzeige: 'Grand Piano (VCSL)', text: 'Grand piano sampled from CC0 recordings.', regler_namen: {} },
+  { name: 'tk-perc-3-aa37', art: 'instrument', kategorie: 'sampler', prinzip: 'sampler', sample: true, verborgen: true, anzeige: 'Perc 3 (TAKT)', regler_namen: {} },
+]);
+const kopfTexte = (h) => [...h.matchAll(/<li class="geraete-gruppe[^"]*" data-gruppe="([^"]*)"[^>]*><h5>([^<]*)<\/h5><span class="geraete-zahl">(\d+)<\/span>/g)].map((m) => [m[1], text(m[2]), Number(m[3])]);
+
+test('device browser: the Samples group comes last, closed at first, with its count; the rows show the readable name and keep the file name as the tooltip', () => {
+  const h = geraeteHtml(GK, 'prinzip');
+  const k = kopfTexte(h);
+  assert.deepEqual(k.at(-1), ['samples', 'Samples', 2]);
+  assert.match(h, /data-gruppe="samples" role="button" tabindex="0" aria-expanded="false"/);
+  assert.ok(!h.includes('Perc 3') && !h.includes('Grand Piano'), 'a closed group draws no rows');
+  const auf = geraeteHtml(GK, 'prinzip', { offen: { samples: true } });
+  assert.match(auf, /geraete-name">Perc 3</);
+  assert.match(auf, /title="smp-perc-3-aa37 · Double-click or drag to add as a track"/);
+  assert.ok(!auf.includes('smp-perc-3-aa37</span>') && !auf.includes('graph</span>'), 'no file name and no graph label as the row text');
+  assert.ok(!auf.includes('Perc 3 (TAKT)'), 'the TAKT twin is hidden');
+});
+
+test('device browser: a search finds a sample by its readable name, opens every group with a hit and ignores the folded state', () => {
+  const h = geraeteHtml(GK, 'prinzip', { suche: 'piano' });
+  assert.deepEqual(kopfTexte(h).map((x) => x[0]), ['samples']);
+  assert.match(h, /geraete-name">Grand Piano \(VCSL\)</);
+  assert.match(geraeteHtml(GK, 'prinzip', { suche: 'zzzz' }), /No instrument matches/);
+  assert.ok(!geraeteHtml(GK, 'prinzip', { suche: 'ms20' }).includes('RB-338'), 'the fixed rows are searched too');
+  assert.ok(!/Recent|Favourites/.test(geraeteHtml(GK, 'prinzip', { suche: 'ms20', zuletzt: ['ms20-bass'] })), 'no Recent or Favourites while searching');
+});
+
+test('device browser: Recent and Favourites come first; a folded group draws no rows; Show all adds the hidden ones', () => {
+  const opt = { zuletzt: ['fm-bass'], favoriten: new Set(['bk:ms20-bass']), stern: true };
+  const h = geraeteHtml(GK, 'prinzip', opt);
+  assert.deepEqual(kopfTexte(h).slice(0, 2).map((x) => x[0]), ['zuletzt', 'favoriten']);
+  assert.match(h, /data-gruppe="favoriten"[^>]*><h5>Favourites<\/h5><span class="geraete-zahl">1<\/span>[\s\S]*?data-stern="bk:ms20-bass"[^>]*>\u2605/);
+  const zu = geraeteHtml(GK, 'prinzip', { ...opt, offen: { analog: false } });
+  assert.match(zu, /data-gruppe="analog" role="button" tabindex="0" aria-expanded="false"><h5>Analog<\/h5><span class="geraete-zahl">2<\/span>/);
+  assert.ok(!zu.split('data-gruppe="fm"')[0].split('data-gruppe="analog"')[1].includes('data-geraet-i'), 'no row under the folded head');
+  assert.match(h, /Show all \(1\)/);
+  const alle = geraeteHtml(GK, 'prinzip', { ...opt, zeigeAlle: true, offen: { samples: true } });
+  assert.match(alle, /Perc 3 \(TAKT\)/);
+  assert.match(alle, /Hide extras/);
+  // a collection filter shows no Recent or Favourites of its own
+  assert.ok(!/data-gruppe="(zuletzt|favoriten)"/.test(geraeteHtml(GK, 'prinzip', { ...opt, zeigen: (e) => geraetKey(e) === 'bk:fm-bass' })));
+});
+
+test('device browser: data-geraet-i is the index into the one fixed order whatever is searched or folded; a star row is the same entry as in its group', () => {
+  const alle = eintraege(GK, 'prinzip');
+  for (const opt of [{}, { suche: 'perc' }, { offen: { samples: true, analog: false } }, { zeigeAlle: true }, { zuletzt: ['fm-bass'], favoriten: new Set(['bk:fm-bass']) }]) {
+    for (const z of zeilen(geraeteHtml(GK, 'prinzip', opt))) assert.equal(alle[z.i].titel === z.name || anzeigeVon(alle[z.i]) === z.name, true, `${JSON.stringify(opt)}: row ${z.i}`);
+  }
+  const doppelt = zeilen(geraeteHtml(GK, 'prinzip', { favoriten: new Set(['bk:fm-bass']) })).filter((z) => z.name === 'fm-bass');
+  assert.equal(doppelt.length, 2);
+  assert.equal(doppelt[0].i, doppelt[1].i);
 });

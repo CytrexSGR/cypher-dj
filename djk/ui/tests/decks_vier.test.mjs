@@ -264,25 +264,16 @@ test('hoerscheinTakt: decks 3 and 4 get certificates like 1 and 2', async (t) =>
 });
 
 // Slice 1 review: the gate of /regler took hearing certificates for deck 1 and 2 only (server.ts /^(deck\/[12])\//), so Cypher never opened deck 3 or 4
-test('/regler gate: a valid hearing certificate opens deck 3 and 4 for Cypher like deck 1 (no certificate stays kein_hoerschein)', async (t) => {
+test('/regler gate: Cypher opens deck 1, 3 and 4 without any hearing certificate (2026-12-16, no kein_hoerschein)', async (t) => {
   const { o, url, log } = await geladen(t, [1, 3, 4]);
   const cypher = (pfad, nach) => fetch(url + '/regler', { method: 'POST', headers: { 'content-type': 'application/json', 'x-djk-quelle': 'cypher' },
     body: JSON.stringify({ pfad, nach, takte: 0 }) }).then(async (r) => ({ code: r.status, j: await r.json() }));
-  for (const n of [1, 3, 4]) {                                                    // without a certificate: refused, for every deck
-    const r = await cypher(`${streifen(n)}/fader`, 0);
-    assert.deepEqual([r.code, r.j.fehler], [409, 'kein_hoerschein'], `deck ${n} without a certificate`);
-  }
-  const schein = (n) => ({ hs_id: `ohr-${n}-testschein`, kanal: `deck/${n}`, inhalt: `${NIGHTSHIFT}/128000_r1`, deck: n, bpm: 128,
-    gemessen_von_beat: 0, gemessen_bis_beat: 16, gueltig_bis_beat: 1e9, quell_von: 0, quell_bis: 16, erneuerung: 0,
-    sync_ms: 0, deck_gegen_deck_ms: 0, lufs_kurz: -20, pegel_diff_db: 0, baender_db: [-20, -20, -20, -20, -20, -20], urteil: 'ok', gruende: [],
-    laufend_baender_db: [-20, -20, -20, -20, -20, -20], ueberdeckung: { sub: 0, tief: 0, tiefmitte: 0, mitte: 0, praesenz: 0, hoch: 0 },
-    summe_spitze_db: -6, clip_anteil: 0, eq_vorschlag: { tief: 0, mitte: 0, hoch: 0 } });
   for (const n of [1, 3, 4]) {
-    o.hoerscheine[`deck/${n}`] = schein(n);
+    assert.equal(o.hoerscheinstelle.letzter(n), null, `no certificate for deck ${n}`);
     const r = await cypher(`${streifen(n)}/fader`, 0);
-    assert.equal(r.code, 200, `deck ${n} with a valid certificate: ${JSON.stringify(r.j)}`);
+    assert.equal(r.code, 200, `deck ${n} without a certificate: ${JSON.stringify(r.j)}`);
     const teil = log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/teil' && z.felder.pfad === `${streifen(n)}/fader`).at(-1);
-    assert.equal(teil.felder.hoerschein, `ohr-${n}-testschein`, `the command of deck ${n} carries its certificate`);
+    assert.equal(teil.felder.hoerschein, '', `the command of deck ${n} carries no certificate`);
   }
 });
 

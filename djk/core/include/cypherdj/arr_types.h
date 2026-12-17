@@ -17,6 +17,8 @@ class ArrSenke {
   virtual ~ArrSenke() = default;
   // Noten mit Ziel-Sample T kommen im Block an, der T − vorhalt() enthält (Wirt: Rundweg 2n; intern: 0).
   virtual int64_t vorhalt() const noexcept = 0;
+  // Strudel machine W2-G: the send share of the sink's track for send s (0 = room, 1 = delay) of the current block, kanal 0 = left, 1 = right; nullptr: the track has no share in this block (the default)
+  virtual const float* send(int spur, int s, int kanal) const noexcept { (void)spur; (void)s; (void)kanal; return nullptr; }
   virtual void note(int spur, int64_t ziel, uint8_t ton, uint8_t vel, bool an) noexcept = 0;
   virtual void alle_aus(int spur, int64_t ziel) noexcept = 0;            // Stopp: All-Notes-Off der Spur
   // kraken patch field: pin [satz][zeile][spalte] of the matrix of the track's graph to wert (-1..1), `gen` = Arrangement::snapshot_generation() when the pin was sent. Callback thread, before block(). Default: ignored.

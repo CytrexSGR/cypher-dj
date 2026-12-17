@@ -130,14 +130,19 @@ test('free box shows the face of the selected track\'s kind', async () => {
   assert.equal(eins('.rb-einheit').dataset.einheit, '1');
   const voll = keysVon(eins('.rb-einheit'));
   for (const k of ['mix', 'pan', 'dist', 'komp', 'delay', 'mute']) assert.ok(voll.includes(k), `full strip has ${k}`);
-  assert.equal(alle('.tg-rec-reihe')[0].hidden, true, 'the unit has its own REC');
+  assert.equal(alle('.tg-rec-reihe').length, 0, 'the TAKT bar is not in the DOM while the unit has its own');
+  assert.equal(alle('.al-leiste').length, 1, 'one play-in bar (the unit\'s)');
+  assert.equal(alle('button').filter((b) => b.textContent === 'REC').length, 1, 'one REC key in the whole housing, not a hidden second one');
   assert.equal(alle('.tg-bank-block')[0].hidden, true, 'the unit has its own bank');
   assert.equal(alle('.kz-master').length, 1);
   await waehle(2);
   assert.equal(alle('.rb-einheit').length, 0);
   assert.equal(alle('.tk-face').length, 1, 'track 2 is a Cypher Modular track');
   assert.deepEqual(keysVon(eins('.tg-streifen')), ['delay', 'mix', 'mute', 'pan']);
+  assert.equal(alle('.tg-rec-reihe').length, 1, 'the TAKT bar is back');
   assert.equal(alle('.tg-rec-reihe')[0].hidden, false);
+  assert.equal(alle('.al-leiste').length, 1);
+  assert.equal(alle('button').filter((b) => b.textContent === 'REC').length, 1);
   assert.equal(alle('.tg-bank-block')[0].hidden, false);
   assert.equal(eins('.tg-kopf').textContent, 'TRACK 2');
   const face2 = eins('.tk-face');
@@ -262,15 +267,15 @@ test('REPL and UNDO PASS', async () => {
 test('REC lights its key and disables LEN and SPEED', async () => {
   await aufbau();
   await waehle(4);
-  assert.equal(eins('input.tk-len').disabled, false);
+  assert.equal(eins('select.tk-len').disabled, false);
   assert.ok(!eins('button.tg-rec').classList.contains('an'));
   scharf(4);
   assert.ok(eins('button.tg-rec').classList.contains('an'));
-  assert.equal(eins('input.tk-len').disabled, true);
+  assert.equal(eins('select.tk-len').disabled, true);
   assert.equal(eins('select.tk-speed').disabled, true);
-  assert.equal(eins('input.tk-len').title, 'Stop REC to change the length');
+  assert.equal(eins('select.tk-len').title, 'Stop REC to change the length');
   stand.spuren[3].aufnahme = null; face.zeichne();
-  assert.equal(eins('input.tk-len').disabled, false);
+  assert.equal(eins('select.tk-len').disabled, false);
 });
 
 // ---------- task 3: track bank, CHAIN, COPY and CLEAR per track ----------
@@ -385,4 +390,43 @@ test('frame bank still launches the row', async () => {
   r.zeichne(maschineAnsicht({ gruppe_id: 'g1', typ: 'takt16', spuren: [{ spur_id: 's1', name: 'M1.1', zellen: [null, {}] }] }, 1), {});
   wurzelKnoten.querySelectorAll('button.ma-muster')[1].click();
   assert.deepEqual(startPosts(), [{ platz: 1, muster: 2 }]);
+});
+
+test('choosing a track (row or touch on the housing) makes it the controller focus', async () => {
+  await aufbau();
+  alle('.ma-spur-zeile')[2].click(); await warte();
+  assert.deepEqual(fokusIds, ['s3'], 'the track row reports the new track after the page state changed');
+  fokusIds.length = 0;
+  wurzelKnoten.querySelectorAll('.tg-gehaeuse')[0].dispatch('pointerdown', { pointerId: 1 });
+  assert.deepEqual(fokusIds, ['s3'], 'a touch reports the selected track');
+  assert.equal(eins('.tg-kopf').dataset.ctlSpuren, 's3', 'the head carries the track id for the CTL mark');
+});
+
+test('a touch on a track row of the housing reports nothing at the pointerdown (the click reports the new track once); the housing elsewhere reports the selected one', async () => {
+  await aufbau();
+  alle('.ma-spur-zeile')[0].click(); await warte();
+  fokusIds.length = 0;
+  alle('.ma-spur-zeile')[3].dispatch('pointerdown', { pointerId: 1 });
+  assert.deepEqual(fokusIds, [], 'no report of the old track before the click');
+  alle('.ma-spur-zeile')[3].click(); await warte();
+  assert.deepEqual(fokusIds, ['s4'], 'the click reports the new track: one message');
+  fokusIds.length = 0;
+  eins('.tg-kopf').dispatch('pointerdown', { pointerId: 1 });
+  assert.deepEqual(fokusIds, ['s4'], 'the head of the housing reports the selected track');
+});
+
+test('ghost steps of the selected track are dashed keys and cells of the overview; REC ALL is in the bar; one visible REC in the housing', async () => {
+  await aufbau();
+  await waehle(4);
+  scharf(4, { geister: [{ schritt: 2, ton: 36 }, { schritt: 9, ton: 36 }], einzaehl: 2 });
+  assert.deepEqual(alle('button.tk-trig').map((b, i) => (b.classList.contains('geist') ? i : -1)).filter((i) => i >= 0), [2, 9]);
+  const leiste = eins('.al-leiste');
+  assert.equal(eins('button.al-alle').hidden, false, 'REC ALL belongs to TAKT-16');
+  assert.equal(alle('button.tg-rec').length, 1, 'one REC key');
+  assert.equal(alle('.al-leiste').length, 1, 'one bar');
+  assert.ok(leiste);
+  assert.equal(eins('.al-einzaehl').hidden, false);
+  assert.ok(alle('.tu-gitter button.sz').some((b) => b.classList.contains('geist')), 'the overview shows the ghost of the track');
+  scharf(4, { geister: [], einzaehl: null });
+  assert.equal(alle('button.tk-trig').filter((b) => b.classList.contains('geist')).length, 0);
 });

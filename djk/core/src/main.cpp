@@ -95,6 +95,12 @@ int main(int argc, char** argv) {
   }
   Aufruf aufruf;
   if (!lies_aufruf(argc, argv, aufruf)) { hilfe(); return 2; }
+  if (aufruf.konfig_pruefen_pfad) {  // settings plan T4: check a kern.toml and leave; before any stack, instance or audio setup
+    std::string grund;
+    const int rc = cdj::konfig_pruefen(aufruf.konfig_pruefen_pfad, grund);
+    if (rc != 0) std::fprintf(stderr, "%s\n", grund.c_str());
+    return rc;
+  }
   const char* const konfig_pfad = aufruf.konfig_pfad;
   const bool pruefmodus_arg = aufruf.pruefmodus_arg, pruef_cue = aufruf.pruef_cue, ohne_zustand = aufruf.ohne_zustand,
              ohne_sperre = aufruf.ohne_sperre, ton_frei = aufruf.ton_frei;

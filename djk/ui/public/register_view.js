@@ -34,7 +34,7 @@ import { setzeSpurNamen, modulVon } from './register_module.js';
 // Which modules a view of the page shows (the module ids of modulVon; a trailing "/" is a prefix).
 export const SICHTEN = [
   { id: 'dj', name: 'DJ', module: [...CONTAINER.map((c) => c.pfad), 'fx/', 'color', 'duck', 'xfader', 'master', 'ansicht'] },
-  { id: 'live', name: 'LIVE', module: [...STROEME.map(stromKanal), ...CONTAINER.filter((c) => c.player > 2).map((c) => c.pfad), 'fx/', 'color', 'duck', 'master', 'graph', 'modul/'] },
+  { id: 'live', name: 'LIVE', module: [...STROEME.map(stromKanal), ...CONTAINER.filter((c) => c.player > 2).map((c) => c.pfad), 'fx/', 'color', 'duck', 'master', 'graph', 'modul/', 'aufnahme'] },
   { id: 'production', name: 'PRODUCTION', module: ['spur/', 'rack/', 'master'] },
 ];
 const inSicht = (modulId, sichtId) => { const s = SICHTEN.find((x) => x.id === sichtId); return !s || s.module.some((m) => (m.endsWith('/') ? modulId.startsWith(m) : modulId === m)); };
@@ -64,13 +64,13 @@ const TEIL = { fader: 'fader', trim: 'trim', eq: 'EQ', tief: 'low', mitte: 'mid'
   kill: 'kill', pfl: 'PFL', split: 'split', mute: 'mute', solo: 'solo', an: 'on', umgehen: 'bypass', phase_l: 'phase L', phase_r: 'phase R', tausch: 'swap', dc: 'DC filter', propq: 'proportional Q',
   play: 'play', cue: 'cue', hotcue: 'hotcue', hotcue_setzen: 'set hotcue', loop: 'loop', loop_laenge: 'loop length', sprung_plus: 'jump +', sprung_minus: 'jump -', nudge: 'nudge',
   tap: 'tap', slip: 'slip', laden: 'load', roll: 'roll' };
-/** What a target is called inside its module: the knob name of a graph where one is known, "Knob n" for a graph knob without one, else the path parts in words. */
+/** What a target is called inside its module: the knob name of a graph where one is known, "Param n" for a graph knob without one, else the path parts in words. */
 export function zielLabel(pfad, knopfName) {
   if (knopfName) return knopfName;
   const t = String(pfad).split('/');
   const rest = /^(deck|pad|erz|fx|spur|grp|ret|bus|modul|rack)$/.test(t[0]) ? t.slice(2) : t.slice(1);
   if (rest.length === 0) return modulVon(pfad).name;
-  if (rest[0] === 'bk' && rest.length === 2) return `Knob ${rest[1]}`;
+  if (rest[0] === 'bk' && rest.length === 2) return `Param ${rest[1]}`;
   if (t[0] === 'rack' && /^m[1-4]$/.test(rest[0])) return `Macro ${rest[0][1]}`;
   const text = rest.map((x) => TEIL[x] ?? x).join(' ');
   return text.charAt(0).toUpperCase() + text.slice(1);

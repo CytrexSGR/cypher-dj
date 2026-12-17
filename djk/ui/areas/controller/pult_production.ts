@@ -73,7 +73,7 @@ export function pultBereich(ctx: BereichKontext, opt: { zugang?: ZurueckZugang; 
         if (neu) melde();
         json(a, 200, lage());
       }),
-      post('/controller/pult/bank', (d, a) => {
+      { ...post('/controller/pult/bank', (d, a) => {
         const n = pultSpuren(projekt()).length;
         let ziel: number;
         if (Number.isInteger(d.bank)) ziel = d.bank as number;
@@ -83,15 +83,15 @@ export function pultBereich(ctx: BereichKontext, opt: { zugang?: ZurueckZugang; 
         bank = klemmeBank(ziel, n);
         if (bank !== alt) melde();
         json(a, 200, lage());
-      }),
-      post('/controller/pult/laden', async (_d, a) => {
+      }), nurAgent: 'Brücke: pressed on the control surface (bank step); the page follows the state it gets over /strom' },
+      { ...post('/controller/pult/laden', async (_d, a) => {
         const geraet = opt.pult?.() ?? null;
         if (!geraet) { fehler(a, 409, 'kein_pult', 'kern.toml names no controller_geraet'); return; }
         // with the page server's map resolver the core gets the map that fits the open project (erz/<n> resolved onto the strom tracks, pult_map.ts)
         const q = opt.karte ? await opt.karte.laden() : await ctx.warteQuittung(ctx.sende('/k/mapping', { geraet }));
         json(a, q && q.status !== 6 ? 200 : 409, { geraet, quittung: q });
-      }),
-      post('/controller/pult/arm', async (d, a) => {
+      }), nurAgent: 'Brücke: the kern reads the desk mapping again; sent by the controller side, not by the page' },
+      { ...post('/controller/pult/arm', async (d, a) => {
         const o = projekt();
         const s = o?.spuren.find((x) => x.nr === d.nr);
         if (!o || !s || !opt.zugang) { fehler(a, 404, 'keine_spur', 'no track with this number in the open project'); return; }
@@ -103,7 +103,7 @@ export function pultBereich(ctx: BereichKontext, opt: { zugang?: ZurueckZugang; 
           const x = e as { code?: number; fehler?: string; message?: string };
           fehler(a, typeof x.code === 'number' ? x.code : 409, x.fehler ?? 'abgelehnt', x.message ?? 'the track was not armed');
         }
-      }),
+      }), nurAgent: 'Brücke: the arm key of the control surface; the page arms with the track head' },
     ],
     ereignis(adresse: string, f: Record<string, unknown>): void {
       opt.karte?.ereignis(adresse, f);

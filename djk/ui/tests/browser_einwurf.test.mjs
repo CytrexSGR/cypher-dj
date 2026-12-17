@@ -1,7 +1,7 @@
 // Upload queue and type routing of the browser (browser plan 2, task 6).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ERLAUBT, pruefeDatei, routeFuerDatei, neueWarteschlange, zusammenfassung } from '../public/browser/einwurf.js';
+import { ERLAUBT, pruefeDatei, routeFuerDatei, neueWarteschlange, zusammenfassung, bindeRackEinwurf, kitNameAusDatei } from '../public/browser/einwurf.js';
 
 // a minimal zip with empty entries: local headers, central directory, end record
 function zip(namen, { flags = 0, pad = 0 } = {}) {
@@ -195,4 +195,90 @@ test('probe D: abbrechen does not leave the queue halted; unstarted files are no
   q2.fuegeHinzu(dateien(3)); q2.abbrechen(); await q2.sobaldLeer();
   q2.fuegeHinzu(dateien(4)); await q2.sobaldLeer();
   assert.deepEqual([q2.stand().fertig, q2.stand().gesamt, q2.ergebnisse().length], [4, 4, 4]);
+});
+
+test('routeFuerDatei: a zip of sound files becomes a kit on KITS, is appended from a rack, and stays a library zip elsewhere', async () => {
+  const roh = { 'x-djk-roh': '1', 'Content-Type': 'application/octet-stream' };
+  const r = async (namen, name, ziel, opt) => routeFuerDatei(blob(zip(namen), name), ziel, opt);
+  const k = await r(['kick.wav', 'snare.wav'], 'My Drums!.zip', 'kits');
+  assert.deepEqual([k.art, k.url, k.headers], ['kitzip', '/kits/import?name=my-drums', roh]);
+  const rack = await r(['kick.wav', 'kits/snare.flac'], 'x.zip', 'rack', { an: 'techno' });
+  assert.deepEqual([rack.art, rack.url], ['kitzip', '/kits/import?an=techno']);
+  assert.equal((await r(['a/kick.wav', '__MACOSX/a/._kick.wav', 'readme.txt'], 'x.zip', 'kits')).art, 'kitzip');   // other files do not count
+  assert.equal((await r(['kick.wav', 'snare.wav'], 'x.zip', 'bibliothek')).art, 'zip');
+  assert.equal((await r(['kick.wav'], 'x.zip')).art, 'zip');
+  assert.equal((await r(['readme.txt', 'a/'], 'x.zip', 'kits')).art, 'zip');
+  assert.equal((await r(['__MACOSX/._kick.wav'], 'x.zip', 'kits')).art, 'zip');
+  // the import route knows auto, bibliothek and projekt only: a drop on KITS or the rack sends plain files there as the library
+  for (const ziel of ['kits', 'rack']) {
+    for (const [name, art] of [['kick.wav', 'audio'], ['loop.mid', 'midi']]) {
+      const d = await routeFuerDatei({ name }, ziel);
+      assert.deepEqual([d.art, d.url], [art, `/import/datei?name=${name}&ziel=bibliothek`]);
+    }
+    assert.equal((await r(['readme.txt'], 'x.zip', ziel)).url, '/import/datei?name=x.zip&ziel=bibliothek');
+  }
+  assert.equal((await routeFuerDatei({ name: 'a.wav' }, 'projekt')).url, '/import/datei?name=a.wav&ziel=projekt');
+  assert.equal((await r(['kit.json', 'kick.wav'], 'x.zip', 'kits')).art, 'kit');   // a kit zip keeps its route
+  assert.equal((await r(['project.json', 'a.wav'], 'x.zip', 'rack', { an: 'techno' })).art, 'projekt');
+  assert.equal(kitNameAusDatei('Ünï Drums (2).ZIP'), 'n-drums-2');
+  assert.equal(kitNameAusDatei('...zip'), 'kit');
+});
+
+// a rack in a stand-in document: events are dispatched by hand
+function rackUmgebung({ zustand = { status: 200, j: { kit: 'techno+rec', pads: [] } }, antwort = { status: 200, j: { ok: true, name: 'techno', pads: 12, angehaengt: 10, uebrig: [] } } } = {}) {
+  const hoerer = {}, gesendet = [], meldungen = [], abgefragt = [], kitEvents = [];
+  const doc = { addEventListener: (a, f) => { hoerer[a] = f; }, removeEventListener: (a) => { delete hoerer[a]; }, dispatchEvent: (e) => { kitEvents.push(e.detail); return true; } };
+  const classes = new Set();
+  const rack = { dataset: { strom: '3' }, classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) }, contains: () => false };
+  const ziel = (inRack) => ({ closest: (s) => (s === '.rack' && inRack ? rack : null) });
+  const host = { melde: (tx, f) => meldungen.push([tx, f === true]), holeGet: async (u) => { abgefragt.push(u); return zustand; } };
+  const sende = async (d, route) => { gesendet.push([d.name, route.url]); return antwort; };
+  const ereignis = (inRack, dateien, extra = {}) => { const e = { target: ziel(inRack), dataTransfer: { types: ['Files'], files: dateien, items: [], dropEffect: '' }, prevented: false, preventDefault() { this.prevented = true; }, ...extra }; return e; };
+  return { doc, rack, classes, host, sende, hoerer, gesendet, meldungen, abgefragt, kitEvents, ereignis };
+}
+
+test('rack drop: a zip of sounds is appended to the base kit of the stream, the kit event fires, the answer is told', async () => {
+  const u = rackUmgebung();
+  bindeRackEinwurf({ doc: u.doc, host: u.host, sende: u.sende });
+  const z = blob(zip(['kick.wav', 'snare.wav']), 'drums.zip');
+  const over = u.ereignis(true, []); u.hoerer.dragover(over);
+  assert.equal(over.prevented, true); assert.ok(u.classes.has('einwurf-an'));
+  const e = u.ereignis(true, [z]);
+  const vorher = globalThis.document; globalThis.document = u.doc;   // meldeKitGeaendert fires on the page document
+  try { await u.hoerer.drop(e); } finally { globalThis.document = vorher; }
+  assert.equal(e.prevented, true); assert.equal(u.classes.has('einwurf-an'), false);
+  assert.deepEqual(u.abgefragt, ['/rack/zustand?strom=3']);
+  assert.deepEqual(u.gesendet, [['drums.zip', '/kits/import?an=techno']]);   // the base kit, not techno+rec
+  assert.deepEqual(u.kitEvents, [{ strom: 3, kit: 'techno' }]);
+  assert.match(u.meldungen[0][0], /10 sounds added to the kit techno, now 12 pads/);
+  assert.equal(u.meldungen[0][1], false);
+});
+
+test('rack drop: outside a rack nothing happens; folders, non-zips, no kit, refusals and files that did not fit are told', async () => {
+  let u = rackUmgebung();
+  bindeRackEinwurf({ doc: u.doc, host: u.host, sende: u.sende });
+  const draussen = u.ereignis(false, [blob(zip(['a.wav']), 'a.zip')]);
+  u.hoerer.dragover(draussen); await u.hoerer.drop(draussen);
+  assert.deepEqual([draussen.prevented, u.gesendet.length, u.meldungen.length], [false, 0, 0]);
+  const ohneDateien = u.ereignis(true, [], { dataTransfer: { types: ['text/plain'], files: [] } });
+  await u.hoerer.drop(ohneDateien); assert.equal(ohneDateien.prevented, false);
+  await u.hoerer.drop(u.ereignis(true, [datei('kick.wav')]));
+  assert.match(u.meldungen.at(-1)[0], /Drop a zip of sound files/); assert.equal(u.meldungen.at(-1)[1], true);
+  await u.hoerer.drop(u.ereignis(true, [], { dataTransfer: { types: ['Files'], files: [], items: [{ webkitGetAsEntry: () => ({ isDirectory: true }) }] } }));
+  assert.match(u.meldungen.at(-1)[0], /NEW KIT FROM FOLDER/);
+  await u.hoerer.drop(u.ereignis(true, [blob(zip(['readme.txt']), 'r.zip')]));
+  assert.match(u.meldungen.at(-1)[0], /not a zip of sound files/);
+  assert.equal(u.gesendet.length, 0);
+  u = rackUmgebung({ zustand: { status: 200, j: { kit: '' } } });
+  bindeRackEinwurf({ doc: u.doc, host: u.host, sende: u.sende });
+  await u.hoerer.drop(u.ereignis(true, [blob(zip(['a.wav']), 'a.zip')]));
+  assert.match(u.meldungen.at(-1)[0], /no kit/); assert.equal(u.gesendet.length, 0);
+  u = rackUmgebung({ antwort: { status: 409, j: { ok: false, text: 'no free pad left in this kit' } } });
+  bindeRackEinwurf({ doc: u.doc, host: u.host, sende: u.sende });
+  await u.hoerer.drop(u.ereignis(true, [blob(zip(['a.wav']), 'a.zip')]));
+  assert.deepEqual(u.meldungen.at(-1), ['no free pad left in this kit', true]);
+  u = rackUmgebung({ antwort: { status: 200, j: { ok: true, name: 'techno', pads: 128, angehaengt: 2, uebrig: ['a', 'b', 'c'] } } });
+  bindeRackEinwurf({ doc: u.doc, host: u.host, sende: u.sende });
+  await u.hoerer.drop(u.ereignis(true, [blob(zip(['a.wav']), 'a.zip')]));
+  assert.match(u.meldungen.at(-1)[0], /2 sounds added to the kit techno, now 128 pads.*3 files did not fit: a kit has at most 128 pads/);
 });

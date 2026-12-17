@@ -9,5 +9,4 @@
 .live-werkzeug .fxwerk button.an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }
 .live-werkzeug .fxwerk .werk-schalter { display: flex; gap: 4px; flex-wrap: wrap; }
 .live-werkzeug .fxwerk .busgr { display: grid; grid-template-columns: 34px 1fr 56px; align-items: center; gap: 4px; color: var(--dim); }
-.live-werkzeug .gr { position: relative; height: 8px; background: rgba(255, 255, 255, .06); border-radius: 3px; overflow: hidden; }
-.live-werkzeug .gr i { position: absolute; right: 0; top: 0; bottom: 0; width: 0; background: var(--warn); transition: width 80ms linear; }
+.live-werkzeug .gr { --farbe: var(--warn); }   /* gain-reduction bar: the master meter (bedien/meter.css), only its colour is set here */

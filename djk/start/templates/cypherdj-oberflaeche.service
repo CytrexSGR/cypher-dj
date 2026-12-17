@@ -16,7 +16,9 @@ Environment=NODE_NO_WARNINGS=1
 # Kerne der Stems (demucs): djk-start rechnet sie aus der Topologie (cores.py); eine Zeile in umgebung.env gewinnt.
 Environment=CYPHERDJ_STEMS_CPUS=@STEMS_CPUS@
 # Persönliche Pfade (CYPHERDJ_MEDIATHEK ...): Datei außerhalb des Repos, fehlt sie, läuft die Unit ohne (Vorlage djk/config/umgebung.env.beispiel).
-EnvironmentFile=-%h/.config/cypherdj/umgebung.env
+# djk-start fills @UMGEBUNG@ with the file it used: the owner's umgebung.env, or the instance's own. The settings page writes to that file.
+EnvironmentFile=-@UMGEBUNG@
+Environment=CYPHERDJ_UMGEBUNG=@UMGEBUNG@
 Restart=always
 RestartSec=1
 RestartPreventExitStatus=2

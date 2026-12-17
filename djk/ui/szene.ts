@@ -125,7 +125,7 @@ export function planeGraphen(s: Pick<Szene, 'graphen'>, jetzt: Pick<Jetzt, 'grap
 /** A stored label is only handed on when it would pass the spur check (1..60 characters, no control characters). */
 const gueltigeBez = (b: unknown): b is string => typeof b === 'string' && b.length >= 1 && b.length <= 60 && !/[\u0000-\u001f\u007f]/.test(b);
 
-const klingt = (t: unknown): t is string => typeof t === 'string' && t.trim() !== '' && t.trim() !== 'silence';
+export const klingt = (t: unknown): t is string => typeof t === 'string' && t.trim() !== '' && t.trim() !== 'silence';
 
 /** Diff of a stored scene against the live state: only what differs is restored. `istSchalter` names the switch rows (they never ramp).
  *  ankerTakt = the absolute bar the restore takes effect at: the phase offset of a stream is its stored versatz + ankerTakt - scene bar, and its

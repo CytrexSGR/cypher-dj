@@ -222,7 +222,7 @@ def test_ci_yml_runs_the_quiet_stage_as_its_own_step_after_the_pool():
         steps = jobs[job]
         i = next(k for k, s in enumerate(steps) if "--ohne-ruhig" in s)
         q = steps[i + 1]
-        assert "ruhig_pakete.sh" in q and re.search(r"RUHIG_PAKETE:\s*6\b", q) and "always()" in q
+        assert "ruhig_pakete.sh" in q and re.search(r"RUHIG_PAKETE:\s*2\b", q) and "always()" in q
         assert "Summary" in steps[i + 2].splitlines()[0]
     # the slow stage has no quiet stage and stays as it was
     assert all("--ohne-ruhig" not in s for s in jobs["slow"] + jobs["nightly"])

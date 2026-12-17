@@ -13,7 +13,8 @@ export const SCHRITTE_TAKT = 16;             // steps per bar (the default resol
 export const AUFLOESUNGEN = [4, 8, 16];      // STEPS: cells per bar of the view
 export const MAX_TAKTE = 128;                // the longest module
 export const weite = (aufl = SCHRITTE_TAKT) => 4 / aufl;   // beats per cell
-export const SICHTEN = [1, 2, 4];            // VIEW: bars shown at once
+export const ALLE_TAKTE = 16;               // VIEW "all": the whole module, but never more than this many bars on one page (2048 cells of a 128 bar module would be one grid of 50 000 elements)
+export const SICHTEN = [1, 2, 4, 'all'];     // VIEW: bars shown at once (the shared chips "bars 1 2 4 all", maschine/area_choice.js)
 export const TON_MIN = 24;                   // C0
 export const TON_MAX = 119;                  // B7
 export const FENSTER = 24;                   // rows of a pitch grid (two octaves)
@@ -34,7 +35,7 @@ const betontNr = (nr) => nr % 4 === 1;       // bars and steps 1, 5, 9, 13
 export function fenster({ sicht, start, aufl } = {}, modulTakte) {
   const s = SICHTEN.includes(sicht) ? sicht : 4;
   const module = Math.max(1, Math.floor(modulTakte) || 1);
-  const breite = Math.min(s, module);
+  const breite = Math.min(s === 'all' ? ALLE_TAKTE : s, module);
   const a = klemme(Math.floor((Number.isFinite(start) ? start : 0) / breite) * breite, 0, module - breite);
   return { sicht: s, breite, start: a, aufl: AUFLOESUNGEN.includes(aufl) ? aufl : SCHRITTE_TAKT, takte: Array.from({ length: breite }, (_, i) => a + i) };
 }

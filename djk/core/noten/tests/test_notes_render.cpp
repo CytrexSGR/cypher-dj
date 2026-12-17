@@ -1,4 +1,4 @@
-// `rendere` (pitch-only render of the engine `teilton-2`): the golden cases of `m21_gold.py --teil render` (signal-to-error ratio against the
+// `rendere` (pitch-only render of the engine `teilton-3`): the golden cases of `m21_gold.py --teil render` (signal-to-error ratio against the
 // prototype over the region, a port tolerance and not a quality limit), the contract of the output (outside the returned ranges bit for
 // bit the source, the length, no targets renders nothing), the error codes, the incremental rule (`vorher` and `nur` give the bytes of a
 // full render in every step), identical channels, a wide stereo source, and notes at the very start and end of a source.
@@ -194,7 +194,11 @@ static std::string fehlerCode(const std::variant<RenderErgebnis, Fehler>& r) {
 
 int main() {
   // ---- golden cases: the C++ port against the prototype output over the region
-  for (const char* item : {"stimme_vibrato", "bass_gehalten", "saege_legato"}) {
+  // bass_gezupft: a plucked 44 Hz string that the detector leaves mostly unvoiced (voiced share 0.10), so the render runs the note fit of teilton-3;
+  // the three other items are voiced and never reach it. Without the fit the output differs from the prototype by only 2.5 dB SER (+5), so the 40 dB limit pins it.
+  for (const char* item : {"stimme_vibrato", "bass_gehalten", "saege_legato", "bass_gezupft"}) {
+    const std::vector<const char*> faelle = std::string(item) == "bass_gezupft" ? std::vector<const char*>{"plus5", "minus3"}
+                                                                                : std::vector<const char*>{"plus2", "minus3", "plus12", "minus12", "beruehrend"};
     const std::vector<float> mono = liesS16(GOLD + item + ".s16");
     PRUEF(!mono.empty());
     const Stereo x = synth::stereoAusMono(mono);
@@ -203,7 +207,7 @@ int main() {
     if (!std::holds_alternative<Seitendatei>(sd)) continue;
     const Kurve& k = std::get<Seitendatei>(sd).k;
     double mischungProto = 0.0;
-    for (const char* fall : {"plus2", "minus3", "plus12", "minus12", "beruehrend"}) {
+    for (const char* fall : faelle) {
       const std::string basis = GOLD + item + "." + fall;
       const json j = leseJson(basis + ".json");
       const std::vector<float> ref = liesS16(basis + ".s16");
@@ -231,7 +235,7 @@ int main() {
     }
     std::vector<AudioNote> ohne;
     {
-      const json j = leseJson(GOLD + item + ".plus2.json");
+      const json j = leseJson(GOLD + item + "." + faelle[0] + ".json");
       for (const json& n : j["auftrag"]["liste"]) { AudioNote a = ausJson(n); a.ton.reset(); ohne.push_back(a); }
     }
     const double beta = schaetzeMischung(x, k, ohne);

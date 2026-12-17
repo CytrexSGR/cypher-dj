@@ -45,13 +45,10 @@ export function platzStill(platz: 1 | 2 | 3 | 4, regler: Record<string, number>)
 // Strand 11 (4.3): loops and stems are 'frei' too: Andreas' words "du solltest alles drehen können"; the ramp rule (nur_rampe) guards the level instead.
 // `geladen`: a track is loaded on the player of the container (F10 R2: a SEQ deck keeps today's condition, free only without a track).
 export type ContainerRiegel = 'frei' | 'hoerschein';
-export function containerFrei(typ: string | undefined, geladen: boolean): ContainerRiegel {
-  switch (typ) {
-    case 'seq': return geladen ? 'hoerschein' : 'frei';
-    // a machine place plays no track: there is nothing to hearing-check, Cypher opens it like loops and stems, as a ramp (rampePflicht)
-    case 'strudel': case 'leer': case 'loops': case 'stems': case 'maschine': return 'frei';
-    default: return 'hoerschein';   // track, and a project without places (production, none open): the old rule of the deck strips
-  }
+export function containerFrei(_typ: string | undefined, _geladen: boolean): ContainerRiegel {
+  // Andreas 2026-12-16: "die fader sperren für dich hatten wir aufgehoben". Every container is free for Cypher, a track place too;
+  // the ramp rule (nur_rampe) still shapes how a strip opens. The 'hoerschein' value stays in the type for callers that branch on it.
+  return 'frei';
 }
 // The container (place number 1..4) a fader or trim path belongs to, null for any other path.
 export function containerVonPfad(pfad: string): 1 | 2 | 3 | 4 | null {

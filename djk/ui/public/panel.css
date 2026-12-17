@@ -18,7 +18,7 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 1px 0 rgba(0, 0, 0, .45); }
 .fp-kopf { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
 .fp-titel { font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
-.fp-umschalter { margin-left: auto; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; padding: 3px 9px; border-radius: 6px; color: var(--dim); }
+.fp-umschalter { margin-left: auto; }   /* a .tb key (bedien/key.css) */
 .fp-koerper { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: flex-start; }
 .fp-sektion { min-width: 0; }
 .fp-sektionstitel { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 10px; font-weight: 700; letter-spacing: .2em; color: var(--dim); }
@@ -30,34 +30,22 @@
 .fp-zelle.fp-ruht:hover { opacity: .6; }
 /* a label breaks only at spaces, never inside a word and is never clipped: a long single word keeps its line (tighter spacing, grid cell min 76px) */
 .fp-name { max-width: 100%; overflow: visible; overflow-wrap: normal; word-break: keep-all; hyphens: none; white-space: normal; text-align: center; line-height: 1.1; font-size: 9.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+/* every knob label has a two line zone, text at the bottom: knobs of one row sit at the same height whether a name takes one line or two */
+.fp-zelle[data-typ="knob"] > .fp-name { display: flex; align-items: flex-end; justify-content: center; min-height: 2.2em; }
+.p-face .fp-zelle[data-typ="knob"] > .fp-name { display: block; min-height: 0; }   /* the device faces of the stage windows keep their measured height (640x560, D11): their names are one line */
 .fp-wert { min-width: 7ch; text-align: center; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
 .fp-text { font-size: 11px; color: var(--dim); text-align: center; }
 .fp-zelle[data-typ="value"] .fp-wert { font-size: 15px; font-weight: 700; color: var(--a); }
 
-/* knob: SVG with a value arc; vertical drag */
+/* knob: SVG with a value arc; vertical drag. The paint (track, arc, cap, pointer, groove, grip) is the master look: bedien/bedien.css */
 .fp-knopf { width: 56px; height: 56px; border-radius: 50%; cursor: ns-resize; }
 .frontplatte svg { display: block; width: 100%; height: 100%; max-width: none; background: none; border: 0; border-radius: 0; }
-.fp-spur, .fp-bogen { fill: none; stroke-width: 4; stroke-linecap: round; }
-.fp-spur { stroke: var(--line); }
-.fp-bogen { stroke: var(--a); filter: drop-shadow(0 0 3px rgba(47, 214, 195, .45)); }
 .fp-mod { fill: none; stroke: var(--warn, #f0a030); stroke-width: 2.5; stroke-linecap: round; pointer-events: none; }   /* strand 6 task 2.2: base to modulated value, radius 29 */
-.fp-kappe { fill: #0e0f12; stroke: #3c404c; stroke-width: 1.5; }
-.fp-knopf:hover .fp-kappe { stroke: #5a6070; }
-.fp-strich { stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
 .fp-knopf:focus-visible, .fp-bahn:focus-visible, .fp-xy:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
 
 /* fader */
 .fp-bahn { position: relative; width: 28px; height: 96px; cursor: ns-resize; }
-.fp-rille { position: absolute; left: 50%; top: 6px; bottom: 6px; width: 4px; transform: translateX(-50%); border-radius: 2px; background: #0e0f12; box-shadow: inset 0 0 0 1px var(--line); }
-.fp-rille::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--k, 0) * 100%); border-radius: 2px; background: var(--a); }
-.fp-griff { position: absolute; left: 50%; bottom: calc(var(--k, 0) * (100% - 12px)); width: 24px; height: 12px; transform: translateX(-50%);
-  border-radius: 3px; border: 1px solid #5a6070; background: linear-gradient(180deg, #3a3f4c, #262a33); }
-.fp-griff::after { content: ""; position: absolute; left: 3px; right: 3px; top: 50%; height: 1px; background: var(--text); opacity: .7; }
 .fp-zelle.waagrecht .fp-bahn { width: 96px; height: 28px; cursor: ew-resize; }
-.fp-zelle.waagrecht .fp-rille { left: 6px; right: 6px; top: 50%; bottom: auto; width: auto; height: 4px; transform: translateY(-50%); }
-.fp-zelle.waagrecht .fp-rille::after { right: auto; top: 0; height: auto; width: calc(var(--k, 0) * 100%); }
-.fp-zelle.waagrecht .fp-griff { left: calc(var(--k, 0) * (100% - 12px)); bottom: auto; top: 50%; width: 12px; height: 24px; transform: translateY(-50%); }
-.fp-zelle.waagrecht .fp-griff::after { left: 50%; right: auto; top: 3px; bottom: 3px; width: 1px; height: auto; }
 
 /* switch and selector */
 .fp-schalter { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 6px; font-size: 10px; white-space: nowrap; }
@@ -118,30 +106,29 @@ body.bereich-instrumente #bestand .reiter, body.bereich-instrumente #bestand #su
 body.bereich-instrumente #bestand .tabelle { display: none !important; }
 .instrumente { display: flex; flex-direction: column; gap: 10px; padding: 8px 12px; overflow: auto; min-height: 0; flex: 1; }
 .instrumente[hidden] { display: none; }   /* display:flex above beats the hidden attribute (see .effekte[hidden] in style.css) */
-.instrument-reiter { display: flex; flex-wrap: wrap; gap: 4px; }
-.instrument-reiter button { font-size: 12px; font-weight: 700; letter-spacing: .08em; padding: 4px 12px; border-radius: 6px; background: none; border: 1px solid var(--line); color: var(--dim); }
-.instrument-reiter button.an { color: var(--text, #e6e6e6); border-color: var(--text, #e6e6e6); }
+.instrument-reiter.chip-reiter { display: flex; flex-wrap: wrap; align-items: flex-end; }   /* the tab master (bedien/chip.css .chip-tab); only the wrapping is the page's */
 .instrument-koerper { display: flex; flex-direction: column; gap: 10px; }
 .instrument-koerper .graphplatz { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 /* The graph picker of the INSTRUMENTS area: like the page's other selects (dark, compact), as wide as its content. */
-#instrumente .graphplatz select.graphwahl, #instrumente .graphplatz select.graphkat { width: auto; max-width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; font: inherit; font-size: 12px; }
-#instrumente .graphplatz .graphtext { flex: 1 0 100%; font-size: 12px; color: var(--dim); }   /* one description line under the two selects */
+#instrumente .graphplatz select.graphwahl, #instrumente .graphplatz button.graphwahl-knopf { width: auto; max-width: 100%; }
+#instrumente .graphplatz .graphtext { flex: 1 0 100%; font-size: 12px; color: var(--dim); }   /* one description line under the picker button */
 .instrument-koerper .bkliste.mit-platte { display: block; }
 .instrument-koerper .bkliste.mit-platte > .frontplatte { width: fit-content; max-width: 100%; padding: 12px 18px 18px; }
 .instrument-koerper .fp-titel { font-size: 13px; }
 /* Preset header (panel_kopf.js): picker, step buttons, SAVE */
 .fp-etikett { font-size: 9px; letter-spacing: .08em; color: var(--dim); }
 .fp-presetzeile { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; }
-.fp-preset { flex: 1 1 auto; min-width: 0; max-width: 260px; font-size: 11px; padding: 3px 6px; }
-.fp-knopf-klein { font-size: 10px; letter-spacing: .12em; padding: 3px 8px; border-radius: 6px; color: var(--dim); }
+.fp-preset { flex: 1 1 auto; min-width: 0; max-width: 260px; --feld-hoehe: 22px; --feld-schrift: 11px; --feld-pad-x: 6px; }   /* a menu of the master (bedien/field.css) */
 .fp-aktiv { display: none; }
 
 /* MIDI learn: LEARN toggle, learn mode, markers. Colours come from the page tokens (--a learned, --warn waiting). The marker is a small dot in the cell's corner. */
-.fp-knopf-klein.an[data-fp-lernen] { color: var(--bg); background: var(--warn); border-color: var(--warn); }
+.fp-knopf-klein.an[data-fp-lernen] { --tb-farbe: var(--warn); }   /* LEARN armed: the function colour of waiting for a controller */
 .frontplatte.fp-lernmodus .fp-zelle:not([data-typ="value"]):not([data-typ="label"]):not([data-typ="spacer"]) { cursor: pointer; outline: 1px dashed var(--line); outline-offset: 2px; border-radius: 6px; }
 .frontplatte.fp-lernmodus .fp-knopf, .frontplatte.fp-lernmodus .fp-bahn, .frontplatte.fp-lernmodus .fp-xy { cursor: pointer; }
 .fp-zelle { position: relative; }
 .fp-zelle.fp-gelernt::after, .fp-zelle.fp-wartet::after { content: ""; position: absolute; top: -1px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--a); box-shadow: 0 0 0 1px var(--bg); }
+/* on a knob the dot sits at the corner of the knob itself, below the two line label zone: it never covers a name */
+.fp-zelle[data-typ="knob"].fp-gelernt::after, .fp-zelle[data-typ="knob"].fp-wartet::after { top: 2.2em; right: calc(50% - 36px); }
 .fp-zelle.fp-wartet { outline: 2px solid var(--warn) !important; outline-offset: 2px; border-radius: 6px; }
 .fp-zelle.fp-wartet::after { background: var(--warn); animation: fp-puls 1s ease-in-out infinite; }
 @keyframes fp-puls { 50% { opacity: .25; } }
@@ -156,7 +143,7 @@ body.bereich-instrumente #bestand .tabelle { display: none !important; }
 .fp-modultitel { margin: 0 -10px 10px; padding: 5px 10px; background: rgba(0, 0, 0, .22); border-bottom: 1px solid var(--line); border-top: 2px solid var(--fp-akzent, var(--a)); }
 .fp-modultitel::after { display: none; }
 /* narrow: the grid wraps to the room it has (a 298 px column holds 3 columns); a cell asking for 3 or more columns takes a whole row, so nothing is clipped */
-.frontplatte:not(.fp-breit) .fp-modul .fp-gitter { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+.frontplatte:not(.fp-breit) .fp-modul .fp-gitter { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
 .frontplatte:not(.fp-breit) .fp-modul .fp-zelle[style*="span 3"], .frontplatte:not(.fp-breit) .fp-modul .fp-zelle[style*="span 4"], .frontplatte:not(.fp-breit) .fp-modul .fp-zelle[style*="span 5"],
 .frontplatte:not(.fp-breit) .fp-modul .fp-zelle[style*="span 6"], .frontplatte:not(.fp-breit) .fp-modul .fp-zelle[style*="span 7"], .frontplatte:not(.fp-breit) .fp-modul .fp-zelle[style*="span 8"] { grid-column: 1 / -1 !important; }
 /* device page: rows side by side; a module takes room by its column count; the divider is the module's own left edge */
@@ -166,7 +153,7 @@ body.bereich-instrumente #bestand .tabelle { display: none !important; }
 .fp-breit .fp-modul:last-child { border-right-width: 1px; border-radius: 0 8px 8px 0; }
 .fp-breit .fp-modul.fp-teiler { border-left: 1px solid #5c6378; }
 .fp-breit .fp-modul:only-child { border-radius: 8px; }
-.fp-breit .fp-modul .fp-gitter { grid-template-columns: repeat(var(--spalten, 4), minmax(64px, 1fr)); }
+.fp-breit .fp-modul .fp-gitter { grid-template-columns: repeat(var(--spalten, 4), minmax(76px, 1fr)); }
 .fp-breit.frontplatte { width: 100%; box-sizing: border-box; }
 .instrument-koerper .bkliste.mit-platte > .frontplatte.fp-breit { width: 100%; }
 @media (max-width: 1199px) { .fp-breit .fp-modul { flex-basis: calc(var(--spalten, 4) * 92px + 20px); max-width: none; } .fp-breit .fp-reihe { gap: 8px; } .fp-breit .fp-modul, .fp-breit .fp-modul.fp-teiler { border-width: 1px; border-radius: 8px; } }
@@ -200,17 +187,16 @@ body.bereich-instrumente #bestand .tabelle { display: none !important; }
 
 /* Device page (Task 3): the INSTRUMENTS element enlarged as a fixed layer under the page header, in every view. app.js setzeGeraeteseite sets the body class and
    --geraete-oben (the header's bottom edge). The plate inside is rebuilt wide (fp-breit). #bestand is z-index 2, so the layer is above the mixer and the decks. */
-.fp-gross { margin-left: auto; font-size: 14px; line-height: 1; padding: 3px 8px; border-radius: 6px; color: var(--dim); }
+.fp-gross { margin-left: auto; font-size: 14px; line-height: 1; }
 .fp-umschalter ~ .fp-gross { margin-left: 0; }
-.fp-gross[aria-pressed="true"] { color: var(--text, #e6e6e6); border-color: var(--text, #e6e6e6); }
+.fp-gross.an, .fp-fenster.an { --tb-farbe: var(--text, #e6e6e6); }   /* the pressed look is the key master (.tb.an); only its colour is the light one */
 body.geraeteseite #bestand { z-index: 25; }   /* above .p-verlauf (20) and .p-midi (21) of the production view, below menus (30) */
 body.geraeteseite #instrumente { position: fixed; top: var(--geraete-oben, 72px); left: 0; right: 0; bottom: 0; z-index: 20; background: var(--bg, #0e0f12); padding: 12px 16px 16px; overflow: auto; box-sizing: border-box; }
 /* PRODUCTION: a collapsed (lib-zu) browser hides all its children but the title row; the open device page lives in one of them */
 body.produktion.lib-zu.geraeteseite-produktion #bestand > #instrumente:not([hidden]) { display: flex; }
 
 /* Surge plate: the button that opens Surge's own window, and the host's reason under the header */
-.fp-fenster { margin-left: auto; font-size: 12px; padding: 3px 10px; border-radius: 6px; color: var(--dim); }
-.fp-fenster[aria-pressed="true"] { color: var(--text, #e6e6e6); border-color: var(--text, #e6e6e6); }
+.fp-fenster { margin-left: auto; }
 .fp-gross ~ .fp-fenster { margin-left: 0; }
 .fp-fensterhinweis { font-size: 12px; color: var(--dim); padding: 2px 12px 4px; }
 
@@ -232,11 +218,12 @@ body.tablet .fp-zelle.waagrecht .fp-griff { left: calc(var(--k, 0) * (100% - 22p
 body.tablet .fp-xy { max-width: 260px; min-height: 160px; }
 
 /* Pair tablet (main page): the button in the header and the dialog with the QR code */
-.kopplung-knopf { font-size: 10px; letter-spacing: .12em; padding: 4px 9px; border-radius: 6px; color: var(--dim); background: none; border: 1px solid var(--line); align-self: center; }
+.kopplung-knopf { align-self: center; }   /* look: the key master (.tb) */
 .mitschnitt-knopf { min-width: 74px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mitschnitt-knopf.laeuft { color: #ff5a5a; border-color: #ff5a5a; font-variant-numeric: tabular-nums; }
-.mitschnitt-knopf.meldung { color: var(--text, #e6e6e6); }
-.mitschnitt-knopf.fehler { color: #ffb347; border-color: #ffb347; }
+.mitschnitt-knopf[hidden] { display: none; }   /* TO PROJECT: the key master's display beats the hidden attribute */
+.mitschnitt-knopf.laeuft { font-variant-numeric: tabular-nums; }   /* running: .an of the key master, the record colour filled */
+.mitschnitt-knopf.meldung { color: var(--tb-text); }
+.mitschnitt-knopf.fehler { color: var(--tb-cue); border-color: var(--tb-cue); }
 .kopplung { background: var(--bg, #0e0f12); color: var(--text, #e6e6e6); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; max-width: 420px; }
 .kopplung::backdrop { background: rgba(0, 0, 0, .6); }
 .kopplung h2 { margin: 0 0 10px; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; }
@@ -244,7 +231,7 @@ body.tablet .fp-xy { max-width: 260px; min-height: 160px; }
 .kopplung-qr { background: #fff; border-radius: 8px; padding: 4px; width: max-content; margin: 0 auto 8px; }
 .kopplung-qr svg { display: block; width: 220px; height: 220px; }
 .kopplung-text, .kopplung-hinweis { font-size: 12px; color: var(--dim); margin: 6px 0; }
-.kopplung-link { width: 100%; box-sizing: border-box; font: 11px/1.3 ui-monospace, monospace; background: #0e0f12; color: var(--text, #e6e6e6); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+.kopplung-link { width: 100%; --feld-hoehe: 30px; --feld-schrift: 11px; --feld-pad-x: 6px; font-family: ui-monospace, monospace; }
 .kopplung-reihe { display: flex; gap: 8px; margin-top: 10px; }
 .kopplung-reihe button, .kopplung-geraete button { font-size: 11px; letter-spacing: .1em; padding: 5px 12px; border-radius: 6px; background: none; border: 1px solid var(--line); color: var(--text, #e6e6e6); }
 .kopplung-geraete { list-style: none; margin: 0; padding: 0; font-size: 12px; }
@@ -311,7 +298,7 @@ body.tablet .fp-m-leiste .fp-option { min-height: 44px; min-width: 52px; }
 .fp-kabelsvg.fp-kabel-dimm .fp-kabel:not(.fp-kabel-hell) { opacity: .12; }
 .fp-kabel-hell { opacity: 1; stroke-width: 7; }
 .fp-kabel-griff { cursor: pointer; }
-.fp-m-leiste .fp-knopf-klein.an { color: var(--bg); background: var(--fp-akzent, var(--a)); border-color: var(--fp-akzent, var(--a)); }
+.fp-m-leiste .fp-knopf-klein.an { --tb-farbe: var(--fp-akzent, var(--a)); }
 /* Cypher Space: the file picker under the room row (dock/space_kopf.js) */
 .fp-ir-wahl { margin: -4px 0 10px; max-height: 220px; overflow: auto; border: 1px solid var(--line, #444); border-radius: 6px; padding: 4px; font-size: 12px; }
 .fp-ir-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 4px 6px; color: var(--dim); }
@@ -321,11 +308,12 @@ body.tablet .fp-m-leiste .fp-option { min-height: 44px; min-width: 52px; }
 
 /* Modulation view of a Baukasten panel (production/modulation_view.js): MOD button, slot table under the plate, counter badge and depth ring on a knob. */
 .fp-modtaste { margin-left: auto; }
-.fp-modtaste.an { color: var(--bg); background: var(--fp-akzent, var(--a)); border-color: var(--fp-akzent, var(--a)); }
+.fp-modtaste.an { --tb-farbe: var(--fp-akzent, var(--a)); }
 .fp-sp { flex: 1; }
 .fp-zelle:has(> .fp-modzahl) { position: relative; }
 .fp-modzahl { position: absolute; top: -2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; font-weight: 700; line-height: 14px;
   color: var(--bg); background: var(--fp-akzent, var(--a)); border: 1px solid rgba(0, 0, 0, .4); cursor: pointer; }
+.fp-zelle[data-typ="knob"] > .fp-modzahl { top: 2em; right: calc(50% - 46px); }
 .fp-modzahl:hover, .fp-modzahl:focus-visible { filter: brightness(1.2); outline: 2px solid var(--text); outline-offset: 1px; }
 .fp-modring { fill: none; stroke: var(--fp-akzent, var(--a)); stroke-width: 2; stroke-linecap: round; opacity: .85; pointer-events: none; }
 .fp-modtab { margin-top: 12px; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 10px; background: #14171d; font-size: 12px; color: var(--text); }
@@ -338,8 +326,8 @@ body.tablet .fp-m-leiste .fp-option { min-height: 44px; min-width: 52px; }
 .fp-mod-zeile.aus > :not(.fp-mod-bypass):not(.fp-mod-nr):not(.fp-mod-loeschen) { opacity: .45; }
 .fp-mod-nr { width: 18px; text-align: right; color: var(--dim); font-size: 10px; }
 .fp-mod-pfeil { color: var(--dim); }
-.fp-mod-zeile select, .fp-mod-zeile input[type="number"] { background: #0f1116; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 2px 4px; font-size: 11px; max-width: 190px; }
-.fp-mod-zeile select:focus-visible, .fp-mod-zeile input:focus-visible { outline: 2px solid var(--a); outline-offset: 1px; }
+.fp-mod-zeile { --feld-hoehe: 20px; --feld-schrift: 11px; --feld-pad-x: 4px; --feld-pfeil-platz: 14px; }   /* small fields of the master (bedien/field.css) */
+.fp-mod-zeile select, .fp-mod-zeile input[type="number"] { max-width: 190px; }
 .fp-mod-zahl { width: 56px; }
 .fp-mod-tiefe { display: inline-flex; align-items: center; gap: 4px; }
 .fp-mod-tiefe input[type="range"] { width: 110px; accent-color: var(--fp-akzent, var(--a)); }

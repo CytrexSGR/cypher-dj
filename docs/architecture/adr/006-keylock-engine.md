@@ -38,7 +38,7 @@ At factor 1 there is **no** stretcher in the listening path (ADR 020).
 
 ## Consequences
 
-- Sound not heard yet: R3 makes snare and hats measurably softer (pre-echo +4.5 / +7.5 dB, kick rise 9.07 instead of 3.09 ms;
+- Sound of R3 on the decks heard by the owner 2026-10-08 ("sounds good"); the R3 against Bungee A/B session is still open: R3 makes snare and hats measurably softer (pre-echo +4.5 / +7.5 dB, kick rise 9.07 instead of 3.09 ms;
   measured offline in the OfflineAudioContext on the WASM path, native unmeasured). Listening sample R3 against Bungee at the listening session.
 - Tempo ramps are measured natively only for timing (02 NP N5), pitch in ramps not (ERGEBNIS §8: jumps only):
   M4.

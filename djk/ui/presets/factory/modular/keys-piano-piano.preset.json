@@ -34,7 +34,7 @@
  "tags": [
   "keys-piano"
  ],
- "notiz": "Source rule: recipe card `keys.piano`, Welsh [B1] p. 76, patch Piano, table transcribed. Envelope logic: Cann [B4] p. 19. Measured by `tests/rezepte.rs`, not yet heard. Manifest character words outside the vocabulary: boxy (as dark). Dropped as the opposite of an earlier word: boxy. Manifest use words outside the vocabulary: groove (as drop).",
+ "notiz": "Source rule: recipe card `keys.piano`, Welsh [B1] p. 76, patch Piano, table transcribed. Envelope logic: Cann [B4] p. 19. Measured by `tests/rezepte.rs`; auditioned by the owner 2026-12-16 (Hoerbank). Manifest character words outside the vocabulary: boxy (as dark). Dropped as the opposite of an earlier word: boxy. Manifest use words outside the vocabulary: groove (as drop).",
  "angelegt": "2026-11-15T00:00:00.000Z",
  "geaendert": "2026-11-15T00:00:00.000Z"
 }

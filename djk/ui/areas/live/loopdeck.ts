@@ -21,6 +21,8 @@
 //   POST /loopdeck/bewegen {von: {deck, spur, zelle}, nach: {deck, spur, zelle}}   -> {ok}; POST /loopdeck/raster {deck, raster}; POST /loopdeck/leeren {deck}
 //   POST /loopdeck/spur {deck, spur, fader_db?, mute?, filter?, eq?: {tief?, mitte?, hoch?} dB, kill?: {tief?, mitte?, hoch?} booleans, fx?: {"1"?, "2"?, "3"?} booleans, send?: {hall?, delay?} dB}   -> {ok}; POST /loopdeck/neu {deck, raster?} -> {ok, gruppe_id} (idempotent)
 //   POST /loopdeck/effekt {deck, spur, graph} (graph '' removes) or {deck, spur, an}   -> {ok, effekt: {id, graph, an} | null}; GET /loopdeck/effekte -> {graphen: [{name, kurz, latenz}]}
+//   POST /loopdeck/mitschnitt {deck, spur, quelle: 'container/1'..'container/4'|'master', beats}   -> {ok, auftrag: {id, zustand}}; GET /loopdeck/mitschnitt -> {auftraege, belegt}
+//   (channel export, channel_export.ts: a queue in front of the one loop recorder; the finished loop is loaded into the track with ladeZelle)
 // Limits: a cell holds at most 60 s (zu_lang); the distinct decoded audio of the live project (frames x 8 bytes, every sha once over clips and cells,
 // counting the new cell) stays within 512 MiB (audio_budget). A refused load writes nothing and removes the WAV it wrote.
 import fs from 'node:fs';
@@ -37,7 +39,10 @@ import { LOOP_RASTER_BEATS, LOOP_SPUREN, LOOP_ZELLEN, LOOP_FARBEN, LOOP_MAX_FRAM
 import { loopFxGraphen } from './loopdeck_effects.ts';
 import { listeGraphen, type GraphEintrag } from '../../graphs.ts';
 import { ladeQuelle, LadenFehler, pruefeQuelle, type LadeAbhaengig, type Quelle as LadeQuelle } from './loopdeck_load.ts';
+import { KanalExport, KanalFehler } from './channel_export.ts';
+import { takteProLive } from '../../project/taktart_live.ts';
 import { KeineUhrFehler, loopBeatJetzt, loopZielBeat, type UhrStand } from './loopdeck_bar.ts';
+import { KernLeben } from './core_leben.ts';
 
 type Quelle = 'andreas' | 'cypher';
 type Antwort = { code: number; j: unknown };
@@ -148,13 +153,22 @@ export class LoopdeckBereich {
   readonly name = 'loopdeck';
   private uhr: UhrStand | null = null;
   private generation: number | null = null;
+  private readonly leben = new KernLeben();
+  private neueGeneration = false;   // /k/willkommen announced another generation; the /e/neustart behind it consumes this
   private readonly spiegel = new Map<string, Lauf>();   // track id -> mirror of /zustand/zelle
   private readonly zuletzt = new Map<string, number>();  // track id -> last cell that played
   private readonly lauscher: ((spurId: string, lauf: Lauf | null) => void)[] = [];
   private readonly ctx: BereichKontext;
   private readonly zugang: ProjZugang;
   private readonly o: LoopdeckOptionen;
-  constructor(ctx: BereichKontext, zugang: ProjZugang, o: LoopdeckOptionen = {}) { this.ctx = ctx; this.zugang = zugang; this.o = o; }
+  readonly kanalExport: KanalExport;   // the channel export queue; loop_wave.ts tells it about recordings it did not start
+  constructor(ctx: BereichKontext, zugang: ProjZugang, o: LoopdeckOptionen = {}) {
+    this.ctx = ctx; this.zugang = zugang; this.o = o;
+    this.kanalExport = new KanalExport(ctx, {
+      riegel: (w) => this.riegel(w), container: (w) => this.container(w), freieZellen: (d, s) => this.freieZellen(d, s),
+      ladeZelle: (d, z, q, w) => this.ladeZelle(d, z, q, w), proTakt: () => takteProLive(this.zugang.offen()?.projekt?.taktart),
+      beat: () => this.uhrJetzt()?.beat ?? null, slug: () => this.zugang.offen()?.slug ?? null, jetzt: () => this.jetzt() });
+  }
 
   private jetzt(): number { return (this.o.jetzt ?? Date.now)(); }
 
@@ -166,21 +180,28 @@ export class LoopdeckBereich {
   ereignis(adresse: string, f: Record<string, unknown>): void {
     switch (adresse) {
       case '/uhr': this.uhr = { beat: Number(f.beat), bpm: Number(f.bpm), empfangenMs: this.jetzt() }; break;
-      case '/k/willkommen': this.generation = Number(f.generation); break;
+      case '/k/willkommen': {   // the core sends this first and it already carries its generation; /e/neustart follows with the same number (net.cpp)
+        const g = Number(f.generation);
+        const andere = this.generation !== null && g !== this.generation;   // the first hello of this server is no restart
+        // a core without continuation (generation 0) sends no /e/neustart: its falling sample counter or another kern_version/protokoll is the restart
+        if (this.leben.willkommen(f)) { this.neuerKern(); this.neueGeneration = false; }
+        else if (andere) this.neueGeneration = true;
+        this.generation = g;
+        break;
+      }
       case '/e/neustart': {   // the same signal areas/proj/state.ts uses to drop what the old core reported
         const alt = this.generation, g = Number(f.generation);
         this.generation = g;
-        if (g !== alt) {
-          const p = this.zugang.offen()?.projekt;   // the page learns that nothing plays or waits any more
-          for (const id of this.spiegel.keys()) {
-            const ort = p ? this.ort(p, id) : null;
-            if (ort) this.ctx.verteile({ a: 'loopdeck', f: { deck: ort.deck, spur: ort.spur, lauf: null } });
-            this.meldeLauf(id, null);
-          }
-          this.spiegel.clear(); this.zuletzt.clear(); this.uhr = null;   // the old clock is not the new core's clock
-        }
+        // a new core is seen by /e/neustart with another number OR by a /k/willkommen with another number just before it; the same number alone is a
+        // subscriber that joined a core which kept running (nothing to drop)
+        const angesagt = this.neueGeneration;
+        this.neueGeneration = false;
+        const neu = g !== alt || angesagt;
+        if (neu) this.neuerKern();
         break;
       }
+      case '/q': this.kanalExport.quittung(f); break;
+      case '/e/mitschnitt': this.kanalExport.mitschnitt(f); break;
       case '/zustand/zelle': this.nimmZelle(f); break;
       default: break;
     }
@@ -206,6 +227,18 @@ export class LoopdeckBereich {
       if (i >= 0) return { deck: platz, spur: i + 1 };
     }
     return null;
+  }
+
+  // a new core life (/e/neustart with another number, or a hello that proves it): the mirror and the export queue are of the old core
+  private neuerKern(): void {
+    const p = this.zugang.offen()?.projekt;   // the page learns that nothing plays or waits any more
+    for (const id of this.spiegel.keys()) {
+      const ort = p ? this.ort(p, id) : null;
+      if (ort) this.ctx.verteile({ a: 'loopdeck', f: { deck: ort.deck, spur: ort.spur, lauf: null } });
+      this.meldeLauf(id, null);
+    }
+    this.spiegel.clear(); this.zuletzt.clear(); this.uhr = null;   // the old clock is not the new core's clock
+    this.kanalExport.neustart();   // its recordings are gone with the old core
   }
 
   private lauf(s: Spur): Lauf {
@@ -390,6 +423,7 @@ export class LoopdeckBereich {
     }
   }
   fehlerVon(e: unknown): unknown {
+    if (e instanceof KanalFehler) return new LoopFehler(e.code, e.grund, e.text);
     if (e instanceof ProjFehler) return new LoopFehler(e.code, e.fehler, String((e.extra as { text?: string }).text ?? grundText(e.fehler)));
     if (e instanceof BefehlFehler && KEIN_PLATZ[e.grund] !== undefined) return new LoopFehler(409, 'kein_platz', KEIN_PLATZ[e.grund]);
     if (e instanceof BefehlFehler) return new LoopFehler(grundCode(e.grund), e.grund, e.detail || grundText(e.grund));
@@ -425,6 +459,21 @@ export class LoopdeckBereich {
     for (const f of frames.values()) n += f * 8;
     return n;
   }
+  // empty cells of a track (8 for a deck that does not exist yet: it is created by the first load); writes nothing. The rule of waehleZiel: a cell is free when the slot is empty.
+  freieZellen(deck: 1 | 2, spur: number): number {
+    const p = this.zugang.offen()?.projekt;
+    const g = p ? loopDeckGruppe(p, deck) : null;
+    if (!p || !g?.loopdeck) return LOOP_ZELLEN;
+    const s = loopDeckSpuren(p, g)[spur - 1];
+    if (!s) return 0;
+    let n = 0;
+    for (let z = 0; z < LOOP_ZELLEN; z++) if (!s.zellen?.[z]) n++;
+    return n;
+  }
+  // POST /loopdeck/mitschnitt and its state (channel export)
+  mitschnitt(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> { return this.antwort(() => this.kanalExport.annehmen(d, quelle)); }
+  mitschnittStand(): Antwort { return { code: 200, j: this.kanalExport.stand() }; }
+
   // the cell a load goes to: the given one, else the first empty by track then row; { spur, zelle } 1-based
   private waehleZiel(deck: Deck, ziel: { spur?: number; zelle?: number }): { spur: number; zelle: number } {
     if (ziel.spur !== undefined && ziel.zelle !== undefined) return { spur: ziel.spur, zelle: ziel.zelle };
@@ -670,6 +719,8 @@ export class LoopdeckBereich {
       { methode: 'GET', pfad: '/loopdeck/effekte', schutz: 'offen', handler: async (_q, r) => antworte(r, () => this.effekte()) },
       post('/loopdeck/leeren', (d, q) => this.leeren(d, q)),
       post('/loopdeck/neu', (d, q) => this.neu(d, q)),
+      post('/loopdeck/mitschnitt', (d, q) => this.mitschnitt(d, q)),
+      { methode: 'GET', pfad: '/loopdeck/mitschnitt', schutz: 'offen', handler: async (_q, r) => antworte(r, () => this.mitschnittStand()) },
     ];
   }
 }

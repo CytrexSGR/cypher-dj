@@ -212,7 +212,7 @@ test('controller strip: the knobs of the catalogue device in hardware layout wit
     { regler: 'Enc 1', kurz: '1', zeile: 1, spalte: 1, knopf: null, name: '' },
     { regler: 'Enc 2', kurz: '2', zeile: 1, spalte: 2, knopf: 63, name: 'Clean sub', box: 3 },
     { regler: 'Btn 1', kurz: 'B1', zeile: 3, spalte: 1, knopf: null, name: '' },
-    { regler: 'CC 99', kurz: 'CC99', zeile: 0, spalte: 1, knopf: 7, name: 'Knob 7' }] }]);
+    { regler: 'CC 99', kurz: 'CC99', zeile: 0, spalte: 1, knopf: 7, name: 'Param 7' }] }]);
   const taste = controllerBelegung({ zuordnungen: [{ pfad: 'spur/1/bk/14', kanal: 0, nr: 37, platz: 2, art: 'taste', stufen: 3, name: 'Bass Osc1 wave' }], katalog, controller, basis: 'spur/1/bk/', spurName: 'Bass' })[0].zellen;
   assert.deepEqual(taste[2], { regler: 'Btn 1', kurz: 'B1', zeile: 3, spalte: 1, knopf: 14, name: 'Osc1 wave' }, 'a button that steps a selector, on any channel (0)');
   const mit = (z) => controllerBelegung({ zuordnungen: z, katalog, controller, basis: 'spur/1/bk/', spurName: 'Bass' })[0].zellen;

@@ -11,7 +11,7 @@
 namespace cdj::osc {
 
 constexpr size_t MAX_PAKET = 1400;  // INTERFACES.md §2: UDP-Pakete höchstens 1 400 Bytes
-constexpr int MAX_WERTE = 32;  // Scheibe 3: /erz/ev mit Parameter-Schwanz (7 + 2 · n)
+constexpr int MAX_WERTE = 64;  // Scheibe 3: /erz/ev mit Parameter-Schwanz (7 + 2 · n); live capture K2: /k/live/pads, 4 + 3 · 16 values
 
 class Schreiber {
  public:

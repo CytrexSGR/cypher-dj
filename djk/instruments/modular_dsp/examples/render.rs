@@ -6,6 +6,10 @@
 //! beide Seiten) über `setze_eingang`, spielt keine Noten und rendert Länge der Datei + 1,5 s Ausklang. Nur so rendern
 //! Effekt-Graphen (`eingang`) etwas anderes als Stille.
 //! `--wurzel DIR` (S10) is the sample root for `sampler` nodes (default: none, a sampler graph is then refused).
+//! Audition phrase: `--noten 45,60,72` replaces the four single notes, `--halte S` holds each of them S seconds (default 0.5),
+//! `--luecke S` lets every note ring S seconds after its release before the next one (default 0), `--akkord 45,52,57` replaces
+//! the chord (`-` = no chord), `--akkord-s S` holds it S seconds (default 1.5), `--ausklang S` is the tail (default 1.5) and
+//! `--vel V` the velocity 0..1 (default 0.8).
 use baukasten_dsp::{je_breite, uebersetze_breit_mit_wurzel, Programm};
 use std::io::Write;
 
@@ -49,7 +53,24 @@ fn lies_wav(pfad: &str) -> Vec<(f32, f32)> {
 }
 
 /// The whole phrase on a program of either width: the notes (or the input file) go through `sample_stereo`, the result is the stereo signal.
-fn spiele_alles<const N: usize>(p: &mut Programm<N>, bpm: f64, fest: &[(usize, f32)], fahren: &[usize], eingang: &Option<Vec<(f32, f32)>>) -> Vec<(f32, f32)> {
+/// What the note phrase plays: single notes (MIDI), hold and gap in seconds, the chord, its hold, the tail and the velocity.
+struct Phrase {
+    noten: Vec<u8>,
+    halte: f32,
+    luecke: f32,
+    akkord: Vec<u8>,
+    akkord_s: f32,
+    ausklang: f32,
+    vel: f32,
+}
+
+impl Default for Phrase {
+    fn default() -> Self {
+        Phrase { noten: vec![45, 49, 52, 57], halte: 0.5, luecke: 0.0, akkord: vec![45, 49, 52, 57], akkord_s: 1.5, ausklang: 1.5, vel: 0.8 }
+    }
+}
+
+fn spiele_alles<const N: usize>(p: &mut Programm<N>, bpm: f64, fest: &[(usize, f32)], fahren: &[usize], eingang: &Option<Vec<(f32, f32)>>, ph: &Phrase) -> Vec<(f32, f32)> {
     let mut x: Vec<(f32, f32)> = Vec::new();
     p.setze_takt(0.0, bpm / 60.0 / 48_000.0);
     for (n, w) in fest {
@@ -57,7 +78,7 @@ fn spiele_alles<const N: usize>(p: &mut Programm<N>, bpm: f64, fest: &[(usize, f
     }
     let gesamt: f32 = match eingang {
         Some(e) => e.len() as f32 + 1.5 * 48_000.0,
-        None => 5.0 * 48_000.0,
+        None => (ph.noten.len() as f32 * (ph.halte + ph.luecke) + if ph.akkord.is_empty() { 0.0 } else { ph.akkord_s } + ph.ausklang) * 48_000.0,
     };
     let spiele = |p: &mut Programm<N>, s: f32, x: &mut Vec<(f32, f32)>| {
         for _ in 0..(s * 48_000.0) as usize {
@@ -76,15 +97,18 @@ fn spiele_alles<const N: usize>(p: &mut Programm<N>, bpm: f64, fest: &[(usize, f
             x.push(p.sample_stereo());
         }
     } else {
-        for n in [45u8, 49, 52, 57] {
-            p.note_an(n, 0.8);
-            spiele(p, 0.5, &mut x);
+        for &n in &ph.noten {
+            p.note_an(n, ph.vel);
+            spiele(p, ph.halte, &mut x);
             p.note_aus(n);
+            if ph.luecke > 0.0 { spiele(p, ph.luecke, &mut x); }
         }
-        for n in [45u8, 49, 52, 57] { p.note_an(n, 0.8); }
-        spiele(p, 1.5, &mut x);
+        if !ph.akkord.is_empty() {
+            for &n in &ph.akkord { p.note_an(n, ph.vel); }
+            spiele(p, ph.akkord_s, &mut x);
+        }
         p.alle_aus();
-        spiele(p, 1.5, &mut x);
+        spiele(p, ph.ausklang, &mut x);
     }
     x
 }
@@ -92,7 +116,7 @@ fn spiele_alles<const N: usize>(p: &mut Programm<N>, bpm: f64, fest: &[(usize, f
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     if a.len() < 3 {
-        eprintln!("usage: render GRAPH.json OUT.wav [N=VALUE ...] [~N ...] [--eingang IN.wav] [--bpm N] [--wurzel DIR]");
+        eprintln!("usage: render GRAPH.json OUT.wav [N=VALUE ...] [~N ...] [--eingang IN.wav] [--bpm N] [--wurzel DIR] [--noten N,..] [--halte S] [--luecke S] [--akkord N,..|-] [--akkord-s S] [--ausklang S] [--vel V]");
         std::process::exit(2);
     }
     let mut fahren: Vec<usize> = Vec::new();
@@ -100,6 +124,7 @@ fn main() {
     let mut eingang: Option<Vec<(f32, f32)>> = None;
     let mut bpm = 120.0f64;
     let mut wurzel: Option<std::path::PathBuf> = None;
+    let mut ph = Phrase::default();
     let mut args = a[3..].iter();
     while let Some(r) = args.next() {
         if r == "--eingang" {
@@ -109,6 +134,24 @@ fn main() {
         }
         if r == "--wurzel" {
             wurzel = Some(args.next().unwrap_or_else(|| { eprintln!("--wurzel needs a directory"); std::process::exit(2) }).into());
+            continue;
+        }
+        if matches!(r.as_str(), "--noten" | "--akkord" | "--halte" | "--luecke" | "--akkord-s" | "--ausklang" | "--vel") {
+            let v = args.next().unwrap_or_else(|| { eprintln!("{r} needs a value"); std::process::exit(2) });
+            let zahl = |v: &str| -> f32 { v.parse().ok().filter(|z: &f32| z.is_finite() && *z >= 0.0).unwrap_or_else(|| { eprintln!("{r}: a non-negative number, got {v:?}"); std::process::exit(2) }) };
+            let liste = |v: &str| -> Vec<u8> {
+                if v == "-" { return vec![]; }
+                v.split(',').map(|n| n.trim().parse::<u8>().ok().filter(|n| *n < 128).unwrap_or_else(|| { eprintln!("{r}: MIDI notes 0..127 separated by commas, got {v:?}"); std::process::exit(2) })).collect()
+            };
+            match r.as_str() {
+                "--noten" => ph.noten = liste(&v),
+                "--akkord" => ph.akkord = liste(&v),
+                "--halte" => ph.halte = zahl(&v),
+                "--luecke" => ph.luecke = zahl(&v),
+                "--akkord-s" => ph.akkord_s = zahl(&v),
+                "--ausklang" => ph.ausklang = zahl(&v),
+                _ => ph.vel = zahl(&v).min(1.0),
+            }
             continue;
         }
         if r == "--bpm" {
@@ -127,7 +170,7 @@ fn main() {
     let json = std::fs::read_to_string(&a[1]).expect("graph not readable");
     let mut b = uebersetze_breit_mit_wurzel(&json, 48_000.0, wurzel.as_deref()).unwrap_or_else(|e| { eprintln!("graph invalid: {e}"); std::process::exit(2) });
     // a graph of 17..=32 voices (wide sampler instruments) runs on the wide program, every other graph on the narrow one
-    let x = je_breite!(mut b, p => spiele_alles(p, bpm, &fest, &fahren, &eingang));
+    let x = je_breite!(mut b, p => spiele_alles(p, bpm, &fest, &fahren, &eingang, &ph));
     let spitze = x.iter().fold(0f32, |m, (l, r)| m.max(l.abs()).max(r.abs()));
     let mut f = std::fs::File::create(&a[2]).expect("out not writable");
     let daten = (x.len() * 4) as u32;

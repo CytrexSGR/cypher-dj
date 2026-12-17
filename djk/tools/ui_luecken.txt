@@ -1,0 +1,62 @@
+# Frozen gaps: routes of the page server that have no caller in djk/ui/public yet and carry no nurAgent mark.
+# Checked by djk/ui/tests/ui_aufrufer_pflicht.test.mjs; the list may only shrink (djk/tools/ci/ui_gaps_nur_weniger.py, called from sieb.sh).
+# Format: METHOD /path # CATEGORY # reason. Paths only, no line numbers; a parameter is written :x like the guard names the route.
+#   NUTZER    the owner should be able to do this by hand: the UI follows, the line goes away when the caller exists
+#   ERGEBNIS  the agent computes it, the page should show the result
+#   UNKLAR    needs a decision first
+#   NUR_AGENT confirmed as agent-only, but it cannot carry the nurAgent field (a sub-route of a prefix route, see ui_unterrouten.txt)
+# Never add a line: a new route needs a UI caller, or nurAgent with a reason at its registration. A line whose route got a caller is struck by
+# djk/tools/pins_follow_up.sh (the test reports it as [pin]); a line whose route is gone must be deleted by hand.
+
+# NUTZER
+POST /kits/stimmen # NUTZER # tune a kit to the project key (after Strudel W4-A)
+GET /harmonie # NUTZER # chord track: current chord (after Strudel R1)
+POST /harmonie # NUTZER # chord track: text field, bars per chord, key, start on bar or phrase (after Strudel R1)
+POST /modul/blend # NUTZER # blend slider per stem, also as a ramp (stems_view.js)
+GET /mediathek/anschluss # NUTZER # next track panel at the deck with an energy switch
+POST /kits/klang_einstellen # NUTZER # kit sound per pad: the Strudel machine builds it (W1-C, W1-D), not built twice
+POST /kits/pad_bearbeiten # NUTZER # cut a kit pad: behaviour changes in Strudel W1-C, decide after W1-D
+POST /proj/mix/noten_vorschlag # NUTZER # note variants key on MIDI tracks, the candidates run into the mix round
+POST /vox/transkript # NUTZER # transcribe key in the cut strip of the sampler (schnitt_streifen.js)
+GET /plugins/live/:gruppe/parameter # NUTZER # plugin parameters of the live instruments (plugin_device.js with another path)
+POST /plugins/live/:gruppe/param # NUTZER # plugin parameters of the live instruments with a morph ramp
+POST /schuss/schneiden # NUTZER # pad shot from the running track: cut key at the deck
+POST /schuss/spielen # NUTZER # pad shot: two fire keys, the receipt (kein_hoerschein, tempo_passt_nicht) must show
+GET /hoeren # NUTZER # level matching: key at the trim knob with an EQ and bass swap hint
+POST /kits/aus_dateien # NUTZER # kit from files: part of Strudel W4-A
+GET /tracker/text # NUTZER # pattern as text in the tracker: show and copy
+POST /tracker/text # NUTZER # pattern as text in the tracker: apply
+POST /maschine/werkboxen # NUTZER # create the factory boxes of the machine (menu item in platz.js)
+POST /deck/loop/sichern # NUTZER # save a deck loop into the loop library (deck_griffe.js)
+POST /proj/jam/zurueck # NUTZER # jam: back from bar N in the take list (werkbank/jam.js)
+POST /bibliothek/quellen/weg # NUTZER # remove a sample source with a question (after Strudel W1-E)
+POST /vox/loop # NUTZER # build a loop from words
+POST /seq/text # NUTZER # pattern as text in the SEQ deck
+GET /seq/stand # NUTZER # pattern as text in the SEQ deck: state read
+POST /maschine/text # NUTZER # pattern as text in the groove machine
+POST /sampler/instrument/sfz/export # NUTZER # SFZ export: menu item at the instrument
+POST /sampler/ton/loeschen # NUTZER # delete a tone in the library
+POST /graphen/modulation # NUTZER # save the modulation list as an instrument (modulation panel)
+
+# ERGEBNIS
+POST /proj/lautheit # ERGEBNIS # loudness per track and sum (LUFS, true peak) in the export dialog and the mixer strip
+POST /analyse/referenz/kicks # ERGEBNIS # kick ranking against the reference with a listen key (werkbank/analysis.js)
+POST /analyse/referenz/groove # ERGEBNIS # groove card of the reference (bass and drums) in the same window
+GET /vox/regionen # ERGEBNIS # spoken words and regions over the waveform, needs transcribing first
+GET /vox/woerter # ERGEBNIS # spoken words over the waveform with a search field
+GET /presets/hoerbank/urteile # ERGEBNIS # verdict column and filter in the preset browser (sektion_presets.js)
+GET /proj/jam/schritte # ERGEBNIS # step map with findings (deep on deep, no hole) under the jam grid
+GET /inhalt/analyse # ERGEBNIS # analysis row in the track detail: tempo, beats, key, sections (browse_detail.js)
+GET /inhalt/:x # ERGEBNIS # analysis row in the track detail
+GET /inhalt/:x/:x # ERGEBNIS # analysis row in the track detail
+GET /klaenge/karte # ERGEBNIS # counts per type and pack on the browser tabs
+GET /oszi # ERGEBNIS # click suspicion and pump depth as a warning in the mixer
+
+# UNKLAR
+POST /quellen/einlesen # UNKLAR # not checked whether the page starts the read by itself
+POST /geraete/latenz # UNKLAR # latency measurement assistant: big, low value, only the owner can patch the cable loop
+
+# NUR_AGENT
+POST /presets/suche # NUR_AGENT # sub-route of a prefix route (cannot carry nurAgent): the agents preset search
+GET /presets/suche/schema # NUR_AGENT # sub-route of a prefix route (cannot carry nurAgent): the schema of the agents preset search
+GET /presets/register/pruefen # NUR_AGENT # sub-route of a prefix route (cannot carry nurAgent): the register check the agent runs

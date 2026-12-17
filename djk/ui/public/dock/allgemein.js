@@ -6,7 +6,7 @@
 import { mk, knopfEl, farbFeld, meterEl, aufKnopf, chipEl, baueReihen, kartenMenueWeicht } from './blocks.js';
 import { neuerDrehknopf } from './drehknopf.js';
 
-const FREI = 'button, input, select, .w-dreh';
+const FREI = 'button, input, select, .w-dreh, .w-level';
 
 /** Mount the generic cards of a host (host.modell is a function). Returns nothing; the host drives it through its beimProjekt hook. */
 export function montiereKarten(host, T) {
@@ -88,13 +88,13 @@ export function allgemeineKarte(werk, karte, karten = new Map()) {
   }
   let plus = null;
   if (karte.plus) {
-    plus = knopfEl('w-chip-teil w-chip-plus', 'karte-plus', T.plus, karte.plus.titel);
+    plus = knopfEl('w-chip-teil w-chip-plus chip', 'karte-plus', T.plus, karte.plus.titel);
     plus.disabled = !!karte.plus.aus;
     plus.addEventListener('click', (ev) => { ev.stopPropagation?.(); aktionen.plus?.(id, plus); });
     kopf.append(plus);
   }
   if (karte.wechsel) {
-    const w = knopfEl('w-karte-knopf', 'karte-wechsel', T.wechsel, karte.untertitelArt === 'effekt' ? 'Change the effect of this return' : 'Change the instrument of this channel');
+    const w = knopfEl('w-karte-knopf tb tb-klein', 'karte-wechsel', T.wechsel, karte.untertitelArt === 'effekt' ? 'Change the effect of this return' : 'Change the instrument of this channel');
     w.addEventListener('click', (ev) => { ev.stopPropagation?.(); aktionen.wechsel?.(id, w); });
     kopf.append(w);
   }
@@ -153,7 +153,7 @@ export function allgemeineKarte(werk, karte, karten = new Map()) {
     for (const c of chips) {
       const t = k.teile.find((x) => x.teil === c.teil);
       if (!t) continue;
-      c.b.classList.toggle('aus', !t.an);
+      c.b.classList.toggle('aus', !t.an); c.b.classList.toggle('an', !!t.an);   // on = lit in the colour of the card (chip master), off = dimmed
       let titel = t.titel;
       if (c.gr) {
         const db = aktionen.gr?.(id, c.teil);

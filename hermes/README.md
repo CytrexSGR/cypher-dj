@@ -11,11 +11,11 @@ What the profile carries:
 
 - **The studio's tools.** The MCP server `djk/hand/hand.ts` of this checkout, with all its tools. Hermes keeps them behind
   its tool search, so the model loads only the ones it needs.
-- **Seven skills**, from the folder [`skills/`](../skills/) of this repository (the installer copies them into the
+- **Eight skills**, from the folder [`skills/`](../skills/) of this repository (the installer copies them into the
   profile). `djk-live` (playing together with you over the decks), `djk-jam` (jamming in a module with eight tracks and scenes), `djk-production` (building a track in the arrangement),
   `track-analysis` (turning a recording into loops, stems and cue points), `djk-craft` (what to play: genres, grooves, bass,
   chords and melody, sequences, arrangement, sound and mix, as cards with patterns that play), `djk-measure` (which meter
-  answers which question about the sound) and `djk-set` (the library, a USB stick for CDJ players and the broadcast).
+  answers which question about the sound) `djk-set` (the library, a USB stick for CDJ players and the broadcast) and `djk-release` (a finished track to delivery files: loudness, format, tags, cover).
 - **An operating manual for the model** ([`SOUL.md`](music/SOUL.md)): its role in the room (it plays, you steer), how a
   piece comes about from the brief to the arc, how to work with your ear (what plays and what you like stays, a wish is
   about one element, a remark is a direction for the next phrase), the levels it keeps, the rules of the studio (read
@@ -57,7 +57,7 @@ Everything else the agent wrote into its installed skills (an edited file, a new
 copies each file you or the agent changed, and each file it did not install, to `~/.hermes/profiles/music/skills-local-<date>/`
 (same paths as in the skills), and prints the list and the folder. It knows what it installed from
 `skills/.djk-installed.json`, a manifest of file hashes that it writes after every install; without that manifest (an install
-from before this change) every file that differs from the new version is copied. Only the seven studio skills are looked at.
+from before this change) every file that differs from the new version is copied. Only the eight studio skills are looked at.
 The new version is installed as shipped: read the copies and move back what you want to keep, or send it upstream. A profile
 update through Hermes itself (`hermes profile update`) does not go through this script and replaces the skill folders without
 a copy, and that includes the own notes.

@@ -20,6 +20,7 @@ import type { Oberflaeche } from '../../server.ts';
 import { loopRecErlaubt } from '../../project/taktart_live.ts';
 import { autoAusText } from '../../auto_off_text.ts';
 import { grundText } from '../../http/reasons.ts';
+import { loopdeckBereichVon } from './loopdeck.ts';
 
 export function loopOrdner(this: Oberflaeche): string { return this.opt.loops ?? loopOrdnerVorgabe(instanz()); }
 // Loop actions of the page server: rec and kit. Loading and starting loops is the loop deck (container core).
@@ -50,21 +51,40 @@ export async function tempo(this: Oberflaeche, d: Record<string, unknown>, a: ht
   }
   this.json(a, 200, { ok: true, gesendet: '/k/tempo/rampe', felder, quittung });
 }
+export const MITSCHNITT_ABGRIFFE = ['strom1', 'strom_summe', 'container/1', 'container/2', 'container/3', 'container/4', 'master'];
 // MVP 2 Scheibe 2/3 (§4.9 /k/loop/rec): REC auf C. beats: 1, 2, 4, 8, 16 oder 32 in 4/4, sonst dazu 1 und 1, 2, 4, 8 Takte des Projekt-Taktmaßes (loopRecErlaubt); Name nur syntaktisch geprüft (ob er schon
 // vergeben ist, weiß erst der Kern nach der Aufnahme: /e/mitschnitt Status 1).
 // Plan djk-hand-mcp-studio (Review): die Antwort wartet auf die Kern-Quittung (wie /regler), damit Status 6 (Stop Cypher ki_gestoppt,
 // ueberlappung, eine Tempo-Rampe im Mitschnittfenster; jedes feste Tempo ist erlaubt, core.cpp:196) beim Aufrufer ankommt statt still zu verpuffen.
 export async function loopRec(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
+  const r = await loopRecStart(this, d);
+  this.json(a, r.code, r.j);
+}
+/** The recorder route without its http answer: the answer is `{ code, j }` (W4-B: the drum rack's resample starts a take through it). */
+export async function loopRecStart(o: Oberflaeche, d: Record<string, unknown>): Promise<{ code: number; j: Record<string, unknown> }> {
   const beats = d.beats;
   const name = d.name;
-  if (!loopRecErlaubt(this.proTakt()).includes(beats as number)) return this.json(a, 400, { fehler: 'unbekannte_beats', beats });
-  if (typeof name !== 'string' || !LOOP_NAME.test(name)) return this.json(a, 400, { fehler: 'unbekannter_name', name });
-  const summe = d.summe === undefined ? 0 : d.summe === true || d.summe === 1 ? 1 : d.summe === false || d.summe === 0 ? 0 : -1;
-  if (summe < 0) return this.json(a, 400, { fehler: 'unbekannte_summe', summe: d.summe });   // 1: Strudel sum erz/1+2+3 instead of erz/1
-  const felder: Felder = { id: Number(++this.id), quelle: this.quelle(), beats: beats as number, name, summe };
-  this.kern.sende('/k/loop/rec', felder);
-  this.gesendet++;
-  this.json(a, 200, { ok: true, gesendet: '/k/loop/rec', felder, quittung: await this.warteQuittung(felder.id) });
+  if (!loopRecErlaubt(o.proTakt()).includes(beats as number)) return { code: 400, j: { fehler: 'unbekannte_beats', beats } };
+  if (typeof name !== 'string' || !LOOP_NAME.test(name)) return { code: 400, j: { fehler: 'unbekannter_name', name } };
+  // tap: quelle names it (seven values, INTERFACES 4.9); the old summe flag stays as an alias for strom_summe, both together are refused
+  if (d.quelle !== undefined && d.summe !== undefined) return { code: 400, j: { fehler: 'argument_doppelt', felder: ['quelle', 'summe'] } };
+  let abgriff = 'strom1';
+  if (d.quelle !== undefined) {
+    if (typeof d.quelle !== 'string' || !MITSCHNITT_ABGRIFFE.includes(d.quelle)) return { code: 400, j: { fehler: 'unbekannte_quelle', quelle: d.quelle } };
+    abgriff = d.quelle;
+  } else if (d.summe !== undefined) {
+    if (d.summe === true || d.summe === 1) abgriff = 'strom_summe';
+    else if (d.summe !== false && d.summe !== 0) return { code: 400, j: { fehler: 'unbekannte_summe', summe: d.summe } };
+  }
+  const felder: Felder = { id: Number(++o.id), quelle: o.quelle(), beats: beats as number, name, abgriff };
+  o.kern.sende('/k/loop/rec', felder);
+  o.gesendet++;
+  // the one recorder is busy until /e/mitschnitt of this name: the channel export queue must know it (marked before the wait, as the end event can come early)
+  const kanal = (o.proj?.zugang ? loopdeckBereichVon(o.proj.zugang) : undefined)?.kanalExport;
+  kanal?.fremd(name);
+  const quittung = await o.warteQuittung(felder.id);
+  if (!quittung || quittung.status === 6) kanal?.frei(name);   // refused or no answer: no recording runs
+  return { code: 200, j: { ok: true, gesendet: '/k/loop/rec', felder, quittung } };
 }
 // pad/<n> as the module gate sees it (export, modul_einsetzen, modul_setzen): the rows say open, or a ramp of Cypher on trim or fader is planned or running
 export function kanalGeoeffnet(this: Oberflaeche, kanal: string): boolean {

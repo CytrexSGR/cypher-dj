@@ -70,7 +70,7 @@ project.
 
 ![A device page](docs/screens/device-page-mono-synth.png)
 
-**Let an agent play the studio.** The studio is an MCP server with 151 tools, so nearly
+**Let an agent play the studio.** The studio is an MCP server with 155 tools, so nearly
 everything you can click, the agent can do too, and anything it does shows up on your page. When it cannot do something it answers
 with a reason instead of guessing, and when you grab a fader your hand wins over its automation. [Journey 5](docs/journeys/j5-agent.md):
 connect an agent, see what it can do, take a control back, Stop Cypher.
@@ -81,9 +81,9 @@ connect an agent, see what it can do, take a control back, Stop Cypher.
   once, take the command and path from that line (it names the bundled node), or from a checkout:
   `claude mcp add --scope user djk-hand -- node /path/to/cypher-dj/djk/hand/hand.ts --seite http://127.0.0.1:47300`.
   Start the studio first; without it every tool answers that the page cannot be reached.
-- **Skills.** The folder [`skills/`](skills/) holds seven skills that teach an agent the studio and the music. Copy a folder into
+- **Skills.** The folder [`skills/`](skills/) holds eight skills that teach an agent the studio and the music. Copy a folder into
   the skills folder of your agent (for Claude Code `.claude/skills` in your home directory).
-- **Hermes Agent.** [Hermes](https://github.com/NousResearch/hermes-agent) gets a ready profile `music` with the tools, the seven
+- **Hermes Agent.** [Hermes](https://github.com/NousResearch/hermes-agent) gets a ready profile `music` with the tools, the eight
   skills and an operating manual for the model, installed by one script and run on any model: [`hermes/`](hermes/README.md). It
   needs a source checkout; the package ships the skills only.
 - **Stop Cypher.** The button in the top bar refuses the agent's writes until you press `Release`. The agent cannot press it.
@@ -112,14 +112,14 @@ connect an agent, see what it can do, take a control back, Stop Cypher.
 
 - 4 decks, 3 Strudel pattern channels (up to 8 streams), 2 loop decks, a SEQ pattern deck and 8 STUDIO instrument tracks, on one clock.
 - An arrangement of up to 128 tracks, 16 group tracks and 8 returns.
-- 488 factory presets for our own devices, 440 of them Cypher Modular graphs, built from 72 block types.
-- Instruments: Mono Synth, Poly Synth, Neuro Bass, Kraken, Greif, Hydra, Sylphe, Phoenix, Drums 909, Drums 808, Drum Synth, Kick
+- 512 factory presets for our own devices, 464 of them Cypher Modular graphs, built from 81 block types.
+- Instruments: Mono Synth, Poly Synth, Neuro Bass, Kraken, Greif, Hydra, Sylphe, Phoenix, Golem, Drums 909, Drums 808, Drum Synth, Kick
   Synth, the TAKT-16 and RB-338 groove machines, a sampler and multisample instrument, and two slots of Surge XT.
 - Effects: Cypher EQ, Cypher Hall, Cypher Comp, Cypher Saturation (also as VST3), Cypher Remix, a limiter, a tempo-synced delay,
   Filterbox and more effect graphs. Third-party VST3 and LV2 plug-ins run through Carla.
 - Controllers: Traktor Kontrol S8, Maschine MK2, Akai APC20, Novation Launch Control 3, Akai LPD8, any class-compliant MIDI
   controller, and a tablet in your home network as a touch view.
-- 7 skills with 184 cards, a Hermes profile, 6 journeys and a spectrum analyser of 29 bands.
+- 8 skills with 184 cards, a Hermes profile, 6 journeys and a spectrum analyser of 29 bands.
 
 ## Labs
 
@@ -134,6 +134,7 @@ Features with a control in the page:
 - Collections (named lists of samples, presets, devices)
 - FX unit 3: the remix graph as insert on any channel
 - Take a running deck loop into a loop cell
+- Record a mixer channel or the master into a loop deck track
 - Loop sets (saved arrangements of cells)
 - Strudel pattern library
 - Export a deck loop as a live module, stems follow in the background
@@ -177,7 +178,7 @@ Features without a control in the page (hardware, operations, or only reachable 
 - Cypher Labor (experimental block)
 - Device tool `geraete_lage` (audio and MIDI inputs)
 - Demo overlay on the page (`ansage`)
-- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`, `djk-set`)
+- Agent skills shipped with the public package (`djk-live`, `djk-jam`, `djk-production`, `track-analysis`, `djk-craft`, `djk-measure`, `djk-set`, `djk-release`)
 - Hermes Agent profile `music` (`hermes/`): the studio's agent as a ready profile for any model
 - Command-line player for the agent (`player_cli`)
 - Emergency guide
@@ -205,7 +206,7 @@ The main ones; the full list is in [docs/features.md](docs/features.md#known-lim
   second device on a real network.
 - Third-party plugins (VST3, LV2) run in their own host processes through Carla, at most eight effect hosts at a time; most
   commercial plugins have no Linux build and need yabridge and Wine.
-- Takes and comping are proven by a tour step in the exported audio, but a person has not yet judged a comp by ear.
+- Takes and comping are proven by a tour step in the exported audio, and slice 1 of takes and comping was heard by the owner on 2026-11-04; the comp proof in the exported audio is a tour step.
 - Time signatures are n/4 only, 2/4 to 12/4. Eighth meters such as 6/8 are not built.
 - Human and agent are told apart by a label on localhost. That is a convention, not a security boundary: do not expose the ports to
   a network. Since 2026-12-07 a web page open in your browser on another site is refused by the hub and the cue server (Origin and Host

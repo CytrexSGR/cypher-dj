@@ -14,7 +14,7 @@ import { main as erneuernMain } from '../tool/bar_erneuern.ts';
 import { TAKT_BASIS, erneuereTaktGraphen, schreibeTakt, taktGraph, taktName, taktPanel } from '../sampler/bar.ts';
 
 // sha256 of paneele/takt-stimme.json: the light voice keeps the knobs, so the panel does not change
-const PANEL_SHA = 'e8699fe7165af9e308d45ee0ec7b8088e97d7ddd4b3702f3eaedbacf08b23a0d';
+const PANEL_SHA = '8964fa0a842d7f51962cd3093c58d448f0b9138b890e567f58a42936ac51adef';
 const wurzeln = [];
 function neueDirs() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'takt-t3-'));

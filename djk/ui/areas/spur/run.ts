@@ -10,7 +10,7 @@ import { kompiliereBogen } from '../../bogen.ts';
 import { abBeat } from '../../deck_operation.ts';
 import { FEHL_STATUS } from '../../hand_operation.ts';
 import { istStromZeile } from '../../stream_alias.ts';
-import { pruefeSpur, plane, oeffnetKanal, beatZuMono, wirtRuf, faelligeMuster, SPUR_NAME, STROM_ZIEL, MAX_TAKT, type MusterPlan, type Fahrt } from '../../track.ts';
+import { pruefeSpur, plane, beatZuMono, wirtRuf, faelligeMuster, SPUR_NAME, STROM_ZIEL, MAX_TAKT, type MusterPlan, type Fahrt } from '../../track.ts';
 import { planeDurchlauf, type Spur } from '../../track.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { ALLE_STROEME, istBkStrom } from '../../../contract/streams.ts';
@@ -124,9 +124,7 @@ export async function spurStart(this: Oberflaeche, d: Record<string, unknown>, a
       const st = this.stromVonZielOffen(f.ziel);
       if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, ziel: f.ziel, text: autoAusText(st) });
     }
-    // 1.12 S7: for a loop over two passes, so that the seam (end of pass k → start of pass k+1) is checked from the start
-    const p = oeffnetKanal(this.stand.regler, schleife ? [...g.teile, ...planeDurchlauf(r.spur, g.ende_beat, 0, 0, this.proTakt()).teile] : g.teile);
-    if (p) return this.json(a, 409, { fehler: 'kein_hoerschein', pfad: p, text: 'this track opens a closed channel; Cypher may not (Plan Hand D8)' });
+    // Owner decision 2026-12-16: a track of Cypher may open a closed channel (the Plan Hand D8 lock is gone, like the fader lock); the ramp rule stays
   }
   const abstand = ankerAbstand(anker, u.beat, proTaktA, r.spur.fahrten.length ? Math.min(...r.spur.fahrten.map((f) => f.ab_takt)) : 1);   // W25 F3
   if (nachName !== undefined) delete abstand.hinweise;   // chaining puts the anchor at the end of the running arc on purpose: no "anchor sooner" advice
@@ -276,9 +274,6 @@ export async function spurAendern(this: Oberflaeche, d: Record<string, unknown>,
       const st = this.stromVonZielOffen(f.ziel);
       if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, ziel: f.ziel, text: autoAusText(st) });
     }
-    const g = planeDurchlauf(r.spur, ab, 0, 0, this.proTakt());
-    const p = oeffnetKanal(this.stand.regler, [...g.teile, ...planeDurchlauf(r.spur, g.ende_beat, 0, 0, this.proTakt()).teile]);
-    if (p) return this.json(a, 409, { fehler: 'kein_hoerschein', pfad: p, text: 'this change opens a closed channel; Cypher may not (Plan Hand D8)' });
   }
   s.naechste = r.spur;
   this.spurenSichern();

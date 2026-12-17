@@ -1,6 +1,6 @@
 ---
 name: djk-set
-description: 'Use when a set is prepared in the cypher-dj studio away from the live play: adding music folders to the media library and caring for it (doubles, broken or missing files), getting tracks analysed and ready, building a set or a collection, putting a set on a USB stick for CDJ players, or broadcasting the studio master to an Icecast server or OBS. Also when one of these was refused (stufe_zu_niedrig, ki_gestoppt, musik_laeuft, plan_veraltet, bestaetigung_fehlt, sendung_agent_gesperrt, obs_agent_gesperrt) or when a stick, a scan or a broadcast does not behave. Not for playing over running decks (djk-live), not for cutting loops or checking a beat grid (track-analysis), not for judging how it sounds (djk-measure).'
+description: 'Use when a set is prepared in the cypher-dj studio away from the live play: adding music folders to the media library and caring for it (doubles, broken or missing files), getting tracks analysed and ready, building a set or a collection, bringing a freshly exported track into the library, putting a set on a USB stick for CDJ players, or broadcasting the studio master to an Icecast server or OBS. Also when one of these was refused (stufe_zu_niedrig, zu_schnell, ki_gestoppt, musik_laeuft, plan_veraltet, format_nicht_unterstuetzt, bestaetigung_fehlt, sendung_agent_gesperrt, obs_agent_gesperrt) or when a stick, a scan or a broadcast does not behave. Not for playing over running decks (djk-live), not for cutting loops or checking a beat grid (track-analysis), not for judging how it sounds (djk-measure), not for mixing or mastering a track (djk-production).'
 ---
 
 # djk set: preparing a set, a stick and a broadcast
@@ -13,7 +13,7 @@ that sends the master out. The page server decides; you read its refusal.
 
 **Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
 
-## Three rules that hold for every tool here
+## Four rules that hold for every tool here
 
 1. **A key has a level: read, write, destructive.** A call above the level of your key is refused with `stufe_zu_niedrig`
    (403, with `braucht` and `hat`). Do not retry; tell the human which level is missing. Reading calls of a tool
@@ -21,7 +21,11 @@ that sends the master out. The page server decides; you read its refusal.
 2. **Stop Cypher** (the brake on the page) refuses every write of yours with `ki_gestoppt` (409). Wait; do not look for
    another route. Reads still work.
 3. **Destructive means ask the human first**, in one sentence, with the count and the names the refusal gave you. The
-   server asks too (`bestaetigung_fehlt`), but its question is for you, not for the human.
+   server asks too (`bestaetigung_fehlt`), but its question is for you, not for the human. Destructive here: `cdj_export`,
+   `cdj_leeren`, `kollektion_aendern loeschen`, `kits loeschen`.
+4. **Writes are rationed.** Per key: 20 writes in a burst, refilled at 2 per second; only 3 for the destructive and
+   exporting calls above, refilled at one per 20 seconds. Over it: 429 `zu_schnell` with `wieder_in_ms`. Sleep that long
+   and send again; a series of `set_lege`, `ausblenden` or stick calls is where it bites, so pace it.
 
 ## What do you want to do
 
@@ -33,8 +37,10 @@ that sends the master out. The page server decides; you read its refusal.
 | see what is prepared, run the night preparation | `vorbereitung` | read / write | below, "Preparation" |
 | make one track or a whole set loadable on a deck | `vorbereiten`, `set_vorbereiten` | write | below |
 | find tracks | `bibliothek`, `stoebern`, `verwandt`, `tags` | read | `references/library-and-preparation.md` |
+| find the next track for a running or chosen one | `anschluss` | read | below, "Set" |
+| bring a finished export into the library | `import_datei`, `vorbereiten` | write | below, "From a finished file" |
 | build or read a set | `sets`, `set_zeige`, `set_lege` | read / write | below, "Set" |
-| keep samples, presets, devices in a list | `kollektionen`, `kollektion_aendern` | read / write | below, "Collections" |
+| keep samples, presets, devices in a list | `kollektionen`, `kollektion_aendern` | read / write; `loeschen` destructive, **ask first** | below, "Collections" |
 | put a set on a USB stick | `cdj_sticks`, `cdj_zuordnung`, `cdj_plan`, `cdj_export`, `cdj_bericht` | read / write / destructive | below, "CDJ stick" |
 | empty a stick | `cdj_leeren` | destructive, **ask first** | below |
 | send the master to Icecast | `sendung` | write | below, "Broadcast" |
@@ -54,14 +60,16 @@ The media library is the list of music folders the studio knows. Reading it neve
 - One scan runs at a time: `ordner_scan_laeuft` (409). Poll `stand`, do not start a second one. `ordner_unerreichbar`
   (409): the folder is not mounted or not readable; ask the human to check the drive. `argument_ungueltig` (400): a
   field is wrong or belongs to another action.
-- `bibliothek_bauen` is a different registry: the sample catalogue (folders below home, `/media/<user>`, `/mnt`). A
-  track folder goes to `bibliothek_ordner`, not there.
+- Two registries, not one: `bibliothek_ordner` feeds the track catalogue (the `material_id`s of your set). `bibliothek_bauen`
+  builds the sample catalogue (folders below home, `/media/<user>`, `/mnt`). A track folder goes to `bibliothek_ordner`, a
+  sample folder to `bibliothek_bauen`.
 - `bibliothek_pflege {aktion: "bericht", max?}` (1 to 200, default 50 per class) reads the whole library (about 2 s,
   cached for 60 s). Classes: `gleiche_datei` (same file), `gleicher_klang` (same sound: one to keep, the copies, and a
   `wirkt` flag), `fassungen` (versions, remixes: **not** doubles, leave them), `kaputt`, `ohne_angaben`, `unerreichbar`,
   `ausgeschlossen`, and the list `ausgeblendet`.
 - `ausblenden` / `einblenden {material_ids}` (1 to 2000 ids of 16 hex characters) hides or shows copies in the library browser. It is reversible and touches no file. **Ask the human first, with the list of the copies you would hide and
-  the one you keep.** There is no tool that moves, deletes or tags files; if the human wants a file gone, say so.
+  the one you keep.** `bibliothek_pflege` never moves, deletes or tags a file; if the human wants a file gone, say so.
+  The separate tool `tags` writes tags into the studio's own store, never into the file.
 
 ## Preparation: two different things
 
@@ -70,37 +78,54 @@ The media library is the list of music folders the studio knows. Reading it neve
   It also puts the whole set at the front of the night queue. Two runs at once: `ausgelastet` (429), wait. A track is
   loadable when `stoebern` or `set_zeige` shows `status: ready`; `laden {deck, material_id}` then puts it on a deck.
 - **Browser layers and waveforms:** the night run, tool `vorbereitung`. It fills tempo, beats, bars, key, mood, loudness,
-  chords and the waveforms the library browser shows. It never renders.
+  chords, section suggestions and the waveforms the library browser shows. It never renders; `eins` (re-checking bar one)
+  does not run at night either.
   - `{aktion: "stand"}` reads one line ("412 of 6 418 prepared tonight, 3 errors, paused: music") and the fields
-    `auftrag {offen, laeuft, fertig, fehler, ohne_datei, ausgeschlossen, gesamt}`, `lauf`, `timer`, `pause`.
-  - `start {jobs?}` (1 to 3) starts a run or joins the running one. `stopp` ends it. `pause {an?}` pauses (default
+    `auftrag {offen, laeuft, fertig, fehler, ohne_datei, ausgeschlossen, ohne_takt, gesamt}`, `lauf`, `timer`, `pause`. `ohne_takt`
+    means no beat was found: counted apart, not an error.
+  - `start {jobs?}` (1 to 3) starts a run (`gestartet: true`) or joins the running one (`beigetreten: true`). `stopp` ends it. `pause {an?}` pauses (default
     `true`, also stops a run); `{an: false}` lifts the pause.
   - `auftrag {material_ids, prioritaet?, neu?}` puts up to 2000 tracks into the queue. `prioritaet`: `jetzt` (default),
-    `ordner`, `set`, `zuletzt`, `bestand`. `neu: true` queues failed ones again.
+    `ordner`, `set`, `zuletzt`, `bestand`. `neu: true` queues `fehler` and `ohne_takt` tracks again.
   - `fehler {max?}` (1 to 1000, default 100) lists what failed.
-  - The run waits until the studio has been silent for 10 minutes; `pause_grund` says why it does not run (`musik`,
-    `pause`, a CDJ export, or the core being off). A track shorter than 90 s or longer than 20 min is excluded. That is
-    normal, not a fault.
+  - The run waits at its own gate until the studio has been silent for 10 minutes, so `start` during music still answers
+    200 with `gestartet: true`: it waits, you do not retry. `pause_grund` says what holds it: `musik` (less than 600 s of
+    silence), `cdj` (a stick export runs and wins), `kern` (the core runs but its silence flag is missing or stale: counts
+    as music), `pause` (the pause is set: nothing starts, `gestartet: false`; lift it with `{an: false}`). A core that
+    is off counts as silent. A track shorter than 90 s or longer than 20 min is excluded. That is normal, not a fault.
   - Refusals: `argument_ungueltig`, `mid_ungueltig` (400), `aktion_unbekannt` (400), `vorbereitung_unbekannt` (404),
     `vorbereitung_fehler` (500).
 
 ## Set and collections
 
 - `sets` lists the sets; `set_zeige {slug}` shows one with a summary (tracks, duration, bpm min/max/median, Camelot keys,
-  genres, status counts). `set_lege {slug, material_id, name?}` appends a track and creates the set when `name` is given
-  (otherwise `unbekannt` 404). A track already in it is answered `schon_drin`. A slug is `a-z 0-9 -`, up to 48
-  characters; a name 1 to 80.
+  genres, status counts); each entry carries `status` and, when `ready`, `laden_mid` for `laden`. `set_lege {slug,
+  material_id, name?, notiz?}` appends a track and creates the set when `name` is given (otherwise `unbekannt` 404). A
+  track already in it is answered `schon_drin`. A slug is `a-z 0-9 -`, up to 48 characters; a name 1 to 80.
+- `anschluss {deck | material_id, energie?: halten|heben|senken}` is the track finder: which library tracks fit after
+  that one, ranked by tempo, Camelot move and energy. Use it to choose the next entry of a set. What it offers is a
+  suggestion; whether it works in the room is the human's ear.
 - Refusals: `art_passt_nicht` (400: a loop or sample is not a track), `liste_busy` (409, try again),
   `json_kaputt` (409).
--
-- **Collections are not sets.** `kollektionen` holds samples (`sha`, 64 hex), presets (`id`), devices (`geraet`) and boxes
+- **Four kinds of collection, do not mix them up.** `sets` are DJ track lists. `kollektionen` bundle samples, presets, devices
+  and boxes. `loopdeck sets` hold loop states, and `aufbau` and `szene` hold saved live states: those two belong to
+  `djk-live`.
+- `kollektionen` holds samples (`sha`, 64 hex), presets (`id`), devices (`geraet`) and boxes
   (`box`, `slug`). `kollektion_aendern` has the actions `neu`, `posten` (`hinzu` and/or `weg`), `umbenennen`, `loeschen`;
   `erwartet` is the `geaendert` stamp you read, and `veraltet` (409) means someone changed it: read again. At most 500
-  items per collection and 200 collections.
+  items per collection and 200 collections, a name up to 64 characters.
 - You may add to any collection. You may remove items from, rename or delete **only collections you made yourself**;
-  others answer `nur_andreas_kollektion` (403). `favourites` and `recently-used` are fixed (`feste_kollektion`, 409). A
-  deleted collection goes to the wastebasket, but **ask the human first** before any `loeschen` or `weg` that removes
-  something he put there.
+  others are refused with 403 (the text names the human as owner). `favourites` and `recently-used` are fixed
+  (`feste_kollektion`, 409). `loeschen` is destructive: the collection goes to the wastebasket, but **ask the human
+  first** before it, and before any `weg` that removes something he put there.
+
+## From a finished file to the set
+
+A track the human has exported (the file comes from `djk-production`) is not yet in the library. Hand-over: the file lies
+in a folder you can name; `import_datei {pfad, ziel?}` takes it (`ziel` `auto`, `bibliothek` or `projekt`; a path outside
+the allowed folders is `pfad_ausserhalb`); `vorbereiten {material_id}` makes it loadable; then `set_lege`, or
+`cdj_zuordnung hinzu {shas}` for a stick. Done when `set_zeige` shows `status: ready` for it. A recording of a live set
+goes the other way (`mix_aufnahme`, see `djk-live` and `track-analysis`).
 
 ## CDJ stick: plan, export, report
 
@@ -121,7 +146,9 @@ FAT16, HFS+.
    after that `hand_frist` 504, call `cdj_bericht` or plan again). It does not touch the stick. Refusals: `stick_voll`,
    `zu_viele_tracks` (more than 2500), `stick_nur_lesen`, `stick_fremd`, `stick_dateisystem`. A track that cannot go is
    listed as `abgelehnt` with a reason (`track_ohne_datei`, `format_nicht_unterstuetzt`, `datei_zu_gross`, `kein_raster`,
-   `pfad_zu_lang`, `name_unzulaessig`, `material_mehrdeutig`).
+   `pfad_zu_lang`, `name_unzulaessig`, `material_mehrdeutig`). `format_nicht_unterstuetzt` is the one you can avoid: the
+   players read only part of the formats (table in `references/cdj-stick.md`); a delivery master of 48 kHz in 32 bit
+   float does not go on a stick, a 44.1 kHz FLAC or WAV in 16 or 24 bit does.
 5. **`cdj_export {stick, plan}`** writes it (destructive level: it copies music and writes the stick database). Answer
    202 `{lauf, unit, stick, plan}`; the run goes on without you. Order of the checks: `plan_fehlt`, `plan_veraltet` (the
    plan or the assignment changed since: plan again), `bestaetigung_fehlt` (409, with `anzahl` and `namen`: the plan
@@ -149,7 +176,7 @@ Targets and passwords live on the page only. You never see or set a password; `z
 (`geheim` only says set or not).
 
 - `sendung {aktion: "ziele"}` lists the targets. `stand` says whether it is on air (`laeuft`, per target `zustand`,
-  `kbit_s`, `hoerer`). `verlauf` lists the last 20 broadcasts. `start {ziele?}` starts (without `ziele`: the targets
+  `kbit_s`, `hoerer`); after an end it carries `beendet {grund, detail, um}`: read the reason before you start again. `verlauf` lists the last 20 broadcasts. `start {ziele?}` starts (without `ziele`: the targets
   marked as selected). `stopp {ziel?}` stops. `titel {titel}` sets the title shown to listeners (up to 200 bytes; `null`
   returns to the deck's track; a manual title wins over the deck).
 - **A start on a real server needs a switch on the page** (`agent_darf_starten`). Without it: `sendung_agent_gesperrt`
@@ -163,28 +190,15 @@ Targets and passwords live on the page only. You never see or set a password; `z
   (`obs_agent_gesperrt`, 403); stopping, recording and the scene need none. Refusals: `obs_nicht_erreichbar`,
   `obs_anmeldung_abgelehnt`, `obs_version_alt` (OBS WebSocket v5 is needed), all in the reference.
 
-## Prepare a set like a DJ
+## Before the set starts
 
-A DJ does not look for the sound while the room is waiting. Before the set starts, have these ready, and measure them
-instead of trusting the names:
+A DJ does not look for the sound while the room is waiting. What belongs to the set is settled beforehand:
 
-- **Voices and chops as a kit, with pad names ready.** Every spoken word or vocal chop the set will use is cut
-  (`track-analysis`, `sampler`) and put into one kit (`kits aus_dateien`, the order is the pad order) **before** the
-  set. Then write down the pad table (pad number and what it says) in your own notes, because `aus_dateien` names the pads
-  by their kind (`sd:0`, `perc:1`) and not by the file name, and a pattern can only call what it can name. Check with
-  `kits zeige {name}` that every chop is on its pad and plays (`kits vorhoeren`). A word you need but did not cut is not
-  available live.
-- **A master chain at the target loudness.** Decide the target (for example about -9 LUFS integrated for a club set, a
-  true peak under the limiter ceiling, default -1 dBTP) and set the master chain once, before the first deck opens:
-  utility gain, limiter, no surprise stage later. Prove it with a measured test run of the loudest section
-  (`proj_lautheit` for a project, `pegel` and `analyse_live` for a live master), not with the fader position.
-- **The kick measured on its own channel at its first entry.** Before the kick is announced or the blend is opened, read
-  its level on its own channel (`pegel {sek}`, the `median_db` of the kick channel over several bars, **not** `max_db`): a
-  single peak says nothing about how a kick sits, the median does. Compare the kick's median with the master's and with
-  the bass (`mischung {strom: [kick, bass], vergleich: true}`). Only then say that the kick is in, and in what level.
-
-Keep the three results (pad table, loudness reading, kick median) in one line each in your notes: they are the baseline
-you compare every later window and every answer of `ohr` against (`djk-live`).
+- **Every track is prepared** (`set_zeige`: all `ready`), not only queued.
+- **Every voice or chop the set will use is cut** (`track-analysis`) and sits in a kit before the first deck opens (`djk-production`
+  for the kit). A word you did not cut is not available live.
+- **The loudness is proved, not assumed:** the master chain and the measured level of the loudest part are `djk-production`
+  and `djk-measure`, not this skill.
 
 ## What goes wrong
 
@@ -192,7 +206,5 @@ you compare every later window and every answer of `ohr` against (`djk-live`).
 - **"Connection error" or `hand_frist` on a write:** do not repeat blindly. Read the state (`stand`, `cdj_bericht`,
   `sets`) and see whether it landed.
 - **Queued is not done.** `{eingereiht: n}` and `202` mean queued: read the state before you say "done".
-- **Not run live:** this skill comes from the code, not from a run against a stick, an Icecast server or OBS. When a
-  real run differs, write it into your own notes.
 
 Details: `references/library-and-preparation.md`, `references/cdj-stick.md`, `references/broadcast-and-collections.md`.

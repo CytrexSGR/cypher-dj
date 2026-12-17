@@ -10,7 +10,7 @@ import { klickDaneben } from './choice_click.js';
 import { neuerSchreiber } from './writer.js';
 import { neuerLader, neuerNachlader, serverWeg, offlineNach } from './load.js';
 import { bindeZeitachse } from './timeline_operation.js';
-import { bindeProjektwahl, mitBestaetigung } from './project_choice.js';
+import { bindeProjektwahl, mitBestaetigung, schliesseUndLade } from './project_choice.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { bindeSpuren } from './track_heads.js';
 import { armStand } from './auto_recording.js';
@@ -46,62 +46,63 @@ import { AUSGABE_FEHLER, mehrdeutigText } from './output.js';
 import { nachladenNoetig, stemsEreignis, stemsFuerProjekt } from './stems.js';
 import { neuerClipWaehler } from './clip_waehlen.js';
 import { bindeMasterMeter } from './master_meter.js';   // permanent master meter at the end of the transport bar
+import { bindeKlangRundeProduktion } from './sound_runde_bindung.js';   // the FIND SOUND window of the workbench, bound a second time (button after ANALYZE)
 import { bindeAnalyseProduktion } from './analysis_bindung.js';   // the ANALYZE window of the workbench, bound a second time (button before the master meter)
 import { registriereHost } from '../browser/host.js';   // browser plan 2: what the docked browser needs from this view
 import { neueHolen } from '../util.js';
 
 const BINDER = [bindeZeitachse, bindeProjektwahl, bindeSpuren, bindeMatrix, bindeInsertDienste, bindeDockProduktion, bindeAblage, bindeTransport, bindeMarker, bindeTempoSpur, bindeHarmonie, bindeInhalt, bindeVerlauf, bindeLanen, bindeComp, bindeClips, bindeEditWerkzeuge, bindeDetail, bindeAusgabe, bindeMidiImport, bindeMaschineArrangement, bindeSlicesSpur, bindeVariantenReihen, bindeGeraete, bindeAufnahme,
-  bindeGeraeteBrowser, bindePresetHost, bindePresetMarken, bindeKollektionen, bindeEinklappen, bindeRecOptionen, bindeMasterMeter, bindeAnalyseProduktion];
+  bindeGeraeteBrowser, bindePresetHost, bindePresetMarken, bindeKollektionen, bindeEinklappen, bindeRecOptionen, bindeMasterMeter, bindeAnalyseProduktion, bindeKlangRundeProduktion];
 
 const GERUEST = `
 <div class="p-transport" role="toolbar" aria-label="Transport">
   <div class="p-gruppe p-projekt">
     <span class="p-name" data-p="name">No project</span>
-    <button data-p="neu" title="Start a new project">NEW</button>
+    <button data-p="neu" class="tb" title="Start a new project">NEW</button>
     <input data-p="neu-name" placeholder="Project name, then Enter" maxlength="60" aria-label="New project name" hidden>
     <select data-p="oeffnen" title="Open a project" aria-label="Open project"><option value="">OPEN…</option></select>
   </div>
   <div class="p-gruppe">
-    <button data-p="play" class="p-play" title="Play from the start marker" disabled>▶ PLAY</button>
-    <button data-p="stopp" title="Stop" disabled>■ STOP</button>
-    <button data-p="rec" class="p-rec" aria-pressed="false" title="Open a project first" disabled>● REC</button><span data-p="rec-status" class="p-recstatus" role="status"></span>
+    <button data-p="play" class="p-play tb tb-play" title="Play from the start marker" disabled>▶ PLAY</button>
+    <button data-p="stopp" class="tb tb-stop" title="Stop" disabled>■ STOP</button>
+    <button data-p="rec" class="p-rec tb tb-rec" aria-pressed="false" title="Open a project first" disabled>● REC</button><span data-p="rec-status" class="p-recstatus" role="status"></span>
     <output data-p="position" class="p-position" title="Position: bar.beat.sixteenth">1.1.1</output>
   </div>
-  <div class="p-gruppe"><button data-p="recopt" aria-pressed="false" aria-expanded="false" title="Recording options: count-in, punch, overdub and automation recording">REC OPTIONS ▾</button></div>
+  <div class="p-gruppe"><button data-p="recopt" class="tb" aria-pressed="false" aria-expanded="false" title="Recording options: count-in, punch, overdub and automation recording">REC OPTIONS ▾</button></div>
   <div class="p-gruppe p-aufnahme p-recopt" role="group" aria-label="Recording settings">
     <label for="p-vorzaehler">COUNT-IN</label><select id="p-vorzaehler" data-p="vorzaehler" title="Count-in before a recording starts (bars)" disabled><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option><option value="4">4 bars</option></select>
-    <button data-p="punch-ein" aria-pressed="false" title="Punch in: the take is cut at the start of the punch range (the raw file is kept)" disabled>PUNCH IN</button>
-    <button data-p="punch-aus" aria-pressed="false" title="Punch out: the take is cut at the end of the punch range (the raw file is kept)" disabled>PUNCH OUT</button>
+    <button data-p="punch-ein" class="tb tb-rec" aria-pressed="false" title="Punch in: the take is cut at the start of the punch range (the raw file is kept)" disabled>PUNCH IN</button>
+    <button data-p="punch-aus" class="tb tb-rec" aria-pressed="false" title="Punch out: the take is cut at the end of the punch range (the raw file is kept)" disabled>PUNCH OUT</button>
     <label for="p-punch-von">BAR</label><input id="p-punch-von" data-p="punch-von" class="p-takt" inputmode="numeric" size="3" autocomplete="off" title="Punch range: first bar" aria-label="Punch from bar" disabled>
     <label for="p-punch-bis">TO</label><input id="p-punch-bis" data-p="punch-bis" class="p-takt" inputmode="numeric" size="3" autocomplete="off" title="Punch range: last bar (it is included)" aria-label="Punch to bar" disabled>
-    <button data-p="overdub" aria-pressed="false" title="Overdub: a MIDI recording adds notes to the clip instead of replacing the range (audio always replaces the range)" disabled>OVERDUB</button>
+    <button data-p="overdub" class="tb tb-rec" aria-pressed="false" title="Overdub: a MIDI recording adds notes to the clip instead of replacing the range (audio always replaces the range)" disabled>OVERDUB</button>
   </div>
   <div class="p-gruppe p-auto p-recopt" role="group" aria-label="Automation recording">
-    <span class="p-autotitel" title="Automation recording: arm tracks with AUTO ● in the track head, play, and move a fader, pan, M or S">AUTO</span><button data-p="auto-touch" class="p-automodus" aria-pressed="true">TOUCH</button><button data-p="auto-latch" class="p-automodus" aria-pressed="false">LATCH</button><button data-p="auto-write" class="p-automodus" aria-pressed="false">WRITE</button>
-    <button data-p="re-enable" class="p-reenable" title="Give every lane that you took over by hand back to its automation" disabled>RE-ENABLE AUTOMATION</button>
+    <span class="p-autotitel" title="Automation recording: arm tracks with AUTO ● in the track head, play, and move a fader, pan, M or S">AUTO</span><button data-p="auto-touch" class="p-automodus tb tb-rec" aria-pressed="true">TOUCH</button><button data-p="auto-latch" class="p-automodus tb tb-rec" aria-pressed="false">LATCH</button><button data-p="auto-write" class="p-automodus tb tb-rec" aria-pressed="false">WRITE</button>
+    <button data-p="re-enable" class="p-reenable tb" title="Give every lane that you took over by hand back to its automation" disabled>RE-ENABLE AUTOMATION</button>
   </div>
   <div class="p-gruppe">
     <label for="p-tempo" title="Tempo of this project, 60 to 200 BPM. The BPM in the header is the live master tempo.">PROJECT TEMPO</label><input id="p-tempo" data-p="tempo" inputmode="decimal" size="6" autocomplete="off" title="Tempo of this project, 60 to 200 BPM. The BPM in the header is the live master tempo. Enter sets it." disabled>
-    <button data-p="loop" aria-pressed="false" title="Loop the bracket in the ruler" disabled>LOOP</button>
+    <button data-p="loop" class="tb tb-loop" aria-pressed="false" title="Loop the bracket in the ruler" disabled>LOOP</button>
     <label for="p-loop-von">BAR</label><input id="p-loop-von" data-p="loop-von" class="p-takt" inputmode="numeric" size="3" autocomplete="off" title="Loop range: first bar (typing a range switches the loop on)" aria-label="Loop from bar" disabled>
     <label for="p-loop-bis">TO</label><input id="p-loop-bis" data-p="loop-bis" class="p-takt" inputmode="numeric" size="3" autocomplete="off" title="Loop range: last bar (it is included)" aria-label="Loop to bar" disabled>
-    <button data-p="metronom" aria-pressed="false" title="Metronome" disabled>METRO</button>
-    <button data-p="marker-neu" title="Add a marker at the start marker" disabled>+ MARKER</button>
-    <button data-p="harmonie-an" aria-pressed="false" title="Show or hide the chord lane under the ruler" disabled>CHORDS</button>
+    <button data-p="metronom" class="tb" aria-pressed="false" title="Metronome" disabled>METRO</button>
+    <button data-p="marker-neu" class="tb" title="Add a marker at the start marker" disabled>+ MARKER</button>
+    <button data-p="harmonie-an" class="tb" aria-pressed="false" title="Show or hide the chord lane under the ruler" disabled>CHORDS</button>
   </div>
   <span class="p-kern" data-p="kern" title="Arrangement in the core: loaded revision and transport state"></span>
   <div class="p-gruppe">
     <label for="p-raster">GRID</label><select id="p-raster" data-p="raster" title="Snap grid"></select>
-    <button data-p="follow" aria-pressed="true" title="The view runs along with the playhead (scrolling by hand turns it off)">FOLLOW</button>
-    <button data-p="zoom-aus" title="Zoom out (Ctrl+wheel)" aria-label="Zoom out">−</button><button data-p="zoom-ein" title="Zoom in (Ctrl+wheel)" aria-label="Zoom in">+</button>
+    <button data-p="follow" class="tb" aria-pressed="true" title="The view runs along with the playhead (scrolling by hand turns it off)">FOLLOW</button>
+    <button data-p="zoom-aus" class="tb" title="Zoom out (Ctrl+wheel)" aria-label="Zoom out">−</button><button data-p="zoom-ein" class="tb" title="Zoom in (Ctrl+wheel)" aria-label="Zoom in">+</button>
   </div>
   <div class="p-gruppe p-edit" role="group" aria-label="Edit clips">
     <span class="p-autotitel" title="Edit tools for the selected clips; right click a clip for the same tools at the pointer">EDIT</span>
-    <button data-p="edit-teilen" disabled aria-disabled="true">SPLIT</button><button data-p="edit-verbinden" disabled aria-disabled="true">GLUE</button><button data-p="edit-duplizieren" disabled aria-disabled="true">DUPLICATE</button><button data-p="edit-kopieren" disabled aria-disabled="true">COPY</button><button data-p="edit-ausschneiden" disabled aria-disabled="true">CUT</button><button data-p="edit-einfuegen" disabled aria-disabled="true">PASTE</button><button data-p="edit-loeschen" disabled aria-disabled="true">DELETE</button>
+    <button data-p="edit-teilen" class="tb" disabled aria-disabled="true">SPLIT</button><button data-p="edit-verbinden" class="tb" disabled aria-disabled="true">GLUE</button><button data-p="edit-duplizieren" class="tb" disabled aria-disabled="true">DUPLICATE</button><button data-p="edit-kopieren" class="tb" disabled aria-disabled="true">COPY</button><button data-p="edit-ausschneiden" class="tb" disabled aria-disabled="true">CUT</button><button data-p="edit-einfuegen" class="tb" disabled aria-disabled="true">PASTE</button><button data-p="edit-loeschen" class="tb tb-gefahr" disabled aria-disabled="true">DELETE</button>
   </div>
   <div class="p-gruppe">
-    <button data-p="undo" title="Undo (Ctrl+Z)" disabled>↶ UNDO</button><button data-p="redo" title="Redo (Ctrl+Shift+Z)" disabled>↷ REDO</button>
-    <button data-p="verlauf" aria-expanded="false" title="History of changes">HISTORY ▾</button>
+    <button data-p="undo" class="tb" title="Undo (Ctrl+Z)" disabled>↶ UNDO</button><button data-p="redo" class="tb" title="Redo (Ctrl+Shift+Z)" disabled>↷ REDO</button>
+    <button data-p="verlauf" class="tb" aria-expanded="false" title="History of changes">HISTORY ▾</button>
   </div>
   <div class="p-gruppe p-varianten" data-p="varianten" role="group" aria-label="Variants" hidden></div>
   <span class="p-offline" data-p="offline" role="status" title="The project server does not answer: this is the last state it sent" hidden>OFFLINE</span>
@@ -111,20 +112,20 @@ const GERUEST = `
     <span class="p-mm-wert" data-mm="m" title="Momentary loudness, 400 ms">M <b>–</b></span>
     <span class="p-mm-wert" data-mm="s" title="Short-term loudness, 3 s">S <b>–</b></span>
     <span class="p-mm-wert" data-mm="i" title="Integrated loudness since RESET or since PLAY">I <b>–</b><small data-mm="abstand"></small></span>
-    <span class="p-mm-balken" data-mm="balken" aria-hidden="true"><i></i><u data-mm="ziel" hidden></u></span>
+    <span class="p-mm-balken meter waagrecht einfarbig" data-mm="balken" aria-hidden="true"><i></i><u data-mm="ziel" hidden></u></span>
     <span class="p-mm-wert" data-mm="tp" title="True peak, highest since RESET">TP <b>–</b></span>
     <span class="p-mm-ueber" data-mm="ueber" hidden title="The true peak went above the ceiling since RESET (click to clear)">OVER</span>
     <span class="p-mm-wert p-mm-knopf" data-mm="korr" role="button" tabindex="0" aria-expanded="false" title="Correlation of the output. Click: vectorscope">CORR <b>–</b></span>
     <div class="p-mm-vektor" data-mm="vektor" hidden role="dialog" aria-label="Vectorscope of the output"><canvas data-mm="vektorbild" width="160" height="160" title="Vectorscope of the output: up = mid (mono), sideways = side; a vertical line is mono, a circle is wide, a horizontal line cancels in mono"></canvas></div>
-    <button data-mm="ab" aria-pressed="false" title="Fair A/B of the master stages: measures the loop range once with and without them and turns the louder side down so both play at the same loudness. A project change ends it.">A/B</button>
-    <span class="p-mm-ab" data-mm="abseite" hidden><button data-mm="a" aria-pressed="false">A</button><button data-mm="b" aria-pressed="false">B</button></span>
-    <button data-mm="reset" title="Clear the held true peak (and the integrated loudness)">RESET</button>
+    <button data-mm="ab" class="tb" aria-pressed="false" title="Fair A/B of the master stages: measures the loop range once with and without them and turns the louder side down so both play at the same loudness. A project change ends it.">A/B</button>
+    <span class="p-mm-ab" data-mm="abseite" hidden><button data-mm="a" class="tb" aria-pressed="false">A</button><button data-mm="b" class="tb" aria-pressed="false">B</button></span>
+    <button data-mm="reset" class="tb" title="Clear the held true peak (and the integrated loudness)">RESET</button>
   </div>
 </div>
 <ol class="p-verlauf" data-p="verlauf-liste" aria-label="History" hidden></ol>
 <div class="p-arr">
   <div class="p-ecke">
-    <button data-p="neu-audio" title="Add an audio track" disabled>+ AUDIO</button><button data-p="neu-rb" title="Add an instrument track with the RB-338" disabled>+ RB-338</button><button data-p="neu-surge" title="Add an instrument track with Surge (host slot 1 or 2)" disabled>+ SURGE</button><button data-p="neu-rack" title="Add an instrument track with a rack: up to 4 devices side by side, each with key, velocity and chain zones" disabled>+ RACK</button><button data-p="neu-kit" title="Add an instrument track that plays a kit from the kit folder (pick the kit)" disabled>+ KIT</button><button data-p="gruppieren" class="p-gruppieren" title="Group the selected tracks (Ctrl+G). Select tracks with Ctrl+click or Shift+click on their heads">GROUP</button>
+    <button data-p="neu-audio" class="tb" title="Add an audio track" disabled>+ AUDIO</button><button data-p="neu-rb" class="tb" title="Add an instrument track with the RB-338" disabled>+ RB-338</button><button data-p="neu-surge" class="tb" title="Add an instrument track with Surge (host slot 1 or 2)" disabled>+ SURGE</button><button data-p="neu-rack" class="tb" title="Add an instrument track with a rack: up to 4 devices side by side, each with key, velocity and chain zones" disabled>+ RACK</button><button data-p="neu-kit" class="tb" title="Add an instrument track that plays a kit from the kit folder (pick the kit)" disabled>+ KIT</button><button data-p="gruppieren" class="p-gruppieren tb" title="Group the selected tracks (Ctrl+G). Select tracks with Ctrl+click or Shift+click on their heads">GROUP</button>
   </div>
   <div class="p-tempo-leiste" data-p="tempo-leiste"></div>
   <div class="p-marker-leiste" data-p="marker-leiste"></div>
@@ -643,7 +644,8 @@ export function bindeProduktion({ post, bpm, stoebern, bibliothek = null, preset
   registriereHost('produktion', { holeGet, holeJson, melde, projekt: () => (st.projekt ? { slug: st.slug, projekt: st.projekt } : null),
     waehleSpur: (id) => ctx.waehleSpur?.(id), waehleClip, antwortText,
     aendere: (l, b) => ctx.aendere(l, b), fuegePluginEin: (n) => ctx.fuegePluginEin?.(n), spurWahl: () => st.spurWahl ?? new Set(), presetHost: ctx.presetHost,
-    neu: (name) => neuOeffne('/proj/neu', { name }), oeffne: (slug) => neuOeffne('/proj/oeffnen', { slug }) });
+    neu: (name) => neuOeffne('/proj/neu', { name }), oeffne: (slug) => neuOeffne('/proj/oeffnen', { slug }),
+    schliesse: () => schliesseUndLade(holeJson, ladeAktuell) });   // CLOSE: the view reads /proj/aktuell and shows no project
   // NEW and OPEN of the browser: the same path as the title bar (the live container question included), the answer is taken over like there
   async function neuOeffne(weg, koerper) {
     const r = await mitBestaetigung(holeJson, weg, koerper, (t) => bestaetige(t, { ok: 'OK' }));

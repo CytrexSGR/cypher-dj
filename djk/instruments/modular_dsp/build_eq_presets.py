@@ -12,7 +12,7 @@ import pathlib
 
 HIER = pathlib.Path(__file__).resolve().parent
 ZIEL = HIER.parents[1] / "ui" / "presets" / "factory" / "modular"
-NOTIZ = "Set by the knob ranges of the graph, not yet heard (2026-12-02)."
+NOTIZ = "Set by the knob ranges of the graph (2026-12-02); auditioned by the owner 2026-12-16 (Hoerbank)."
 
 
 def regler(graph):

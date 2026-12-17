@@ -1,0 +1,123 @@
+/* MASTER KNOB AND FADER: the one look of every knob and fader of the page (JS: bedien/button.js, bedien/fader.js).
+   Everything that draws comes from tokens; the colour of a knob or fader is --farbe of its container (deck colour, machine colour, master light).
+   THEMES: another style is another set of token values, never a JS switch. Put a theme class on any container and everything below it changes:
+     <div class="theme-hardware"> ... </div>      (defined at the end of this file; documented here, not active anywhere)
+   Default theme = the look of the DJ mixer: dark cap, dark track, coloured value arc with a soft glow, short pointer. */
+:root {
+  --farbe-master: #c9ccd6;         /* area colour of the master (mixer centre, FX units, master card of the dock) */
+  --knopf-kappe: #0e0f12;          /* cap fill */
+  --knopf-kappe-rand: #3c404c;     /* cap outline */
+  --knopf-kappe-rand-hover: #5a6070;
+  --knopf-kappe-breite: 1.5;       /* cap outline width (viewBox units) */
+  --knopf-spur: var(--line, #2a2e38);   /* the dark track of the arc */
+  --knopf-bogen-breite: 4;         /* arc and track width (viewBox units) */
+  --knopf-glow: 3px;               /* radius of the glow under the value arc, 0px = none */
+  --knopf-glow-staerke: 45%;
+  --knopf-zeiger: var(--text, #e8e8ec);
+  --knopf-zeiger-breite: 3;
+  --fader-schiene: #0e0f12;        /* groove */
+  --fader-schiene-rand: var(--line, #2a2e38);
+  --fader-schiene-breite: 6px;
+  --fader-kappe: linear-gradient(180deg, #3a3f4c, #262a33);
+  --fader-kappe-rand: #5a6070;
+  --fader-kappe-schatten: 0 1px 3px rgba(0, 0, 0, .5);
+  /* the line across the cap: NOT set here (a var(--farbe) at :root would be fixed to the root colour); every use reads
+     var(--fader-kappe-strich, var(--farbe, ...)), so it follows the colour of its area. A theme may set --fader-kappe-strich. */
+  --fader-richtung: to right;      /* run of the groove of a range input: "to right", for a vertical one "to top" (set where writing-mode is vertical) */
+  --fader-strich-form: 2px calc(100% - 8px);   /* size of the cap line of a range input (across the run); vertical: calc(100% - 8px) 2px */
+}
+
+/* ---- colour per area: --farbe of the container (every knob and fader below takes it) ----
+   DJ places in the deck colour (A turquoise, B orange, C pink, D blue); a machine, its large view and its housing in the colour of its place; master light. */
+.maschplatz[data-platz="1"], .ma-panel[data-maschine="1"] { --farbe: var(--a); }
+.maschplatz[data-platz="2"], .ma-panel[data-maschine="2"] { --farbe: var(--b); }
+.maschplatz[data-platz="3"], .ma-panel[data-maschine="3"] { --farbe: var(--l1); }
+.maschplatz[data-platz="4"], .ma-panel[data-maschine="4"] { --farbe: var(--l2); }
+.maschplatz[data-platz="1"] .rw-gehaeuse, .ma-panel[data-maschine="1"] .rw-gehaeuse { --farbe: var(--a); }   /* a housing that sets its own accent (RAWLINE) follows the place for its knobs */
+.maschplatz[data-platz="2"] .rw-gehaeuse, .ma-panel[data-maschine="2"] .rw-gehaeuse { --farbe: var(--b); }
+.maschplatz[data-platz="3"] .rw-gehaeuse, .ma-panel[data-maschine="3"] .rw-gehaeuse { --farbe: var(--l1); }
+.maschplatz[data-platz="4"] .rw-gehaeuse, .ma-panel[data-maschine="4"] .rw-gehaeuse { --farbe: var(--l2); }
+.fxmitte, .kopfmix, .fxeinheit, #fx { --farbe: var(--farbe-master); }   /* master area: FX units, headphones */
+
+/* ---- knob ---- */
+.knopf { width: 46px; height: 46px; cursor: ns-resize; touch-action: none; }
+.knopf svg { width: 100%; height: 100%; display: block; }
+.knopf .spur { fill: none; stroke: var(--knopf-spur); stroke-width: var(--knopf-bogen-breite); stroke-linecap: round; }
+.knopf .bogen { fill: none; stroke: var(--farbe); stroke-width: var(--knopf-bogen-breite); stroke-linecap: round;
+  filter: drop-shadow(0 0 var(--knopf-glow) color-mix(in srgb, var(--farbe) var(--knopf-glow-staerke), transparent)); }
+.knopf .ring { fill: var(--knopf-kappe); stroke: var(--knopf-kappe-rand); stroke-width: var(--knopf-kappe-breite); }
+.knopf:hover .ring { stroke: var(--knopf-kappe-rand-hover); }
+.knopf .zeiger { stroke: var(--knopf-zeiger); stroke-width: var(--knopf-zeiger-breite); stroke-linecap: round; }
+.knopf.gegriffen .ring { stroke: var(--farbe); }
+.knopf:focus-visible { outline: 2px solid var(--farbe); outline-offset: 2px; border-radius: 50%; }
+
+/* device panels (panel_bauer.js) use the same parts; only their sizes are their own (panel.css) */
+.fp-knopf .spur { fill: none; stroke: var(--knopf-spur); stroke-width: var(--knopf-bogen-breite); stroke-linecap: round; }
+.fp-knopf .bogen { fill: none; stroke: var(--fp-akzent, var(--farbe, var(--a))); stroke-width: var(--knopf-bogen-breite); stroke-linecap: round;
+  filter: drop-shadow(0 0 var(--knopf-glow) color-mix(in srgb, var(--fp-akzent, var(--farbe, var(--a))) var(--knopf-glow-staerke), transparent)); }
+.fp-knopf .ring { fill: var(--knopf-kappe); stroke: var(--knopf-kappe-rand); stroke-width: var(--knopf-kappe-breite); }
+.fp-knopf:hover .ring { stroke: var(--knopf-kappe-rand-hover); }
+.fp-knopf .zeiger { stroke: var(--knopf-zeiger); stroke-width: var(--knopf-zeiger-breite); stroke-linecap: round; }
+
+/* ---- fader: master structure (.fader) ---- */
+.fader { position: relative; width: 28px; height: 96px; cursor: ns-resize; touch-action: none; }
+.fader.waagrecht { width: 96px; height: 28px; cursor: ew-resize; }
+.fader-rille { position: absolute; left: 50%; top: 6px; bottom: 6px; width: var(--fader-schiene-breite); transform: translateX(-50%); border-radius: 3px;
+  background: linear-gradient(to top, var(--farbe, var(--a)) calc(var(--k, 0) * 100%), var(--fader-schiene) calc(var(--k, 0) * 100%)); box-shadow: inset 0 0 0 1px var(--fader-schiene-rand); }
+.fader-kappe { position: absolute; left: 50%; bottom: calc(var(--k, 0) * (100% - 14px)); width: 26px; height: 14px; transform: translateX(-50%); border-radius: 3px;
+  border: 1px solid var(--fader-kappe-rand); background: var(--fader-kappe); box-shadow: var(--fader-kappe-schatten); box-sizing: border-box; }
+.fader-kappe::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; margin-top: -1px; background: var(--fader-kappe-strich, var(--farbe, #2fd6c3)); }
+.fader.waagrecht .fader-rille { left: 6px; right: 6px; top: 50%; bottom: auto; width: auto; height: var(--fader-schiene-breite); transform: translateY(-50%);
+  background: linear-gradient(to right, var(--farbe, var(--a)) calc(var(--k, 0) * 100%), var(--fader-schiene) calc(var(--k, 0) * 100%)); }
+.fader.waagrecht .fader-kappe { left: calc(var(--k, 0) * (100% - 14px)); bottom: auto; top: 50%; width: 14px; height: 26px; transform: translateY(-50%); }
+.fader.waagrecht .fader-kappe::after { left: 50%; right: auto; top: 4px; bottom: 4px; width: 2px; height: auto; margin: 0 0 0 -1px; }
+.fader:focus-visible { outline: 2px solid var(--farbe, var(--a)); outline-offset: 2px; }
+
+/* ---- fader: static mixer markup (.regler > .bahn > .kappe) ---- */
+.regler.senkrecht .bahn { width: var(--fader-schiene-breite) !important; border: 0; border-radius: 3px;
+  background: linear-gradient(to top, var(--farbe) calc(var(--k, 0) * 100%), var(--fader-schiene) calc(var(--k, 0) * 100%)); box-shadow: inset 0 0 0 1px var(--fader-schiene-rand); }
+.regler.senkrecht .kappe { width: 30px !important; margin-left: -15px !important; border-radius: 3px; border: 1px solid var(--fader-kappe-rand); background: var(--fader-kappe); box-shadow: var(--fader-kappe-schatten); }
+.regler.senkrecht .kappe::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; margin-top: -1px; background: var(--fader-kappe-strich, var(--farbe, #2fd6c3)); }
+
+/* ---- fader: <input type="range"> stays the value carrier, the look is the same groove, fill and cap ----
+   The fill comes from bedien/fuellung.js (loaded once by the page): it writes --k (position 0..1) and --k0 (start of the fill, 0 or 0.5 for -x..x) on the input.
+   The groove is one gradient: dark | coloured from the start to the cap centre | dark. It works in every browser; the thumb is 12 px wide, its centre runs from 6 px to (length - 6 px).
+   A vertical range input (writing-mode: vertical-lr; direction: rtl) sets --fader-richtung: to top and --fader-strich-form where it sets the writing mode. */
+input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; accent-color: var(--farbe, var(--a));
+  --fader-kappe-mitte: calc(6px + var(--k, -1) * (100% - 12px));   /* -1 = no helper: the fill ends before the groove starts, so the groove stays empty (0 would leave a 6 px stub) */
+  --fader-fuell-von: min(var(--fader-kappe-mitte), calc(var(--k0, 0) * 100%));
+  --fader-fuell-bis: max(var(--fader-kappe-mitte), calc(var(--k0, 0) * 100%));
+  --fader-rille: linear-gradient(var(--fader-richtung), var(--fader-schiene) 0 var(--fader-fuell-von), var(--farbe, var(--a)) var(--fader-fuell-von) var(--fader-fuell-bis), var(--fader-schiene) var(--fader-fuell-bis) 100%);
+  --fader-kappe-mit-strich: linear-gradient(var(--fader-kappe-strich, var(--farbe, #2fd6c3)), var(--fader-kappe-strich, var(--farbe, #2fd6c3))) center / var(--fader-strich-form) no-repeat, var(--fader-kappe); }
+input[type="range"]::-webkit-slider-runnable-track { background: var(--fader-rille); box-shadow: inset 0 0 0 1px var(--fader-schiene-rand); border-radius: 3px; inline-size: 100%; block-size: var(--fader-schiene-breite); }
+input[type="range"]::-moz-range-track { background: var(--fader-rille); box-shadow: inset 0 0 0 1px var(--fader-schiene-rand); border-radius: 3px; height: var(--fader-schiene-breite); }
+input[type="range"]::-moz-range-progress { background: transparent; height: var(--fader-schiene-breite); }   /* the fill is in the groove (one look in every browser) */
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; inline-size: 12px; block-size: 20px; margin-block-start: -7px; border-radius: 3px;
+  border: 1px solid var(--fader-kappe-rand); background: var(--fader-kappe-mit-strich); box-shadow: var(--fader-kappe-schatten); box-sizing: border-box; }
+input[type="range"]::-moz-range-thumb { width: 12px; height: 20px; border-radius: 3px; border: 1px solid var(--fader-kappe-rand); background: var(--fader-kappe-mit-strich); box-shadow: var(--fader-kappe-schatten); box-sizing: border-box; }
+input[type="range"]:focus-visible { outline: 2px solid var(--farbe, var(--a)); outline-offset: 2px; }
+input[type="range"]:disabled { opacity: .4; cursor: default; }
+
+/* ---- knob over a range input (bedien/button_field.js) and the labelled knob group ----
+   The range input stays as the hidden value carrier; the master knob stands in front of it. A parameter row becomes a CELL (knob, value, name) and cells of one
+   device stand side by side in a GROUP with a heading (rule 4: every knob visible at once, no slider list). Sizes and colours are tokens; --farbe is the area colour. */
+:root { --knopf-feld-groesse: 40px; --knopf-zelle-breite: 64px; }
+.knopf-traeger { display: none !important; }
+.knopf.knopf-feld { width: var(--knopf-feld-groesse); height: var(--knopf-feld-groesse); flex: none; }
+.knopf.knopf-klein { --knopf-feld-groesse: 30px; }
+.knopf.gesperrt { opacity: .4; cursor: not-allowed; pointer-events: none; }
+.knopf-gruppe { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 6px 4px; min-width: 0; padding: 4px 6px 6px; border: 1px solid var(--line, #2a2e38); border-radius: 5px; }
+.knopf-gruppe-kopf { flex: 1 1 100%; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--dim, #8a8d98); }
+.knopf-zelle { display: flex; flex-direction: column; align-items: center; gap: 1px; width: var(--knopf-zelle-breite); min-width: 0; box-sizing: border-box; padding: 0 1px;
+  text-align: center; font-size: 10px; font-weight: 400; letter-spacing: 0; white-space: nowrap; color: var(--dim, #8a8d98); }
+.knopf-zelle > .knopf { order: 1; }
+.knopf-zelle > .knopf-wert { order: 2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; min-height: 12px; font-size: 10px; color: var(--text, #e8e8ec); text-align: center; }
+.knopf-zelle > .knopf-name { order: 3; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.knopf-zelle > button { order: 4; }
+
+/* ---- example theme, not active anywhere: add class theme-hardware to a container (for example <div class="theme-hardware">) ---- */
+.theme-hardware {
+  --knopf-kappe: #8a8f9a; --knopf-kappe-rand: #c9ced8; --knopf-kappe-rand-hover: #ffffff; --knopf-kappe-breite: 2;
+  --knopf-bogen-breite: 6; --knopf-glow: 5px; --knopf-glow-staerke: 70%; --knopf-zeiger: #111; --knopf-zeiger-breite: 4;
+  --fader-schiene: #05060a; --fader-schiene-breite: 8px; --fader-kappe: linear-gradient(180deg, #d4d8e0, #8a8f9a); --fader-kappe-rand: #e6e9ef; --fader-kappe-strich: #111;
+}

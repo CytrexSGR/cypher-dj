@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "name": "sampler-probe-kit",
+ "klaenge": [
+  {
+   "note": 36,
+   "name": "bd:0",
+   "datei": "36.f32",
+   "frames": 5645,
+   "quelle": "schnitt:sr-brk-c-3b2c/1"
+  },
+  {
+   "note": 37,
+   "name": "bd:1",
+   "datei": "37.f32",
+   "frames": 5679,
+   "quelle": "schnitt:sr-brk-c-3b2c/3"
+  },
+  {
+   "note": 38,
+   "name": "bd:2",
+   "datei": "38.f32",
+   "frames": 5533,
+   "quelle": "schnitt:sr-brk-c-3b2c/5"
+  }
+ ]
+}

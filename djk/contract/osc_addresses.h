@@ -135,6 +135,12 @@ static_assert(k_lernen.typen.size() - 1 == k_lernen.felder);
 // §4.7 /k/live/tasten ,hsi
 inline constexpr Adresse k_live_tasten{"/k/live/tasten", ",hsi", Richtung::an_kern, false, 3};
 static_assert(k_live_tasten.typen.size() - 1 == k_live_tasten.felder);
+// §4.7 /k/live/klick ,hsidi
+inline constexpr Adresse k_live_klick{"/k/live/klick", ",hsidi", Richtung::an_kern, false, 5};
+static_assert(k_live_klick.typen.size() - 1 == k_live_klick.felder);
+// §4.7 /k/live/pads ,hsii
+inline constexpr Adresse k_live_pads{"/k/live/pads", ",hsii", Richtung::an_kern, false, 4};
+static_assert(k_live_pads.typen.size() - 1 == k_live_pads.felder);
 // §4.7 /k/latenz ,hssi
 inline constexpr Adresse k_latenz{"/k/latenz", ",hssi", Richtung::an_kern, false, 4};
 static_assert(k_latenz.typen.size() - 1 == k_latenz.felder);
@@ -150,8 +156,11 @@ static_assert(erz_ev.typen.size() - 1 == erz_ev.felder);
 // §4.8 /erz/cc ,iiidf
 inline constexpr Adresse erz_cc{"/erz/cc", ",iiidf", Richtung::an_kern, false, 5};
 static_assert(erz_cc.typen.size() - 1 == erz_cc.felder);
-// §4.9 /k/loop/rec ,hsisi
-inline constexpr Adresse k_loop_rec{"/k/loop/rec", ",hsisi", Richtung::an_kern, false, 5};
+// §4.8 /erz/pad ,iif
+inline constexpr Adresse erz_pad{"/erz/pad", ",iif", Richtung::an_kern, false, 3};
+static_assert(erz_pad.typen.size() - 1 == erz_pad.felder);
+// §4.9 /k/loop/rec ,hsiss
+inline constexpr Adresse k_loop_rec{"/k/loop/rec", ",hsiss", Richtung::an_kern, false, 5};
 static_assert(k_loop_rec.typen.size() - 1 == k_loop_rec.felder);
 // §4.10 /k/fx ,hsiidddddi
 inline constexpr Adresse k_fx{"/k/fx", ",hsiidddddi", Richtung::an_kern, false, 10};
@@ -288,6 +297,9 @@ static_assert(e_taste.typen.size() - 1 == e_taste.felder);
 // §5.8 /e/note ,iiihd
 inline constexpr Adresse e_note{"/e/note", ",iiihd", Richtung::vom_kern, false, 5};
 static_assert(e_note.typen.size() - 1 == e_note.felder);
+// §5.8 /e/pad ,iiiiiihd
+inline constexpr Adresse e_pad{"/e/pad", ",iiiiiihd", Richtung::vom_kern, false, 8};
+static_assert(e_pad.typen.size() - 1 == e_pad.felder);
 // §5.8 /e/seitenziel ,siihd
 inline constexpr Adresse e_seitenziel{"/e/seitenziel", ",siihd", Richtung::vom_kern, false, 5};
 static_assert(e_seitenziel.typen.size() - 1 == e_seitenziel.felder);
@@ -424,7 +436,7 @@ static_assert(test_hand.typen.size() - 1 == test_hand.felder);
 inline constexpr Adresse test_klick{"/test/klick", ",hssi", Richtung::an_kern, true, 4};
 static_assert(test_klick.typen.size() - 1 == test_klick.felder);
 
-inline constexpr std::array<Adresse, 134> alle{
+inline constexpr std::array<Adresse, 138> alle{
     k_hallo,
     k_tschuess,
     k_willkommen,
@@ -463,11 +475,14 @@ inline constexpr std::array<Adresse, 134> alle{
     k_mapping,
     k_lernen,
     k_live_tasten,
+    k_live_klick,
+    k_live_pads,
     k_latenz,
     erz_strom,
     erz_fenster,
     erz_ev,
     erz_cc,
+    erz_pad,
     k_loop_rec,
     k_fx,
     k_fx_zuweisung,
@@ -514,6 +529,7 @@ inline constexpr std::array<Adresse, 134> alle{
     e_hand,
     e_taste,
     e_note,
+    e_pad,
     e_seitenziel,
     e_gelernt,
     e_geladen,
@@ -608,12 +624,15 @@ namespace k_kiste { enum : std::size_t { id = 0, quelle = 1 }; }
 namespace k_mapping { enum : std::size_t { id = 0, quelle = 1, geraet = 2 }; }
 namespace k_lernen { enum : std::size_t { id = 0, quelle = 1, an = 2 }; }
 namespace k_live_tasten { enum : std::size_t { id = 0, quelle = 1, strom = 2 }; }
+namespace k_live_klick { enum : std::size_t { id = 0, quelle = 1, an = 2, ab_beat = 3, takte = 4 }; }
+namespace k_live_pads { enum : std::size_t { id = 0, quelle = 1, port = 2, kanal = 3 }; }
 namespace k_latenz { enum : std::size_t { id = 0, quelle = 1, ziel = 2, samples = 3 }; }
 namespace erz_strom { enum : std::size_t { id = 0, quelle = 1, strom = 2, ziel = 3 }; }
 namespace erz_fenster { enum : std::size_t { strom = 0, sendung = 1, modus = 2, kappe = 3, ab_beat = 4, bis_beat = 5, t_send_us = 6 }; }
 namespace erz_ev { enum : std::size_t { strom = 0, muster = 1, ev_id = 2, note = 3, beat = 4, dauer_beats = 5, velocity = 6 }; }
 namespace erz_cc { enum : std::size_t { strom = 0, ev_id = 1, cc = 2, beat = 3, wert = 4 }; }
-namespace k_loop_rec { enum : std::size_t { id = 0, quelle = 1, beats = 2, name = 3, summe = 4 }; }
+namespace erz_pad { enum : std::size_t { strom = 0, note = 1, velocity = 2 }; }
+namespace k_loop_rec { enum : std::size_t { id = 0, quelle = 1, beats = 2, name = 3, abgriff = 4 }; }
 namespace k_fx { enum : std::size_t { id = 0, quelle = 1, einheit = 2, art = 3, beats = 4, wet = 5, param1 = 6, param2 = 7, param3 = 8, an = 9 }; }
 namespace k_fx_zuweisung { enum : std::size_t { id = 0, quelle = 1, einheit = 2, kanal = 3, an = 4 }; }
 namespace k_fx_routing { enum : std::size_t { id = 0, quelle = 1, routing = 2 }; }
@@ -659,6 +678,7 @@ namespace e_regler { enum : std::size_t { pfad = 0, wert = 1, halter = 2, sample
 namespace e_hand { enum : std::size_t { pfad = 0, wert = 1, sample = 2, beat = 3 }; }
 namespace e_taste { enum : std::size_t { name = 0, wert = 1, sample = 2, beat = 3 }; }
 namespace e_note { enum : std::size_t { quelle = 0, ton = 1, vel = 2, sample = 3, beat = 4 }; }
+namespace e_pad { enum : std::size_t { quelle = 0, kanal = 1, ton = 2, vel = 3, spur = 4, ton_ziel = 5, sample = 6, beat = 7 }; }
 namespace e_seitenziel { enum : std::size_t { ziel = 0, wert = 1, quelle = 2, sample = 3, beat = 4 }; }
 namespace e_gelernt { enum : std::size_t { id = 0, quelle = 1, kanal = 2, nr = 3, wert = 4, belegt = 5 }; }
 namespace e_geladen { enum : std::size_t { deck = 0, material_id = 1, basis_bpm = 2, fassung = 3, mit_stems = 4, sample = 5 }; }
@@ -708,6 +728,7 @@ namespace test_klick { enum : std::size_t { id = 0, quelle = 1, kanal = 2, an = 
 
 // Optionaler Schwanz nach den festen Feldern (Scheibe 3): 0 bis n Wiederholungen dieser Typen, z. B. (nr, wert)
 namespace schwanz {
+inline constexpr std::string_view k_live_pads = "iii";
 inline constexpr std::string_view erz_ev = "if";
 }  // namespace schwanz
 
@@ -736,11 +757,13 @@ namespace k_hand_stellung { inline constexpr double wert_min = 0; inline constex
 namespace k_ki_stufe { inline constexpr double stufe_min = 0; inline constexpr double stufe_max = 3; }
 namespace k_lernen { inline constexpr double an_min = 0; inline constexpr double an_max = 1; }
 namespace k_live_tasten { inline constexpr double strom_min = 0; inline constexpr double strom_max = 10; }
+namespace k_live_klick { inline constexpr double an_min = 0; inline constexpr double an_max = 1; inline constexpr double ab_beat_min = 0; inline constexpr double takte_min = 0; inline constexpr double takte_max = 16; }
+namespace k_live_pads { inline constexpr double port_min = 1; inline constexpr double port_max = 8; inline constexpr double kanal_min = 1; inline constexpr double kanal_max = 16; }
 namespace erz_strom { inline constexpr double strom_min = 1; inline constexpr double strom_max = 16; }
 namespace erz_fenster { inline constexpr double strom_min = 1; inline constexpr double strom_max = 16; }
 namespace erz_ev { inline constexpr double strom_min = 1; inline constexpr double strom_max = 16; inline constexpr double note_min = 0; inline constexpr double note_max = 255; inline constexpr double velocity_min = 0; inline constexpr double velocity_max = 1; }
 namespace erz_cc { inline constexpr double strom_min = 1; inline constexpr double strom_max = 16; inline constexpr double wert_min = 0; inline constexpr double wert_max = 1; }
-namespace k_loop_rec { inline constexpr double summe_min = 0; inline constexpr double summe_max = 1; }
+namespace erz_pad { inline constexpr double strom_min = 1; inline constexpr double strom_max = 16; inline constexpr double note_min = 0; inline constexpr double note_max = 255; inline constexpr double velocity_min = 0; inline constexpr double velocity_max = 1; }
 namespace k_fx { inline constexpr double einheit_min = 1; inline constexpr double einheit_max = 2; inline constexpr double art_min = 1; inline constexpr double art_max = 12; inline constexpr double wet_min = 0; inline constexpr double wet_max = 1; inline constexpr double param1_min = 0; inline constexpr double param1_max = 1; inline constexpr double param2_min = 0; inline constexpr double param2_max = 1; inline constexpr double param3_min = 0; inline constexpr double param3_max = 1; inline constexpr double an_min = 0; inline constexpr double an_max = 1; }
 namespace k_fx_zuweisung { inline constexpr double einheit_min = 1; inline constexpr double einheit_max = 3; inline constexpr double an_min = 0; inline constexpr double an_max = 1; }
 namespace k_fx_routing { inline constexpr double routing_min = 0; inline constexpr double routing_max = 1; }
@@ -769,6 +792,7 @@ namespace erz_quittung { inline constexpr double strom_min = 1; inline constexpr
 namespace takt { inline constexpr double takt_min = 1; inline constexpr double phrase_min = 1; }
 namespace zustand_deck { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; inline constexpr double stretcher_fuell_min = -1; }
 namespace e_note { inline constexpr double quelle_min = 1; inline constexpr double quelle_max = 8; inline constexpr double ton_min = 0; inline constexpr double ton_max = 127; inline constexpr double vel_min = 0; inline constexpr double vel_max = 127; }
+namespace e_pad { inline constexpr double quelle_min = 1; inline constexpr double quelle_max = 8; inline constexpr double kanal_min = 1; inline constexpr double kanal_max = 16; inline constexpr double ton_min = 0; inline constexpr double ton_max = 127; inline constexpr double vel_min = 0; inline constexpr double vel_max = 127; inline constexpr double spur_min = 1; inline constexpr double spur_max = 128; inline constexpr double ton_ziel_min = 0; inline constexpr double ton_ziel_max = 127; }
 namespace e_seitenziel { inline constexpr double quelle_min = 0; inline constexpr double quelle_max = 8; }
 namespace e_gelernt { inline constexpr double quelle_min = 0; inline constexpr double quelle_max = 8; inline constexpr double kanal_min = 1; inline constexpr double kanal_max = 16; inline constexpr double nr_min = 0; inline constexpr double nr_max = 127; inline constexpr double wert_min = 0; inline constexpr double wert_max = 127; inline constexpr double belegt_min = 0; inline constexpr double belegt_max = 1; }
 namespace e_geladen { inline constexpr double deck_min = 1; inline constexpr double deck_max = 4; }
@@ -801,6 +825,7 @@ namespace test_hand { inline constexpr double midi_roh_min = 0; inline constexpr
 
 namespace werte {
 inline constexpr std::array<std::string_view, 6> quelle{"andreas", "cypher", "leitstand", "erzeuger", "werkstatt", "pruefstand"};
+inline constexpr std::array<std::string_view, 7> mitschnitt_abgriff{"strom1", "strom_summe", "container/1", "container/2", "container/3", "container/4", "master"};
 enum class Politik : std::int32_t { musik = 0, zustand = 1, raster = 2, takt = 3 };
 enum class PolitikTeil : std::int32_t { musik = 0, zustand = 1 };
 enum class Form : std::int32_t { linear = 0, s_kurve = 1 };
@@ -815,7 +840,7 @@ enum class RollArt : std::int32_t { band_schatten = 0, puffer_keylock = 1 };
 inline constexpr std::array<std::string_view, 4> auto_ziel{"fader", "pan", "mute", "solo"};
 inline constexpr std::array<std::string_view, 1> urteil{"ok"};
 enum class LedZustand : std::int32_t { aus = 0, an = 1, blinkt = 2, blinkt_schnell = 3 };
-enum class ErzParameter : std::int32_t { begin = 0, end = 1, speed = 2, halbton = 3, cut = 4, attack = 5, release = 6, halten = 7, laenge_beats = 8, regler = 16, cc = 128 };
+enum class ErzParameter : std::int32_t { begin = 0, end = 1, speed = 2, halbton = 3, cut = 4, attack = 5, release = 6, halten = 7, laenge_beats = 8, regler = 16, pan = 80, cutoff = 81, resonance = 82, hcutoff = 83, hresonance = 84, bandf = 85, bandq = 86, lpenv = 87, lpattack = 88, lpdecay = 89, lpsustain = 90, lprelease = 91, ftype = 92, shape = 93, distort = 94, crush = 95, coarse = 96, decay = 97, sustain = 98, room = 99, delay = 100, gain = 101, accelerate = 102, loop = 103, loop_begin = 104, loop_end = 105, nudge = 106, variante = 107, cc = 128 };
 enum class ErzModus : std::int32_t { B = 66 };
 enum class Status : std::int32_t { angenommen = 1, gestartet = 2, fertig = 3, verspaetet_verworfen = 4, verspaetet_ausgefuehrt = 5, abgelehnt = 6, abgebrochen = 7, storniert = 8 };
 enum class StatusStand : std::int32_t { wartet = 1, laeuft = 2 };

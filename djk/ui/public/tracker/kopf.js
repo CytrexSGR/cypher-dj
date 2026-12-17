@@ -27,9 +27,11 @@ export function bindeKopf(ctx) {
   const { st, $ } = ctx;
   const k = $('kopf');
   const el = (tag, klasse, t) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (t) e.setAttribute('data-t', t); return e; };
-  const knopf = (t, text, titel, { aus = false } = {}) => {
-    const b = el('button', 't-knopf', t); b.setAttribute('type', 'button'); b.textContent = text; b.setAttribute('title', titel); b.setAttribute('aria-pressed', 'false');
+  // art 'taste' (default): a key of the key master (key.css); art 'schalter': a column switch, the switch chip of the chip master (chip.css)
+  const knopf = (t, text, titel, { aus = false, rolle = '', art = 'taste' } = {}) => {
+    const b = el('button', art === 'schalter' ? 't-knopf chip chip-schalter' : 't-knopf tb', t); b.setAttribute('type', 'button'); b.textContent = text; b.setAttribute('title', titel); b.setAttribute('aria-pressed', 'false');
     if (aus) b.disabled = true;
+    if (rolle) b.className += ` tb-${rolle}`;   // function colour of the key (bedien/key.css)
     return b;
   };
   const feld = (t, beschriftung, titel, wert) => {
@@ -49,15 +51,15 @@ export function bindeKopf(ctx) {
 
   const name = el('span', 't-projektname', 'name');
   const transport = el('span', 't-gruppe');
-  transport.append(knopf('play', 'PLAY', KOPF_TEXT.play, { aus: true }), knopf('stopp', 'STOP', KOPF_TEXT.stopp, { aus: true }), knopf('modus', 'PATTERN', KOPF_TEXT.modus, { aus: true }));
+  transport.append(knopf('play', 'PLAY', KOPF_TEXT.play, { aus: true, rolle: 'play' }), knopf('stopp', 'STOP', KOPF_TEXT.stopp, { aus: true, rolle: 'stop' }), knopf('modus', 'PATTERN', KOPF_TEXT.modus, { aus: true }));
   const ticksFeld = wahlFeld('ticks', 'TICKS', KOPF_TEXT.ticks, Array.from({ length: 24 }, (_, i) => i + 1));
   const werte = el('span', 't-gruppe');
   werte.append(feld('bpm', 'BPM', KOPF_TEXT.bpm, ''), wahlFeld('lpb', 'LPB', KOPF_TEXT.lpb, LPB_WERTE), ticksFeld,
     feld('okt', 'OCT', KOPF_TEXT.okt, '3'), feld('schritt', 'STEP', KOPF_TEXT.schritt, '1'));
   const edit = knopf('edit', 'EDIT', KOPF_TEXT.edit, { aus: true });
   const follow = knopf('follow', 'FOLLOW', KOPF_TEXT.follow);
-  const spalten = el('span', 't-gruppe');
-  for (const [u, text, titel] of SPALTEN) { const b = knopf(`sp-${u}`, text, titel); b.addEventListener('click', () => { st.spaltenAn[u] = !st.spaltenAn[u]; ctx.zeichne(); }); spalten.append(b); }
+  const spalten = el('span', 't-gruppe chip-gruppe');
+  for (const [u, text, titel] of SPALTEN) { const b = knopf(`sp-${u}`, text, titel, { art: 'schalter' }); b.addEventListener('click', () => { st.spaltenAn[u] = !st.spaltenAn[u]; ctx.zeichne(); }); spalten.append(b); }
   const zahlen = knopf('zahlen', 'HEX', KOPF_TEXT.zahlen);
   zahlen.removeAttribute('aria-pressed');
   zahlen.addEventListener('click', () => { st.zahlen = st.zahlen === 'hex' ? 'dec' : 'hex'; ctx.zeichne(); });

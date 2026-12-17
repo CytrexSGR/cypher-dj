@@ -1,7 +1,7 @@
 // The import routes of the page server (browser plan 1).
 //   POST /import/datei?name=&ziel=auto|bibliothek|projekt   raw body (header x-djk-roh: 1, Content-Type application/octet-stream) → ImportErgebnis
 //   POST /import/pfad {pfad, ziel}                          copies a file from home, /media/<user> or /mnt into the studio (page protection)
-//   GET  /dateisystem/ordner?pfad=                          the folder picker: directories only, owner only, same roots
+//   GET  /dateisystem/ordner?pfad=&dateien=1                the folder picker: directories (with dateien=1 also files and `ausfuehrbar`), owner only, same roots
 // Owner only (x-djk-quelle andreas). The route has schutz offen with offenErlaubt: its protection is the raw one of http/roh.ts, not the JSON one.
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
@@ -58,12 +58,14 @@ export function importeBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, dien
       if (ctx.quelle() !== 'andreas') throw new ImportFehler(403, 'nur_andreas');
       const host = String(q.headers.host ?? ''), p = typeof opt.port === 'function' ? opt.port() : opt.port;   // a GET sends no Origin: only a loopback name (DNS rebinding)
       if (host !== `127.0.0.1:${p}` && host !== `localhost:${p}`) throw new ImportFehler(421, 'falscher_host');
-      json(a, 200, listeDateisystem(url.searchParams.get('pfad') ?? '', (opt.erlaubt ?? erlaubteWurzeln)()));
+      const art = url.searchParams.get('art');
+      if (art !== null && art !== '' && art !== 'ordner' && art !== 'datei' && art !== 'programm') throw new ImportFehler(400, 'argument_ungueltig', 'art');   // an unknown art no longer falls back silently
+      json(a, 200, listeDateisystem(url.searchParams.get('pfad') ?? '', (opt.erlaubt ?? erlaubteWurzeln)(), url.searchParams.get('dateien') === '1', art === 'programm'));
     } catch (e) { gefehlt(q, a, e); }
   };
   const routen = (): Route[] => [
     { methode: 'POST', pfad: '/import/datei', schutz: 'offen', offenErlaubt: true, handler: (q, a, url) => datei(q, a, url) },
-    { methode: 'POST', pfad: '/import/pfad', schutz: 'fremdePost', handler: (q, a) => pfad(q, a) },
+    { methode: 'POST', pfad: '/import/pfad', schutz: 'fremdePost', nurAgent: 'Absicht: import from a path on the machine for the agent; the page uploads a file (/import/datei)', handler: (q, a) => pfad(q, a) },
     { methode: 'GET', pfad: '/dateisystem/ordner', schutz: 'offen', handler: (q, a, url) => ordner(q, a, url) },
   ];
   return { name: 'importe', routen };

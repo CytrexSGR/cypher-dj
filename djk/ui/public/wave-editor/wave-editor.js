@@ -1,5 +1,5 @@
 // Wave Editor extended window (design docs/wave-editor-design.md 6.1, 6.6, 8.2): the waveform of any audio, markers found by the server (words, hits, pauses)
-// that you move, add and delete by hand, the slices they make with names you edit, a kit export and a stutter. The server does the finding and the cutting
+// that you move, add and delete by hand, the slices they make with names you edit, a kit export, a rack pad target and a stutter. The server does the finding and the cutting
 // (POST /wave/marker, /wave/scheiben, /wave/bereich_kit, /wave/stotter); this page only shows and edits. UI texts English.
 
 // ---- pure helpers (run anywhere) ---------------------------------------------------------------------------------------------------------------
@@ -58,6 +58,27 @@ export function kitKoerper(quelle, kit, scheiben) {
   return { quelle, neu: kit, scheiben: scheiben.map((s) => ({ von: s.von, bis: s.bis, ...(s.name ? { name: s.name } : {}) })) };
 }
 
+/** The body of "to rack pad": the ranges go onto the pads of the running kit from `note`, one pad per range (the kit is edited in place, live). */
+export function padKoerper(quelle, note, bereiche) {
+  return { quelle, scheiben: bereiche.map((s) => ({ von: s.von, bis: s.bis, ...(s.name ? { name: s.name } : {}) })), pad: { note } };
+}
+
+/** The pad number typed in the field: a whole number from 0 to 255, else null. */
+export function padNummer(text) {
+  const t = String(text ?? '').trim();
+  if (!/^\d{1,3}$/.test(t)) return null;
+  const n = Number(t);
+  return n <= 255 ? n : null;
+}
+
+/** A region dragged on the waveform from pixel `x1` to `x2` of a view `breite` wide over `frames` frames: {von, bis} in frames, null when the drag is shorter than
+ *  `minPx` pixels (a click, which clears the region). Either direction of the drag gives the same region. */
+export function regionVonZug(x1, x2, breite, frames, minPx = 4) {
+  if (Math.abs(x2 - x1) < minPx) return null;
+  const a = frameBeiX(Math.min(x1, x2), breite, frames), b = frameBeiX(Math.max(x1, x2), breite, frames);
+  return b > a ? { von: a, bis: b } : null;
+}
+
 /** The Analysis settings as the body of /wave/marker. */
 export function markerAnfrage(quelle, e) {
   const arten = [];
@@ -74,7 +95,7 @@ const BAHN_H = 22;
 
 export function baueSeite({ doc, fetchFn, fensterBreite }) {
   const $ = (id) => doc.getElementById(id);
-  const z = { quelle: null, frames: 0, sr: 48000, huelle: null, marker: [], gewaehlt: null, scheiben: [], namen: {}, scheibe: null, name: '' };
+  const z = { quelle: null, frames: 0, sr: 48000, huelle: null, marker: [], gewaehlt: null, scheiben: [], namen: {}, scheibe: null, region: null, name: '' };
   let zaehler = 0;
   const NS = 'http://www.w3.org/2000/svg';
   const melde = (text, art = '') => { const m = $('wl-meldung'); m.textContent = text; m.className = `meldung ${art}`; };
@@ -108,6 +129,7 @@ export function baueSeite({ doc, fetchFn, fensterBreite }) {
     }
     // slices
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.fillStyle = 'rgba(255,255,255,.08)';
+    if (z.region) { const x1 = xBeiFrame(z.region.von, b, z.frames), x2 = xBeiFrame(z.region.bis, b, z.frames); g.fillStyle = 'rgba(47,214,195,.22)'; g.fillRect(x1, 0, Math.max(1, x2 - x1), c.height); g.strokeStyle = '#2fd6c3'; g.strokeRect(x1 + .5, .5, Math.max(1, x2 - x1 - 1), c.height - 1); g.strokeStyle = 'rgba(255,255,255,.5)'; g.fillStyle = 'rgba(255,255,255,.08)'; }
     for (const s of z.scheiben) { const x1 = xBeiFrame(s.von, b, z.frames), x2 = xBeiFrame(s.bis, b, z.frames); g.strokeRect(x1 + .5, 1, Math.max(1, x2 - x1 - 1), c.height - 2); if (s === z.scheibe) g.fillRect(x1, 0, x2 - x1, c.height); }
   }
 
@@ -146,7 +168,7 @@ export function baueSeite({ doc, fetchFn, fensterBreite }) {
       const inp = doc.createElement('input'); inp.type = 'text'; inp.value = s.name ?? ''; inp.placeholder = 'name'; inp.setAttribute('aria-label', `Name of slice ${i + 1}`); inp.maxLength = 40;
       inp.addEventListener('change', () => { z.namen[s.von] = inp.value.trim(); s.name = inp.value.trim() || undefined; });
       const t = doc.createElement('span'); t.className = 'zeit'; t.textContent = `${zeitText(s.von, z.sr)} to ${zeitText(s.bis, z.sr)}`;
-      nr.addEventListener('click', () => { z.scheibe = s; zeichneScheiben(); zeichneWelle(); });
+      nr.addEventListener('click', () => { z.scheibe = s; z.region = null; zeichneScheiben(); zeichneWelle(); });
       d.append(nr, inp, t);
       return d;
     }));
@@ -161,7 +183,7 @@ export function baueSeite({ doc, fetchFn, fensterBreite }) {
         ? { frames: z.frames, art, raster: Number($('wl-raster').value) }
         : { frames: z.frames, art, marker: markerFuerSchnitt(z.marker, art) });
       z.scheiben = mitNamen(j.scheiben, z.namen);
-      z.scheibe = null;
+      z.scheibe = null; z.region = null;
       melde(j.text);
     } catch (e) { z.scheiben = []; z.scheibe = null; melde(String(e.message), 'fehler'); }
     zeichneScheiben(); zeichneWelle();
@@ -174,7 +196,7 @@ export function baueSeite({ doc, fetchFn, fensterBreite }) {
     const info = await api('GET', `/wave/lies?${query()}`);
     z.frames = info.frames; z.name = info.name ?? '';
     const h = await api('GET', `/wave/huelle?${query()}&spalten=${Math.min(4000, breite())}`);
-    z.huelle = h; z.marker = []; z.namen = {}; z.scheiben = []; z.scheibe = null; z.gewaehlt = null;
+    z.huelle = h; z.marker = []; z.namen = {}; z.scheiben = []; z.scheibe = null; z.region = null; z.gewaehlt = null;
     $('wl-quelle').textContent = `${z.quelle.art === 'clip_id' ? 'clip' : z.quelle.art} ${z.quelle.wert} : ${info.frames} frames, ${(info.frames / z.sr).toFixed(2)} s`;
     neuZeichnen();
     melde(info.text ?? 'Loaded', 'gut');
@@ -239,6 +261,36 @@ export function baueSeite({ doc, fetchFn, fensterBreite }) {
     if (z.scheiben.length === 0) return melde('No slices to export', 'fehler');
     try { const j = await api('POST', '/wave/bereich_kit', kitKoerper(quelleKoerper(), name, z.scheiben)); melde(j.text, 'gut'); } catch (e) { melde(String(e.message), 'fehler'); }
   }
+  // a region dragged on the waveform (a click clears it); it is what "to rack pad" takes before a selected slice
+  function bindeRegion() {
+    const c = $('wl-welle');
+    let von = null;
+    const px = (ev) => { const r = c.getBoundingClientRect(); return (ev.clientX - r.left) / (r.width || 1) * breite(); };
+    c.addEventListener('pointerdown', (ev) => { if (z.frames === 0) return; von = px(ev); c.setPointerCapture?.(ev.pointerId); });
+    c.addEventListener('pointermove', (ev) => {
+      if (von === null) return;
+      z.region = regionVonZug(von, px(ev), breite(), z.frames); z.scheibe = z.region ? null : z.scheibe;
+      zeichneWelle();
+    });
+    const los = (ev) => {
+      if (von === null) return;
+      z.region = regionVonZug(von, px(ev), breite(), z.frames); von = null;
+      if (z.region) { z.scheibe = null; melde(`Region ${zeitText(z.region.von, z.sr)} to ${zeitText(z.region.bis, z.sr)} selected`); }
+      zeichneScheiben(); zeichneWelle();
+    };
+    c.addEventListener('pointerup', los);
+    c.addEventListener('pointercancel', () => { von = null; });
+  }
+
+  // "to rack pad": the selected region or slice (or every slice) onto the pads of the running kit from the note in the field, in place and live
+  async function zumPad(alle) {
+    if (!z.quelle || z.frames === 0) return melde('Load a source first', 'fehler');
+    const note = padNummer($('wl-padnote').value);
+    if (note === null) return melde('Rack pad: a whole number from 0 to 255', 'fehler');
+    const bereiche = alle ? z.scheiben : z.region ? [z.region] : z.scheibe ? [z.scheibe] : [];
+    if (bereiche.length === 0) return melde(alle ? 'No slices yet' : 'Drag a region on the waveform or select a slice (click its number) first', 'fehler');
+    try { const j = await api('POST', '/wave/bereich_kit', padKoerper(quelleKoerper(), note, bereiche)); melde(j.text, 'gut'); } catch (e) { melde(String(e.message), 'fehler'); }
+  }
   async function stottere() {
     if (!z.scheibe) return melde('Select a slice first (click its number)', 'fehler');
     try {
@@ -263,6 +315,8 @@ export function baueSeite({ doc, fetchFn, fensterBreite }) {
     $('wl-raster').addEventListener('change', () => { if ($('wl-schnittart').value === 'raster') neueScheiben(); });
     $('wl-kit').addEventListener('click', exportiereKit);
     $('wl-stotter').addEventListener('click', stottere);
+    $('wl-pad').addEventListener('click', () => zumPad(false));
+    $('wl-pad-alle').addEventListener('click', () => zumPad(true));
     $('wl-quellform').addEventListener('submit', (ev) => {
       ev.preventDefault();
       const wert = $('wl-quellwert').value.trim();
@@ -270,7 +324,7 @@ export function baueSeite({ doc, fetchFn, fensterBreite }) {
       z.quelle = { art: $('wl-quellart').value, wert };
       lade().catch((e) => melde(String(e.message), 'fehler'));
     });
-    bindeBearbeitung();
+    bindeBearbeitung(); bindeRegion();
     zeichneScheiben(); zeichneBahnen();
     return { z, lade, analysiere, neuZeichnen, neueScheiben, setzeQuelle(art, wert) { z.quelle = { art, wert }; $('wl-quellart').value = art; $('wl-quellwert').value = wert; return lade(); } };
   }

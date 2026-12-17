@@ -12,12 +12,12 @@ export function bindeAusgabe(ctx) {
   const { st, $ } = ctx;
   const gruppe = document.createElement('div');
   gruppe.className = 'p-gruppe p-ausgabe';
-  gruppe.innerHTML = '<button data-p="export" title="Export the loop bracket when it is on, otherwise the whole song" disabled>EXPORT</button>'
-    + '<button data-p="einsammeln" title="Copy every audio source that lies outside this project into its audio folder (the originals stay)" disabled>COLLECT</button>'
+  gruppe.innerHTML = '<button data-p="export" class="tb" title="Export the loop bracket when it is on, otherwise the whole song" disabled>EXPORT</button>'
+    + '<button data-p="einsammeln" class="tb" title="Copy every audio source that lies outside this project into its audio folder (the originals stay)" disabled>COLLECT</button>'
     + '<progress data-p="ausgabe-fortschritt" class="p-ausgabe-balken" max="1" value="0" hidden></progress>'
     + '<output data-p="ausgabe" class="p-ausgabe-text" aria-live="polite"></output>'
     + '<output data-p="ausgabe-pfad" class="p-ausgabe-pfad" hidden></output>'
-    + '<button type="button" data-p="ausgabe-ordner" class="p-ausgabe-ordner" title="Open the export folder in the file manager" hidden>SHOW FOLDER</button>';
+    + '<button type="button" data-p="ausgabe-ordner" class="p-ausgabe-ordner tb" title="Open the export folder in the file manager" hidden>SHOW FOLDER</button>';
   $('meldung').before(gruppe);
   st.lauf = null;            // { art: 'freeze'|'export', spur_id?, name?, an?, seit } während einer Anfrage (seit: Start dieser Seite, performance.now())
   // V2 Fix F14 (Spec 6.34): ein Lauf, den diese Seite nicht selbst gestartet hat (Reload mitten im Lauf, eine zweite Seite, Cypher), aus
@@ -54,7 +54,7 @@ export function bindeAusgabe(ctx) {
       if (!brauchtSlot(s)) { k?.remove(); delete kopf.dataset.wirt; continue; }
       if (!k) {
         k = document.createElement('button');
-        k.className = 'p-freeze'; k.textContent = '❄';
+        k.className = 'p-freeze tb'; k.textContent = '❄';
         k.addEventListener('click', () => schalte(s.id));
         kopf.append(k); kopf.dataset.wirt = '1';
       }

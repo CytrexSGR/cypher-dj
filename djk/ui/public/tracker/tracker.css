@@ -1,6 +1,13 @@
 /* TRACKER view (plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-11-18-tracker.md, task 2). Applies only under body.tracker; the other views stay untouched.
    Frame like the spec's screen: the bar over the width, SONG column left, the grid in the middle, INSTRUMENTS right, the status line at the bottom. */
 #tracker { display: none; }
+/* Colour of the area (rule 3 of bedien/README.md): the tracker is the blue area. Every lit thing inside takes --farbe. #tracker also wears .sz-vars (index.html), so the
+   step variables of the master design (bedien/schritt.css: --sz-leer, --sz-leer-viertel, --sz-rand, --sz-takt-rand, --sz-lauf, --sz-radius, --sz-text) are the look of the
+   grid, the SONG list and the slots; the cells are text, so the structure stays (rows of cells) and only the variables are used (like RAWLINE and LOWLINE). */
+#tracker { --farbe: var(--d3); }
+/* the tint of the master (30 %) is too strong behind TEXT cells: empty cells (#9a9da8) would fall to 3.5:1 on the play row and to 2.1:1 under a selection. The tracker keeps the
+   master variable but at 16 % (4.8:1 on the play row, measured by tests/tracker_schritt_master.test.mjs); a selected empty cell takes the full text colour. */
+#tracker { --sz-lauf: color-mix(in srgb, var(--farbe) 16%, transparent); }
 body.tracker, body.tracker.lib-zu, body.tracker.lib-gross {
   grid-template-rows: var(--kopf) minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
@@ -35,10 +42,9 @@ body.tracker #tracker:has(> .t-regal:not([hidden])) {
 #tracker .t-gruppe { display: inline-flex; align-items: center; gap: 4px; }
 #tracker .t-rechts { margin-left: auto; }
 #tracker .t-knopf { white-space: nowrap; }
-#tracker .t-knopf.an { background: var(--d3); color: #0b0d12; border-color: var(--d3); }
 #tracker .t-knopf:disabled { opacity: .45; cursor: default; }
 #tracker .t-feld { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; letter-spacing: .14em; color: var(--dim); font-weight: 700; }
-#tracker .t-eingabe { width: 5ch; text-align: center; font-weight: 700; }
+#tracker .t-eingabe { width: 5ch; text-align: center; font-weight: 700; --feld-hoehe: 20px; --feld-eingabe-pad-x: 2px; }   /* fields of the master (bedien/field.css): the height of the bar's keys; 5ch holds "0.75" bold only with a slim padding */
 /* a select needs its text: the SEQ place of TO DJ reads "SEQ 1", not "SE" */
 #tracker select.t-eingabe[data-t="zu-dj-platz"] { width: auto; min-width: 8ch; text-align: left; }
 #tracker select.t-eingabe[data-t="lpb"], #tracker select.t-eingabe[data-t="ticks"] { width: auto; min-width: 6ch; }
@@ -47,8 +53,10 @@ body.tracker #tracker:has(> .t-regal:not([hidden])) {
 #tracker .t-lied, #tracker .t-instr { overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; }
 #tracker .t-titel { font-size: 10px; letter-spacing: .14em; color: var(--dim); font-weight: 700; margin-bottom: 4px; }
 #tracker .t-lied-zeile { display: flex; gap: 8px; padding: 3px 4px; border-radius: 4px; cursor: pointer; font-family: ui-monospace, monospace; }
-#tracker .t-lied-zeile:hover { background: var(--panel2); }
-#tracker .t-lied-zeile.an { background: var(--d3); color: #0b0d12; }
+#tracker .t-lied-zeile:hover { background: var(--sz-leer-viertel); }
+/* the selected section: tinted in the colour of the area with a ring, like a lit step (never a solid fill) */
+#tracker .t-lied-zeile.an { background: var(--sz-lauf); box-shadow: inset 0 0 0 1px var(--farbe); }
+#tracker .t-lied-zeile.an .t-lied-nr { color: var(--farbe); opacity: 1; }
 #tracker .t-lied-nr { color: inherit; opacity: .7; }
 #tracker .t-lied-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tracker .t-instr-zeile { display: flex; gap: 6px; padding: 3px 4px; align-items: baseline; }
@@ -56,8 +64,10 @@ body.tracker #tracker:has(> .t-regal:not([hidden])) {
 
 /* slot editor in the 220 px INSTRUMENTS column: nothing wraps, long names are cut with an ellipsis, fields share the width */
 #tracker .t-slot { display: flex; flex-wrap: nowrap; gap: 6px; align-items: baseline; padding: 2px 4px; border-radius: 4px; cursor: pointer; font-family: ui-monospace, monospace; font-size: 11px; white-space: nowrap; }
-#tracker .t-slot:hover { background: var(--panel2); }
-#tracker .t-slot.an { background: var(--d3); color: #0b0d12; }
+#tracker .t-slot:hover { background: var(--sz-leer-viertel); }
+#tracker .t-slot.an { background: var(--sz-lauf); box-shadow: inset 0 0 0 1px var(--farbe); }   /* the edited slot: as the selected section */
+#tracker .t-slot.an .t-slot-nr { color: var(--farbe); opacity: 1; }
+#tracker .t-slot.an .t-slot-rate { color: inherit; }
 #tracker .t-slot.leer { color: var(--dim); }
 #tracker .t-slot-nr { flex: none; opacity: .7; }
 #tracker .t-slot-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -79,7 +89,7 @@ body.tracker #tracker:has(> .t-regal:not([hidden])) {
   overflow: auto; position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; outline: none;
   font-family: ui-monospace, "DejaVu Sans Mono", monospace; font-size: 13px; line-height: 18px;
 }
-#tracker .t-raster:focus-visible { border-color: var(--d3); }
+#tracker .t-raster:focus-visible { border-color: var(--farbe); }
 /* One width source: the head row and the rows both measure in `ch` of the grid font (monospace 13px), so every head stands exactly over its columns.
    The text inside a head is set in the small UI font on the inner elements only (the box itself keeps the grid font). */
 #tracker .t-kopfzeile { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; gap: 0; width: max-content; background: var(--panel2); border-bottom: 1px solid var(--line); font: inherit; line-height: 14px; }
@@ -88,48 +98,47 @@ body.tracker #tracker:has(> .t-regal:not([hidden])) {
 #tracker .t-kopf-spur { flex: none; display: flex; flex-direction: column; gap: 2px; padding: 4px 1ch 4px 0; margin-right: 1ch; border-right: 1px solid var(--line); box-sizing: content-box; align-self: stretch; }
 #tracker .t-kopf-spur > * { font-family: system-ui, sans-serif; font-size: 11px; line-height: 14px; min-width: 0; }
 #tracker .t-kopf-zeile1 { display: flex; gap: 6px; align-items: baseline; }
-#tracker .t-buchstabe { font-weight: 700; color: var(--d3); }
+#tracker .t-buchstabe { font-weight: 700; color: var(--farbe); }
 #tracker .t-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 #tracker .t-geraet { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
 #tracker .t-knoepfe, #tracker .t-spaltenknoepfe { display: flex; gap: 4px; align-items: center; }
 #tracker .t-spaltenknoepfe { gap: 8px; font-size: 10px; color: var(--dim); justify-content: center; white-space: nowrap; }
 #tracker .t-spaltenknoepfe > span { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
 #tracker .t-kopf-spur button { padding: 0 5px; min-width: 20px; font-size: 10px; line-height: 14px; }
-#tracker .t-kopf-spur button[aria-pressed="true"][data-a="mute"] { background: var(--warn); color: #0b0d12; border-color: var(--warn); }
-#tracker .t-kopf-spur button[aria-pressed="true"][data-a="solo"] { background: var(--d3); color: #0b0d12; border-color: var(--d3); }
 #tracker .t-kopf-spur .meter.waagrecht { height: 6px; }
 #tracker .t-audio.t-kopf-spur { opacity: .8; }
 #tracker .t-verdeckt { color: var(--warn); font-size: 10px; cursor: help; }
 
 #tracker .t-zeile { display: flex; align-items: center; width: max-content; height: 18px; }
-#tracker .t-zeile.beat { background: rgba(255, 255, 255, .045); }
-#tracker .t-zeile.takt { background: rgba(255, 255, 255, .10); }
+/* rows as steps of the master: a beat row is the lighter "viertel", a bar row also carries the bar line (--sz-takt-rand), the play line is the lit colour of the area */
+#tracker .t-zeile.beat { background: var(--sz-leer-viertel); }
+#tracker .t-zeile.takt { background: color-mix(in srgb, var(--sz-takt-rand) 35%, var(--sz-leer-viertel)); box-shadow: inset 0 1px 0 var(--sz-takt-rand); }
 #tracker .t-zeile.takt .t-nr, #tracker .t-zeile.beat .t-nr { color: var(--text); }
-#tracker .t-zeile.spielt { background: rgba(80, 220, 140, .22); box-shadow: inset 0 1px 0 var(--gut), inset 0 -1px 0 var(--gut); }
+#tracker .t-zeile.spielt { background: var(--sz-lauf); box-shadow: inset 0 1px 0 var(--farbe), inset 0 -1px 0 var(--farbe); }
 #tracker .t-spur { flex: none; display: flex; align-items: center; padding-right: 1ch; margin-right: 1ch; border-right: 1px solid var(--line); box-sizing: content-box; align-self: stretch; white-space: pre; }
 #tracker .t-nsp { display: inline-flex; margin-right: 1ch; }
 #tracker .t-c { display: inline-block; margin-right: 1ch; box-sizing: content-box; text-align: left; cursor: default; overflow: hidden; }
 /* empty cell: kept quiet by a lighter grey than --dim, no opacity (text contrast 4.5:1 on the row and the beat stripe) */
 #tracker .t-c.leer { color: #9a9da8; }
 #tracker .t-c.ohne:not(.cursor) { opacity: .4; text-decoration: line-through; }
-#tracker .t-c.kurve { color: var(--d3); opacity: .75; }
+#tracker .t-c.kurve { color: var(--farbe); opacity: .75; }
 #tracker .t-c.schief { background: rgba(240, 160, 60, .28); border-radius: 2px; }
-#tracker .t-c.u-audio { width: 9ch; margin-right: 0; text-overflow: ellipsis; color: var(--d3); }
+#tracker .t-c.u-audio { width: 9ch; margin-right: 0; text-overflow: ellipsis; color: var(--farbe); }
 #tracker .t-c.u-audio.leer { color: var(--dim); }
-#tracker .t-c.cursor { background: var(--d3); color: #0b0d12; opacity: 1; border-radius: 2px; }
-#tracker .t-c.cursor.leer { color: #0b0d12; }
+#tracker .t-c.cursor { background: var(--farbe); color: var(--sz-text); opacity: 1; border-radius: var(--sz-radius); }
+#tracker .t-c.cursor.leer { color: var(--sz-text); }
 
 /* selection (task 6): the cells a selection covers; the cursor cell keeps its own colour */
-#tracker .t-c.gewaehlt { background: rgba(90, 160, 255, .28); border-radius: 2px; }
-#tracker .t-c.gewaehlt.cursor { background: var(--d3); }
+#tracker .t-c.gewaehlt { background: var(--sz-lauf); box-shadow: inset 0 0 0 1px var(--farbe); border-radius: var(--sz-radius); }
+#tracker .t-c.gewaehlt.cursor { background: var(--farbe); box-shadow: none; }
+#tracker .t-c.gewaehlt.leer:not(.cursor) { color: var(--text); }
 
 /* SONG column (task 10): section rows with pattern cells, buttons, pattern menu */
 #tracker .t-lied-zeile { flex-wrap: wrap; }
 #tracker .t-lied-zeilen { opacity: .7; }
 #tracker .t-lied-zellen { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px; }
-#tracker .t-lied-zelle { flex: 1 1 40%; min-width: 2.4ch; min-height: 1.3em; padding: 0 3px; border-radius: 3px; font-size: 10px; line-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: rgba(255, 255, 255, .08); color: var(--text); }
+#tracker .t-lied-zelle { flex: 1 1 40%; min-width: 2.4ch; min-height: 1.3em; padding: 0 3px; border-radius: var(--sz-radius); font-size: 10px; line-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--sz-leer); border: 1px solid var(--sz-rand); color: var(--text); }   /* a step of the master; a linked pattern sets its own background (song.js) */
 #tracker .t-lied-zelle[data-verbund] { color: #fff; }
-#tracker .t-lied-zeile.an .t-lied-zelle { color: #0b0d12; }
 #tracker .t-lied-zelle[data-art="instrument"] { cursor: pointer; }
 #tracker .t-lied-knoepfe { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; align-items: center; }
 #tracker .t-lied-knoepfe .t-knopf { padding: 2px 6px; font-size: 10px; }
@@ -156,7 +165,7 @@ body.tracker:not(.djfx-auf) #kopf > #fx, body.tracker:not(.djfx-auf) #kopf > #se
 #tracker .t-neu-menue { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 220px; padding: 8px;
   background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
 #tracker .t-neu-menue .t-knopf { text-align: left; padding: 4px 8px; }
-#tracker .t-neu-menue .t-knopf:hover { background: var(--panel); border-color: var(--d3); }
+#tracker .t-neu-menue .t-knopf:hover { background: var(--panel); border-color: var(--farbe); }
 #tracker .t-neu-menue .t-eingabe { width: auto; text-align: left; font-weight: 400; margin-top: 2px; }
 #tracker .t-leer .t-neu { display: inline-block; }
 
@@ -168,8 +177,8 @@ body.tracker:not(.djfx-auf) #kopf > #fx, body.tracker:not(.djfx-auf) #kopf > #se
 #tracker .t-regal-karten { display: flex; flex-wrap: wrap; gap: 8px; }
 #tracker .t-regal-karte { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 140px; padding: 6px 10px; text-align: left; }
 #tracker .t-regal-karte span { font-size: 10px; color: var(--dim); }
-#tracker .t-regal-karte.offen { border-color: var(--d3); }
-#tracker .t-regal-karte:hover:not(:disabled) { background: var(--panel); border-color: var(--d3); }
+#tracker .t-regal-karte.offen { border-color: var(--farbe); }
+#tracker .t-regal-karte:hover:not(:disabled) { background: var(--panel); border-color: var(--farbe); }
 #tracker .t-kopie-name { width: 18ch; text-align: left; }
 /* a note key with EDIT off: the reminder stays in the status line (may wrap) and the EDIT button flashes once */
 #tracker .t-status.mit-hinweis { white-space: normal; color: var(--warn); }
@@ -185,5 +194,6 @@ body.tracker:not(.djfx-auf) #kopf > #fx, body.tracker:not(.djfx-auf) #kopf > #se
 }
 
 /* hit area: every key and field of the view is at least 20 px high (the audit minimum) */
-#tracker .t-knopf, #tracker .t-eingabe, #tracker .t-lied-muster, #tracker .t-kopf-spur button { min-height: 20px; box-sizing: border-box; }
+#tracker .t-eingabe, #tracker .t-lied-muster { min-height: 20px; }
+#tracker .t-knopf, #tracker .t-eingabe, #tracker .t-lied-muster, #tracker .t-kopf-spur button { box-sizing: border-box; }   /* keys take the master height (--tb-hoehe) from the base rule in style.css */
 #tracker .t-slot { min-height: 20px; box-sizing: border-box; align-items: center; }

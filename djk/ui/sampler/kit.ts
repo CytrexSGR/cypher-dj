@@ -167,6 +167,24 @@ export function kitVorschlag(id: string, scheiben: number[], o: KitOrdner = {}):
   };
 }
 
+/** The audio of slices of a stored cut for a caller that puts it somewhere else than into a new kit (W4-B: the pads of the drum rack). The slices come sorted by
+ *  index, `banken` (one per entry of `scheiben`, as given) follow that sort; the audio is the slice bit for bit, no fade (the writer of the target adds its own). Every
+ *  refusal is a SchnittFehler before anything is read twice; a slice longer than a kit sound is `klang_zu_lang`. */
+export function schnittStuecke(a: { id: string; scheiben: number[]; banken?: string[] }, o: KitOrdner = {}): { name: string; stuecke: { index: number; daten: Float32Array; quelle: string; bank?: string }[] } {
+  const s = holeSchnitt(a.id, o);
+  if (a.banken !== undefined && (!Array.isArray(a.banken) || !Array.isArray(a.scheiben) || a.banken.length !== a.scheiben.length)) throw arg('banken: one bank per slice expected');
+  const paare = pruefeScheiben(s, a.scheiben, a.banken);
+  for (const p of paare) {
+    const b = p.mit;
+    if (a.banken !== undefined && (typeof b !== 'string' || !BANK.test(b))) throw arg(`banken: ${JSON.stringify(b)} is not a bank name (a-z, 0-9 and _, starting with a letter, at most 16 characters)`);
+    const frames = s.grenzen[p.index + 1] - s.grenzen[p.index];
+    if (frames > KLANG_MAX_FRAMES) throw new SchnittFehler(400, 'klang_zu_lang', `slice ${p.index + 1} is ${text(frames)} s long; a kit sound is at most ${text(KLANG_MAX_FRAMES)} s: remove it from the selection`);
+  }
+  const daten = leseAudio(s, o);
+  return { name: s.name, stuecke: paare.map((p) => ({ index: p.index, daten: daten.slice(2 * s.grenzen[p.index], 2 * s.grenzen[p.index + 1]),
+    quelle: `schnitt:${s.id}/${p.index + 1}`, ...(a.banken !== undefined ? { bank: p.mit as string } : {}) })) };
+}
+
 // --- writing -----------------------------------------------------------------------------------------------------------------------------------------
 
 // The lock of loops/kit_write.mjs (mitSperre), copied: mkdir is atomic, a lock older than 10 s counts as abandoned. The original is not exported.
@@ -187,7 +205,7 @@ function mitSperre<T>(ordner: string, fn: () => T): T {
 const dateiSchreiben = (datei: string, inhalt: Buffer | string): void => schreibeBkAtomar(datei, inhalt, false);   // the caller made the folder
 
 /** The sound of a slice: its frames, bit for bit, with the end fade (the last `a = min(240, floor(n / 2))` frames times (a - 1 - j) / a, so the last one is 0). */
-function klangDaten(daten: Float32Array, von: number, bis: number): Buffer {
+export function klangDaten(daten: Float32Array, von: number, bis: number): Buffer {
   const n = bis - von;
   const aus = new Float32Array(n * 2);
   aus.set(daten.subarray(2 * von, 2 * bis));
@@ -254,15 +272,45 @@ export function legeKit(a: { id: string; scheiben: number[]; banken?: string[]; 
   return { kit, klaenge, muster: kitMuster(s, klaenge) };
 }
 
+/** The note order of a kit built from many sounds: 36 up to 127 first (pad 36 is the kick everywhere), then 0 up to 35. `belegt` notes are skipped; at most `n` notes. */
+export function freieNotenReihe(belegt: ReadonlySet<number>, n = 128): number[] {
+  const aus: number[] = [];
+  for (let k = 0; k < 128 && aus.length < n; k++) { const note = (ERSTE_NOTE + k) % 128; if (!belegt.has(note)) aus.push(note); }
+  return aus;
+}
+
+/** KIT_GRUPPE_NOTEN_MAX of the core (core/src/kit.cpp lese_gruppen): a group holds at most this many notes. */
+export const GRUPPE_NOTEN_MAX = 32;
+
+/** The variant number of a Strudel sound name (`bd:3` -> 3), 0 for a bare bank. */
+export const varianteVon = (name: string): number => { const m = /:(\d+)$/.exec(name); return m ? Number(m[1]) : 0; };
+
+/** One round-robin group per bank that has two or more sounds in `klaenge` ({ note, name }), the head is the lowest variant, at most 32 notes (the
+ *  other variants stay reachable by their number). The groups the core takes in kit.json `gruppen` (schema 3). */
+export function rrGruppen(klaenge: readonly { note: number; name: string }[]): { art: 'rr'; noten: number[] }[] {
+  const baenke = new Map<string, { note: number; name: string }[]>();
+  for (const k of klaenge) { const b = k.name.split(':')[0]; (baenke.get(b) ?? baenke.set(b, []).get(b) as { note: number; name: string }[]).push(k); }
+  const aus: { art: 'rr'; noten: number[] }[] = [];
+  for (const l of baenke.values()) {
+    if (l.length < 2) continue;
+    l.sort((x, y) => varianteVon(x.name) - varianteVon(y.name) || x.note - y.note);
+    aus.push({ art: 'rr', noten: l.slice(0, GRUPPE_NOTEN_MAX).map((k) => k.note) });
+  }
+  return aus;
+}
+
 /** A new kit from frame ranges of decoded audio (stereo float32 48 kHz), not from a stored cut: session view `→ SAMPLER INSTRUMENT` (B5). The k-th range
  *  becomes note `ERSTE_NOTE + k`, with the bank proposed from its band balance and the same 5 ms end fade as `legeKit`; `quelle` names where it came from
  *  (kit.json `quelle`: `<quelle>/<k+1>`). Every refusal comes before anything is written; a failed write removes the folder again. */
-export function legeKitAusAudio(a: { name: string; daten: Float32Array; scheiben: { von: number; bis: number }[]; quelle: string; kit?: string; banken?: string[] }, o: KitOrdner = {}): {
+export function legeKitAusAudio(a: { name: string; daten: Float32Array; scheiben: { von: number; bis: number }[]; quelle: string; kit?: string; banken?: string[]; noten?: number[]; gruppen?: boolean }, o: KitOrdner = {}): {
   kit: string; klaenge: { scheibe: number; note: number; name: string; datei: string; frames: number }[];
 } {
   const frames = Math.floor(a.daten.length / 2);
   if (!Array.isArray(a.scheiben) || a.scheiben.length === 0) throw arg('scheiben: a non-empty list of frame ranges expected');
-  if (ERSTE_NOTE + a.scheiben.length - 1 > 127) throw arg(`scheiben: ${a.scheiben.length} sounds would pass note 127 (at most ${128 - ERSTE_NOTE})`);
+  // `noten` (one note per range, unique, 0..127) replaces the run from ERSTE_NOTE on: the folder and zip kits fill all 128 notes (freieNotenReihe)
+  if (a.noten === undefined && ERSTE_NOTE + a.scheiben.length - 1 > 127) throw arg(`scheiben: ${a.scheiben.length} sounds would pass note 127 (at most ${128 - ERSTE_NOTE})`);
+  if (a.noten !== undefined && (!Array.isArray(a.noten) || a.noten.length !== a.scheiben.length || new Set(a.noten).size !== a.noten.length
+    || a.noten.some((n) => !Number.isInteger(n) || n < 0 || n > 127))) throw arg('noten: one unique note from 0 to 127 per slice expected');
   if (a.kit !== undefined && (typeof a.kit !== 'string' || !KIT_NAME.test(a.kit))) throw arg(`kit: a name of 1..${NAME_MAX} characters from a-z, 0-9, _ and - expected`);
   for (const [i, r] of a.scheiben.entries()) {
     if (!Number.isInteger(r.von) || !Number.isInteger(r.bis) || r.von < 0 || r.bis > frames || r.bis <= r.von) throw arg(`scheiben[${i}]: a frame range inside the audio expected`);
@@ -287,11 +335,16 @@ export function legeKitAusAudio(a: { name: string; daten: Float32Array; scheiben
     if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new SchnittFehler(409, 'kit_vorhanden', `a kit named ${kit} exists already; choose another name`);
     throw e;
   }
-  const klaenge = a.scheiben.map((r, k) => ({ scheibe: k, note: ERSTE_NOTE + k, name: namen[k], datei: `${ERSTE_NOTE + k}.f32`, frames: r.bis - r.von }));
+  const note = (k: number): number => a.noten?.[k] ?? ERSTE_NOTE + k;
+  const klaenge = a.scheiben.map((r, k) => ({ scheibe: k, note: note(k), name: namen[k], datei: `${note(k)}.f32`, frames: r.bis - r.von }));
+  // `gruppen`: one round-robin group per bank with two or more variants (schema 3); no group, no schema 3
+  const gruppen = a.gruppen === true ? rrGruppen(klaenge) : [];
   try {
     mitSperre(ordner, () => {
       for (const k of klaenge) dateiSchreiben(path.join(ordner, k.datei), klangDaten(a.daten, a.scheiben[k.scheibe].von, a.scheiben[k.scheibe].bis));
-      const j = { schema: 1, name: kit, klaenge: klaenge.map((k) => ({ note: k.note, name: k.name, datei: k.datei, frames: k.frames, quelle: `${a.quelle}/${k.scheibe + 1}` })) };
+      const eintraege = klaenge.map((k) => ({ note: k.note, name: k.name, datei: k.datei, frames: k.frames, quelle: `${a.quelle}/${k.scheibe + 1}` }));
+      if (a.noten !== undefined) eintraege.sort((x, y) => x.note - y.note);
+      const j = { schema: gruppen.length > 0 ? 3 : 1, name: kit, ...(gruppen.length > 0 ? { gruppen } : {}), klaenge: eintraege };
       dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify(j, null, 1));
     });
   } catch (e) {
@@ -317,14 +370,14 @@ export function kitMuster(s: Schnitt, klaenge: { scheibe: number; note: number }
 const KIT_MAX_KLAENGE = 128 - ERSTE_NOTE;
 type KitKlang = { note: number; name: string; datei: string; frames: number; quelle?: string; tasten?: [number, number]; start?: number; ende?: number; [schluessel: string]: unknown };
 
-/** The sounds of a kit's kit.json (schema 1 or 2: the entries come back whole, so the schema-2 keys of the other sounds survive), each with its file present;
+/** The sounds of a kit's kit.json (schema 1, 2 or 3: the entries come back whole, so the schema-2 keys of the other sounds survive), each with its file present;
  *  anything else is `kit_fremd`. */
-function liesKitKlaenge(kit: string, wurzel: string): { schema: 1 | 2; gain_db?: number; klaenge: KitKlang[] } {
+function liesKitKlaenge(kit: string, wurzel: string): { schema: 1 | 2 | 3; gain_db?: number; kopf3: Record<string, unknown>; klaenge: KitKlang[] } {
   const fremd = (grund: string): SchnittFehler => new SchnittFehler(409, 'kit_fremd', `kit ${kit} cannot be copied: ${grund}`);
   if (!KIT_NAME.test(kit)) throw fremd('not a kit name');
   let j: { schema?: unknown; klaenge?: unknown };
   try { j = JSON.parse(fs.readFileSync(path.join(wurzel, kit, 'kit.json'), 'utf8')); } catch { throw fremd('no readable kit.json'); }
-  if (j === null || typeof j !== 'object' || (j.schema !== 1 && j.schema !== 2) || !Array.isArray(j.klaenge)) throw fremd('kit.json is not of schema 1 or 2');
+  if (j === null || typeof j !== 'object' || (j.schema !== 1 && j.schema !== 2 && j.schema !== 3) || !Array.isArray(j.klaenge)) throw fremd('kit.json is not of schema 1, 2 or 3');
   const noten = new Set<number>();
   for (const k of j.klaenge as KitKlang[]) {
     if (k === null || typeof k !== 'object' || !Number.isInteger(k.note) || k.note < 0 || k.note > 127 || noten.has(k.note) || typeof k.name !== 'string'
@@ -333,7 +386,9 @@ function liesKitKlaenge(kit: string, wurzel: string): { schema: 1 | 2; gain_db?:
     if (!fs.statSync(path.join(wurzel, kit, k.datei), { throwIfNoEntry: false })?.isFile()) throw fremd(`${k.datei} is missing`);
   }
   const gain_db = (j as { gain_db?: unknown }).gain_db;   // the kit level key belongs to the kit and goes with every copy of it (core kit.cpp lade_kit)
-  return { schema: j.schema as 1 | 2, ...(typeof gain_db === 'number' ? { gain_db } : {}), klaenge: j.klaenge as KitKlang[] };
+  // the kit level keys of schema 3 belong to the kit as well (a replaced or added sound must not drop them)
+  const kopf3 = Object.fromEntries(['gruppen', 'humanize_ms', 'humanize_vel'].filter((k) => Object.hasOwn(j, k)).map((k) => [k, (j as Record<string, unknown>)[k]]));
+  return { schema: j.schema as 1 | 2 | 3, ...(typeof gain_db === 'number' ? { gain_db } : {}), kopf3, klaenge: j.klaenge as KitKlang[] };
 }
 
 /** A copy of the kit `a.kit` with the sound at note `a.ton` replaced (same name, new file `<ton>.f32`) or added (name: its proposed bank and the smallest free
@@ -346,7 +401,7 @@ export function kitMitKlang(a: { kit: string; ton: number; daten: Float32Array; 
   if (frames < 1) throw arg('daten: no audio');
   const wurzel = kitsOrdner(o);
   pruefeKitSchreiben(wurzel);
-  const { schema, gain_db, klaenge: alt } = liesKitKlaenge(a.kit, wurzel);
+  const { schema, gain_db, kopf3, klaenge: alt } = liesKitKlaenge(a.kit, wurzel);
   const ersetzt = alt.find((k) => k.note === a.ton);
   if (!ersetzt && alt.length >= KIT_MAX_KLAENGE) throw new SchnittFehler(409, 'kit_voll', `kit ${a.kit} holds ${alt.length} sounds, the most a kit takes; replace one instead`);
   const abgedeckt = alt.find((k) => k.note !== a.ton && k.tasten && a.ton >= k.tasten[0] && a.ton <= k.tasten[1]);
@@ -378,7 +433,7 @@ export function kitMitKlang(a: { kit: string; ton: number; daten: Float32Array; 
     mitSperre(ordner, () => {
       for (const k of alt) if (k.note !== a.ton) dateiSchreiben(path.join(ordner, k.datei), fs.readFileSync(path.join(wurzel, a.kit, k.datei)));
       dateiSchreiben(path.join(ordner, datei), klangDaten(a.daten, 0, frames));
-      dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify({ schema, name: neuName, ...(gain_db !== undefined ? { gain_db } : {}), klaenge: liste }, null, 1));
+      dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify({ schema, name: neuName, ...(gain_db !== undefined ? { gain_db } : {}), ...kopf3, klaenge: liste }, null, 1));
     });
   } catch (e) {
     try { fs.rmSync(ordner, { recursive: true, force: true }); } catch { /* the original error is the one to report */ }
@@ -396,7 +451,7 @@ export function kitMitKlaengen(a: { kit: string; ton_ab?: number; klaenge: { dat
   if (a.klaenge.length === 0) throw arg('klaenge: at least one sound expected');
   const wurzel = kitsOrdner(o);
   pruefeKitSchreiben(wurzel);
-  const { schema, gain_db, klaenge: alt } = liesKitKlaenge(a.kit, wurzel);
+  const { schema, gain_db, kopf3, klaenge: alt } = liesKitKlaenge(a.kit, wurzel);
   const tonAb = a.ton_ab ?? Math.max(ERSTE_NOTE, ...alt.map((k) => k.note + 1));   // default: right behind the last sound
   if (!Number.isInteger(tonAb) || tonAb < 0 || tonAb + a.klaenge.length - 1 > 127) throw arg('ton_ab: the notes ton_ab .. ton_ab + count - 1 must lie in 0..127');
   if (alt.length + a.klaenge.length > KIT_MAX_KLAENGE) throw new SchnittFehler(409, 'kit_voll', `kit ${a.kit} holds ${alt.length} sounds; ${a.klaenge.length} more do not fit (at most ${KIT_MAX_KLAENGE})`);
@@ -429,7 +484,7 @@ export function kitMitKlaengen(a: { kit: string; ton_ab?: number; klaenge: { dat
     mitSperre(ordner, () => {
       for (const k of alt) dateiSchreiben(path.join(ordner, k.datei), fs.readFileSync(path.join(wurzel, a.kit, k.datei)));
       neu.forEach((k, i) => dateiSchreiben(path.join(ordner, k.datei), klangDaten(a.klaenge[i].daten, 0, k.frames)));
-      dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify({ schema, name: neuName, ...(gain_db !== undefined ? { gain_db } : {}), klaenge: liste }, null, 1));
+      dateiSchreiben(path.join(ordner, 'kit.json'), JSON.stringify({ schema, name: neuName, ...(gain_db !== undefined ? { gain_db } : {}), ...kopf3, klaenge: liste }, null, 1));
     });
   } catch (e) {
     try { fs.rmSync(ordner, { recursive: true, force: true }); } catch { /* the original error is the one to report */ }

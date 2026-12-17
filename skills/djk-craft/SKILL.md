@@ -9,11 +9,23 @@ The other djk skills tell you how to work the studio. This one tells you what to
 one technique with a pattern that plays as it stands, the reason it works, the knobs to vary it, and what to check. Load only
 the file you need; do not read them all.
 
+**What is not here:** delivering a finished track (export, file formats, tags, cover, the loudness check against a target) is
+`djk-release`. Here is only what the track must be like before that: its ending and loudness posture (`arrangement.md` A23,
+`mix.md` X13).
+
 **Your own notes:** read `references/own-notes.md` if it has entries; write what you learn there, not into the other files: an update keeps this file and replaces the others.
 
 **A new piece always takes two files:** the genre card in `references/genres.md`, and `references/motion.md` before you
 save the first scene or build a draft. A groove that is right for eight bars is boring after two minutes when nothing in it
 moves; measured drafts that skipped this changed in one bar out of forty.
+
+**Every element is played, not just placed.** The human, 2026-12-16: „dann sind es so modulationen die du oft nicht machst
+wie so pitch oder modulation wheel, nur als einfachstes element, wir haben zig knöpfe die man im rythmus mit drehen kann"
+(then it's modulations you often don't do, like pitch or the modulation wheel, as the simplest element; we have dozens of
+knobs that can be turned in rhythm). From the first draft, not only after "boring": each melodic or bass element gets at
+least one gesture a player's hand would make, in time: a pitch bend into or out of a note, a mod-wheel swell, a filter or
+resonance knob turned with the groove (`motion.md` M20 to M37, `knobs.md` for which knob). A part where no knob moves sounds
+programmed.
 
 **Choosing what to play: a pairing, not a blank page.** When the human names a pairing ("reggae Mozart", "<genre> <composer>"),
 resolve it with `references/pairings.md`: the first word is the groove (its card in `genres.md`), the second the language
@@ -36,7 +48,11 @@ and start. A neutral start gives you no measure for the next decision.
 | what to start with when you begin from nothing; a 16-bar hat ramp; reverse crashes and riser devices | `references/arrangement.md` A22, A6, A11 |
 | a backbeat behind the beat ("hip"), or note length as part of the groove | `references/rhythm.md` R18, R19 |
 | keeping it alive over minutes: fills, variations, rides, takes instead of scene stitching | `references/motion.md` |
-| which knob of an instrument moves its sound, and which knobs do nothing | `references/knobs.md` (measured per instrument) |
+| which knob of an instrument moves its sound, and which knobs do nothing | `references/knobs.md` (measured for the older instruments; for any instrument `graphen {name}` lists its knobs) |
+| the groove machines as the sound source: acid with slide and accent (RAWLINE), a mono sub line (LOWLINE), a 16-track drum box (TAKT-16), polymeter by cell length, a drawn or mutated pattern | `references/machines.md` N1 |
+| the eight streams are taken and a part still has to play: merge, SEQ deck, loop deck, session rows | `references/machines.md` N2 |
+| a track that goes out as a release: how it ends, the tail, the loudness posture | `references/arrangement.md` A23 |
+| a named instrument for a job (a reese, a jittering pad, a plucked string, a wavetable lead, a sampled piano) | `references/sound.md` K23 |
 | choosing and shaping a sound (patch, envelope, filter, saturation) | `references/sound.md` |
 | which of the newer instruments and effects fits a sound (resynthesis, FM, grains, reverbs, EQs, detune), or a dub chord found by ear | `references/sound.md` K23, K24 |
 | levels, EQ, space, sidechain, loudness, "muddy", "thin" | `references/mix.md` |
@@ -46,12 +62,13 @@ and start. A neutral start gives you no measure for the next decision.
 | chords with a changing position, a chord from outside the key, a melody with a shape | `references/harmony.md` H20, H21, H22 |
 | swing, quantise strength, humanising a copy, choke pairs, polyrhythm layers, a tempo from the bass root | `references/rhythm.md` R20 to R31 |
 | feel: a role offset per track, pink drift in time and velocity, amounts per genre, which parts are never humanised, one deviation every 8 to 16 bars | `references/rhythm.md` R32 |
-| movement inside a note or a bar (LFO fade-in, two LFO clocks, wobble rate, pan moves, swells, tempo bumps, a filter envelope of one bar) | `references/motion.md` M21 to M36 |
+| movement inside a note or a bar (LFO fade-in, two LFO clocks, wobble rate, pan moves, swells, tempo bumps, a filter envelope of one bar), or modulation periods of odd bar counts | `references/motion.md` M21 to M37 |
 | detune sized by register or tempo, layers by arrival time, a synth snare, FM, grains, a rotary speaker, a moving flanger | `references/sound.md` K26 to K38 |
 | depth moves, reverb length by role, cold or liquid reverb chains, a short hit that sounds quiet | `references/mix.md` X21 to X27 |
-| phrases and breath, voices on separate lines, voicing by register, chord strum, a pure-ratio chord stack | `references/harmony.md` H23 to H29 |
+| phrases and breath, voices on separate lines, voicing by register, chord strum, a pure-ratio chord stack, chords over a held bass, a countable harmonic rhythm | `references/harmony.md` H23 to H30 |
 | arpeggio stages and holes, articulation per step, small pitch gestures | `references/sequences.md` S16 to S20 |
 | the octave double of a bass | `references/bass.md` B17 |
+| a bass patch from nothing: smooth or edgy, deep or light, and which kick it pairs with | `references/bass.md` B18 |
 
 When the human describes a problem in their words, start here:
 
@@ -87,6 +104,7 @@ When the human describes a problem in their words, start here:
 | "the melody is monotonous", "sounds like a default synth" | a row of notes with no shape, or the same graph on every part | `harmony.md` H22, `sound.md` K25 |
 | "the chords are flat", "four blocks" | one position for every chord, nothing leaning into the next | `harmony.md` H20, H21 |
 | "the kick and the bass fight" with both written right | the bass takes the offbeats while the kick keeps the beat; the sub and the mid layer split the low band | `bass.md` B16, B8 |
+| "there is no stream left", everything is taken | one stream plays one instrument: a part with no job goes, parts on one graph merge, a ride becomes a lane, a finished part a loop | `machines.md` N2 |
 | "I hear every blend" in hypnotic techno | the blend is too short or moves the level | `motion.md` M18 |
 | "the melody gets on my nerves", "too much melody" (a melody IS named) | a foreground hook that repeats without a rest: not a level problem, and a new layer on top makes it worse. Take the hook out between its statements and give it a longer form | `motion.md` M19, `pairings.md` "Reggae Mozart" |
 | "loops hinder us in the expression", "it is only a loop" about a melody | a foreground line that repeats its own beginning: write a through-composed span (statement once, development, contrast, return and close), not the same bars twice | `pairings.md` "Reggae Mozart", `motion.md` M19 |
@@ -134,7 +152,7 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
 - **One cycle is one bar** (four beats in 4/4; n beats live in a project of n/4, 4 in a `proj_muster` clip). `"x*16"` is sixteen 16th steps, `"x*8"` eighths. Step 1 of 16 is the downbeat, in 4/4 steps
   5, 9 and 13 are beats 2, 3 and 4; steps 3, 7, 11 and 15 are the offbeat eighths.
 - **A scale name with a space is written with colons:** `scale("E4:minor:pentatonic")`, `scale("C4:whole:tone")`. With a space
-  Strudel does not read the name as you meant it: a hint, or notes outside the key (`check_cards` shows both).
+  Strudel does not read the name as you meant it: a hint, or notes outside the key.
 - **Mini-notation:** `~` rest, `[a b]` split a step, `<a b>` one per bar in turn, `a*4` repeat inside the step, `a!3` repeat as
   steps, `a@3` hold for three steps, `a(3,8)` three hits spread over eight steps (Euclid), `{a b c}%16` a three-step cycle
   laid over sixteen steps, `a?` maybe. `[c,e,g]` is a chord.
@@ -167,6 +185,9 @@ pattern (`strudel`) or as a clip (`proj_muster`). What you need to know:
 A card names the key it was written in (`// key: F:minor`). Moving it to another key: change the scale, not the degrees.
 
 ## How to use a card
+
+A `Source:` line or a **Book check** names the book behind a card as author, year and topic; a card without one rests on played
+sessions and measurements in this studio.
 
 Read **When** to see whether it fits. Write **Play** into the track that has that job, with a label. Let it run, then read
 **Check** and measure what it names. Use **Vary** for the next step when the human asks for more or the section changes. A card

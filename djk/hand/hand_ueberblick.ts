@@ -5,6 +5,7 @@
 import { type Json, http, isObj, SEITE, INSTANZ, type Werkzeug } from './hand_core.ts';
 import { ALLE_STROEME, BK_STROEME } from '../contract/streams.ts';
 import { gewissenFeld } from './hand_gewissen.ts';
+import { langText } from './commands_help.ts';
 
 const STREIFEN = ['deck/1', 'deck/2', 'pad/1', 'pad/2'] as const;
 const BUCHSTABE = ['A', 'B', 'C', 'D'] as const;
@@ -53,6 +54,10 @@ function stromEintrag(strom: number, studio: Json | undefined, strudel: Json | n
   } else if (geladen !== null && (BK_STROEME as readonly number[]).includes(strom) && !keinErzeuger && !z?.startsWith('bk:')) {
     // a Baukasten stream is the Baukasten whatever MIDI target it announces; with the graph list known and no graph in erz/<n> it carries no instrument (wave 26)
     e.art = 'keins'; spielt_mit = null;
+  } else if (z !== undefined && SURGE_ZIEL[strom] === z && obj(studio?.instrument)?.art === 'plugin') {
+    // the bass or melody host plays a foreign plugin instrument (instrumente bass/melodie plugin): the stream says so and names it
+    e.art = 'plugin'; e.rolle = SURGE_GRUPPE[strom]; spielt_mit = 'note()';
+    const n = text(obj(studio?.instrument)?.name); if (n !== undefined) e.instrument = n;
   } else if (z !== undefined && SURGE_ZIEL[strom] === z) {
     e.art = 'surge'; e.rolle = SURGE_GRUPPE[strom]; spielt_mit = 'note()';
     const k = text(klang?.[SURGE_GRUPPE[strom]]); if (k !== undefined) e.klang = k;
@@ -73,9 +78,8 @@ function stromEintrag(strom: number, studio: Json | undefined, strudel: Json | n
   return e;
 }
 
-// W31 G6: a closed container strip holds back the WHOLE place (the module of a Strudel place included), so the hint says what opens it. The place types the
-// agent may open without a hearing check (strudel, leer, loops, stems, a machine; a SEQ deck while no track is loaded) open as a ramp; a track place needs
-// a hearing check first. The type table is containerFrei (ui/hand_operation.ts).
+// W31 G6: a closed container strip holds back the WHOLE place (the module of a Strudel place included), so the hint says what opens it. Every place type
+// opens as a ramp without a hearing check (owner decision 2026-12-16). The type table is containerFrei (ui/hand_operation.ts).
 export const OEFFNEN_DB = -8, OEFFNEN_TAKTE = 4;
 export function streifenZuHinweis(buchstabe: string, streifen: string, typ: string, db: number): string {
   const kopf = `place ${buchstabe}: fader at ${db} dB holds the sound back`;
@@ -83,8 +87,8 @@ export function streifenZuHinweis(buchstabe: string, streifen: string, typ: stri
   if (typ === 'strudel' || typ === 'leer' || typ === 'loops' || typ === 'stems' || typ === 'maschine') {
     return `${kopf}: its whole ${typ === 'leer' ? 'empty' : typ === 'maschine' ? 'machine' : typ} place is silent while the strip is closed. Open it as a ramp, e.g. ${ruf} (to ${OEFFNEN_DB} dB over ${OEFFNEN_TAKTE} bars), and set the level the mix needs after`;
   }
-  if (typ === 'seq') return `${kopf}: a SEQ deck with no track loaded opens as a ramp, e.g. ${ruf}; with a track it needs a valid hearing check (hoeren) first`;
-  return `${kopf}: this place needs a valid hearing check (hoeren) before its strip opens; ${ruf} is refused without one`;
+  if (typ === 'seq') return `${kopf}: a SEQ deck opens as a ramp, e.g. ${ruf}, no hearing check needed`;
+  return `${kopf}: open the strip as a ramp, e.g. ${ruf}; no hearing check is needed`;
 }
 
 export function baueUeberblick(q: Quellen): Json {
@@ -218,7 +222,7 @@ export function baueUeberblick(q: Quellen): Json {
   if (ALLE_STROEME.every((n) => q.strudel[n] === null || q.strudel[n] === undefined)) fehlt.push({ was: 'route strudel did not answer', startet: 'the page server (check lage)' });
   if (fehlt.length > 0) aus.fehlt = fehlt;
   if (hinweise.length > 0) aus.hinweise = hinweise;
-  aus.weiter = 'skills: djk-live to play over streams and decks, djk-jam for a jam that becomes a song, djk-production, djk-craft for what to play, djk-measure before you say how something sounds, djk-set for library, USB stick and broadcast; tools: lage, studio, graph_plaetze, bestand_karte';
+  aus.weiter = 'skills: djk-live to play over streams and decks, djk-jam for a jam that becomes a song, djk-production, djk-craft for what to play, djk-measure before you say how something sounds, djk-set for library, USB stick and broadcast, djk-release to hand a finished track out; tools: lage, studio, graph_plaetze, bestand_karte';
   return aus;
 }
 
@@ -234,12 +238,14 @@ export function studioAus(seite = SEITE, instanz = INSTANZ): Json {
 }
 
 export const WERKZEUGE_UEBERBLICK: Werkzeug[] = [
-  { name: 'ueberblick', description: 'Read this once at the start of a session, before anything else: what the studio holds right now, in one read-only call (it changes nothing). '
-      + 'stroeme: the Strudel streams 1, 2, 3, 5, 6, 7, 9, 10 (eight in all, there is no ninth), each with kanal, kind (kit, surge, baukasten, midi, keins), name or graph (a drum stream on a composite kit says kit_teile, the parts of techno+rec: kits {aktion: zeige, name: "techno+rec"} lists their sounds), the pattern kind to write (spielt_mit), who holds it (autonom false = the human holds it, my writes are refused), whether it plays something (muster, false for silence or an empty text), fader_db and trim_db, and signal_vor_fader: the output BEFORE the fader over the last 3 s, so true is not yet sound in the room and false can be a pattern that rarely plays. A Baukasten stream without a graph says art keins and spielt_mit null (one hint names them all: it carries no instrument, load one with graph); a stream without generator says erzeuger false (and appears under fehlt with what starts it); a stream on an effect graph says graph_art effekt (an instrument pattern stays silent there). '
+  { name: 'ueberblick', description: langText('ueberblick',
+      'Read this once at the start of a session, before anything else: what the studio holds right now, in one read-only call (it changes nothing).',
+      'Read this once at the start of a session, before anything else: what the studio holds right now, in one read-only call (it changes nothing). '
+      + 'stroeme: the Strudel streams 1, 2, 3, 5, 6, 7, 9, 10 (eight in all, there is no ninth), each with kanal, kind (kit, surge, plugin, baukasten, midi, keins; plugin = the bass or melody host plays a foreign plugin instrument, instrument says which, e.g. Vital), name or graph (a drum stream on a composite kit says kit_teile, the parts of techno+rec: kits {aktion: zeige, name: "techno+rec"} lists their sounds), the pattern kind to write (spielt_mit), who holds it (autonom false = the human holds it, my writes are refused), whether it plays something (muster, false for silence or an empty text), fader_db and trim_db, and signal_vor_fader: the output BEFORE the fader over the last 3 s, so true is not yet sound in the room and false can be a pattern that rarely plays. A Baukasten stream without a graph says art keins and spielt_mit null (one hint names them all: it carries no instrument, load one with graph); a stream without generator says erzeuger false (and appears under fehlt with what starts it); a stream on an effect graph says graph_art effekt (an instrument pattern stays silent there). '
       + 'plaetze: the four DJ places A to D (strips deck/1, deck/2, pad/1, pad/2) with typ, inhalt, fader_db, trim_db when not 0, and signal (the strip AFTER its fader, that one is what the place sounds); maschinen and loopdecks carry the signal of their place. '
       + 'gewissen {hoechster: {strom, rolle, takte_alt, gewissen, urteil}, faellige}: only when a stream has held the same material long enough to be due (the counter per voice, tool gewissen). '
       + 'effekte: send returns with graph and kind, which stream sends where, the Colour FX kind chosen now. graphen: which place carries a graph. vorrat: counts of tracks, loops, kits, graphs, presets and Surge sounds, each with the tool that lists it. '
-      + 'hinweise: what to know before the first note (Stop Cypher, AUTO off with a pattern, a trim far from 0, a level above 0 dBFS, a closed fader). fehlt: what did not answer or does not run, and what starts it. weiter names the skills. Only fields that say something are present.',
+      + 'hinweise: what to know before the first note (Stop Cypher, AUTO off with a pattern, a trim far from 0, a level above 0 dBFS, a closed fader). fehlt: what did not answer or does not run, and what starts it. weiter names the skills. Only fields that say something are present.'),
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     aktion: () => 'liste',
     lauf: async () => {

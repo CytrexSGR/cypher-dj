@@ -81,7 +81,7 @@ test('taube Felder in status.json, Musterwechsel setzt sie zurück, nr/ab_beat/f
   fs.writeFileSync(path.join(tmp, 'kits/t/kit.json'), JSON.stringify({ schema: 1, name: 't', klaenge: [
     { note: 0, name: 'bd:0', datei: 'bd_0.f32', frames: 1 }] }));
   const muster = path.join(tmp, 'strom1.js');
-  fs.writeFileSync(muster, 's("bd").lpf(800).room(0.3)');
+  fs.writeFileSync(muster, 's("bd").hpenv(2).size(0.3)');
   const kern = dgram.createSocket('udp4');
   await new Promise((r) => kern.bind(0, '127.0.0.1', r));
   let abo = null;
@@ -99,7 +99,8 @@ test('taube Felder in status.json, Musterwechsel setzt sie zurück, nr/ab_beat/f
   await warte(400);
   const lies = () => JSON.parse(fs.readFileSync(path.join(tmp, 'status.json'), 'utf8'));
   const s1 = lies();
-  assert.deepEqual([...s1.taub].sort(), ['cutoff', 'room']);
+  assert.deepEqual([...s1.taub].sort(), ['hpenv', 'roomsize']);
+  assert.deepEqual(s1.taub_gruende, { hpenv: 'kein_weg', roomsize: 'nur_strom_fx' });
   assert.equal(s1.taub_muster, s1.nr);
   assert.equal(s1.fehler, null);
   assert.ok('ab_beat' in s1 && 'nr' in s1, `nr/ab_beat fehlen: ${JSON.stringify(s1)}`);  // erstes Muster vor der Uhr: ab_beat null
@@ -121,7 +122,7 @@ test('kaputtes Muster: taub des alten Musters bleibt, fehler gesetzt', { timeout
   fs.writeFileSync(path.join(tmp, 'kits/t/kit.json'), JSON.stringify({ schema: 1, name: 't', klaenge: [
     { note: 0, name: 'bd:0', datei: 'bd_0.f32', frames: 1 }] }));
   const muster = path.join(tmp, 'strom1.js');
-  fs.writeFileSync(muster, 's("bd").lpf(800)');
+  fs.writeFileSync(muster, 's("bd").hpenv(2)');
   const kern = dgram.createSocket('udp4');
   await new Promise((r) => kern.bind(0, '127.0.0.1', r));
   let abo = null;
@@ -139,13 +140,13 @@ test('kaputtes Muster: taub des alten Musters bleibt, fehler gesetzt', { timeout
   await warte(400);
   const lies = () => JSON.parse(fs.readFileSync(path.join(tmp, 'status.json'), 'utf8'));
   const s1 = lies();
-  assert.deepEqual(s1.taub, ['cutoff']);
+  assert.deepEqual(s1.taub, ['hpenv']);
   fs.writeFileSync(`${muster}.neu`, 's("bd"');
   fs.renameSync(`${muster}.neu`, muster);
   await warte(600);
   const s2 = lies();
   assert.match(s2.fehler ?? '', /^Line 1: /);
-  assert.deepEqual(s2.taub, ['cutoff']);
+  assert.deepEqual(s2.taub, ['hpenv']);
   assert.equal(s2.taub_muster, s1.taub_muster);
 });
 
@@ -179,13 +180,13 @@ test('erstes Muster kaputt: status.json hat taub [] und taub_muster null', { tim
 });
 
 // Task 1.4 Review Fund 1: ein später Zweig (erst im 4. Takt) meldet sein Feld auch noch, nicht nur der erste Takt
-test('Feld eines späten Zweigs kommt nachträglich in status.json (room nach cutoff)', { timeout: 20000 }, async (t) => {
+test('Feld eines späten Zweigs kommt nachträglich in status.json (roomsize nach hpenv)', { timeout: 20000 }, async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'erz-taub4-'));
   fs.mkdirSync(path.join(tmp, 'kits/t'), { recursive: true });
   fs.writeFileSync(path.join(tmp, 'kits/t/kit.json'), JSON.stringify({ schema: 1, name: 't', klaenge: [
     { note: 0, name: 'bd:0', datei: 'bd_0.f32', frames: 1 }] }));
   const muster = path.join(tmp, 'strom1.js');
-  fs.writeFileSync(muster, 'stack(s("bd").lpf(800), s("<~ ~ ~ bd>").room(0.3))');
+  fs.writeFileSync(muster, 'stack(s("bd").hpenv(2), s("<~ ~ ~ bd>").size(0.3))');
   const kern = dgram.createSocket('udp4');
   await new Promise((r) => kern.bind(0, '127.0.0.1', r));
   let abo = null;
@@ -207,7 +208,7 @@ test('Feld eines späten Zweigs kommt nachträglich in status.json (room nach cu
   const lies = () => JSON.parse(fs.readFileSync(path.join(tmp, 'status.json'), 'utf8'));
   for (let i = 0; i < 60; i++) { await warte(100); tick(); }
   const s = lies();
-  assert.deepEqual([...s.taub].sort(), ['cutoff', 'room'], log);
+  assert.deepEqual([...s.taub].sort(), ['hpenv', 'roomsize'], log);
 });
 
 // Baukasten S3a Task 4: --ziel bk:<graph> meldet /erz/strom mit diesem Ziel und lädt kein Kit (der Kit-Ordner existiert

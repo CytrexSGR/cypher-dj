@@ -14,7 +14,7 @@ import pathlib
 HIER = pathlib.Path(__file__).resolve().parent
 ZIEL = HIER.parents[1] / "ui" / "presets" / "factory" / "modular"
 GRAPH = "fx-eq-para"
-NOTIZ = "Set by the knob ranges of the graph, not yet heard (2026-12-05)."
+NOTIZ = "Set by the knob ranges of the graph (2026-12-05); auditioned by the owner 2026-12-16 (Hoerbank)."
 DATUM = "2026-12-05T00:00:00.000Z"
 
 

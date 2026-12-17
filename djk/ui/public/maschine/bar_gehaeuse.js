@@ -6,8 +6,9 @@
 // /maschine/live; a stand entry of an old stored box without master stages reads "off" and the first write creates the stage (the server does that).
 // baueTaktGehaeuse(slot, ctx) -> { zeichne(), schliesse(), gehalten() }; ctx is the face context of gross.js plus `seite` (page state, `seite.spur`)
 // and `beiAenderung?()` (the frame's redraw).
-// REC (head of the track strip, like the RB-338 unit): arms the take of the selected track (POST /maschine/aufnahme),
-// ODUB/REPL is the mode of the next arm, UNDO PASS takes back the newest pass; while REC is lit the face's trig keys are pads (bar_eingabe.js) and the held
+// REC (the play-in bar above the overview, recording_leiste.js, like the RB-338 unit): arms the take of the selected track (POST /maschine/aufnahme),
+// ODUB/REPL is the mode of the next arm, UNDO PASS takes back the newest pass, REC ALL arms every track, the bar also holds the raster, STRENGTH, SWING, START and CLICK; UNDO / REDO (in the bar) (and Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) take back / redo the hand edits of the
+// pattern of the selected track (pattern_history.js: trigs, locks, euclid, LEN, SPEED, the overview, COPY and CLEAR; the kit knobs stay as the hand left them); while REC is lit the face's trig keys are pads (bar_eingabe.js) and the held
 // pads are released before the disarm is posted and when the housing closes. Optional ctx: `fokus?(spur_id)`, `noten?` (the note sender).
 // Track bank (right column, like an RB-338 unit): 16 keys of the selected track, track START/STOP, CHAIN, COPY, CLEAR, all with `spur: <track>`. A click on a
 // filled key launches that track and clears the pin; shift or an empty key pins the pattern for editing (page state `seite.einheiten[nr].gewaehlt`). The face
@@ -16,12 +17,15 @@ import { el } from '../page_state.js';
 import { baueKanal, TAKT_FELDER } from './channel.js';
 import { baueSpurenSpalte } from './tracks_spalte.js';
 import { baueTaktFace } from './bar.js';
+import { baueTaktUebersicht } from './bar_uebersicht.js';
 import { baueRbEinheit } from './rb_unit.js';
 import { baueTaktEingabe } from './bar_eingabe.js';
 import { neuerNotenSender } from './write.js';
 import { baueKetteTaste } from './chain_key.js';
 import { baueMusterTasten } from './pattern_key.js';
 import { maschineAnsicht, bearbeitZiel } from './model.js';
+import { neuerMusterVerlauf, verlaufTasten } from './pattern_history.js';
+import { baueAufnahmeLeiste, pruefZelle } from './recording_leiste.js';
 
 const taste = (klasse, text, titel) => { const b = el('button', klasse, text); b.setAttribute('type', 'button'); if (titel) b.title = titel; return b; };
 
@@ -31,41 +35,59 @@ export function baueTaktGehaeuse(slot, ctx) {
   const links = el('div', 'tg-spalte tg-links'), mitte = el('div', 'tg-spalte tg-mitte'), rechts = el('div', 'tg-spalte tg-rechts');
   const kopf = el('div', 'kz-kopf tg-kopf', `TRACK ${ctx.spur()}`);
   const streifenSlot = el('div', 'tg-streifen'), masterSlot = el('div', 'tg-master');
-  const recTaste = taste('tg-rec', 'REC', 'Record what you tap on the trig keys into the running pattern of this track');
-  const modusTaste = taste('tg-modus', 'ODUB', 'Overdub: notes are added to the pattern');
-  const undoPass = taste('tg-undo-pass', 'UNDO PASS', 'Take back the newest recorded pass of this track');
-  const recReihe = el('div', 'tg-rec-reihe');
-  recReihe.append(recTaste, modusTaste, undoPass);
+  const undo = taste('tb tg-undo', 'UNDO', 'Take back the last edit of the pattern of this track (Ctrl+Z)');
+  const redo = taste('tb tg-redo', 'REDO', 'Do the edit again (Ctrl+Shift+Z)');
   const bankBlock = el('div', 'tg-bank-block'), bank = el('div', 'tg-bank'), bankReihe = el('div', 'tg-bank-reihe');
-  const startTaste = taste('tg-start', 'START', 'Start this track with the selected pattern');
-  const stoppTaste = taste('tg-stopp', 'STOP', 'Stop this track at the grid');
+  const startTaste = taste('tb tg-start tb-play', 'START', 'Start this track with the selected pattern');
+  const stoppTaste = taste('tb tg-stopp tb-stop', 'STOP', 'Stop this track at the grid');
   bankBlock.append(bank, bankReihe);
-  rechts.append(kopf, recReihe, bankBlock, streifenSlot, masterSlot);
+  rechts.append(kopf, bankBlock, streifenSlot, masterSlot);
   wurzel.append(links, mitte, rechts);
   slot.append(wurzel);
 
   const stand = () => ctx.stand();
+  // choosing a track (column or overview): the page state changes, then the track is the controller focus
+  function waehleSpur(nr) {
+    if (ctx.seite) ctx.seite.spur = nr;
+    if (ctx.beiAenderung) ctx.beiAenderung(); else zeichne();
+    const id = stand()?.spuren?.[nr - 1]?.spur_id;
+    if (id) ctx.fokus?.(id);
+  }
   const spalte = baueSpurenSpalte(links, { sende: ctx.sende, platz: ctx.platz, melde: ctx.melde, stand, gewaehlt: () => ctx.spur(),
-    waehle: (nr) => { if (ctx.seite) ctx.seite.spur = nr; if (ctx.beiAenderung) ctx.beiAenderung(); else zeichne(); } });
-  let modus = 'overdub', recZuletzt = false;
+    waehle: (nr) => waehleSpur(nr) });
+  let recZuletzt = false;
   const aufn = () => stand()?.spuren?.[ctx.spur() - 1]?.aufnahme ?? null;
-  const modusJetzt = () => aufn()?.modus ?? modus;
   const spurId = () => stand()?.spuren?.[ctx.spur() - 1]?.spur_id ?? null;
+  // touching the housing makes the selected track the controller focus; a 303 unit (free box) reports its own track and is left alone here
+  // A row of the track column or the overview selects its track on click (waehleSpur reports the new one), so the touch on it is left alone: else the old track
+  // would go out first and the controller target would flutter. The strip inside a row does not select: it reports the selected track.
+  wurzel.addEventListener('pointerdown', (e) => {
+    const t = e?.target;
+    if (t?.closest?.('.rb-einheit')) return;
+    if (t?.closest?.('.ma-spur-zeile, .sz-kopf') && !t.closest('.ma-spur-streifen')) return;
+    const id = spurId(); if (id) ctx.fokus?.(id);
+  });
   let face = null;
+  const verlauf = ctx.verlauf ?? neuerMusterVerlauf();   // the pattern history of this housing: one per place + track + slot
   const eigeneSeite = {};   // the pin without ctx.seite
   const pin = () => { const e = ctx.seite ? (ctx.seite.einheiten ??= {}) : eigeneSeite; return (e[ctx.spur()] ??= { gewaehlt: null }); };
   const lauf = () => stand()?.spuren?.[ctx.spur() - 1]?.lauf ?? null;
   const mSlot = () => bearbeitZiel(lauf(), pin().gewaehlt, ctx.editMuster());
   const ansicht = () => maschineAnsicht(stand(), ctx.platz).spuren[ctx.spur() - 1] ?? null;
-  const kette = baueKetteTaste({ klasse: 'tg-kette', titel: 'Chain of this track: press pattern keys, press again to launch them in turn (Esc clears)',
+  const kette = baueKetteTaste({ klasse: 'tg-kette tb', titel: 'Chain of this track: press pattern keys, press again to launch them in turn (Esc clears)',
     sende: (liste) => ctx.sende('/maschine/start', { platz: ctx.platz, kette: liste, spur: ctx.spur() }),
     stand: () => stand()?.spuren?.[ctx.spur() - 1]?.kette ?? null, beiAn: () => kopie.escape(), beiAenderung: () => zeichne() });
-  const kopie = baueMusterTasten({ klasse: 'tg-kopie', beiAn: () => kette.escape(), beiAenderung: () => zeichne(),
-    sende: (daten) => ctx.sende('/maschine/muster', { platz: ctx.platz, ...daten, spur: ctx.spur(), nach_spur: ctx.spur() }),
+  const kopie = baueMusterTasten({ klasse: 'tg-kopie tb', beiAn: () => kette.escape(), beiAenderung: () => zeichne(),
+    sende: (daten) => {
+      // CLEAR or COPY onto a pattern of this track: the cell before it is kept for UNDO (taken out again when the server refuses)
+      const zurueck = face?.merkeMuster?.(daten.aktion === 'leeren' ? daten.muster : daten.nach, daten.aktion) ?? null;
+      return Promise.resolve(ctx.sende('/maschine/muster', { platz: ctx.platz, ...daten, spur: ctx.spur(), nach_spur: ctx.spur() }))
+        .then((r) => { if (!r?.ok) zurueck?.(); return r; });
+    },
     markiere: (r) => bankTasten?.forEach((b, i) => b.classList.toggle('quelle', r === i + 1)) });
-  kopie.kopieren.classList.add('tg-kopie'); kopie.leeren.classList.add('tg-leeren');
+  kopie.kopieren.classList.add('tg-kopie'); kopie.leeren.classList.add('tg-leeren', 'tb-gefahr');
   const bankTasten = Array.from({ length: 16 }, (_, i) => {
-    const r = i + 1, b = taste('tg-muster', String(r), `Pattern ${r} of this track`);
+    const r = i + 1, b = taste('tg-muster tb tb-fuellt', String(r), `Pattern ${r} of this track`);
     b.dataset.muster = String(r);
     b.addEventListener('click', (e) => {
       if (kopie.nimm(r) || kette.nimm(r)) return;
@@ -85,6 +107,15 @@ export function baueTaktGehaeuse(slot, ctx) {
   });
   const eingabe = baueTaktEingabe({ sender: ctx.noten ?? neuerNotenSender({ melde: ctx.melde }), platz: ctx.platz, spur: () => ctx.spur(),
     ton: () => face?.vorgabe?.().ton ?? 60, vel: () => face?.vorgabe?.().vel ?? 100 });
+  // the play-in bar of the selected track (recording_leiste.js) heads the middle column; a 303 unit of a free box has its own (rb_unit.js) and this one hides
+  const leiste = baueAufnahmeLeiste({ platz: ctx.platz, nr: () => ctx.spur(), sende: ctx.sende, stand, pruef: () => pruefVon(ctx.spur()), editSlot: () => mSlot(),
+    klassen: { reihe: 'tg-rec-reihe', rec: 'tg-rec', modus: 'tg-modus', undoPass: 'tg-undo-pass' }, nachTasten: [undo, redo],
+    alle: () => true, vorAus: () => eingabe.aus(), beiScharf: () => { const id = spurId(); if (id) ctx.fokus?.(id); } });
+  // the cell the raster has to fit, as the server checks it (pruefZelle): the one the selected track plays, else its first filled one
+  function pruefVon(nr) {
+    const sp = (ctx.projekt?.()?.spuren ?? []).find((x) => x.id === stand()?.spuren?.[nr - 1]?.spur_id);
+    return pruefZelle(sp, stand()?.spuren?.[nr - 1]?.lauf);
+  }
   // The middle face follows the kind of the selected track (a free box mixes both): an RB-338 track is a 303 unit with its own bank, REC, CHAIN and
   // strip, every other track the TAKT face. The unit is built for one track number, the TAKT face follows ctx.spur(); each is rebuilt only when needed.
   let mitteArt = null, mitteNr = 0, mitteBox = null;
@@ -98,24 +129,26 @@ export function baueTaktGehaeuse(slot, ctx) {
     eingabe.aus(); recZuletzt = false;   // no pad stays down when the face changes
     face?.schliesse?.(); mitteBox?.remove();
     mitteBox = el('div', `tg-mitte-box tg-${art}`); mitte.append(mitteBox);
-    face = art === 'rb' ? baueRbEinheit(mitteBox, ctx, nr)
-      : baueTaktFace(mitteBox, { ...ctx, editMuster: mSlot, rec: () => (aufn() ? eingabe : null) });
+    face = art === 'rb' ? baueRbEinheit(mitteBox, { ...ctx, verlauf }, nr)
+      : baueTaktFace(mitteBox, { ...ctx, verlauf, editMuster: mSlot, rec: () => (aufn() ? eingabe : null) });
     mitteArt = art; mitteNr = nr;
   }
+  // overview of ALL tracks x the chosen range above the detail editor: a click on a cell sets a trig, a click on a name selects the track
+  const uebersichtSlot = el('div', 'tg-uebersicht');
+  mitte.prepend(uebersichtSlot);
+  mitte.prepend(leiste.knoten);   // the play-in bar above the overview
+  let leisteDa = true;
+  const uebersicht = baueTaktUebersicht(uebersichtSlot, { ...ctx, verlauf }, {
+    waehle: (nr) => waehleSpur(nr),
+    vorgabe: (nr) => (nr === ctx.spur() ? face?.vorgabe?.() : null),
+  });
   stelleMitte(artVon(ctx.spur()), ctx.spur());
-  recTaste.addEventListener('click', () => {
-    const nr = ctx.spur();
-    if (aufn()) { eingabe.aus().then(() => ctx.sende('/maschine/aufnahme', { platz: ctx.platz, spur: nr, an: false })); return; }
-    ctx.sende('/maschine/aufnahme', { platz: ctx.platz, spur: nr, an: true, modus });
-    const id = spurId();
-    if (id) ctx.fokus?.(id);
-  });
-  modusTaste.addEventListener('click', () => {
-    modus = modusJetzt() === 'ersetzen' ? 'overdub' : 'ersetzen';
-    if (aufn()) ctx.sende('/maschine/aufnahme', { platz: ctx.platz, spur: ctx.spur(), an: true, modus });
-    zeichne();
-  });
-  undoPass.addEventListener('click', () => { if (!undoPass.disabled) ctx.sende('/maschine/aufnahme_zurueck', { platz: ctx.platz, spur: ctx.spur() }); });
+  undo.addEventListener('click', () => { if (!undo.disabled) face?.zurueck?.(); });
+  redo.addEventListener('click', () => { if (!redo.disabled) face?.vor?.(); });
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y anywhere in the housing (not in a field, not while REC is lit; the 303 unit of a free box has its own)
+  wurzel.tabIndex = -1; wurzel.setAttribute('tabindex', '-1');   // a click on a blank spot keeps the focus in the housing
+  verlaufTasten(wurzel, { aus: () => ctx.projektUndo === true || mitteArt === 'rb', bereit: (a) => !aufn() && !!face?.kann?.(a), zurueck: () => face?.zurueck?.(),
+    vor: () => face?.vor?.() });
   const master = baueKanal(masterSlot, { sende: ctx.sende, platz: ctx.platz, ziel: 'master', melde: ctx.melde, stand: () => stand()?.kanal?.master ?? null });
   let streifen = null;
 
@@ -125,25 +158,31 @@ export function baueTaktGehaeuse(slot, ctx) {
       stand: () => stand()?.kanal?.[String(nr)] ?? null });
     spurGebaut = nr;
   }
+  // the buttons follow every change of the history (a write of the face does not redraw the housing)
+  function verlaufKnoepfe() {
+    const scharf = aufn() !== null;
+    undo.disabled = scharf || !face?.kann?.('zurueck'); redo.disabled = scharf || !face?.kann?.('vor');
+  }
+  const abmelden = verlauf.abonniere(verlaufKnoepfe);
   function zeichne() {
     if (zu) return;
     const nr = ctx.spur(), art = artVon(nr);
     stelleMitte(art, nr);
-    for (const k of [kopf, recReihe, bankBlock, streifenSlot]) k.hidden = art === 'rb';   // the unit brings its own head, REC, bank and strip
+    for (const k of [kopf, bankBlock, streifenSlot]) k.hidden = art === 'rb';   // the unit brings its own head, bank and strip
+    // ... and its own play-in bar: this one leaves the DOM (no second REC key, not even a hidden one) and comes back with the next TAKT track
+    if (art === 'rb') { if (leisteDa) { leiste.knoten.remove(); leisteDa = false; } } else if (!leisteDa) { mitte.prepend(leiste.knoten); leisteDa = true; }
     if (nr !== spurGebaut) baueStreifen(nr);
     kopf.textContent = `TRACK ${nr}`;
+    kopf.dataset.ctlSpuren = spurId() ?? '';   // the CTL mark finds the head by track id
     const a = aufn(), scharf = a !== null;
     if (recZuletzt && !scharf) eingabe.aus();   // REC went off elsewhere (the hand, a refusal): no pad stays down
     recZuletzt = scharf;
-    recTaste.classList.toggle('an', scharf); recTaste.setAttribute('aria-pressed', String(scharf));
-    modusTaste.textContent = modusJetzt() === 'ersetzen' ? 'REPL' : 'ODUB';
-    modusTaste.title = modusJetzt() === 'ersetzen' ? 'Replace: the first pass clears the pattern, then notes are added'
-      : 'Overdub: notes are added to the pattern';
-    undoPass.disabled = !(a?.schritte > 0);
+    leiste.zeichne();
+    verlaufKnoepfe();
     const ans = ansicht(), be = mSlot();
     bankTasten.forEach((b, i) => {
       const m = ans?.muster?.[i], wartetAuf = m?.zustand === 'spielt' && lauf()?.aendert === true;
-      b.className = `tg-muster ${m?.zustand ?? 'leer'}${i + 1 === be ? ' bearbeitet' : ''}${wartetAuf ? ' aendert' : ''}`;
+      b.className = `tg-muster tb tb-fuellt ${m?.zustand ?? 'leer'}${i + 1 === be ? ' bearbeitet' : ''}${wartetAuf ? ' aendert' : ''}`;
       b.title = wartetAuf ? 'Your edit sounds from the next pass' : `Pattern ${i + 1} of this track`;
       b.setAttribute('aria-pressed', String(m?.zustand === 'spielt'));
       if (m?.farbe) b.style.setProperty('--ma-farbe', m.farbe);
@@ -151,6 +190,7 @@ export function baueTaktGehaeuse(slot, ctx) {
     startTaste.disabled = (ans?.muster?.[be - 1]?.zustand ?? 'leer') === 'leer';
     kette.zeichne(); kopie.zeichne();
     spalte.zeichne();
+    uebersicht.zeichne();
     face.zeichne?.();
     streifen.zeichne(stand()?.kanal?.[String(nr)] ?? null);
     master.zeichne(stand()?.kanal?.master ?? null);
@@ -158,7 +198,7 @@ export function baueTaktGehaeuse(slot, ctx) {
   function schliesse() {
     if (zu) return;
     zu = true;
-    eingabe.aus(); face?.schliesse?.(); spalte.schliesse(); streifen?.schliesse(); master.schliesse();
+    abmelden(); eingabe.aus(); leiste.schliesse(); face?.schliesse?.(); uebersicht.schliesse(); spalte.schliesse(); streifen?.schliesse(); master.schliesse();
     wurzel.remove();
   }
   return { zeichne, schliesse, gehalten: () => face?.gehalten?.() ?? false };

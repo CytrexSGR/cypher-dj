@@ -5,6 +5,12 @@ an error. A file is broken (`kaputt`) when ffprobe fails, it has no audio stream
 (`MAX_FEHLER`, or `FEHLER_JE_MIN` per minute of a longer file: an old rip with a few damaged frames plays fine), or the decoded
 length is more than 5 % shorter than the declared length (a truncated download keeps the length that its header promised). About one second a track.
 
+Two causes of false verdicts found in the first nightly runs (2026-12-15, 24 files) are handled here: (1) a damaged frame makes the decoder print two lines
+(`Header missing` and `Error submitting packet to decoder`), so lines overcounted the damage by about a factor of two: the limit counts events (`zaehle`),
+(2) an MP3 without a length header (no Xing/Info/VBRI frame) and with a bit rate that is no standard constant rate has a length that ffprobe only
+estimates from the file size: the shortfall test is skipped there (`laenge_genau`), only a declared length that can be trusted proves a truncation.
+The record version stays "2": both changes only turn verdicts from broken into fine, so no good record becomes stale.
+
 The verdict of a good file is one small JSON record `<ziel>/<sha[:2]>/<sha>.json` (written by temp name and rename), which is what `Stufe.fertig`
 reads; a broken file leaves no record and fails the stage with one reason line, which the runner journals under the stage `pruefen` (the care report
 reads it there). Command line (run from the `djk` folder, standard library only):
@@ -42,11 +48,35 @@ def grenze(dauer_s: float | None) -> int:
     return max(MAX_FEHLER, int(FEHLER_JE_MIN * dauer_s / 60.0))
 
 
-def urteil(fehler: int, dauer_s: float | None, gedecodet_s: float | None) -> str | None:
-    """The reason a file is broken, or None. Unknown lengths decide nothing (a stream without a declared length is judged by its errors only)."""
+FOLGE = "Error submitting packet to decoder"   # the line a decoder-level message (`Header missing`, `invalid block type`) is followed by
+STANDARD_RATEN = frozenset(k * 1000 for k in (8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 192, 224, 256, 320))
+KOPF_SUCHE = 600              # bytes after the ID3v2 tag in which the marker of a Xing/Info/VBRI frame sits (the first frame, 36 bytes in)
+
+
+def _weiter(n: int, offen: bool, zeile: str) -> tuple[int, bool]:
+    """One non-empty decoder line: the count of events and whether the previous line may absorb one follow-up. The follow-up line
+    `Error submitting packet to decoder` that directly follows another message belongs to the same damaged frame; a follow-up on its own counts."""
+    folge = FOLGE in zeile
+    if folge and offen:
+        return n, False
+    return n + 1, not folge
+
+
+def zaehle(zeilen) -> int:
+    """Damage events in the stderr lines of the decoder (see `_weiter`)."""
+    n, offen = 0, False
+    for z in zeilen:
+        if z.strip():
+            n, offen = _weiter(n, offen, z)
+    return n
+
+
+def urteil(fehler: int, dauer_s: float | None, gedecodet_s: float | None, laenge_genau: bool = True) -> str | None:
+    """The reason a file is broken, or None. Unknown lengths decide nothing (a stream without a declared length is judged by its errors only);
+    an estimated length (`laenge_genau` False) is no proof of a truncation."""
     if fehler > grenze(dauer_s):
         return f"decode_fehler: {fehler}"
-    if dauer_s and dauer_s > 0 and gedecodet_s is not None and gedecodet_s < dauer_s * (1.0 - KUERZUNG):
+    if laenge_genau and dauer_s and dauer_s > 0 and gedecodet_s is not None and gedecodet_s < dauer_s * (1.0 - KUERZUNG):
         return f"abgeschnitten: {round(100.0 * gedecodet_s / dauer_s)} %"
     return None
 
@@ -63,10 +93,37 @@ def _zahl(wert) -> float | None:
     return z if z == z and z >= 0 else None
 
 
-def _sonde(pfad: str) -> dict:
-    """ffprobe: `{"codec", "dauer_s"}`, or `{"grund"}` when the file has no readable audio."""
+def _mp3_kopf(pfad: str) -> bool:
+    """True when the MP3 carries a length header: a Xing, Info or VBRI frame right after the ID3v2 tag(s)."""
     try:
-        r = subprocess.run(["ffprobe", "-v", "error", "-of", "json", "-show_entries", "format=duration:stream=codec_type,codec_name",
+        with open(pfad, "rb") as f:
+            kopf = f.read(10)
+            versatz = 0
+            while kopf[:3] == b"ID3" and len(kopf) == 10 and versatz < (1 << 24):    # tags may be stacked
+                versatz += 10 + ((kopf[6] << 21) | (kopf[7] << 14) | (kopf[8] << 7) | kopf[9])
+                f.seek(versatz)
+                kopf = f.read(10)
+            f.seek(versatz)
+            roh = f.read(KOPF_SUCHE)
+    except OSError:
+        return True      # unreadable here: do not weaken the test on a guess
+    return any(m in roh for m in (b"Xing", b"Info", b"VBRI"))
+
+
+def laenge_genau(codec: str, bitrate: float | None, pfad: str) -> bool:
+    """Is the declared length of the container a measured one? Not for an MP3 without a length header whose rate is no standard constant rate:
+    ffprobe divides the file size by the rate of the first frames there. A constant rate file without a header is exact."""
+    if codec != "mp3":
+        return True
+    if bitrate is not None and int(round(bitrate)) in STANDARD_RATEN:
+        return True
+    return _mp3_kopf(pfad)
+
+
+def _sonde(pfad: str) -> dict:
+    """ffprobe: `{"codec", "dauer_s", "laenge_genau"}`, or `{"grund"}` when the file has no readable audio."""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-of", "json", "-show_entries", "format=duration:stream=codec_type,codec_name,bit_rate",
                             "--", pfad], capture_output=True, text=True, errors="replace", timeout=SONDE_FRIST_S, env={**os.environ, "LC_ALL": "C"})
     except subprocess.TimeoutExpired:
         return {"grund": "ffprobe_fehler: timeout"}
@@ -80,7 +137,9 @@ def _sonde(pfad: str) -> dict:
     audio = [s for s in j.get("streams", []) if isinstance(s, dict) and s.get("codec_type") == "audio"]
     if not audio:
         return {"grund": "kein_audio"}
-    return {"codec": str(audio[0].get("codec_name") or ""), "dauer_s": _zahl((j.get("format") or {}).get("duration"))}
+    codec = str(audio[0].get("codec_name") or "")
+    return {"codec": codec, "dauer_s": _zahl((j.get("format") or {}).get("duration")),
+            "laenge_genau": laenge_genau(codec, _zahl(audio[0].get("bit_rate")), pfad)}
 
 
 def _dekodiere(pfad: str, max_fehler: int = MAX_FEHLER) -> tuple[int, float | None, int]:
@@ -102,9 +161,10 @@ def _dekodiere(pfad: str, max_fehler: int = MAX_FEHLER) -> tuple[int, float | No
     t.start()
     fehler = 0
     abgebrochen = False
+    offen = False
     for zeile in p.stderr:
         if zeile.strip():
-            fehler += 1
+            fehler, offen = _weiter(fehler, offen, zeile)
             if fehler > max_fehler and not abgebrochen:
                 abgebrochen = True
                 p.kill()
@@ -125,8 +185,8 @@ def pruefe(pfad: str) -> dict:
     if "grund" in s:
         return {"ok": False, "grund": s["grund"], **leer}
     fehler, gedecodet, rc = _dekodiere(pfad, grenze(s["dauer_s"]))
-    erg = {"fehler": fehler, "dauer_s": s["dauer_s"], "gedecodet_s": gedecodet, "codec": s["codec"]}
-    grund = urteil(fehler, s["dauer_s"], gedecodet)
+    erg = {"fehler": fehler, "dauer_s": s["dauer_s"], "gedecodet_s": gedecodet, "codec": s["codec"], "laenge_genau": s["laenge_genau"]}
+    grund = urteil(fehler, s["dauer_s"], gedecodet, s["laenge_genau"])
     if grund is None and rc != 0 and fehler == 0:
         grund = f"decode_fehler: rc {rc}"
     return {"ok": grund is None, "grund": grund or "", **erg}

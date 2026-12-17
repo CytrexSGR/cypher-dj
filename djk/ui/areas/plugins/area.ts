@@ -10,6 +10,8 @@
 //   POST /proj/insert/<insert_id>/fenster {an}  Andreas only; opens or closes the plugin's own window
 //   GET /proj/spur/<spur_id>/geraet/ist?namen=a,b  the display values the host of a Surge track plays now (read-only)
 //   GET /proj/spur/<spur_id>/geraet/parameter, POST .../geraet/param {werte}, POST .../geraet/fenster {an}  the same for a plugin instrument track
+//   GET /plugins/live/<bass|melodie>/parameter, POST /plugins/live/<bass|melodie>/param {werte, takte?}  the same for the plugin instrument in a live host
+//                                       (takte 1..64: a stepped ramp over bars on the core clock, answered at once; areas/live/plugin_live.ts)
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
@@ -40,7 +42,10 @@ export interface PluginsZugang {
   geraetParam(spurId: string, d: Record<string, unknown>, quelle: Quelle): Promise<Antwort>;
   geraetIst?(spurId: string, namen: string): Promise<Antwort>;                                      // front panels: the host's display values of a Surge track
   geraetFenster(spurId: string, d: Record<string, unknown>, quelle: Quelle): Promise<Antwort>;
+  liveParameter?(gruppe: string): Promise<Antwort>;                                                 // the plugin instrument in the bass or melody host of the live streams
+  liveParam?(gruppe: string, d: Record<string, unknown>, quelle: Quelle): Promise<Antwort>;
 }
+const LIVE_PFAD = (ende: string) => (pfad: string): boolean => new RegExp(`^/plugins/live/(bass|melodie)/${ende}$`).test(pfad);
 const GERAET_PFAD = (ende: string) => (pfad: string): boolean => new RegExp(`^/proj/spur/s[0-9]{1,6}/geraet/${ende}$`).test(pfad);
 const INSERT_PFAD = (ende: string) => (pfad: string): boolean => new RegExp(`^/proj/insert/[A-Za-z][A-Za-z0-9_-]{0,31}/${ende}$`).test(pfad);
 
@@ -113,7 +118,7 @@ export function pluginsBereich(ctx: BereichKontext, index: PluginIndex, zugang: 
     { methode: 'GET', pfad: '/plugins', schutz: 'offen', handler: (_q, a, url) => antworte(a, () => ({ code: 200, j: {
       plugins: index.liste({ text: url.searchParams.get('text') ?? '', art: url.searchParams.get('art') ?? '', format: url.searchParams.get('format') ?? '' }),
       scan: index.scanStand() } })) },
-    { methode: 'GET', pfad: '/plugins/scan', schutz: 'offen', handler: (_q, a) => antworte(a, () => ({ code: 200, j: index.scanStand() })) },
+    { methode: 'GET', pfad: '/plugins/scan', schutz: 'offen', nurAgent: 'Diagnose: state of the running plugin scan, read by the agent; the page gets it with the plugin index', handler: (_q, a) => antworte(a, () => ({ code: 200, j: index.scanStand() })) },
     { methode: 'POST', pfad: '/plugins/rescan', schutz: 'fremdePost', handler: (_q, a) => antworte(a, () => {
       nurAndreas();
       if (!index.scanne()) throw new ProjFehler(409, 'scan_laeuft');
@@ -144,6 +149,10 @@ export function pluginsBereich(ctx: BereichKontext, index: PluginIndex, zugang: 
       handler: async (q, a, url) => { const quelle = ctx.quelle(); await antworte(a, async () => zugang.geraetParam(url.pathname.split('/')[3], await leseKoerper(q), quelle)); } },
     { methode: 'POST', pfad: GERAET_PFAD('fenster'), schutz: 'fremdePost',
       handler: async (q, a, url) => { const quelle = ctx.quelle(); await antworte(a, async () => zugang.geraetFenster(url.pathname.split('/')[3], await leseKoerper(q), quelle)); } },
+    { methode: 'GET', pfad: LIVE_PFAD('parameter'), schutz: 'offen',
+      handler: (_q, a, url) => antworte(a, () => (zugang.liveParameter ?? (async () => { throw new ProjFehler(404, 'nicht_unterstuetzt'); }))(url.pathname.split('/')[3])) },
+    { methode: 'POST', pfad: LIVE_PFAD('param'), schutz: 'fremdePost',
+      handler: async (q, a, url) => { const quelle = ctx.quelle(); await antworte(a, async () => (zugang.liveParam ?? (async () => { throw new ProjFehler(404, 'nicht_unterstuetzt'); }))(url.pathname.split('/')[3], await leseKoerper(q), quelle)); } },
   ];
   return { name: 'plugins', routen: () => routen };
 }

@@ -1,7 +1,7 @@
 # Baukasten: band-limited hard sync on the oscillators (`hart`)
 
 STATUS: built and verified on branch `claude/hard-sync-oscillator-852uat` (2026-11-02), merged into main the same day after review, nothing installed,
-not heard. All numbers are measurements on synthetic signals in a cloud container.
+not heard at build time (2026-11); the 6 presets of this family were played and kept by the owner in the listening bench 2026-12-16 (quick pass, no notes). All numbers are measurements on synthetic signals in a cloud container.
 
 ## Why
 
@@ -289,7 +289,7 @@ request). The convention lint (`beispiele_konvention.rs`) covers the three new g
 
 ## Open
 
-1. **Not heard.** The sweep shapes, the example levels and the claim "birdies below 5 kHz are what one hears" are
+1. **Not heard as such.** The presets were kept in the listening bench 2026-12-16 (quick pass, no notes); the rest was not judged separately. The sweep shapes, the example levels and the claim "birdies below 5 kHz are what one hears" are
    numbers and textbook reasoning, not ear judgements.
 2. **Full-band floor of the two-point PolyBLEP.** Above about 10 kHz the oscillators alias as much as before (full band
    -13 dB at a 1.75 kHz master and an 8x slave). A wider kernel (four-point PolyBLEP or a minBLEP table) would need the

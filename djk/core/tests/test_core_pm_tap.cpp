@@ -44,6 +44,7 @@ int main() {
     std::vector<float> ref_l(x.pm_l.size()), ref_r(x.pm_r.size());
     {
       cypherdj::dsp::Isolator iso;
+      iso.neutral_umgehen(true);   // as in the Kanalzug: neutral gains bypass the isolator (card t_dfe62705), so the reference is the tap itself
       std::vector<float> eins(static_cast<size_t>(N), 1.0f);
       for (size_t o = 0; o + static_cast<size_t>(N) <= x.pm_l.size(); o += static_cast<size_t>(N))
         iso.verarbeite(&x.pm_l[o], &x.pm_r[o], &ref_l[o], &ref_r[o], N, eins.data(), eins.data(), eins.data());

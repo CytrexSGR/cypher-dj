@@ -3,7 +3,6 @@ import { ScrubZieher } from './scrub.js';
 import { laengeFrames } from './wave.js';
 import { $, $$, deckAnsicht, melde, zustand } from './page_state.js';
 import { exportTaste } from './live_view.js';
-import { exportiereVonDeck, wechsleExportDeck } from './loopdeck/view.js';   // loop deck P5
 import { uhrKopf } from './loop_rec_view.js';
 import { holeAbschnitte, padTitel } from './deck_abschnitte.js';
 const LOOP_LAENGEN = [1, 2, 4, 8, 16, 32, 64];                      // Plan E9: Loop-Reihe (Beats)
@@ -47,7 +46,7 @@ function zeigePads(n) {
   const h = deckAnsicht[n].hotcues ?? {};
   for (const p of $$(`.deck[data-deck="${n}"] .pad`)) {
     const e = h[p.dataset.nr];
-    p.className = `pad ${e ? e.art : 'leer'}`;
+    p.className = `tb tb-klein pad ${e ? e.art : 'leer'}`;
     p.title = padTitel(p.dataset.nr, e);
     p.style.background = e?.farbe ?? ''; p.style.borderColor = e?.farbe ?? '';
   }
@@ -117,6 +116,7 @@ function bindeRoll(n, d) {
   };
   for (const [l, zeichen] of ROLL_TASTEN) {
     const b = document.createElement('button');
+    b.className = 'tb tb-klein';
     b.textContent = zeichen; b.dataset.rolll = String(l); b.title = `Roll ${zeichen} beat while held`;
     b.addEventListener('pointerdown', async (e) => {
       e.preventDefault?.();
@@ -129,6 +129,7 @@ function bindeRoll(n, d) {
     knoepfe.push(b); reihe.append(b);
   }
   const slip = document.createElement('button');
+  slip.className = 'tb tb-klein';
   slip.textContent = 'SLIP'; slip.dataset.slip = ''; slip.title = 'Slip: after a loop, jump or cue the track returns to where it would have been';
   slip.addEventListener('click', async () => {
     const j = await deckPost('/deck/slip', { deck: n, an: !a.slip }, 'Slip');
@@ -145,13 +146,6 @@ export function bindeDeckBedienung(n, d) {
   });
   $('[data-muell]', d).addEventListener('click', () => setzeMuell(n, !a.muell));
   $('[data-sync]', d).addEventListener('click', () => deckPost('/deck/start', { deck: n, ab: 'takt' }, `Sync deck ${n}`));
-  // the running deck loop goes into track 1..4 of the target loop deck (POST /loopdeck/laden { deck, spur, quelle: { von_deck } })
-  for (const b of $$('[data-nachspur]', d)) b.addEventListener('click', async () => {
-    if (b.disabled) return;
-    if (!loopAktiv(zustand.decks[n])) { melde('Loop → L: no loop running on this deck', true); return; }
-    await exportiereVonDeck(n, Number(b.dataset.nachspur));
-  });
-  for (const b of $$('[data-nachdeck]', d)) b.addEventListener('click', wechsleExportDeck);
   for (const b of $$('[data-raster]', d)) b.addEventListener('click', () => {
     a.rasterWahl = Number(b.dataset.raster);
     for (const x of $$('[data-raster]', d)) x.classList.toggle('an', x === b);
@@ -159,7 +153,7 @@ export function bindeDeckBedienung(n, d) {
   const pads = $('[data-pads]', d);
   for (let nr = 1; nr <= 8; nr++) {
     const p = document.createElement('button');
-    p.className = 'pad leer'; p.dataset.nr = String(nr); p.textContent = String(nr);
+    p.className = 'tb tb-klein pad leer'; p.dataset.nr = String(nr); p.textContent = String(nr);
     p.addEventListener('click', (e) => padKlick(n, String(nr), e));
     p.addEventListener('contextmenu', (e) => padKlick(n, String(nr), e));
     pads.append(p);
@@ -167,6 +161,7 @@ export function bindeDeckBedienung(n, d) {
   const loops = $('[data-loops]', d);
   for (const l of LOOP_LAENGEN) {
     const b = document.createElement('button');
+    b.className = 'tb tb-klein';
     b.textContent = String(l); b.dataset.loopl = String(l); b.title = `Loop length ${l} beat${l > 1 ? 's' : ''}`;
     b.classList.toggle('an', l === a.loopLaenge);
     b.addEventListener('click', async () => {
@@ -180,6 +175,7 @@ export function bindeDeckBedienung(n, d) {
     loops.append(b);
   }
   const an = document.createElement('button');
+  an.className = 'tb tb-klein tb-loop';
   an.textContent = 'LOOP'; an.dataset.loopan = ''; an.title = 'Loop on/off at the snap grid';
   an.addEventListener('click', async () => {
     await deckPost('/deck/loop', { deck: n, laenge: an.classList.contains('an') ? 0 : a.loopLaenge, raster: a.rasterWahl }, 'Loop');
@@ -190,6 +186,7 @@ export function bindeDeckBedienung(n, d) {
   // Loop beim Sprung mit), ohne Loop ist es ein Beat-Jump um die gewählte Länge
   for (const [richtung, zeichen, text] of [[-1, '◀', 'left'], [1, '▶', 'right']]) {
     const m = document.createElement('button');
+    m.className = 'tb tb-klein';
     m.textContent = zeichen; m.dataset.loopmove = String(richtung);
     m.title = `Loop move ${text}: jump the loop and playhead ${richtung < 0 ? 'back' : 'ahead'} by the loop length (no loop: jump by the selected length)`;
     m.addEventListener('click', async () => {

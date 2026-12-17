@@ -10,6 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { knoepfeForm } from '../hand_graphs_knoepfe.ts';
 import { anzeigeWert } from '../../ui/devices_parameter.ts';
+import { voll } from './support/proj_change_full.mjs';
 
 const r6 = (x) => Number(x.toPrecision(6));   // the hand rounds display values to six significant digits
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
@@ -102,8 +103,8 @@ test('hand: graphen with name asks the panel route, without name it does not', a
 test('table: the graphen entry (hand_live.ts) tells the agent about knoepfe', async () => {
   const { WERKZEUGE_LIVE } = await import('../hand_live.ts');
   const g = WERKZEUGE_LIVE.find((w) => w.name === 'graphen');
-  assert.match(g.description, /knoepfe/); assert.match(g.inputSchema.properties.name.description, /knoepfe/);
-  assert.match(g.description, /eingebaut/); assert.match(g.description, /tempo_gebunden/); assert.match(g.description, /set its mix knob to 0 \(regler <channel>\/bk\/<nr> 0\)/); assert.match(g.description, /art lfo, sh or chaos/); assert.match(g.description, /tempo \/ 60 times n/); assert.match(g.description, /tonhoehe \{folgt_noten: false/); assert.match(g.description, /tief_regler \[\{nr, name, wert\}\]/); assert.match(g.description, /regler erz\/<n>\/bk\/<nr> 0/);
+  assert.match(voll(g), /knoepfe/); assert.match(g.inputSchema.properties.name.description, /knoepfe/);
+  assert.match(voll(g), /eingebaut/); assert.match(voll(g), /tempo_gebunden/); assert.match(voll(g), /set its mix knob to 0 \(regler <channel>\/bk\/<nr> 0\)/); assert.match(voll(g), /art lfo, sh or chaos/); assert.match(voll(g), /tempo \/ 60 times n/); assert.match(voll(g), /tonhoehe \{folgt_noten: false/); assert.match(voll(g), /tief_regler \[\{nr, name, wert\}\]/); assert.match(voll(g), /regler erz\/<n>\/bk\/<nr> 0/);
   assert.equal(g.aktion, undefined);
 });
 

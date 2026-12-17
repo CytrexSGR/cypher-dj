@@ -8,7 +8,10 @@ Read this when the studio may be off, when you start or restart it, when a fader
 is its own process: an MCP client that lists `djk-hand` as connected only says that process runs, not that the studio does.
 Start it with `djk/start/djk-start` (see
 `INSTALL.md`), with `--strudel` for the pattern channels, `--instrumente` for the instruments on BASS and MELODY and
-`--bk-stroeme` for the extra generator of the Baukasten streams (see `modular-stream.md`). Without a real output it
+`--bk-stroeme` for the extra generator of the Baukasten streams (see `modular-stream.md`). The package command `cypher-dj start`
+passes none of these flags but `--autostart-vorgaben`: the autostart settings (`CYPHERDJ_AUTOSTART_*`, switched on the settings page
+or in `umgebung.env`) decide which blocks start; by default Strudel, instruments and Baukasten streams do, the arrangement hosts do not.
+Without a real output it
 plays into a silent test sink. `djk-start --zustand` shows which instances run, on
 which port (instance a: 48300) and with which flags.
 
@@ -19,15 +22,26 @@ which port (instance a: 48300) and with which flags.
   everywhere). It needs a restart with the flags, which interrupts sound: ask first.
 - A live compressor per stream: `regler erz/<n>/komp/an 1`, then `schwelle`, `ratio`, `attack`, `release`, `makeup`, `mix`; it is off by default, switches without a click, and `erz/<n>/komp/an 0` takes it out again (no undo step, the project stays untouched); the stream EQ is `erz/<n>/eq/*`.
 - After a start the faders are down. The stream aliases `erz/<n>` you may open yourself (`regler … nach:-6 takte:0`); the
-  stream faders need the Strudel module in a container (`kein_strudel_modul` otherwise). A container strip (`deck/1|2`,
-  `pad/1|2`) opens without a hearing check only while it is fed by a Strudel module, an empty container, a loops, stems or
-  machine place, or a SEQ deck with no track loaded (a raise of more than 6 dB must be a ramp). A track place and a project
-  without places need a hearing
-  check (`kein_hoerschein` otherwise, see "Locks" in `SKILL.md` and `locks-and-ramps.md`). Faders are in dB (−200 to 0); a value
-  0..1 comes back as `ausserhalb_bereich`.
-  The hearing check guards only the OPENING: a strip counts as open when trim plus fader is above −26 dB, and once it is
-  open you move it freely (`kein_hoerschein` comes only for a move from closed to open). A strip's level is `trim` (−24 to
-  +24 dB, default 0) plus `fader`; `regler pad/1/trim` (and `pad/2`, `deck/1|2`) sets it as a second lever next to the fader.
+  stream faders need the Strudel module in a container (`kein_strudel_modul` otherwise). The four container strips
+  (`deck/1|2`, `pad/1|2`) open for you whatever their place holds: as a ramp, e.g. `regler pad/1/fader -8 4`. Faders are in dB
+  (−200 to 0); a value 0..1 comes back as `ausserhalb_bereich`. A strip counts as open when trim plus fader is above −26 dB.
+  A strip's level is `trim` (−24 to +24 dB, default 0) plus `fader`; `regler pad/1/trim` (and `pad/2`, `deck/1|2`) sets it as a
+  second lever next to the fader.
+
+## The four places A to D
+
+`ueberblick` names the type of each place under `plaetze` and, for a closed strip, the call that opens it as a ramp. A stream sounds through the strip of the place that holds the Strudel module; a module is the input of its container.
+
+| `typ` | What fills it | What it needs from you | Pointer |
+|---|---|---|---|
+| `track` | a library track on a deck (`laden`, `weiter`) | start it with `deck_start`; trim by `hoeren` | `hand-tools.md` |
+| `strudel` | the Strudel module that plays the streams | open the strip as a ramp; AUTO per stream decides what you may write | `studio-gotchas.md` |
+| `seq` | a SEQ deck: patterns as text | patterns start muted; the human brings them in (`seq stand` shows `stumm`) | `hand-tools.md` |
+| `loops` | the loop decks (`loopdeck`, `session`) | load cells, then start; open the strip as a ramp (`nur_rampe`) | `loop-decks.md` |
+| `stems` | the stems of a module (`modul_export`, `modul_stems`) | `modul_stand` for the separation, `modul_blend` for the mix | `SKILL.md` |
+| `maschine` | a groove machine (`maschine neu`) | open the strip as a ramp (`nur_rampe`) | `groovebox.md` |
+| `leer` | nothing yet | fill it first (`modul_export`, `maschine neu`, `seq anlegen`, `loopdeck laden`) | none |
+
 - A test pattern loops until it is replaced. Announce a steady tone before you start one ("you will hear X").
 
 ## Record the set (at the start)
@@ -38,4 +52,4 @@ mix of the whole session to WAV files, so what you played can be heard again. A 
 `platte_voll` when less than 2 GiB are free. Check it: `mix_aufnahme {aktion: "stand"}` answers `laeuft: true` and, after the
 first seconds, `spitze_db`. The recorder survives a restart of the page server; `kern_fehlt` means the audio core is not
 running. `stopp` answers `{ok, datei, sekunden, luecken, spruenge, segmente}`; `datei` is the name the recording was started under and is not a file once it was cut, the files are the entries of `segmente` (`<name>-01.wav`, `<name>-02.wav`, with `<name>.segmente.json` beside them; a recording that never reaches the first cut stays `<name>.wav`); `luecken` and `spruenge` both 0 is a clean
-take. `rec` is another thing: it records the Strudel generators into the loop library for the loop decks, not the master mix.
+take. `{aktion: "projekt"}` turns the journal beside a finished take into a production project (`jam-to-production.md`). `rec` is another thing: it records the Strudel generators into the loop library for the loop decks, not the master mix.

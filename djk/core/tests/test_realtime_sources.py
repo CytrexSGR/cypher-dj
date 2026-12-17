@@ -47,6 +47,7 @@ ECHTZEIT = [
     "src/arr_notes.cpp",
     "src/midi_stufe.cpp",           # strand 7 task 1.3: the MIDI stage runs in the callback, in front of every ArrSenke::note
     "include/cypherdj/midi_stufe.h",
+    "include/cypherdj/kit_param.h",   # drum rack: the per-pad parameter structs the voice start reads in the callback
     "src/arr_metronom.cpp",
     "src/arr_freeze.cpp",
     "src/arr_tap.cpp",   # 1.10 slice 7: the real-time tap
@@ -60,9 +61,26 @@ ECHTZEIT = [
     "include/cypherdj/warp_factory.h",
     "include/cypherdj/arr_rb_sink.h",
     "include/cypherdj/arr_instrument_host_sink.h",
+    "src/arr_kit_sink.cpp",        # rack W2-F: the arrangement kit sink runs the schema 3 sound path in the callback
+    "include/cypherdj/arr_kit_sink.h",
     "src/generator.cpp",             # Baukasten S3a: Erzeuger-Ströme mit Graph laufen im Callback
     "src/generator_cc.cpp",          # Rollslip Task 9: the CC lane of the streams runs in the callback
+    "src/generator_kit.cpp",         # rack W1-A: the kit voice start and the soft kit swap (retire slots) run in the callback; kit_cache.* stays out: net thread
+    "include/cypherdj/kit.h",       # rack W1-A: kit_einsatz and the sound accessors are read in the callback
+    "include/cypherdj/kit_voice.h",   # rack W1-A: the kit voice reader
+    "include/cypherdj/kit_klangweg.h",   # rack W2-A: the per-voice sound path (filters, drive, pan, envelopes) of the kit voice
+    "include/cypherdj/kit_group.h",   # rack W3-A: the group pick (round robin, layers, random) of the kit voice start
+    "include/cypherdj/kit_param_ev.h",   # rack W2-C: merge of the pad defaults with the per-hit parameters at the voice start (callback)
     "include/cypherdj/generator.h",
+    "src/arr_rack_send.cpp",        # Strudel machine W2-G: the group chain and the add of the stream send share run in the callback
+    "include/cypherdj/arr_rack_send.h",
+    "include/cypherdj/arr_stream_sink.h",   # W2-G: the sink hands the send pair of its stream
+    "src/arr_stream_sink.cpp",
+    "include/cypherdj/quellpuffer.h",       # W2-G: the send buffers of the streams and their lazy zeroing
+    "src/core_container.cpp",       # W2-G: the module weight on the send shares, then Mixer::rack_send_eingang
+    "src/core_sources.cpp",
+    "src/core_signalbox.cpp",
+    "src/mixer.cpp",                # W2-G: Mixer::rack_route (the send share after trim, fader and crossfader weight)
     "src/core_hand.cpp",            # 1.8 T7a: Kern::midi_ein_stempeln hands the MIDI of the cycle to the recorder (callback)
     "include/cypherdj/recording.h",  # 1.8 S2a.5: the recording module runs in the callback (taps, channel modes); its record thread is recording_thread.cpp (not listed)
 ]

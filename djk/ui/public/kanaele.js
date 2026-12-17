@@ -26,6 +26,8 @@ export function pfadVonPlatz(platz) {
 }
 /** The alias base of stream n: `erz/<n>` (resolved to the Strudel track by the page server). */
 export const stromKanal = (n) => `erz/${n}`;
+/** The learn target of a drum rack knob of stream n (areas/rack/lernziel.ts): `strom/<n>/rack/<key>`. */
+export const rackLernziel = (n, schluessel) => `strom/${n}/rack/${schluessel}`;
 /** Stream number of an alias base `erz/<n>` of the stream list, else null. */
 export function stromVonKanal(kanal) {
   const m = /^erz\/(\d+)$/.exec(kanal ?? '');

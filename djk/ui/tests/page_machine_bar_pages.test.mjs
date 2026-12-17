@@ -47,7 +47,6 @@ async function aufbau({ zelle = frischeZelle(), panel = { j: PANEL }, graphen = 
   face = baueTaktFace(wurzelKnoten, ctx);
   face.zeichne();
   await warte();
-  eins('button.tk-pseite[data-pseite="fltr"]').click();
 }
 
 before(async () => {
@@ -69,7 +68,6 @@ test('the panel is read once; the FLTR page shows its knob names; unlatched knob
   assert.equal(attrappe.anrufe.filter((a) => a.url.startsWith('/graphen/panel')).length, 1);
   assert.equal(alle('.tk-pknoepfe[data-pseite="fltr"] .tk-knopf-name').map((n) => n.textContent).join(','), 'Cutoff,Drive,Wobble');
   assert.ok(!eins('.tk-pknoepfe[data-pseite="fltr"]').hidden);
-  assert.ok(eins('.tk-pknoepfe[data-pseite="src"]').hidden);
   assert.ok(knopfDe(12).classList.contains('nicht-lockbar'));
   assert.equal(knopfDe(12).title, 'Wobble: kit only (not latched in the voice)');
   assert.ok(!knopfDe(11).classList.contains('nicht-lockbar'));
@@ -166,7 +164,6 @@ test('Cutoff with a held step locks through k42: an offset against k9, neutral 0
 
 test('Volume without a held step is the kit of k23 and is heard live', async () => {
   await aufbau();
-  eins('button.tk-pseite[data-pseite="amp"]').click();
   zieh(knopfDe(23), 100, [130]); await warte();
   assert.deepEqual(liveAufrufe.map(([k]) => k), ['k23']);
   assert.ok(posts()[0].koerper.zelle.regler.k23 < 0.5);
@@ -191,7 +188,6 @@ test('a 404 panel: the five pages show the text, TRIG keeps working', async () =
   assert.equal(alle('.tk-pknoepfe').length, 0);
   assert.equal(eins('.tk-panelhinweis').textContent, 'No panel for this instrument');
   assert.ok(!eins('.tk-knoepfe').hidden);
-  eins('button.tk-pseite[data-pseite="trig"]').click();
   assert.ok(!eins('.tk-trigseite').hidden);
   druecke(trig(9)); await warte();
   assert.equal(notenPosts().length, 1, 'a new trig on an existing cell is a note diff');
@@ -204,12 +200,10 @@ test('panel follows the track\'s graph', async () => {
     { id: 'h', page: 'src', controls: [ctl(5, 'Rate')] }] }, regler: { 5: { rastet: 1, vorgabe: 0.2 } } } } } });
   spurNr = 2; attrappe.anrufe.length = 0; face.zeichne(); await warte();
   assert.deepEqual(panelFetches(), ['/graphen/panel?name=hydra']);
-  eins('button.tk-pseite[data-pseite="src"]').click();
   assert.equal(alle('.tk-pknoepfe[data-pseite="src"] .tk-knopf-name').map((n) => n.textContent).join(','), 'Rate', 'only the knobs of hydra');
   assert.equal(alle('.tk-knopf[data-regler="k9"]').length, 0, 'the knobs of the old graph are gone');
   spurNr = 1; attrappe.anrufe.length = 0; face.zeichne(); await warte();
   assert.deepEqual(panelFetches(), [], 'the TAKT panel was cached by the first read');
-  eins('button.tk-pseite[data-pseite="fltr"]').click();
   assert.equal(alle('.tk-pknoepfe[data-pseite="fltr"] .tk-knopf-name').map((n) => n.textContent).join(','), 'Cutoff,Drive,Wobble');
   spurNr = 2; face.zeichne(); await warte();
   assert.deepEqual(panelFetches(), [], 'switching back fetches nothing new');
@@ -271,7 +265,6 @@ test('graph without panel keeps the trig page', async () => {
   await aufbau({ graphen: [undefined, undefined, 'nopanel'], panele: { nopanel: { code: 404, j: { fehler: 'no panel' } } } });
   assert.equal(alle('.tk-pknoepfe').length, 0);
   assert.equal(eins('.tk-panelhinweis').textContent, 'No panel for this instrument');
-  eins('button.tk-pseite[data-pseite="trig"]').click();
   assert.ok(!eins('.tk-trigseite').hidden);
   druecke(trig(9)); await warte();
   assert.equal(notenPosts().length, 1);

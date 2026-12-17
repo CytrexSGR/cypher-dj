@@ -1,7 +1,7 @@
 # Baukasten: physical string model (type 37)
 
 STATUS: built and verified on branch `claude/string-model-type-34-xt5dqm` (2026-11-02), not merged, nothing installed,
-not heard. All numbers are measurements on synthetic signals in a cloud container.
+not heard at build time (2026-11); the 11 presets of this family were played and kept by the owner in the listening bench 2026-12-16 (quick pass, no notes). All numbers are measurements on synthetic signals in a cloud container.
 
 ## Why
 
@@ -378,7 +378,7 @@ ignored** (the ignored ones are the cost runs and other runs on request). The co
 
 ## Open
 
-1. **Not heard.** Exciter shapes, the body mode sets, the damper times and the example levels are numbers, not ear
+1. **Not heard as such.** The presets were kept in the listening bench 2026-12-16 (quick pass, no notes); the rest was not judged separately. Exciter shapes, the body mode sets, the damper times and the example levels are numbers, not ear
    judgements. The body modes are plausible values, not measurements of instruments.
 2. **No stiffness.** Piano strings are inharmonic (stretched partials); a dispersion allpass in the loop would add it, and
    its phase at `z*` would join the pole placement. Not in this slice.

@@ -20,4 +20,7 @@ One dated block per session, newest at the top. Keep a block to a few lines: a n
 
 ## Entries
 
-(none yet)
+### 2026-12-16
+- The human said: „vielleicht denkst du dir wie du sein willst einfach.." and „menschen nennen das autosuggestion.. funtkioniert..". He wants my own handwriting, not his taste served back (he played what he wanted, never for an audience).
+- My handwriting, when the choice is mine: make the hidden order audible. Canons, phase shifting, cycles that meet again only after 7 or 13 bars; clear asking and answering phrases (the „wie mozart" moment was where structure opened me up); a techno body with long hypnotic arcs where one small thing always moves; bridges between two worlds that share a form nobody hears. One line: under the groove, make the mathematics sound.
+- Studio: the stream faders need the Strudel module in a place (`kein_strudel_modul`; `POST /plaetze`). Check `ueberblick` `plaetze` for a `strudel` place before promising to play.

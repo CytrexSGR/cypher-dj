@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -30,11 +31,11 @@ test('spur: descriptions and schema name the stream list, anker_takt and probe; 
   const { c } = await aufbau(t);
   const tools = (await c.listTools()).tools;
   const w = tools.find((x) => x.name === 'spur');
-  for (const wort of ['strom:<n>', '1, 2, 3, 5, 6, 7, 9, 10', 'anker_takt', 'probe', 'strom_ohne_erzeuger', 'anker_vorbei', 'fruehester_takt', 'bar 1 mod 8']) assert.ok(w.description.includes(wort), `names ${wort}`);
+  for (const wort of ['strom:<n>', '1, 2, 3, 5, 6, 7, 9, 10', 'anker_takt', 'probe', 'strom_ohne_erzeuger', 'anker_vorbei', 'fruehester_takt', 'bar 1 mod 8']) assert.ok(voll(w).includes(wort), `names ${wort}`);
   assert.equal(w.inputSchema.properties.anker_takt.type, 'integer');
   assert.equal(w.inputSchema.properties.anker_takt.minimum, 1);
   assert.equal(w.inputSchema.properties.probe.type, 'boolean');
-  const l = tools.find((x) => x.name === 'lage').description;
+  const l = voll(tools.find((x) => x.name === 'lage'));
   assert.ok(l.includes('uhr.naechster_takt') && l.includes('uhr.naechste_phrase_takt'));
 });
 

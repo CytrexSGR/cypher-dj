@@ -227,6 +227,7 @@ int main() {
     klang(alt, 0, sinus(48000, 300.0));
     klang(neu, 0, {0.0f, 0.0f, 0.0f, 0.0f});
     Welt w(128.0);
+    w.erz.setze_retire(0);   // rack W1-A: the F11 fade copy of the general path (without a free retire slot); the soft swap itself runs in test_erzeuger_weich
     w.erz.setze_strom(1, &alt);
     cdj::ErzEv e{1.0, 0, 1, 1.0f};
     e.speed = 1.5f;

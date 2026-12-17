@@ -103,7 +103,7 @@ fn klasse(art: &str) -> Option<Klasse> {
         "ausgang" => Ausgang,
         // values and sound that come from time or from the host's notes alone
         "note" | "konst" | "regler" | "lfo" | "drift" | "jitter" | "chaos" | "lfsr" | "mseg" | "adsr" | "funktion" | "notenwahl" | "sh"
-        | "glatt" | "folger" | "transponiere" | "saege" | "puls" | "dreieck" | "sinus" | "rauschen" => Quelle,
+        | "glatt" | "folger" | "transponiere" | "saege" | "puls" | "dreieck" | "sinus" | "rauschen" | "akzentkreis" | "schwarm" => Quelle,
         "mul" => Und,
         "add" => Oder(ADD4),
         "wahl" => Oder(E8),
@@ -122,6 +122,8 @@ fn klasse(art: &str) -> Option<Klasse> {
         // `hall` in instrument mode only (`instrument_grund`); a graph with a `hall` is never eligible as an effect (`TABELLE`)
         "hall" => Audio(XLR),
         "komp" => Audio(XLRK),
+        // RAWLINE sum points: stereo `x`, `l`, `r` and no key inputs (`komp` without `kl`, `kr`)
+        "dreiband" | "dichte" => Audio(XLR),
         _ => return None,
     })
 }
@@ -152,6 +154,9 @@ const TRIG: &[&str] = &["trig"];
 ///   silent envelope is at rest, like `adsr`. Only with `tau` below `RC_HALTEN` (`rchuelle_haelt`): the hold setting (drone) never decays.
 ///   A `tau` that comes in through an edge is not looked at, as for the wired times of `adsr`: it is a knob in range, and a hold that
 ///   still got through would keep the watched `aus` above the threshold, so the device stays awake instead of falling silent.
+/// * `akzentkreis` (akzentkreis.rs): the accent circuit of a voice, ports `gate` and `trig` like `adsr`; its envelope falls to exactly 0 after the gate
+///   (`meg`, `sweep` and `puls` snap to exactly 0 below 1e-6 and `meg` falls on whatever the gate does, so the circuit is at rest about
+///   14 tau of the longest decay after the note).
 /// * `funktion` (funktion.rs): the one-shot pitch or level envelope of a voice. A rising `trig` from the voice starts a rise, then the
 ///   output falls to its target 0 in finite time (the rate never drops below 0.24 of the linear one) and rests at exactly 0 (`y = ziel`).
 ///   Admitted only without anything that moves it on its own: no `zyklus` (fixed above 0.5 or wired), no `halt` (a hold at the top), no
@@ -161,7 +166,7 @@ const TRIG: &[&str] = &["trig"];
 ///   a block runs without a voice.
 pub const STIMMGEBUNDEN: &[(&str, &[&str])] =
     &[("adsr", GATE_TRIG), ("mseg", GATE_TRIG), ("fm", GATE_TRIG), ("phoenix", GATE_TRIG), ("trommeln", TRIG), ("rchuelle", GATE_TRIG),
-      ("funktion", TRIG)];
+      ("funktion", TRIG), ("akzentkreis", GATE_TRIG)];
 
 /// Tone sources whose free phase is only heard after the next note-on when their taint dies in a product with the voice. `rauschen`
 /// needs no catch-up anyway (`Zufall`); the oscillators of `fm` are inside the voice-gated block.
@@ -170,7 +175,8 @@ pub const STIMMGEBUNDEN: &[(&str, &[&str])] =
 /// phases drawn from a per-voice xorshift that moves on only at a trig (so a sleeper and a twin draw the same), sets `frisch` (the
 /// position takes its target at once, the stack mode and the warp mode are read at once) and so rebuilds everything a sleep left
 /// stale; `wavetable_grund` asks for that trig and for a `pm` port that is off (its step follower is not reset by the trig).
-pub const TON: &[&str] = &["saege", "puls", "dreieck", "sinus", "wavetable"];
+/// `schwarm` (schwarm.rs): saws with free phases and no gate, so the class of `saege`; the voice sleeps through the product with the envelope.
+pub const TON: &[&str] = &["saege", "puls", "dreieck", "sinus", "wavetable", "schwarm"];
 
 /// The graph is checked in instrument mode: it has a `note` node and no host input
 pub fn instrument(g: &Graph) -> bool { g.knoten.iter().any(|k| k.art == "note") && !g.knoten.iter().any(|k| k.art == "eingang") }
@@ -400,6 +406,10 @@ pub const TABELLE: &[(&str, Speicher, Zeit, Ueber)] = &[
     // `STIMMGEBUNDEN`). The rules of the other bodies follow in their tasks.
     ("stromsvf", Kein, Keine, Entfaellt), ("klemme", Kein, Keine, Entfaellt), ("subpumpe", Kein, Keine, Entfaellt),
     ("rchuelle", Kein, Nein, Entfaellt),
+    // RAWLINE blocks: `akzentkreis` like `adsr` (voice-gated envelope, `STIMMGEBUNDEN`), `schwarm` like `saege` (free saw phases, no gate: a tone
+    // source in `TON`), `dreiband` and `dichte` like `komp` (sum points; the rules of their bodies follow in their tasks)
+    ("akzentkreis", Kein, Nein, Entfaellt), ("schwarm", Kein, Nein, Entfaellt),
+    ("dreiband", Kein, Springt, Entfaellt), ("dichte", Kein, Springt, Entfaellt),
 ];
 
 /// (audio memory, time) of a block kind, `None` for a kind the table does not know

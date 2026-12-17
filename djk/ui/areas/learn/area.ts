@@ -31,7 +31,8 @@ const setzbar = (p: unknown): p is string => zielArt(p) !== null;
 const loeschbar = (p: unknown): p is string => setzbar(p) || (typeof p === 'string' && STEUERMAKRO.test(p));
 const setzFehler = (): LernFehler => new LernFehler('argument_ungueltig', 400,
   'pfad: a continuous target such as deck/1/fader, a switch such as deck/1/pfl or deck/1/kill/tief, '
-  + 'or a deck action such as deck/1/play, deck/1/hotcue/1, deck/1/loop or deck/1/sprung_plus');
+  + 'or a deck action such as deck/1/play, deck/1/hotcue/1, deck/1/loop or deck/1/sprung_plus, '
+  + 'or a live recorder action such as aufnahme/rec or aufnahme/undo');
 
 // What the host learn Bereich (areas/hostlernen) borrows: the same checks and the same arming as POST /lernen, without the HTTP layer.
 export interface LernenBereich extends Bereich {

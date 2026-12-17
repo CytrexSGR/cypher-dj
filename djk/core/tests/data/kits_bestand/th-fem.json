@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "name": "th-fem",
+ "klaenge": [
+  {
+   "note": 56,
+   "name": "fem:0",
+   "datei": "56.f32",
+   "frames": 39690
+  },
+  {
+   "note": 57,
+   "name": "fem:1",
+   "datei": "57.f32",
+   "frames": 30594
+  },
+  {
+   "note": 58,
+   "name": "fem:2",
+   "datei": "58.f32",
+   "frames": 59615
+  },
+  {
+   "note": 59,
+   "name": "fem:3",
+   "datei": "59.f32",
+   "frames": 57958
+  },
+  {
+   "note": 60,
+   "name": "fem:4",
+   "datei": "60.f32",
+   "frames": 60702
+  },
+  {
+   "note": 61,
+   "name": "fem:5",
+   "datei": "61.f32",
+   "frames": 64327
+  },
+  {
+   "note": 62,
+   "name": "fem:6",
+   "datei": "62.f32",
+   "frames": 40693
+  },
+  {
+   "note": 63,
+   "name": "fem:7",
+   "datei": "63.f32",
+   "frames": 73406
+  },
+  {
+   "note": 64,
+   "name": "fem:8",
+   "datei": "64.f32",
+   "frames": 58547
+  },
+  {
+   "note": 65,
+   "name": "fem:9",
+   "datei": "65.f32",
+   "frames": 63880
+  },
+  {
+   "note": 66,
+   "name": "fem:10",
+   "datei": "66.f32",
+   "frames": 56613
+  },
+  {
+   "note": 67,
+   "name": "fem:11",
+   "datei": "67.f32",
+   "frames": 38288
+  },
+  {
+   "note": 68,
+   "name": "fem:12",
+   "datei": "68.f32",
+   "frames": 73406
+  }
+ ]
+}

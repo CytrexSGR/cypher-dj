@@ -1,4 +1,4 @@
-// cdj_noten: render of the engine `teilton-2` (task A6, time edits strand 8 T2): port of the edit of BERICHT_teilton2.md section 8, B
+// cdj_noten: render of the engine `teilton-3` (task A6, time edits strand 8 T2): port of the edit of BERICHT_teilton2.md section 8, B
 // (steps 6 to 13) and of the time edit of m21_k_teilton.py. The implementation is split over render.cpp (groups, the render), render_group.cpp and render_mischung.cpp. The envelope reading (hull.cpp) and the phase reading (phase.cpp) are one function each, so that a later improvement
 // replaces only them. Builds on the partial analysis of teiltoene.h.
 #pragma once
@@ -14,7 +14,7 @@
 namespace cdj::noten {
 
 /// Amplitudes of the partials k = 1 .. amp.size() of the frame `frame` of `t` (index into t.f0, channel `kanal`) when the pitch moves by
-/// `faktor` (new f0 / old f0): the old log amplitude over the harmonic index is read at kappa = k * faktor^(1 - mischung), Catmull-Rom (cubic Hermite) in ln A
+/// `faktor` (new f0 / old f0): the old log amplitude over the harmonic index is read at kappa = k * faktor^(1 - mischung), PCHIP (monotone cubic Hermite, teilton-3) in ln A
 /// between the neighbouring partials, a falling spectrum is continued below the first partial, the amplitude is zero above the last
 /// fitted partial and above min(16 kHz, 0.49 sr), and the energy of the frame is kept. `mischung` 0: the envelope stays in Hz (a voice),
 /// 1: it stays on the harmonic index (a string). Empty for an unvoiced frame. A frame with faktor 1 gives its own amplitudes.

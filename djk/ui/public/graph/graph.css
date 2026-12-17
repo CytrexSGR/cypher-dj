@@ -53,10 +53,11 @@ body.graph #graph {
 
 #graph .g-knopf rect:first-child { fill: var(--panel2); stroke: var(--line); }
 #graph .g-wert-k { fill: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
-#graph .g-balken { fill: var(--a); opacity: .8; stroke: none; }
+#graph .g-knopf { --farbe: var(--a); }   /* the knob of a graph knob is the master knob (bedien/bedien.css) */
+#graph .knopf-statisch { cursor: default; }
 
 #graph .g-waehler { position: absolute; top: 52px; left: 12px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px #0008; }
-#graph .g-waehler select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; min-width: 14ch; max-width: 60vw; }
+#graph .g-waehler select { --feld-hoehe: 28px; --feld-schrift: 13px; min-width: 14ch; max-width: 60vw; }
 #graph .g-meldung { position: absolute; right: 16px; bottom: 16px; font-size: 12px; color: var(--dim); }
 
 @media (max-width: 640px) {

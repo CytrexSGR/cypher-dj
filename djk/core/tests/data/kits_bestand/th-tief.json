@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "name": "th-tief",
+ "klaenge": [
+  {
+   "note": 36,
+   "name": "tief:0",
+   "datei": "36.f32",
+   "frames": 453120
+  },
+  {
+   "note": 37,
+   "name": "tief:1",
+   "datei": "37.f32",
+   "frames": 339840
+  },
+  {
+   "note": 38,
+   "name": "tief:2",
+   "datei": "38.f32",
+   "frames": 407040
+  },
+  {
+   "note": 39,
+   "name": "tief:3",
+   "datei": "39.f32",
+   "frames": 368405
+  }
+ ]
+}

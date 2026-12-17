@@ -1,6 +1,6 @@
 # ADR 039: patterns as linked clips (copies of one pattern, kept equal by fan-out in the command layer)
 
-Status: built on branch `tracker-t7` (plan 2026-11-18 `tracker`, task 7). The song view and the drawing of linked clips in PRODUCTION are tasks 10 and 11, the section commands task 8. Not yet merged, not yet heard; Andreas' listening acceptance is open.
+Status: built on branch `tracker-t7` (plan 2026-11-18 `tracker`, task 7). The song view and the drawing of linked clips in PRODUCTION are tasks 10 and 11, the section commands task 8. Not yet merged (probably stale, not checked); the tracker was heard by the owner 2026-12-07 (commit 3587bcc81), linked clips as a mechanism were not judged separately.
 Decided: by Cypher as defaults in the spec `docs/superpowers/specs/2026-11-18-tracker-design.md` and the plan decisions D13 and D20; Andreas may override.
 Supersedes: nothing. It sits next to the clip commands of the project API (`commands_clip.ts`) and uses the existing note ids and the patch history unchanged.
 Spec: `docs/superpowers/specs/2026-11-18-tracker-design.md`.

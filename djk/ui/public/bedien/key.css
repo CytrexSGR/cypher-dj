@@ -1,0 +1,74 @@
+/* Master design of the element type "key" (button): the ONE look of every recurring key of the page. A function has the same colour and shape
+   everywhere (PLAY on a track deck, a SEQ deck, a machine, a Strudel stream, the production transport ...). Components set `.tb` plus ONE role class
+   and the state classes below; they never colour a key themselves.
+   Another front-end style = another set of these variables on a container.
+
+   Modifier: .tb-bereich (an idle key shows its colour in text and rim)
+   Roles:   .tb-play  .tb-stop  .tb-cue  .tb-sync  .tb-rec  .tb-mute  .tb-solo  .tb-loop  .tb-fill  .tb-pfl  .tb-gefahr (CLEAR, DELETE)  .tb-folge (FOLLOW)  .tb-lernen (MIDI LEARN)
+            .tb-fx + data-einheit 1|2|3 (assign a lane to Beat FX 1, 2 or FX3; light, amber, remix colour)
+            no role = a plain key (chips, page keys, mode keys) in the colour of its area (--farbe)
+   States:  .an (on / active)   .wartend (armed, waits for the grid: blinks)   .gedrueckt (held)   [disabled]
+   Sizes:   default   .tb-klein (chips, step heads)   .tb-gross (deck transport)   .tb-fuellt (fills its grid cell)
+   Load order: key.css loads after style.css; a component layout rule that must win needs two classes or an id. */
+
+:root {
+  --tb-play: #58d66b;
+  --tb-stop: #e8e8ec;
+  --tb-cue: #ffb020;
+  --tb-rec: #ff4d4d;
+  --tb-mute: #ff7a1f;
+  --tb-solo: #ffd84d;
+  --tb-gefahr: #ff5a5a;
+  --tb-folge: #ffd60a;   /* FOLLOW (a window follows the selection) */
+  --tb-lernen: #ffb020;  /* LEARN (MIDI learn: the next control moved is bound) */
+  --tb-grund: #1c1f27;
+  --tb-rand: #2a2d36;
+  --tb-text: #e8e8ec;
+  --tb-text-an: #0e0f12;
+  --tb-radius: 5px;
+  --tb-hoehe: 24px;
+}
+
+.tb {
+  --tb-farbe: var(--farbe, #2fd6c3);
+  height: var(--tb-hoehe); padding: 0 10px; border-radius: var(--tb-radius);
+  background: var(--tb-grund); border: 1px solid var(--tb-rand); color: var(--tb-text);
+  font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+  cursor: pointer; transition: background-color 60ms, border-color 60ms, color 60ms;
+}
+.tb:hover:not([disabled]) { border-color: var(--tb-farbe); }
+.tb.an { background: var(--tb-farbe); border-color: var(--tb-farbe); color: var(--tb-text-an); }
+.tb.wartend { border-color: var(--tb-farbe); color: var(--tb-farbe); animation: tb-blinken .5s steps(2) infinite; }
+.tb.gedrueckt { transform: translateY(1px); }
+.tb[disabled] { opacity: .35; cursor: default; }
+.tb-klein { --tb-hoehe: 20px; padding: 0 7px; font-size: 10px; }
+.tb-fuellt { height: auto; min-height: var(--tb-hoehe); }   /* keys that fill a grid cell */
+.tb-gross { --tb-hoehe: 32px; padding: 0 16px; font-size: 13px; min-width: 64px; }
+
+/* the role sets the colour; idle keys show it in the text and rim so a function is recognisable before it is pressed */
+.tb-play  { --tb-farbe: var(--tb-play); }
+.tb-stop  { --tb-farbe: var(--tb-stop); }
+.tb-cue   { --tb-farbe: var(--tb-cue); }
+.tb-rec   { --tb-farbe: var(--tb-rec); }
+.tb-mute  { --tb-farbe: var(--tb-mute); }
+.tb-solo  { --tb-farbe: var(--tb-solo); }
+.tb-pfl   { --tb-farbe: var(--tb-cue); }
+.tb-gefahr { --tb-farbe: var(--tb-gefahr); }
+.tb-folge { --tb-farbe: var(--tb-folge); }
+.tb-lernen { --tb-farbe: var(--tb-lernen); }
+.tb-sync, .tb-loop, .tb-fill { --tb-farbe: var(--farbe, #2fd6c3); }
+.tb-play:not(.an), .tb-rec:not(.an), .tb-cue:not(.an), .tb-lernen:not(.an) { color: var(--tb-farbe); border-color: color-mix(in srgb, var(--tb-farbe) 45%, var(--tb-rand)); }
+/* .tb-bereich: an idle key shows its colour (--farbe of the area, or the role colour) in text and rim, like PLAY and REC; for keys whose colour names the place or the danger (LOAD A..D, Stop Cypher) */
+.tb-bereich:not(.an) { color: var(--tb-farbe); border-color: color-mix(in srgb, var(--tb-farbe) 45%, var(--tb-rand)); }
+/* a link that looks like a key (SETTINGS, BROADCAST in the header) */
+a.tb { display: inline-flex; align-items: center; text-decoration: none; box-sizing: border-box; }
+.tb-rec.an { box-shadow: 0 0 8px color-mix(in srgb, var(--tb-rec) 60%, transparent); }
+
+@keyframes tb-blinken { 50% { opacity: .35; } }
+
+/* area colours of the beat FX units: an assignment key lights in the colour of its unit (FX1 light, FX2 amber, FX3 = remix) */
+.tb[data-fxzuweisung="1"], .tb-fx[data-einheit="1"] { --farbe: var(--text, #e8e8ec); }
+.tb[data-fxzuweisung="2"], .tb-fx[data-einheit="2"] { --farbe: var(--warn, #ffb020); }
+.tb[data-fxzuweisung="3"], .tb[data-fx3-alle], .tb-fx[data-einheit="3"] { --farbe: var(--l2, #7ad0ff); }
+/* .tb-fx: the same three keys on a lane of the loop deck and the session column (loopdeck/view.js, session/strip.js); they carry data-einheit instead of
+   data-fxzuweisung because beat_fx_view.js wires every [data-fxzuweisung] key of the page to the channel assignment */

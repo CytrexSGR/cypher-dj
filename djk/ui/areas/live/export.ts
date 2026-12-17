@@ -354,11 +354,11 @@ export function liveBereich(ctx: BereichKontext, zugang: ProjZugang, stems: Stem
     json(r, x.code, x.j);
   };
   const routen = (): Route[] => [
-    { methode: 'POST', pfad: '/modul/export', schutz: 'fremdePost', handler: async (q, r) => {
+    { methode: 'POST', pfad: '/modul/export', schutz: 'fremdePost', nurAgent: 'Altpfad: the loop deck loads the same source through /loopdeck/laden (von_deck); kept for the agent', handler: async (q, r) => {
       const quelle = ctx.quelle();                                             // before the await (pattern recording.ts:279)
       await antworte(r, async () => m.exportiere(await leseKoerper(q), quelle));
     } },
-    { methode: 'POST', pfad: '/modul/loop', schutz: 'fremdePost', handler: async (q, r) => {
+    { methode: 'POST', pfad: '/modul/loop', schutz: 'fremdePost', nurAgent: 'Altpfad: the loop deck loads the same source through /loopdeck/laden (von_deck); kept for the agent', handler: async (q, r) => {
       const quelle = ctx.quelle();
       await antworte(r, async () => m.ladeLoop(await leseKoerper(q), quelle));
     } },

@@ -20,6 +20,8 @@ import path from 'node:path';
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
+import { KitFehler } from '../../project/kit_storage.ts';
+import type { PadLeger } from '../rack/pad_audio.ts';
 import { ImportFehler, erlaubteWurzeln, loeseAuf, type Wurzel } from '../../importe.ts';
 import { wavKopf } from '../../project/recording.ts';
 import { sucheClip, type AudioClip, type Projekt } from '../../project/model.ts';
@@ -48,6 +50,7 @@ export interface WaveOptionen {
   erlaubt?: () => Wurzel[];                        // the folders a file source may lie in (default erlaubteWurzeln(); tests hand their own)
   dekodiere?: (pfad: string) => Promise<Float32Array>;   // test hook: the decoder of a file source
   worte?: WorteDienst;                             // the transcript service (Befund 17); without it `transkript: auto` finds only stored transcripts
+  rack?: { legePads: PadLeger };                   // the drum rack: the target `pad` of bereich_kit writes onto its pads (W4-B); without it that target is 503
 }
 
 const VORHOER_MAX_FRAMES = 60 * SR;
@@ -422,10 +425,20 @@ export function waveBereich(ctx: BereichKontext, opt: WaveOptionen): Bereich {
     return { code: 200, j: { frames, von, bis, spalten, min, max, name: g.name, ...(g.clip ? { clip_id: g.clip.id } : {}), text: `${g.herkunft}: ${spalten} columns over frames ${von}..${bis}` } };
   };
 
+  /** The `pad` target of bereich_kit: {note, strom?, kit?}. The values are checked again by the rack (areas/rack/area.ts legePads). */
+  const padZielVon = (p: unknown): { note: unknown; strom?: unknown; kit?: unknown } => {
+    if (typeof p !== 'object' || p === null || Array.isArray(p)) throw arg('pad: {note, strom?, kit?} expected');
+    const o = p as Koerper;
+    for (const k of Object.keys(o)) if (!['note', 'strom', 'kit'].includes(k)) throw arg(`pad.${k}: the target has no field of that name`);
+    if (typeof o.note !== 'number' || !Number.isInteger(o.note) || o.note < 0 || o.note > 255) throw arg('pad.note: a whole number from 0 to 255 expected');
+    return { note: o.note, ...(o.strom !== undefined ? { strom: o.strom } : {}), ...(o.kit !== undefined ? { kit: o.kit } : {}) };
+  };
+
   const bereichKit = async (d: Koerper, quelle: 'andreas' | 'cypher'): Promise<Antwort> => {
-    nurSchluessel(d, 'quelle', 'scheiben', 'schnitt', 'neu', 'kit', 'ton_ab', 'ops');
+    nurSchluessel(d, 'quelle', 'scheiben', 'schnitt', 'neu', 'kit', 'pad', 'ton_ab', 'ops');
     schreibGuard(quelle);
-    if ((d.neu === undefined) === (d.kit === undefined)) throw arg('give exactly one of neu (the name of a new kit) or kit (an existing kit, the sounds go into a copy of it)');
+    if ([d.neu, d.kit, d.pad].filter((x) => x !== undefined).length !== 1) throw arg('give exactly one of neu (the name of a new kit), kit (an existing kit, the sounds go into a copy of it) or pad ({note}: the sounds go onto the pads of the running kit from that note)');
+    const padZiel = d.pad === undefined ? null : padZielVon(d.pad);
     if (typeof d.quelle !== 'object' || d.quelle === null || Array.isArray(d.quelle)) throw arg('quelle: {clip_id} or {pfad} or {sha} expected');
     const g = await lade(d.quelle as Koerper);
     const frames = g.daten.length / 2;
@@ -437,7 +450,7 @@ export function waveBereich(ctx: BereichKontext, opt: WaveOptionen): Bereich {
       const b = pruefeBereich(s, frames, `scheiben[${i}]`);
       const name = (s as { name?: unknown }).name;
       if (name !== undefined && typeof name !== 'string') throw arg(`scheiben[${i}].name: a text expected`);
-      return { ...b, bank: bankAusText((name as string | undefined) ?? '', `t${zweistellig(i + 1)}`) };
+      return { ...b, bank: bankAusText((name as string | undefined) ?? '', `t${zweistellig(i + 1)}`), ...(typeof name === 'string' && name !== '' ? { benannt: name } : {}) };
     });
     const ops = d.ops === undefined ? [] : pruefeOps(d.ops, { leerOk: true });
     const teile: Float32Array[] = [];
@@ -449,6 +462,15 @@ export function waveBereich(ctx: BereichKontext, opt: WaveOptionen): Bereich {
     const ordner = { kits: opt.kits };
     for (const [i, t] of teile.entries()) {
       if (t.length / 2 > KLANG_MAX_FRAMES) throw new SchnittFehler(400, 'klang_zu_lang', `slice ${i + 1} is ${(t.length / 2 / SR).toFixed(1)} s long; a kit sound is at most ${KLANG_MAX_FRAMES / SR} s`);
+    }
+    if (padZiel) {
+      if (!opt.rack) throw new WaveFehler(503, 'rack_nicht_verfuegbar', 'the drum rack is not served here; there is no pad to write');
+      let pads;
+      try {
+        pads = await opt.rack.legePads({ ...padZiel, stuecke: teile.map((t, i) => ({ daten: t, quelle: `${herkunft}/${i + 1}`, ...(scheiben[i].benannt !== undefined ? { name: scheiben[i].bank } : {}) })) });
+      } catch (e) { if (e instanceof KitFehler) throw new WaveFehler(e.code, e.grund, e.text); throw e; }
+      return { code: 200, j: { pads: pads.map((p) => ({ note: p.note, name: p.name, frames: p.frames })), ...(transkriptStand ? { transkript: transkriptStand } : {}),
+        text: `${pads.map((p) => `${p.name} (note ${p.note}, ${p.frames} frames)`).join(', ')} put on the pads of the running kit` } };
     }
     if (d.neu !== undefined) {
       if (typeof d.neu !== 'string') throw arg('neu: a kit name expected');

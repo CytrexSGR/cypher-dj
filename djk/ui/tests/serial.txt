@@ -249,3 +249,7 @@ box_server.test.mjs
 deck_roll_slip.test.mjs
 latency_send.test.mjs
 schuss_routes.test.mjs
+regie_ereignis.test.mjs
+core_leben_gen0.test.mjs
+rack_recording_server.test.mjs
+snap_plan_route.test.mjs

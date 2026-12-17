@@ -24,12 +24,15 @@ function aufbau(p) {
   return { leiste, meter, ctx, st };
 }
 
-test('the button sits before the master meter, not around it', () => {
+// t_8d86b673: the button and the meter sit in one pair element of the bar (they wrap together), the button first, the meter whole next to it
+test('the button sits before the master meter in one pair, not around it', () => {
   const { leiste, meter } = aufbau(projekt());
-  const k = leiste.children;
+  const paar = leiste.children[0];
+  assert.ok(String(paar.className).includes('p-analyse-paar'), 'the pair is the one child of the bar');
+  const k = paar.children;
   const i = k.findIndex((e) => e.getAttribute?.('data-p') === 'analyse-auf'), j = k.indexOf(meter);
   assert.ok(i >= 0 && i < j, `analyse-auf ${i} before mastermeter ${j}`);
-  assert.equal(meter.parentNode ?? leiste, leiste);
+  assert.equal(leiste.children.length, 1, 'nothing else moved');
 });
 
 test('without a project the button is off and the title says why; with one it is on', () => {

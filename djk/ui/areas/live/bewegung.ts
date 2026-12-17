@@ -9,6 +9,7 @@
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { json } from '../../http/transport.ts';
 import { kanalVonStrom } from '../../../contract/streams.ts';
+import { KernLeben } from './core_leben.ts';
 
 export const STILLSTAND_TAKTE = 8;
 const REPLAY_MS = 2000;   // how long after a hello (or the start of this server) the kern's reports are the replay of its known controls
@@ -87,8 +88,9 @@ export function bewegungBereich(ctx: BereichKontext, o: BewegungsOptionen): Bere
   // only when it changes, so the first report of a control is a real move (also after a restart of this server, once the replay is over).
   let wiederholungBis = jetzt() + REPLAY_MS;
   let generation: number | null = null;
+  const leben = new KernLeben();
   const graphen = new Map<string, string>();
-  const routen = (): Route[] => [{ methode: 'GET', pfad: '/bewegung', schutz: 'offen', handler: (_q, a) => {
+  const routen = (): Route[] => [{ methode: 'GET', pfad: '/bewegung', schutz: 'offen', nurAgent: 'Diagnose: motion of the live controls for the agents analyse_live; the page shows no motion readout', handler: (_q, a) => {
     json(a, 200, bewegungStand({ buch: o.buch, jetzt: (o.jetzt ?? Date.now)(), bpm: o.bpm(), proTakt: o.proTakt(), stroeme: o.stroeme() }));
   } }];
   void ctx;
@@ -99,7 +101,8 @@ export function bewegungBereich(ctx: BereichKontext, o: BewegungsOptionen): Bere
       if (adresse === '/k/willkommen' || adresse === '/e/neustart') {
         // the kern answers every keep-alive hello; only the first one and another generation (a new kern life) are followed by a replay
         const g = Number(f.generation);
-        if (!Number.isFinite(g) || g !== generation) wiederholungBis = jetzt() + REPLAY_MS;
+        const lebenNeu = adresse === '/k/willkommen' && leben.willkommen(f);   // generation 0 again (no continuation): the same number, another core life
+        if (!Number.isFinite(g) || g !== generation || lebenNeu) wiederholungBis = jetzt() + REPLAY_MS;
         generation = Number.isFinite(g) ? g : null;
       } else if (adresse === '/e/regler' && typeof f.pfad === 'string' && typeof f.wert === 'number') {
         const vorher = regler.get(f.pfad);

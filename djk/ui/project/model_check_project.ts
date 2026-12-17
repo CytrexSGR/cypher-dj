@@ -14,6 +14,7 @@ import { INTERNE_EINGAENGE } from '../../contract/streams.ts';
 import { trackerPruefung } from './tracker.ts';
 import { verbundPruefungSpur } from './verbund.ts';
 import { werkbankPruefung } from './werkbank.ts';
+import { stromKitsFehler } from './kit_stream.ts';
 import {
   alleInserts, alleRacks, alleStraenge, entferneLeereTakes, loopDeckGruppe, neueId, setzeFehlendeZaehler, uebernimmNotenZaehler,
 } from './model_ids.ts';
@@ -340,7 +341,7 @@ function pruefeGruppe(g: unknown, wo: string): Gruppe {
   }
   if ('maschine' in o) {
     const m = felder(o.maschine, `${wo}.maschine`, ['typ', 'raster'], ['swing', 'perform', 'laenge_steps']);
-    if (!(MASCHINEN_TYPEN as readonly unknown[]).includes(m.typ)) werfe(`${wo}.maschine.typ`, "'rb338', 'takt16', 'lowline' or 'frei' expected");
+    if (!(MASCHINEN_TYPEN as readonly unknown[]).includes(m.typ)) werfe(`${wo}.maschine.typ`, "'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected");
     if (m.raster !== 'ende') loopRasterPruefen(m.raster, `${wo}.maschine.raster`);
     if ('swing' in m) { zahlIn(m.swing, `${wo}.maschine.swing`, 50, 80);
       if (m.swing === 50) werfe(`${wo}.maschine.swing`, '50 is never written (absent = 50)'); }
@@ -550,9 +551,10 @@ function pruefeAlles(x: unknown): void {
   // returns, baukasten in /1: unknown field
   const nur2 = ['returns', 'baukasten', 'aufnahme', 'live', 'werkbank', 'tracker', 'tonart',
     'harmonie', 'abgabe_meta', 'marker', 'tempo_karte', 'kommentare', 'szenen', 'plaetze', 'session',
-    'modulatoren'];
+    'modulatoren', 'strom_kits'];
   const o = felder(x, 'projekt', pflicht, ['naechste_id', 'naechste_noten_id', ...(neu2 ? nur2 : [])]);
   if ('szenen' in o) pruefeSzenen(o.szenen);
+  if ('strom_kits' in o) { const f = stromKitsFehler(o.strom_kits); if (f) werfe('strom_kits', f); }
   if ('session' in o) {
     if (o.live !== true) werfe('session', 'unknown field (the session settings exist only in the live container)');
     pruefeSession(o.session);

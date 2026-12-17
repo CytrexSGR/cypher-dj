@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -16,7 +17,7 @@ test('pegel tool text: pm is before the set limiter, master after it, pm above m
   const c = new Client({ name: 'test', version: '0' });
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [HAND, '--seite', 'http://127.0.0.1:1'] }));
   t.after(() => c.close());
-  const d = (await c.listTools()).tools.find((x) => x.name === 'pegel').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'pegel'));
   assert.match(d, /pm \(the production master after its fader, before the glue compressor, master\/pegel and the set limiter/);
   assert.match(d, /master \(after the glue compressor, master\/pegel and the set limiter\)/);
   assert.match(d, /pm above master is no error/);

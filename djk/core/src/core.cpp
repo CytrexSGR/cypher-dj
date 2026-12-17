@@ -18,8 +18,9 @@ Kern::Kern(double start_bpm, cdj_ring_kopf* ring, Befehlsring* befehle, Ereignis
   sw_ = std::make_unique<cypherdj::stellwerk::Stellwerk>(uhr_, pruefer_i3_.get());
   mixer_ = std::make_unique<Mixer>(sw_->tabelle());
   clock_regler_ = static_cast<int16_t>(sw_->tabelle().suche("clock"));   // Link and clock task 6
+  dj_rack_.reset(new RackPuffer());   // W2-G: zero-initialised, once, not in the callback
   erz_ = std::make_unique<Erzeuger>();  // Plan 2026-09-27: 400 KB, darum hier und nicht im Callback
-  quell_mem_.reset(new float[static_cast<size_t>(QP_PUFFER) * MIX_BLOCK]());   // K3 (F2): the 48 source buffers, once, not in the callback
+  quell_mem_.reset(new float[static_cast<size_t>(QP_PUFFER) * MIX_BLOCK]());   // K3 (F2): the 112 source and send buffers, once, not in the callback
   quell_.binde(quell_mem_.get());
   static_assert(ARR_SCHLUESSEL == QP_PLAYER + QP_STROEME && QP_STROEME == ERZ_STROEME, "the key table is the four containers and the sixteen streams");
   for (int s = 0; s < QP_STROEME; ++s) {   // the container slots 0..QP_PLAYER - 1 start as nullptr: container_schluessel sets them per sub-block (P3 T1)
@@ -178,7 +179,7 @@ void Kern::einsortieren(const Befehl& c) {
       erz_->setze_midi(c.nr, bk ? 0 : c.form, c.politik);  // Studio S5: midi:<p>:<c> (form = Port, politik = Kanal); Kit: form 0
       quittung(c.id, c.quelle, 1, sample_, beat0);
       quittung(c.id, c.quelle, 3, sample_, beat0);
-      if (alt) {  // das Netz gibt es frei; der Callback liest es nach dem Tausch nicht mehr
+      if (alt) {  // das Netz gibt es frei; der Callback liest es nicht (mehr). Rack W1-A: ein Kit, aus dem noch Stimmen klingen, kommt später über alt_frei (core_sources.cpp)
         Ereignis x{};
         x.art = Ereignis::ERZ_ALT;
         x.sample = sample_;
@@ -187,6 +188,9 @@ void Kern::einsortieren(const Befehl& c) {
       }
       break;
     }
+    case Befehl::ERZ_PAD:  // Rack W2-C §4.8 /erz/pad: the net thread checked the ranges; a stream without a kit, a note without a sound take it without effect (Erzeuger::pad)
+      erz_->pad(c.nr, c.politik, c.wert);
+      break;
     case Befehl::ERZ_FENSTER: {  // §4.8 Fenster ersetzen; das verbrauchte Fenster geht mit der Quittung zurück
       const auto* f = static_cast<const ErzFenster*>(c.zeiger);
       const ErzZaehler z = erz_->fenster(*f, beat0);  // Glanz 2.7: MIDI-Ströme prüft der Erzeuger gegen gesendet_bis
@@ -223,6 +227,19 @@ void Kern::einsortieren(const Befehl& c) {
         quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
         break;
       }
+      // kanal-export: the master is heard limiter_vorhalt + kanal_latenz behind the beat map (the same delay /zustand/rec reports); a container strip sits on the time axis of its sources
+      // O1 (measured, test_kern_mitschnitt K6): what a playback (loop deck cell, SEQ) puts into a container sounds arr_->pdc_latenz() behind the beat map, so a container fed by it gets that offset too.
+      mt->versatz = mt->abgriff == MITSCHNITT_MASTER ? mixer_->limiter_vorhalt() + mixer_->kanal_latenz() : 0;
+      // The master also carries the playback delay compensation when any container is fed by a playback (same sum as core_arr_rec.cpp: vorhalt + kanal_latenz + pdc_latenz).
+      // With mixed sources the parts not fed by a playback then sit pdc_latenz early; accepted.
+      if (mt->abgriff == MITSCHNITT_MASTER)
+        for (int k = 0; k < Arrangement::DJ_KANAELE; ++k)
+          if (dj_gereicht_[k]) {
+            mt->versatz += arr_->pdc_latenz();
+            break;
+          }
+      // dj_gereicht_ is read here, at the command; the window may start up to N beats later (the next multiple of the length). A hand-over change inside that gap is not followed (the offset would need to move after start()).
+      if (mt->abgriff >= MITSCHNITT_CONTAINER1 && mt->abgriff < MITSCHNITT_MASTER && dj_gereicht_[mt->abgriff - MITSCHNITT_CONTAINER1]) mt->versatz = arr_->pdc_latenz();
       if (!mitschnitt_aufnahme_.start(mt, beat0, plan_.karte())) {
         mitschnitt_melden(mt, 1);
         quittung(c.id, c.quelle, 6, sample_, beat0, "ueberlappung");

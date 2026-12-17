@@ -681,6 +681,36 @@
    "szene": true
   },
   {
+   "art": "delay",
+   "port": "daempf",
+   "einheit": "Oktave",
+   "bereich": 4,
+   "lo": 200,
+   "hi": 20000,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "delay",
+   "port": "tief",
+   "einheit": "Linear",
+   "bereich": 500,
+   "lo": 0,
+   "hi": 2000,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "delay",
+   "port": "breite",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
    "art": "phaser",
    "port": "mix",
    "einheit": "Linear",
@@ -919,6 +949,166 @@
    "hi": 10,
    "audio": false,
    "szene": false
+  },
+  {
+   "art": "akzentkreis",
+   "port": "decay",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 0.001,
+   "hi": 60,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "akzentkreis",
+   "port": "sweep",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "schwarm",
+   "port": "breite",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": false
+  },
+  {
+   "art": "dreiband",
+   "port": "eingang",
+   "einheit": "Linear",
+   "bereich": 12,
+   "lo": -12,
+   "hi": 24,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "resonator",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "charakter",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "kante1",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 20,
+   "hi": 20000,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "kante2",
+   "einheit": "Oktave",
+   "bereich": 2,
+   "lo": 20,
+   "hi": 20000,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "an1",
+   "einheit": "Linear",
+   "bereich": 12,
+   "lo": 0,
+   "hi": 36,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "an2",
+   "einheit": "Linear",
+   "bereich": 12,
+   "lo": 0,
+   "hi": 36,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "an3",
+   "einheit": "Linear",
+   "bereich": 12,
+   "lo": 0,
+   "hi": 36,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "g1",
+   "einheit": "Linear",
+   "bereich": 15,
+   "lo": -15,
+   "hi": 15,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "g2",
+   "einheit": "Linear",
+   "bereich": 15,
+   "lo": -15,
+   "hi": 15,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "g3",
+   "einheit": "Linear",
+   "bereich": 15,
+   "lo": -15,
+   "hi": 15,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dreiband",
+   "port": "mix",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
+  },
+  {
+   "art": "dichte",
+   "port": "menge",
+   "einheit": "Linear",
+   "bereich": 1,
+   "lo": 0,
+   "hi": 1,
+   "audio": false,
+   "szene": true
   }
  ]
 }

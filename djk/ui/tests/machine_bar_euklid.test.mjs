@@ -2,7 +2,8 @@
 // Elements are compared with `a === b`, never with assert.equal.
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
-import { bjorklund, euklidMuster, euklidTreffer, setzeEuklid } from '../public/maschine/bar_euklid.js';
+import { bjorklund, euklidMuster, euklidTreffer, setzeEuklid, euklidSchritte } from '../public/maschine/bar_euklid.js';
+import { rolleZeileAus } from '../project/machine_ausrollen.ts';
 import { installiere, attrappe } from './helpers/pages_mock.mjs';
 
 const zeige = (g) => g.map((x) => (x ? 'x' : '.')).join('');
@@ -82,4 +83,25 @@ test('face: an empty track uses the TRIG default note 60; E(5,16) hits on keys 1
   assert.deepEqual(Object.keys(posts()[0].koerper.zelle.zeilen), ['60']);
   const p1 = eins('input.tk-eu-p1'); p1.value = '5'; p1.dispatch('change'); await warte();
   assert.deepEqual([...Array(16).keys()].filter((i) => trigs()[i].classList.contains('euklid')), [0, 3, 6, 9, 12]);
+});
+
+// ---- S-FEIN F2: the steps of the generator are the steps of the cell ----
+test('euklidSchritte: 16 over a bar of 1/16, 32 over a bar of 1/32, 2..128 like the face', () => {
+  assert.equal(euklidSchritte({ laenge_beats: 4 }), 16);
+  assert.equal(euklidSchritte({ laenge_beats: 4, schritt: 0.125 }), 32);
+  assert.equal(euklidSchritte({ laenge_beats: 2, schritt: 0.125 }), 16);
+  assert.equal(euklidSchritte({ laenge_beats: 16, schritt: 0.125 }), 128);
+  assert.equal(euklidSchritte({ laenge_beats: 64 }), 128);
+  assert.equal(euklidSchritte(null), 16);
+});
+
+test('the unroller spreads E(5,32) over the 32 steps of a 1/32 cell, the hits sit on step * 0.125 beat', () => {
+  const e = { p1: 5, p2: 0, r1: 0, r2: 0, tro: 0, op: 'or' };
+  const z = { id: 'c', name: 'c', farbe: 1, art: 'midi', laenge_beats: 4, schritt: 0.125, noten: [], zeilen: { 60: { euklid: e } } };
+  const n = euklidSchritte(z);
+  assert.equal(n, 32);
+  const ev = rolleZeileAus({ typ: 'takt16', raster: 'takt' }, [z], { rastend: () => new Set() }).strom[0].einlauf.n;
+  const an = ev.filter((x) => x[3] === 1).map((x) => x[0]).sort((a, b) => a - b);
+  assert.deepEqual(an, euklidTreffer(e, n).map((i) => i * 0.125));
+  assert.equal(an.length, 5);
 });

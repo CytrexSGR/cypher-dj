@@ -8,6 +8,8 @@
 #   <sha> delta   the last green commit of the branch: only what the branch changed since then is tested
 #   <sha> rot <suite,suite,...>  the last red commit of the branch: what the branch changed since then plus those whole suites (alles.sh --auch)
 #   <sha> merge   the merge base with main: the whole change of the branch is tested (what a fast-forward merge needs)
+#   <sha> rotmerge <suite,suite,...>  the merge base was red in a whole run (basis full or merge): the change since then plus those whole suites,
+#                 recorded as basis=merge
 #   -     merge   no merge base: the caller runs the whole gate (which covers the same ground as the merge base run)
 # For rot the caller records basis=delta. The kind is what sichere_ergebnis.sh records in the marker (basis=...): the full job on main skips a commit only when it was green with basis=merge.
 set -u
@@ -26,4 +28,11 @@ while read -r c; do
     echo "$c rot $su"; exit 0
   fi
 done < <(git rev-list HEAD "^$MB" 2>/dev/null)
+# The merge base itself was red in a whole run (the full job on main, or a branch run that tested against its merge base): that run
+# covered every suite, so the change since then plus the whole suites it names cover the gate again. The caller records basis=merge,
+# so the full job on main can skip the commit (one whole run per merge, not a second one for a few red tests).
+if [ -s "$R/$MB" ] && grep -qxE 'basis=(full|merge)' "$R/$MB"; then
+  su=$(sed -n 's/^suites=//p' "$R/$MB" | head -n 1 | tr -cd 'a-z0-9,_-')
+  if [ -n "$su" ]; then echo "$MB rotmerge $su"; exit 0; fi
+fi
 echo "$MB merge"

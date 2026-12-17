@@ -37,7 +37,7 @@
  "tags": [
   "fx-impact"
  ],
- "notiz": "Source rule: recipe card `fx.impact`, derived, the source set has no impact patch. Building blocks: Snoman [B3] p. 299 (“[quote omitted]”) names the category; the pitch-fall method is the one given for the kick (p. 441) and the pitched riser (p. 302); the body is Welsh's Bass Drum [B1] p. 85.. Measured by `tests/rezepte.rs`, not yet heard. Manifest character words outside the vocabulary: heavy (as thick), sub (as deep).",
+ "notiz": "Source rule: recipe card `fx.impact`, derived, the source set has no impact patch. Building blocks: Snoman [B3] p. 299 (“[quote omitted]”) names the category; the pitch-fall method is the one given for the kick (p. 441) and the pitched riser (p. 302); the body is Welsh's Bass Drum [B1] p. 85.. Measured by `tests/rezepte.rs`; auditioned by the owner 2026-12-16 (Hoerbank). Manifest character words outside the vocabulary: heavy (as thick), sub (as deep).",
  "angelegt": "2026-11-15T00:00:00.000Z",
  "geaendert": "2026-11-15T00:00:00.000Z"
 }

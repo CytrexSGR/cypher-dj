@@ -44,7 +44,9 @@ fn wurzel() -> PathBuf {
 fn beispiele() -> Vec<(String, String)> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let kat: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(dir.join("kategorien.json")).unwrap()).unwrap();
-    let mut namen: Vec<String> = kat.as_object().unwrap().keys().cloned().collect();
+    // fm-glocke-hoch is a user-made graph: it has a catalog entry (and a panel) but no graph file in the repo
+    // (same exception as djk/ui/tests/graph_vorgaben.test.mjs and kategorien.test.mjs).
+    let mut namen: Vec<String> = kat.as_object().unwrap().keys().filter(|n| *n != "fm-glocke-hoch").cloned().collect();
     namen.sort();
     namen.into_iter().map(|n| {
         // Recipe graphs live in `demos/recipes/`, every other graph in `demos/`.

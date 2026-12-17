@@ -6,12 +6,25 @@ import {
   quellenAntwort, seitText,
   TITEL_ZEICHEN_HINWEIS, standZeile, startMeldung, stoppMeldung, titelZeile, verlaufZeile, zeitpunktText, zielOhneAnzeige, zielZeile, zielZuFormular,
 } from './model.js';
+import { neuerMeter, setzeMeter } from '../bedien/meter.js';
 
 const PEGEL_MIN = -60;
 const FELDER_VORGABE = {
   name: '', typ: 'icecast', host: '', port: '8000', mount: '', sid: '', quell_benutzer: '', admin_benutzer: '', tls: false,
   format: 'mp3', kbit: '192', rate: '48000', gain_db: '0', decke_db: '-1', stream_name: '', genre: '', beschreibung: '', url: '',
 };
+
+/** The level bar of the page: the master meter (bedien/meter.js), horizontal. `setze(anteil)` moves the bar (0..1) and keeps the reading in `data-wert` and `aria-valuenow`
+ *  (the node is no <meter>, so it has no value property). `wert` is the number shown to people and scripts; `rolle` the data-rolle of the node. */
+function baueLevel(doc, rolle, label, min, max) {
+  const m = neuerMeter({ richtung: 'waagrecht', erzeuge: (tag) => doc.createElement(tag) });
+  m.knoten.dataset.rolle = rolle;
+  for (const [k, v] of Object.entries({ role: 'meter', 'aria-label': label, 'aria-valuemin': String(min), 'aria-valuemax': String(max) })) m.knoten.setAttribute(k, v);
+  return {
+    knoten: m.knoten,
+    setze(wert, anteil) { setzeMeter(m.knoten, anteil); m.knoten.dataset.wert = String(wert); m.knoten.setAttribute('aria-valuenow', String(wert)); },
+  };
+}
 
 /** The element builder of both pages: tag, options (class, text, properties, role, target, attributes, listeners) and children; text never becomes markup. */
 const baueElement = (doc) => (tag, o = {}, ...kinder) => {
@@ -262,9 +275,8 @@ export function baueSeite({ doc, wurzel, api, speicher, jetzt }) {
 
   const los = h('button', { text: 'Go live', klasse: 'haupt', rolle: 'los', eig: { type: 'button', disabled: true }, auf: { click: starte } });
   const stoppKnopf = knopf('Stop', 'stopp', undefined, () => stoppe(undefined), { disabled: true }, 'gefahr');
-  const pegel = h('meter', {
-    rolle: 'pegel', eig: { min: PEGEL_MIN, max: 0, low: -30, high: -3, optimum: -12, value: PEGEL_MIN }, attr: { 'aria-label': 'Master level' },
-  });
+  const pegel = baueLevel(doc, 'pegel', 'Master level', PEGEL_MIN, 0);   // dBFS; the zones of the master meter are set in sendung.css
+  pegel.setze(PEGEL_MIN, 0);
   const pegelText = h('span', { klasse: 'pegeltext', text: 'level –' });
   // recording alongside: the existing recorder holds the core's ring while it runs, so the hint stays next to the toggle
   const aufnahmeSchalter = h('input', { rolle: 'aufnahme', eig: { type: 'checkbox', checked: false }, attr: { 'aria-label': 'Record the master alongside' } });
@@ -280,7 +292,7 @@ export function baueSeite({ doc, wurzel, api, speicher, jetzt }) {
   function baueLive() {
     wurzel.live.replaceChildren(
       h('h2', { text: 'Live' }),
-      h('div', { klasse: 'steuerung' }, los, stoppKnopf, h('span', { klasse: 'pegelrahmen' }, pegel, pegelText)),
+      h('div', { klasse: 'steuerung' }, los, stoppKnopf, h('span', { klasse: 'pegelrahmen' }, pegel.knoten, pegelText)),
       aufnahmeBox, hinweisBehaelter, statusZeile, abgriffZeile, zeilenBehaelter);
     zeichneLive();
   }
@@ -357,7 +369,7 @@ export function baueSeite({ doc, wurzel, api, speicher, jetzt }) {
     stoppKnopf.disabled = !laeuft();
     aufnahmeSchalter.disabled = laeuft();
     const db = Number.isFinite(stand?.pegel_db) ? stand.pegel_db : PEGEL_MIN;
-    pegel.value = Math.max(PEGEL_MIN, db);
+    pegel.setze(Math.max(PEGEL_MIN, db), (Math.max(PEGEL_MIN, db) - PEGEL_MIN) / -PEGEL_MIN);
     pegelText.textContent = !laeuft() ? 'level –' : db <= PEGEL_MIN ? 'level: silence' : `level ${db.toFixed(1)} dBFS`;
     if (stand === null) {
       statusZeile.textContent = 'State not available: the page server does not answer.';
@@ -663,17 +675,16 @@ export function baueAnzeige({ doc, wurzel, api }) {
   const h = baueElement(doc);
   const titel = h('p', { klasse: 'anzeige-titel', rolle: 'anzeige-titel' });
   const quelle = h('p', { klasse: 'anzeige-quelle', rolle: 'anzeige-quelle' });
-  const pegel = h('meter', {
-    rolle: 'anzeige-pegel', eig: { min: 0, max: 1, low: 0.25, high: 0.95, optimum: 0.7, value: 0 }, attr: { 'aria-label': 'Master level' },
-  });
+  const pegel = baueLevel(doc, 'anzeige-pegel', 'Master level', 0, 1);
+  pegel.setze(0, 0);
   const pegelText = h('span', { klasse: 'pegeltext', rolle: 'anzeige-pegeltext', text: 'no signal' });
-  wurzel.replaceChildren(titel, quelle, h('div', { klasse: 'pegelrahmen' }, pegel, pegelText));
+  wurzel.replaceChildren(titel, quelle, h('div', { klasse: 'pegelrahmen' }, pegel.knoten, pegelText));
 
   const zeichne = (j) => {
     const z = anzeigeZeile(j);
     titel.textContent = z.titel;
     quelle.textContent = z.quelleText;
-    pegel.value = z.anteil;
+    pegel.setze(z.anteil, z.anteil);
     pegelText.textContent = z.pegelText;
     wurzel.classList.toggle('stumm', z.stumm);
   };

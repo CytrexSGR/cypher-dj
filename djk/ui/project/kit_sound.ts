@@ -1,10 +1,16 @@
-// Set the static sound parameters of one pad (kit.json schema 2, 8E-4d): pitch, window, envelope, hold, choke group, key-follow range.
-// Only kit.json is rewritten (temp file plus rename); the audio files stay untouched. A kit that a project names is copied first (like kit_pad.ts).
-// Schema 1 stays schema 1 until the first parameter is set; when the last one is removed again the file goes back to schema 1.
+// Set the static sound parameters of one pad (kit.json schema 2, 8E-4d): pitch, window, envelope, hold, choke group, key-follow range; and since W2-E the
+// schema 3 keys of the rack (filter, drive, amp, pan, sends, loop; project/kit_schema3.ts).
+// Only kit.json is rewritten (temp file plus rename); the audio files stay untouched. The kit is edited in place; a version a saved project names is
+// frozen first (kit_rendition.ts) and the edit is one step of the undo stack (kit_history.ts).
+// The schema follows the content (kitSchemaVon): schema 1 stays 1 until the first parameter is set, a schema 2 kit stays 2 after a pitch edit, 3 comes only
+// with a schema 3 key; when the last key of a level is removed again the file goes back to the level below.
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT_NAME } from './model.ts';
-import { KitFehler, SCHEMA2_SCHLUESSEL, kitBenutzer, kopiereKit, pruefeKlangParameter, pruefeTasten, type VerwaltungsOpt } from './kit_storage.ts';
+import { KitFehler, kitSchemaVon, pruefeKlangParameter, pruefeTasten, type VerwaltungsOpt } from './kit_storage.ts';
+import { SCHEMA3_SCHLUESSEL } from './kit_schema3.ts';
+import { brauchtKeineFassung, friereEin } from './kit_rendition.ts';
+import { merkeSchritt, verwirfLetzten } from './kit_history.ts';
 import { leseKit } from '../areas/proj/kits.ts';
 import { kitsOrdnerVon } from './kit_storage.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
@@ -14,8 +20,8 @@ export const KIT_KLANG_RATE = 48000;
 export type KlangEin = {
   name: string; pad: number; halbton?: number | null; start_ms?: number | null; ende_ms?: number | null; attack_ms?: number | null; release_ms?: number | null;
   halten?: boolean | null; choke?: number | null; tasten?: [number, number] | null;
-};
-export type KlangErgebnis = { name: string; kopie: boolean; pad: number; schema: 1 | 2; klang: Record<string, unknown> };
+} & { [schema3: string]: unknown };   // the schema 3 keys (SCHEMA3_SCHLUESSEL): a number, a bool or the ftype text; null removes the key
+export type KlangErgebnis = { name: string; kopie: false; fassung: string | null; pad: number; schema: 1 | 2 | 3; klang: Record<string, unknown> };
 
 const bad = (text: string): KitFehler => new KitFehler(400, 'argument_ungueltig', text);
 const FELDER = ['halbton', 'start_ms', 'ende_ms', 'attack_ms', 'release_ms', 'halten', 'choke', 'tasten'] as const;
@@ -34,7 +40,9 @@ function finde(name: string, o: VerwaltungsOpt): { ordner: string; wurzel: strin
 export async function stelleKlangEin(d: KlangEin, o: VerwaltungsOpt): Promise<KlangErgebnis> {
   if (typeof d.name !== 'string' || !KIT_NAME.test(d.name)) throw new KitFehler(400, 'kit_name_ungueltig');
   if (!Number.isInteger(d.pad) || d.pad < 0 || d.pad > 127) throw bad('pad must be a note number from 0 to 127');
-  if (!FELDER.some((f) => (d as Record<string, unknown>)[f] !== undefined)) throw bad(`give at least one of ${FELDER.join(', ')} (null removes a field)`);
+  if (![...FELDER, ...SCHEMA3_SCHLUESSEL].some((f) => (d as Record<string, unknown>)[f] !== undefined)) {
+    throw bad(`give at least one of ${FELDER.join(', ')} or a schema 3 key (null removes a field)`);
+  }
   const num = (v: unknown, f: string): number | null | undefined => {
     if (v === undefined || v === null) return v as null | undefined;
     if (typeof v !== 'number' || !Number.isFinite(v)) throw bad(`${f} must be a number`);
@@ -45,12 +53,9 @@ export async function stelleKlangEin(d: KlangEin, o: VerwaltungsOpt): Promise<Kl
   const lies0 = JSON.parse(fs.readFileSync(path.join(fund.ordner, 'kit.json'), 'utf8')) as { klaenge?: { note: number }[] };
   if (!(lies0.klaenge ?? []).some((k) => k.note === d.pad)) throw new KitFehler(404, 'pad_unbekannt');
 
-  let ziel = fund, name = d.name, kopie = false;
-  if (o.projekteWurzel && kitBenutzer(d.name, o.projekteWurzel).length > 0) {
-    const k = await kopiereKit(d.name, null, o);
-    name = k.name; kopie = true;
-    ziel = { ordner: path.join(fund.wurzel, k.name), wurzel: fund.wurzel };
-  }
+  brauchtKeineFassung(fund.ordner, d.name);
+  const ziel = fund, name = d.name;
+  let gemerkt = false;
   try {
     const jDatei = path.join(ziel.ordner, 'kit.json');
     const text = fs.readFileSync(jDatei, 'utf8');
@@ -73,18 +78,20 @@ export async function stelleKlangEin(d: KlangEin, o: VerwaltungsOpt): Promise<Kl
     setze('choke', d.choke);
     if (d.tasten !== undefined && d.tasten !== null && !(Array.isArray(d.tasten) && d.tasten.length === 2)) throw bad('tasten must be [lo, hi]');
     setze('tasten', d.tasten);
-    // the schema follows the content: any parameter anywhere in the kit means schema 2, none means schema 1 again
-    const braucht = j.klaenge.some((k) => SCHEMA2_SCHLUESSEL.some((key) => Object.hasOwn(k, key)));
-    j.schema = braucht ? 2 : 1;
+    for (const key of SCHEMA3_SCHLUESSEL) setze(key, d[key]);   // the type and the range are checked by pruefeKlangParameter below
+    // the schema follows the content: a schema 3 key anywhere in the kit means 3, else a schema 2 key means 2, none means schema 1 again
+    j.schema = kitSchemaVon(j as Parameters<typeof kitSchemaVon>[0]);
     const frames = kl.frames as number;
     const g = pruefeKlangParameter(kl, d.pad, frames, j.schema) ?? pruefeTasten(j.klaenge as { note: number; tasten?: unknown }[]);
     if (g !== null) throw bad(g);
     // keep the layout of the file (compact or indented, final newline) so that an undone edit is byte-equal to the original
     const rueck = JSON.stringify(j, null, text.includes('\n') ? 1 : undefined) + (text.endsWith('\n') ? '\n' : '');
+    const fassung = await friereEin(d.name, fund, o);   // a version a saved project names is frozen first; the edit lands on the kit itself
+    merkeSchritt(ziel.ordner); gemerkt = true;
     schreibeAtomar(jDatei, rueck, { endung: 'tmp', schema: 'zufall', mkdir: false, aufraeumen: true });
-    return { name, kopie, pad: d.pad, schema: j.schema as 1 | 2, klang: kl };
+    return { name, kopie: false, fassung, pad: d.pad, schema: j.schema as 1 | 2 | 3, klang: kl };
   } catch (e) {
-    if (kopie) fs.rmSync(ziel.ordner, { recursive: true, force: true });
+    if (gemerkt) verwirfLetzten(ziel.ordner);
     throw e;
   }
 }

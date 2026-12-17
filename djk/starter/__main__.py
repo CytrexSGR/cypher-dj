@@ -129,6 +129,25 @@ def stufe_bibliothek() -> int:
     return 0
 
 
+# Fail closed (first start guide, 2026-12-14): a run for a test instance must never fall back to the owner's places. The stages that write into
+# a place the table gives each instance its own (the graph folder, the library: sources, catalog, feature cache, home) need the instance and, for the
+# library, the instance's own paths in the environment (djk/ui/paths.ts katalogUmgebung). Kits and loops are core kinds that stay shared by design
+# (the core reads the one real kit folder); loops and the demo take the instance by argument.
+_INSTANZ_PFLICHT = {
+    "graphen": (),
+    "bibliothek": ("CYPHERDJ_KATALOG", "CYPHERDJ_BIBLIOTHEK_KONFIG", "CYPHERDJ_BIBLIOTHEK_CACHE", "CYPHERDJ_HEIM"),
+}
+
+
+def fehlende_instanz_umwelt(stufe: str, instanz: str, env=None) -> list[str]:
+    """Names missing in `env` for `stufe` of a test instance; empty for the owner (instanz "") and for stages without a rule."""
+    if instanz == "" or stufe not in _INSTANZ_PFLICHT:
+        return []
+    env = os.environ if env is None else env
+    fehlt = [] if env.get("CYPHERDJ_INSTANZ", "") == instanz else ["CYPHERDJ_INSTANZ"]
+    return fehlt + [n for n in _INSTANZ_PFLICHT[stufe] if not env.get(n)]
+
+
 UMGESETZT = {"graphen": stufe_graphen, "kits": stufe_kits, "loops": stufe_loops, "demo": stufe_demo, "bibliothek": stufe_bibliothek}
 
 
@@ -152,6 +171,12 @@ def main(argv: list[str] | None = None) -> int:
         schritt = UMGESETZT.get(s)
         if schritt is None:
             print(f"step {s}: not available in this version", file=sys.stderr)
+            continue
+        fehlt = fehlende_instanz_umwelt(s, a.instanz)
+        if fehlt:
+            print(f"step {s}: refused for instance {a.instanz}: {', '.join(fehlt)} not set, so it would write into the owner's places "
+                  "(start it from the page of the instance, or set them as djk/ui/paths.ts katalogUmgebung does)", file=sys.stderr)
+            rc = max(rc, 4)
             continue
         rc = max(rc, schritt(a.instanz) if s in ("loops", "demo") else schritt())
     return rc

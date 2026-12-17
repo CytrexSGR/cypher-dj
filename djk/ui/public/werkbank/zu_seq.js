@@ -17,7 +17,7 @@ export function bindeZuSeq(ctx) {
   wahl.dataset.w = 'zu-seq-platz'; wahl.className = 'w-zu-seq-platz'; wahl.title = ZU_SEQ_TEXT.platz; wahl.setAttribute('aria-label', ZU_SEQ_TEXT.platz);
   for (const n of PLAETZE) { const o = document.createElement('option'); o.value = String(n); o.textContent = `SEQ ${n}`; wahl.append(o); }
   const knopf = document.createElement('button');
-  knopf.type = 'button'; knopf.dataset.w = 'zu-seq'; knopf.className = 'w-export w-zu-seq'; knopf.textContent = ZU_SEQ_TEXT.knopf; knopf.title = ZU_SEQ_TEXT.titel;
+  knopf.type = 'button'; knopf.dataset.w = 'zu-seq'; knopf.className = 'w-export tb w-zu-seq'; knopf.textContent = ZU_SEQ_TEXT.knopf; knopf.title = ZU_SEQ_TEXT.titel;
   knopf.disabled = true;
   kopf.append(wahl, knopf);
 

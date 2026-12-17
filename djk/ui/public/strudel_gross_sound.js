@@ -9,6 +9,7 @@ import { stromKanal, stromName } from './kanaele.js';
 import { liveStand } from './live_dock/host.js';
 import { liveModell, liveKanaele, LIVE_FRONT_MAX } from './live_dock/model.js';
 import { instanzen } from './instanzen.js';
+import { baueRack } from './rack/rack.js';
 
 const SAMPLE_KIT = 1;   // stream 1 plays the sample kit: the pattern names the sounds, there is no instrument
 /** Pure: does the column of stream `n` play the sample kit? The target the server names (GET /strudel `ziel`) decides: `kit:...` is a kit, any other
@@ -98,15 +99,21 @@ export function baue(s, spalte, kanal) {
     huelle.append(el, name);
     return huelle;
   };
-  if (spalte.knoepfe.length) feld.replaceChildren(...spalte.knoepfe.map(knopf));
+  s.classList.toggle('mit-rack', spalte.art === 'kit');
+  if (spalte.art === 'kit') {   // the drum rack takes the place of the old kit hint (rack/rack.js)
+    s._rack ??= baueRack(Number(kanal.split('/')[1]));
+    feld.replaceChildren(s._rack.wurzel);
+    return;   // the knobs of the rack are its own (rack/pad_knoepfe.js), none of the instrument knobs below
+  } else if (spalte.knoepfe.length) feld.replaceChildren(...spalte.knoepfe.map(knopf));
   else {
     const h = document.createElement('span');
-    h.className = 'sound-hinweis'; h.textContent = spalte.art === 'kit' ? 'sample kit: the pattern names the sounds' : 'no front knobs';
+    h.className = 'sound-hinweis'; h.textContent = 'no front knobs';
     feld.replaceChildren(h);
   }
   for (const el of $$('.knopf', feld)) bindeKnopf(el, kanal, spalte.knoepfe[Number(el.dataset.i)].id);
 }
 function zeigeWerte(s, spalte, kanal) {
+  if (spalte.art === 'kit') return;   // the rack draws itself
   for (const el of $$('.knopf', s)) {
     const x = spalte.knoepfe[Number(el.dataset.i)], g = griffe(kanal, x.id), v = g?.a()?.get(g.p);
     zeichne({ el, x: typeof v === 'number' ? v : (x.vorgabe ?? 0.5) });
@@ -130,5 +137,6 @@ export function auffrischeGrossKlang() {
     const sig = `${spalte.art}|${spalte.name}|${spalte.knoepfe.map((x) => `${x.id}:${x.name}`).join(',')}`;
     if (s.dataset.sig !== sig) { s.dataset.sig = sig; baue(s, spalte, kanal); }
     zeigeWerte(s, spalte, kanal);
+    if (spalte.art === 'kit') s._rack?.auffrische();   // the rack asks the page server about once a second while its column shows
   }
 }

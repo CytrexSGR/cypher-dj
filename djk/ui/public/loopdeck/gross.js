@@ -10,9 +10,11 @@ import { baueUnten } from '../session/unten.js';
 import { montiereSessionDock } from '../session/dock_host.js';
 import { fokus } from '../controller_fokus.js';
 import { baueMenue } from './menue.js';
-import { RASTER, ZELLEN } from './model.js';
+import { RASTER } from './model.js';
 import { schreibeZelle } from './drag.js';
 import { ladeStand, deckRaster, beiExportAenderung } from './view.js';
+import { baueSzenen, alleSpalten } from './szenen.js';
+import { bestaetige } from '../dock/bestaetigen.js';
 
 const taste = (klasse, text, titel) => { const b = el('button', klasse, text); b.type = 'button'; b.setAttribute('type', 'button'); if (titel) b.title = titel; return b; };
 const tippFeld = (t) => { const tag = String(t?.tagName ?? '').toUpperCase(); return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable === true; };
@@ -55,11 +57,11 @@ export function bindeLoopdeckGross(opt = {}) {
     band.append(bu, art, gn);
     const raster = el('span', 'ld-raster'); raster.setAttribute('role', 'group'); raster.setAttribute('aria-label', 'Launch grid');
     const rasterKnoepfe = RASTER.map(([wert, text]) => {
-      const b = taste('ld-r', text, `Launch on the next grid point: ${text}`); b.dataset.raster = wert;
+      const b = taste('ld-r tb tb-klein', text, `Launch on the next grid point: ${text}`); b.dataset.raster = wert;
       b.addEventListener('click', async () => { if (await sende('/loopdeck/raster', { deck: nr, raster: wert })) ladeStand(); });
       raster.append(b); return b;
     });
-    const stoppAlle = taste('ld-stopall', 'STOP ALL', 'Stop every track of this deck on the next grid point'); stoppAlle.dataset.stoppAlle = '1';
+    const stoppAlle = taste('ld-stopall tb tb-stop', 'STOP ALL', 'Stop every track of this deck on the next grid point'); stoppAlle.dataset.stoppAlle = '1';
     stoppAlle.addEventListener('click', () => sende('/loopdeck/stopp', { deck: nr }));
     const zuTaste = taste('ldg-zu', '×', 'Close (Esc)'); zuTaste.setAttribute('aria-label', 'Close');
     zuTaste.addEventListener('click', () => schliesse());
@@ -68,11 +70,6 @@ export function bindeLoopdeckGross(opt = {}) {
     // ---- middle: the four columns and the scene column of the deck
     const mitte = el('div', 'ldg-mitte'), rasterEl = el('div', 'ldg-spalten'), szenenEl = el('aside', 'ldg-szenen');
     szenenEl.setAttribute('id', 'ldg-szenen');
-    for (let z = 1; z <= ZELLEN; z++) {
-      const b = taste('ld-szene', String(z), `Launch row ${z} of all tracks`); b.dataset.zeile = String(z);
-      b.addEventListener('click', () => sende('/loopdeck/szene', { deck: nr, zeile: z }));
-      szenenEl.append(b);
-    }
     mitte.append(rasterEl, szenenEl);
     const untenEl = el('div', 'ldg-unten'); untenEl.setAttribute('id', 'session-unten');   // the dock and editor CSS key on this id: one pop-up at a time
     panel.append(kopf, mitte, untenEl);
@@ -90,11 +87,21 @@ export function bindeLoopdeckGross(opt = {}) {
     const nachSchreiben = () => { holeStand(); ladeStand(); };
     const nach = (p) => p.then((ok) => { if (ok) nachSchreiben(); return ok; });
 
+    // ---- the scene heads: one per row over both decks, the row actions at the top (loopdeck/szenen.js)
+    const szenen = baueSzenen(szenenEl, {
+      senden: sende, melde, nachSchreiben,
+      frage: (t) => bestaetige(t, { ok: 'DELETE' }),
+      beiDeckZeile: (zeile) => sende('/loopdeck/szene', { deck: nr, zeile }),
+    });
+
     // ---- the cell menu (the one of the place, built once per open)
     const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) nach(sende('/loopdeck/zelle', { deck: nr, spur: m.spur, zelle: m.zelle, ...koerper }).then((j) => !!j)); });
     zellmenue.ctx = null;
     panel.append(zellmenue.knoten);
-    panel.addEventListener('pointerdown', (e) => { if (zellmenue.istOffen() && !zellmenue.knoten.contains(e.target)) zellmenue.schliesse(); });
+    panel.addEventListener('pointerdown', (e) => {
+      if (zellmenue.istOffen() && !zellmenue.knoten.contains(e.target)) zellmenue.schliesse();
+      if (szenen.istOffen() && !e.target?.closest?.('.sn-palette, .sn-farbe')) szenen.schliessePalette();
+    });
     function oeffneZellmenue(sp, zelle, anker2) {
       const z = sp.zellen?.[zelle - 1];
       if (!z || z.halten) return;
@@ -203,7 +210,7 @@ export function bindeLoopdeckGross(opt = {}) {
       for (const b of rasterKnoepfe) { const an = b.dataset.raster === r; b.classList.toggle('an', an); b.setAttribute('aria-pressed', String(an)); }
     }
     function leer(text) {
-      raeume(); wahl = null; spaltenId = null; unten.editor.zeige(null, true); szenenEl.hidden = true;
+      raeume(); wahl = null; spaltenId = null; unten.editor.zeige(null, true); szenenEl.hidden = true; szenen.schliessePalette();
       const z = el('div', 'session-leer'); z.append(el('span', 'sl-text', text));
       if (opt.oeffneLive) { const b = taste('sl-knopf', 'OPEN LIVE'); b.addEventListener('click', async () => { await opt.oeffneLive(); holeStand(); }); z.append(b); }
       rasterEl.append(z);
@@ -211,7 +218,7 @@ export function bindeLoopdeckGross(opt = {}) {
     function zeichneAlles() {
       const g = deckSpalten();
       if (!g) { leer(stand?.container ? `LOOP ${nr} does not exist yet: create it in its place` : 'No live project open'); zeichneKopf(); return; }
-      szenenEl.hidden = false;
+      szenenEl.hidden = false; szenen.zeichne(stand);
       const u = JSON.stringify(g.spalten.map((s) => s.spur_id));
       if (u !== unterschrift) { baueSpalten(g.spalten); unterschrift = u; }
       const neu = new Map(g.spalten.map((sp) => [sp.spur_id, sp]));
@@ -262,6 +269,7 @@ export function bindeLoopdeckGross(opt = {}) {
       if (e.key !== 'Escape') return;
       if (popoverBeiTaste) { popoverBeiTaste = false; return; }   // the first Esc closes only the dock popover (it closed itself on window capture)
       if (zellmenue.istOffen()) { e.preventDefault?.(); e.stopPropagation?.(); zellmenue.schliesse(); return; }
+      if (szenen.istOffen()) { e.preventDefault?.(); e.stopPropagation?.(); szenen.schliessePalette(); return; }
       if (tippFeld(e.target)) return;
       e.preventDefault?.(); e.stopPropagation?.();
       schliesse();
@@ -283,6 +291,8 @@ export function bindeLoopdeckGross(opt = {}) {
         dock.ereignis(a, f);
         if (a === 'proj' || a === 'stand') { holeSpaeter(); return; }   // 'stand': the stream (re)connected, run states may have changed unseen
         if (a !== 'session' || !stand) return;
+        const aus = f && typeof f.spur_id === 'string' && f.lauf && typeof f.lauf === 'object' ? alleSpalten(stand).find((x) => x.spur_id === f.spur_id) : null;
+        if (aus) { aus.lauf = f.lauf; szenen.zeichne(stand); }   // the scene heads follow the run of every column, also of the other deck
         const s = f && typeof f.spur_id === 'string' ? spalten.get(f.spur_id) : null;
         if (!s || !f.lauf || typeof f.lauf !== 'object') return;
         s.spalte.lauf = f.lauf;

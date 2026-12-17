@@ -1,6 +1,8 @@
-// POST /maschine/schritt {platz, spur, slot, schritt, an?} (MK2 groovebox task 5): toggle one step of a machine cell. Step s covers the beats
-// [(s-1)/4, s/4). On adds one note with the type default; off removes every note whose beat falls in the step. An empty slot gets a new 4-beat cell
+// POST /maschine/schritt {platz, spur, slot, schritt, an?} (MK2 groovebox task 5): toggle one step of a machine cell. Step s (counted from 1) covers the beats
+// [(s-1)*sb, s*sb) with sb the step rate of the cell (a quarter beat unless the cell says otherwise). On adds one note with the type default; off removes every
+// note whose beat falls in the step. An empty slot gets a new 4-beat cell
 // when a step goes on; going off there writes nothing. The write is a note diff (maschine_noten_setzen) or a cell write (maschine_zelle_setzen).
+import { schrittBeats, zellenSchritte } from '../../project/machine_direction.ts';
 import { MASCHINEN_ZELLEN, type Maschine } from '../../project/model.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 import type { NotenHost, PlatzNr, Quelle } from './machine_notes.ts';
@@ -18,8 +20,12 @@ function ganz(d: Record<string, unknown>, k: string, bis: number): number {
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > bis) return ungueltig(`${k}: integer 1..${bis} expected`);
   return v;
 }
-// the default note of a new step: what the page's step entry writes (bar_model.js TRIG_VORGABE, rb_schritte.js)
-const vorgabe = (typ: Maschine['typ']) => typ === 'rb338' ? { ton: 36, vel: 100, laenge: 0.125 } : { ton: 60, vel: 100, laenge: 0.25 };
+// the default note of a new step (pitch 36 for the RB-338 and the bass profiles, 60 otherwise): what the page's step entry writes (bar_model.js TRIG_VORGABE,
+// rb_schritte.js)
+// the note length is relative to the step of the cell (`sb`): half a step on the RB-338 (its gate), a whole step on TAKT and LOWLINE; 0.125 / 0.25 at 1/16.
+// The RAWLINE keeps its fixed 0.25 on every step rate (its patterns sound as before: 50 percent of a 1/8 step, more than the step at 1/32).
+const vorgabe = (typ: Maschine['typ'], sb: number) => ({ ton: typ === 'rb338' || typ === 'lowline' || typ === 'rawline' ? 36 : 60, vel: 100,
+  laenge: typ === 'rawline' ? 0.25 : typ === 'rb338' ? sb / 2 : sb });
 
 export async function schrittRoute(d: Record<string, unknown>, host: SchrittHost, quelle: Quelle): Promise<Antwort> {
   for (const k of Object.keys(d)) if (!FELDER.includes(k)) throw new ProjFehler(400, 'argument_unbekannt', { detail: k });
@@ -34,8 +40,9 @@ export async function schrittRoute(d: Record<string, unknown>, host: SchrittHost
     if (spur > e.spuren.length) return ungueltig(`spur: this machine has ${e.spuren.length} track(s)`);
     const s = e.spuren[spur - 1];
     const zelle = s.mzellen?.[slot - 1] ?? null;
-    const von = (schritt - 1) / 4, bis = schritt / 4;
-    if (zelle && schritt > zelle.laenge_beats * 4) return ungueltig(`schritt: this cell has ${zelle.laenge_beats * 4} steps`);
+    const sb = zelle ? schrittBeats(zelle) : 0.25;   // the step rate of the cell (RAWLINE task 16)
+    const von = (schritt - 1) * sb, bis = schritt * sb;
+    if (zelle && schritt > zellenSchritte(zelle)) return ungueltig(`schritt: this cell has ${zellenSchritte(zelle)} steps`);
     if (!zelle && schritt > 16) return ungueltig('schritt: a new cell has 16 steps');
     const drin = (zelle?.noten ?? []).filter((n) => n.beat >= von - EPS && n.beat < bis - EPS);
     an = d.an ?? drin.length === 0;
@@ -44,7 +51,7 @@ export async function schrittRoute(d: Record<string, unknown>, host: SchrittHost
       return [{ befehl: 'maschine_noten_setzen', spur_id: s.id, slot, weg: drin.map((n) => n.id), dazu: [] }];
     }
     if (drin.length > 0) return [];
-    const note = { beat: von, ...vorgabe(host.typ(p, platz)) };
+    const note = { beat: von, ...vorgabe(host.typ(p, platz), sb) };
     if (zelle) return [{ befehl: 'maschine_noten_setzen', spur_id: s.id, slot, weg: [], dazu: [note] }];
     const neu = { name: `P${slot}`, farbe: slot - 1, art: 'midi', laenge_beats: 4, noten: [note] };   // name and colour as a copied pattern gets them
     return [{ befehl: 'maschine_zelle_setzen', spur_id: s.id, slot, zelle: neu }];

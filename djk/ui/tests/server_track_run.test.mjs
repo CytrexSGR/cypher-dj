@@ -30,11 +30,11 @@ test('Studio S6 T2: /spur schickt Kanalzug-Fahrten als /k/teil ab der Takt-Eins,
   assert.equal(ab.felder.plan, 'spur:aus-2'); assert.equal(ab.felder.teile, '*'); assert.equal(ab.felder.quelle, 'cypher');
   assert.deepEqual(await (await fetch(`${url}/spur`)).json(), []);
   assert.equal((await postJson(url, '/spur/stopp', { name: 'aus-2' }, CYPHER)).code, 404);
-  // D8: Cyphers Spur zieht ein geschlossenes Deck auf → 409, nichts an den Kern; Andreas' Spur geht durch
-  const n0 = teile().length;
+  // Owner decision 2026-12-16 (D8 lock gone): Cyphers Spur darf ein geschlossenes Deck aufziehen, Andreas' Spur ebenso
   const auf = { name: 'auf-1', fahrten: [{ ziel: 'deck/1/fader', ab_takt: 1, takte: 4, nach: 0 }] };
   const x = await postJson(url, '/spur', { spur: auf }, CYPHER);
-  assert.equal(x.code, 409); assert.equal(x.j.fehler, 'kein_hoerschein'); assert.equal(x.j.pfad, 'deck/1/fader'); assert.equal(teile().length, n0);
+  assert.equal(x.code, 200, JSON.stringify(x.j));
+  await postJson(url, '/spur/stopp', { name: 'auf-1' }, CYPHER);
   const y = await postJson(url, '/spur', { spur: auf });
   assert.equal(y.code, 200, JSON.stringify(y.j)); assert.equal(teile().at(-1).felder.quelle, 'andreas');
   // Strudel-Kanal (Andreas 2026-09-29): Cypher darf ihn aufziehen

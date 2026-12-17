@@ -230,6 +230,12 @@ test('it starts its own recording when none runs and removes it again at stopp (
   assert.equal(log.gestoppt, 1);
   assert.ok(log.geloescht.every((f) => path.basename(f).startsWith('ohr-')), `deleted only ohr- files: ${log.geloescht}`);
   assert.ok(!log.geloescht.includes('/elsewhere/set.wav'));
+  // the start sidecar the recorder writes beside every WAV goes with it
+  for (const nr of ['01', '02']) {
+    const wav = log.geloescht.find((f) => f.endsWith(`${log.gestartet[0]}-${nr}.wav`));
+    assert.ok(wav, `wav ${nr} deleted`);
+    assert.ok(log.geloescht.includes(`${wav}.start.json`), `${wav}.start.json deleted: ${log.geloescht}`);
+  }
 });
 
 test('a recording that already runs is reused and never stopped', async () => {

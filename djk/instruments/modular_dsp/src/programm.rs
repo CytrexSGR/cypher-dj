@@ -472,6 +472,9 @@ impl<const N: usize> Programm<N> {
                 }
                 Schritt::Stromsvf { .. } | Schritt::Rchuelle { .. } | Schritt::Subpumpe { .. } | Schritt::Klemme { .. }
                 | Schritt::Lfo { .. } | Schritt::Glatt { .. } => s.lowline(n, sr, (beat, bps), slots, vorher),
+                Schritt::Delay { .. } => s.delay(n, sr, bps, slots, vorher),
+                Schritt::Akzentkreis { .. } | Schritt::Schwarm { .. } | Schritt::Dreiband { .. } | Schritt::Dichte { .. } => s.rawline(n, sr, bps, slots,
+                    vorher),
                 Schritt::Mul { a, b, aus } => {
                     let (a, b) = (spur(*a, slots, vorher), spur(*b, slots, vorher));
                     let o = &mut slots[*aus];
@@ -523,26 +526,6 @@ impl<const N: usize> Programm<N> {
                     let (mut ol, mut or) = ([0.0; N], [0.0; N]);
                     ol[0] = sl[0];
                     or[0] = sr_[0];
-                    slots[*wl] = ol;
-                    slots[*wr] = or;
-                }
-                Schritt::Delay { x, l, r, zeit, fb, mix, takt, wl, wr, d } => {
-                    let (x, l, r) = (spur(*x, slots, vorher), spur(*l, slots, vorher), spur(*r, slots, vorher));
-                    let z = if *takt > 0.0 {
-                        (*takt as f64 / bps / sr as f64 * 1000.0) as f32 // D9: Notenwert in ms beim aktuellen Tempo
-                    } else {
-                        spur(*zeit, slots, vorher)[0]
-                    };
-                    let (f, m) = (spur(*fb, slots, vorher)[0], spur(*mix, slots, vorher)[0]);
-                    let (mut sl, mut sr_) = (0.0f32, 0.0f32);
-                    for v in 0..n {
-                        sl += x[v] + l[v];
-                        sr_ += x[v] + r[v];
-                    }
-                    let (a, b) = d.prozess(sl, sr_, z, f, m);
-                    let (mut ol, mut or) = ([0.0; N], [0.0; N]);
-                    ol[0] = a;
-                    or[0] = b;
                     slots[*wl] = ol;
                     slots[*wr] = or;
                 }

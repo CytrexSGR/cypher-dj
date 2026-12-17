@@ -10,9 +10,11 @@ import { baueRahmen } from '../maschine/frame.js';
 import { baueRbFace } from '../maschine/rb338.js';
 import { baueTaktGehaeuse } from '../maschine/bar_gehaeuse.js';
 import { baueLowlineGehaeuse } from '../maschine/lowline_gehaeuse.js';
+import { rawlineGesicht } from '../maschine/rawline_gesicht.js';
 import { neuerSchreiber, neuerLiveSender } from '../maschine/write.js';
 import { oeffneLive } from '../live_module.js';
 import { fokus } from '../controller_fokus.js';
+import { maschinenFokus, spurDesPlatzes, meldeMaschine, merkeSpurId } from '../maschine/fokus_source.js';
 import { PLAETZE } from '../module_after_seq.js';
 import { clipAusZelle, zelleAusBefehlen } from './zelle_grid.js';
 
@@ -27,7 +29,7 @@ export const MASCHINE_TEXT = {
   deckNochNicht: 'TO DECK is not available in this build yet',
   keineMaschine: 'This module has no machine.',
 };
-export const MASCHINEN_TYPEN = ['rb338', 'takt16', 'lowline'];
+export const MASCHINEN_TYPEN = ['rb338', 'takt16', 'lowline', 'rawline'];
 const KLIPP_BEATS = 64;   // the clip length the workbench grid edits
 const PLATZ = 1;   // D2: the machine of a module is place 1
 
@@ -35,7 +37,7 @@ const PLATZ = 1;   // D2: the machine of a module is place 1
 export const maschinenGruppe = (p) => (p?.gruppen ?? []).find((g) => g.maschine) ?? null;
 
 const faceFuer = (typ) => (typ === 'rb338' ? baueRbFace : typ === 'takt16' || typ === 'frei' ? baueTaktGehaeuse
-  : typ === 'lowline' ? baueLowlineGehaeuse : null);
+  : typ === 'lowline' ? baueLowlineGehaeuse : typ === 'rawline' ? rawlineGesicht() : null);
 const grundVon = (j) => {
   const t = j?.text ?? j?.fehler ?? 'unknown';
   return j?.detail && !String(t).includes(j.detail) ? `${t} (${j.detail})` : t;
@@ -66,6 +68,9 @@ export function bindeMaschine(ctx) {
   let rahmen = null, face = null, faceTyp = null, wurzelRahmen = null;
   const eintrag = () => stand[String(PLATZ)];
   const ansicht = () => maschineAnsicht(eintrag(), PLATZ);
+  // the machine of the module is a focus place like a DJ place (ort 'werkbank'): the source 'maschine' (registered by maschine/platz.js) sends its track on the window focus
+  maschinenFokus.anmelden('werkbank', { stand: eintrag, sichtbar: () => !region.hidden });
+  const meldeSpur = (nr = null) => meldeMaschine(fokus, 'werkbank', spurDesPlatzes(stand, PLATZ, seite, nr));
 
   // ---------- writing: one chain, the stand and the project are read again after every request ----------
   const schreiber = neuerSchreiber({
@@ -98,7 +103,9 @@ export function bindeMaschine(ctx) {
     if (rahmen) return;
     wurzelRahmen = el('div', 'w-ma-rahmen');
     region.append(wurzelRahmen);
-    rahmen = baueRahmen(wurzelRahmen, PLATZ, { kompakt: false, sende, seite, beiAenderung: () => { zeichne(); for (const h of ctx.beiZelle ?? []) h(); } });
+    // a touch anywhere on the frame (head, pattern keys, face) reports the chosen track; a unit, a unit row and a track key report their own track
+    wurzelRahmen.addEventListener('pointerdown', (e) => { if (e?.target?.closest?.('.rb-einheit, .ma-einheit, .ma-spuren')) return; meldeSpur(rahmen?.spur?.() ?? null); }, true);
+    rahmen = baueRahmen(wurzelRahmen, PLATZ, { kompakt: false, sende, seite, fokus: meldeSpur, beiAenderung: () => { zeichne(); for (const h of ctx.beiZelle ?? []) h(); } });
   }
   function abbauen() {
     face?.schliesse?.(); face = null; faceTyp = null;
@@ -106,12 +113,13 @@ export function bindeMaschine(ctx) {
     region.replaceChildren();
   }
   const faceCtx = {
+    projektUndo: true,   // the workbench owns Ctrl+Z (project undo); the machine keeps only its buttons
     platz: PLATZ, get typ() { return ansicht().typ; }, projekt: () => st.projekt, stand: () => eintrag(), seite,
     beiAenderung: () => { zeichne(); for (const h of ctx.beiZelle ?? []) h(); },
     editMuster: () => rahmen.bearbeit(), spur: () => rahmen.spur(), sende, melde: (t, f) => ctx.melde(t, f), beat: () => beatJetzt(uhr, performance.now()),
       bpm: () => (uhr.da ? uhr.bpm : null),
     live: (key, wert, spur) => liveSender.sende(PLATZ, spur ?? rahmen.spur(), key, wert),
-    fokus: (spurId) => fokus.melde({ spur_id: spurId }, 'maschine'),   // REC on a unit: a controller follows it
+    fokus: (spurId) => { merkeSpurId(seite, stand, PLATZ, spurId); return meldeMaschine(fokus, 'werkbank', spurId); },   // a touch, REC on a unit: a controller follows it, and the unit is the chosen track
   };
   function faceSlot(a) {
     const typ = a.typ ?? null;
@@ -201,7 +209,7 @@ export function bindeMaschine(ctx) {
     MASCHINE_TEXT.deckPlatz);
   for (const n of PLAETZE) { const o = document.createElement('option'); o.value = String(n); o.textContent = `DECK ${n}`; wahl.append(o); }
   const knopf = document.createElement('button');
-  knopf.type = 'button'; knopf.dataset.w = 'zu-deck'; knopf.className = 'w-export w-zu-seq w-zu-deck'; knopf.textContent = MASCHINE_TEXT.deckKnopf;
+  knopf.type = 'button'; knopf.dataset.w = 'zu-deck'; knopf.className = 'w-export tb w-zu-seq w-zu-deck'; knopf.textContent = MASCHINE_TEXT.deckKnopf;
     knopf.title = MASCHINE_TEXT.deckTitel;
   kopf.append(wahl, knopf);
   let laeuft = false;

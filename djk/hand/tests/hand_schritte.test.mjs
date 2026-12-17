@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const KARTE = { takt: 5, takte: 1, raster: 16, stroeme: [{ strom: 1, stimmen: [{ name: 'bd', schritte: [1, 5, 9, 13], raster: 'x...x...x...x...', tief: true }], einsaetze: 4 }],
@@ -54,9 +55,9 @@ test('the tool is listed, closed to unknown fields, and its text names the answe
   const { c } = await aufbau(t, () => [200, KARTE]);
   const w = (await c.listTools()).tools.find((x) => x.name === 'schritte');
   assert.ok(w, 'listed');
-  assert.match(w.description, /^Read before you add a low or dense part/);
-  for (const f of ['stroeme', 'stimmen', 'schritte', 'raster', 'tief', 'gesamt', 'je_schritt', 'kandidat', 'takte', 'text', 'tief_auf_tief', 'ohne_loch', 'oben_dicht', 'schwellen']) assert.match(w.description, new RegExp(f), f);
-  assert.doesNotMatch(w.description, /—/, 'no em dash');
+  assert.match(voll(w), /^Read before you add a low or dense part/);
+  for (const f of ['stroeme', 'stimmen', 'schritte', 'raster', 'tief', 'gesamt', 'je_schritt', 'kandidat', 'takte', 'text', 'tief_auf_tief', 'ohne_loch', 'oben_dicht', 'schwellen']) assert.match(voll(w), new RegExp(f), f);
+  assert.doesNotMatch(voll(w), /—/, 'no em dash');
   assert.equal(w.inputSchema.additionalProperties, false);
   assert.deepEqual(Object.keys(w.inputSchema.properties).sort(), ['kandidat', 'takte']);
   const r = await rufe(c, 'schritte', { takt: 2 });
@@ -73,5 +74,5 @@ test('wave 26 V4: strudel forwards pruefen: true (probe: true is the same word),
   assert.deepEqual(gesehen.filter((g) => g.pfad === '/strudel').map((g) => g.koerper.pruefen), [true, true, undefined, undefined]);
   const werkzeug = (await c.listTools()).tools.find((x) => x.name === 'strudel');
   assert.deepEqual(werkzeug.inputSchema.properties.pruefen.type, 'boolean');
-  assert.match(werkzeug.description, /Check a new low or dense part with pruefen: true before it goes live/);
+  assert.match(voll(werkzeug), /Check a new low or dense part with pruefen: true before it goes live/);
 });

@@ -164,7 +164,7 @@ int main() {
       schlief_je = schlief_je || a.m->schlaeft(3);
     }
     PRUEF(gleich(a, b));
-    PRUEF(klingt > 50);   // positive control: the tail is much longer than one block
+    PRUEF(klingt > 20);   // positive control: the tail is much longer than one block (48 blocks since the neutral isolator is bypassed, card t_dfe62705; the all-pass ring added a few more)
     PRUEF(geschlafen_bei_klang == 0);
     PRUEF(schlief_je);
     PRUEF(a.m->schlaeft(3));
@@ -336,8 +336,10 @@ int main() {
       a.lauf(); b.lauf();
       if (a.m->schlaeft(3)) std::fprintf(stderr, "asleep in the block of the move: %s\n", kn.pfad);
       PRUEF(!a.m->schlaeft(3));                      // awake in the block of the move
-      for (int k = 0; k < 5; ++k) { a.lauf(); b.lauf(); }
-      PRUEF(a.m->schlaeft(3));                       // and asleep again afterwards (the course ended, the parked value is idle)
+      // and asleep again afterwards (the course ended, the parked value is idle). A band gain that left neutral keeps the strip awake until the
+      // isolator has finished its phase morph and its crossfade to the band sum (kMorph + kUebergang = 8704 samples, 34 blocks), so allow 40.
+      for (int k = 0; k < 40; ++k) { a.lauf(); b.lauf(); }
+      PRUEF(a.m->schlaeft(3));
       for (int k = 0; k < 40; ++k) { a.sinus(3); b.sinus(3); a.lauf(); b.lauf(); }
       PRUEF(gleich(a, b));
       bool laut = false;

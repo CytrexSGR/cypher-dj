@@ -10,6 +10,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { baueUeberblick } from '../hand_ueberblick.ts';
 import { gewissenFeld } from '../hand_gewissen.ts';
 import { HAND_KLASSEN } from '../../ui/http/hand_klassen.ts';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const zeile = (strom, rolle, takte_alt, gewissen, urteil) => ({ strom, rolle, rolle_quelle: 'gesetzt', gewicht: 1, material_seit_takt: 1, takte_alt, nie_aus: false, quelle: 'muster', gewissen, urteil });
@@ -81,10 +82,10 @@ test('the tool text carries the definition: weights, thresholds, what counts, th
   assert.ok(x);
   assert.deepEqual(Object.keys(x.inputSchema.properties), ['aktion', 'strom', 'rolle', 'wert', 'takte']);
   for (const wort of ['geruest 0.4', 'textur 0.6', 'perkussion 0.8', 'bass 1.0', 'figur 1.5', 'lead 3.0', '24', '48', '72', 'nie_aus', 'lowering is not resting', 'gelobt', 'zu_viel', 'faktor', 'ueberfaellig', 'seit_start', 'lassen', 'gelassen', 'gelassen_bis', 'sound ride']) {
-    assert.ok(x.description.includes(wort), `the description names ${wort}`);
+    assert.ok(voll(x).includes(wort), `the description names ${wort}`);
   }
   const szene = (await c.listTools()).tools.find((y) => y.name === 'szene');
-  assert.match(szene.description, /when the human praised what plays, call gewissen gelobt/);
+  assert.match(voll(szene), /when the human praised what plays, call gewissen gelobt/);
 });
 
 test('class: the read is a read, the actions are writes (the class of the stream write)', () => {

@@ -78,7 +78,7 @@ for graph, tab in B.items():
                'geraet_typ': 'instrument', 'geraet': 'baukasten', 'graph': graph,
                'werte': {f'knob{int(k)}': round(float(v), 4) for k, v in sorted(p['knobs'].items(), key=lambda kv: int(kv[0]))},
                'beschreibung': {'art': art, 'unterart': unter, 'charakter': char, 'genre': genre, 'einsatz': eins, 'energie': en, 'text': text},
-               'tags': [graph], 'notiz': p.get('notiz', 'Measured by level and pitch on render, not yet heard (2026-11-11).'),
+               'tags': [graph], 'notiz': p.get('notiz', 'Measured by level and pitch on render (2026-11-11); auditioned by the owner 2026-12-16 (Hoerbank).'),
                'angelegt': p.get('datum', '2026-11-11') + 'T00:00:00.000Z', 'geaendert': p.get('datum', '2026-11-11') + 'T00:00:00.000Z'}
         open(os.path.join(ziel, slug + '.preset.json'), 'w').write(json.dumps(doc, indent=1, ensure_ascii=False) + '\n'); n += 1
 # recipe presets: patches/recipes-patches.json (build_rezept_presets.py), every entry carries its own graph and description

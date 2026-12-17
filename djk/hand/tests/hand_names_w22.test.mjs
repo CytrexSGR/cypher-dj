@@ -1,5 +1,5 @@
 // Wave 22 lane A (names and strict inputs): the hand tools against a mock page server, no studio.
-import { projAendernVoll } from './support/proj_change_full.mjs';
+import { projAendernVoll, voll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -28,7 +28,7 @@ async function aufbau(t, antworten = () => undefined) {
   return { c, gesehen };
 }
 const text = (r) => r.content[0].text;
-const beschreibung = async (c, name) => (await c.listTools()).tools.find((x) => x.name === name).description;
+const beschreibung = async (c, name) => voll((await c.listTools()).tools.find((x) => x.name === name));
 
 test('A1: kits zeige and proj_kits with a name read the sound names of one kit (GET /kits/klaenge), the list answers stay as they are', async (t) => {
   const antwort = { name: 'techno', klaenge: [], namen: [{ name: 'bd', varianten: 4, sekunden: [0.5, 0.4, 0.3, 0.2] }] };
@@ -111,7 +111,7 @@ test('A5: a status 6 refusal for another reason (nur_hand) keeps its own text an
 
 test('A6: no tool description names a project command that does not exist (spur_setzen was spur_aendern)', async (t) => {
   const { c } = await aufbau(t);
-  const alle = projAendernVoll((await c.listTools()).tools.map((x) => x.description).join('\n'));
+  const alle = projAendernVoll((await c.listTools()).tools.map((x) => voll(x)).join('\n'));
   assert.doesNotMatch(alle, /\bspur_setzen\b/);
   assert.match(alle, /proj_aendern spur_aendern or insert values/);
 });

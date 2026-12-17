@@ -362,7 +362,9 @@ int main() {
       PRUEF(alle_endlich);
       PRUEF(still == 1);
       PRUEF(g.m->nan_treffer() == 1);
-      PRUEF_NAH(direkt, fr, 0.5);     // no old reduction is carried through the guard (5 s release)
+      // no old reduction is carried through the guard (5 s release). 1 dB class like the next line: the level three blocks after the restart is a transient (the two runs differ by
+      // 0.47 dB with the all-pass isolator in the strip and by 0.52 dB with the strip bypassed at neutral EQ, the sine meets the reset crossover in another phase); an old reduction is 10 dB and more
+      PRUEF_NAH(direkt, fr, 1.0);
       PRUEF_NAH(spaet, fr_spaet, 1.0);   // the onset transients of the two starts differ (1 dB class); an old reduction would be 10 dB and more
     }
     // (N2) the same with the SECOND object active: after a finished crossover change the guard must reset that one too (the first one rests).

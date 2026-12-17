@@ -42,7 +42,7 @@ for p in PRESETS:
     doc = {"schema": 1, "name": "Neuro " + p["name"], "geraet_typ": "instrument", "geraet": "baukasten", "graph": "synth-neuro",
            "werte": {f"knob{k}": round(float(v), 4) for k, v in sorted(werte.items())},
            "beschreibung": p["beschreibung"], "tags": ["synth-neuro"],
-           "notiz": "Measured by level and pitch on render, not yet heard (2026-11-12).",
+           "notiz": "Measured by level and pitch on render (2026-11-12); auditioned by the owner 2026-12-16 (Hoerbank).",
            "angelegt": "2026-11-12T00:00:00.000Z", "geaendert": "2026-11-12T00:00:00.000Z"}
     with open(os.path.join(WERK, "modular", slug + ".preset.json"), "w") as f:
         f.write(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")

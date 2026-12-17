@@ -286,7 +286,7 @@ export class Ohr {
     if (stand?.laeuft === true && dateien.some((f) => path.basename(f).startsWith(name))) await this.d.studio.mitschnittStopp().catch(() => null);
     // only the files of this listener's own recording: the WAV files and what the recorder writes beside them
     const weg = new Set<string>();
-    for (const f of dateien) if (path.basename(f).startsWith(name)) { weg.add(f); weg.add(`${f}.json`); weg.add(`${f}.log`); weg.add(path.join(path.dirname(f), `${name}.segmente.json`)); weg.add(path.join(path.dirname(f), `${name}.wav.json`)); weg.add(path.join(path.dirname(f), `${name}.wav.log`)); }
+    for (const f of dateien) if (path.basename(f).startsWith(name)) { weg.add(f); weg.add(`${f}.json`); weg.add(`${f}.log`); weg.add(path.join(path.dirname(f), `${name}.segmente.json`)); weg.add(path.join(path.dirname(f), `${name}.wav.json`)); weg.add(path.join(path.dirname(f), `${name}.wav.log`)); weg.add(`${f}.start.json`); weg.add(path.join(path.dirname(f), `${name}.wav.start.json`)); }
     for (const f of weg) { try { this.d.loescheDatei(f); } catch { /* gone already */ } }
     this.geschlossen.clear();
   }

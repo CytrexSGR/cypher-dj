@@ -1,5 +1,5 @@
 // Plan seq-fader-frei (card t_150d0c09), T1: a place that carries a SEQ deck and NO loaded track has an empty deck player; the channel strip deck/N
-// then carries only Cypher's own patterns, so Cypher opens its fader/trim without a hearing pass (like erz/*). A loaded track keeps the lock.
+// then carries only Cypher's own patterns, so Cypher opens its fader/trim without a hearing pass (like erz/*). Since 2026-12-16 a loaded track is free too (no hearing lock for Cypher).
 // Real page server on the test instance (no core: the log entries of type an_kern are the sent core messages); the core half is the I3a exemption
 // in signalbox/src/i3.cpp (T2).
 import test from 'node:test';
@@ -110,15 +110,15 @@ test('SEQ deck without track: /regler deck/2/fader and trim open for cypher, /k/
   assert.ok(post);
 });
 
-test('the same on a place without a SEQ deck stays 409 kein_hoerschein; an andreas call is unchanged', async (t) => {
+test('the same on a place without a SEQ deck is free too (2026-12-16); an andreas call is unchanged', async (t) => {
   const { post, uhr, teile, log, setze, seqAn, o } = await stapel(t);
   uhr(16);
   await seqAn();
   const n = o.gesendet;
   const r = await post('/regler', { pfad: 'deck/1/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r.code, r.j.fehler], [409, 'kein_hoerschein'], JSON.stringify(r.j));
-  assert.equal(teile('deck/1/fader').length, 0);
-  assert.equal(o.gesendet, n, 'nothing was sent');
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(teile('deck/1/fader').length, 1);
+  assert.ok(o.gesendet > n, 'the part was sent');
   assert.equal(log.filter((z) => z.typ === 'seq_frei').length, 0);
   // andreas: deck 2 (SEQ) and deck 3 (no SEQ) go through as before, the core decides, never a seq_frei log
   for (const pfad of ['deck/2/fader', 'deck/1/fader']) {
@@ -130,23 +130,20 @@ test('the same on a place without a SEQ deck stays 409 kein_hoerschein; an andre
   assert.equal(log.filter((z) => z.typ === 'seq_frei').length, 0);
 });
 
-test('a loaded PLAYING track ends the exemption: clock set, /zustand/deck status 2 on deck 2 -> 409 kein_hoerschein, nothing sent (fader and trim)', async (t) => {
+test('a loaded PLAYING track no longer ends the exemption (2026-12-16): deck 2 status 2 -> fader and trim open for cypher', async (t) => {
   const { post, uhr, deckZustand, regler, teile, log, o, seqAn } = await stapel(t);
   uhr(16);
   await seqAn();
   deckZustand(2, 2);   // a stopped track (status 1) would be ejected by the lazy path, see the studio replay test below
-  const n = o.gesendet;
   const r = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r.code, r.j.fehler], [409, 'kein_hoerschein'], JSON.stringify(r.j));
+  assert.equal(r.code, 200, JSON.stringify(r.j));
   regler('deck/2/fader', 0); regler('deck/2/trim', -60);
   const r2 = await post('/regler', { pfad: 'deck/2/trim', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r2.code, r2.j.fehler], [409, 'kein_hoerschein'], JSON.stringify(r2.j));
-  assert.equal(o.gesendet, n, 'nothing was sent');
-  assert.equal(teile('deck/2/fader').length + teile('deck/2/trim').length, 0);
-  assert.equal(log.filter((z) => z.typ === 'seq_frei').length, 0);
-  // the same call on a place whose track is gone again (status 0, what the core sends after an unload) opens
-  deckZustand(2, 0);
-  regler('deck/2/fader', -200); regler('deck/2/trim', 0);
+  assert.equal(r2.code, 200, JSON.stringify(r2.j));
+  assert.equal(teile('deck/2/fader').length + teile('deck/2/trim').length, 2);
+  assert.equal(teile('deck/2/fader')[0].felder.hoerschein, '');
+  assert.equal(log.filter((z) => z.typ === 'seq_frei').length, 2, 'both opens are logged as seq_frei');
+  assert.ok(o);
 });
 
 test('without the clock feed deckStand is null: the page lets the request through (documented: the core is the stricter side)', async (t) => {
@@ -159,23 +156,22 @@ test('without the clock feed deckStand is null: the page lets the request throug
   assert.ok(uhr);
 });
 
-test('no SEQ deck at all (no /live/oeffnen): 409 kein_hoerschein', async (t) => {
+test('no SEQ deck at all (no /live/oeffnen): free too (2026-12-16)', async (t) => {
   const { post, uhr, teile, o } = await stapel(t);
   uhr(16);
   const n = o.gesendet;
   const r = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r.code, r.j.fehler], [409, 'kein_hoerschein'], JSON.stringify(r.j));
-  assert.equal(teile('deck/2/fader').length, 0);
-  assert.equal(o.gesendet, n);
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(teile('deck/2/fader').length, 1);
+  assert.ok(o.gesendet > n);
 });
 
-test('/spur on deck/2/fader stays 409 kein_hoerschein with a SEQ deck and no track (automation tracks do not open decks)', async (t) => {
-  const { post, uhr, teile, seqAn } = await stapel(t);
+test('/spur on deck/2/fader opens the SEQ deck for Cypher too (owner decision 2026-12-16: no hearing lock on automation tracks)', async (t) => {
+  const { post, uhr, seqAn } = await stapel(t);
   uhr(16);
   await seqAn();
   const r = await post('/spur', { spur: { name: 'sdf', fahrten: [{ ziel: 'deck/2/fader', ab_takt: 1, nach: 0 }] } }, CYPHER);
-  assert.deepEqual([r.code, r.j.fehler], [409, 'kein_hoerschein'], JSON.stringify(r.j));
-  assert.equal(teile('deck/2/fader').length, 0);
+  assert.equal(r.code, 200, JSON.stringify(r.j));
 });
 
 // D4 of the plan: a part of Cypher that is still acting on deck/N/fader|trim (a running or planned ramp, opened under the empty-deck exemption) must not meet
@@ -252,59 +248,17 @@ test('eject: nothing is sent for a playing track (deck_laeuft), an open channel 
   assert.equal(entladen().length, 0, 'no unload for any of the three places');
 });
 
-test('eject reports seq_geleert only when the core accepted the unload: a refusal or a silent core reports nothing, the retry sends again', async (t) => {
-  const { post, uhr, deckZustand, entladen, seqAn, antwort } = await stapel(t);
-  uhr(16);
-  await seqAn();
-  deckZustand(2, 1);
-  antwort.status = 6; antwort.grund = 'nicht_geladen';
-  const r1 = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r1.code, r1.j.fehler, r1.j.seq_geleert], [409, 'kein_hoerschein', undefined], JSON.stringify(r1.j));
-  assert.equal(entladen().length, 1, 'the unload was sent');
-  antwort.status = null;   // a silent core: no receipt, no claim
-  const r2 = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r2.code, r2.j.seq_geleert], [409, undefined], JSON.stringify(r2.j));
-  assert.equal(entladen().length, 2, 'the refusal lifted the guard: the retry sent the unload again');
-  antwort.status = 1;
-  const r3 = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r3.code, r3.j.seq_geleert], [409, true], JSON.stringify(r3.j));
-  assert.equal(entladen().length, 3);
-});
-
-test('eject, studio replay 2026-11-18: SEQ deck AND a stopped track on place 2: the first cypher open is 409 with seq_geleert and one unload, the next one (track gone) opens', async (t) => {
-  const { post, uhr, deckZustand, regler, entladen, teile, log, setze, seqAn } = await stapel(t);
-  uhr(16);
-  await seqAn();                       // the SEQ deck came first, the stopped track is on the deck player (status 1, channel closed)
-  deckZustand(2, 1);
-  const r1 = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r1.code, r1.j.fehler, r1.j.seq_geleert], [409, 'kein_hoerschein', true], JSON.stringify(r1.j));
-  assert.equal(entladen().length, 1);
-  assert.deepEqual([entladen()[0].felder.deck, entladen()[0].felder.quelle], [2, 'cypher']);
-  assert.equal(teile('deck/2/fader').length, 0);
-  // the unload is not answered yet: a second call does not send it again
-  const r2 = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r2.code, r2.j.fehler, r2.j.seq_geleert], [409, 'kein_hoerschein', undefined], JSON.stringify(r2.j));
-  assert.equal(entladen().length, 1);
-  // what the core sends after the unload: the deck is empty again, the same call opens without a pass
-  deckZustand(2, 0);
-  const r3 = await setze('deck/2/fader', 0, CYPHER);
-  assert.equal(r3.code, 200, JSON.stringify(r3.j));
-  assert.equal(teile('deck/2/fader').length, 1);
-  assert.equal(teile('deck/2/fader')[0].felder.hoerschein, '');
-  assert.equal(log.filter((z) => z.typ === 'seq_aufgeraeumt').length, 1);
-  assert.ok(regler);
-});
-
 // Review finding (D9 says "becomes a SEQ deck"): the lazy path must not eject a track that Andreas loaded after the SEQ deck existed, nor a track
 // with a start that Andreas planned (the core's /zustand/deck has no "start planned" status: it still reads 1, and the unload cancels the start).
-test('eject lazily: a track loaded AFTER the SEQ deck existed (empty deck seen first, then status 1) is not ejected, the lock stays', async (t) => {
+test('eject: anlegen unloads a track that predates the SEQ deck; a track Andreas loads afterwards is left alone (the open of cypher no longer ejects, 2026-12-16)', async (t) => {
   const { post, uhr, deckZustand, entladen, log, seqAn } = await stapel(t);
   uhr(16);
   deckZustand(2, 0);                   // the page server has seen the empty deck player of place 2
   await seqAn();
   deckZustand(2, 1);                   // Andreas loads a track onto the SEQ place afterwards
   const r = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r.code, r.j.fehler, r.j.seq_geleert], [409, 'kein_hoerschein', undefined], JSON.stringify(r.j));
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(r.j.seq_geleert, undefined);
   assert.equal(entladen().length, 0, 'the track of Andreas stays on the deck');
   assert.equal(log.filter((z) => z.typ === 'seq_aufgeraeumt').length, 0);
   // a track that was there before the SEQ deck is still ejected by anlegen (creation path), whatever the page server saw before
@@ -314,7 +268,7 @@ test('eject lazily: a track loaded AFTER the SEQ deck existed (empty deck seen f
   assert.equal(entladen()[0].felder.deck, 4);
 });
 
-test('eject: a planned start of Andreas (status still 1) is not cancelled, neither lazily nor at anlegen; it ends with the planned beat', async (t) => {
+test('eject: a planned start of Andreas (status still 1) is not cancelled, neither by a cypher open nor at anlegen', async (t) => {
   const { post, uhr, deckZustand, entladen, seqAn, an, o } = await stapel(t);
   uhr(16);
   await seqAn();
@@ -322,13 +276,10 @@ test('eject: a planned start of Andreas (status still 1) is not cancelled, neith
   const p = post('/deck/start', { deck: 2, ab: 'phrase' }, ANDREAS);   // answers only when the planned beat has passed
   assert.ok(await bis(() => an('/k/deck/start').length === 1), 'the start has left');
   const r = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r.code, r.j.fehler, r.j.seq_geleert], [409, 'kein_hoerschein', undefined], JSON.stringify(r.j));
+  assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.equal(entladen().length, 0, 'the unload would cancel the start of Andreas');
   const ab = an('/k/deck/start')[0].felder.ab_beat;
-  uhr(ab + 2);                         // the planned beat passed and the deck still reads 1: the start did not happen, the track is stopped
-  const r2 = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([r2.code, r2.j.seq_geleert], [409, true], JSON.stringify(r2.j));
-  assert.equal(entladen().length, 1);
+  uhr(ab + 2);
   await p;
   // creation path: a stopped track with a planned start on a place that becomes a SEQ deck is not unloaded
   uhr(16); deckZustand(4, 1);
@@ -340,19 +291,6 @@ test('eject: a planned start of Andreas (status still 1) is not cancelled, neith
   uhr(1000);
   await p3;
   assert.ok(o);
-});
-
-test('eject lazily: a playing track is never ejected (409 without seq_geleert); a place without a SEQ deck is not touched; andreas is not touched', async (t) => {
-  const { post, uhr, deckZustand, entladen, seqAn } = await stapel(t);
-  uhr(16);
-  await seqAn();
-  deckZustand(2, 2);
-  const a = await post('/regler', { pfad: 'deck/2/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([a.code, a.j.fehler, a.j.seq_geleert], [409, 'kein_hoerschein', undefined], JSON.stringify(a.j));
-  deckZustand(1, 1);   // place 1 has no SEQ deck
-  const b = await post('/regler', { pfad: 'deck/1/fader', nach: 0, takte: 0 }, CYPHER);
-  assert.deepEqual([b.code, b.j.fehler, b.j.seq_geleert], [409, 'kein_hoerschein', undefined], JSON.stringify(b.j));
-  assert.equal(entladen().length, 0);
 });
 
 test('a refused or failing core unload is no error of the SEQ write (anlegen stays 200, the failure is logged)', async (t) => {

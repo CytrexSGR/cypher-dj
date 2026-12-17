@@ -117,6 +117,7 @@ import * as WT from './areas/live/weiter_trim.ts';
 import * as LW from './areas/live/loop_wave.ts';
 import * as LB from './areas/server/lebenslauf.ts';
 import { LinkBruecke } from './areas/live/link_bridge.ts';
+import { KernLeben } from './areas/live/core_leben.ts';
 import * as AN from './areas/server/anfrage.ts';
 import * as KX from './areas/server/context.ts';
 import * as BE from './areas/server/areas.ts';
@@ -164,9 +165,11 @@ export class Oberflaeche {
   // monotonic clock in ns, passed 2^53 after 104 days of uptime; Number(++id) then rounded neighbouring ids to one double (audit U00).
   id = BigInt(Date.now()) * 1000n;
   generation: number | null = null;
+  private readonly kernLeben = new KernLeben();   // a restart without continuation keeps the generation: see core_leben.ts
   readonly welle: WelleCache;
   readonly ohr: OhrLeser;   // Ohr T5: Hüllkurven-Ring (§6.2), liest deck/1, deck/2, master
   ohrTakt: NodeJS.Timeout | null = null;
+  fassungsFrist: NodeJS.Timeout | null = null;   // t_9f6d310c: pending clean-up of the working stock (lebenslauf.ts raeumeFassungen)
   graphenVomKernMs: number | null = null;   // Baukasten S16: when the kern last reported a graph slot (null: not known yet)
   graphTakt: ReturnType<typeof setInterval> | null = null;   // Baukasten S16: asks the kern every 30 s
   static readonly GRAPH_FRAGE_MS = 30000;
@@ -281,9 +284,12 @@ export class Oberflaeche {
     }
     if ((d.adresse === '/k/willkommen' || d.adresse === '/e/neustart') && Number.isFinite(gruss)) this.kernSample = gruss;
     const bezug = alteGeneration ?? platte?.generation ?? null;
+    // Generation 0 again (no continuation: no state file, --ohne-zustand, brake) sends only /k/willkommen, never /e/neustart; the same number is not the
+    // same kern life. core_leben.ts reads it from the sample counter and the versions (the first hello proves nothing).
+    const lebenNeu = d.adresse === '/k/willkommen' && this.kernLeben.willkommen(f);
     if (d.adresse === '/k/willkommen' || d.adresse === '/e/neustart') {
       const g = f.generation as number;
-      if (this.generation !== null && g !== this.generation) {
+      if ((this.generation !== null && g !== this.generation) || lebenNeu) {
         this.setzePruefmodus(this.pruefmodusAusKonfig(), 'neue_generation');
         AB.vergissKernHotcues.call(this);
         this.stand.regler = {};   // Bug t_bffc3708: the values of the old kern are not the new kern's; it reports its own on its first hallo (before: /lage showed the old ones)
@@ -310,7 +316,11 @@ export class Oberflaeche {
     // Riegel 2026-09-30: /e/ki kommt nur beim Wechsel; ein neu gestarteter Server holt den Stand aus dem periodischen
     // /zustand/kern (ki_gestoppt, Scheibe 25), sonst vergäße er ein gedrücktes Stop Cypher
     if (d.adresse === '/zustand/kern' && f.ki_gestoppt !== undefined) this.setzeKiGestoppt(Number(f.ki_gestoppt) === 1);
-    if (d.adresse === '/zustand/deck') { this.merkeNachgeladen(f); this.stand.decks[String(f.deck)] = f; this.zieheGeladenNach(f); }   // Fix-Runde S3 R8
+    if (d.adresse === '/zustand/deck') {
+      const davor = this.stand.decks[String(f.deck)];
+      if (davor && Number(davor.status) !== 0 && Number(f.status) === 0) this.raeumeFassungen('entladen', LB.FASSUNGEN_ENTLADEN_MS);   // t_9f6d310c: a deck was emptied
+      this.merkeNachgeladen(f); this.stand.decks[String(f.deck)] = f; this.zieheGeladenNach(f);
+    }   // Fix-Runde S3 R8
     if (d.adresse === '/e/geladen') {
       this.seqNachgeladen.add(Number(f.deck));
       const n = String(f.deck), z = this.stand.decks[n];
@@ -336,7 +346,7 @@ export class Oberflaeche {
     // Final-Review MAJOR-1: ein gebremster Kern (Bremse F20) startet mit Generation 0 und sendet nur /k/willkommen, kein
     // /e/neustart. Eine KLEINERE Generation ist ein neuer Kern ohne Fortsetzung: Stand leeren, Routing-Wunsch erneut senden,
     // aber nichts wiederherstellen (die Bremse hat den Zustand absichtlich verworfen).
-    const gebremst = d.adresse === '/k/willkommen' && bezug !== null && Number(f.generation) < bezug;
+    const gebremst = d.adresse === '/k/willkommen' && bezug !== null && (Number(f.generation) < bezug || lebenNeu);
     if (gebremst) {
       this.opt.log?.({ typ: 'wiederherstellung_uebersprungen', grund: 'gebremster_start', generation: f.generation });
       this.verteile({ a: 'wiederherstellung', f: { uebersprungen: true, grund: 'gebremster_start' } });
@@ -401,7 +411,7 @@ export class Oberflaeche {
     }, ms - (jetzt - zuletzt)));
   }
 
-  ansageZeile: { text: string; art: string; von: string; zeit: number } | null = null;   // demo overlay (POST /ansage)
+  ansageZeile: { text: string; art: string; von: string; zeit: number; ziel?: Record<string, unknown>; in_takten?: number } | null = null;   // demo overlay (POST /ansage)
 
   verteile(n: Record<string, unknown>): void {
     const text = `data: ${JSON.stringify(n)}\n\n`;
@@ -496,6 +506,8 @@ export class Oberflaeche {
   kernTaktartBekannt = false;   // the meter the core counts is known: told by this server, or learned from its first /takt (lerneKernTaktart); a new generation counts 4
   taktartVeroeffentlicht = false;
   // Strand 7 task 2.3: the live harmony lane; its file goes into every stream folder like the meter. The bars come from the master clock.
+  /** the display name the plugin index gives a plugin identity ("<format>:<path>#<uid>"), null when it is not in the index; set where the index is built (areas/server/areas.ts) */
+  pluginAnzeige: (kennung: string) => string | null = () => null;
   readonly harmonie = new LiveHarmonie({ ordner: () => ALLE_STROEME.map((st) => this.musterOrdner(st)),
     fehler: (ordner, e) => this.opt.log?.({ typ: 'harmonie_datei_fehler', ordner, text: e.message }) });
   // Spec regler-ueberall: the instrument of each stream decides which knob / CC each field of a pattern (cutoff, drive, k<n>, ...) drives. felder.json is written into every stream folder at server start, when a
@@ -738,7 +750,7 @@ const METHODEN = {
     'aktionPasst', 'bogenInfo', 'bogenStart', 'cypherSpurenAbbrechen', 'innenAntwort', 'musterTimer', 'spurAbbrechen', 'spurAbgelehnt',
     'spurAendern', 'spurListe', 'spurMuster', 'spurStart', 'spurStopp', 'spurenAufraeumen', 'spurenLaden', 'spurenSichern'
   ],
-  SZ: ['aufbau', 'aufbauLaden', 'szene', 'szeneAnkerTakt', 'szeneFxLaden', 'szeneLaden', 'szeneSammeln'],
+  SZ: ['aufbau', 'aufbauLaden', 'szene', 'szeneAnkerTakt', 'szeneFxLaden', 'szeneLaden', 'szenePlan', 'szeneSammeln'],
   KL: ['klang', 'klangSperre', 'reglerNamen'],
   SC: [
     'schleifeBeenden', 'schleifeUebernimm', 'schleifeUeberspringen', 'schleifenHandgriff', 'schleifenInfo', 'schleifenSperre', 'schleifenTakt',
@@ -775,12 +787,12 @@ const METHODEN = {
     'spurAliasFehler', 'startSteht', 'warteBisAb', 'warteQuittung'
   ],
   WI: [
-    'handStand', 'leseWirtMeldungen', 'musikLaeuft', 'nachKiWechsel', 'plaetzeLage', 'plaetzeSetzen', 'planVon', 'pruefmodusAusKonfig',
+    'handStand', 'klangZeuge', 'klingt', 'leseWirtMeldungen', 'wirtPlugin', 'musikLaeuft', 'nachKiWechsel', 'plaetzeLage', 'plaetzeSetzen', 'planVon', 'pruefmodusAusKonfig',
     'setzeHandBremse', 'setzeKiGestoppt', 'setzePruefmodus', 'spektrum', 'studioLage', 'wirtBasis', 'wirtFlugAbwarten', 'wirtSock'
   ],
   WT: ['trimMerken', 'weiterTrimZurueck'],
   LW: ['datei', 'fassungAus', 'kanalFaehrt', 'kanalGeoeffnet', 'loop', 'loopKit', 'loopOrdner', 'loopRec', 'tempo', 'welleAus'],
-  LB: ['nurAndreasLoopback', 'routenHand', 'routenKopplung', 'starteTablet'],
+  LB: ['nurAndreasLoopback', 'raeumeFassungen', 'routenHand', 'routenKopplung', 'starteTablet'],
   AN: ['anfrage', 'anfrageInnen', 'anschlussAus', 'griff', 'neuerAufruf', 'routenOberflaeche'],
   KX: ['bereichKontext'],
 } as const;

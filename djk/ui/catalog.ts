@@ -291,6 +291,17 @@ export class Katalog {
     } catch (e) { throw kaputt(e); } finally { db.close(); }
   }
 
+    /** A readable name of the row of a sha for a picker: the row name (loop, one-shot), else `title - artist`, else the file name; null when unknown or the catalog cannot be read. */
+  anzeigeName(sha: string): string | null {
+    let z: Zeile | null;
+    try { z = this.eintrag(sha); } catch { return null; }
+    if (!z) return null;
+    const t = (z.titel ?? '').trim(), k = (z.kuenstler ?? '').trim(), n = (z.name ?? '').trim();
+    if (n !== '') return n;
+    if (t !== '') return k !== '' ? `${t} - ${k}` : t;
+    return z.pfad ? path.basename(z.pfad).replace(/\.[a-z0-9]{2,5}$/i, '') : null;
+  }
+
   // Für Sets: Eintrag per material_id (sha-Präfix 16); mehrdeutig oder unbekannt → null (Track-Geschwister sind unbekannt)
   eintragMid(mid: string): Zeile | null {
     if (!/^[0-9a-f]{16}$/.test(mid)) return null;

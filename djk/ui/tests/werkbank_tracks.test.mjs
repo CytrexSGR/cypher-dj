@@ -7,6 +7,7 @@ import { installiere, attrappe } from './helpers/pages_mock.mjs';
 installiere();
 const { bindeWerkbank } = await import('../public/werkbank/werkbank.js');
 const { spurZeilen, rasterArt, neueSpurBefehl, MAX_SPUREN_MODUL } = await import('../public/werkbank/tracks.js');
+const { instrumentWahlOffen } = await import('../public/instrument_choice.js');
 const { faderText } = await import('../public/dock/drehknopf.js');
 const { MAX_WERKBANK_SPUREN } = await import('../project/werkbank.ts');
 const { reglerVonDb, dbVonRegler } = await import('../public/production/fader_curve.js');
@@ -250,16 +251,17 @@ test('+ INSTRUMENT TRACK opens the instrument menu; a choice sends werkbank_spur
   const neuP = modulMit(['Bass']); neuP.spuren.push({ ...bk(2, 'bass-banddrive', 'sNeu'), name: 'bass-banddrive' });
   attrappe.antworten['POST /proj/aendern'] = AENDERN(neuP);
   w.zeige(); await ruhe();
-  let punkte = null;
-  w.ctx.oeffneMenue = (liste) => { punkte = liste; };
   const knopf = wurzel.querySelector('[data-w="spur-neu"]');
   assert.equal(knopf.textContent, '+ INSTRUMENT TRACK');
   assert.ok(!knopf.disabled);
   knopf.dispatch('click'); await ruhe();
-  const eintrag = punkte.find((x) => x.text === 'bass-banddrive');
-  assert.ok(eintrag, 'the Cypher Modular graphs are listed');
-  assert.equal(posts().length, 0, 'opening the menu sends nothing');
-  eintrag.aktion(); await ruhe();
+  const wahl = attrappe.body.children.find((c) => /\biw\b/.test(c.className ?? ''));
+  assert.ok(wahl, 'the shared instrument picker opens');
+  assert.deepEqual(wahl.querySelectorAll('.iw-zeile').map((e) => e.querySelector('.iw-name').textContent).filter((t) => t.startsWith('bass') || t.startsWith('drums')), ['bass-banddrive', 'drums-909'], 'the Cypher Modular graphs are listed');
+  assert.equal(posts().length, 0, 'opening the picker sends nothing');
+  const feld = wahl.querySelector('.iw-suche'); feld.value = 'bass-band'; feld.dispatch('input');
+  feld.dispatch('keydown', { key: 'Enter' }); await ruhe();
+  assert.ok(!instrumentWahlOffen(), 'a choice closes the picker');
   assert.deepEqual(posts().at(-1).koerper.befehle, [{ befehl: 'werkbank_spur_neu', name: 'bass-banddrive', geraet: { art: 'intern', name: 'bk', graph: 'bass-banddrive' }, loop_beats: 16 }]);
   assert.equal(w.ctx.st.wahl, 'sNeu');
 });
@@ -270,9 +272,8 @@ test('at eight instrument tracks the add button is disabled with its title', asy
   const knopf = wurzel.querySelector('[data-w="spur-neu"]');
   assert.ok(knopf.disabled);
   assert.equal(knopf.getAttribute('title'), 'A module holds 8 instrument tracks');
-  let offen = false; w.ctx.oeffneMenue = () => { offen = true; };
   knopf.dispatch('click'); await ruhe();
-  assert.ok(!offen);
+  assert.ok(!instrumentWahlOffen());
 });
 
 test('a row keeps its controls across a project change and follows the new values', async () => {

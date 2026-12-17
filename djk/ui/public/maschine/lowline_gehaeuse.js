@@ -1,5 +1,5 @@
-// LOWLINE housing (bass machine, one track `M<place>.1`): the head line (name, tempo, bank 1..16, START, STOP, REC, ODUB, UNDO PASS, CHAIN, COPY, CLEAR,
-// and the pattern fields direction, length, swing), the sound field k1..k21 drawn from the panel `lowline-stimme` (names, readouts, selectors as selects),
+// LOWLINE housing (bass machine, one track `M<place>.1`): the head line (name, tempo, bank 1..16, START, STOP, CHAIN, COPY, CLEAR,
+// and the pattern fields direction, length, swing) and the play-in bar (recording_leiste.js: REC, ODUB, UNDO PASS, UNDO, REDO, raster, STRENGTH, SWING, START, CLICK), the sound field k1..k21 drawn from the panel `lowline-stimme` (names, readouts, selectors as selects),
 // the step row with its editor (lowline.js) and the strip of the track with the master column. TO DECK and TO STUDIO stay in the frame (gross.js).
 // baueLowlineGehaeuse(slot, ctx) -> { zeichne(), schliesse(), gehalten() }; ctx is the face context of gross.js (platz, stand(), projekt(), editMuster(),
 // sende, melde, live?(key, value, track), beat(), bpm(), fokus?(id), seite, beiAenderung?()).
@@ -16,7 +16,10 @@ import { baueKetteTaste } from './chain_key.js';
 import { baueMusterTasten } from './pattern_key.js';
 import { gesteEnde } from './write.js';
 import { maschineAnsicht, bearbeitZiel } from './model.js';
-import { baueLowlineFace, baueZellenSchreiber, LL_BAHNEN, stufeVon, stufenPos } from './lowline.js';
+import { baueLowlineFace, baueZellenSchreiber, bauePlatzVerlauf, LL_BAHNEN, stufeVon, stufenPos } from './lowline.js';
+import { verlaufTasten, verlaufSchluessel } from './pattern_history.js';
+import { schrittBeats, SCHRITT_VORGABE } from './schritt_grid.js';
+import { baueAufnahmeLeiste, pruefZelle } from './recording_leiste.js';
 
 export const LL_PANEL = 'lowline-stimme';
 const taste = (klasse, text, titel) => { const b = el('button', klasse, text); b.setAttribute('type', 'button'); if (titel) b.title = titel; return b; };
@@ -25,7 +28,7 @@ const EPS = 1e-6;
 const panelHol = new Map();   // panel name -> Promise<{panel, regler} | null>, read once per page load
 /** For tests: forget the cached panels. */
 export function vergissPanel() { panelHol.clear(); }
-function holePanel(name) {
+export function holePanel(name) {
   if (!panelHol.has(name)) panelHol.set(name, (async () => {
     try {
       const r = await fetch(`/graphen/panel?name=${encodeURIComponent(name)}`);
@@ -41,27 +44,27 @@ function holePanel(name) {
 const stufenZahl = (c) => (Array.isArray(c.scale?.labels) && c.scale.labels.length > 1 ? c.scale.labels.length : 0);
 
 export function baueLowlineGehaeuse(slot, ctx) {
-  let zu = false, streifenGebaut = false, modus = 'overdub', klangGebaut = false;
+  let zu = false, streifenGebaut = false, klangGebaut = false;
   const wurzel = el('div', 'll-gehaeuse');
   const kopf = el('div', 'll-kopf'), kopf1 = el('div', 'll-kopf-reihe'), kopf2 = el('div', 'll-kopf-reihe');
   const titel = el('span', 'll-titel', 'LOWLINE'), tempo = el('span', 'll-tempo', '–');
+  const raster = el('span', 'll-raster', '1/32'); raster.hidden = true; raster.title = 'Step grid of the edited pattern: 1/32 (GRID in the pattern fields)';   // shown only on a fine cell
   const bank = el('div', 'll-bank');
-  const startTaste = taste('ll-start', 'START', 'Start the track with the selected pattern');
-  const stoppTaste = taste('ll-stopp', 'STOP', 'Stop the track at the grid');
-  const recTaste = taste('ll-rec', 'REC', 'Record what you play on the keyboard into the running pattern');
-  const modusTaste = taste('ll-modus', 'ODUB', 'Overdub: notes are added to the pattern');
-  const undoPass = taste('ll-undo-pass', 'UNDO PASS', 'Take back the newest recorded pass');
+  const startTaste = taste('tb ll-start tb-play', 'START', 'Start the track with the selected pattern');
+  const stoppTaste = taste('tb ll-stopp tb-stop', 'STOP', 'Stop the track at the grid');
+  const undo = taste('tb ll-undo', 'UNDO', 'Take back the last edit of the pattern (Ctrl+Z)'), redo = taste('tb ll-redo', 'REDO', 'Do the edit again (Ctrl+Shift+Z)');
   const klang = el('div', 'll-klang'), schritteSlot = el('div', 'll-schritte-slot');
   const unten = el('div', 'll-unten'), streifenSlot = el('div', 'll-streifen'), masterSlot = el('div', 'll-master');
-  kopf.append(kopf1, kopf2);
+  kopf.append(kopf1, kopf2);   // the play-in bar (REC, ODUB, UNDO PASS, raster, STRENGTH, SWING, START, CLICK) joins as the third row
   unten.append(streifenSlot, masterSlot);
   wurzel.append(kopf, klang, schritteSlot, unten);
   slot.append(wurzel);
 
   const stand = () => ctx.stand();
   const spur0 = () => stand()?.spuren?.[0] ?? null;
+  // touching the housing makes its track the controller focus (the REC key does too); the head carries the id for the CTL mark (ctl_track_marker.js)
+  wurzel.addEventListener('pointerdown', () => { const id = spur0()?.spur_id; if (id) ctx.fokus?.(id); });
   const aufn = () => spur0()?.aufnahme ?? null;
-  const modusJetzt = () => aufn()?.modus ?? modus;
   const eigeneSeite = {};   // the pin without ctx.seite
   const pin = () => { const e = ctx.seite ? (ctx.seite.einheiten ??= {}) : eigeneSeite; return (e[1] ??= { gewaehlt: null }); };
   const lauf = () => spur0()?.lauf ?? null;
@@ -69,18 +72,27 @@ export function baueLowlineGehaeuse(slot, ctx) {
   const ansicht = () => maschineAnsicht(stand(), ctx.platz).spuren[0] ?? null;
   const redraw = () => { if (ctx.beiAenderung) ctx.beiAenderung(); else zeichne(); };
   const w = baueZellenSchreiber(ctx, mSlot, redraw);
-  const face = baueLowlineFace(schritteSlot, ctx, w);
+  // UNDO / REDO of the pattern (pattern_history.js): every hand edit of the step face and COPY / CLEAR of the edited pattern keep the cell before them;
+  // recorded passes stay with UNDO PASS, the knobs of the cell stay as the hand left them. The history belongs to place + track + pattern slot.
+  const hist = bauePlatzVerlauf(ctx, w);
+  const face = baueLowlineFace(schritteSlot, ctx, w, hist);
 
   // ---------- head line ----------
-  const kette = baueKetteTaste({ klasse: 'll-kette', titel: 'Chain: press pattern keys, press again to launch them in turn (Esc clears)',
+  const kette = baueKetteTaste({ klasse: 'll-kette tb', titel: 'Chain: press pattern keys, press again to launch them in turn (Esc clears)',
     sende: (liste) => ctx.sende('/maschine/start', { platz: ctx.platz, kette: liste, spur: 1 }), stand: () => spur0()?.kette ?? null,
     beiAn: () => kopie.escape(), beiAenderung: () => zeichne() });
-  const kopie = baueMusterTasten({ klasse: 'll-kopie', beiAn: () => kette.escape(), beiAenderung: () => zeichne(),
-    sende: (daten) => ctx.sende('/maschine/muster', { platz: ctx.platz, ...daten, spur: 1, nach_spur: 1 }),
+  const kopie = baueMusterTasten({ klasse: 'll-kopie tb', beiAn: () => kette.escape(), beiAenderung: () => zeichne(),
+    sende: (daten) => {
+      // CLEAR or COPY onto a pattern of this track: the cell before it is kept for UNDO of that pattern (taken out again when the server refuses)
+      const ziel = daten.aktion === 'leeren' ? daten.muster : daten.nach;
+      const vorher = ziel === mSlot() ? w.zelle() : (w.spurObjekt()?.mzellen?.[ziel - 1] ?? null);
+      const zurueck = daten.aktion === 'leeren' && !vorher ? null : hist.merke(verlaufSchluessel(ctx.platz, 1, ziel, ctx.stand?.()?.gruppe_id), vorher);
+      return Promise.resolve(ctx.sende('/maschine/muster', { platz: ctx.platz, ...daten, spur: 1, nach_spur: 1 })).then((r) => { if (!r?.ok) zurueck?.(); return r; });
+    },
     markiere: (r) => bankTasten?.forEach((b, i) => b.classList.toggle('quelle', r === i + 1)) });
-  kopie.kopieren.classList.add('ll-kopie'); kopie.leeren.classList.add('ll-leeren');
+  kopie.kopieren.classList.add('ll-kopie'); kopie.leeren.classList.add('ll-leeren', 'tb-gefahr');
   const bankTasten = Array.from({ length: 16 }, (_, i) => {
-    const r = i + 1, b = taste('ll-muster', String(r), `Pattern ${r}`);
+    const r = i + 1, b = taste('ll-muster tb tb-fuellt', String(r), `Pattern ${r}`);
     b.dataset.muster = String(r);
     b.addEventListener('click', (e) => {
       if (kopie.nimm(r) || kette.nimm(r)) return;
@@ -94,20 +106,19 @@ export function baueLowlineGehaeuse(slot, ctx) {
   });
   startTaste.addEventListener('click', () => ctx.sende('/maschine/start', { platz: ctx.platz, muster: mSlot(), spur: 1 }));
   stoppTaste.addEventListener('click', () => ctx.sende('/maschine/stopp', { platz: ctx.platz, spur: 1 }));
-  recTaste.addEventListener('click', () => {
-    if (aufn()) { face.recAus().then(() => ctx.sende('/maschine/aufnahme', { platz: ctx.platz, spur: 1, an: false })); return; }
-    ctx.sende('/maschine/aufnahme', { platz: ctx.platz, spur: 1, an: true, modus });
-    const id = spur0()?.spur_id;
-    if (id) ctx.fokus?.(id);
-  });
-  modusTaste.addEventListener('click', () => {
-    modus = modusJetzt() === 'ersetzen' ? 'overdub' : 'ersetzen';
-    if (aufn()) ctx.sende('/maschine/aufnahme', { platz: ctx.platz, spur: 1, an: true, modus });
-    zeichne();
-  });
-  undoPass.addEventListener('click', () => { if (!undoPass.disabled) ctx.sende('/maschine/aufnahme_zurueck', { platz: ctx.platz, spur: 1 }); });
-  kopf1.append(titel, tempo, bank);
-  kopf2.append(startTaste, stoppTaste, recTaste, modusTaste, undoPass, kette.knoten, kopie.kopieren, kopie.leeren, face.felder);
+  kopf1.append(titel, tempo, raster, bank);
+  undo.addEventListener('click', () => { if (!undo.disabled) hist.zurueck(); });
+  redo.addEventListener('click', () => { if (!redo.disabled) hist.vor(); });
+  // the play-in bar of the track (recording_leiste.js): REC, ODUB/REPL, UNDO PASS, then UNDO / REDO of the hand edits, the raster, STRENGTH, SWING, START, CLICK
+  const leiste = baueAufnahmeLeiste({ platz: ctx.platz, nr: 1, sende: ctx.sende, stand: () => stand(), pruef: () => pruefZelle(w.spurObjekt(), lauf()), editSlot: () => mSlot(),
+    klassen: { reihe: 'll-rec-reihe', rec: 'll-rec', modus: 'll-modus', undoPass: 'll-undo-pass' }, nachTasten: [undo, redo],
+    vorAus: () => face.recAus(), beiScharf: () => { const id = spur0()?.spur_id; if (id) ctx.fokus?.(id); } });
+  kopf2.append(startTaste, stoppTaste, kette.knoten, kopie.kopieren, kopie.leeren, face.felder);
+  kopf.append(leiste.knoten);
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y anywhere in the housing (not in a field, not while REC is lit)
+  wurzel.tabIndex = -1; wurzel.setAttribute('tabindex', '-1');   // a click on a blank spot keeps the focus in the housing
+  verlaufTasten(wurzel, { aus: () => ctx.projektUndo === true, bereit: (a) => !aufn() && (a === 'zurueck' ? hist.kannZurueck() : hist.kannVor()),
+    zurueck: () => hist.zurueck(), vor: () => hist.vor() });
   wurzel.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && (kopie.escape() || kette.escape())) { e.preventDefault?.(); e.stopPropagation?.(); }
   });
@@ -224,18 +235,17 @@ export function baueLowlineGehaeuse(slot, ctx) {
   function zeichne() {
     if (zu) return;
     w.abgleich();
+    kopf.dataset.ctlSpuren = spur0()?.spur_id ?? '';
     const bpm = ctx.bpm?.();
     tempo.textContent = Number.isFinite(bpm) ? `${Math.round(bpm * 10) / 10} BPM` : '–';
+    raster.hidden = !(schrittBeats(w.zelle()) < SCHRITT_VORGABE - EPS);
     const a = aufn(), scharf = a !== null;
-    recTaste.classList.toggle('an', scharf); recTaste.setAttribute('aria-pressed', String(scharf));
-    modusTaste.textContent = modusJetzt() === 'ersetzen' ? 'REPL' : 'ODUB';
-    modusTaste.title = modusJetzt() === 'ersetzen' ? 'Replace: the first pass clears the pattern, then notes are added'
-      : 'Overdub: notes are added to the pattern';
-    undoPass.disabled = !(a?.schritte > 0);
+    leiste.zeichne();
+    undo.disabled = scharf || !hist.kannZurueck(); redo.disabled = scharf || !hist.kannVor();
     const ans = ansicht(), be = mSlot(), l = lauf();
     bankTasten.forEach((b, i) => {
       const m = ans?.muster?.[i], wartetAuf = m?.zustand === 'spielt' && l?.aendert === true;
-      b.className = `ll-muster ${m?.zustand ?? 'leer'}${i + 1 === be ? ' bearbeitet' : ''}${wartetAuf ? ' aendert' : ''}`;
+      b.className = `ll-muster tb tb-fuellt ${m?.zustand ?? 'leer'}${i + 1 === be ? ' bearbeitet' : ''}${wartetAuf ? ' aendert' : ''}`;
       b.title = wartetAuf ? 'Your edit sounds from the next pass' : `Pattern ${i + 1}`;
       b.setAttribute('aria-pressed', String(m?.zustand === 'spielt'));
       if (m?.farbe) b.style.setProperty('--ma-farbe', m.farbe);
@@ -249,7 +259,7 @@ export function baueLowlineGehaeuse(slot, ctx) {
   function schliesse() {
     if (zu) return;
     zu = true;
-    face.schliesse(); streifen.schliesse(); master.schliesse();
+    leiste.schliesse(); face.schliesse(); streifen.schliesse(); master.schliesse();
     wurzel.remove();
   }
   return { zeichne, schliesse, gehalten: () => false };

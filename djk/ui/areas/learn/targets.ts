@@ -3,6 +3,8 @@
 //  - 'schalter': a switch of the control table (kill, PFL, mute ...): driven by a button or pad with art "taste", a press toggles it;
 //  - 'aktion': a deck action (play, cue, hot cue, loop, jump): driven by a button or pad with art "taste", a press starts it, the release is passed on.
 // The kern loader (djk/core/hand/src/mapping.cpp) takes the same strings and the same art per kind: art_passt lines 152-187.
+// Live recorder actions (`aufnahme/<aktion>`, live play-in K3/S6): the kern loader takes six names, reports a press as /e/seitenziel and the page server carries it out
+// against the unit in front (areas/lernziele/recording.ts). They are targets of kind 'aktion' (a button or pad, art "taste"), never of a knob.
 // Deck actions: the loader also accepts loop_laenge, nudge, tap, laden and hotcue_setzen/1..8, but nothing runs them yet, so they
 // stay out (a button that does nothing is worse than none). play, cue, roll/<beats> and slip run in the kern (roll: a press starts it, the release
 // ends it; slip: a press toggles); hotcue/1..8, loop, sprung_plus and sprung_minus are reported by the kern as /e/seitenziel and carried out by the
@@ -11,6 +13,7 @@ import { reglerInfo } from '../../../conductor/src/controls_info.ts';
 import { PFAD } from '../../hand_operation.ts';
 import { STEMS } from '../../project/stems.ts';
 import { ueberProjekt } from '../../server_kopf.ts';
+import { rackLernziel } from '../rack/lernziel.ts';
 
 export type ZielArt = 'regler' | 'schalter' | 'aktion';
 export type NachrichtTyp = 'cc' | 'note';
@@ -36,16 +39,35 @@ export function blendName(p: string): string | null {
 /** The stems that can blend today (a new instrument path exists for them), see areas/live/blend.ts. */
 export const BLEND_STEMS: readonly string[] = ['drums', 'bass'];
 export const BLEND_PFADE: readonly string[] = ['A', 'B', 'C', 'D'].flatMap((o) => BLEND_STEMS.map((s) => `modul/${o}/blend/${s}`));
+/** The controls of the live recorder of a machine, in the order the learn picker lists them. The names are the closed list the kern loader takes (mapping.cpp). */
+export const AUFNAHME_AKTIONEN: readonly { name: string; text: string }[] = [
+  { name: 'rec', text: 'Record: arm or end the take' },
+  { name: 'rec_alle', text: 'Record all units: arm or end every take of the machine' },
+  { name: 'undo', text: 'Undo the last recorded pass' },
+  { name: 'quant_weiter', text: 'Quantisation: next raster' },
+  { name: 'start_weiter', text: 'Start mode: next (now, loop, count-in)' },
+  { name: 'klick', text: 'Click: on or off' },
+];
+export const AUFNAHME_PFADE: readonly string[] = AUFNAHME_AKTIONEN.map((a) => `aufnahme/${a.name}`);
+const AUFNAHME_MENGE = new Set(AUFNAHME_PFADE);
+/** The text of a live recorder target ("Undo the last recorded pass"), or null for any other path. */
+export const aufnahmeText = (p: string): string | null => AUFNAHME_AKTIONEN.find((x) => `aufnahme/${x.name}` === p)?.text ?? null;
+/** What a learned live recorder target is called in the learn list ("Live recorder: Undo the last recorded pass"), or null for any other path. */
+export function aufnahmeName(p: string): string | null {
+  const t = aufnahmeText(p);
+  return t === null ? null : `Live recorder: ${t}`;
+}
 const KNOPF = /\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/;
 
-/** The kind of a target path, or null when it is none of the three (unknown path, a graph knob outside bk/1..64, an action nobody runs). */
+/** The kind of a target path, or null when it is none of the three (unknown path, a graph knob outside bk/1..64, an action nobody runs). The live recorder actions are 'aktion'. */
 export function zielArt(p: unknown): ZielArt | null {
   if (typeof p !== 'string') return null;
   if (PFAD.test(p) && KNOPF.test(p)) return 'regler';
   if (BLEND.test(p)) return 'regler';
+  if (rackLernziel(p)) return 'regler';   // W1-F: a knob of the selected drum rack pad, run by the page server (areas/rack/learn.ts)
   const i = reglerInfo(p);
   if (i) return i.einheit === 'schalter' ? 'schalter' : 'regler';
-  return AKTIONS_MENGE.has(p) ? 'aktion' : null;
+  return AKTIONS_MENGE.has(p) || AUFNAHME_MENGE.has(p) ? 'aktion' : null;
 }
 
 /**

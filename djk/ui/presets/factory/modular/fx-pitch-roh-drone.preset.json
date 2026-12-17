@@ -5,12 +5,12 @@
  "geraet": "baukasten",
  "graph": "fx-pitch-roh",
  "werte": {
-  "knob1": 0.625,
+  "knob1": 0.5,
   "knob2": 0.0,
   "knob3": 0.7,
   "knob4": 0.5714,
-  "knob5": 0.9297,
-  "knob6": 0.7,
+  "knob5": 0.7891,
+  "knob6": 0.5,
   "knob7": 0.5
  },
  "beschreibung": {
@@ -31,12 +31,12 @@
    "outro"
   ],
   "energie": 3,
-  "text": "An octave down on every round trip, 67.5 ms delay, feedback 90 %, a 35 cent sweep, mix 70 %; the loop sinks into a mechanical drone."
+  "text": "An octave down on every round trip, 67.5 ms delay, feedback 72 %, a 35 cent sweep, mix 50 %; the loop sinks into a mechanical drone under the chord."
  },
  "tags": [
   "fx-pitch-roh"
  ],
- "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "notiz": "Set by the knob ranges of the graph (2026-12-05); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Feedback 90 % mit einer Oktave abwärts je Durchlauf, +3 dB Eingang und 70 % Mix ließ die Akkorde im Sub verschwinden (Energie unter 100 Hz 35 %, unter 200 Hz 62 %, Schwerpunkt 262 Hz, der Akkord kaum noch zu erkennen, DC-Versatz) -> Feedback 72 %, Eingang 0 dB, Mix 50 % (Sub 15 %, Schwerpunkt 475 Hz, der Akkord bleibt hörbar).",
  "angelegt": "2026-12-05T00:00:00.000Z",
- "geaendert": "2026-12-05T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

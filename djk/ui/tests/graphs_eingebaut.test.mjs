@@ -123,12 +123,13 @@ test('G1 an LFO with takt is tempo bound and carries its length in beats; a knob
   assert.equal(k.rate_hz, 2);
 });
 
-test('G1 lfo forms 5..9 carry their names (fall, fall3, mix3, rise3, noise); a wired form has no name; a wired takt is not listed', () => {
+test('G1 lfo forms 5..14 carry their names (fall, fall3, mix3, rise3, noise, duck, duck_soft, chop4, chop4_fall, curve); a wired form has no name; a wired ' +
+  'takt is not listed', () => {
   const g = (lfo, kanten = []) => G([{ id: 'o', art: 'saege' }, { id: 'l', art: 'lfo', rate: 2, ...lfo }, { id: 'f', art: 'svf', reso: 0 }, { id: 'k', art: 'regler', nr: 3, min: 0, max: 9 }],
     [{ von: 'note.hz', nach: 'o.hz' }, { von: 'o.aus', nach: 'f.x' }, { von: 'l.aus', nach: 'f.cutoff' }, { von: 'f.tp', nach: 'aus.l' }, ...kanten]);
-  const namen = ['sine', 'triangle', 'saw', 'square', 'random', 'fall', 'fall3', 'mix3', 'rise3', 'noise'];
+  const namen = ['sine', 'triangle', 'saw', 'square', 'random', 'fall', 'fall3', 'mix3', 'rise3', 'noise', 'duck', 'duck_soft', 'chop4', 'chop4_fall', 'curve'];
   namen.forEach((n, form) => assert.equal(frei(g({ form }))[0].form, n, `form ${form}`));
-  assert.equal(frei(g({ form: 12 }))[0].form, 'noise', 'clamped to the last form');
+  assert.equal(frei(g({ form: 15 }))[0].form, 'curve', 'clamped to the last form');
   const verdrahtet = frei(g({}, [{ von: 'k.aus', nach: 'l.form' }]));
   assert.equal(verdrahtet.length, 1);
   assert.equal(verdrahtet[0].form, undefined, 'a wired form is not one name');

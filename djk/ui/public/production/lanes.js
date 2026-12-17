@@ -2,7 +2,7 @@
 // formula as the core arr_auto.h and the server project/lane.ts, bound by core/tests/data/lane_ref.json), the drawing path, hit testing, and the limits
 // of a drag. The gestures live in lanes_operation.js.
 import { posVonDb, dbVonPos } from './fader_curve.js';
-import { ARTEN, parameterNamen, parameterVon, parameterLabel, makroFaehig, gemapptVon, hostName } from './inserts.js';
+import { ARTEN, parameterNamen, parameterVon, parameterLabel, makroFaehig, gemapptVon, hostName, bkKnopfName } from './inserts.js';
 import { klemme } from '../util.js';
 export const LANE_HOEHE = 48;
 export const WERT_MIN = -200, WERT_MAX = 6;          // project limits of the fader (dB); -200 is mute
@@ -161,7 +161,12 @@ export function bereich(ziel) {
 export const unbekanntesZiel = (lane) => !!lane && !(lane.ziel in ZIEL_ANZEIGE) && !kettenZiele.has(lane.ziel);
 // A lane no gesture may change: locked, or of a target this page does not know. The reason is the hint text key of LANEN_TEXT.
 export const laneSchutz = (lane) => (lane?.gesperrt ? 'gesperrt' : unbekanntesZiel(lane) ? 'unbekannt' : null);
-export const zielLabel = (ziel) => ZIEL_ANZEIGE[ziel]?.label ?? kettenZiele.get(ziel)?.label ?? String(ziel);
+// `spur` (optional): the track the target is shown for; a Baukasten knob target (geraet.k<n>) then carries the name its graph gives the knob ("Cutoff"), else "Knob n"
+export function zielLabel(ziel, spur = null) {
+  const m = spur?.geraet?.art === 'intern' && spur.geraet.name === 'bk' ? /^geraet\.k([1-9]|[1-5][0-9]|6[0-4])$/.exec(ziel) : null;
+  if (m) return bkKnopfName(spur.geraet.graph, Number(m[1]));
+  return ZIEL_ANZEIGE[ziel]?.label ?? kettenZiele.get(ziel)?.label ?? String(ziel);
+}
 export const istGeraetZiel = (ziel) => typeof ziel === 'string' && ziel.startsWith('geraet.');
 // does the device of this track own the device target? (the rule of passtGeraetZiel in project/model.ts: RB-338 four parameters, bk the knobs k1..k64)
 export const passtGeraetZiel = (ziel, spur) => {

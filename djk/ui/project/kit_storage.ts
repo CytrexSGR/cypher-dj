@@ -10,12 +10,14 @@ import { KIT_NAME } from './model.ts';
 import { kitsOrdnerVorgabe } from '../paths.ts';
 import { entpacke, packe, ZipFehler } from './zipwerk.ts';
 import { grundText } from '../http/reasons.ts';
-import { leseKit } from '../areas/proj/kits.ts';
+import { istFassungsKit, leseKit } from '../areas/proj/kits.ts';
 import { zaehleKitBezuege } from './kit_bezug.ts';
+import type { ProjektZugriff } from './kit_rendition.ts';
 import { wavKopf } from './recording.ts';
 import { freierKitName } from '../sampler/kit.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
 import { hatKlangParameter, rendereKlang, type KlangParam } from './kit_sound_render.ts';
+import { SCHEMA3_KOPF_SCHLUESSEL, SCHEMA3_SCHLUESSEL, pruefeSchema3Klang, pruefeSchema3Kopf } from './kit_schema3.ts';
 
 /** A refusal with HTTP code and reason code; `text` is one English sentence (never foreign text, that goes into `detail`). */
 export class KitFehler extends Error {
@@ -51,9 +53,19 @@ export function pruefeKitPegel(kit: Record<string, unknown>): string | null {
 export const kitPegelFaktor = (kit: { gain_db?: unknown }): number =>
   typeof kit.gain_db === 'number' && kit.gain_db !== 0 ? Math.fround(10 ** (kit.gain_db / 20)) : 1;
 
-/** Mirror of the schema 2 rules of kit.cpp lade_kit for one sound; null when fine, else the sentence. `kl` is the raw entry, `frames` already checked. */
+/** The schema a kit needs: 3 when any sound or the kit itself carries a schema 3 key (a pad parameter, `gruppen`, a humanize key), else 2 when a sound
+ *  carries a
+ *  schema 2 key, else 1 (ADR 024 amendment 2026-12: a writer writes schema 3 only when a schema 3 key is set,
+ *  so an untouched kit stays loadable by an older core). */
+export function kitSchemaVon(kit: { klaenge: readonly Record<string, unknown>[] } & Record<string, unknown>): 1 | 2 | 3 {
+  if (SCHEMA3_KOPF_SCHLUESSEL.some((k) => Object.hasOwn(kit, k)) || kit.klaenge.some((k) => SCHEMA3_SCHLUESSEL.some((key) => Object.hasOwn(k, key)))) return 3;
+  return kit.klaenge.some((k) => SCHEMA2_SCHLUESSEL.some((key) => Object.hasOwn(k, key))) ? 2 : 1;
+}
+
+/** Mirror of the schema 2 and 3 rules of kit.cpp lade_kit for one sound; null when fine, else the sentence. `kl` is the raw entry, `frames` already checked. */
 export function pruefeKlangParameter(kl: Record<string, unknown>, note: number, frames: number, schema: number): string | null {
   const wer = `note ${note}: `;
+  if (schema < 3) for (const key of SCHEMA3_SCHLUESSEL) if (Object.hasOwn(kl, key)) return `${wer}${key} exists only in schema 3`;
   if (schema < 2) {
     for (const key of SCHEMA2_SCHLUESSEL) if (Object.hasOwn(kl, key)) return `${wer}${key} exists only in schema 2`;
     return null;
@@ -74,6 +86,7 @@ export function pruefeKlangParameter(kl: Record<string, unknown>, note: number, 
     if (!Array.isArray(t) || t.length !== 2 || !Number.isInteger(t[0]) || !Number.isInteger(t[1])) return `${wer}tasten is not [lo, hi]`;
     if (!(t[0] >= 0 && t[0] <= note && note <= t[1] && t[1] <= 127)) return `${wer}tasten [${t[0]}, ${t[1]}] does not hold the note or lies outside 0..127`;
   }
+  if (schema >= 3) { const g = pruefeSchema3Klang(kl, note, frames); if (g !== null) return `${wer}${g}`; }
   return null;
 }
 
@@ -109,9 +122,16 @@ async function pruefeIntern(ordner: string): Promise<Pruefung> {
     return kaputt('kit.json is not readable JSON');
   }
   const k = j as { schema?: unknown; klaenge?: unknown };
-  if (typeof j !== 'object' || j === null || (k.schema !== 1 && k.schema !== 2)) return kaputt('kit.json must be an object with schema 1 or 2');
+  if (typeof j !== 'object' || j === null || (k.schema !== 1 && k.schema !== 2 && k.schema !== 3)) {
+    return kaputt('kit.json must be an object with schema 1, 2 or 3');
+  }
   if (!Array.isArray(k.klaenge) || k.klaenge.length === 0) return kaputt('kit.json needs a non-empty list "klaenge"');
   { const g = pruefeKitPegel(k as Record<string, unknown>); if (g !== null) return kaputt(g); }
+  if (k.schema !== 3) {
+    const key = SCHEMA3_KOPF_SCHLUESSEL.find((x) => x !== 'gruppen' && Object.hasOwn(k, x));
+    if (key) return kaputt(`${key} exists only in schema 3`);
+  }
+  else { const g = pruefeSchema3Kopf(k as Record<string, unknown>); if (g !== null) return kaputt(g); }
   const noten = new Set<number>(), dateien: string[] = [];
   let bytes = 0;
   for (const e of k.klaenge as unknown[]) {
@@ -184,7 +204,7 @@ function listeEin(wurzel: string, quelle: KitZeile['quelle']): KitZeile[] {
   for (const name of namen) {
     if (!KIT_NAME.test(name)) continue;
     const n = leseKit(path.join(wurzel, name));
-    if (n !== null) aus.push({ name, pads: n, quelle });
+    if (n !== null && !istFassungsKit(path.join(wurzel, name))) aus.push({ name, pads: n, quelle });   // a frozen version is no kit to pick
   }
   return aus;
 }
@@ -304,7 +324,7 @@ export async function exportiereKit(name: string, quelle: 'global' | 'projekt', 
 
 // ---- browser plan 5, task 3: rename, copy, delete, preview ----
 
-export type VerwaltungsOpt = KitOpt & { projekteWurzel?: string; quelle?: 'global' | 'projekt'; projektOrdner?: string | null };
+export type VerwaltungsOpt = KitOpt & { projekteWurzel?: string; quelle?: 'global' | 'projekt'; projektOrdner?: string | null; zugriff?: ProjektZugriff };
 
 /** Slugs of all projects (under `projekteWurzel`) whose project.json names the kit; an unreadable project.json is skipped. */
 export function kitBenutzer(name: string, projekteWurzel: string): string[] {

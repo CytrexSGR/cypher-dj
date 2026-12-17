@@ -23,9 +23,9 @@ test('G6 every place type says what opens its strip', () => {
   assert.match(streifenZuHinweis('A', 'deck/1', 'loops', -90), /its whole loops place is silent.*regler deck\/1\/fader -8 4/);
   assert.match(streifenZuHinweis('B', 'deck/2', 'stems', -90), /its whole stems place.*regler deck\/2\/fader -8 4/);
   assert.match(streifenZuHinweis('D', 'pad/2', 'leer', -90), /its whole empty place.*regler pad\/2\/fader -8 4/);
-  assert.match(streifenZuHinweis('B', 'deck/2', 'seq', -90), /SEQ deck with no track loaded opens as a ramp, e\.g\. regler deck\/2\/fader -8 4; with a track it needs a valid hearing check \(hoeren\)/);
+  assert.match(streifenZuHinweis('B', 'deck/2', 'seq', -90), /SEQ deck opens as a ramp, e\.g\. regler deck\/2\/fader -8 4, no hearing check needed/);
   assert.match(streifenZuHinweis('A', 'deck/1', 'maschine', -90), /its whole machine place is silent.*regler deck\/1\/fader -8 4/);
-  assert.match(streifenZuHinweis('A', 'deck/1', 'spur', -90), /needs a valid hearing check \(hoeren\) before its strip opens/);
+  assert.match(streifenZuHinweis('A', 'deck/1', 'spur', -90), /open the strip as a ramp, e\.g\. regler deck\/1\/fader -8 4; no hearing check is needed/);
 });
 
 test('G6 an open strip, a strip just above the line and a missing level are quiet; the line itself speaks', () => {
@@ -39,4 +39,12 @@ test('G6 two closed places give one line each, named by their letters', () => {
   assert.equal(h.length, 2);
   assert.match(h[0], /^place B: .*regler deck\/2\/fader -8 4/);
   assert.match(h[1], /^place D: .*its whole machine place.*regler pad\/2\/fader -8 4/);
+});
+
+test('RAWLINE: ueberblick names the machine type of a place as rawline, in plaetze (inhalt) and in maschinen', () => {
+  const maschine = { 1: null, 2: { typ: 'rawline', gruppe_id: 'g2', spuren: [] }, 3: { typ: 'lowline', gruppe_id: 'g3', spuren: [] } };
+  const j = baueUeberblick({ ...leer, lage: lage(['leer', 'maschine', 'maschine', 'leer'], {}), maschine });
+  assert.equal(j.plaetze[1].inhalt, 'rawline');
+  assert.equal(j.plaetze[2].inhalt, 'lowline');
+  assert.deepEqual(j.maschinen.map((m) => [m.platz, m.typ]), [['B', 'rawline'], ['C', 'lowline']]);
 });

@@ -104,3 +104,25 @@ test('/erz/cc: a lone CC is a protocol error; in a bundle it is counted, replace
   assert.equal(fehler().length, fehlerVor + 1, 'a bundle with 65 CCs is refused as protocol error');
   assert.equal(quittungen().length, vorher + 1, 'the refused 65-CC bundle gives no receipt');
 });
+
+test('/erz/pad: a single message; strom 1..16, note 0..255 and velocity 0..1 are accepted, anything else is a protocol error', () => {
+  const r = fahre([
+    sende(1000, ['/erz/strom', 'hsis', 1, 'erzeuger', 1, 'midi:1:1']),
+    erwarte(3000, q(1, 'erzeuger', 3)),
+  ], { cfg });
+  gruen(r);
+  const K = r.kern;
+  const aus = [];
+  K.sendeFn = (m) => aus.push(m);
+  const fehler = () => aus.filter((m) => m.adresse === '/e/protokollfehler').map((m) => m.werte);
+  K.empfange(kodiere('/erz/pad', 'iif', [1, 36, 0.8]));
+  K.empfange(kodiere('/erz/pad', 'iif', [16, 255, 0]));
+  assert.deepEqual(fehler(), [], 'valid pad hits give no error');
+  assert.equal(K.erz.pads.length, 2, 'the mock records both hits');
+  for (const schlecht of [[0, 36, 0.5], [17, 36, 0.5], [1, -1, 0.5], [1, 256, 0.5], [1, 36, 1.5], [1, 36, -0.1], [1, 36, NaN]]) {
+    K.empfange(kodiere('/erz/pad', 'iif', schlecht));
+  }
+  assert.equal(fehler().length, 7, 'each bad hit is a protocol error');
+  assert.ok(fehler().every((w) => w[0] === '/erz/pad' && w[1] === 'protokoll'));
+  assert.equal(K.erz.pads.length, 2, 'refused hits are not recorded');
+});

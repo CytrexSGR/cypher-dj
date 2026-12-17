@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  RASTER_M, TYP_WORT, maschineAnsicht, laufEreignis, werteEreignis, bearbeitMuster, bearbeitZiel, aufnahmeEreignis, ketteEreignis, laufSchritt,
+  RASTER_M, TYP_WORT, maschineAnsicht, laufEreignis, werteEreignis, bearbeitMuster, bearbeitZiel, aufnahmeEreignis, einspielEreignis, ketteEreignis, laufSchritt,
 } from '../public/maschine/model.js';
 import { RASTER, farbeVon } from '../public/loopdeck/model.js';
 import { notenDiff } from '../public/maschine/notes_diff.js';
@@ -16,7 +16,7 @@ const eintrag = (typ, spuren, lauf = lauf0(), extra = {}) => ({ gruppe_id: 'g1',
 test('constants: grid list extends the loop deck list, type words', () => {
   assert.deepEqual(RASTER_M, [...RASTER, ['ende', 'END']]);
   assert.deepEqual(RASTER_M.map(([w]) => w), ['1/4', '1/2', '1', 'takt', '4takte', 'ende']);
-  assert.deepEqual(TYP_WORT, { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', frei: 'FREE BOX' });
+  assert.deepEqual(TYP_WORT, { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', rawline: 'RAWLINE', frei: 'FREE BOX' });
 });
 
 test('rb338: cells in slots 1 and 3, playing 1, pending 3', () => {
@@ -185,6 +185,44 @@ test('aufnahme event updates the unit', () => {
   assert.equal(aufnahmeEreignis(stand, { platz: 1, spur: 1 }), false, 'no field');
 });
 
+test('aufnahme event keeps the whole take (ghosts, count-in, pass)', () => {
+  const stand = { 1: { typ: 'lowline', lauf: lauf0(), spuren: [{ spur_id: 'a', lauf: lauf0() }] } };
+  const take = { modus: 'overdub', offen: 1, schritte: 0, pass: 2, einzaehl: 3, geister: [{ schritt: 4, ton: 40 }], quant: { raster: '1/16' }, start: 'vorz', klick: true };
+  assert.equal(aufnahmeEreignis(stand, { platz: 1, spur: 1, aufnahme: take }), true);
+  assert.deepEqual(stand[1].spuren[0].aufnahme, take);
+  assert.equal(aufnahmeEreignis(stand, { platz: 1, spur: 1, aufnahme: { ...take, einzaehl: 2 } }), true, 'the count-in moved');
+  assert.equal(stand[1].spuren[0].aufnahme.einzaehl, 2);
+});
+
+test('aufnahme event carries letzter_take: it outlives the take (the end of a take only clears aufnahme)', () => {
+  const stand = { 1: { typ: 'lowline', lauf: lauf0(), spuren: [{ spur_id: 'a', lauf: lauf0() }] } };
+  const take = { modus: 'overdub', offen: 0, schritte: 1 };
+  assert.equal(aufnahmeEreignis(stand, { platz: 1, spur: 1, aufnahme: take, letzter_take: true }), true);
+  assert.equal(stand[1].spuren[0].letzter_take, true);
+  assert.equal(aufnahmeEreignis(stand, { platz: 1, spur: 1, aufnahme: take, letzter_take: true }), false, 'no change');
+  assert.equal(aufnahmeEreignis(stand, { platz: 1, spur: 1, aufnahme: null, letzter_take: true }), true, 'take ended, the newest take stays');
+  assert.equal(stand[1].spuren[0].aufnahme, null); assert.equal(stand[1].spuren[0].letzter_take, true);
+  assert.equal(aufnahmeEreignis(stand, { platz: 1, spur: 1, aufnahme: null, letzter_take: false }), true, 'dropped (a hand edit)');
+  assert.equal(stand[1].spuren[0].letzter_take, false);
+  assert.equal(aufnahmeEreignis(stand, { platz: 1, spur: 1, aufnahme: null }), false, 'an event without the field leaves it');
+});
+
+test('einspiel event sets the setting of one unit; the click goes to every unit of every place', () => {
+  const stand = { 1: { typ: 'takt16', lauf: lauf0(), spuren: [{ spur_id: 'a', lauf: lauf0() }, { spur_id: 'b', lauf: lauf0(), einspiel: { quant: { raster: 'off' }, start: 'sofort', klick: false } }] },
+    2: { typ: 'lowline', lauf: lauf0(), spuren: [{ spur_id: 'c', lauf: lauf0(), einspiel: { quant: { raster: '1/8' }, start: 'loop', klick: false } }] } };
+  const n = { quant: { raster: '1/16', staerke: 80, swing: 'M', vel: 'hart' }, start: 'vorz', klick: true };
+  assert.equal(einspielEreignis(stand, { platz: 1, spur: 1, einspiel: n }), true);
+  assert.deepEqual(stand[1].spuren[0].einspiel, n);
+  assert.equal(stand[1].spuren[1].einspiel.klick, true, 'the click is one switch of the studio');
+  assert.equal(stand[1].spuren[1].einspiel.quant.raster, 'off', 'the rest of the other unit stays');
+  assert.equal(stand[2].spuren[0].einspiel.klick, true);
+  assert.equal(stand[2].spuren[0].einspiel.start, 'loop');
+  assert.equal(einspielEreignis(stand, { platz: 1, spur: 1, einspiel: { ...n, quant: { ...n.quant } } }), false, 'no change');
+  assert.equal(einspielEreignis(stand, { platz: 1, spur: 5, einspiel: n }), false, 'unknown unit');
+  assert.equal(einspielEreignis(stand, { platz: 9, spur: 1, einspiel: n }), false, 'unknown place');
+  assert.equal(einspielEreignis(stand, { platz: 1, spur: 1 }), false, 'no field');
+});
+
 test('kette event updates machine and units', () => {
   const stand = { 1: { typ: 'rb338', lauf: lauf0(), kette: null, spuren: [{ spur_id: 'a', lauf: lauf0(), kette: null }, { spur_id: 'b', lauf: lauf0() }] } };
   const k = { maschine: { muster: [1, 1, 2], pos: 0 }, spuren: [null, { muster: [3], pos: 0 }] };
@@ -199,4 +237,25 @@ test('kette event updates machine and units', () => {
   assert.equal(ketteEreignis(stand, { platz: 2, kette: k }), false, 'unknown place');
   assert.equal(ketteEreignis(stand, { platz: 1 }), false, 'no field');
   assert.equal(maschineAnsicht(null, 1).kette, null);
+});
+
+test('S-FEIN: laufSchritt counts in the step of the cell; without schritt it equals the old rule', () => {
+  const alt = (lauf, zelle, beat) => {   // copy of the code before the change
+    if (!lauf || lauf.muster == null || !zelle || beat == null || !Number.isFinite(beat)) return null;
+    if (beat < lauf.ab_beat) return null;
+    const P = zelle.laenge_beats / (zelle.tempo_faktor ?? 1), L = zelle.laenge_beats * 4;
+    if (!(P > 0)) return null;
+    return Math.floor((((beat - lauf.ab_beat) % P + P) % P) / P * L);
+  };
+  const lauf = { muster: 1, ab_beat: 8, wartend: null, durchlauf: 0 };
+  let n = 0;
+  for (const z of [{ laenge_beats: 4 }, { laenge_beats: 2 }, { laenge_beats: 4, tempo_faktor: 2 }, { laenge_beats: 8, tempo_faktor: 0.5 }, { laenge_beats: 0 }, null])
+    for (const beat of [7, 8, 8.1, 9, 9.99, 11.99, 12.1, 15.3, 20, null, NaN]) { assert.equal(laufSchritt(lauf, z, beat), alt(lauf, z, beat)); n++; }
+  assert.ok(n > 60);
+  const z32 = { laenge_beats: 4, schritt: 0.125 };
+  assert.equal(laufSchritt(lauf, z32, 9.0), 8);
+  assert.equal(laufSchritt(lauf, z32, 11.99), 31);
+  assert.equal(laufSchritt(lauf, z32, 12.1), 0);
+  assert.equal(laufSchritt(lauf, { ...z32, tempo_faktor: 2 }, 9.0), 16);
+  assert.equal(laufSchritt(lauf, { laenge_beats: 4, schritt: 0.5 }, 9.0), 2);
 });

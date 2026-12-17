@@ -1,7 +1,7 @@
 // The Strudel fields a stream generator carries into the core (window.mjs) and the rule that says which others are deaf. No imports on purpose:
 // the page server reads this file too (it must not load Strudel), so it can name a deaf field at the moment of a write, before the first bar has played.
 // Its only import is fields_table.mjs (pure, JSON data only).
-import { rolleVon, pruefeFelder } from './fields_table.mjs';
+import { rolleVon, pruefeFelder, SENDS_AKTIV, NUR_STROM_FX, SENDS, istStromFx } from './fields_table.mjs';
 
 // Scheibe 3 (§4.8 Parameter-Schwanz): Strudel-Felder, die als Paar (nr, wert) an /erz/ev gehen, mit ihrer Vorgabe.
 export const PARAMETER = [['begin', 0], ['end', 1]];
@@ -14,7 +14,28 @@ export const BEKANNT_MIDI = new Set(['s', 'n', 'gain', 'velocity', 'note', 'freq
 // a MIDI port); a graph stream (the core counts the CC, no effect) and a kit stream keep them deaf.
 export const CC_FELDER = new Set(['ccn', 'ccv']);
 export const ccWirkt = (midi, tabelle = null) => !!midi && tabelle?.instrument?.art !== 'graph';
-export const BEKANNT_KIT = new Set([...BEKANNT_MIDI, ...PARAMETER_KIT.map(([k]) => k)]);
+
+// Rack W2-D: the sound fields of a kit stream, Strudel hap key -> name of the tail code (contract/osc_addresses.ts ERZ_PARAMETER, codes 80..107). A pair is sent
+// exactly when the hap carries the key; an absent key means "the pad default applies in the core" (the generator never infers pad defaults). `gain` (times
+// `postgain`), `ftype` (strings) and the wire flag `variante` (an explicit `n`) have their own rule in kit_paare.mjs. Strudel has already resolved its aliases
+// (.lpf -> cutoff, .hpf -> hcutoff, .bpf -> bandf, .size -> roomsize), so these are the hap keys.
+export const KIT_FELDER = [
+  ['pan', 'pan'], ['cutoff', 'cutoff'], ['resonance', 'resonance'], ['hcutoff', 'hcutoff'], ['hresonance', 'hresonance'], ['bandf', 'bandf'], ['bandq', 'bandq'],
+  ['lpenv', 'lpenv'], ['lpattack', 'lpattack'], ['lpdecay', 'lpdecay'], ['lpsustain', 'lpsustain'], ['lprelease', 'lprelease'], ['ftype', 'ftype'],
+  ['shape', 'shape'], ['distort', 'distort'], ['crush', 'crush'], ['coarse', 'coarse'], ['decay', 'decay'], ['sustain', 'sustain'], ['room', 'room'], ['delay', 'delay'],
+  ['gain', 'gain'], ['accelerate', 'accelerate'], ['loop', 'loop'], ['loopBegin', 'loop_begin'], ['loopEnd', 'loop_end'], ['nudge', 'nudge'],
+];
+// Which pairs go first when one beat is too big for a bundle: the highest priority first, the last ones are dropped first (window.mjs passeAn). Pairs that are
+// not in this list (begin, end, speed, halbton, cut, attack, release, halten, laenge_beats, the wire flag, knobs and CCs of an instrument) are never dropped.
+export const PRIORITAET = ['pan', 'cutoff', 'gain', 'decay', 'resonance', 'hcutoff', 'hresonance', 'sustain', 'shape', 'distort', 'crush', 'coarse', 'lpenv', 'ftype',
+  'bandf', 'bandq', 'lpattack', 'lpdecay', 'lpsustain', 'lprelease', 'accelerate', 'loop', 'loop_begin', 'loop_end', 'nudge', 'room', 'delay'];
+// ftype: Strudel takes a string; the core takes 0 = 12 dB, 1 = ladder, 2 = 24 dB.
+export const FTYPE = { '12db': 0, ladder: 1, '24db': 2 };
+// room and delay are sends into fx/3 and fx/4 (SENDS_AKTIV and NUR_STROM_FX live in fields_table.mjs, which judges the reasons): since W2-G the core wires the stream
+// sends (SENDS_AKTIV is true), so they sound; with SENDS_AKTIV false they would be reported deaf (nur_strom_fx).
+export { SENDS_AKTIV, NUR_STROM_FX, istStromFx };
+export const BEKANNT_KIT = new Set([...BEKANNT_MIDI, ...PARAMETER_KIT.map(([k]) => k), 'postgain',
+  ...KIT_FELDER.map(([k]) => k).filter((k) => SENDS_AKTIV || !SENDS.includes(k))]);
 
 /**
  * The target a text field reaches on an instrument with this field table, or null: {knopf: n} (graph) or {cc: c} (Surge) plus `umrechnung`.
@@ -47,8 +68,9 @@ export function taubeFelder(namen, midi, tabelle = null) {
 }
 
 /**
- * Why each deaf field is deaf: {feld: grund}. The reason comes from pruefeFelder (kein_knopf, nur_kit, nur_instrument); a field outside the role
- * namespace (hcutoff, room ...) or a stream without a table gets `kein_weg` (no way into the core).
+ * Why each deaf field is deaf: {feld: grund}. The reason comes from pruefeFelder (kein_knopf, nur_kit, nur_instrument, nur_strom_fx); a field outside the role
+ * namespace (hpenv, vowel ...) or a stream without a table gets `kein_weg` (no way into the core). nur_strom_fx: a field that needs the stream FX path
+ * (size, delaytime, delayfeedback, orbit; room and delay sound on a kit stream since W2-G).
  */
 export function taubGruende(namen, midi, tabelle = null) {
   const art = !midi ? 'kit' : tabelle?.instrument?.art;
@@ -56,9 +78,10 @@ export function taubGruende(namen, midi, tabelle = null) {
   for (const f of namen) {
     let grund = 'kein_weg';
     if (art === 'kit' || art === 'graph' || art === 'surge') {
-      const fund = pruefeFelder([f], tabelle, art).find((x) => x.feld === f && (x.grund === 'kein_knopf' || x.grund === 'nur_kit' || x.grund === 'nur_instrument'));
+      const fund = pruefeFelder([f], tabelle, art).find((x) => x.feld === f && (x.grund === 'kein_knopf' || x.grund === 'nur_kit' || x.grund === 'nur_instrument' || x.grund === 'nur_strom_fx'));
       if (fund) grund = fund.grund;
     }
+    if (grund === 'kein_weg' && istStromFx(f, art === 'kit')) grund = 'nur_strom_fx';
     aus[f] = grund;
   }
   return aus;

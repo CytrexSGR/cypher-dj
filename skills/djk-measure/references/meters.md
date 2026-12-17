@@ -3,6 +3,9 @@
 Cost: **now** = reads a buffer (under 0.1 s), **bars** = waits real bars of music, **render** = renders offline and runs an
 FFT (seconds, and other render runs wait). Read-only unless the row says it writes.
 
+The tool texts of the meters are summaries; `proj_befehl {werkzeug: "<name>"}` gives the full text with every field,
+refusal and limit, and wins over this file where they differ.
+
 ## Live meters (the set as it plays)
 
 ### pegel
@@ -14,8 +17,9 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   With `nur_hoerbar` and nothing audible the answer is `{"kanaele": {}}`; where it has `still: true` and `kanaele_gesamt`, the
   studio runs and nothing plays, and the `text` says so (a different text when the level route has no data at all).
 - **Cost:** now.
-- **Use for:** clipping, the master peak against the set limiter ceiling (default -1 dBTP; nothing here enforces a master level), the kick leading, whether a channel plays.
-- **Limits:** peak, not loudness. Behind a closed fader it reads -200 whatever the source plays.
+- **Use for:** clipping, the master peak against the set limiter ceiling (default -1 dBTP; `einstellungen {aktion: lesen, id: "audio.kern_limiter_dbtp"}` gives this studio's `wert` and `quelle`; nothing here enforces a master level), the kick leading, whether a channel plays. The ceiling is the human's to set (`nur_mensch`, and it needs a restart).
+- **Limits:** peak, not loudness. Behind a closed fader it reads -200 whatever the source plays; with a silent master the answer names the container fader that is closed (`lage pad/1/fader`), and as Cypher you may open it as a ramp.
+- **PFL:** `regler <kanal>/pfl` on a deck, pad, bus or stream (`erz/<n>/pfl`) puts the channel on `cue` without it reaching the master; the human's headphones hear it too, so say so first (`djk-live` `references/ears.md`).
 - **pm against master:** `pm` is read after the production master fader, before the glue compressor, `master/pegel` and the set limiter; `master` is read behind them. pm above `master` is no error: with a loud sum the limiter holds `master` at its ceiling while `pm` keeps rising and can read above 0 dBFS. The gap is what the limiter takes off, and an export taken at `pm` (the default) is over the ceiling by that much. Measured with one test tone through the production master: `pm` and `master` agree to 0.02 dB up to the ceiling, above it `master` stays at -1.1 dBFS while `pm` follows the master fader dB for dB (n=1 tone, one session).
 
 ### spektrum
@@ -33,8 +37,8 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Measures:** the 1 ms envelope of one channel over `sek` seconds (1..15, default 5). It gives the peak and when it
   happened, RMS, onsets (a hit is found when a 10 ms block rises 6 dB over the quietest block after the peak of the hit before; 50 ms dead time, so a flam of 30 ms is one onset), pump depth (`pumptiefe_db`, and `pump_je_schlag` per beat), click
   suspects (a spike more than 20 dB over both neighbours) and a one-line envelope.
-- **Channels:** `deck/1..4`, `erz/1..4` (`erz/4` = the production sum), `erz/5`, `erz/6`, `erz/7`, `erz/9` (the Baukasten
-  streams, before their fader; `erz/8` and `erz/10` have no ring slot and the tool refuses them), `pad/1|2`, `master`
+- **Channels:** `deck/1..4`, `erz/1..4` (`erz/4` = the production sum), `erz/5`, `erz/6`, `erz/7`, `erz/9`, `erz/10` (the Baukasten
+  streams, before their fader; `erz/10` needs a core of 2026-12-05 or later; the studio has no stream 8), `pad/1|2`, `master`
   (before the master fader and limiter), `cue`. A deck that is not loaded reads as silence.
 - **Answer:** text plus JSON; times are ms before the end of the window. The pump line reads `Pump depth: <x> dB per beat`:
   one number for the whole window, the mean swing of the low band over the whole beats in it (beats whose low band stays
@@ -43,7 +47,7 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   `min_pos` (where in the beat the minimum sits, 0 to 1). A dip that always sits at the same position is a pump that
   follows the kick; a depth that changes from beat to beat is not.
 - **Cost:** now. `kein_ring` (409) = the core writes no envelope ring (core off); `kein_ring_kanal` (409) = this running
-  core does not write that channel (a core from before `erz/5` and `erz/9` were added: restart the studio).
+  core does not write that channel (an older core: restart the studio). Fallback: `pegel spur/<k>` and `pegel strom/10`.
 - **Use for:** sidechain pumping on a bass or pad channel, whether the hits land, click suspects.
 - **Limits:** an envelope, not samples: a click is only a suspect. It taps after EQ and filter, before the fader. Pump
   depth on a drum channel is only the decay of the hits. `pumptiefe_db` itself is one number for the window; the per-beat
@@ -52,20 +56,21 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   checked): read the gap, say that no depth in dB was read.
 
 ### hoeren
-- **Measures:** a deck (`deck` 1..4) behind its fader over `takte` bars (1..16, default 4). Six bands: sub 30-90, low 90-250,
+- **Measures:** a track deck or a SEQ place (`deck` 1..4) behind its fader over `takte` bars (1..16, default 4). Six bands: sub 30-90, low 90-250,
   low-mid 250-800, mid 800-2000, presence 2000-6000, high 6000-16000 Hz. It also gives K-weighted loudness and peak,
   overlap with the running master per band, the level difference, an EQ proposal and a bass-swap hint.
 - **Answer:** `neu`, `laufend`, `ueberdeckung`, `vergleich{trim_vorschlag_db, ...}`, `sync{..., validiert: false}`,
   `urteil`, `gruende`.
 - **Cost:** bars. Wait the `takte` window out, and start the deck with `deck_start` first. Fewer than 90 percent of the
   expected 1 ms records in the window answer `zu_wenig_gehoert` (409, with `saetze` and `erwartet`); `kein_kernstand` (409)
-  = no core state.
+  = the place holds no track and no SEQ deck. A place with a groove machine, loop deck, stems or the Strudel module cannot
+  be heard with `hoeren`: read `pegel deck/N` (or `pad/N`) and `spektrum {kanal: 1..4}`.
 - **SEQ place:** a place that carries a SEQ deck (`deck` = the place number 1..4) is heard the same way: no `deck_start`,
   the project transport (`proj_transport start`) must run and the pattern must not be muted.
-- **Writes:** with `urteil ok` it hands the core a **hearing pass**, which is what lets the fader of `deck/1|2` open
-  (without one: `kein_hoerschein`).
-- **Use for:** before a blend. Does the new track mask the bass of the running one, is it louder, does the bass swap fit?
-- **Limits:** `sync_ms` is not validated and does not enter the verdict. `trim_vorschlag_db` comes only for a closed deck;
+- **Writes:** nothing. It is a measurement and no gate: faders, trim, deck start, jumps and hot cues are open to Cypher,
+  only the ramp rule (`nur_rampe`) stays.
+- **Use for:** before a blend. Does the new track mask the bass of the running one, is it louder, which trim, does the bass swap fit?
+- **Limits:** `sync_ms` is not validated (it jumped up to 9.75 ms between windows) and does not enter the verdict; the grid is `track-analysis` work. `trim_vorschlag_db` comes only for a closed deck;
   `trim_unbekannt` after a server restart.
 
 ### mischung
@@ -97,8 +102,9 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   `grenzen`. A bar line says `silent`, `sharp` (2-6 kHz against the 90 Hz-2 kHz body over the genre target by 4 dB or more
   as the bar mean, or 9 dB or more in its loudest 100 ms), `busy` (17 onsets or more per bar on a tonal stream) or `ok`, and
   always the onsets. The onset detector keeps a 50 ms dead time, so about 37 per bar at 128 bpm is its ceiling (the old 100 ms pause capped it near 18, so `busy` is now reachable at fast tempos).
-- **`strom` takes channel names, not numbers.** `strom: ["erz/1", "erz/2"]` works; `strom: [1, 2, 3]` was refused in one
-  session. Names as `oszilloskop` takes them.
+- **`strom` takes channel names or numbers:** `["erz/1", "erz/2"]`; a number N means `erz/N`, so `[1, 2, 3]` is `erz/1..3`.
+  A wrong entry is refused with the valid channels. `erz/10` on a core without its ring slot comes back under
+  `ungeprueft: true` with the reason, and the other channels are still judged (asked alone it is a 409).
 - **`raster`, the grid verdict.** Per stream `raster {art, anteil_auf_raster, median_ms, einsaetze, swing_ms?, urteil}`: do the
   onsets lie on the bar grid? It tries the 16th grid, the 16th grid with every second 16th late by the swing the stream shows
   and the 8th-triplet grid, and names the best fit; an onset within 12 ms of a grid position is on it, and below 70 % a bar
@@ -107,9 +113,14 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
   no verdict is given instead of a false one. The field `grenzen` repeats the limits: a hit within 50 ms of another is one
   onset, and a hit on a tail that has not fallen 6 dB (a long open hat or a pad under the hits) is not found.
 - **Roles:** master, deck, pad and cue are judged against the genre target as sums (density only said). A stream whose
-  pattern text holds no pitch (hats, claps, one-shots) is named percussion and not judged; a tonal stream is judged on its own.
-- **`tonklang`:** the PLANNED notes of the streams (note names in the pattern text of `erz/1..3`, `5..7`, `9`): this is what
-  is written, not what sounds. Per stream `noten`, `ausserhalb_anteil` (share outside the key), `urteil`; `paare` for pairs a
+  pattern holds no pitch (hats, claps, one-shots) is named percussion and not judged for sharpness; a tonal stream is judged on its own.
+- **`maskierer`** `[{strom, klaenge, gegen, praesenz_db, melodie_praesenz_db, differenz_db, urteil}]`, only when there is
+  one: a kit or sample stream whose 2 to 6 kHz level before its fader is at most 3 dB under the melody's, or above it, is a
+  possible masker. The melody is the tonal stream with the highest mean pitch among `strom`. Read it before `scharf_db`
+  when a lead will not stand out.
+- **`tonklang`:** the PLANNED notes of the streams (the pitches of the evaluated pattern of `erz/1..3`, `5..7`, `9` over 8
+  bars, so `note(cat(...))` and chords count; the pattern text only where the evaluation is missing): this is what is
+  written, not what sounds. Per stream `noten`, `ausserhalb_anteil` (share outside the key), `urteil`; `paare` for pairs a
   semitone apart while at least one lies outside the key (B/C and E/F inside the key are no clash; octave and timing
   ignored). Degrees that follow the harmony lane cannot clash. The key comes from `tonart`, else the harmony lane, else a
   playing deck.
@@ -136,6 +147,8 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Answer:** `{leer, grund}` when the engine does not run, else
   `{w, steht, stumm, spektrum, stereo, spitze_db, rms_db, true_peak_dbtp, lufs_m, master}`.
 - **Cost:** now.
+- **Repetition:** it also carries `gewissen {hoechster, faellige}` when a stream holds the same material for long: a
+  reading of repetition, not of sound (`djk-live` `references/counter.md`).
 - **Writes:** only `reset`, which clears the held true peak and the integrated loudness (= RESET in PRODUCTION).
 - **Use for:** loudness of the set, true peak, mono bass, phase, width.
 - **Limits:** one moment per call. The master meter advances only while the page or this tool reads it: for `lufs_i`
@@ -161,14 +174,13 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Cost:** render (2.6 s with a comparison, measured on a 4-bar module; longer ranges take longer). Another render, freeze, export or loudness run answers `beschaeftigt` 409; the same request twice
   waits for the one running and gets its answer, except `urteil`, which does not wait: a second call during a run gets `beschaeftigt`. It runs while the transport plays, except when an unfrozen Surge track with notes must be frozen first
   (`transport_laeuft` 409).
-- **How long, in real life:** the tool text says the time grows with the number of tracks and bars (one render per track and
-  the sum), a second call during a run answers `beschaeftigt`, and the call waits at most 30 minutes (then `hand_frist`; the
-  run may still finish). Every answer carries `rechenzeit_s`, the seconds the run took (a cached answer keeps the time of the run
-  that made it), so you can plan the next round. One probe on a busy test studio, 64 bars and 11 tracks (n=1, the
-  host was loaded): the master over 8 bars answered in under a minute, `urteil` over all 64 bars took about 11 minutes,
-  `proj_lautheit {je_takte}` 4 to 6 minutes, `proj_export` about 1 minute. A client that times out after 60 s (a common
-  default) loses the answer while the run goes on. Raise the client timeout before a long range, or measure only the
-  section you changed (`von_beat`, `bis_beat`). Plan one measuring round per correction, not three.
+- **How long, in real life:** `urteil` and `alle_paare` run as a job (the tracks render in parallel). The call answers after
+  `warte_s` (default 300, at most 1500) with `{zustand: "laeuft", auftrag_id, gesamt, fertig, laeuft_s}` and the run goes
+  on: ask again with `{urteil: true, auftrag_id}`, read the progress with `{stand: true}`, cancel with `{abbrechen: true}`
+  (it frees the output lock). A run nobody asks about for 20 minutes cancels itself, and a second run during one answers
+  `beschaeftigt`. Every answer carries `rechenzeit_s`; time it on your own project and plan one round per correction,
+  measuring only the section you changed (`von_beat`, `bis_beat`). Tool limits: `proj_analyse` 30 minutes,
+  `proj_lautheit` and `proj_export` 80 (then `hand_frist`; the run may still finish).
 - **Writes:** nothing. Proposals carry `befehle`; hand them to `proj_aendern` (one undo step) if you take them.
 
 ### `proj_analyse {urteil: true}`: an ear while you produce
@@ -280,35 +292,44 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 ### proj_export as a measuring loop
 
 - **Measures:** the written file, not the mixer: `lufs_i`, `lra`, `true_peak_dbtp`, `spitze_db`, and `limiter_db_max`
-  (how deep the set limiter would work, 0 = never). The sum equals `proj_lautheit` of the same range within 0.1 LU. The
+  (how deep the set limiter would work, 0 = never). The set limiter sits behind the export tap and does NOT see a `lim`
+  stage of the production master chain: for that read `pm_limiter_db_max` (largest reduction), `pm_limiter_db_p95` and
+  `pm_limiter_stufen` (active `lim` stages, 0 = none). `abgriff` is `produktion` (default, before the DJ glue and the set
+  limiter) or `set` (after the set limiter). The sum equals `proj_lautheit` of the same range within 0.1 LU. The
   render is `djk-production` work; this is how to read it. A write of a test instance can land in a RAM folder that is gone
   after a restart: the answer says `fluechtig: true` then, and the file has to be copied out first (the same field is on
   `proj_export_spuren`, `proj_stems` and `mix_aufnahme`).
 - **Target check:** with `ziel {lufs_i, true_peak_dbtp}` it answers `ziel_pruefung` (`lufs_abstand`, `tp_abstand`:
-  measured minus target, + = louder) and `ziel_ok`. **`ziel_ok` ignores the loudness distance:** it is false only when a
-  true peak is over the ceiling. A master 1.7 dB too quiet still reads `ziel_ok: true` (seen once, n=1): read
+  measured minus target, + = louder) and `ziel_ok`, for the master and for every delivery file (`abgaben[].ziel_pruefung`).
+  **`ziel_ok` ignores the loudness distance:** it is false only when a true peak is over the ceiling, and `null` when a
+  file lacks the measurement its target needs. A master 1.7 dB too quiet still reads `ziel_ok: true` (seen once, n=1): read
   `lufs_abstand`.
 - **What `ziel_ok` did:** `ziel_regel {lufs_abstand, lufs_toleranz_db, tp_abstand, tp_toleranz_db, text}` states it in the
   answer: the distances of the master and the tolerance used (loudness none, true peak 0 dB). The mix is never normalised
   or limited to the target; the check only reports.
 - **Delivery files** (`abgabe`) are measured again on the delivery file. `tp_ueber` says its true peak is over the
   ceiling; a sample rate conversion can lift a peak that was on the ceiling before (seen once).
-- **Cost:** about a minute for two minutes of music on a loaded test studio (n=1), against 4 to 6 minutes for
-  `proj_lautheit` with a curve. The loop to correct against a loudness target is: export, read the numbers, change one
+- **Cost:** about a minute for two minutes of music on a loaded test studio (n=1); cheaper than `proj_lautheit` with a curve.
+  The loop to correct against a loudness target is: export, read the numbers, change one
   thing, export again. A stage keyed by a deck or `erz` does not duck in the file (`dj_schluessel: true`).
 
 ## Neighbours (state, structure, previews; they do not measure sound)
 
 | Tool | Gives | Note |
 |---|---|---|
+| `geraete_lage` | audio inputs (`pegel_db`, `verbunden`, `frei_fuer_cypher`) and the `controller` list (`platz`, `port`, `name`, `da`, `gesperrt`, `verbunden`), `midi.gesperrt` | `null` = unknown, `-200` = silence; an input the human did not release is `frei_fuer_cypher: false` |
+| `wave` | `lies {clip_id or pfad or sha}`: frames, seconds, peak dBFS, LUFS and the edit list of a file or clip, no render | the cutting actions are `track-analysis` work |
+| `inhalt` | `{clip_id or sha, arten: [tonarten, lautheit, kurve, groove, akkorde, abschnitte]}`: the analysed content of a source | cheaper than `proj_noten {erkennen}` for a key; the procedure is in `track-analysis` |
+| `ohr` | `start`, `lesen`, `stopp`: an audio model hears the master (costs money, budget cap) | a starting value, never a verdict; operated in `djk-live` |
 | `lage` | clock, decks, places, mixer values, `ins_gr` (gain reduction of the project insert stages) | a fader at -200 is closed; an absent value is unknown, never 0 dB |
 | `warte` | waits for bars (`takte`) or for a bar number (`bis_takt`) on the master clock, then `lage` | `uhr_steht` when the clock is still for 10 s; `bis_takt` has no such check and ends at its deadline |
 | `proj_lage` | tracks, clips, `noten_zahl`, MIDI stage counters (`verloren` should stay 0) | gives the ids `proj_analyse` needs |
 | `proj_noten` | reads the notes of a MIDI clip (`noten`, `ton_zaehlung`, `wahl` to narrow), or reads or detects (`erkennen: true`) the notes of an audio clip | audio: one voice; more than one note at a time is `noten_mehrstimmig` (separate stems first); `qa`/`qe` are source seconds, not beats |
 | `proj_warp` | the warp of an audio clip: markers, and the transients and the tempo (`mittel_bpm`, `min_bpm`, `max_bpm`) it found in the source | reads, changes nothing; the grid itself is `track-analysis` work |
+| `mix_runde` | renders up to three candidate changes of the mix against A at equal loudness (`start {kandidaten: [{text, befehle}]}`, then `lage`, `hoeren`, `waehlen`, `zurueck`, `ende`; `noten_vorschlag` for note problems) and answers per place `hoerbar`, `pegel_db`, `hinweise` | the answer to "does my change do anything at all"; operating it is `djk-production` work |
 | `klang_runde` | renders and measures one-knob variants of a Baukasten track, offers 3 on places B, C, D | writes places; up to 60 s |
 | `take_vorhoeren` | plays a take instead of the comp | for the human's ear, measures nothing |
-| `mix_aufnahme` | records the master mix to WAV files of `segment_min` minutes (1..180, default 60; `start`, `stopp`, `stand`); `stopp` answers `datei` (the start name, not a file once cut), `sekunden`, `luecken`, `spruenge`, `segmente` (`luecken` and `spruenge` both 0 = clean take) | a set recording is for measuring afterwards: `analyse_referenz {aktion: messen, quelle: {art: datei, pfad}}` (absolute path; without `dauer_s` the first 900 s are read; with `dauer_s`, a file longer than 2 x `dauer_s` is read at its loudest window; `von_s`/`bis_s` override both). Operating it is `djk-live` work |
+| `mix_aufnahme` | records the master mix to WAV files of `segment_min` minutes (1..180, default 60; `start`, `stopp`, `stand`, `projekt` turns a stopped set into a project); `start` also answers `s0` and `beat_start` (the beat of the first sample of the file, not the arrival time of the answer), `stand` the peak of the last 10 s (`spitze_db`), and the recording ends by itself with `platte_voll` under 2 GiB free; `stopp` answers `datei` (the start name, not a file once cut), `sekunden`, `luecken`, `spruenge`, `segmente` (`luecken` and `spruenge` both 0 = clean take) | a set recording is for measuring afterwards: `analyse_referenz {aktion: messen, quelle: {art: datei, pfad}}` (absolute path; without `dauer_s` the first 900 s are read; with `dauer_s`, a file longer than 2 x `dauer_s` is read at its loudest window; `von_s`/`bis_s` override both). Operating it is `djk-live` work |
 | `verwandt` | `passt_zu` (key neighbour, tempo within 6 %), `aehnlich`, `gemacht_aus`, `steckt_in` | empty = nothing known, not nothing there |
 | `bestand_karte` | counts per sound type: ready, needs the workshop, live only | call it before building sounds |
 | `harmonie` | **writes** the harmony lane the Strudel streams follow; `probe: true` only checks the symbols | `studio status.harmonie.fremd` counts notes outside it |
@@ -316,20 +337,8 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 
 ## Offline, outside the hand
 
-- **Workshop** (`djk/workshop/werkstatt/`, run from `djk/workshop` with
-  `nice -n 19 ionice -c3 .venv/bin/python -m werkstatt.<module>`):
-  - `lauf_raster`: tempo map;
-  - `lauf_phase`: grid phase against the kick, writes only with `--schreiben`;
-  - `lauf_zeitkarte`: time map per track, read-only;
-  - `kick_meter.py`: kick onset per beat;
-  - `loudness.py`: BS.1770-4 loudness.
-
-  The procedure is in `track-analysis`.
-- **A cargo example, not a tool of the hand** (`djk/instruments/modular_dsp/examples/regler_analyse.rs`): per Baukasten
-  knob, whether and how much it changes the sound, measured against the default. It renders 2 bars at 128 BPM per
-  position and prints a German table with the classes "wirkt nicht" / "leise" / "deutlich" / "stark". From the hand the
-  same question is `klang_runde`.
-- **`measure_cost.py`** measures CPU cost of a graph, not sound.
+The grid, phase and time-map procedures belong to `track-analysis`. Which knob of a Baukasten graph changes the sound at
+all is `klang_runde` from the hand.
 
 ### Which way a kick starts (polarity)
 
@@ -339,9 +348,9 @@ FFT (seconds, and other render runs wait). Read-only unless the row says it writ
 - **Route:** `proj_export_spuren` writes every unmuted track alone, as the mix has it, one file each. With a shell, open
   the kick's file and take the first sample whose absolute value is above 1e-3: its sign is the first excursion. The same
   for the bass file and for each layer of the kick. What counts is that the layers agree, since opposite signs cancel in
-  the low end. That a kick "should" start positive is a rule of thumb, not something these tools measured.
+  the low end. That a kick "should" start positive is a rule of thumb (Katz 2002, polarity: major kick attacks are usually positive-going, but sampled kicks are often too mangled to tell, so try both and keep the better), not something these tools measured.
 - **If one layer is the other way round:** the kick synth has a Polarity knob (Normal, Inverted: exactly the negated
-  signal; at Normal its first excursion is positive, measured in its device doc). Any other source is flipped with an
+  signal; at Normal its first excursion is positive). Any other source is flipped with an
   `fx-polaritaet` insert (one selector, Off by default). Read the knob numbers with `graphen {name}`, then export the
   track again and read the sign again.
 - **Without a shell** say so: "polarity not read". Do not guess it from the name of the sample.

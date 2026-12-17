@@ -117,7 +117,7 @@ test('census: every allow-list entry is used (a stale entry would hide a later h
 test('census negative control: a temporary file with the stale alternation and with k32 fails, the allow-list does not cover it', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zensus-'));
   try {
-    const f = path.join(tmp, 'knopf.js');
+    const f = path.join(tmp, 'button.js');
     fs.writeFileSync(f, ["const a = /^bk\\/([1-9]|[12][0-9]|3[0-2])$/;", 'for (let nr = 1; nr <= 32; nr++) {}', "const k = 'geraet.k32';", 'if (nr > 32) {}', 'const fine = 64;', 'if (n > 32) {}', 'while (i < 33) {}', 'const t = "all 32 slots";'].join('\n'));
     const h = treffer([f], ERLAUBT, tmp);
     assert.deepEqual(h.map((x) => x.zeile), [1, 2, 3, 4, 6, 7, 8], JSON.stringify(h));

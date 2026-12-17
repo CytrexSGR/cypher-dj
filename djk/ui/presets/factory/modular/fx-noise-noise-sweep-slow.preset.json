@@ -5,11 +5,11 @@
  "geraet": "baukasten",
  "graph": "fx-noise",
  "werte": {
-  "knob1": 0.5,
+  "knob1": 0.35,
   "knob2": 0.5,
   "knob3": 0.15,
   "knob4": 0.8,
-  "knob5": 0.5
+  "knob5": 0.4
  },
  "beschreibung": {
   "art": "fx",
@@ -34,7 +34,7 @@
  "tags": [
   "fx-noise"
  ],
- "notiz": "Source rule: recipe card `fx.noise` (Welsh [B1] p. 108); slow swell rate, long attack, medium hall; measured by render, not heard yet (2026-11-30).",
+ "notiz": "Source rule: recipe card `fx.noise` (Welsh [B1] p. 108); slow swell rate, long attack, medium hall; measured by render (2026-11-30); auditioned and kept by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Rauschbett zu hell und zischend (63 % der Energie über 4 kHz) und der lange Hall verschmiert den Einsatz -> Cutoff 4300 -> 3100 Hz (Regelweg 0,35), Hall-Mix 0,35 -> 0,28 (Regelweg 0,4).",
  "angelegt": "2026-11-30T00:00:00.000Z",
- "geaendert": "2026-11-30T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

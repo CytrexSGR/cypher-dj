@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "_hinweis": "Roles of the Strudel text for instrument streams, tracks and lanes (spec regler-ueberall 2.2). `labels` are tiers of lowercase knob labels: the lowest knob number of the first tier that has a knob wins (cutoff: a knob named Cutoff beats one named Filter, as filter() in ui/project/pattern_targets.ts does today). `aliasse` are other spellings of the role name in the text. `extra` roles are registered once as global Strudel controls (spec 1).",
+  "_hinweis": "Roles of the Strudel text for instrument streams, tracks and lanes (spec regler-ueberall 2.2). `labels` are tiers of lowercase knob labels: the lowest knob number of the first tier that has a knob wins (cutoff: a knob named Cutoff beats one named Filter, as filter() in ui/project/pattern_targets.ts does today). `aliasse` are other spellings of the role name in the text. `extra` roles are registered once as global Strudel controls (spec 1). `nicht_gerastet`: skip a latched (rastet) knob, which is a switch or a filter shape, not this role (W2-D: a latched Shape is no waveshaper).",
   "rollen": {
     "cutoff":    { "labels": [["cutoff"], ["filter"]] },
     "resonance": { "labels": [["reso", "resonance"]] },
@@ -15,8 +15,16 @@
     "detune":    { "labels": [["detune"]] },
     "room":      { "labels": [["hall mix"]] },
     "delay":     { "labels": [["delay mix"]] },
-    "wobble":    { "labels": [["wobble depth", "lfo 1 depth"]] }
+    "wobble":    { "labels": [["wobble depth", "lfo 1 depth"]] },
+    "pan":       { "labels": [["pan", "panning"]] },
+    "hcutoff":   { "labels": [["hp cutoff", "hp freq", "high-pass", "highpass", "hpf"]] },
+    "hresonance": { "labels": [["hp reso", "hp resonance", "hpq"]] },
+    "crush":     { "labels": [["crush", "bit reduction", "crush bits", "bits"]] },
+    "shape":     { "labels": [["shape", "waveshaper", "shaper"]], "nicht_gerastet": true },
+    "sustain":   { "labels": [["sustain"], ["amp sustain"]] },
+    "glide":     { "labels": [["glide", "portamento"]] },
+    "vibrato":   { "labels": [["vibrato", "vib depth", "vibrato depth"]] }
   },
-  "aliasse": { "lpq": "resonance", "reso": "resonance", "pos": "wt" },
-  "extra": ["reso", "pos", "level", "tune", "wobble"]
+  "aliasse": { "lpq": "resonance", "reso": "resonance", "pos": "wt", "hpf": "hcutoff", "hpq": "hresonance", "vib": "vibrato" },
+  "extra": ["reso", "pos", "level", "tune", "wobble", "glide"]
 }

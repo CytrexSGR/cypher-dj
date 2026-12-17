@@ -7,10 +7,6 @@ bass (`kick-synth`), when a graph itself should move (`modulation`, `steckfeld`)
 
 ## Find a sound for one track: klang_runde
 
-In short (from the production skill): `klang_runde {aktion: "start", spur_id}` on a Baukasten track offers the three clearest one-knob changes as places B to D next to A, the sound it has
-now. `hoeren` plays a place without writing, `waehlen` writes the pick as one undo step. The words and features in the answer are measured, not heard.
-A station round and the build path `dub-akkord` (`bauweg`, `kick_id`) change structure instead of one knob.
-
 A round renders the track with a few one-knob changes of its sound, measures them and offers the clearest as places B, C and D next to A, the
 sound the track has now. Nothing is written until `waehlen`.
 

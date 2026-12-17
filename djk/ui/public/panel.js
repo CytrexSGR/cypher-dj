@@ -384,8 +384,8 @@ export function baueFrontplatte(host, opt) {
       return w;
     };
     const text = (w, s, r, anker, xFest, dy = 0) => {
-      const t = el('text', 'fp-skalatext', s, true), [x0, y] = punkt(32, 32, r, w), x = xFest ?? x0;
-      t.setAttribute('x', x.toFixed(2)); t.setAttribute('y', (y + 2.5 + dy).toFixed(2)); t.setAttribute('text-anchor', anker ?? (Math.abs(x - 32) < 4 ? 'middle' : x < 32 ? 'end' : 'start'));
+      const t = el('text', 'fp-skalatext', s, true), [x0, y] = punkt(32, 32, r, w), x = xFest ?? x0, unten = y > 48 ? 2.5 : 0;   // a text under the lower end marks hangs below them, the mark does not cross its first letters
+      t.setAttribute('x', x.toFixed(2)); t.setAttribute('y', (y + 2.5 + unten + dy).toFixed(2)); t.setAttribute('text-anchor', anker ?? (Math.abs(x - 32) < 4 ? 'middle' : x < 32 ? 'end' : 'start'));
       g.append(t);
     };
     for (let i = 0; i < n; i++) {
@@ -449,7 +449,7 @@ export function baueFrontplatte(host, opt) {
   const kopf = el('div', 'fp-kopf');
   kopf.append(el('b', 'fp-titel', panel.title ?? panel.geraet?.graph ?? ''));
   if (opt.umschalter) {
-    const u = el('button', 'fp-umschalter', opt.umschalter.text);
+    const u = el('button', 'fp-umschalter tb tb-klein', opt.umschalter.text);
     u.type = 'button';
     u.addEventListener('click', opt.umschalter.beiKlick);
     kopf.append(u);

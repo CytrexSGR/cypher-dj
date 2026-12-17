@@ -31,8 +31,8 @@ export type Preset = InstrumentPreset | FestPreset;
 export interface PresetZeile { id: string; name: string; modell: string; art: PresetArt; graph?: string; herkunft: Herkunft; eintraege_zahl: number }
 
 export const SLUG = /^[a-z0-9-]{1,48}$/;
-export const MODELL = /^[a-z0-9-]{1,16}$/;
-const ID = /^(werk|nutzer):([a-z0-9-]{1,16})\/([a-z0-9-]{1,48})$/;
+export const MODELL = /^[a-z0-9-]{1,24}$/;
+const ID = /^(werk|nutzer):([a-z0-9-]{1,24})\/([a-z0-9-]{1,48})$/;
 const NAME_MAX = 60;
 const EINTRAEGE_MAX = 64;
 const DATEI_MAX = 64 * 1024;

@@ -22,9 +22,10 @@ test('datumText: en-GB medium date with short time, a dash for missing or invali
   assert.equal(datumText('nonsense'), '–');
 });
 
-test('style.css: the first :root block sets color-scheme dark, a low-specificity rule darkens form controls', () => {
+test('style.css: the first :root block sets color-scheme dark; the master field (bedien/field.css) darkens form controls with zero specificity', () => {
   const css = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'style.css'), 'utf8');
   const wurzel = css.slice(css.indexOf(':root {'), css.indexOf('}', css.indexOf(':root {')));
   assert.match(wurzel, /color-scheme:\s*dark/);
-  assert.match(css, /input, select, textarea \{ background: var\(--panel2\); color: var\(--text\); border: 1px solid var\(--line\); \}/);
+  const feld = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'bedien', 'field.css'), 'utf8');
+  assert.match(feld, /:where\(select, textarea, input:not\(\[type\]\)[^{]*\) \{[^}]*color: var\(--feld-text\);[^}]*background-color: var\(--feld-grund\); border: 1px solid var\(--feld-rand\)/);
 });

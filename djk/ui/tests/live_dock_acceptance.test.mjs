@@ -134,10 +134,11 @@ test('effect and instrument windows; CHANGE menus of BASS and FX3; + INSERT on B
   assert.ok(await bis(s, `!!document.querySelector('[data-fenster-id="live:inst:erz/2"] .frontplatte, [data-fenster-id="live:inst:erz/2"] .fp-kopf')`), 'OPEN shows the front panel');
   await bild(s, 'fenster');
   await s.w(`${karte('erz/2')}.querySelector('[data-w="karte-wechsel"]').click()`);
-  const p = await bis(s, MENUE, (v) => v.length > 0);
-  assert.ok(p.some((x) => x.startsWith('lead-saw')) && /^Group by/.test(p.at(-1)), JSON.stringify(p));
+  const IW = `[...document.querySelectorAll('.iw .iw-zeile .iw-name')].map((x) => x.textContent)`;
+  const p = await bis(s, IW, (v) => v.length > 0);
+  assert.ok(p.includes('lead-saw') && p.includes('Surge XT') && await s.w(`!!document.querySelector('.iw .iw-suche')`), JSON.stringify(p));
   await leere(s);
-  await s.w(`[...document.querySelectorAll('.p-menue button')].find((b) => b.textContent.startsWith('lead-saw')).click()`);
+  await s.w(`[...document.querySelectorAll('.iw .iw-zeile .iw-name')].find((b) => b.textContent === 'lead-saw').click()`);
   assert.deepEqual(await gesendet(s, '/graph'), [{ kanal: 'erz/2', name: 'lead-saw' }]);
   await s.w(`${karte('fx/3')}.querySelector('[data-w="karte-wechsel"]').click()`);
   await sei(s, `[...document.querySelectorAll('.p-menue button')].map((b) => b.textContent.trim())`, ['echo-tape'], 'FX3 lists the effects');

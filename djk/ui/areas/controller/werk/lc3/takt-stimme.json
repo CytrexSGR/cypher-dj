@@ -1,0 +1,16 @@
+{"schema":1,"name":"takt-stimme","modell":"lc3","art":"instrument","graph":"takt-stimme",
+"eintraege":[{"regler":"Enc 1","knopf":3},{"regler":"Enc 2","knopf":4},{"regler":"Enc 3","knopf":5},{"regler":"Enc 4","knopf":6},{"regler":"Enc 5","knopf":7},{"regler":"Btn 1","knopf":1,"stufen":3},{"regler":"Btn 2","knopf":2,"stufen":4}],
+"seiten":{"src":[{"regler":"Enc 1","knopf":3},{"regler":"Enc 2","knopf":4},{"regler":"Enc 3","knopf":5},{"regler":"Enc 4","knopf":6},{"regler":"Enc 5","knopf":7},{"regler":"Btn 1","knopf":1,"stufen":3},{"regler":"Btn 2","knopf":2,"stufen":4}],"fltr":[{"regler":"Enc 1","knopf":9},{"regler":"Enc 2","knopf":10},{"regler":"Enc 3","knopf":11},{"regler":"Enc 4","knopf":12},{"regler":"Enc 5","knopf":13},{"regler":"Enc 6","knopf":14},{"regler":"Enc 9","knopf":15},{"regler":"Enc 10","knopf":16},{"regler":"Enc 11","knopf":17},{"regler":"Enc 12","knopf":18},{"regler":"Btn 1","knopf":8,"stufen":6}],"amp":[{"regler":"Enc 1","knopf":19},{"regler":"Enc 2","knopf":20},{"regler":"Enc 3","knopf":21},{"regler":"Enc 4","knopf":22},{"regler":"Enc 5","knopf":23},{"regler":"Enc 6","knopf":24},{"regler":"Enc 7","knopf":25}],"fx":[{"regler":"Enc 1","knopf":26},{"regler":"Enc 2","knopf":27},{"regler":"Enc 3","knopf":28},{"regler":"Btn 1","knopf":29,"stufen":3}],"mod":[{"regler":"Enc 1","knopf":33},{"regler":"Enc 2","knopf":37},{"regler":"Btn 1","knopf":30,"stufen":8},{"regler":"Btn 2","knopf":31,"stufen":5},{"regler":"Btn 3","knopf":32,"stufen":8},{"regler":"Btn 4","knopf":34,"stufen":8},{"regler":"Btn 5","knopf":35,"stufen":5},{"regler":"Btn 6","knopf":36,"stufen":8}]},
+"programme":[
+{"name":"SOURCE","seite":"src",
+"eintraege":[{"regler":"Enc 1","knopf":3},{"regler":"Enc 2","knopf":4},{"regler":"Enc 3","knopf":5},{"regler":"Enc 4","knopf":6},{"regler":"Enc 5","knopf":7},{"regler":"Btn 1","knopf":1,"stufen":3},{"regler":"Btn 2","knopf":2,"stufen":4}]},
+{"name":"FILTER \u00b7 BASE-WIDTH \u00b7 FILTER ENV","seite":"fltr",
+"eintraege":[{"regler":"Enc 1","knopf":9},{"regler":"Enc 2","knopf":10},{"regler":"Enc 3","knopf":11},{"regler":"Enc 4","knopf":12},{"regler":"Enc 5","knopf":13},{"regler":"Enc 6","knopf":14},{"regler":"Enc 9","knopf":15},{"regler":"Enc 10","knopf":16},{"regler":"Enc 11","knopf":17},{"regler":"Enc 12","knopf":18},{"regler":"Btn 1","knopf":8,"stufen":6}]},
+{"name":"AMP","seite":"amp",
+"eintraege":[{"regler":"Enc 1","knopf":19},{"regler":"Enc 2","knopf":20},{"regler":"Enc 3","knopf":21},{"regler":"Enc 4","knopf":22},{"regler":"Enc 5","knopf":23},{"regler":"Enc 6","knopf":24},{"regler":"Enc 7","knopf":25}]},
+{"name":"FX","seite":"fx",
+"eintraege":[{"regler":"Enc 1","knopf":26},{"regler":"Enc 2","knopf":27},{"regler":"Enc 3","knopf":28},{"regler":"Btn 1","knopf":29,"stufen":3}]},
+{"name":"LFO 1 \u00b7 LFO 2","seite":"mod",
+"eintraege":[{"regler":"Enc 1","knopf":33},{"regler":"Enc 2","knopf":37},{"regler":"Btn 1","knopf":30,"stufen":8},{"regler":"Btn 2","knopf":31,"stufen":5},{"regler":"Btn 3","knopf":32,"stufen":8},{"regler":"Btn 4","knopf":34,"stufen":8},{"regler":"Btn 5","knopf":35,"stufen":5},{"regler":"Btn 6","knopf":36,"stufen":8}]},
+{"name":"LFO 3","seite":"mod",
+"eintraege":[{"regler":"Enc 1","knopf":41},{"regler":"Btn 1","knopf":38,"stufen":8},{"regler":"Btn 2","knopf":39,"stufen":5},{"regler":"Btn 3","knopf":40,"stufen":8}]}]}

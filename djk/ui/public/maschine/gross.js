@@ -4,14 +4,19 @@
 import { el, melde as meldeStandard } from '../page_state.js';
 import { containerName, pfadVonPlatz } from '../kanaele.js';
 import { fokus } from '../controller_fokus.js';
+import { spurDesPlatzes, meldeMaschine, merkeSpurId } from './fokus_source.js';
 import { maschineAnsicht, TYP_WORT } from './model.js';
 import { baueRahmen } from './frame.js';
+import { neuerMusterVerlauf, verlaufSchluessel } from './pattern_history.js';
 import { baueRbFace } from './rb338.js';
 import { baueTaktGehaeuse } from './bar_gehaeuse.js';
 import { baueLowlineGehaeuse } from './lowline_gehaeuse.js';
+import { baueRawlineGehaeuse } from './rawline_gehaeuse.js';
 import { ladeMaschinen, maschinenStand, maschinenSeite, maschinenSende, maschinenAenderung, maschinenBeat, maschinenBpm,
   setzeMaschineGrossPlatz } from './platz.js';
 
+// the colour of the strip of each place (the master design of the step cells reads `--farbe`)
+const PLATZ_FARBE = { 1: 'var(--a)', 2: 'var(--b)', 3: 'var(--l1)', 4: 'var(--l2)' };
 const taste = (klasse, text, titel) => { const b = el('button', klasse, text); b.setAttribute('type', 'button'); if (titel) b.title = titel; return b; };
 const tippFeld = (t) => { const tag = String(t?.tagName ?? '').toUpperCase(); return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
   || t?.isContentEditable === true; };
@@ -24,6 +29,7 @@ function faceFuer(typ) {
   if (typ === 'rb338') return baueRbFace;
   if (typ === 'takt16' || typ === 'frei') return baueTaktGehaeuse;   // a free box: the housing shows the face of each track's kind
   if (typ === 'lowline') return baueLowlineGehaeuse;
+  if (typ === 'rawline') return baueRawlineGehaeuse;
   return null;
 }
 
@@ -43,7 +49,7 @@ export function bindeMaschineGross(opt = {}) {
     const wurzel = el('div', 'ma-overlay');
     const panel = el('div', 'ma-panel');
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', `Machine ${platz}`);
-    panel.dataset.maschine = String(platz); panel.tabIndex = -1; panel.setAttribute('tabindex', '-1');
+    panel.dataset.maschine = String(platz); panel.style.setProperty('--farbe', PLATZ_FARBE[platz] ?? 'var(--a)'); panel.tabIndex = -1; panel.setAttribute('tabindex', '-1');
     const zuTaste = taste('ma-zu', '×', 'Close (Esc)'); zuTaste.setAttribute('aria-label', 'Close');
     zuTaste.addEventListener('click', () => schliesse());
     const rahmenWurzel = el('div', 'ma-rahmen');
@@ -69,23 +75,45 @@ export function bindeMaschineGross(opt = {}) {
       });
       return t;
     }
-    const studioTaste = kopierTaste('ma-studio', 'TO STUDIO', 'Copy this machine into the studio as a new module (the machine stays here and keeps playing)',
+    const studioTaste = kopierTaste('ma-studio tb', 'TO STUDIO', 'Copy this machine into the studio as a new module (the machine stays here and keeps playing)',
       'Name of the studio module (empty: default name)', (n) => `Copied to the studio as ${n}; open it from the shelf`, 'TO STUDIO');
-    const boxTaste = kopierTaste('ma-box', 'SAVE BOX', 'Save this machine as a box with its patterns and strips; load it onto a place from BOXES',
+    const boxTaste = kopierTaste('ma-box tb', 'SAVE BOX', 'Save this machine as a box with its patterns and strips; load it onto a place from BOXES',
       'Name of the box', (n) => `Saved as ${n}`, 'SAVE BOX');
     panel.append(zuTaste, rahmenWurzel);
     wurzel.append(panel);
     wurzel.addEventListener('click', (e) => { if (e.target === wurzel) schliesse(); });
 
     const seite = maschinenSeite(platz);
-    const rahmen = baueRahmen(rahmenWurzel, platz, { kompakt: false, sende: maschinenSende(platz), seite, beiAenderung: () => maschinenAenderung(platz) });
+    // ONE pattern history for the frame and the housing of this place: a row COPY / CLEAR of the frame is a step of every track it touches
+    const verlauf = neuerMusterVerlauf();
+    function merkeMuster(daten) {
+      const st = maschinenStand()[String(platz)] ?? null, gid = st?.gruppe_id ?? null;
+      const ziel = daten.aktion === 'kopieren' ? daten.nach : daten.muster;
+      if (!Number.isInteger(ziel)) return null;
+      const spuren = (opt.projekt?.()?.spuren ?? []).filter((s) => s.ausgang?.art === 'gruppe' && s.ausgang.id === gid).sort((a, b) => a.nr - b.nr);
+      const eine = daten.aktion === 'kopieren' ? (daten.nach_spur ?? daten.spur) : daten.spur;
+      const nrn = Number.isInteger(eine) ? [eine] : spuren.map((_, i) => i + 1);
+      const weg = nrn.map((nr) => {
+        const k = verlaufSchluessel(platz, nr, ziel, gid), e = verlauf.merke(k, spuren[nr - 1]?.mzellen?.[ziel - 1] ?? null);
+        return () => verlauf.verwirf(k, e);
+      });
+      return () => weg.forEach((f) => f());
+    }
+    // the track the pop-up shows is the controller focus: on open, on a touch of the face and on a track key of the frame
+    const meldeSpur = (nr = null) => meldeMaschine(fokus, platz, spurDesPlatzes(maschinenStand(), platz, seite, nr));
+    const rahmen = baueRahmen(rahmenWurzel, platz, { kompakt: false, sende: maschinenSende(platz), seite, beiAenderung: () => maschinenAenderung(platz),
+      merkeMuster, fokus: meldeSpur });
+    // a touch anywhere on the frame (head, pattern keys, face) reports the chosen track; a unit of an RB-338, a unit row and a track key report their own track
+    // (rb_unit.js, frame.js), so the capture leaves them alone
+    rahmenWurzel.addEventListener('pointerdown', (e) => { if (e?.target?.closest?.('.rb-einheit, .ma-einheit, .ma-spuren')) return; meldeSpur(rahmen.spur()); }, true);
     (rahmenWurzel.querySelector('.ma-steuer') ?? panel).append(studioTaste, boxTaste);   // both are normal keys of the head row, next to PLAY
     const ansichtVon = () => maschineAnsicht(maschinenStand()[String(platz)] ?? null, platz);
     const ctx = {
       platz, get typ() { return ansichtVon().typ; }, projekt: () => opt.projekt?.() ?? null, stand: () => maschinenStand()[String(platz)] ?? null,
       editMuster: () => rahmen.bearbeit(), spur: () => rahmen.spur(), sende: maschinenSende(platz), melde, beiAenderung: () => maschinenAenderung(platz), beat: () => maschinenBeat(),
+      verlauf,   // the pattern history shared with the frame (row COPY / CLEAR)
       seite,   // page state of the place; a unit keeps its selected pattern in seite.einheiten[nr]
-      fokus: (spurId) => fokus.melde({ spur_id: spurId }, 'maschine'),   // REC on a unit: a controller follows it
+      fokus: (spurId) => { merkeSpurId(seite, maschinenStand(), platz, spurId); return meldeMaschine(fokus, platz, spurId); },   // a touch, REC on a unit: a controller follows it, and the unit is the chosen track
         bpm: () => maschinenBpm(),
       // (key, value, spur?) -> sends the live value of a knob while it is dragged (opt.live(platz, spur, key, value)); optional. `spur` is the
       // 1-based machine track (an RB-338 unit passes its own); absent = the selected track.
@@ -137,6 +165,7 @@ export function bindeMaschineGross(opt = {}) {
       ereignis: (a) => ereignis(a),
     });
     zeichne();
+    meldeSpur();   // opening it makes the chosen track the focus (an empty machine sends nothing)
     opt.beiOffen?.(true);
     (globalThis.document?.body ?? dok?.body)?.append(wurzel);
     zuTaste.focus?.();

@@ -27,6 +27,7 @@ volatile float g_mutation_senke = 0.0f;
 }  // namespace
 
 Kanalzug::Kanalzug(double fs) : iso_(fs), filter_(fs), color_(fs) {
+    iso_.neutral_umgehen(true);   // neutral EQ and kill: bit-identical bypass instead of the all-pass (peaks of clamped signals)
     for (int i = 0; i < kAnzahlRegler; ++i) bahn_[i] = Bahn(static_cast<Regler>(i), fs);
 }
 
@@ -60,12 +61,28 @@ bool Kanalzug::db_gains(Regler r, float* g, int n, double& konst) {
     return true;
 }
 
+bool Kanalzug::send_offen(int s) const {
+    if (s < 0 || s >= kAnzahlSends) return false;
+    const Bahn& b = bahn_[static_cast<int>(kSend[s])];
+    return b.faehrt() || !ist_stumm(static_cast<double>(b.wert()));
+}
+
 bool Kanalzug::ruhig() const {
     for (int i = 0; i < kAnzahlRegler; ++i)
         if (bahn_[i].faehrt()) return false;
     const double k = static_cast<double>(bahn_[static_cast<int>(Regler::filter)].wert());
     if (!color_.ruhig(k)) return false;
     if (!iso_.leer()) return false;
+    {   // the isolator bypass: asleep only once its phase morph and crossfade have settled for the (constant) band gains, as verarbeite_vor() would compute them
+        bool neutral = true;
+        for (int b = 0; b < 3; ++b) {
+            float g = static_cast<float>(db_zu_linear(bahn_[static_cast<int>(kEq[b])].wert()));
+            const float kill = bahn_[static_cast<int>(kKill[b])].wert();
+            if (kill != 0.0f) g *= 1.0f - kill;
+            neutral = neutral && g == 1.0f;
+        }
+        if (!iso_.abgeklungen(neutral)) return false;
+    }
     if (color_.art() == ColorArt::filter && !filter_.leer()) return false;
     return true;
 }
@@ -150,6 +167,18 @@ void Kanalzug::verarbeite_nach(int n, const KanalzugAusgang& aus) {
             const float g = (trim_rampe_ ? g_trim_[i] : gt) * (zus_fader_ramp ? g_fader_[i] : gf);
             aus.zus_aus_l[i] = aus.zus_ein_l[i] * g;
             aus.zus_aus_r[i] = aus.zus_ein_r[i] * g;
+        }
+    }
+
+    // 5c. Strudel machine W2-G: the stream send shares take the same trim and fader gain
+    for (int q = 0; q < 2; ++q) {
+        if (!aus.zus2_ein_l[q] || !aus.zus2_ein_r[q] || !aus.zus2_aus_l[q] || !aus.zus2_aus_r[q]) continue;
+        const float gt = trim_konst_;
+        const float gf = static_cast<float>(zus_fader_k);
+        for (int i = 0; i < n; ++i) {
+            const float g = (trim_rampe_ ? g_trim_[i] : gt) * (zus_fader_ramp ? g_fader_[i] : gf);
+            aus.zus2_aus_l[q][i] = aus.zus2_ein_l[q][i] * g;
+            aus.zus2_aus_r[q][i] = aus.zus2_ein_r[q][i] * g;
         }
     }
 

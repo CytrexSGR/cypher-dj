@@ -94,11 +94,11 @@ test('a chord and a note lane on the 1/32 grid: one point per distinct start bea
 
 test('the aliases are refused with a reason: on a takt16 track, on an RB-338 unit, in a cell without a note, out of range, twice', () => {
   const t16 = leseMaschinenText(`${KOPF}werte acc  1/16  1\n`, 'takt16', 16, ['bk']);
-  assert.match(t16.text, /^line 4: werte acc: the step lanes \(acc slide penv penvd mod tune\) exist on a LOWLINE bass track only/);
+  assert.match(t16.text, /^line 4: werte acc: the step lanes \(acc slide penv penvd mod tune\) exist on a LOWLINE or RAWLINE bass track only/);
   const rb = leseMaschinenText('muster 1\nspur 1\nnoten bass 1/16 c1\nwerte tune 1/16 5\n', 'rb338', 2, ['rb', 'rb']);
-  assert.match(rb.text, /exist on a LOWLINE bass track only/);
+  assert.match(rb.text, /exist on a LOWLINE or RAWLINE bass track only/);
   const f = leseMaschinenText(`${KOPF}werte mod  1/16  1\n`, 'frei', 2, ['bk', 'bass']);
-  assert.match(f.text, /exist on a LOWLINE bass track only/, 'track 1 of the free box is a bk track');
+  assert.match(f.text, /exist on a LOWLINE or RAWLINE bass track only/, 'track 1 of the free box is a bk track');
   const leer = leseMaschinenText(`${KOPF}werte acc  1/16  . 1\n`, 'lowline', 1, ['bass']);
   assert.match(leer.text, /^line 4, cell 1: no note starts in this cell/);
   assert.match(leseMaschinenText(`${KOPF}werte penv  1/16  10\n`, 'lowline', 1, ['bass']).text, /penv: a whole number 0\.\.9 expected, got 10/);
@@ -124,7 +124,7 @@ test('^ (slide) is accepted on a bass track like on an RB-338 unit, in a lowline
     assert.equal(n[0].laenge, 0.25 + 0.125, 'until the next start plus half a cell');
   }
   assert.match(leseMaschinenText(t, 'takt16', 1, ['bk']).text, /slide \^ exists on the RB-338 only/);
-  assert.match(leseMaschinenText(t, 'frei', 1, ['bk']).text, /slide \^ exists on an RB-338 unit or a LOWLINE bass track only/);
+  assert.match(leseMaschinenText(t, 'frei', 1, ['bk']).text, /slide \^ exists on an RB-338 unit or a LOWLINE or RAWLINE bass track only/);
   assert.ok(Array.isArray(leseMaschinenText(t, 'rb338', 1, ['rb'])));
 });
 
@@ -165,7 +165,7 @@ test('a bass track in a free box reads and writes the aliases too, a graph track
   const g = maschinenTextBefehle(p, 1, 'muster 1\nspur 2\nnoten t 36 1/16 x.x.\nwerte k3  1/16  .5 . . .\n');
   assert.ok(Array.isArray(g), JSON.stringify(g));
   assert.equal(g[0].zelle.huellkurven.length, 1, 'no step lanes are added to a graph track');
-  assert.match(maschinenTextBefehle(p, 1, 'muster 1\nspur 2\nnoten t 36 1/16 x.x.\nwerte acc 1/16 1\n').text, /LOWLINE bass track only/);
+  assert.match(maschinenTextBefehle(p, 1, 'muster 1\nspur 2\nnoten t 36 1/16 x.x.\nwerte acc 1/16 1\n').text, /LOWLINE or RAWLINE bass track only/);
 });
 
 test('the unroller hands the voice the lane values of each note: accent on the written steps only, plus the derived slide time', () => {

@@ -35,7 +35,7 @@ const staerkeText = (s) => (Number.isFinite(s) && s > 0 ? s.toFixed(1) : '');
 
 export function bindeMixRunde(ctx) {
   const { st, $ } = ctx;
-  const knopf = el('button', 'w-export w-mix-auf', 'mix-auf', TEXT.knopf);
+  const knopf = el('button', 'w-export tb w-mix-auf', 'mix-auf', TEXT.knopf);
   knopf.type = 'button'; knopf.title = TEXT.knopfTitel; knopf.disabled = true;
   $('kopf').append(knopf);
 

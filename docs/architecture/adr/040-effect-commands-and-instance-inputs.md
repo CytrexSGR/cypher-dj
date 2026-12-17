@@ -1,6 +1,6 @@
 # ADR 040: effect commands stored in the clip, unrolled with the notes; `bend` and `pegel` as instance inputs
 
-Status: the pure unrolling is built on branch `tracker-t13` (plan 2026-11-18 `tracker`, task 13). Storage (task 12), playback and export (task 14) and the Baukasten inputs (task 15) are separate tasks. Not yet heard; Andreas' listening acceptance is open.
+Status: the pure unrolling is built on branch `tracker-t13` (plan 2026-11-18 `tracker`, task 13). Storage (task 12), playback and export (task 14) and the Baukasten inputs (task 15) are separate tasks. The tracker was heard by the owner 2026-12-07 (commit 3587bcc81); the effect commands specifically were not judged separately.
 Decided: by Cypher as defaults in the spec `docs/superpowers/specs/2026-11-18-tracker-design.md` section 6 and the plan decisions D14, D15, D16, D21, D22; Andreas may override.
 Supersedes: nothing. It sits next to the note fields of the workbench (`chance`, `wdh`, `versatz`) and uses the same place for unrolling.
 Spec: `docs/superpowers/specs/2026-11-18-tracker-design.md` section 6.

@@ -15,6 +15,14 @@ fi
 ninja -C djk/core/build -j"$(( $(nproc) / 2 ))" cypherdj-render cypherdj-noten > djk/core/build/vorbereiten-render.log 2>&1 \
   || { tail -20 djk/core/build/vorbereiten-render.log; exit 1; }
 echo "vorbereiten: cypherdj-render and cypherdj-noten built"
+# hall_render, the wet-only reverb program of the wave pre-verb: without it the wave page tests skip. Built into the cargo target volume,
+# where hallRenderPfad() finds it as djk/instruments/target/release/hall_render; cargo runs from the fixed repo path like alles_cargo.sh,
+# so the cached build of the volume stays valid across jobs.
+if command -v cargo > /dev/null; then
+  (cd "${CDJCI_REPO_FIXED:-$REPO}/djk/instruments" && cargo build --release -q -p hall_dsp --bin hall_render) > djk/core/build/vorbereiten-hall.log 2>&1 \
+    || { tail -20 djk/core/build/vorbereiten-hall.log; exit 1; }
+  echo "vorbereiten: hall_render built"
+fi
 # node_modules is reinstalled when it is missing or when the lockfile it was installed from has changed (a reused workdir keeps old packages).
 for p in conductor contract hand; do
   if [ -f "djk/$p/package-lock.json" ]; then

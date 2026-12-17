@@ -151,8 +151,10 @@ uint64_t hash_von(const cdj::RenderErgebnis& r) {
     }
   return h;
 }
-// the pinned output of case 4, taken with the code before the group slots (int-0112 @ 73c823af1, see the commit message)
-constexpr uint64_t HASH_RENDER_OHNE_GRP_LANE_VOR = 0x73caecdfa8fac714ULL;
+// the pinned output of case 4, taken with the code before the group slots (int-0112 @ 73c823af1, see the commit message).
+// Re-pinned 2026-12-15 for the isolator bypass at neutral EQ (f1531d6f7, 50381c15f): the strips no longer rotate the signal through the LR8 all-pass, so the
+// bits moved (peak 0.210 -> 0.162, RMS unchanged). The previous value 0x73caecdfa8fac714 came out again with the bypass switched off, so nothing else moved.
+constexpr uint64_t HASH_RENDER_OHNE_GRP_LANE_VOR = 0x4ab2f070f9f1f1dbULL;
 
 }  // namespace
 

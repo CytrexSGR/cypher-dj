@@ -526,9 +526,11 @@ void f01() {
 // exact zeros in the cue), but the PFL ring still holds the cue material of the vh samples before: it comes out after the bad block. If the guard clears
 // the ring (as it does for L > 0) the whole window vh + n is exact zeros. The numbers are NOT from this code: measured on the base commit 4c01be5c with
 // the same scenario (probe test_probe_cue, ~/messungen/2026-11-03-a5a/r2/probe-base.log): n = 256: 256 exact zeros of 340, cue |x| sum 3.1832 in the
-// window; n = 32: 32 exact zeros of 116, sum 3.1328.
+// window; n = 32: 32 exact zeros of 116, sum 3.1328. The zero counts and the window are still the base values. The |x| sums of the noise cue moved on 2026-12-15 to 3.2750 (n = 256) and 3.4913
+// (n = 32) because the strip now bypasses the isolator at neutral EQ (f1531d6f7, 50381c15f): the unrotated noise has other sample values in the 340 / 116 sample window than the all-pass output
+// (a few percent of a short-window |x| sum). The old sums came out again with the bypass switched off; the latency numbers of this test did not move at all.
 void f01_l0_cue() {
-  struct Soll { int n; long nullen, fenster; double summe; } faelle[] = {{256, 256, 340, 3.1832}, {32, 32, 116, 3.1328}};
+  struct Soll { int n; long nullen, fenster; double summe; } faelle[] = {{256, 256, 340, 3.2750}, {32, 32, 116, 3.4913}};
   for (const Soll& f : faelle) {
     const int n = f.n;
     Lauf l;   // L = 0: the account is off
@@ -552,7 +554,7 @@ void f01_l0_cue() {
         }
       }
     }
-    std::printf("F L=0 n=%d: nan hits %lld, cue in the window after the bad block: %ld exact zeros of %ld, |x| sum %.4f (base 4c01be5c: %ld of %ld, %.4f)\n", n,
+    std::printf("F L=0 n=%d: nan hits %lld, cue in the window after the bad block: %ld exact zeros of %ld, |x| sum %.4f (expected: %ld of %ld, %.4f)\n", n,
                 static_cast<long long>(l.m->nan_treffer()), nullen, fenster_ende - gift * n, summe, f.nullen, f.fenster, f.summe);
     PRUEF(l.m->nan_treffer() == 1);
     PRUEF(fenster_ende - gift * n == f.fenster);

@@ -241,7 +241,10 @@ void Arrangement::mlaunch_kit_senden(MSpur& t, int64_t s, bool live_auch) {
 void Arrangement::mlaunch_kit(MSpur& t, int64_t s) {
   t.geraet_neu = false;   // the new stream was built for the device that is there now
   if (t.strom)
-    for (int i = 0; i < t.strom->n_kit; ++i) t.live_da &= ~(uint64_t{1} << (t.strom->kit[i].p & 63));
+    for (int i = 0; i < t.strom->n_kit; ++i) {
+      t.live_da &= ~(uint64_t{1} << (t.strom->kit[i].p & 63));
+      bk_ueber_frei(t.spur, t.strom->kit[i].p);   // the hand (a controller row) holds until the next cell start: the kit sets the base again
+    }
   mlaunch_kit_senden(t, s, false);
 }
 
@@ -254,6 +257,7 @@ void Arrangement::mlaunch_live_anwenden(int64_t s0) {
     const int idx = mlaunch_spur_suchen(v.kennung);
     if (idx < 0) continue;
     if (ArrSenke* se = senke_fuer(snap_, idx)) se->geraet_wert(idx, v.param, v.wert, s0);
+    bk_ueber_frei(idx, v.param);   // a live value is the newer hand than a written row: as the housing knob, the row no longer covers it
     for (MSpur& t : ms_)
       if (t.belegt && t.kennung == v.kennung) {
         t.live_w[v.param & 63] = v.wert;

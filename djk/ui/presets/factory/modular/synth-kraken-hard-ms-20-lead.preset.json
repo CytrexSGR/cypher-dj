@@ -34,7 +34,7 @@
   "knob27": 0.54021,
   "knob28": 0.66667,
   "knob29": 0.68336,
-  "knob30": 0.62,
+  "knob30": 0.42,
   "knob31": 0.5,
   "knob32": 0.65,
   "knob33": 0.4,
@@ -71,19 +71,13 @@
    0,
    2,
    0,
-   0.1443
+   0.08
   ],
   [
    0,
    2,
    1,
-   0.0577
-  ],
-  [
-   0,
-   2,
-   3,
-   0.05
+   0.03
   ],
   [
    0,
@@ -145,7 +139,7 @@
   "synth-kraken",
   "semi-modular"
  ],
- "notiz": "Measured by render, not heard yet (2026-11-19).",
+ "notiz": "Measured by render (2026-11-19); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Sinus-Modulator biegt Oszillatoren zu stark (VCO3->VCO1 1,7 Halbtöne, ->VCO2, ->West) und der MS-20-Filter schwingt bei Resonanz 0,62 mit: viel unharmonische Energie, nur 53-63 % der Energie liegen auf Obertönen der gespielten Note -> Pin VCO3->VCO1 0,144 -> 0,08, VCO3->VCO2 0,058 -> 0,03, VCO3->West Pitch 0,05 -> 0, Filter-Resonanz 0,62 -> 0,42.",
  "angelegt": "2026-11-19T00:00:00.000Z",
- "geaendert": "2026-11-19T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

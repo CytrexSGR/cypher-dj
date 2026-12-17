@@ -1,4 +1,4 @@
-// Container core K0: name-based oracle of the console, recorded on the base tree (d65f349e0, 14 source channels).
+// Container core K0: name-based oracle of the console, recorded on the base tree (d65f349e0, 14 source channels), re-recorded once for the isolator bypass (see "Re-recorded" below).
 //
 // Why it exists: the old golden test (deleted in K9) digested all 14 sources by index and dies when the console shrinks to four containers (K9).
 // The rebuild needs an oracle that survives the shrink: the same signal through a container strip, the buses and the master must
@@ -26,6 +26,9 @@
 // Recording (`test_mixer_orakel --aufnehmen` prints the values without comparing): only on the base tree d65f349e0 or on a
 // tree whose mixer sources are byte-identical to it. Never to make a failing run green after a change to src/mixer.cpp.
 // Negative control: one flipped input sample must change the digest of case 1; two runs of a case must agree.
+// Re-recorded 2026-12-15 (all six cases, one intended change): the channel strip bypasses the isolator at neutral EQ and kill instead of running the
+// LR8 all-pass (f1531d6f7, 50381c15f), so every strip at neutral EQ passes its signal unrotated. Proof that nothing else moved: with the bypass switched
+// off in the strip constructor (a scratch build of the merge tree) the old digests of this table came out unchanged, byte for byte.
 #include <cinttypes>
 #include <cmath>
 #include <cstdint>
@@ -49,24 +52,24 @@ struct Soll {
   double betrag[4];   // and sum of |samples|
 };
 static const Soll ORAKEL[6] = {
-    {0xbcbac9896667a3afull, 0xe2baafe3b62c67d3ull,
-     {0x1.24ece8bf287p+3, 0x1.59912f64026cp+2, 0x1.9ec02934668p+1, 0x1.e9491c13dd08p+0},
-     {0x1.c9a2300b9b768p+8, 0x1.c13a2c958e8a5p+8, 0x1.43facf988868p+7, 0x1.3e074d5397177p+7}},
-    {0x02a8238f58985d90ull, 0x6c2a714788a9d7daull,
-     {-0x1.06d8ccb74p+2, -0x1.6f0e4e37bp+2, -0x1.e100191p+1, -0x1.4fd97d53fp+2},
-     {0x1.426c422686bp+10, 0x1.42a7933b837p+10, 0x1.2702dc7c519p+10, 0x1.2739228a53dp+10}},
-    {0x1311060cf4a88ea1ull, 0xba21b9801853ca5eull,
-     {-0x1.f4b0cb25f8p+0, 0x1.5c2c0607082cp+4, -0x1.62763f13dep-1, 0x1.ecf9472e0888p+2},
-     {0x1.1e1a8661e3208p+11, 0x1.1e808a43594fcp+11, 0x1.95177875bb4a8p+9, 0x1.95a7e9b47eaa5p+9}},
-    {0xc317b8ac51460aadull, 0x59bbee853e2f8640ull,
-     {0x1.74c25fe5b28p+1, 0x1.43399a3716a8p+4, 0x1.07e4b940c78p+0, 0x1.c9a6ccf7371p+2},
-     {0x1.ec4fc094e6aacp+10, 0x1.edfd9f29f710ep+10, 0x1.5c87a52931f04p+9, 0x1.5db7f82d058b2p+9}},
-    {0x1703995082a80a99ull, 0xbc4279af226867f2ull,
-     {0x1.321d3c0f3c001p+6, 0x1.5650713dda22p+6, 0x1.b16cac1a706e4p+4, 0x1.e4ae086f6946p+4},
-     {0x1.2ca6bff3eac0cp+9, 0x1.2c85be75d182cp+9, 0x1.a9b091afdfc9cp+7, 0x1.a981d619bb174p+7}},
-    {0x5a6b08956618387aull, 0x642a5cf7349f0717ull,   // case 6: recorded in X1 on the old mixer sources (d65f349e0), same bytes on the rebuilt console
-     {0x1.c45525376cp+1, 0x1.cd0fe4bba0b8p+5, 0x1.403a1f4eb8p+0, 0x1.46682e5e521cp+4},
-     {0x1.d3f0efbde9e4p+11, 0x1.d34441094ca12p+11, 0x1.4b46e6e979c3p+10, 0x1.4acca6f3cbb39p+10}},
+    {0xd41397a1fdd1ad29ull, 0x8f3b5629a3de1daaull,
+     {0x1.4fb5f083f80cp+3, 0x1.9bf0c35ca9bp+2, 0x1.db5476730b18p+1, 0x1.23a1ab11fb7p+1},
+     {0x1.c9d9406f96476p+8, 0x1.bf79efd7f51bcp+8, 0x1.4421cb134144ap+7, 0x1.3cc9f970e2484p+7}},
+    {0x0afa8e6d766124f6ull, 0x3a331e4d36a59a97ull,
+     {-0x1.8bc4169be6c2cp+1, -0x1.35519e4d5690cp+2, -0x1.6a1e690222c54p+1, -0x1.1b056d2cc0f04p+2},
+     {0x1.5236cc13f6048p+10, 0x1.52c006860ba05p+10, 0x1.3575b64584858p+10, 0x1.35f345fa03bb7p+10}},
+    {0x556a08e09fbb1a1dull, 0x477df8ae2a358bc7ull,
+     {-0x1.751332c739p+2, 0x1.d8ec74dd4bp+3, -0x1.081decfbe8p+1, 0x1.4ecde66ca41p+2},
+     {0x1.1eef20ef8a688p+11, 0x1.1fae34431c1ap+11, 0x1.96447e8f555p+9, 0x1.97530959c94bep+9}},
+    {0xc04c33b08691cb4full, 0x3c4adb6ad2790947ull,
+     {0x1.c94d36467cep+1, 0x1.191b48bfb768p+4, 0x1.43bea468e22p+0, 0x1.8e0433dd04ep+2},
+     {0x1.ed885a2018e4dp+10, 0x1.eec5b6a7a091ap+10, 0x1.5d64f2e74eca3p+9, 0x1.5e459fa00d2dcp+9}},
+    {0xd88d00f6fc0a67acull, 0xede904fc274397c7ull,
+     {0x1.332871fcc624p+6, 0x1.51330bf3c234ep+6, 0x1.b2e7035e354ep+4, 0x1.dd701205815b2p+4},
+     {0x1.37d6db2628718p+9, 0x1.370f3de48e22ap+9, 0x1.b987d52d1dfccp+7, 0x1.b86d335a44df6p+7}},
+    {0xa1b416bdfedc52a2ull, 0x563b7133c128bb4dull,   // case 6: recorded in X1 on the old mixer sources (d65f349e0), same bytes on the rebuilt console
+     {-0x1.6e018372034p+3, 0x1.3b753131505fp+5, -0x1.031cc19ap+2, 0x1.bea76bebb82ap+3},
+     {0x1.d331ffcd9ef74p+11, 0x1.d4549be8d4774p+11, 0x1.4abfba8d0f71p+10, 0x1.4b8d76f830817p+10}},
 };
 
 namespace {

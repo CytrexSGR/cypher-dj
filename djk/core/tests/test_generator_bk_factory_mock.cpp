@@ -107,7 +107,9 @@ void warte_im_rechnen() {
 struct Welt {
   cdj::Karte karte{128.0, 0};
   std::unique_ptr<cdj::GraphWerk> werk;
-  cdj::Erzeuger erz;
+  // on the heap: with the sound parameters per event (drum rack) an Erzeuger no longer fits two or three times on the 8 MB stack
+  std::unique_ptr<cdj::Erzeuger> erz_p = std::make_unique<cdj::Erzeuger>();
+  cdj::Erzeuger& erz = *erz_p;
   std::vector<float> pl = std::vector<float>(cdj::MIX_KANAELE * N), pr = pl;
   float* l[cdj::MIX_KANAELE];
   float* r[cdj::MIX_KANAELE];

@@ -633,7 +633,9 @@ test('Slice 5 F4: gleiche Generation leert den Stand nicht und sendet nichts; ne
 });
 
 // Final-Review MAJOR-1/MINOR-2: ein gebremster Kern (Bremse F20) startet mit Generation 0 und sendet nur /k/willkommen
-const willkommen = (generation) => ({ adresse: '/k/willkommen', felder: { vertrag: 1, generation, sample: 0, beat: 0, bpm: 128, version: 'x' } });
+// a keep-alive hello of a running kern carries a sample counter that only grows (core_leben.ts); a hello with sample 0 is a kern that just started
+let helloSample = 10 ** 13;
+const willkommen = (generation, sample = generation === 5 ? ++helloSample : 0) => ({ adresse: '/k/willkommen', felder: { vertrag: 1, generation, sample, beat: 0, bpm: 128, version: 'x' } });
 const ohneRouting = (b) => b.filter((z) => z.adresse !== '/k/fx/routing');
 test('Final-Review FR1: /k/willkommen mit KLEINERER Generation (gebremster Kern) leert den Stand, sendet den Routing-Wunsch, stellt nichts wieder her', async (t) => {
   const { o, log, url } = await stapel(t);
@@ -891,6 +893,31 @@ test('demo overlay: POST /ansage reaches the stream, a late page gets the curren
   assert.equal((await postJson(url, '/ansage', { text: 'x'.repeat(301) }, CYPHER)).j.fehler, 'text_zu_lang');
   s.zu();
   spaet.zu();
+});
+
+// Broadcast page (S1): ziel and in_takten ride along in the line and its event, are validated, and a plain line stays without them
+test('demo overlay: POST /ansage keeps ziel and in_takten in the line and in the event, refuses bad values, a plain line has neither', async (t) => {
+  const { url } = await stapel(t);
+  const s = sse(url);
+  await warte(100);
+  const r = await postJson(url, '/ansage', { text: 'Piano comes in', ziel: { strom: 3, kanal: 'erz/3' }, in_takten: 4 }, CYPHER);
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(r.j.ansage.ziel, { strom: 3, kanal: 'erz/3' });
+  assert.equal(r.j.ansage.in_takten, 4);
+  assert.deepEqual((await (await fetch(`${url}/ansage`)).json()).ansage.ziel, { strom: 3, kanal: 'erz/3' });
+  await warte(100);
+  const e = s.ereignisse.filter((x) => x.a === 'ansage').at(-1).f;
+  assert.deepEqual(e.ziel, { strom: 3, kanal: 'erz/3' });
+  assert.equal(e.in_takten, 4);
+  const plain = await postJson(url, '/ansage', { text: 'Just a line' }, CYPHER);
+  assert.equal('ziel' in plain.j.ansage, false); assert.equal('in_takten' in plain.j.ansage, false);
+  assert.equal((await postJson(url, '/ansage', { text: 'x', ziel: { strom: 99 } }, CYPHER)).j.fehler, 'ziel_ungueltig');
+  assert.equal((await postJson(url, '/ansage', { text: 'x', ziel: { name: 'secret' } }, CYPHER)).j.fehler, 'ziel_ungueltig');
+  assert.equal((await postJson(url, '/ansage', { text: 'x', ziel: 'erz/3' }, CYPHER)).code, 400);
+  assert.equal((await postJson(url, '/ansage', { text: 'x', in_takten: -1 }, CYPHER)).j.fehler, 'in_takten_ungueltig');
+  assert.equal((await postJson(url, '/ansage', { text: 'x', in_takten: '4' }, CYPHER)).code, 400);
+  assert.equal((await postJson(url, '/ansage', { text: '', ziel: { strom: 1 }, in_takten: 2 }, CYPHER)).j.ansage, null, 'an empty text clears, ziel or not');
+  s.zu();
 });
 
 // Wave 25 S3: lade with a graph on the channel hints, a liste line is accepted as a name, an unknown aktion names the valid ones

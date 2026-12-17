@@ -1,0 +1,412 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "synth-golem"
+ },
+ "title": "Golem",
+ "akzent": "orange",
+ "pages": [
+  {
+   "id": "main",
+   "title": "Golem",
+   "all": true
+  }
+ ],
+ "layout": {
+  "rows": [
+   [
+    "object",
+    "exciter"
+   ],
+   [
+    "resonance",
+    "body"
+   ],
+   [
+    "pitch",
+    "envelope",
+    "filter",
+    "output"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "object",
+   "title": "OBJECT",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c1",
+     "type": "selector",
+     "label": "Object",
+     "bind": {
+      "param": "k1"
+     },
+     "options": [
+      "String",
+      "Harp",
+      "Bar",
+      "Marimba",
+      "Bell",
+      "Glass",
+      "Membrane",
+      "Plate"
+     ],
+     "default": 2
+    },
+    {
+     "id": "c2",
+     "type": "knob",
+     "label": "Size",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "einheitlos": true
+    },
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Inharmonicity",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "x"
+    },
+    {
+     "id": "t_obj",
+     "type": "label",
+     "span": 4,
+     "text": "Size: larger rings longer and darker. Inharmonicity stretches the partials of the six modal objects; strings stay harmonic."
+    }
+   ]
+  },
+  {
+   "id": "exciter",
+   "title": "EXCITER",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c4",
+     "type": "selector",
+     "label": "Exciter",
+     "bind": {
+      "param": "k4"
+     },
+     "options": [
+      "Strike",
+      "Bow",
+      "Breath"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Hardness",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Position",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.3
+    },
+    {
+     "id": "c7",
+     "type": "knob",
+     "label": "Vel Sens",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "percent",
+     "default": 0.7
+    },
+    {
+     "id": "c8",
+     "type": "knob",
+     "label": "Noise",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "t_exc",
+     "type": "label",
+     "span": 4,
+     "text": "Strike: pick or mallet. Bow and Breath sound while the key is held. Noise: pick or mallet burst, bow rosin, breath turbulence."
+    }
+   ]
+  },
+  {
+   "id": "resonance",
+   "title": "RESONANCE",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.75
+    },
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Damping",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.4
+    },
+    {
+     "id": "t_res",
+     "type": "label",
+     "span": 2,
+     "text": "Decay is the ring time of the object; Damping dulls the string loop and shortens the high modes."
+    }
+   ]
+  },
+  {
+   "id": "body",
+   "title": "BODY",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c11",
+     "type": "knob",
+     "label": "Body Mix",
+     "bind": {
+      "param": "k11"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Coupling",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Body Tune",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Body Detune",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c15",
+     "type": "knob",
+     "label": "Body Decay",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "percent",
+     "default": 0.4
+    },
+    {
+     "id": "c16",
+     "type": "knob",
+     "label": "Body Inharm",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "t_body",
+     "type": "label",
+     "span": 4,
+     "text": "Body Mix is the level of a second bank that the object drives (the body). Body Inharm 0 makes it harmonic, 1 a plate."
+    }
+   ]
+  },
+  {
+   "id": "pitch",
+   "title": "PITCH",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c17",
+     "type": "knob",
+     "label": "Coarse",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "c18",
+     "type": "knob",
+     "label": "Fine",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    },
+    {
+     "id": "c19",
+     "type": "knob",
+     "label": "Vibrato",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "ct"
+    }
+   ]
+  },
+  {
+   "id": "envelope",
+   "title": "ENVELOPE",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c20",
+     "type": "knob",
+     "label": "Attack",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.091193,
+     "unit": "s"
+    },
+    {
+     "id": "c21",
+     "type": "knob",
+     "label": "Release",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "raw",
+     "default": 0.567674,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "filter",
+   "title": "FILTER",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c22",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "hz",
+     "default": 0.957884
+    },
+    {
+     "id": "c23",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "output",
+   "title": "OUTPUT",
+   "cols": 4,
+   "page": "main",
+   "controls": [
+    {
+     "id": "c26",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k26"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "c24",
+     "type": "knob",
+     "label": "Width",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c25",
+     "type": "knob",
+     "label": "Chorus",
+     "bind": {
+      "param": "k25"
+     },
+     "format": "percent",
+     "default": 0.15
+    },
+    {
+     "id": "t_out",
+     "type": "label",
+     "span": 4,
+     "text": "Width and Chorus widen everything above 150 Hz; the bass stays mono. Volume is a squared curve with room above the default."
+    }
+   ]
+  }
+ ]
+}

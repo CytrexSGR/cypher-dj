@@ -628,7 +628,9 @@ proj_aendern noten_aendern {clip_id, wahl: {vel_bis: 10}, setze: {vel: 10}}     
 ```
 
 `wahl` takes `ton`, `ton_von`, `ton_bis`, `beat_von`, `beat_bis` (the end is not included), `vel_von`, `vel_bis`, all must hold. To
-give a top line its own stage or lane, move the selected notes to a new clip with `clip_neu`.
+give a top line its own stage or lane, move the selected notes into a new clip on another instrument track:
+`noten_auslagern {clip_id, wahl, spur_id, kopieren?, ziel_beat?}` (`kopieren: true` leaves the source as it is, `ziel_beat` puts the
+new clip at another beat).
 
 **Why it works:** one command with a filter on data and bar range does what many hand edits do, and one undo step takes it
 back. Source: Pejrolo 2011, event filters.
@@ -862,6 +864,37 @@ The scale degrees 0, 2, 4, 7 are A, C, E and the A above. `ribbon` keeps the ran
 **Pitfall:** the bass in this layer: it needs to stay in the centre, and fast pan on low notes makes the mono sum unstable (X8). Keep it above the first octave of the pad.
 
 Source: van Heerden 2016, isochronic tones, randomised carrier pitch and panning.
+
+## M37: Modulation on odd bar counts: the movement against the form
+
+**When:** the hats, snare or percussion are right, but their sound cycles every four or eight bars together with the form, so every
+change lands on the same downbeat.
+
+**Play:** give each rhythmic part a modulation period of its own, in whole bars and an odd count. Write the lane of M20 with a `je`
+that is not a power of two: the open hat's low-pass on three bars, the closed hat's filter or level on another count (five bars),
+the snare's pitch over three or six bars, kept within about 30 cents of its pitch.
+
+```
+kurve k1  sinus .25 .75  je 3bar
+```
+
+The lane needs a knob to move (`references/knobs.md`, and the M20 pitfall for kit streams). An odd period does not divide the
+32-bar module and may jump where it wraps, as an odd pattern period does (SKILL.md, periods of bars); read the answer for a seam
+notice and put the lane on a part where one jump per 32 bars goes unheard.
+
+**Why it works:** the structure of the music is built on 4, 8 and 16 bars. A modulation that takes three bars to come round meets
+the structure at a different place each time, so it cannot be heard as a fixed cycle: the movement is cross-syncopated against the
+form, the way a polymeter is against the bar.
+
+**Vary:** two parts on different odd counts (three and five); the same curve, `saat` changed in the second half.
+
+**Check:** `spektrum` on the hat at the start of four consecutive four-bar groups: the band above 6 kHz differs between them. The
+human does not hear a pattern.
+
+**Pitfall:** the same odd count on every part: they line up again and the cross-syncopation is gone.
+
+Source: Snoman 2025, techno hi-hats and snares: low-pass on the open hats from an offset sine or a sample and hold, over three bars;
+other parts on another period; odd counts chosen against the structural downbeat.
 
 ## The rule behind this file
 

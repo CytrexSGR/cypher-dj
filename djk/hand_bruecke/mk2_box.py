@@ -160,6 +160,9 @@ SEITE_SCHRITTE = 16      # steps on one STEP page (the 16 pads)
 SEITEN_MAX = 8           # pages 0..7 (a cell has at most 128 steps)
 
 
+BASS_TYPEN = ("rb338", "lowline", "rawline")   # default pad pitch 36 (bass range); other types play 60
+
+
 def _spur_zelle(e, n, slot):
     """(track entry, cell or None) of track n at pattern `slot` in the place entry `e`."""
     s = e["spuren"][n - 1]
@@ -325,15 +328,18 @@ class Box:
             s = self._sicht()
             e = self._eintrag(s)
             n = PAD_SPUR(i)
-            if e is None or n > len(e.get("spuren") or []):
+            if e is None:
+                return
+            if self.modus == "step" and not self.select:       # a step hit is no track pick: pads beyond the tracks still count (one-track types)
+                if e.get("spuren"):                            # an entry without tracks: silent, as it was when the pad was beyond the tracks
+                    self._schritt(e, i)
+                self.nur_wahl.add(i)
+                return
+            if n > len(e.get("spuren") or []):
                 return
             if self.select:
                 self.gewaehlt = n
                 self.nur_wahl.add(i)
-                return
-            if self.modus == "step":
-                self._schritt(e, i)
-                self.nur_wahl.add(i)      # the release and the aftertouch of a step hit make no sound
                 return
             self.anschlag.neu(i, ev.value)
         elif ev.kind == "pad_aftertouch":
@@ -379,7 +385,7 @@ class Box:
         n = PAD_SPUR(i)
         if n > len(e.get("spuren") or []):
             return
-        ton = 36 if e.get("typ") == "rb338" else 60
+        ton = 36 if e.get("typ") in BASS_TYPEN else 60
         self.klingt[i] = (self.platz, n, ton)
         self.netz.note(self.platz, n, ton, vel)
 

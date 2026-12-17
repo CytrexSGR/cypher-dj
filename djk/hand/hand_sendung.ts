@@ -3,6 +3,7 @@
 // set through it (the page does that), and no answer of it carries a secret: `ziele` hands out a short form that has only the flags "is it set".
 // The tool `obs` (task 21) steers an OBS next to the studio through the `/sendung/obs` routes; its address, password and agent switch are the page's.
 import { type Json, httpGrund, fehlerAntwort, isObj, type Werkzeug } from './hand_core.ts';
+import { langText } from './commands_help.ts';
 
 const AKTIONEN = ['ziele', 'stand', 'start', 'stopp', 'titel', 'verlauf'] as const;
 const VERLAUF_MAX = 20;
@@ -21,7 +22,15 @@ function kurzesZiel(roh: unknown): Json | null {
 }
 
 export const WERKZEUGE_SENDUNG: Werkzeug[] = [
-  { name: 'sendung', description: 'Live broadcast of the studio master to Icecast servers (the Broadcast page of the studio does the same). '
+  { name: 'sendung', description: langText('sendung',
+      'Live broadcast of the studio master to Icecast servers (the Broadcast page of the studio does the same). '
+    + 'aktion ziele: the broadcast targets as {ziele: [{name, typ, host, port, mount?, oeffentlich, ausgewaehlt, agent_darf_starten, geheim: '
+    + '{quelle: {gesetzt}, '
+    + 'admin: {gesetzt}}}]}; '
+    + 'oeffentlich = the host is not this machine, ausgewaehlt = the target goes on air with a start without ziele, '
+    + 'geheim = whether the source and admin passwords are set (never the passwords). '
+    + 'aktion: ziele | stand | start | stopp | titel | verlauf.',
+      'Live broadcast of the studio master to Icecast servers (the Broadcast page of the studio does the same). '
     + 'aktion ziele: the broadcast targets as {ziele: [{name, typ, host, port, mount?, oeffentlich, ausgewaehlt, agent_darf_starten, geheim: {quelle: '
     + '{gesetzt}, admin: {gesetzt}}}]}; '
     + 'oeffentlich = the host is not this machine, ausgewaehlt = the target goes on air with a start without ziele, geheim = whether the source and '
@@ -51,7 +60,7 @@ export const WERKZEUGE_SENDUNG: Werkzeug[] = [
     + 'ziel_ungueltig (400), ziel_format_nicht_moeglich (400), argument_ungueltig (400), '
     + 'and from the server of a target: quelle_anmeldung_abgelehnt (502, wrong password), quelle_mount_belegt (502, another source holds the mount), '
     + 'quelle_server_fehler (502), '
-    + 'quelle_nicht_erreichbar (502), quelle_zeitueberschreitung (504); titel answers titel_zu_lang (400, over 200 bytes).',
+    + 'quelle_nicht_erreichbar (502), quelle_zeitueberschreitung (504); titel answers titel_zu_lang (400, over 200 bytes).'),
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: [...AKTIONEN], description: 'ziele | stand | start | stopp | titel | verlauf' },
       ziele: { type: 'array', items: { type: 'string', minLength: 1 },

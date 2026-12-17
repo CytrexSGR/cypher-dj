@@ -13,19 +13,33 @@ import { CONTAINER, STROEME, fxIndex, stromKanal } from '../public/kanaele.js';
 import { REGLER } from '../../conductor/src/controls_info.ts';
 import { GRAPH_KANAL_ART, BK_KNOB_KANAELE, BK_KNOB_MIT_GRAPH, GRAPH_HOST_KANAELE } from '../public/effects.js';
 import { SC_KICK, kennlinie, kennlinienPfad, KOMP_PRESETS, fxInhaltText } from '../public/effects.js';
-import { knobListe, KNOB_GRUPPE, htmlText, bkKnobListe, bkKnobHtml, graphWahlOptionen, graphWahlHtml, instrumentWahlHtml, instrumentKategorien, hostName, GRAPH_KATEGORIEN, lernKnopfHtml, lernStand } from '../public/effects.js';
+import { knobListe, KNOB_GRUPPE, htmlText, bkKnobListe, bkKnobNummern, bkLernNummern, knopfErsatzName, graphWahlOptionen, graphWahlHtml, instrumentWahlHtml, instrumentKnopfText, instrumentQuellen, hostName, GRAPH_KATEGORIEN, lernKnopfHtml, lernStand } from '../public/effects.js';
 
-test('Cypher Modular S2 knobListe: nur gemeldete Knobs, Namen aus dem Graphen, sonst „Knob n“; Surge ohne Knobs → leer', () => {
+test('Cypher Modular S2 knobListe: alle gemeldeten Knobs bleiben bedienbar (benannt oder nicht), Namen aus dem Graphen, ohne Namen „Param n“, nie „Knob n“; Surge ohne Knobs → leer', () => {
   const l = knobListe({ Volume: 0.75, 'Knob 1': 0.25, 'Knob 2': 1.5, 'Knob 8': 0 }, { 'Knob 1': 'Cutoff' });
   assert.deepEqual(l, [
     { nr: 1, param: 'Knob 1', name: 'Cutoff', wert: 0.25 },
-    { nr: 2, param: 'Knob 2', name: 'Knob 2', wert: 1 },
-    { nr: 8, param: 'Knob 8', name: 'Knob 8', wert: 0 },
-  ]);
+    { nr: 2, param: 'Knob 2', name: 'Param 2', wert: 1 },
+    { nr: 8, param: 'Knob 8', name: 'Param 8', wert: 0 },
+  ], 'the host parameter stays "Knob n" (what /klang param takes), the shown name is the graph\'s, a knob without a name is still listed');
+  const ohne = knobListe({ 'Knob 1': 0.25, 'Knob 2': 1.5 });
+  assert.deepEqual(ohne.map((x) => [x.param, x.name, x.wert]), [['Knob 1', 'Param 1', 0.25], ['Knob 2', 'Param 2', 1]]);
+  assert.deepEqual(knobListe({ 'Knob 1': 0.5 }, { 'Knob 1': '' }).map((x) => x.name), ['Param 1'], 'an empty name is no name');
   assert.deepEqual(knobListe({ volume: -12, a_filter1_cutoff: 0.4 }), []);
   assert.deepEqual(knobListe(undefined), []);
   assert.deepEqual(knobListe({ 'Knob 3': 'x', 'Knob 4': NaN }), []);
   assert.deepEqual(KNOB_GRUPPE, { 'erz/2': 'bass', 'erz/3': 'melodie' });
+});
+
+test('bkKnobListe: a knob that still carries a MIDI assignment stays in the list (named Param n when the graph does not define it), so the assignment can be seen and removed', () => {
+  const zu = [{ pfad: 'deck/2/bk/6', kanal: 1, nr: 74 }, { pfad: 'deck/1/bk/2', kanal: 1, nr: 1 }, { pfad: 'deck/2/bk/x', kanal: 1, nr: 2 }, { pfad: 'deck/2/bk/99', kanal: 1, nr: 3 }, { pfad: 'deck/2/host/6', kanal: 1, nr: 4 }];
+  assert.deepEqual(bkLernNummern('deck/2', zu), [6]);
+  const ohneGraph = bkKnobListe('deck/2', {}, { graph: null, zuordnungen: zu });
+  assert.deepEqual(ohneGraph.map((k) => [k.pfad, k.name]), [['deck/2/bk/6', 'Param 6']], 'no graph: only the assigned knob');
+  const mitGraph = bkKnobListe('deck/2', { 'deck/2/bk/6': 0.3 }, { graph: { name: 'a', regler_namen: { 1: 'Rate', 6: 'Depth' } }, zuordnungen: zu });
+  assert.deepEqual(mitGraph.map((k) => [k.pfad, k.name]), [['deck/2/bk/1', 'Rate'], ['deck/2/bk/6', 'Depth']], 'a knob the graph defines is listed once');
+  assert.deepEqual(bkKnobListe('deck/2', {}, { graph: null, zuordnungen: [] }), []);
+  assert.deepEqual(bkKnobListe('erz/4', {}, { graph: null, zuordnungen: [{ pfad: 'erz/4/bk/1' }] }), [], 'a channel without graph knobs stays without');
 });
 
 test('Kennlinie: unter dem Knie unverändert, darüber 1/R, Knie stetig (Werte wie comp_dsp/tests/komp.rs)', () => {
@@ -75,35 +89,33 @@ test('Cypher Modular S2 htmlText: Knob-Namen aus der Graphdatei gehen als Text, 
   assert.equal(htmlText('Cutoff'), 'Cutoff');
 });
 
-test('S5r bkKnobListe: eight graph knobs per channel with a graph, value from the control state (default 0.5), none for host channels', () => {
-  const l = bkKnobListe('deck/2', { 'deck/2/bk/3': 0.8, 'deck/2/bk/4': 7, 'deck/1/bk/1': 0.1, 'deck/2/bk/5': 'x' });
-  assert.deepEqual(l.map((k) => k.pfad), [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `deck/2/bk/${n}`));
-  assert.deepEqual(l.map((k) => k.name), [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `Knob ${n}`));
-  assert.deepEqual(l.map((k) => k.wert), [0.5, 0.5, 0.8, 1, 0.5, 0.5, 0.5, 0.5]);   // 7 is clamped, 'x' falls back to the default
-  assert.equal(bkKnobListe('pad/1', undefined).length, 8);
-  assert.equal(bkKnobListe(stromKanal(1), {}).length, 8);
-  // channels with an instrument host block (Knob 1..8 through /klang) and channels without a graph get none
-  for (const k of ['erz/2', 'erz/3', 'erz/4', 'bus/1', 'master']) assert.deepEqual(bkKnobListe(k, {}), [], k);
+test('S5r bkKnobListe: only the knobs the graph defines, value from the control state (default 0.5), none without a graph and none for host channels', () => {
+  const g = { name: 'a', regler_namen: { 1: 'Rate', 3: 'Depth', 4: 'Mix' } };
+  const l = bkKnobListe('deck/2', { 'deck/2/bk/3': 0.8, 'deck/2/bk/4': 7, 'deck/1/bk/1': 0.1, 'deck/2/bk/5': 'x' }, { graph: g });
+  assert.deepEqual(l.map((k) => k.pfad), ['deck/2/bk/1', 'deck/2/bk/3', 'deck/2/bk/4']);
+  assert.deepEqual(l.map((k) => k.name), ['Rate', 'Depth', 'Mix']);
+  assert.deepEqual(l.map((k) => k.wert), [0.5, 0.8, 1]);   // 7 is clamped, a missing state falls back to the default
+  assert.deepEqual(bkKnobListe('pad/1', undefined, { graph: g }).map((k) => k.wert), [0.5, 0.5, 0.5]);
+  assert.equal(bkKnobListe(stromKanal(1), {}, { graph: g }).length, 3);
+  // no graph, no knobs: there is no "Knob 1..8" row list any more
+  for (const k of ['deck/2', 'pad/1', stromKanal(1)]) assert.deepEqual(bkKnobListe(k, {}), [], k);
+  // channels with an instrument host block (Knob 1..8 through /klang) get none here
+  for (const k of ['erz/4', 'bus/1', 'master']) assert.deepEqual(bkKnobListe(k, {}, { graph: g }), [], k);
 });
 
-// 64 knobs: the legacy slider field shows as many rows as the graph defines, 8 to 64
-test('64 knobs bkKnobListe: row count follows the highest named knob (8 at least, 64 at most); knob 9, 32 and 64 have their paths', () => {
-  const n = (g) => bkKnobListe('deck/1', {}, { graph: g }).length;
-  assert.equal(n({ name: 'a', regler_namen: {} }), 8);
-  assert.equal(n({ name: 'a', regler_namen: { 1: 'x', 8: 'y' } }), 8);
-  assert.equal(n({ name: 'a', regler_namen: { 9: 'nine' } }), 9);
-  assert.equal(n({ name: 'a', regler_namen: { 1: 'x', 17: 'seventeen' } }), 17);
-  assert.equal(n({ name: 'a', regler_namen: { 32: 'last' } }), 32);
-  assert.equal(n({ name: 'a', regler_namen: { 33: 'first of the upper half', 48: 'x' } }), 48);
-  assert.equal(n({ name: 'a', regler_namen: { 64: 'last' } }), 64);
-  assert.equal(n({ name: 'a', regler_namen: { 65: 'over', 0: 'zero' } }), 8, 'outside 1..64 does not count');
-  assert.equal(n({ name: 'a', regler_namen: {}, regler: { 12: { min: 0, max: 1, log: false } } }), 12, 'the knob ranges of a panel answer count too');
-  assert.equal(bkKnobListe('deck/1', {}, { graph: null }).length, 8, 'no graph info: 1..8 as before');
-  const l = bkKnobListe('erz/5', { 'erz/5/bk/9': 0.2, 'erz/5/bk/32': 0.9, 'erz/5/bk/64': 0.4 }, { graph: { name: 'a', regler_namen: { 64: 'Last' } } });
-  assert.deepEqual([l[8].pfad, l[8].wert, l[8].name], ['erz/5/bk/9', 0.2, 'Knob 9']);
-  assert.deepEqual([l[31].pfad, l[31].wert, l[31].name], ['erz/5/bk/32', 0.9, 'Knob 32']);
-  assert.deepEqual([l[63].pfad, l[63].wert, l[63].name], ['erz/5/bk/64', 0.4, 'Last']);
-  assert.equal(new Set(l.map((k) => k.pfad)).size, 64);
+test('S5r no placeholder names: a knob without a name gets the substitute "Param n", never "Knob n"; knobs follow regler_namen and the ranges of the panel answer', () => {
+  assert.equal(knopfErsatzName(5), 'Param 5');
+  const n = (g) => bkKnobNummern(g);
+  assert.deepEqual(n({ name: 'a', regler_namen: {} }), []);
+  assert.deepEqual(n(null), []);
+  assert.deepEqual(n({ name: 'a', regler_namen: { 1: 'x', 8: 'y' } }), [1, 8], 'no padding up to eight');
+  assert.deepEqual(n({ name: 'a', regler_namen: { 64: 'last', 65: 'over', 0: 'zero', x: 'nope' } }), [64], 'outside 1..64 does not count');
+  assert.deepEqual(n({ name: 'a', regler_namen: { 2: 'two' }, regler: { 12: { min: 0, max: 1, log: false }, 2: { min: 0, max: 1, log: false } } }), [2, 12], 'the ranges of a panel answer count too');
+  const l = bkKnobListe('erz/5', { 'erz/5/bk/9': 0.2, 'erz/5/bk/32': 0.9 }, { graph: { name: 'a', regler_namen: { 64: 'Last' }, regler: { 9: { min: 0, max: 4, log: false, vorgabe: 0.25 }, 32: { min: 0, max: 1, log: false, vorgabe: 0.5 } } } });
+  assert.deepEqual(l.map((k) => [k.pfad, k.name, k.wert]), [['erz/5/bk/9', 'Param 9', 0.2], ['erz/5/bk/32', 'Param 32', 0.9], ['erz/5/bk/64', 'Last', 0.5]]);
+  assert.deepEqual(l[0].bereich, { min: 0, max: 4, log: false, vorgabe: 0.25 }, 'the range travels with the knob (real units in the readout)');
+  assert.equal(bkKnobListe('deck/1', {}, { graph: { name: 'a', regler_namen: {}, regler: { 3: { min: 0, max: 1, log: false, vorgabe: 0.8 } } } })[0].wert, 0.8, 'without a stored value the default of the range');
+  for (const k of l) assert.doesNotMatch(k.name, /^Knob/);
 });
 
 // ---- Baukasten S12 task 3: graph picker and named graph knobs --------------------------------------------------------------
@@ -114,40 +126,27 @@ const GRAPHEN = [
   { name: 'fx-takt-pump', art: 'effekt', regler_namen: {} },
 ];
 
-test('S12 bkKnobListe: erz/3 with a loaded graph shows eight knobs named from regler_namen, others "Knob n"; without a graph none (Surge knobs stay)', () => {
-  const g = { name: 's', regler_namen: { 1: 'Rate' } };
+test('S12 bkKnobListe: erz/3 with a loaded graph lists the knobs it defines, named from regler_namen; without a graph none (Surge knobs stay)', () => {
+  const g = { name: 's', regler_namen: { 1: 'Rate', 2: 'Depth' } };
   const l = bkKnobListe('erz/3', { 'erz/3/bk/2': 0.25 }, { graph: g });
-  assert.equal(l.length, 8);
+  assert.equal(l.length, 2);
   assert.equal(l[0].name, 'Rate');
-  assert.equal(l[1].name, 'Knob 2');
+  assert.equal(l[1].name, 'Depth');
   assert.equal(l[1].wert, 0.25);
   assert.equal(l[0].pfad, 'erz/3/bk/1');
   assert.deepEqual(bkKnobListe('erz/3', {}), [], 'no graph: the Surge knobs stay');
   assert.deepEqual(bkKnobListe('erz/3', {}, { graph: null }), []);
-  assert.equal(bkKnobListe('erz/2', {}, { graph: g }).length, 8);
+  assert.equal(bkKnobListe('erz/2', {}, { graph: g }).length, 2);
   assert.equal(bkKnobListe('deck/1', {}, { graph: g })[0].name, 'Rate', 'effect channels name their knobs too');
-  assert.equal(bkKnobListe('deck/1', {})[0].name, 'Knob 1', 'a channel without graph info keeps the plain names');
-  // S14: the send returns fx/3, fx/4 have eight kern knobs fx/<n>/bk/1..8 (flipped from [] in S12)
+  assert.deepEqual(bkKnobListe('deck/1', {}), [], 'a channel without graph info has no knobs');
+  // S14: the send returns fx/3, fx/4 have the kern knobs fx/<n>/bk/<nr> (flipped from [] in S12)
   const f3 = bkKnobListe('fx/3', { 'fx/3/bk/2': 0.8 }, { graph: g });
-  assert.deepEqual(f3.map((x) => x.pfad), Array.from({ length: 8 }, (_, i) => `fx/3/bk/${i + 1}`));
+  assert.deepEqual(f3.map((x) => x.pfad), ['fx/3/bk/1', 'fx/3/bk/2']);
   assert.equal(f3[0].name, 'Rate');
-  assert.equal(f3[1].name, 'Knob 2');
   assert.equal(f3[1].wert, 0.8);
-  const f4 = bkKnobListe('fx/4', {});
-  assert.deepEqual(f4.map((x) => [x.name, x.wert]), Array.from({ length: 8 }, (_, i) => [`Knob ${i + 1}`, 0.5]), 'no graph info: plain names at the default');
-  assert.deepEqual(bkKnobListe('fx/2', {}), [], 'fx/2 is the hall: no graph knobs');
+  assert.deepEqual(bkKnobListe('fx/4', {}), [], 'no graph info: no knobs');
+  assert.deepEqual(bkKnobListe('fx/2', {}, { graph: g }), [], 'fx/2 is the hall: no graph knobs');
   assert.deepEqual(bkKnobListe('fx/1', {}, { graph: g }), []);
-});
-
-test('S12 bkKnobHtml: a hostile knob name arrives escaped in the label text and in aria-label', () => {
-  const html = bkKnobHtml({ nr: 1, pfad: 'erz/3/bk/1', name: '<img onerror=x>"\'', wert: 0.5 }, 'erz/3');
-  assert.ok(!html.includes('<img'), html);
-  assert.ok(html.includes('&lt;img onerror=x&gt;&quot;&#39;'), html);
-  const aria = /aria-label="([^"]*)"/.exec(html);
-  assert.ok(aria && !/[<>]/.test(aria[1]) && aria[1].includes('&quot;'), html);
-  assert.ok(html.startsWith('<label>') && html.endsWith('</label>'));
-  assert.ok(html.includes('data-bk="erz/3/bk/1"') && html.includes('value="0.5"') && html.includes('>0.50</output>'), html);
-  assert.ok(bkKnobHtml({ nr: 2, pfad: 'deck/1/bk/2', name: 'Cutoff', wert: 1 }, 'deck/1').includes('>Cutoff<input'), 'harmless name unchanged');
 });
 
 test('S12 graphWahlOptionen: first option "—", instruments only on erz/2, erz/3, effects only on deck, master and fx returns, none on erz/1', () => {
@@ -201,14 +200,14 @@ test('S19 lernKnopfHtml: a free knob gets an enabled M button with the data-lern
 
 test('S19 lernKnopfHtml: a learned knob shows the badge "CC74 ch1" and a remove control that names the path', () => {
   const h = lernKnopfHtml('erz/5/bk/3', { kanal: 1, nr: 74 }, { midi: true, wartet: null });
-  assert.match(h, /class="lern-badge"[^>]*>CC74 ch1</);
+  assert.match(h, /class="lern-badge chip chip-fest chip-klein"[^>]*>CC74 ch1</);
   assert.match(h, /data-lern-weg="erz\/5\/bk\/3"/);
   assert.match(h, /title="[^"]*erz\/5\/bk\/3[^"]*"/);
 });
 
 test('W24 U5 lernKnopfHtml: a learned knob on channel 0 reads "ch any" in the badge, the title and the remove control, never "ch0"', () => {
   const h = lernKnopfHtml('erz/5/bk/3', { kanal: 0, nr: 74 }, { midi: true, wartet: null });
-  assert.match(h, /class="lern-badge"[^>]*>CC74 ch any</);
+  assert.match(h, /class="lern-badge chip chip-fest chip-klein"[^>]*>CC74 ch any</);
   assert.match(h, /is driven by CC74 ch any"/);
   assert.match(h, /\(CC74 ch any\)"/);
   assert.doesNotMatch(h, /ch0/);
@@ -223,7 +222,7 @@ test('S19 lernKnopfHtml: without a MIDI input the button is disabled and says wh
 
 test('S19 lernKnopfHtml: the waiting knob blinks and asks for a move; another knob is not waiting', () => {
   const h = lernKnopfHtml('erz/5/bk/3', null, { midi: true, wartet: 'erz/5/bk/3' });
-  assert.match(h, /class="lern wartet"/);
+  assert.match(h, /class="lern tb tb-klein wartend wartet"/);
   assert.match(h, /move a knob…/);
   assert.doesNotMatch(h, /disabled/);
   const andere = lernKnopfHtml('erz/5/bk/4', null, { midi: true, wartet: 'erz/5/bk/3' });
@@ -299,6 +298,18 @@ test('S17 T5.2 bkSpeichernHtml: button only with a project and a loaded graph; m
   assert.ok(boese.includes('&quot;&gt;&lt;img'), boese);
 });
 
+test('LOAD SOUND beside SAVE SOUND: only when the channel has a saved sound; the channel is escaped; it sits next to the marker', () => {
+  assert.ok(!bkSpeichernHtml('erz/2', '', true, 'juno').includes('data-bkladen'), 'nothing saved for this channel: nothing to load');
+  assert.equal(bkSpeichernHtml('erz/2', 'gespeichert', false, 'juno'), '', 'no project: no keys at all');
+  for (const marke of ['gespeichert', 'abweichend']) {
+    const h = bkSpeichernHtml('erz/2', marke, true, 'juno');
+    assert.match(h, /<button[^>]*class="bkladen tb tb-klein"[^>]*data-bkladen="erz\/2"[^>]*>LOAD SOUND<\/button>/, marke);
+    assert.ok(h.indexOf('data-bkmerken') < h.indexOf('data-bkladen') && h.indexOf('data-bkladen') < h.indexOf('class="bkmarke'), 'SAVE SOUND, LOAD SOUND, marker');
+  }
+  const boese = bkSpeichernHtml('"><img src=x>', 'abweichend', true, 'juno');
+  assert.ok(!boese.includes('<img') && boese.includes('data-bkladen="&quot;&gt;&lt;img'), boese);
+});
+
 // ---- Baukasten S18 task 7: erz/5..7 and the pads take instruments; the page strips follow the stream table -----------------------
 import { INSTRUMENT_STROEME, kanalVonStrom, BK_STROEME } from '../../contract/streams.ts';
 
@@ -320,11 +331,11 @@ test('S18 GRAPH_KANAL_ART: the instrument channels are exactly the ones of the s
   assert.deepEqual(instrumente, ['erz/10', 'erz/2', 'erz/3', 'erz/5', 'erz/6', 'erz/7', 'erz/9']);
 });
 
-test('S18 bkKnobListe: erz/6 and pad/2 name their eight knobs from the loaded graph; erz/4 and erz/8 have none', () => {
+test('S18 bkKnobListe: erz/6 and pad/2 name their knobs from the loaded graph; erz/4 and erz/8 have none', () => {
   const g = GRAPHEN[0];
   const l = bkKnobListe('erz/6', { 'erz/6/bk/2': 0.25 }, { graph: g });
-  assert.equal(l.length, 8);
-  assert.deepEqual([l[0].name, l[1].name, l[1].wert, l[2].name], ['Rate', 'Reverse (top third)', 0.25, 'Knob 3']);
+  assert.equal(l.length, 2);
+  assert.deepEqual([l[0].name, l[1].name, l[1].wert], ['Rate', 'Reverse (top third)', 0.25]);
   assert.equal(bkKnobListe('pad/2', {}, { graph: g })[0].name, 'Rate');
   assert.deepEqual(bkKnobListe('erz/6', {}), [], 'a stream shows graph knobs only while a graph sits on it (no tab of its own)');
   for (const k of ['erz/4', 'erz/8']) assert.deepEqual(bkKnobListe(k, {}, { graph: g }), [], k);
@@ -586,39 +597,40 @@ const INST = [
   { name: 'eigen', art: 'instrument', regler_namen: {} },
   { name: 'fx-bandecho', art: 'effekt', regler_namen: {} },
 ];
-const opts = (html, sel) => [...new RegExp(`<select[^>]*class="${sel}"[^>]*>(.*?)</select>`, 's').exec(html)[1].matchAll(/<option value="([^"]*)"([^>]*)>([^<]*)</g)].map((m) => ({ wert: m[1], text: m[3], an: / selected/.test(m[2]) }));
+const knopfText = (html) => /<span class="gw-name">([^<]*)<\/span>/.exec(html)?.[1];
 
-test('category picker: two selects, the instrument list is filtered by the category of the loaded graph', () => {
-  const h = instrumentWahlHtml('erz/5', INST, 'ms20-bass', undefined, null, 'rolle');
-  assert.deepEqual(opts(h, 'graphkat').map((o) => o.text), ['Drums', 'Bass', 'Other'], 'only categories that hold a graph; no host on erz/5');
-  assert.deepEqual(opts(h, 'graphkat').filter((o) => o.an).map((o) => o.wert), ['bass']);
-  assert.deepEqual(opts(h, 'graphwahl'), [{ wert: '', text: 'Off', an: false }, { wert: 'diode-acid-bass', text: 'diode-acid-bass', an: false }, { wert: 'ms20-bass', text: 'ms20-bass', an: true }]);
-  assert.ok(!h.includes('fx-bandecho') && !h.includes('drums-909'), 'no effects, no other category');
-  assert.match(h, /data-graphkat="erz\/5"/);
-  assert.match(h, /data-graphwahl="erz\/5"/);
+test('instrument picker button: the loaded name and an arrow, no select; the picker opens from it', () => {
+  const h = instrumentWahlHtml('erz/5', INST, 'ms20-bass', undefined);
+  assert.match(h, /^<button type="button" class="graphwahl-knopf" data-graphwahl-knopf="erz\/5"/);
+  assert.ok(!h.includes('<select') && !h.includes('graphkat') && !h.includes('graphachse'), 'no select, no group select, no TYPE / ROLE buttons');
+  assert.equal(knopfText(h), 'ms20-bass');
+  assert.ok(!h.includes('fx-bandecho') && !h.includes('drums-909'), 'the list is the picker\'s business, not the markup\'s');
 });
 
-test('category picker: one description line for the chosen instrument, escaped; Off and Choose have their own lines', () => {
-  assert.match(instrumentWahlHtml('erz/5', INST, 'ms20-bass', undefined, null, 'rolle'), /<span class="graphtext" data-graphtext="erz\/5">Gritty &quot;MS-20&quot; &lt;bass&gt;\.<\/span>/);
-  assert.match(instrumentWahlHtml('erz/5', INST, '', undefined, null, 'rolle'), /graphtext[^>]*>No instrument loaded on this channel\.</);
-  const gewaehlt = instrumentWahlHtml('erz/5', INST, 'ms20-bass', undefined, 'drums', 'rolle');   // browsed to another category: nothing of it is chosen yet
-  assert.match(gewaehlt, /<option value="" disabled selected hidden>Choose/);
-  assert.deepEqual(opts(gewaehlt, 'graphwahl').map((o) => o.text), ['Choose…', 'Off', 'drums-909']);
-  assert.match(gewaehlt, /graphtext[^>]*><\/span>/, 'no description for "Choose"');
+test('instrument picker button: the display name of a sample cut, not its hash name', () => {
+  const g = [...INST, { name: 'smp-perc-3-aa37', art: 'instrument', regler_namen: {}, sample: true, anzeige: 'Perc 3 · Wobble Kit' }];
+  assert.equal(knopfText(instrumentWahlHtml('erz/5', g, 'smp-perc-3-aa37', undefined)), 'Perc 3 · Wobble Kit');
+  assert.equal(instrumentKnopfText('erz/5', g, 'weg-datei', undefined), 'weg-datei', 'a loaded graph that is not listed shows its name');
 });
 
-test('category picker: erz/2 and erz/3 offer the host as an instrument (Surge XT, or the real host), Off elsewhere; the host line says who plays', () => {
-  const h = instrumentWahlHtml('erz/3', INST, '', undefined, null, 'rolle');
-  assert.deepEqual(opts(h, 'graphkat').filter((o) => o.an).map((o) => o.wert), ['host'], 'nothing loaded: the host category');
-  assert.deepEqual(opts(h, 'graphkat').map((o) => o.text), ['Drums', 'Bass', 'Host (Surge/plugins)', 'Other']);
-  assert.deepEqual(opts(h, 'graphwahl'), [{ wert: '', text: 'Surge XT', an: true }]);
+test('instrument picker: one description line for the chosen instrument, escaped; Off has its own line', () => {
+  assert.match(instrumentWahlHtml('erz/5', INST, 'ms20-bass', undefined), /<span class="graphtext" data-graphtext="erz\/5">Gritty &quot;MS-20&quot; &lt;bass&gt;\.<\/span>/);
+  assert.match(instrumentWahlHtml('erz/5', INST, '', undefined), /graphtext[^>]*>No instrument loaded on this channel\.</);
+  assert.equal(knopfText(instrumentWahlHtml('erz/5', INST, '', undefined)), 'Off');
+});
+
+test('instrument picker: erz/2 and erz/3 offer the host (Surge XT, or the real host) as the empty choice, Off elsewhere; the host line says who plays', () => {
+  const h = instrumentWahlHtml('erz/3', INST, '', undefined);
+  assert.equal(knopfText(h), 'Surge XT');
   assert.match(h, /graphtext[^>]*>Surge XT plays this channel; no Cypher Modular graph is loaded\.</);
-  const m = instrumentWahlHtml('erz/2', INST, '', 'Cypher Modular', null, 'rolle');
-  assert.deepEqual(opts(m, 'graphwahl'), [{ wert: '', text: 'Cypher Modular', an: true }]);
-  const bass = instrumentWahlHtml('erz/2', INST, '', 'Surge XT', 'bass', 'rolle');   // in another category the host is not listed: no Off there
-  assert.deepEqual(opts(bass, 'graphwahl').map((o) => o.text), ['Choose…', 'diode-acid-bass', 'ms20-bass']);
-  assert.ok(!opts(instrumentWahlHtml('erz/5', INST, '', undefined, null, 'rolle'), 'graphwahl').some((o) => o.text === 'Surge XT'));
-  assert.deepEqual(opts(instrumentWahlHtml('erz/3', INST, 'ms20-bass', undefined, null, 'rolle'), 'graphkat').filter((o) => o.an).map((o) => o.wert), ['bass'], 'a loaded graph wins over host');
+  assert.equal(knopfText(instrumentWahlHtml('erz/2', INST, '', 'Cypher Modular')), 'Cypher Modular');
+  assert.equal(knopfText(instrumentWahlHtml('erz/5', INST, '', undefined)), 'Off');
+  const q = instrumentQuellen('erz/3', INST, '', 'Pianoteq');
+  assert.deepEqual(q.zusatz, [{ id: 'keiner', name: 'Host', oben: true, eintraege: [{ name: '', text: 'Pianoteq' }] }], 'the host choice sits above the instruments');
+  assert.deepEqual(q.eintraege.map((x) => x.name), ['drums-909', 'diode-acid-bass', 'ms20-bass', 'eigen'], 'every instrument graph as its catalog row, no effects');
+  assert.equal(instrumentQuellen('erz/5', INST, '', undefined).zusatz[0].name, 'Off');
+  assert.ok(instrumentQuellen('erz/5', INST, 'verschwunden', undefined).eintraege.some((x) => x.name === 'verschwunden'), 'a loaded graph that is not listed stays');
+  assert.deepEqual(instrumentQuellen('erz/1', INST, '', undefined), { eintraege: [], zusatz: [] }, 'no picker where no graph can go');
 });
 
 test('hostName: plugin name, vst3:/sfz: suffix, else Surge XT', () => {
@@ -630,15 +642,14 @@ test('hostName: plugin name, vst3:/sfz: suffix, else Surge XT', () => {
   assert.equal(hostName({ art: 7 }), 'Surge XT');
 });
 
-test('single picker: instruments grouped by <optgroup> with the empty entry first, effects flat', () => {
-  const h = graphWahlHtml('erz/5', INST, 'ms20-bass', undefined, 'rolle');
-  assert.match(h, /<select class="graphwahl"[^>]*><option value="">Off<\/option><optgroup label="Drums">/);
-  assert.deepEqual([...h.matchAll(/<optgroup label="([^"]*)">/g)].map((m) => m[1]), ['Drums', 'Bass', 'Other']);
-  assert.match(h, /<optgroup label="Bass"><option value="diode-acid-bass">diode-acid-bass<\/option><option value="ms20-bass" selected>/);
+test('single picker: an instrument channel is the picker button, an effect channel stays a flat select', () => {
+  const h = graphWahlHtml('erz/5', INST, 'ms20-bass', undefined);
+  assert.match(h, /^<button type="button" class="graphwahl-knopf" data-graphwahl-knopf="erz\/5"/);
+  assert.ok(!h.includes('optgroup') && !h.includes('<select'));
   assert.ok(!graphWahlHtml('deck/1', INST, '').includes('optgroup'));
-  assert.match(graphWahlHtml('erz/2', INST, '', 'Cypher Modular', 'rolle'), /<option value="" selected>Cypher Modular<\/option>/);
+  assert.match(graphWahlHtml('deck/1', INST, ''), /^<select class="graphwahl" data-graphwahl="deck\/1"/);
+  assert.equal(knopfText(graphWahlHtml('erz/2', INST, '', 'Cypher Modular')), 'Cypher Modular');
   assert.deepEqual(GRAPH_KATEGORIEN.map((k) => k.id), ['drums', 'bass', 'lead', 'pad', 'keys', 'textur', 'sampler', 'host', 'sonst']);
-  assert.equal(instrumentKategorien('erz/5', INST, '', null, 'rolle').gewaehlt, 'drums');
 });
 
 test('U6 GRAPH_KANAL_ART: effect for a container, instrument for the stream aliases that take instruments, no pad entry as instrument', () => {
@@ -655,7 +666,7 @@ test('U6 the stream rows are not channels of the effects panel: BK_KNOB_KANAELE 
   assert.ok(CONTAINER.every((c) => BK_KNOB_KANAELE.includes(c.pfad)), 'the containers keep their knobs');
   assert.deepEqual(BK_KNOB_MIT_GRAPH, STROEME.filter((n) => n !== 1).map(stromKanal), 'every instrument stream shows knobs while a graph sits on it');
   assert.deepEqual(GRAPH_HOST_KANAELE, [stromKanal(2), stromKanal(3)]);
-  assert.equal(bkKnobListe('erz/9', {}, { graph: GRAPHEN[0] }).length, 8);
+  assert.equal(bkKnobListe('erz/9', {}, { graph: GRAPHEN[0] }).length, 2, 'the two knobs sampler-fairlight defines, no padding');
   assert.deepEqual(bkKnobListe('erz/9', {}), []);
 });
 

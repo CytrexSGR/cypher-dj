@@ -74,7 +74,8 @@ test('(7b) unit "c" with speed 0 or an empty window sends no event (like speed 0
   assert.ok(lauf('s("bd").speed(0.5).unit("c")').evs.length > 0);   // control: a normal unit c hap plays
 });
 
-test('(8) unknown fields (crush) are still reported', () => {
-  const w = lauf('s("bd").speed(2).crush(4)');
-  assert.deepEqual([...w.p.felder], ['crush']);
+test('(8) unknown fields (hpenv) are still reported; crush is known since W2-D and goes as code 95', () => {
+  const w = lauf('s("bd").speed(2).crush(4).hpenv(2)');
+  assert.deepEqual([...w.p.felder], ['hpenv']);
+  assert.deepEqual(w.paare(w.evs[0]), [[P.speed, 2], [P.crush, 4]]);
 });

@@ -312,7 +312,7 @@ test('the wiring of the fifth view is pinned in the page files', () => {
   const html = lies('public/index.html');
   assert.ok(html.includes('<button data-ansicht="tracker" aria-pressed="false" title="Tracker view: the open project as rows, keyboard first">TRACKER</button>'));
   assert.ok(html.indexOf('data-ansicht="tracker"') > html.indexOf('data-ansicht="produktion"'), 'after PRODUCTION');
-  assert.ok(html.includes('<section id="tracker" aria-label="Tracker"></section>'));
+  assert.ok(html.includes('<section id="tracker" class="sz-vars" aria-label="Tracker"></section>'));
   assert.ok(html.includes('<link rel="stylesheet" href="tracker/tracker.css">'));
   const rahmen = lies('public/seitenrahmen.js');
   assert.match(rahmen, /const ANSICHTEN = \[[^\]]*'tracker'[^\]]*\]/);

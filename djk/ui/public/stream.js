@@ -18,6 +18,7 @@ import { registerHand, registerFokus, registerProjekt } from './register_view.js
 import { fokus } from './controller_fokus.js';
 import { geraetFensterEreignis } from './device_window.js';
 import { zielFensterEreignis } from './target_window.js';
+import { KernLeben } from './core_leben.js';
 import { zeigeCtlMarke } from './ctl_track_marker.js';
 import { zeigeApcBank } from './apc_bank_marker.js';
 import { spurHandEcho } from './production/track_heads.js';
@@ -67,6 +68,7 @@ async function holeTaktart() {
 
 export function strom() {
   const q = new EventSource('/strom');
+  const kernLeben = new KernLeben();
   q.onmessage = (m) => {
     const { a, f } = JSON.parse(m.data);
     if (typeof window.dispatchEvent === 'function') window.dispatchEvent(new CustomEvent('djk:ereignis', { detail: { a, f } }));   // the browser component listens here (no second EventSource)
@@ -191,6 +193,7 @@ export function strom() {
         if (!$('[data-tabelle="loops"]').hidden) ladeLoops();
         break;
       case '/e/neustart': recEnde(); break;  // REC: Puffer starb mit dem Kern
+      case '/k/willkommen': if (kernLeben.willkommen(f)) recEnde(); break;  // generation 0 again sends no /e/neustart: the sample counter falls, the REC buffer died as well
       case '/e/protokollfehler': melde(`Core rejected ${f.adresse}: ${f.grund}`, true); break;
       default: break;
     }

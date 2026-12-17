@@ -52,15 +52,13 @@ env -i PATH="$PATH" HOME="$H5" CYPHERDJ_SYSFS_CPU="$SYS" CYPHERDJ_UMGEBUNG=/nich
 Z5=$(grep -h -A3 '^ExecStart=' "$O/v5/cypherdj-oberflaeche.service" 2>/dev/null | tr '\n' ' ')
 [ "$R" = 0 ] && [[ "$Z5" == *"--kit techno"* ]] && [[ "$Z5" == *"--loops $H5/.config/cypherdj/loops"* ]]
 pruef $? "A5 production: --vorlagen-nach finds the kit through the table's kit folder (a link) and names the table's loop folder: rc $R: ${Z5:0:300} $(head -c 200 "$O/a5.txt")"
-BLOCK=$(sed -n '/^    ZIEL=""$/,/^    UNITS+=("\$U")$/p' "$START/djk-start")
-[ -n "$BLOCK" ] || { echo "FEHL erzeuger block not found in djk-start"; exit 1; }
+[ -f "$START/generator.sh" ] || { echo "FEHL generator.sh not found"; exit 1; }   # the generator start (djk-start and djk-baustein share it)
 erz5() {  # $1 kit folder as the table gives it
-  env -i PATH="$PATH" HOME="$H5" DJK=/D KIT_ORDNER="" INSTR=0 SFX="" I="" P_KERN=47100 P_ERZ=47300 KIT=techno KIT2=battery KIT3=battery KITS="$1" bash -c '
+  env -i PATH="$PATH" HOME="$H5" DJK=/D KIT_ORDNER="" INSTR=0 SFX="" I="" P_KERN=47100 P_ERZ=47300 KIT=techno KIT2=battery KIT3=battery KITS="$1" ERZ_SH="$START/generator.sh" bash -c '
+    . "$ERZ_SH"
     systemd-run() { echo "RUN $*"; }; mkdir() { :; }; warte() { :; }; abbruch() { echo "ABBRUCH $1"; exit 5; }; w() { echo "$1"; }
     UNITS=()
-    for s in 1 2 3; do
-'"$BLOCK"'
-    done' 2>&1 | sed -n 's/^    RUN/RUN/p'
+    for s in 1 2 3; do erzeuger_starten "$s"; done' 2>&1 | sed -n 's/^    RUN/RUN/p'
 }
 L5=$(erz5 "$K5")
 [ "$(echo "$L5" | grep -c -- "--allow-fs-read=$K5 ")" = 3 ] && [ "$(echo "$L5" | grep -c -- "--allow-fs-read=$ECHT ")" = 3 ]

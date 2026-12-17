@@ -6,7 +6,7 @@
  "graph": "drums-808",
  "werte": {
   "knob1": 0.5,
-  "knob2": 0.55,
+  "knob2": 0.38908,
   "knob3": 0.5,
   "knob4": 0.35,
   "knob5": 0.5,
@@ -33,10 +33,12 @@
   "knob26": 0.5,
   "knob27": 0.5,
   "knob28": 0.5,
-  "knob29": 0.5,
-  "knob30": 0.5,
+  "knob29": 0.2,
+  "knob30": 0.6295,
   "knob31": 0.5,
-  "knob32": 0.5
+  "knob32": 0.5,
+  "knob37": 0.64,
+  "knob34": 0.58
  },
  "beschreibung": {
   "art": "drums",
@@ -60,7 +62,7 @@
  "tags": [
   "drums-808"
  ],
- "notiz": "Measured by level and pitch on render, not yet heard (2026-11-11).",
+ "notiz": "Measured by level and pitch on render (2026-11-11); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Kick-Ausklang 1,35 s (Kick-Schwanz t-20 dB 446 ms) überlagert die Folgeschläge im Subbereich und die Filterresonanz 0,5 beim Tiefpass lässt die Hats ungleichmäßig anheben -> Kick decay 1,35 s -> 0,70 s, Filterresonanz 0,5 -> 0,2, Hat level +1,7 dB, Snare level +1 dB.",
  "angelegt": "2026-11-11T00:00:00.000Z",
- "geaendert": "2026-11-11T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

@@ -42,8 +42,9 @@ test('a write on an instrument stream names the deaf field; clip is carried now,
   assert.equal(a.hinweise.length, 1, JSON.stringify(a.hinweise));
   assert.match(a.hinweise[0], /^room has no effect on a stream: the stream generator does not carry it into the core/);
   assert.deepEqual((await w(2, 'note("c3 ~ ~ ~").clip(0.5)')).hinweise, [], 'clip alone says nothing: the note gets its length');
-  const k = await w(1, 's("bd*4").room(0.4)');
-  assert.match(k.hinweise[0], /^room has no effect on a stream/);
+  const k = await w(1, 's("bd*4").size(0.4)');
+  assert.match(k.hinweise[0], /^roomsize: needs the stream FX path/, 'a kit stream names roomsize as nur_strom_fx, not as kein_weg');
+  assert.deepEqual((await w(1, 's("bd*4").room(0.4).delay(0.3)')).hinweise, [], 'room and delay are sends into fx/3 and fx/4 since W2-G, not deaf');
   assert.deepEqual((await w(1, 's("bd*4").speed(2).clip(0.5)')).hinweise, [], 'speed and clip are carried on a kit stream');
   const trocken = await w(2, 'note("c3 ~ ~ ~").room(0.4).lpf(200)', { pruefen: true });
   assert.match(trocken.hinweise[0], /^cutoff, room have no effect on a stream/);

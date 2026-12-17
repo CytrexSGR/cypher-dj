@@ -100,7 +100,7 @@ const el = (tag, klasse, text) => {
   return e;
 };
 const taste = (text, titel, fn) => {
-  const b = el('button', 'b-taste', text);
+  const b = el('button', 'b-taste tb tb-klein', text);
   b.type = 'button'; b.title = titel;
   b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
   return b;

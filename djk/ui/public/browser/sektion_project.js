@@ -161,7 +161,7 @@ function starteDownload(url, beiFehler) {
 
 const taste = (text, titel, fn) => {
   const b = document.createElement('button');
-  b.type = 'button'; b.className = 'b-taste'; b.textContent = text; b.title = titel;
+  b.type = 'button'; b.className = 'b-taste tb tb-klein'; b.textContent = text; b.title = titel;
   b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
   return b;
 };
@@ -199,7 +199,7 @@ export function baueProjektAbschnitt(host) {
         const r = await host.holeGet(`/stoebern?typ=${typ}&text=${encodeURIComponent(feld.value.trim())}`);
         for (const z of (r.j?.treffer ?? []).slice(0, 20)) {
           const b = document.createElement('button');
-          b.type = 'button'; b.className = 'b-taste'; b.textContent = z.name ?? z.titel ?? z.sha?.slice(0, 8); b.title = typ;
+          b.type = 'button'; b.className = 'b-taste b-name'; b.textContent = z.name ?? z.titel ?? z.sha?.slice(0, 8); b.title = typ;
           b.addEventListener('click', async (ev) => {
             ev.stopPropagation();
             if (z.sha !== f.sha256) { host.melde('That file is not the one the project uses', true); return; }

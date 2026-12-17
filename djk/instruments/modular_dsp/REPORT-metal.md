@@ -1,7 +1,7 @@
 # Baukasten: metallic oscillator bank for hats and cymbals (type 33)
 
 STATUS: built and verified on branch `claude/metallic-oscillator-drums-j9rf28` (2026-11-02), merged into main the same day after review; nothing
-installed, not heard. All numbers are measurements on synthetic signals in a cloud container.
+installed, not heard at build time (2026-11); the 8 presets of this family were played and kept by the owner in the listening bench 2026-12-16 (quick pass, no notes). All numbers are measurements on synthetic signals in a cloud container.
 
 ## Why
 
@@ -266,7 +266,7 @@ lint (`beispiele_konvention.rs`) covers the three new graphs.
 1. **Frequencies cited from memory.** The six frequencies are the widely quoted TR-808 values attributed to Werner,
    Abel and Smith (2014); the paper was not at hand in this session. If a check finds other values, only `FREQUENZEN`
    changes (and the measured `RAUSCH_BAND` should be measured again).
-2. **Not heard.** Band centres, Q, the default levels and the example mappings are numbers, not ear judgements. The
+2. **Not heard as such.** The presets were kept in the listening bench 2026-12-16 (quick pass, no notes); the rest was not judged separately. Band centres, Q, the default levels and the example mappings are numbers, not ear judgements. The
    examples' centroids sit where hats and cymbals usually sit, which says nothing about whether they sound good.
 3. **Choke across nodes.** The group works inside one node. Two separate nodes (say a hat node and a cymbal node) cannot
    choke each other: every node sees every note, and the Baukasten has no per-note routing. The `choke` input can be

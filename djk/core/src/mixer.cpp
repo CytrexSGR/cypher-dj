@@ -271,6 +271,16 @@ void Mixer::kanal(int k, int n) {
     aus.zus_aus_l = arr3_aus_l_;
     aus.zus_aus_r = arr3_aus_r_;
   }
+  const bool rk = k < MIX_QUELLEN && (rack_da_[k][0] || rack_da_[k][1]);   // W2-G: a stream send share waits for this strip's trim and fader
+  if (rk) {
+    for (int q = 0; q < 2; ++q) {
+      if (!rack_da_[k][q]) continue;
+      aus.zus2_ein_l[q] = rack_l_[k][q];
+      aus.zus2_ein_r[q] = rack_r_[k][q];
+      aus.zus2_aus_l[q] = rack_aus_l_[q];
+      aus.zus2_aus_r[q] = rack_aus_r_[q];
+    }
+  }
   const int fzi = fx_ziel_index(k);
   const bool komp_an = k < MIX_QUELLEN && ganz(komp_w_[k][0].w) == 1;
   if (k < MIX_QUELLEN && !komp_an && komp_lief_[k]) {   // ausgeschaltet: nächstes Einschalten beginnt ohne alte Absenkung
@@ -296,9 +306,13 @@ void Mixer::kanal(int k, int n) {
   const bool mb_hat = ist_bus(k) && mb_[k - MIX_QUELLEN];
   const bool mb_an = mb_hat && ganz(wz_wert(k, V_MB + M_AN, n)) == 1;
   const bool mb_laeuft = mb_hat && (mb_an || mb_pos_[k - MIX_QUELLEN] > 0);
-  if (!a3 && schlaf_schritt(k, n, komp_an, gate_an, util_an, mb_laeuft, bk_an, fzi)) {
+  if (!(a3 || rk) && schlaf_schritt(k, n, komp_an, gate_an, util_an, mb_laeuft, bk_an, fzi)) {
     // Silent strip, every holder idle: tap, PFL, spectrum, sends, peak, route would all add exact zeros (schlaf_schritt).
     schlaf_bloecke_.store(schlaf_bloecke_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);   // one writer
+    if (k == mt_k_) {   // recorder tap: aus_l_ still holds the strip that ran before, the recording of a silent strip is zeros
+      std::memset(mt_l_, 0, sizeof(float) * static_cast<size_t>(n));
+      std::memset(mt_r_, 0, sizeof(float) * static_cast<size_t>(n));
+    }
     return;
   }
   schlaeft_[k] = false;
@@ -334,6 +348,10 @@ void Mixer::kanal(int k, int n) {
     float sp = spitze_[k];
     for (int i = 0; i < n; ++i) sp = std::max(sp, std::max(std::fabs(aus_l_[i]), std::fabs(aus_r_[i])));
     spitze_[k] = sp;
+    if (k == mt_k_) {   // recorder tap (kanal-export): what /pegel reads, behind the fader and the inserts, in front of route() and so in front of the crossfader
+      std::memcpy(mt_l_, aus_l_, sizeof(float) * static_cast<size_t>(n));
+      std::memcpy(mt_r_, aus_r_, sizeof(float) * static_cast<size_t>(n));
+    }
   }
   // 1.15 A5a (D8 a): a bus runs through a delay of L after its whole strip (after verarbeite_nach, its sends were taken before). A
   // non-finite sample is caught here, before it enters the line (it would come out L samples later and keep the master silent for
@@ -360,12 +378,32 @@ void Mixer::kanal(int k, int n) {
     const float* tr = kz_[k]->abgriff(1);
     for (int i = 0; i < n && still; ++i)
       still = tl[i] == 0.0f && tr[i] == 0.0f && aus_l_[i] == 0.0f && aus_r_[i] == 0.0f;
-    stumm_[k] = still && !a3;
+    stumm_[k] = still && !(a3 || rk);
   }
   route(k, n, aus_l_, aus_r_);
   if (a3) {
     arr3_route(k, n);
     arr3_da_[k] = false;
+  }
+  if (rk) {
+    rack_route(k, n);
+    rack_da_[k][0] = rack_da_[k][1] = false;
+  }
+}
+
+// Strudel machine W2-G: the stream send shares of container strip k after the strip's trim and fader (rack_aus_*, done by the Kanalzug) times the crossfader weight of the strip, as route() weights a master
+// share (a group bus target: weight 1). They land in the send bus input only while a graph sits on that bus; without one they are dropped (a send is not a master contribution).
+void Mixer::rack_route(int k, int n) noexcept {
+  const float* xsvl = xseite_[k].vl;
+  const float* xfvl = xfader_.vl;
+  const bool master = ziel_ist_[k] == 0;
+  for (int q = 0; q < 2; ++q) {
+    if (!rack_da_[k][q] || !send_graph_da(q)) continue;
+    for (int i = 0; i < n; ++i) {
+      const float gs = master ? seitengewicht(ganz(xsvl ? xsvl[i] : xseite_[k].w), xfvl ? xfvl[i] : xfader_.w) : 1.0f;
+      fx_l_[2 + q][i] += rack_aus_l_[q][i] * gs;
+      fx_r_[2 + q][i] += rack_aus_r_[q][i] * gs;
+    }
   }
 }
 

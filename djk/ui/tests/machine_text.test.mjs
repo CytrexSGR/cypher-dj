@@ -259,3 +259,17 @@ test('text reads kinds per track', () => {
   assert.ok(Array.isArray(mit('spur 2\nnoten a 1/16 c1\nwerte k7 1/16 .2')), 'a lock lane on the bk track');
   assert.match(mit('spur 1\nnoten a 1/16 c1\nwerte k7 1/16 .2').text, /lock lanes/, 'refused on the rb track');
 });
+
+test('S-FEIN: a takt16 / rb338 track block with `schritt 1/32` reads steps of 0.125 beat; without the line the cell has no schritt', () => {
+  for (const typ of ['takt16', 'rb338']) {
+    const fein = leseMaschinenText('muster 1  1bar\nspur 1\nschritt 1/32\nnoten k  1/32  c1 . . . d1 . . .\n', typ, 1);
+    assert.ok(Array.isArray(fein), JSON.stringify(fein));
+    const z = fein[0].spuren[0].zelle;
+    assert.equal(z.schritt, 0.125);
+    assert.equal(z.laenge_beats, 4);
+    assert.deepEqual(z.noten.map((n) => n.beat), [0, 0.5]);
+    const grob = leseMaschinenText('muster 1  1bar\nspur 1\nnoten k  1/16  c1 . . . d1 . . .\n', typ, 1)[0].spuren[0].zelle;
+    assert.equal(grob.schritt, undefined);
+    assert.deepEqual(grob.noten.map((n) => n.beat), [0, 1]);
+  }
+});

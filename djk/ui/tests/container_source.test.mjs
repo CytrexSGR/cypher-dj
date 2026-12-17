@@ -9,6 +9,7 @@ import { containerQuellen } from '../project/playback.ts';
 import { neuesProjekt } from '../project/model.ts';
 import { liveAufbau } from './support/live_module.mjs';
 import { warteBis } from './support/proj_context.mjs';
+import { aendereStand } from '../project/state.ts';
 import { Oberflaeche } from '../server.ts';
 import { schreibeLeerenRing } from './support/ring.mjs';
 import { K, TEST_INSTANZ, belegeTestInstanz, starteOberflaeche } from './support/instance.mjs';
@@ -57,6 +58,18 @@ test('seq -> track sends quelle before the playback swap', async (t) => {
   assert.deepEqual(neu.filter((g) => g.adresse === '/k/container/quelle').map(felder), [{ container: 2, art: 1 }]);
   const ordnung = neu.map((g) => g.adresse).filter((a) => a === '/k/arr/laden' || a === '/k/container/quelle');
   assert.deepEqual(ordnung, ['/k/container/quelle', '/k/arr/laden'], 'the group is dropped last');
+});
+
+test('a writer outside the command queue (uebernimm: TO DECK, export, stems) tells the core the new container source too', async (t) => {
+  const r = await liveAufbau(t);
+  const p = r.projekt();
+  const neu = structuredClone(p);
+  neu.plaetze[1] = { typ: 'leer' };
+  const n0 = r.protokoll.gesendet.length;
+  const meta = { quelle: 'andreas', label: 'place 2 empty' };
+  await r.zugang.uebernimm(aendereStand(r.offen().verlauf, p, neu, meta, r.zugang.haken()), meta);
+  const neuGesendet = r.protokoll.gesendet.slice(n0);
+  assert.deepEqual(neuGesendet.filter((g) => g.adresse === '/k/container/quelle').map(felder), [{ container: 2, art: 0 }]);
 });
 
 test('a command that changes no place sends no container message', async (t) => {

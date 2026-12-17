@@ -28,7 +28,7 @@ export const WERKZEUGE_SAMPLER: Werkzeug[] = [
   { name: 'sampler', description: langText('sampler',
       'Sampler: cut a library loop or the audio of a workbench module into slices and put the slices on a workbench track, into a drum kit, as a playable tone, as a multisample instrument or as a Phoenix sound. '
       + 'aktion: quellen (what can be cut) | liste (the cuts) | neu {quelle, name?, scheiben?} | lies {id} (the cut as text) | spur {id} or {quelle, ...} (the slices on a new instrument track) | kit {id, nummern, namen?, kit?} | kit_spur | bk_spur | '
-      + 'ton {id, von, bis?, ...} | schneiden {id, methode: raster | pause | anschlag, ...} | marke {id, art, scheibe?, beat?, einrasten?} | ursprung {spur_id} | loeschen {id} or {ton_graph} | '
+      + 'ton {id, von, bis?, ...} | schneiden {id, methode: raster | pause | anschlag | wort, ...} | marke {id, art, scheibe?, beat?, einrasten?} | ursprung {spur_id} | loeschen {id} or {ton_graph} | '
       + 'dateien {wurzel?, ordner?, suche?} | instrument {wurzel, ordner?, ...} | sfz_import | sfz_export | blenden | phoenix {quelle, grund?}. '
       + 'Slices are numbered from 1; slice n plays on note n - 1 and reversed on note n + 63. spur needs an open workbench module (kein_werkbank otherwise); patterns of slice notes go through proj_aendern (noten_neu, noten_aendern) on that track.',
       'Sampler: cut a library loop or the audio of a workbench module into slices, and put the slices on a workbench track. '

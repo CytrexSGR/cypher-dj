@@ -16,6 +16,7 @@
 #include "cypherdj/cypher_bk_ffi.h"
 #include "cypherdj/generator.h"
 #include "cypherdj/kit.h"
+#include "cypherdj/kit_param_ev.h"
 #include "cypherdj/mixer.h"
 #include "cypherdj/net.h"
 #include "cypherdj/net_help.h"
@@ -67,6 +68,23 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
   if (graph_paket(a, m)) return true;  // S16: /k/graph/frage
   if (a->pfad == v::erz_fenster.pfad || a->pfad == v::erz_ev.pfad || a->pfad == v::erz_cc.pfad) {  // §4.8: nur im Bundle
     protokollfehler(m.adresse, "protokoll", 0);
+    return true;
+  }
+  if (a->pfad == v::erz_pad.pfad) {  // Rack W2-C §4.8 /erz/pad ,iif: one pad hit, no bundle member, no receipt; a protocol error when a field is out of range
+    namespace f = v::feld::erz_pad;
+    const int32_t strom = m.werte[f::strom].i, note = m.werte[f::note].i;
+    const float vel = m.werte[f::velocity].f;
+    // NaN fails the velocity comparison
+    if (strom < 1 || strom > ERZ_STROEME || note < 0 || note > v::bereich::erz_pad::note_max || !(vel >= 0.0f && vel <= 1.0f)) {
+      protokollfehler(m.adresse, "protokoll", 0);
+      return true;
+    }
+    Befehl b{};
+    b.art = Befehl::ERZ_PAD;
+    b.nr = strom;
+    b.politik = note;
+    b.wert = vel;
+    einreihen(b, false);
     return true;
   }
   if (a->pfad == v::k_kanal_graph.pfad) {  // Baukasten S3c: /k/kanal/graph ,hsss
@@ -199,8 +217,9 @@ bool Netz::erz_paket(const v::Adresse* a, const osc::Nachricht& m) {
     return true;
   }
   std::string fehler;
-  std::unique_ptr<Kit> geladen = kit_b.empty() ? lade_kit(kit_ordner_ + "/" + kit_a, &fehler)
-                                               : lade_kits(kit_ordner_ + "/" + kit_a, kit_ordner_ + "/" + kit_b, &fehler);
+  // Rack W1-A: the sound data come through the net thread's f32 cache (an unchanged kit is a JSON parse, not a disk read) and are shared with the kit it replaces
+  std::unique_ptr<Kit> geladen = kit_b.empty() ? lade_kit_strom(kit_ordner_ + "/" + kit_a, &fehler, &kit_cache_)
+                                               : lade_kits_strom(kit_ordner_ + "/" + kit_a, kit_ordner_ + "/" + kit_b, &fehler, &kit_cache_);
   if (!geladen) {
     std::fprintf(stderr, "/erz/strom: %s\n", fehler.c_str());
     quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "pruefung");
@@ -294,6 +313,9 @@ void Netz::erz_bundle(const char* p, size_t n) {
       e.attack = e.release = -1.0f;
       e.laenge_beats = 0.0f;
       e.n_ctl = 0;
+      e.kp = KitKlangParam{};   // Rack W2-C: tail codes 80..107, reset per event like the fields above
+      e.variante = false;
+      e.pad = false;
       bool param_ok = true;
       for (int k = (int)v::erz_ev.felder; k + 1 < m.anzahl; k += 2) {  // Scheibe 3: Schwanz (nr, wert), §4.8
         const float w = m.werte[k + 1].f;
@@ -313,6 +335,16 @@ void Netz::erz_bundle(const char* p, size_t n) {
           default: {
             // Instrument controls: 16..79 knob 1..64, 128..255 CC 0..127; value clamped to 0..1, NaN a format error; a fifth is ignored.
             const int32_t code = m.werte[k].i;
+            if (code >= KIT_CODE_ERSTER && code < KIT_CODE_ERSTER + KP_ANZAHL) {   // Rack W2-C: the sound path parameters, clamped to their limits (+-Inf lands on one)
+              param_ok = param_ok && !std::isnan(w);
+              if (!std::isnan(w)) kit_param_setze(e.kp, code - KIT_CODE_ERSTER, w);
+              break;
+            }
+            if (code == KIT_CODE_VARIANTE) {   // the pattern named the variant itself
+              param_ok = param_ok && !std::isnan(w);
+              e.variante = w != 0.0f;
+              break;
+            }
             const int32_t kn = (int32_t)v::werte::ErzParameter::regler, cc = (int32_t)v::werte::ErzParameter::cc;
             const bool ist_kn = code >= kn && code < kn + 64, ist_cc = code >= cc && code < cc + 128;
             if (!ist_kn && !ist_cc) break;

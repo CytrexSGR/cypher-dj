@@ -68,8 +68,8 @@ function levelHaken(host) {
 /** M and S of a card head. A click reads the value from the project at that moment. */
 export function mischerKopf(host, karte, frisch) {
   if (!an(host) || !(istGruppe(karte) || istReturn(karte))) return [];
-  const knoepfe = [['mute', 'M', 'karte-mute', 'Mute'], ['solo', 'S', 'karte-solo', 'Solo']].map(([feld, text, w, titel]) => {
-    const b = knopfEl('w-karte-knopf', w, text, titel);
+  const knoepfe = [['mute', 'M', 'karte-mute', 'Mute', 'tb-mute'], ['solo', 'S', 'karte-solo', 'Solo', 'tb-solo']].map(([feld, text, w, titel, rolle]) => {
+    const b = knopfEl(`w-karte-knopf tb tb-klein ${rolle}`, w, text, titel);   // key master: M and S keep the function colours of mute and solo
     b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', (ev) => {
       ev.stopPropagation?.();
@@ -94,7 +94,7 @@ export function mischerZeile(host, karte, frisch) {
       const c = mischerBefehl({ ...karte, name: x.name }, 'pan', Math.round((k * 2 - 1) * 100) / 100);
       host.aendere(c.label, c.befehle, `${karte.id}:pan`, { wiederhole: true });
     },
-    text: (k) => panText(k * 2 - 1), vorgabe: 0.5,
+    text: (k) => panText(k * 2 - 1), vorgabe: 0.5, mitte: 0.5,
   });
   frisch.push(pan.frisch);
 

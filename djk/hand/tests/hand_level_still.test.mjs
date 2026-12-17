@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -62,5 +63,5 @@ test('nur_hoerbar when the level route has no channel at all: a different text, 
 test('the tool text names still and kanaele_gesamt', async (t) => {
   const c = await verbinde(t, still(1));
   const w = (await c.listTools()).tools.find((x) => x.name === 'pegel');
-  assert.ok(w.description.includes('still') && w.description.includes('kanaele_gesamt'));
+  assert.ok(voll(w).includes('still') && voll(w).includes('kanaele_gesamt'));
 });

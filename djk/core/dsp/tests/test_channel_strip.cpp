@@ -40,17 +40,12 @@ Lauf durch(Kanalzug& kz, const std::vector<float>& x, int block = 256, std::vect
     return o;
 }
 
-// Referenz: derselbe Isolator allein in Neutralstellung, Eingang mal Trim (float wie im Kanalzug).
+// Reference: the neutral isolator is bypassed (bit-identical), so the tap is the input times trim (float as in the Kanalzug).
 std::vector<float> iso_neutral(const std::vector<float>& x, float trim_db) {
-    auto iso = std::make_unique<Isolator>();
     const float g = static_cast<float>(db_zu_linear(trim_db));
-    std::vector<float> a(x.size()), y(x.size()), dummy(x.size()), eins(kMaxFrames, 1.0f);
+    std::vector<float> a(x.size());
     for (std::size_t i = 0; i < x.size(); ++i) a[i] = x[i] * g;
-    for (std::size_t p = 0; p < x.size(); p += 256) {
-        const int n = static_cast<int>(std::min<std::size_t>(256, x.size() - p));
-        iso->verarbeite(&a[p], &a[p], &y[p], &dummy[p], n, eins.data(), eins.data(), eins.data());
-    }
-    return y;
+    return a;
 }
 
 bool bitgleich(const std::vector<float>& a, const std::vector<float>& b) {
@@ -92,16 +87,31 @@ int main() {
         PRUEF(bitgleich(o.l, o.r));
         PRUEF(bitgleich(o.l, o.abgriff));   // Fader 0 dB ist Gain exakt 1
     }
-    // Fehlerfall zum Vergleich: gegen den rohen Eingang mal Trim ist der Ausgang NICHT bitgleich, weil der
-    // LR8-Isolator auch bei 0 dB ein Allpass ist (Mixxx: „not fully dry at unity“; Betrag flach: test_isolator).
+    // Neutral EQ and kill: the isolator is bypassed, output at trim 0 dB and fader 0 dB is bit-identical to the raw input.
     {
         auto kz = neutral(0.0f);
         const auto o = durch(*kz, x);
-        double max_abw = 0.0;
-        for (std::size_t i = 0; i < x.size(); ++i) max_abw = std::max(max_abw, std::fabs(static_cast<double>(o.l[i]) - x[i]));
-        std::printf("neutral gegen rohen Eingang: nicht bitgleich, max |y-x| = %.4f (LR8-Allpass)\n", max_abw);
-        PRUEF(!bitgleich(o.l, x));
-        PRUEF(max_abw > 0.01);
+        PRUEF(bitgleich(o.l, x));
+    }
+    // Clamped square wave (peak 1.0, fully driven): in neutral the peak does not rise (card t_dfe62705: the all-pass raised it by up to 9 dB).
+    {
+        std::vector<float> q(48000);
+        for (std::size_t i = 0; i < q.size(); ++i) q[i] = ((i / 190) % 2) ? 1.0f : -1.0f;   // ~126 Hz
+        auto kz = neutral(0.0f);
+        const auto o = durch(*kz, q);
+        float pe = 0.0f, pa = 0.0f;
+        for (std::size_t i = 0; i < q.size(); ++i) { pe = std::max(pe, std::fabs(q[i])); pa = std::max(pa, std::fabs(o.l[i])); }
+        std::printf("clamped square: peak in %.4f out %.4f\n", pe, pa);
+        PRUEF(pa <= pe);
+        PRUEF(bitgleich(o.l, q));
+        // Control: with one band at +0.1 dB the isolator is active and the all-pass rotation shows (peak above the input).
+        auto ka = neutral(0.0f);
+        ka->setze_sofort(Regler::eq_tief, 0.1f);
+        const auto oa = durch(*ka, q);
+        float pw = 0.0f;
+        for (std::size_t i = 24000; i < q.size(); ++i) pw = std::max(pw, std::fabs(oa.l[i]));
+        std::printf("clamped square, EQ low +0.1 dB: peak %.4f (%.2f dB)\n", pw, 20.0 * std::log10(pw / pe));
+        PRUEF(pw > pe * 1.05f);
     }
     // Fader −6 dB: Haupt = Abgriff · g(−6 dB) bitgleich; Kanalpegel = Trim + Fader.
     {

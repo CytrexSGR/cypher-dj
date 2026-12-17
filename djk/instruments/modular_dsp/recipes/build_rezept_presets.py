@@ -83,7 +83,7 @@ def eintraege():
         for w in b['einsatz']:
             if EINSATZ.get(w, w) not in einsatz:
                 einsatz.append(EINSATZ.get(w, w))
-        notiz = f"Source rule: recipe card `{p['karte']}`, {p['zitat']}. Measured by `tests/rezepte.rs`, not yet heard."
+        notiz = f"Source rule: recipe card `{p['karte']}`, {p['zitat']}. Measured by `tests/rezepte.rs`; auditioned by the owner 2026-12-16 (Hoerbank)."
         ersetzt = [w for w in b['charakter'] if w in ABBILD]
         if ersetzt:
             notiz += ' Manifest character words outside the vocabulary: ' + ', '.join(f'{w} (as {ABBILD[w]})' for w in ersetzt) + '.'

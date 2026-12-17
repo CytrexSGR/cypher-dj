@@ -183,16 +183,22 @@ deliberate exception, a laid-back backbeat with the kick fixed).
 | dark, tight techno | 54 | 0.005 |
 | house, hard groove | 58 to 62 | 0.01 to 0.015 |
 | full shuffle | 66 | 0.02 |
+| house percussion, the book's range | 60 to 70 | 0.0125 to 0.025 |
+| drum and bass percussion, the book's two values | 61 and 71, not a range | 0.014 and 0.026 |
 
 For an exact triplet shuffle write the pair as two thirds and one third: `s("[hh@2 hh]*8")`. For a heavier feel use `@3`.
 Sources differ: some tutorials keep techno almost straight and take the groove from velocity and delay, others swing a lot.
-Genre decides, not a rule.
+Genre decides, not a rule. The book gives a swing range for house and two common values for drum and bass, applied to every rhythmic part except the
+kick, and none for techno: the techno row above is a studio start value. (`late` per bar = 0.125 x swing - 0.0625, swing as a fraction such as 0.6, on a 1/16 grid.)
+Source: Snoman 2025, house rhythms; drum and bass rhythm.
 
 **One voice ahead or behind (microtiming).** `late` and `early` count in bars, so their milliseconds depend on the tempo:
 one bar is 240000 / BPM ms (1846 ms at 130 BPM), and a shift of x bars is x * 240000 / BPM ms; back the other way,
 ms * BPM / 240000 bars. Keep the kick on the grid as the anchor and move one other voice as a whole: snare or clap
 `late(0.004)` to `late(0.008)` (about 7 to 15 ms at 130 BPM) leans back and feels relaxed, hats `early(0.003)` (about 5 ms)
 push and feel urgent. Name the shift in ms when you report it, so the human can ask for "5 ms more" and you know what that is.
+The book describes the same move for house: the kick dead on every beat, the clap or snare a few ticks off the grid, which gives the
+beat a push; it names no size, so the 7 to 15 ms above is the studio's start value. Source: Snoman 2025, house drum loop.
 
 **Check:** Timing does not show in `spektrum` or `pegel`, so read the text: the swung steps are 2, 4, 6 and so on, the kick
 steps unchanged. Listen to whether hats and any shaker agree with each other, and say what you changed.
@@ -266,7 +272,9 @@ hits). The ear learns the call and waits for the answer, so a tiny change reads 
 four bars feel like a phrase.
 
 **Vary:** Another lane may call over half a bar or over two bars. Stretch the call to seven bars and answer in the eighth for
-a longer phrase. Answer in a different sound for more contrast.
+a longer phrase. Answer in a different sound for more contrast. In the book's techno, each percussion lane keeps its own call
+period: one calls over three bars and is answered in the fourth, another over half a bar, another over six bars, so no two lanes
+answer at the same moment. Source: Snoman 2025, techno ancillary instruments.
 
 **Check:** `jam {}` answers `periode_takte: 4`. The answer bar differs from the others in the text. Listen to whether the
 change at bar 4 pulls into bar 5.
@@ -678,7 +686,8 @@ set before conforming. Source: Pejrolo 2011, quantise strength and swing.
 ```
 clip swing                      51 to 80
 track MIDI stage                midi_stufe_setzen {spur_id, midi: {groove: {swing: 56, raster: "1/16"}}}
-groove machine                  maschine_aendern {swing}
+groove machine                  maschine {aktion: "befehle", platz, befehle: [{befehl: "maschine_aendern", swing: 56}]}
+                                (swing 50 to 80; a single cell swings with `shuffle` in `maschine text`)
 live Strudel                    .late("[0 x]*8"), x changed per phrase
 verse 56    drop 54    break 60      (judge by ear)
 ```
@@ -892,7 +901,12 @@ Play the first with the second, then bring the third in at the build and take th
 
 **Pitfall:** every layer at full level; then 3, 4 and 5 are one smear. One loud anchor (the kick or the 4), the rest quiet. `sequences.md` S6 is the three-over-four idea inside a single pitched figure; this card is the same ratio as percussion layers.
 
-Source: van Heerden 2016, African polyrhythm and trance dance.
+**Polymeter, the cousin by length.** The book's techno and tech house put a 5/4 cycle on a hat and 6/4 and 7/4 cycles on conga or
+perc hits, so each lane realigns with the kick bar only later (a 5/4 hat after five bars). In the studio that is a lane with its own
+cell length (`machines.md` N1, `spur 2 3b`) or a figure of five bars (`naht: true`, the SKILL.md rule on odd periods); write one such
+lane at a time and keep it quiet.
+
+Source: van Heerden 2016, African polyrhythm and trance dance; Snoman 2025, techno and house percussion (hemiola and polymeter).
 
 ## R31: Harmonic bpm: set the tempo from the bass root
 

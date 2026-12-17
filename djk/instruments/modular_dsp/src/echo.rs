@@ -18,6 +18,11 @@ pub fn thiran(t: f64) -> (usize, f64) {
     (n as usize, (1.0 - delta) / (1.0 + delta))
 }
 
+/// One-pole coefficient of the damping low-pass, 1 = off (`hz` <= 0)
+fn k_tiefpass(hz: f32, sr: f32) -> f32 {
+    if hz > 0.0 { 1.0 - (-2.0 * std::f32::consts::PI * hz.min(0.45 * sr) / sr).exp() } else { 1.0 }
+}
+
 pub struct Echo {
     buf: [Vec<f32>; 2],
     maske: usize,
@@ -37,6 +42,15 @@ pub struct Echo {
     /// EinPol im Rückweg, 1 = aus
     k_tp: f32,
     tp: [f32; 2],
+    sample_rate: f32,
+    /// the damping corner (Hz) `k_tp` was computed for, 0 = off; lets a wired input skip the `exp` while it does not move
+    daempf_hz: f32,
+    /// one-pole low cut in the feedback path (RAWLINE Task 8): coefficient, 0 = off (the path is then untouched); its low-pass state per side
+    k_hp: f32,
+    tief_hz: f32,
+    hp: [f32; 2],
+    /// M/S width of the wet signal at the output, 1 = the old image
+    breite: f32,
     pingpong: bool,
     spitze: crate::spitze::Spitze,
 }
@@ -49,9 +63,41 @@ impl Echo {
         let laenge = ((max_ms * je_ms) as usize + 8).next_power_of_two();
         let fest = fest_ms.map(|ms| thiran((ms.clamp(MIN_MS, max_ms) * je_ms) as f64));
         let k_glatt = if glatt_ms > 0.0 { 1.0 - (-1.0 / (glatt_ms as f64 * je_ms as f64)).exp() } else { 1.0 };
-        let k_tp = if daempf_hz > 0.0 { 1.0 - (-2.0 * std::f32::consts::PI * daempf_hz.min(0.45 * sr) / sr).exp() } else { 1.0 };
+        let k_tp = k_tiefpass(daempf_hz, sr);
         Echo { buf: [vec![0.0; laenge], vec![0.0; laenge]], maske: laenge - 1, pos: 0, je_ms, max_ms, fest, ap: [(0.0, 0.0); 2],
-               zeit: 0.0, erst: true, k_glatt, k_tp, tp: [0.0; 2], pingpong, spitze: Default::default() }
+               zeit: 0.0, erst: true, k_glatt, k_tp, tp: [0.0; 2], sample_rate: sr, daempf_hz, k_hp: 0.0, tief_hz: 0.0, hp: [0.0; 2], breite: 1.0,
+               pingpong, spitze: Default::default() }
+    }
+
+    /// Damping corner in Hz (0 or less = off), also from a wired input: the coefficient is recomputed only when the value moves. NaN is ignored.
+    #[inline]
+    pub fn setze_daempf(&mut self, hz: f32) {
+        if hz.is_nan() || hz == self.daempf_hz {
+            return;
+        }
+        self.daempf_hz = hz;
+        self.k_tp = k_tiefpass(hz, self.sample_rate);
+    }
+
+    /// Low cut in the feedback path in Hz (0 or less = off, the path is then bit for bit the old one). NaN is ignored.
+    #[inline]
+    pub fn setze_tief(&mut self, hz: f32) {
+        if hz.is_nan() || hz == self.tief_hz {
+            return;
+        }
+        if self.k_hp == 0.0 && hz > 0.0 {
+            self.hp = self.tp; // switching on: the high-pass starts settled on the signal, no short transient
+        }
+        self.tief_hz = hz;
+        self.k_hp = if hz > 0.0 { 1.0 - (-2.0 * std::f32::consts::PI * hz.min(0.45 * self.sample_rate) / self.sample_rate).exp() } else { 0.0 };
+    }
+
+    /// Width of the wet signal (0 = mono, 1 = as it is, the old image). Clamped to 0..1, NaN is ignored.
+    #[inline]
+    pub fn setze_breite(&mut self, b: f32) {
+        if !b.is_nan() {
+            self.breite = b.clamp(0.0, 1.0);
+        }
     }
 
     /// Thiran auf Seite `s`: liest w[n − N] (vor dem Schreiben steht w[n − 1] bei `pos`)
@@ -87,7 +133,14 @@ impl Echo {
         let (yl, yr) = (null(yl), null(yr));
         self.tp[0] = null(self.tp[0] + self.k_tp * (yl - self.tp[0]));
         self.tp[1] = null(self.tp[1] + self.k_tp * (yr - self.tp[1]));
-        let (rl, rr) = (fb * self.tp[0], fb * self.tp[1]);
+        let (hl, hr) = if self.k_hp > 0.0 {
+            self.hp[0] = null(self.hp[0] + self.k_hp * (self.tp[0] - self.hp[0]));
+            self.hp[1] = null(self.hp[1] + self.k_hp * (self.tp[1] - self.hp[1]));
+            (self.tp[0] - self.hp[0], self.tp[1] - self.hp[1])
+        } else {
+            (self.tp[0], self.tp[1])
+        };
+        let (rl, rr) = (fb * hl, fb * hr);
         let (wl, wr) = if self.pingpong { ((l + r) * 0.5 + rr, rl) } else { (l + rl, r + rr) };
         self.pos = (self.pos + 1) & self.maske;
         let (wl, wr) = (null(wl), null(wr));
@@ -95,13 +148,17 @@ impl Echo {
         self.spitze.merke(wr);
         self.buf[0][self.pos] = wl;
         self.buf[1][self.pos] = wr;
+        if self.breite != 1.0 {
+            let (m, s) = (0.5 * (yl + yr), 0.5 * (yl - yr) * self.breite);
+            return (l + mix * (m + s), r + mix * (m - s));
+        }
         (l + mix * yl, r + mix * yr)
     }
 
     /// Für Tests: ist ein innerer Zustand (Tiefpass, Thiran) denormal? Denormale ändern keinen Ausgabewert, nur die
     /// Rechenzeit (Plan Slice 4b D9).
     pub fn zustand_denormal(&self) -> bool {
-        self.tp.iter().any(|v| *v != 0.0 && v.abs() < f32::MIN_POSITIVE)
+        self.tp.iter().chain(&self.hp).any(|v| *v != 0.0 && v.abs() < f32::MIN_POSITIVE)
             || self.ap.iter().any(|(x, y)| (*x != 0.0 && x.abs() < f64::MIN_POSITIVE) || (*y != 0.0 && y.abs() < f64::MIN_POSITIVE))
     }
 
@@ -118,6 +175,7 @@ impl Echo {
         self.zeit = 0.0;
         self.erst = true;
         self.tp = [0.0; 2];
+        self.hp = [0.0; 2];
     }
 }
 

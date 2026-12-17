@@ -76,8 +76,8 @@ test('gruppe_lane_kopf_bietet_volume_ohne_pan: a group lane head offers Volume f
 });
 
 // ---- T3: the marking on the mixer strip (real CSS) ----
-// The AUTO mark lives on the LEVEL knob of the return's dock card (the RETURNS panel is gone): class `auto` on the knob, "AUTO" before its value text.
-const marke = (s, id) => s.w(`(() => { const karte = document.querySelector('.p-dock [data-strang="${id}"]'), k = karte.querySelector('[data-w="karte-level"]'), w = k.querySelector('.w-dreh-wert');
+// The AUTO mark lives on the LEVEL fader of the return's dock card (the RETURNS panel is gone): class `auto` on the fader, "AUTO" before its value text.
+const marke = (s, id) => s.w(`(() => { const karte = document.querySelector('.p-dock [data-strang="${id}"]'), k = karte.querySelector('[data-w="karte-level"]'), w = k.querySelector('.w-level-wert');
   return { cls: k.classList.contains('auto'), content: getComputedStyle(w, '::before').content, text: w.textContent,
     wertRechts: w.getBoundingClientRect().right, karteRechts: karte.getBoundingClientRect().right }; })()`);
 

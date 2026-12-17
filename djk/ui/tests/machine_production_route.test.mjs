@@ -11,6 +11,7 @@ import { alsAntwort } from '../areas/proj/area.ts';
 import { maschinenQuellen, maschineArrangementSchreiben } from '../areas/proj/machine_arrangement.ts';
 import { fuehreListeAus } from '../project/commands.ts';
 import { pruefeFehler } from '../project/model.ts';
+import { kanalStand } from '../project/machine_channel.ts';
 
 const note = (beat, ton, extra = {}) => ({ beat, laenge: 0.5, ton, vel: 100, ...extra });
 const Z = (noten, extra = {}) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten, ...extra });
@@ -145,23 +146,29 @@ test('SAVE BOX keeps knob values that were only turned live; loading the box bri
   assert.equal(z.bereich.stand().j[2].spuren[0].werte.cutoff, z.bereich.stand().j[1].spuren[0].werte.cutoff);
 });
 
-test('loading a box that does not fit: routing_grenze stays the code, the text names machine, unit and free count', async (t) => {
+test('loading a box whose DELAY finds no free return: 200, the DELAY is listed in bericht.abgelehnt, the rest is loaded, one undo step takes it out',
+  async (t) => {
   const z = await aufbau(t);
   await z.neu(1);
-  assert.equal((await z.bereich.kanal({ platz: 1, ziel: 1, delay: -6 }, 'andreas')).code, 200);
+  assert.equal((await z.bereich.kanal({ platz: 1, ziel: 1, delay: -6, fader_db: -3 }, 'andreas')).code, 200);
   const a = await z.bereich.insStudio({ platz: 1, name: 'Echo' }, 'andreas');
   assert.equal(a.code, 200, JSON.stringify(a.j));
   const g = z.projekt().gruppen.find((x) => x.maschine).id;
   const n = 8 - z.projekt().returns.length;
   await z.aendern(Array.from({ length: n }, (_, i) => ({ befehl: 'return_neu', name: `R${i}`, gruppe_id: g })), 'fill the returns');
   assert.equal(z.projekt().returns.length, 8);
-  const rev = z.projekt().rev;
+  const rev = z.projekt().rev, n0 = z.schritte();
   const b = await z.bereich.modul({ slug: a.j.slug, platz: 2 }, 'andreas');
-  assert.equal(b.code, 409, JSON.stringify(b.j));
-  assert.equal(b.j.fehler, 'routing_grenze', 'the code is part of the contract');
-  assert.match(b.j.text, /^Machine 2, unit 1: .*DELAY.* all 8 returns .* \(0 free\)/);
-  assert.equal(b.j.text, b.j.detail);
-  assert.equal(z.projekt().rev, rev, 'nothing was written');
+  assert.equal(b.code, 200, JSON.stringify(b.j));
+  assert.deepEqual(b.j.bericht.abgelehnt, ['unit 1 delay', 'master delay']);
+  assert.equal(z.projekt().returns.length, 8, 'no return was made');
+  assert.equal(z.bereich.stand().j[2].typ, 'rb338');
+  assert.equal(kanalStand(z.projekt(), 2, 1).fader_db, -3, 'the other strip fields are written');
+  assert.equal(z.schritte(), n0 + 1, 'one undo step');
+  assert.equal((await z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas')).code, 200);
+  assert.equal(z.bereich.stand().j[2], null, 'undo takes the machine out');
+  assert.equal(z.projekt().returns.length, 8);
+  assert.ok(z.projekt().rev > rev);
 });
 
 test('to studio: no machine on the place, a bad name and an unknown field are refused and leave no module behind', async (t) => {

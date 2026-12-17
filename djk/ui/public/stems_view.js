@@ -1,14 +1,18 @@
 // The generic group view of a `stems` place (container core, lane U, U4): one row per track of the place's group with a fader and a mute, nothing else.
 // There is no LOAD here: the tracks come with the group. The four nodes section.stemsplatz[data-stems="N"] are built once; slots_view.js shows the
 // node of the place that holds a stems group and hides the others. Writes go through POST /proj/aendern (spur_aendern), the rows follow the live project.
+// A place that holds a live module also carries its controls (stems_steuerung.js): KEY, FADE OUT with its bars, SAVE AS MODULE and, at an error status, SEPARATE AGAIN.
 import { $, $$, el, melde, zustand } from './page_state.js';
-import { live, holeJson, pruefeLiveSpaeter } from './live_view.js';
+import { live, holeJson, pruefeLiveSpaeter, leseModulStand } from './live_view.js';
 import { gruppeVon } from './slots.js';
+import { chipGruppe } from './bedien/chip.js';
+import { stemsSteuerung, passeTonartAn, blendeAus, sichereModul, trenneNeu, FADE_TAKTE, FADE_VORGABE } from './stems_steuerung.js';
 
 const PLAETZE = [1, 2, 3, 4];
 const FARBE = { 1: 'var(--a)', 2: 'var(--b)', 3: 'var(--d3)', 4: 'var(--d3)' };
 const FADER_MIN = -60, FADER_MAX = 6;
 const knoten = new Map();
+const fadeTakte = new Map();   // place -> the bars the FADE OUT chips are on
 const dbText = (db) => (db <= FADER_MIN ? '−∞' : `${db > 0 ? '+' : ''}${db.toFixed(1)}`.replace('-', '−'));
 
 /** The tracks of the group `id` in track order: the tracks that play into it. */
@@ -31,7 +35,7 @@ function baueZeile(spur) {
   fader.type = 'range'; fader.min = String(FADER_MIN); fader.max = String(FADER_MAX); fader.step = '0.5';
   fader.setAttribute('aria-label', `Volume ${spur.name}`);
   const wert = el('output', 'st-wert');
-  const mute = el('button', 'st-mute', 'M');
+  const mute = el('button', 'st-mute tb tb-mute tb-klein', 'M');
   mute.setAttribute('aria-label', `Mute ${spur.name}`);
   fader.addEventListener('input', () => { wert.textContent = dbText(Number(fader.value)); });
   fader.addEventListener('change', () => schreibe(z._spur, 'fader_db', Number(fader.value)));
@@ -50,6 +54,54 @@ function zeigeZeile(z, spur) {
   m.setAttribute('aria-pressed', String(spur.mute === true));
 }
 
+const steuerung = (n) => stemsSteuerung(live.projekt, live.stand, live.stems, n);
+// One action of the controls: the key waits while the call runs, the answer is reported, the module stand is read again (the key distance, the fade, the separation).
+async function fuehreAus(taste, aufruf) {
+  if (taste.disabled) return;
+  taste.disabled = true;
+  try {
+    const r = await aufruf();
+    melde(r.text, !r.ok);
+  } finally {
+    taste.disabled = false;
+    await leseModulStand();
+    pruefeLiveSpaeter(0);
+  }
+}
+function baueSteuerung(n) {
+  const w = el('div', 'st-steuer');
+  w.hidden = true;
+  const taste = (name, text) => { const b = el('button', 'tb tb-klein', text); b.type = 'button'; b.dataset.st = name; return b; };
+  const key = taste('key', 'KEY'), aus = taste('ausblenden', 'FADE OUT'), sichern = taste('speichern', 'SAVE AS MODULE'), neu = taste('neu-trennen', 'SEPARATE AGAIN');
+  key.addEventListener('click', () => { const s = steuerung(n); if (s) fuehreAus(key, () => passeTonartAn(holeJson, s.slot)); });
+  const takte = chipGruppe(FADE_TAKTE.map((t) => ({ wert: t, text: String(t), titel: t === 0 ? 'Clear the module at once' : `Fade out over ${t} bar${t === 1 ? '' : 's'}` })),
+    { wert: FADE_VORGABE, klein: true, datenName: 'stTakte', beschriftung: 'Fade-out length in bars', beiWahl: (t) => fadeTakte.set(n, t) });
+  const einheit = el('span', 'st-einheit', 'BARS');
+  aus.addEventListener('click', () => { const s = steuerung(n); if (s) fuehreAus(aus, () => blendeAus(holeJson, s.slot, fadeTakte.get(n) ?? FADE_VORGABE)); });
+  sichern.title = 'Put this module into the module store';
+  sichern.addEventListener('click', () => { const s = steuerung(n); if (s) fuehreAus(sichern, () => sichereModul(holeJson, s.gruppeId)); });
+  neu.title = 'Run the stem separation of this module again';
+  neu.hidden = true;
+  neu.addEventListener('click', () => { const s = steuerung(n); if (s) fuehreAus(neu, () => trenneNeu(holeJson, s.slot)); });
+  const fade = el('span', 'st-gruppe');
+  fade.append(takte.knoten, einheit, aus);
+  w.append(key, fade, sichern, neu);
+  return w;
+}
+function zeichneSteuerung(k, s) {
+  const w = $('.st-steuer', k);
+  w.hidden = !s;
+  $('.st-status', k).hidden = !s;
+  if (!s) return;
+  const key = $('[data-st="key"]', w), aus = $('[data-st="ausblenden"]', w), neu = $('[data-st="neu-trennen"]', w);
+  key.textContent = s.key.text; key.title = s.key.titel; key.disabled = s.key.aus;
+  aus.disabled = s.leeren.laeuft;
+  aus.title = s.leeren.laeuft ? 'A fade-out is running' : 'Fade the module out over the chosen bars and clear the place (the module is saved first)';
+  neu.hidden = !s.neuTrennen.sichtbar;
+  const st = $('.st-status', k);
+  st.textContent = s.status.text; st.dataset.art = s.status.art;
+}
+
 function zeichnePlatz(n) {
   const k = knoten.get(n);
   if (!k) return;
@@ -60,7 +112,9 @@ function zeichnePlatz(n) {
     for (const s of spuren) liste.append(baueZeile(s));
   }
   $$('.st-zeile', liste).forEach((z, i) => zeigeZeile(z, spuren[i]));
-  $('.st-leer', k).hidden = spuren.length > 0;
+  const s = steuerung(n);
+  zeichneSteuerung(k, s);
+  $('.st-leer', k).hidden = spuren.length > 0 || !!s;
 }
 
 /** Draws the rows of every stems place from the live project. */
@@ -77,7 +131,9 @@ function bauePlatz(n) {
   kopf.append(el('span', 'decktitel', 'STEMS'));
   const leer = el('div', 'st-leer', 'This group has no tracks');
   leer.hidden = true;
-  k.append(kopf, el('div', 'st-liste'), leer);
+  const status = el('div', 'st-status');
+  status.hidden = true;
+  k.append(kopf, baueSteuerung(n), status, el('div', 'st-liste'), leer);
   $('#pult').append(k);
   knoten.set(n, k);
 }

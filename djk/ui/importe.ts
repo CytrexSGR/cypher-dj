@@ -107,23 +107,41 @@ export function loeseAuf(pfad: unknown, wurzeln: Wurzel[]): string {
   return real;
 }
 
-/** GET /dateisystem/ordner: the directories of a folder (no files), natural order, at most 2000 (`mehr`). Empty pfad lists the roots only. */
-export function listeDateisystem(pfad: string, wurzeln: Wurzel[]): { pfad: string; eltern: string | null; ordner: Wurzel[]; wurzeln: Wurzel[]; mehr?: true } {
+export interface DateiEintrag { name: string; pfad: string; ausfuehrbar: boolean }
+const istDatei = (p: string): boolean => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+const ausfuehrbar = (p: string): boolean => { try { fs.accessSync(p, fs.constants.X_OK); return true; } catch { return false; } };
+
+/**
+ * GET /dateisystem/ordner: the directories of a folder, natural order, at most 2000 (`mehr`). Empty pfad lists the roots only.
+ * With `dateien` the answer also carries `dateien` (regular files, hidden ones skipped, symlinks only when the target lies inside a root),
+ * each with `ausfuehrbar`, at most 2000 as well; without it the answer is exactly the directories-only one.
+ * `nurAusfuehrbar` (the picker's `programm` art) keeps only executable files, and does so before the cap, so `mehr` counts executables.
+ */
+export function listeDateisystem(pfad: string, wurzeln: Wurzel[], dateien = false, nurAusfuehrbar = false): { pfad: string; eltern: string | null; ordner: Wurzel[]; wurzeln: Wurzel[]; dateien?: DateiEintrag[]; mehr?: true } {
   if (pfad === '') return { pfad: '', eltern: null, ordner: [], wurzeln };
   const real = loeseAuf(pfad, wurzeln);
   if (!istOrdner(real)) throw new ImportFehler(400, 'kein_ordner');
   let eintraege: fs.Dirent[];
   try { eintraege = fs.readdirSync(real, { withFileTypes: true }); } catch { throw new ImportFehler(403, 'pfad_nicht_lesbar'); }
-  const namen: string[] = [];
+  const namen: string[] = [], dnamen: string[] = [];
   for (const e of eintraege) {
     if (versteckt(e.name)) continue;
     if (e.isDirectory()) namen.push(e.name);
-    else if (e.isSymbolicLink()) { const r = echt(path.join(real, e.name)); if (r !== null && istOrdner(r) && wurzeln.some((w) => drin(w.pfad, r))) namen.push(e.name); }
+    else if (e.isSymbolicLink()) {
+      const r = echt(path.join(real, e.name));
+      const w = r === null ? undefined : wurzeln.find((x) => drin(x.pfad, r));
+      if (r === null || w === undefined) continue;
+      // a link to a hidden target (.ssh/key) stays out: the name would list it and `ausfuehrbar` would show the X bit of the hidden file
+      if (path.relative(w.pfad, r).split(path.sep).some((x) => x.startsWith('.') && x !== '.' && x !== '..')) continue;
+      if (istOrdner(r)) namen.push(e.name); else if (dateien && istDatei(r) && (!nurAusfuehrbar || ausfuehrbar(r))) dnamen.push(e.name);
+    } else if (dateien && e.isFile() && (!nurAusfuehrbar || ausfuehrbar(path.join(real, e.name)))) dnamen.push(e.name);
   }
-  const sortiert = sortiere(namen);
+  const sortiert = sortiere(namen), dsortiert = sortiere(dnamen);
+  const mehr = sortiert.length > ORDNER_MAX || dsortiert.length > ORDNER_MAX;
   return { pfad: real, eltern: wurzeln.some((w) => w.pfad === real) ? null : path.dirname(real),
     ordner: sortiert.slice(0, ORDNER_MAX).map((name) => ({ name, pfad: path.join(real, name) })), wurzeln,
-    ...(sortiert.length > ORDNER_MAX ? { mehr: true as const } : {}) };
+    ...(dateien ? { dateien: dsortiert.slice(0, ORDNER_MAX).map((name) => ({ name, pfad: path.join(real, name), ausfuehrbar: ausfuehrbar(path.join(real, name)) })) } : {}),
+    ...(mehr ? { mehr: true as const } : {}) };
 }
 
 export class ImportDienst {

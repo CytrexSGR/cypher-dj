@@ -1,0 +1,33 @@
+/* SNAP popover of the live head bar: placement and sizing only. Keys, chips and the field come from the bedien masters (key.css, chip.css, field.css);
+   colours are the page tokens, so a theme change reaches this window too. */
+.snap { position: relative; align-self: center; }
+.snap-fenster { position: fixed; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: min(560px, calc(100vw - 16px));
+  max-height: calc(100vh - 90px); overflow: auto; padding: 8px 10px; font-size: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .5); }
+.snap-fenster[hidden] { display: none; }   /* the flex display above beats the hidden attribute */
+.snap-fenster p, .snap-fenster ul { margin: 0; padding: 0; }
+.snap-hinweis { color: var(--dim); font-size: 11px; line-height: 1.35; }
+.snap-speichern { display: flex; gap: 6px; align-items: center; }
+.snap-name { flex: 1 1 auto; min-width: 0; }
+.snap-liste { list-style: none; display: flex; flex-direction: column; max-height: 42vh; overflow: auto; }
+.snap-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.snap-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.snap-auto .snap-text { color: var(--dim); font-weight: 400; }
+.snap-meta { color: var(--dim); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.snap-tasten { display: flex; gap: 4px; }
+.snap-leer { color: var(--dim); padding: 6px 0; }
+.snap-meldung { line-height: 1.35; }
+.snap-meldung:empty { display: none; }
+.snap-meldung.fehler { color: var(--warn); }
+.snap-detail:empty { display: none; }
+.snap-detail { display: flex; flex-direction: column; gap: 5px; padding-top: 6px; border-top: 1px solid var(--line); }
+.snap-frage { font-weight: 700; line-height: 1.35; }
+.snap-notiz { color: var(--dim); font-size: 11px; line-height: 1.35; }
+.snap-aenderungen, .snap-ausgelassen, .snap-warnungen { list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 30vh; overflow: auto; }
+.snap-eintrag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 8px; border-left: 2px solid var(--line); }
+.snap-ausgelassen .snap-eintrag, .snap-warnungen .snap-eintrag { color: var(--warn); border-left-color: var(--warn); white-space: normal; }
+.snap-frage-tasten { display: flex; gap: 6px; }
+@media (max-width: 600px) {
+  .snap-zeile { grid-template-columns: minmax(0, 1fr) auto; }
+  .snap-tasten { grid-column: 1 / -1; }
+}

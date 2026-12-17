@@ -34,9 +34,12 @@ const luma = (hex) => {
 };
 const kontrast = (a, b) => { const [x, y] = [luma(a), luma(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-test('the placeholder colour is --dim on --panel2 at 4.5:1 or more, and fully opaque', () => {
-  const css = lies('style.css');
-  assert.match(css, /input::placeholder, textarea::placeholder \{ color: var\(--dim\); opacity: 1; \}/);
+test('the placeholder colour is --dim on the master field (--feld-grund) at 4.5:1 or more, and fully opaque', () => {
+  const css = lies('bedien/theme.css');   // the palette (--dim) lives in the theme
+  const feld = lies('bedien/field.css');
+  assert.match(feld, /::placeholder \{ color: var\(--feld-dim\); opacity: 1; \}/);
+  assert.match(feld, /--feld-dim: var\(--dim, #8a8d98\)/);
   const token = (n) => css.match(new RegExp(`--${n}: (#[0-9a-f]{6})`))[1];
-  assert.ok(kontrast(token('dim'), token('panel2')) >= 4.5, `contrast ${kontrast(token('dim'), token('panel2')).toFixed(2)}`);
+  const grund = feld.match(/--feld-grund: (#[0-9a-f]{6})/)[1];
+  assert.ok(kontrast(token('dim'), grund) >= 4.5, `contrast ${kontrast(token('dim'), grund).toFixed(2)}`);
 });

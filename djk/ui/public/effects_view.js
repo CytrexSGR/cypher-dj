@@ -1,10 +1,12 @@
 // EFFECTS: the senders, meters and readings of the live tools (gate, utility, bus, master limiter, compressor GR) that the live dock uses (live_dock/),
 // the chosen channel (fxGewaehlt, read by PRESETS) and the Cypher Modular knobs of the INSTRUMENTS tab. The tab itself shows the dock (live_dock/host.js).
-import { masterLimiterLesung, setzeWerkzeug, werkText, werkzeugKlickNach, limiterZustand, mixAblaufIn, BUS_KANAELE, MIX_FELDER, mixLesung, GATE_KANAELE, GATE_FELDER, GATE_SKALA_DB, werkFeld, htmlText, knobListe } from './effects.js';
+import { masterLimiterLesung, setzeWerkzeug, werkText, werkzeugKlickNach, limiterZustand, mixAblaufIn, BUS_KANAELE, MIX_FELDER, mixLesung, GATE_KANAELE, GATE_FELDER, GATE_SKALA_DB, werkFeld, knobListe } from './effects.js';
 import { $, $$, melde, postJson, zustand } from './page_state.js';
 import { kompGr, kompWert } from './effects_gemeinsam.js';
 import { FX_KANAELE } from './live_kanaele.js';
 import { CONTAINER } from './kanaele.js';
+import { baueKnopfGitter, drosselProKnopf } from './button_list.js';
+import { setzeBalken } from './bedien/meter.js';
 import { FX_REITER_SCHLUESSEL, fxReiterAktiv } from './effects_reiter.js';
 // A8: the Gate and Utility controls (the popovers and bus windows of the live dock). One handler on a body: sliders send after 40 ms, switches toggle from the live value.
 export async function sendeWerkzeug(pfad, nach) {
@@ -65,7 +67,7 @@ export function zeigeBusMesser() {
     const db = mixLesung(busMix, k, feld, jetzt);
     const i = $(`[data-messer="${k}|${feld}"]`), z = $(`[data-messer-zahl="${k}|${feld}"]`);
     if (!i || !z) continue;
-    i.style.width = `${Math.min(100, ((db ?? 0) / 24) * 100)}%`;
+    setzeBalken(i, (db ?? 0) / 24);
     z.textContent = db === null ? '–' : `${db.toFixed(1)} dB`;
   }
   clearTimeout(busMesserTimer);
@@ -82,7 +84,7 @@ export function zeigeMasterLimiter(arr) {
   const db = arr === null ? null : masterLimiterLesung(arr);
   masterLimiterDb = db;
   if (i && z) {
-    i.style.width = `${Math.min(100, ((db ?? 0) / 24) * 100)}%`;
+    setzeBalken(i, (db ?? 0) / 24);
     z.textContent = db === null ? '–' : `${db.toFixed(1)} dB`;
   }
   clearTimeout(masterLimiterTimer);   // the reading falls back to "–" after 3 s also without a meter on the page (the live dock reads masterLimiterJetzt)
@@ -99,7 +101,7 @@ export function zeigeGateMesser() {
     const db = mixLesung(gateMix, k, 'gate_db', jetzt);
     const i = $(`[data-messer="${k}|gate_db"]`), z = $(`[data-messer-zahl="${k}|gate_db"]`);
     if (!i || !z) continue;   // not every source channel has a strip on the page
-    i.style.width = `${Math.min(100, ((db ?? 0) / GATE_SKALA_DB) * 100)}%`;
+    setzeBalken(i, (db ?? 0) / GATE_SKALA_DB);
     z.textContent = db === null ? '–' : `${db.toFixed(1)} dB`;
   }
   clearTimeout(gateMesserTimer);
@@ -135,7 +137,7 @@ export function setzeFxGewaehlt(k) {
   fxGewaehlt = k;
   try { localStorage.setItem(FX_REITER_SCHLUESSEL, k); } catch { /* without storage the choice lives for this page load */ }
 }
-// Baukasten S2: die acht Knobs von Cypher Modular (POST /klang params/param). Ein Surge-Wirt meldet keine Knobs; dann steht das da.
+// Baukasten S2: die Knobs von Cypher Modular als Raster aus Master-Knöpfen mit ihrem echten Namen (POST /klang params/param). Ein Surge-Wirt meldet keine Knobs; dann steht das da.
 export async function bindeKnobs(d, gruppe) {
   const status = d.querySelector('.knobstatus'), liste = d.querySelector('.knobliste');
   let r;
@@ -146,19 +148,12 @@ export async function bindeKnobs(d, gruppe) {
   if (!r.ok && !/unbekannter Befehl/.test(r.j?.text ?? '')) { status.textContent = `no instrument host (${r.j?.text ?? r.code})`; return; }
   if (!knobs.length) { status.textContent = 'this instrument has no knobs (Cypher Modular only)'; return; }
   status.textContent = `Cypher Modular · ${gruppe}`;
-  liste.innerHTML = knobs.map((x) => `<label title="${x.param}">${htmlText(x.name)}<input type="range" min="0" max="1" step="0.001" value="${x.wert}" data-knob="${x.param}" aria-label="${gruppe} ${htmlText(x.name)}"><output>${x.wert.toFixed(2)}</output></label>`).join('');
-  for (const inp of liste.querySelectorAll('input[data-knob]')) {
-    let warte = null;
-    inp.addEventListener('input', () => {
-      inp.nextElementSibling.textContent = Number(inp.value).toFixed(2);
-      if (warte) return;
-      warte = setTimeout(async () => {
-        warte = null;
-        let a;
-        try { a = await postJson('/klang', { gruppe, aktion: 'param', name: inp.dataset.knob, wert: Number(inp.value) }); } catch (e) { melde(`Knob not sent: ${e.message}`, true); return; }
-        window.djkGesendet.push({ knob: inp.dataset.knob, wert: Number(inp.value), code: a.code, antwort: a.j });
-        if (!a.ok) melde(`Knob refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true);
-      }, 40);
-    });
-  }
+  liste.replaceChildren();
+  const sende = drosselProKnopf(async (x, wert) => {   // POST /klang param, at most one per 40 ms and knob; the last value wins
+    let a;
+    try { a = await postJson('/klang', { gruppe, aktion: 'param', name: x.param, wert }); } catch (err) { melde(`Knob not sent: ${err.message}`, true); return; }
+    window.djkGesendet.push({ knob: x.param, wert, code: a.code, antwort: a.j });
+    if (!a.ok) melde(`Knob refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true);
+  });
+  baueKnopfGitter(liste, knobs.map((x) => ({ ...x, pfad: x.param })), { beiWert: sende });
 }

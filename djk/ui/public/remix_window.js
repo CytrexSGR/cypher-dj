@@ -1,6 +1,6 @@
 // Remix plate and Remix window. Since 2026-11-14 the Remix is FX3: one device on the send return fx/3, the channels with key 3 lit pass it
 // together (fx3.js). The mixer's FX3 unit names those channels and opens the window; the window shows the plate and a row of channel keys.
-import { GERAET as REMIX_GERAET, PLATZ as FX3_PLATZ, geladen as fx3Geladen, fremd as fx3Fremd, ladeSchritte, entladeSchritte, kanaele as fx3Kanaele, zugewieseneText, kurzName } from './fx3.js';
+import { GERAET as REMIX_GERAET, PLATZ as FX3_PLATZ, geladen as fx3Geladen, ladeSchritte, entladeSchritte, kanaele as fx3Kanaele, zugewieseneText, kartenText, kurzName } from './fx3.js';
 import { ablehnung as remixAblehnung } from './remix_platz.js';
 import { baueFrontplatte, vorgaben as panelVorgaben } from './panel.js';
 import { remixFenster } from './effects_gemeinsam.js';
@@ -69,7 +69,7 @@ function remixEinpassen() {
 export function zeigeRemix() {
   const da = fx3Geladen(graphenGeladen), z = fx3Zuweisung();
   for (const e of $$('[data-remix-ziel]')) {   // the FX3 unit of the mixer: the channels on 3, or what keeps FX3 from working
-    e.textContent = da ? zugewieseneText(z) : fx3Fremd(graphenGeladen) || 'NO REMIX';
+    e.textContent = kartenText(graphenGeladen, z);
     e.classList.toggle('an', da && fx3Kanaele().some((k) => z[k]));
   }
   for (const b of $$('[data-fx3-alle]')) { const k = fx3Kanaele(); b.classList.toggle('an', da && k.length > 0 && k.every((x) => z[x])); }

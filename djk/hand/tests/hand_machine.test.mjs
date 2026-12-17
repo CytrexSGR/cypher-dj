@@ -1,6 +1,6 @@
 // djk-hand maschine (groove machines S8 and L1): every aktion hits its route with the right body and the cypher header, against a fake page server;
 // `live` sends one knob write, or with takte a stepped ramp (at most 30 values per second) that the next write on the same knob cancels.
-import { projAendernVoll } from './support/proj_change_full.mjs';
+import { projAendernVoll, voll } from './support/proj_change_full.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -51,6 +51,8 @@ const FAELLE = [
   [{ aktion: 'aufnahme', platz: 1, spur: 1, an: 1 }, 'POST', '/maschine/aufnahme', { platz: 1, spur: 1, an: true }],
   [{ aktion: 'note', platz: 1, spur: 1, ton: 36, vel: 100 }, 'POST', '/maschine/note', { platz: 1, spur: 1, ton: 36, vel: 100 }],
   [{ aktion: 'aufnahme_zurueck', platz: 1, spur: 1 }, 'POST', '/maschine/aufnahme_zurueck', { platz: 1, spur: 1 }],
+  [{ aktion: 'aufnahme_quant', platz: 1, spur: 1, quant_raster: '1/8' }, 'POST', '/maschine/aufnahme_quant', { platz: 1, spur: 1, raster: '1/8' }],
+  [{ aktion: 'aufnahme_nachquant', platz: 1, spur: 1 }, 'POST', '/maschine/aufnahme_nachquant', { platz: 1, spur: 1 }],
   [{ aktion: 'befehle', platz: 1, label: 'Swing', befehle: [{ befehl: 'maschine_aendern', swing: 60 }] }, 'POST', '/maschine/befehle',
     { platz: 1, label: 'Swing', befehle: [{ befehl: 'maschine_aendern', swing: 60 }] }],
   [{ aktion: 'live', platz: 1, spur: 1, param: 'cutoff', wert: 0.4 }, 'POST', '/maschine/live', { platz: 1, spur: 1, param: 'cutoff', wert: 0.4 }],
@@ -61,6 +63,7 @@ const FAELLE = [
   [{ aktion: 'ins_studio', platz: 2 }, 'POST', '/maschine/ins_studio', { platz: 2 }],
   [{ aktion: 'ins_studio', platz: 2, name: 'Hats' }, 'POST', '/maschine/ins_studio', { platz: 2, name: 'Hats' }],
   [{ aktion: 'boxen' }, 'GET', '/maschine/boxen', null],
+  [{ aktion: 'werkboxen', typ: 'rawline' }, 'POST', '/maschine/werkboxen', { typ: 'rawline' }],
   [{ aktion: 'verlauf', platz: 3 }, 'GET', '/maschine/verlauf?platz=3', null],
   [{ aktion: 'arrangement', quelle: { art: 'modul', slug: 'm-1' }, kette: [1, 2], rev: 4 }, 'POST', '/proj/maschine_arrangement?antwort=kurz',
     { quelle: { art: 'modul', slug: 'm-1' }, kette: [1, 2], rev: 4 }],
@@ -68,6 +71,14 @@ const FAELLE = [
     { platz: 1, ziel: 1, dist: 0.5, pcf: { an: true, modus: 'lp', freq: 800, reso: 0.3 }, delay: -6 }],
   [{ aktion: 'kanal', platz: 2, ziel: 'master', fader_db: -3, pan: 0.5, mute: false, komp: 0.4, delay: -10, delay_fb: 0.5 }, 'POST', '/maschine/kanal',
     { platz: 2, ziel: 'master', fader_db: -3, pan: 0.5, mute: false, komp: 0.4, delay: -10, delay_fb: 0.5 }],
+  // RAWLINE task 19: random and mutate, a cell to MIDI and back
+  [{ aktion: 'zufall', platz: 1, spur: 1, slot: 2, seed: 7, modus: 'alles', label: 'Dice' }, 'POST', '/maschine/zufall',
+    { platz: 1, spur: 1, slot: 2, seed: 7, modus: 'alles', label: 'Dice' }],
+  [{ aktion: 'mutiere', platz: 1, spur: 1, slot: 2, seed: 9, staerke: 0.3 }, 'POST', '/maschine/mutiere', { platz: 1, spur: 1, slot: 2, seed: 9,
+    staerke: 0.3 }],
+  [{ aktion: 'midi_hinaus', platz: 1, spur: 1, slot: 2 }, 'POST', '/maschine/midi_hinaus', { platz: 1, spur: 1, slot: 2 }],
+  [{ aktion: 'midi_herein', platz: 1, spur: 1, slot: 3, datei: 'm1-1-2-a01.mid', name: 'From file' }, 'POST', '/maschine/midi_herein',
+    { platz: 1, spur: 1, slot: 3, datei: 'm1-1-2-a01.mid', name: 'From file' }],
 ];
 
 test('start with kette posts it', async (t) => {
@@ -107,6 +118,25 @@ test('aufnahme, note and aufnahme_zurueck post their routes', async (t) => {
   assert.ok(w.inputSchema.properties.ton && w.inputSchema.properties.vel && w.inputSchema.properties.modus, 'ton, vel and modus are in the schema');
 });
 
+test('aufnahme takes the play-in setting, aufnahme_quant and aufnahme_nachquant post their routes', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const ruf = async (a) => {
+    const r = await c.callTool({ name: 'maschine', arguments: a });
+    assert.ok(!r.isError, JSON.stringify(r.content));
+    return gesehen.at(-1);
+  };
+  assert.deepEqual((await ruf({ aktion: 'aufnahme', platz: 1, spur: 1, an: 1, quant_raster: '1/8', quant_staerke: 80, quant_swing: 'M', quant_vel: 'weich',
+    start_art: 'vorz', alle: 1, klick: 1 })).koerper, { platz: 1, spur: 1, an: true, quant: { raster: '1/8', staerke: 80, swing: 'M', vel: 'weich' }, start: 'vorz', alle: true, klick: true });
+  assert.deepEqual((await ruf({ aktion: 'aufnahme', platz: 1, spur: 1, an: 0 })).koerper, { platz: 1, spur: 1, an: false }, 'without a setting nothing else is sent');
+  assert.deepEqual(await ruf({ aktion: 'aufnahme_quant', platz: 1, spur: 2, quant_raster: '1/16', quant_swing: 58, start_art: 'loop', klick: 0 }),
+    { methode: 'POST', pfad: '/maschine/aufnahme_quant', quelle: 'cypher', koerper: { platz: 1, spur: 2, raster: '1/16', swing: 58, start: 'loop', klick: false } });
+  assert.deepEqual(await ruf({ aktion: 'aufnahme_nachquant', platz: 1, spur: 2 }),
+    { methode: 'POST', pfad: '/maschine/aufnahme_nachquant', quelle: 'cypher', koerper: { platz: 1, spur: 2 } });
+  const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
+  for (const a of ['aufnahme_quant', 'aufnahme_nachquant']) assert.ok(w.inputSchema.properties.aktion.enum.includes(a), a);
+  for (const k of ['quant_raster', 'quant_staerke', 'quant_swing', 'quant_vel', 'start_art', 'alle', 'klick']) assert.ok(w.inputSchema.properties[k], k);
+});
+
 test('maschine: every aktion hits its route with the right body and the cypher header', async (t) => {
   const { c, gesehen } = await aufbau(t);
   const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
@@ -117,7 +147,7 @@ test('maschine: every aktion hits its route with the right body and the cypher h
   assert.deepEqual([e.wert.minimum, e.wert.maximum, e.takte.maximum], [0, 1, 64]);
   for (const wort of ['rb338', 'takt16', 'next pass', 'maschine_fehlt', 'zu_viele_durchlaeufe', 'zu_viele_ereignisse', 'ki_gestoppt', 'kanal_offen',
     'deck_laeuft', 'vel 127', 'slide', 'one undo step', 'euklid', 'retrig', 'lock lane', '30 values per second']) {
-    assert.ok(w.description.includes(wort) || JSON.stringify(e).includes(wort), `description names ${wort}`);
+    assert.ok(voll(w).includes(wort) || JSON.stringify(e).includes(wort), `description names ${wort}`);
   }
   for (const [args, methode, pfad, koerper] of FAELLE) {
     const r = await c.callTool({ name: 'maschine', arguments: args });
@@ -268,8 +298,8 @@ test('kanal aktion posts the route: ziel is a unit or master, the page decides t
   const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
   const e = w.inputSchema.properties;
   assert.deepEqual(w.inputSchema.properties.aktion.enum.includes('kanal'), true);
-  assert.deepEqual([e.dist.minimum, e.dist.maximum, e.delay_fb.maximum, e.pcf.type, e.ziel.description.includes('master')], [0, 1, 0.9, 'object', true]);
-  for (const wort of ['DIST', 'PCF', 'COMP', 'DELAY', 'routing_grenze', 'abgelehnt']) assert.ok(w.description.includes(wort), `description names ${wort}`);
+  assert.deepEqual([e.dist.minimum, e.dist.maximum, e.delay_fb.maximum, e.pcf.type, voll(e.ziel).includes('master')], [0, 1, 0.9, 'object', true]);
+  for (const wort of ['DIST', 'PCF', 'COMP', 'DELAY', 'routing_grenze', 'abgelehnt']) assert.ok(voll(w).includes(wort), `description names ${wort}`);
   const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'kanal', platz: 1, ziel: 'master', delay: -6, fader_db: -2 } });
   assert.deepEqual(JSON.parse(r.content[0].text).abgelehnt, ['delay']);
   assert.deepEqual(gesehen.at(-1).koerper, { platz: 1, ziel: 'master', delay: -6, fader_db: -2 });
@@ -311,9 +341,9 @@ test('C5 neu answers a short receipt (place, typ, tracks by machine position), n
 test('lowline: neu takes the type, the schema lists it, and the text with the bass notation is sent unchanged', async (t) => {
   const { c, gesehen } = await aufbau(t);
   const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
-  assert.deepEqual(w.inputSchema.properties.typ.enum, ['rb338', 'takt16', 'lowline', 'frei']);
+  assert.deepEqual(w.inputSchema.properties.typ.enum, ['rb338', 'takt16', 'lowline', 'rawline', 'frei']);
   for (const wort of ['lowline', 'acc slide penv penvd mod tune', 'richtung', 'n/8', 'bass']) {
-    assert.ok(w.description.includes(wort), `description names ${wort}`);
+    assert.ok(voll(w).includes(wort), `description names ${wort}`);
   }
   const r = await c.callTool({ name: 'maschine', arguments: { aktion: 'neu', platz: 3, typ: 'lowline' } });
   assert.ok(!r.isError, JSON.stringify(r.content));
@@ -327,5 +357,45 @@ test('lowline: neu takes the type, the schema lists it, and the text with the ba
 test('lowline: proj_aendern names the type in maschine_neu', async (t) => {
   const { c } = await aufbau(t);
   const w = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern');
-  assert.match(projAendernVoll(w.description), /lowline = one LOWLINE bass track/);
+  assert.match(projAendernVoll(voll(w)), /lowline = one LOWLINE bass track/);
+});
+
+test('rawline: neu takes the type, the schema lists it and the new aktionen, the text names RAWLINE, its lanes, L tokens and schritt', async (t) => {
+  const { c, gesehen } = await aufbau(t);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'maschine');
+  const e = w.inputSchema.properties;
+  assert.deepEqual(e.typ.enum, ['rb338', 'takt16', 'lowline', 'rawline', 'frei']);
+  for (const a of ['zufall', 'mutiere', 'midi_hinaus', 'midi_herein']) assert.ok(e.aktion.enum.includes(a), a);
+  assert.deepEqual(e.modus.enum, ['overdub', 'ersetzen', 'noten', 'akzente', 'alles']);
+  assert.deepEqual([e.seed.minimum, e.seed.maximum, e.staerke.exclusiveMinimum, e.staerke.maximum], [0, 4294967295, 0, 1]);
+  assert.equal(e.staerke.minimum, undefined, 'staerke 0 is refused by the command');
+  assert.match(voll(e.spur), /zufall.*mutiere.*midi_herein/);
+  assert.match(voll(e.label), /zufall.*mutiere.*midi_herein/);
+  assert.match(voll(e.name), /only with daten_b64/);
+  assert.ok(e.daten_b64);
+  assert.ok(e.datei, 'datei is in the schema');
+  for (const wort of ['RAWLINE', 'rawline', 'except k31', 'acc|slide', 'L2', 'L16', 'schritt 1/8', '1/16t', 'zufall', 'mutiere', 'midi_hinaus', 'midi_herein',
+    'schleife', 'durchlauf_zu_lang', '256 beats', 'seed']) {
+    assert.ok(voll(w).includes(wort) || JSON.stringify(e).includes(wort), `description names ${wort}`);
+  }
+  const text = 'muster 1 1bar\nspur 1\nschritt 1/16\nnoten bass 1/16 c1!L8 . d1^ . e1 . . .\nwerte acc 1/16 1 . . . . . . .\n';
+  assert.ok(!(await c.callTool({ name: 'maschine', arguments: { aktion: 'neu', platz: 2, typ: 'rawline' } })).isError);
+  assert.deepEqual(gesehen.at(-1).koerper, { platz: 2, typ: 'rawline' });
+  assert.ok(!(await c.callTool({ name: 'maschine', arguments: { aktion: 'text', platz: 2, text } })).isError);
+  assert.deepEqual(gesehen.at(-1), { methode: 'POST', pfad: '/maschine/text', quelle: 'cypher', koerper: { platz: 2, text } });
+  const dazu = [{ beat: 0, laenge: 0.2, ton: 36, vel: 127, schleife: 8 }];
+  assert.ok(!(await c.callTool({ name: 'maschine', arguments: { aktion: 'noten', platz: 2, spur: 1, slot: 1, dazu } })).isError);
+  assert.deepEqual(gesehen.at(-1).koerper.dazu, dazu, 'a note carries its loop roll');
+  const z = { name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, schritt: 0.125, richtung: 'pp', noten: [{ beat: 0, laenge: 0.2, ton: 36, vel: 100,
+    schleife: 4 }] };
+  assert.ok(!(await c.callTool({ name: 'maschine', arguments: { aktion: 'zelle', platz: 2, spur: 1, slot: 1, zelle: z } })).isError);
+  assert.deepEqual(gesehen.at(-1).koerper.zelle, z, 'a cell carries schritt and notes with schleife');
+});
+
+test('rawline: proj_aendern names the type in maschine_neu and the three new commands', async (t) => {
+  const { c } = await aufbau(t);
+  const w = (await c.listTools()).tools.find((x) => x.name === 'proj_aendern');
+  const t0 = projAendernVoll(voll(w));
+  assert.match(t0, /rawline = one RAWLINE bass track/);
+  for (const b of ['maschine_zufall', 'maschine_mutiere', 'maschine_midi_herein']) assert.ok(t0.includes(b), b);
 });

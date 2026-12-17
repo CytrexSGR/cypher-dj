@@ -35,6 +35,7 @@ export function bindeSlicesSpur(ctx) {
   const gruppe = document.createElement('div');
   gruppe.className = 'p-gruppe p-slices-wahl';
   const knopf = document.createElement('button');
+  knopf.className = 'tb';
   knopf.dataset.p = 'slices-spur'; knopf.textContent = 'SLICES → TRACK'; knopf.disabled = true;
   knopf.title = 'Put the slices of a cut on a new kit track with one MIDI clip that plays them in order';
   gruppe.append(knopf);
@@ -75,8 +76,8 @@ export function bindeSlicesSpur(ctx) {
     });
     const name = document.createElement('input');
     name.type = 'text'; name.maxLength = 80; name.placeholder = 'Track name (optional)'; name.dataset.p = 'slices-name'; name.setAttribute('aria-label', 'Track name');
-    const los = document.createElement('button'); los.dataset.p = 'slices-los'; los.textContent = 'ADD TRACK'; los.disabled = zeilen.length === 0;
-    const weg = document.createElement('button'); weg.dataset.p = 'slices-weg'; weg.textContent = 'CANCEL';
+    const los = document.createElement('button'); los.className = 'tb'; los.dataset.p = 'slices-los'; los.textContent = 'ADD TRACK'; los.disabled = zeilen.length === 0;
+    const weg = document.createElement('button'); weg.className = 'tb'; weg.dataset.p = 'slices-weg'; weg.textContent = 'CANCEL';
     weg.addEventListener('click', schliesse);
     los.addEventListener('click', () => {
       const gewaehlt = radios.find((c) => c.checked);

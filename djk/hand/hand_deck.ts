@@ -117,7 +117,7 @@ export const WERKZEUGE_DECK: Werkzeug[] = [
     + 'material_id and fassung default to the last cut). A shot sounds at the version\'s own tempo: it is refused (tempo_passt_nicht) '
     + 'when the master tempo is another one, and the place of the pad (3 for pad 1, 4 for pad 2) must hold a player (platz_kein_player otherwise). '
     + 'The answer carries the receipt of the core; '
-    + 'an open pad is refused for Cypher without a hearing licence (kein_hoerschein).',
+    + 'an open pad needs no hearing licence for Cypher.',
     inputSchema: { type: 'object', required: ['aktion'], properties: { deck, nr: { type: 'integer', minimum: 1, maximum: 8 },
       aktion: { type: 'string', enum: ['setzen', 'spielen', 'loeschen', 'vorschlaege', 'uebernehmen', 'schuss_schneiden', 'schuss'] },
       art: { type: 'string', enum: ['shot', 'loop'] },

@@ -8,6 +8,7 @@ import { LOOPDECKS } from './curves.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { ladeInDeck } from './loopdeck/view.js';
 import { quelleZiehbar } from './loopdeck/drag.js';
+import { oneshotZiehbar } from './rack/rack_storage.js';
 import { instanzen } from './instanzen.js';
 import { zeigeStrom } from './strudel_module.js';
 import { stromName } from './kanaele.js';
@@ -64,6 +65,7 @@ export function stoebernZeile(t, i, spalten = SPALTEN[t.typ] ?? SPALTEN[stz.typ]
   if (t.typ === 'strudel' ? !t.ladbar : !t.pfad_da) tr.classList.add('fehlt');
   for (const s of spalten) { const td = document.createElement('td'); td.textContent = zelle(s, t); if (s.klasse) td.className = s.klasse; tr.append(td); }
   if (t.typ === 'loop' && t.sha && loopBoxStatus(t).aktiv) quelleZiehbar(tr, { sha: t.sha });   // drop on a loop deck cell loads it there (loop deck P4)
+  if (t.typ === 'oneshot') oneshotZiehbar(tr, t);   // drop on a pad of the drum rack makes it that pad's sound (rack/rack_storage.js)
   const td = document.createElement('td'); td.className = 'aktion';
   aktionsKnoepfe(td, t);
   tr.append(td);
@@ -80,12 +82,12 @@ export function aktionsKnoepfe(td, t) {
     else if (a === 'editor' || a === 'kopieren') strudelKnoepfe(td, t);
     else if (a === 'set') {
       const plus = document.createElement('button');            // wie die alte Trefferliste (probe_sets klickt button.in-set in der Zeile)
-      plus.className = 'laden in-set'; plus.textContent = '+ SET'; plus.title = 'Add to the active set (S)';
+      plus.className = 'laden tb tb-klein in-set'; plus.textContent = '+ SET'; plus.title = 'Add to the active set (S)';
       plus.addEventListener('click', () => inSet(t));
       td.append(plus);
     } else if (a === 'liste') {
       const liste = document.createElement('button');
-      liste.className = 'laden in-liste'; liste.textContent = '+ LIST ▾'; liste.title = 'Add to a list';
+      liste.className = 'laden tb tb-klein in-liste'; liste.textContent = '+ LIST ▾'; liste.title = 'Add to a list';
       liste.addEventListener('click', (e) => { e.stopPropagation(); oeffneListenMenue(t, liste); });
       td.append(liste);
     }
@@ -100,7 +102,7 @@ function loopBoxKnoepfe(td, t) {
   const sp = el('span', 'loopbox-aktion');
   if (t.nur_live) { sp.append(el('span', 'loopbox-grund', s.grund)); td.append(sp); return; }
   for (const n of LOOPDECKS) {
-    const b = el('button', `laden in-box l${n}`, `→ LOOP ${n}`);
+    const b = el('button', `laden tb tb-klein tb-bereich in-box l${n}`, `→ LOOP ${n}`);
     b.dataset.ok = s.aktiv ? '1' : '0';
     b.disabled = !s.aktiv || loopImportLaeuft;
     b.dataset.titel0 = s.aktiv ? `Load into the selected cell of loop deck ${n} (first empty cell when none is selected)` : s.titel;
@@ -127,7 +129,7 @@ function strudelKnoepfe(td, t) {
   if (t.ladbar) {
     for (const [strom, text] of [[1, 'DRUMS'], [2, 'BASS'], [3, 'MELODY']]) {
       const b = document.createElement('button');
-      b.className = 'laden in-editor'; b.dataset.strom = String(strom); b.textContent = `→ ${text}`;
+      b.className = 'laden tb tb-klein in-editor'; b.dataset.strom = String(strom); b.textContent = `→ ${text}`;
       b.title = `Put the pattern into the ${text} editor (nothing is sent)`;
       b.addEventListener('click', () => inEditor(t, strom));
       td.append(b);
@@ -135,7 +137,7 @@ function strudelKnoepfe(td, t) {
     return;
   }
   const b = document.createElement('button');
-  b.className = 'laden kopieren'; b.textContent = 'COPY'; b.title = 'Archive pattern: copy the text, adapt it, then SAVE it as your own';
+  b.className = 'laden tb tb-klein kopieren'; b.textContent = 'COPY'; b.title = 'Archive pattern: copy the text, adapt it, then SAVE it as your own';
   b.addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(t.text); melde(`“${t.name}” copied`); } catch (e) { melde(`Copy failed: ${e.message}`, true); }
   });

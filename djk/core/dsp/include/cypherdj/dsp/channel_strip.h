@@ -39,6 +39,12 @@ struct KanalzugAusgang {
     const float* zus_ein_r = nullptr;
     float* zus_aus_l = nullptr;                 // gets zus_ein * trim * fader (overwritten)
     float* zus_aus_r = nullptr;
+    // Strudel machine W2-G (additive, at the end): the stream send shares of the container strip, one extra pair per send (0 = fx/3, 1 = fx/4). Same rule as the pair above: each gets the TRIM and FADER gain of
+    // this block as ONE product; EQ, kill, isolator and filter do not act on it. A pair with any of the four pointers null does not run.
+    const float* zus2_ein_l[2] = {};
+    const float* zus2_ein_r[2] = {};
+    float* zus2_aus_l[2] = {};                  // gets zus2_ein * trim * fader (overwritten)
+    float* zus2_aus_r[2] = {};
 };
 
 class Kanalzug {
@@ -101,6 +107,8 @@ public:
     // the value itself by ColorFx::ruhig), the colour fx would produce nothing at zero input (ColorFx::ruhig), and the isolator and
     // (in art FILTER) the DJ filter states are exactly zero.
     bool ruhig() const;
+    // True while the post-fader send s (0..kAnzahlSends-1) is open: its gain is above silence or still moving. Read-only, for the send return idle gate of the mixer.
+    bool send_offen(int s) const;
     // Band vor dem Band-Gain des Isolators (§5.6), aus dem letzten verarbeite(). Note: while the mixer lets the strip sleep it does
     // not call verarbeite(), so the value is the one of the last awake block (the mixer reads the tap, never the bands).
     const float* band(Band b, int kanal) const { return iso_.band(b, kanal); }

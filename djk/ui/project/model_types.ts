@@ -293,15 +293,21 @@ export const DEKODIERT: readonly DekodiertZustand[] = ['nein', 'laeuft', 'fertig
 // server knew them), the Strudel code and the project tempo. art leaves room for other origins (a native bk device on a track).
 export interface Entstehung { art: 'strom'; strom: 2 | 3; graph: string; regler: number[]; code: string; bpm: number }
 
-// chance (1..99 percent), wdh (2..8 hits in the step), versatz (-95..95 without 0, percent of one sixteenth): optional, never written with their default
+// chance (1..99 percent), wdh (2..8 hits in the step), versatz (-95..95 without 0, whole percent of a step; which step depends on the owner
+// of the note: a clip note of the workbench or the tracker counts a SIXTEENTH, playback_ausrollen.ts: versatz / 100 * 0.25; a note of a
+// machine cell counts one STEP OF THE CELL, which is a sixteenth only while the cell has no other `schritt`, machine_ausrollen.ts:
+// versatz / 100 * sb): optional, never written with their default
 // spalte (2..8): the tracker note column of the note; absent = column 1 (1 is never written). Playback never reads it.
 // platz (1..32, tracker task 19): the slot of a device with a slot role (spec 7); absent = the slot the knob stands on, never written with a default.
 // bed (groove machines, spec 3.4): trig condition, one of BED_FORMEN or `a:b` / `!a:b` with 1 <= a <= b <= 8 or `n/8` (n = 1..7);
 // retrig: rate index 0..16 (1/1 .. 1/80)
 // and velocity fade -64..64 per hit; retrig and wdh exclude each other on one note. Both are never written with a default.
+// schleife (RAWLINE task 15): loop roll of the note, one of SCHLEIFE_WERTE; absent = no roll (0 is never written). The unroller repeats the note
+// (same pitch, velocity and lock values) and silences the notes of the track that start inside the covered range; excludes wdh and retrig.
+export const SCHLEIFE_WERTE = [2, 3, 4, 8, 16] as const;
 export interface Note {
   id: string; beat: number; laenge: number; ton: number; vel: number; chance?: number; wdh?: number; versatz?: number; spalte?: number; platz?: number;
-  bed?: string; retrig?: { rate: number; vfad: number };
+  bed?: string; retrig?: { rate: number; vfad: number }; schleife?: 2 | 3 | 4 | 8 | 16;
 }
 // the 10 fixed condition forms; with `a:b` and `!a:b` (1 <= a <= b <= 8) they make the 12 forms of spec 3.4
 export const BED_FORMEN: readonly string[] = ['pre', '!pre', 'nei', '!nei', '1st', '!1st', 'lst', '!lst', 'fill', '!fill'];
@@ -506,11 +512,12 @@ export interface Gruppe {
   maschine?: Maschine;
 }
 // Groove machines (spec 3.2): rb338 = RB_EINHEITEN tracks (two 303 units; one track stays valid for an old workbench module), takt16 = 16 tracks
-// with the TAKT voice (TAKT_GRAPH), lowline = ONE track with the bass voice (LOWLINE_GRAPH), frei = a free box of 1..MASCHINE_SPUREN_MAX tracks,
+// with the TAKT voice (TAKT_GRAPH), lowline = ONE track with the bass voice (LOWLINE_GRAPH), rawline = ONE track with the RAWLINE voice (RAWLINE_GRAPH), frei =
+// a free box of 1..MASCHINE_SPUREN_MAX tracks,
 // each an RB-338 voice or any Cypher Modular graph (groovebox plan 3 task 5). swing 50..80 percent (absent = 50, 50 is never written), perform
 // true or absent, laenge_steps 2..128 (absent = the longest cell of the row)
-export type MaschinenTyp = 'rb338' | 'takt16' | 'lowline' | 'frei';
-export const MASCHINEN_TYPEN: readonly MaschinenTyp[] = ['rb338', 'takt16', 'lowline', 'frei'];
+export type MaschinenTyp = 'rb338' | 'takt16' | 'lowline' | 'rawline' | 'frei';
+export const MASCHINEN_TYPEN: readonly MaschinenTyp[] = ['rb338', 'takt16', 'lowline', 'rawline', 'frei'];
 export const MASCHINE_SPUREN_MAX = 16;     // tracks of a free box at most
 export type MaschinenRaster = LoopRaster | 'ende';
 export interface Maschine { typ: MaschinenTyp; raster: MaschinenRaster; swing?: number; perform?: true; laenge_steps?: number }
@@ -523,6 +530,7 @@ export const TAKT_GRAPH = 'takt-stimme';   // the graph of every takt16 track; S
 // numbers).
 export const TAKT_KICK_PARAMETER: Readonly<Record<string, number>> = { k3: 0.2, k7: 1, k9: 0.15, k10: 1, k12: 0.78, k13: 0.1, k16: 0.62, k20: 0.7, k21: 0,
   k23: 1, k28: 0.6, k29: 1 };
+export const RAWLINE_GRAPH = 'rawline-stimme';   // the graph of the RAWLINE voice (a `bass` track kind with the profile of two lanes)
 export const LOWLINE_GRAPH = 'lowline-stimme';   // the graph of the track of a lowline machine (and the mark of the track kind `bass`)
 export const MASCHINEN_ZELLEN = 16;        // slots per machine track (one bank, A01..A16)
 // Limits of the playback streams: equal to ARR_MZ_* in djk/core/include/cypherdj/arr_types.h (tests/machine_model.test.mjs pins the equality)
@@ -535,12 +543,16 @@ export const MZ_TEMPO_FAKTOREN: readonly number[] = [1 / 8, 1 / 4, 1 / 2, 3 / 4,
 export const RICHTUNGEN = ['fwd', 'bwd', 'rnd', 'pp', 'pp2'] as const;
 export const RICHTUNGEN_GESPEICHERT = ['bwd', 'rnd', 'pp', 'pp2'] as const;
 export type Richtung = (typeof RICHTUNGEN)[number];
+// Step rate of a machine cell (RAWLINE spec 3.4): the stored values in beats per step; 1/16 (0.25) is the default and never stored.
+export const SCHRITT_GESPEICHERT: readonly number[] = [0.5, 0.125, 1 / 6];
 // A machine cell (spec 3.3): the MIDI pattern of one slot of one machine track. `regler` keys: RB_PARAMETER names (rb338) or k1..k64 (bk), values 0..1.
 export interface MaschinenZelle {
   id: string; name: string; farbe: number; art: 'midi'; laenge_beats: number; tempo_faktor?: number; swing?: number; noten: Note[];
   huellkurven?: Huellkurve[]; zeilen?: Record<string, Zeile>; regler?: Record<string, number>;
   /** play direction per pass; absent = fwd (never stored as fwd) */
   richtung?: Richtung;
+  /** step rate in cell beats: 1/8 = 0.5, 1/32 = 0.125, 1/16t = 1/6; absent = 1/16 = 0.25 (never stored, machine_direction.ts) */
+  schritt?: 0.5 | 0.125 | 0.16666666666666666;
 }
 // Loop deck (two decks, 4 tracks of 8 cells each). Grid = the quantum a cell start waits for, in beats (LOOP_RASTER_BEATS).
 export type LoopRaster = '1/4' | '1/2' | '1' | 'takt' | '4takte';
@@ -866,6 +878,8 @@ export interface Projekt {
   // arrangement comments (project/kommentar.ts): optional (older projects have none), not in the live container, never empty; no part of the playback
   kommentare?: Kommentar[];
   szenen?: (Szene | null)[];   // SEQ scenes (project/commands_szenen.ts): exactly SZENEN_SLOTS entries when present, absent until the first save; only in /2
+  /** drum rack (kit_stream.ts): stream number to the base kit it played when saved; only in /2 and later, never empty, absent without an entry */
+  strom_kits?: Record<string, string>;
   modulatoren?: Modulator[];   // strand 6: project-level modulators (commands_auto.ts mod_*), current format /3 only, never empty
 }
 

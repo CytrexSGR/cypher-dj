@@ -1,10 +1,24 @@
 # Knobs: which knob moves the sound, per instrument
 
-Measured with `regler_analyse` (two bars at 128 BPM, the phrase of the instrument's category, every knob swept against the default and
-compared by the difference D of the sound round: below 0.6 no effect, below 2 faint, below 3.75 clear, from 3.75 strong).
-148 instruments, 1072 knobs, 520 of them with no audible effect at the test phrase. Measured 2026-12-07; graphs change, so
-when a knob does not do what this table says, measure it again: `cargo run --release -p baukasten_dsp --example regler_analyse -- GRAPH.json`
-(`BK_PROBEN=~/cypherdj/werke/geraete/samples` for graphs that read samples).
+Measured per instrument with the phrase of its category (two bars at 128 BPM): every knob swept against the default and compared by
+the difference D of the sound round (below 0.6 no effect, below 2 faint, below 3.75 clear, from 3.75 strong). The table below is
+the catalogue of 2026-12-07: 148 instruments, 1072 knobs, 520 of them with no audible effect at the test phrase. The catalogue has
+grown since (192 instruments, 79 effects), and what came later is not in the table: `drum-synth`, `lead`, `pad-jitter`, the newer
+`synth-*` (golem, greif, greif2, hydra, kraken, mono, neuro, phoenix, poly, sylphe), the machine voices `lowline-stimme`,
+`rawline-stimme` and `takt-stimme`, and the sampled families `tk-*`, `ton-*` and `vcsl-*`.
+
+**An instrument that is not in the table:** read its knobs live. `graphen {name}` gives every knob with its range, default and unit;
+`graph_plaetze` gives the knobs of what is loaded where, with the value now. Pick the role below, move that knob one step, and
+measure the result (`hoeren` with compare, `spektrum`; skill `djk-measure`). A knob that does nothing at the test phrase can matter
+at another phrase, so a silent knob is a reason to measure, not a verdict.
+
+| Role by name | Moves | Use as a motion knob |
+|---|---|---|
+| Cutoff, Env Amt, Drive, Fold, Position or table, FM depth, Wobble depth, Resonance | the colour | yes: the strongest of them (`motion.md` M20) |
+| Attack, Decay, Release, Sustain | the shape of the note | for articulation (`rhythm.md` R19), not as a lane |
+| Detune, Tune | width and beat rate | by `sound.md` K26 and K37, not as a lane |
+| Level, Mix, Room, Width | loudness and space | no: the fader and the sends do that (`mix.md`) |
+| k1..k64 on a groove machine | whatever the machine's voice names there | with `maschine` `live` and `werte k<n>` lanes (`machines.md` N1) |
 
 **Motion knob** = the strongest knob that changes the colour of the sound (not a level, room, width or tuning knob): the knob for a
 step-filter or curve lane (`motion.md` M20). **No effect** = knobs that changed nothing audible in the test: do not put a lane on them.

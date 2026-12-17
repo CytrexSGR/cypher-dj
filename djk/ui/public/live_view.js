@@ -1,5 +1,5 @@
 // Live container view: export, transport clock, project read. (The module panel and its faders left the page with loop deck P1.)
-import { oeffneLive, kanalKennung } from './live_module.js';   // live modules task 4
+import { oeffneLive, kanalKennung, modulStandNach } from './live_module.js';   // live modules task 4
 import { bestaetige } from './dock/bestaetigen.js';
 import { Kopf } from './wave.js';
 import { kopfImLoop } from './production/timeline.js';
@@ -11,7 +11,7 @@ import { uhrKopf } from './loop_rec_view.js';
 import { zeichneSeq } from './seq_view.js';
 import { zeichneStems } from './stems_view.js';
 import { zeigeStromZeilen } from './strudel_module.js';
-import { beiExportAenderung, setzeLiveHaken, exportBusy, exportZiel, exportiereVonDeck, loopdeckAnzahl, sorgeFuerStand, zeigeLoopdecks } from './loopdeck/view.js';   // loop deck view (loop deck P2)
+import { beiExportAenderung, setzeLiveHaken, exportBusy, exportZiel, exportiereVonDeck, sorgeFuerStand, zeigeLoopdecks } from './loopdeck/view.js';   // loop deck view (loop deck P2)
 import { szenenEreignis } from './seq_szenen.js';   // SEQ places (seq-deck-s1 task 7)
 
 // ---------- Live container: EXPORT at the deck loop, LIVE, the project read ----------
@@ -25,7 +25,7 @@ export async function holeJson(weg, daten) {
 export const liveOffen = () => !!live.projekt?.live;
 export function exportTaste(n) {
   const b = document.createElement('button');
-  b.textContent = 'EXPORT'; b.dataset.exportloop = String(n); b.className = 'exportknopf';
+  b.textContent = 'EXPORT'; b.dataset.exportloop = String(n); b.className = 'exportknopf tb tb-klein';
   b.addEventListener('click', async () => {
     if (b.disabled) return;
     b.disabled = true;
@@ -34,15 +34,13 @@ export function exportTaste(n) {
   });
   return b;
 }
-// EXPORT and the LOOP -> 1..4 row of deck n: on while a loop runs on the deck; the deck toggle shows the target and exists with two loop decks.
+// EXPORT of deck n: on while a loop runs on the deck. (The 1..4 rows moved to the mixer strips, channel_export_view.js.)
 export function zeigeExport(n) {
   sorgeFuerStand();   // once: without a loop place nobody else reads the loop deck stand
   const laeuft = exportBusy(n), aus = !loopAktiv(zustand.decks[n]) || laeuft;
-  const ziel = exportZiel().deck, zwei = loopdeckAnzahl() > 1;
+  const ziel = exportZiel().deck;
   const titel = laeuft ? 'Exporting ...' : aus ? 'Needs a running loop: set a loop on this deck first' : null;
   for (const b of $$(`[data-exportloop="${n}"]`)) { b.disabled = aus; b.title = titel ?? `Export the running loop into the first empty cell of loop deck L${ziel}`; }
-  for (const b of $$(`.deck[data-deck="${n}"] [data-nachspur]`)) { b.disabled = aus; b.title = titel ?? `Export the running loop into track ${b.dataset.nachspur} of loop deck L${ziel} (the selected cell, else the first empty one)`; }
-  for (const b of $$(`.deck[data-deck="${n}"] [data-nachdeck]`)) { b.hidden = !zwei; b.textContent = `LOOP ${ziel}`; b.dataset.nachdeck = String(ziel); }
 }
 beiExportAenderung(() => { for (const n of DECKS) zeigeExport(n); });
 export async function liveOeffnen() {
@@ -101,13 +99,20 @@ export async function pruefeLive() {
     zeichneLive();
   } catch { if (!live.gelesen && !live.lesefehler) { live.lesefehler = true; zeigePlaetzeSpaeter(); } /* never `gelesen` without a reading: the banner shows a neutral text; the next event or reconnect tries again */ }
 }
+// GET /modul/stand again (key distance per slot, fade-out, blend), then the stems places (the only readers of it): the controls of a stems place read it after each call
+export async function leseModulStand() {
+  if (!live.projekt) return;
+  try { const r = await fetch('/modul/stand'); if (r.ok) { live.stand = await r.json(); zeichneStems(); } } catch (e) { console.error('Module stand:', e); }   // the next event or poll reads it
+}
 // The loop deck pop-up takes the events it follows (`proj`, `session`) through this hook; app.js registers it. An error there never stops the LIVE read.
 let sessionHaken = null;
 export function setzeSessionHaken(f) { sessionHaken = typeof f === 'function' ? f : null; }
 export function liveEreignis(a, f) {
   try { sessionHaken?.(a, f); } catch (e) { console.error('Loop deck pop-up:', e); }
   if (a === 'modul') {   // the event's stand has no key distance: read /modul/stand again (it adds tonart_abstand per slot)
-    live.stand = f.stand ?? live.stand; zeichneLive();
+    live.stand = modulStandNach(live.stand, f);
+    for (const [slot, l] of Object.entries(f.leeren ?? {})) if (l?.zustand === 'fehler') melde(`FADE OUT of module ${slot} failed: ${l.text ?? l.grund ?? 'unknown'}`, true);
+    zeichneLive();
     if (f.stand && live.projekt) fetch('/modul/stand').then((r) => r.json()).then((s) => { live.stand = s; zeichneLive(); }, () => undefined);
     return;
   }

@@ -77,6 +77,9 @@ int main() {
   }
   // Keylock Task 3: kern.toml keylock (bool, Vorgabe true): false -> Kern ohne Dehner (main.cpp, Kern::keylock_nach_konfig)
   PRUEF(cdj::lies_kern_toml_text("version = 1\n", "ohne").keylock == true);
+  // 2026-12-16: no locks on Cypher: the listening-pass check of the core is off by default, kern.toml can switch it on
+  PRUEF(cdj::lies_kern_toml_text("version = 1\n", "hs-aus").hoerschein_pflicht == false);
+  PRUEF(cdj::lies_kern_toml_text("version = 1\nhoerschein_pflicht = true\n", "hs-an").hoerschein_pflicht == true);
   PRUEF(cdj::lies_kern_toml_text("version = 1\nkeylock = false\n", "keylock-aus").keylock == false);
   PRUEF(cdj::lies_kern_toml_text("version = 1\nkeylock = true\n", "keylock-an").keylock == true);
   bool kein_bool = false;

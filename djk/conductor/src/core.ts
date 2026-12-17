@@ -82,6 +82,10 @@ export class KernAnbindung {
   private tick: NodeJS.Timeout | null = null;
   private ersterHallo = true;
   private gestoppt = false;
+  // a send before starte() bound the socket would bind it implicitly to a random port, and the later bind then fails with
+  // ERR_SOCKET_ALREADY_BOUND (2026-12-16: the controller focus sent its live keys during the page start). Such sends wait here and go out right after the bind.
+  private gebunden = false;
+  private vorBind: [string, Felder, Buffer][] = [];
   private readonly opt: KernOptionen;
   private readonly ev: KernEreignisse;
 
@@ -102,6 +106,8 @@ export class KernAnbindung {
       this.sock.once('error', fehler);
       this.sock.bind(this.opt.aboPort, '127.0.0.1', () => {
         this.sock.off('error', fehler);
+        this.gebunden = true;
+        for (const [a, f, b] of this.vorBind.splice(0)) { this.sock.send(b, this.opt.kernPort, '127.0.0.1'); this.ev.gesendet(a, f, jetztNs()); }
         // ein UDP-Fehler nach dem Binden (etwa ENOBUFS) darf den Leitstand nicht beenden: Journal, weiter
         this.sock.on('error', (e) => this.ev.unlesbar(`UDP-Fehler: ${e.message}`, 0, jetztNs()));
         this.tick = setInterval(() => this.takt(), this.opt.tickMs ?? 5);
@@ -118,7 +124,9 @@ export class KernAnbindung {
       this.ev.unlesbar(`sende nach stoppe: ${adresse}`, 0, jetztNs());
       return;
     }
-    this.sock.send(baue(adresse, felder), this.opt.kernPort, '127.0.0.1');
+    const paket = baue(adresse, felder);   // built here, so a malformed message still throws at its caller and never in the bind callback
+    if (!this.gebunden) { this.vorBind.push([adresse, felder, paket]); return; }
+    this.sock.send(paket, this.opt.kernPort, '127.0.0.1');
     this.ev.gesendet(adresse, felder, jetztNs());
   }
 

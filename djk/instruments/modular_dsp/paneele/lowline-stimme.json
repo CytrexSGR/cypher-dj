@@ -332,9 +332,8 @@
      "bind": {
       "param": "k23"
      },
-     "format": "raw",
-     "default": 0.5,
-     "unit": "x"
+     "format": "percent",
+     "default": 0.5
     },
     {
      "id": "c24",

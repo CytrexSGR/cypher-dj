@@ -175,9 +175,34 @@ test('RETRIG 1/16 writes {rate: 9, vfad: 0} and shows VFAD; off removes it', asy
   assert.ok(!('retrig' in bei(projZelle(), 1)));
 });
 
+test('LEN is a choice of 4, 8, 16, 32 steps: no number field, a length from before shows as a disabled option, a new cell has 16', async () => {
+  const wahl = () => alle('select.tk-len option').map((o) => [o.getAttribute('value'), o.disabled === true]);
+  const waehle = async (n) => { const f = eins('select.tk-len'); f.value = String(n); f.dispatch('change'); await warte(); };
+  await aufbau();
+  assert.equal(alle('input.tk-len').length, 0);
+  assert.equal(eins('select.tk-len').value, '32');
+  assert.deepEqual(wahl(), [['4', false], ['8', false], ['16', false], ['32', false]]);
+  for (const frei of ['2', '3', '12', '64', '128', '']) await waehle(frei);
+  assert.equal(posts().length, 0, 'a value outside the choice writes nothing');
+  await waehle(16); assert.equal(posts()[0].koerper.zelle.laenge_beats, 4);
+  await aufbau({ zelle: { ...frischeZelle(), laenge_beats: 3 } });   // 12 steps: old data
+  assert.equal(eins('select.tk-len').value, '12');
+  assert.deepEqual(wahl(), [['4', false], ['8', false], ['12', true], ['16', false], ['32', false]]);
+  await waehle(12); assert.equal(posts().length, 0, 'the disabled option is never written back');
+  await waehle(8); assert.equal(posts()[0].koerper.zelle.laenge_beats, 2);
+  await aufbau({ zelle: { ...frischeZelle(), laenge_beats: 24 } });   // 96 steps: beyond the choice
+  assert.equal(eins('select.tk-len').value, '96');
+  assert.deepEqual(wahl().at(-1), ['96', true]);
+  spurNr = 4; face.zeichne();
+  assert.equal(eins('select.tk-len').value, '16', 'an empty track shows the default of a new cell');
+  assert.deepEqual(wahl(), [['4', false], ['8', false], ['16', false], ['32', false]], 'the extra option goes with the cell');
+  attrappe.anrufe.length = 0;
+  await waehle(16); assert.equal(posts().at(-1).koerper.spur, 4); assert.equal(posts().at(-1).koerper.zelle.laenge_beats, 4, 'a new cell has 16 steps');
+});
+
 test('LEN 8 removes the trigs behind the end; SPEED 2 writes tempo_faktor 2, SPEED 1 removes it', async () => {
   await aufbau();
-  const f = eins('input.tk-len'); f.value = '8'; f.dispatch('change'); await warte();
+  const f = eins('select.tk-len'); f.value = '8'; f.dispatch('change'); await warte();
   assert.equal(posts().length, 1);
   assert.equal(posts()[0].koerper.zelle.laenge_beats, 2);
   assert.ok(posts()[0].koerper.zelle.noten.every((n) => n.beat < 2));
@@ -197,7 +222,7 @@ test('track key 4 switches the edited cell (an empty track: no trigs, a click cr
   assert.ok(trig(0).classList.contains('an'));
   spurNr = 4; face.zeichne();
   assert.ok(!trig(0).classList.contains('an'));
-  assert.equal(eins('input.tk-len').value, '16');
+  assert.equal(eins('select.tk-len').value, '16');
   druecke(trig(3)); await warte();
   assert.equal(posts()[0].koerper.spur, 4);
   assert.ok(!('id' in posts()[0].koerper.zelle));
@@ -207,16 +232,14 @@ test('track key 4 switches the edited cell (an empty track: no trigs, a click cr
 
 test('the TRIG key row and the empty parameter pages; the running light and the blinking dot', async () => {
   await aufbau();
-  assert.equal(alle('button.tk-pseite').map((b) => b.textContent).join(' '), 'TRIG SRC FLTR AMP FX MOD');
+  assert.equal(alle('button.tk-pseite').length, 0, 'no tabs: the groups sit side by side');
+  assert.equal(alle('.tk-sektion-name').map((b) => b.textContent).join(' '), 'TRIG', 'only the TRIG group without a panel');
   assert.ok(!eins('.tk-trigseite').hidden);
-  eins('button.tk-pseite[data-pseite="amp"]').click();
-  assert.ok(eins('.tk-trigseite').hidden);
-  assert.ok(!eins('.tk-knoepfe').hidden);
   stand.lauf = { muster: 1, ab_beat: 8, wartend: null, durchlauf: 0 };
   face.zeichne();
   punkt(1).click();
   const ctxBeat = 0;   // beat() returns 0 < ab_beat: nothing runs yet
-  assert.equal(alle('button.tk-trig').filter((b) => b.classList.contains('laeuft')).length, ctxBeat);
+  assert.equal(alle('button.tk-trig').filter((b) => b.classList.contains('lauf')).length, ctxBeat);
 });
 
 test("running light follows the selected track's own run", async () => {
@@ -228,10 +251,10 @@ test("running light follows the selected track's own run", async () => {
   proj.spuren[1].mzellen[2] = frischeZelle();
   face.zeichne();
   face.zeichne();
-  assert.ok(trig(0).classList.contains('laeuft'), 'track 2 plays slot 3 = the edit pattern: step 0 lights');
+  assert.ok(trig(0).classList.contains('lauf'), 'track 2 plays slot 3 = the edit pattern: step 0 lights');
   edit = 1;   // the machine lauf names slot 1, but track 2 does not play it
   face.zeichne();
-  assert.ok(!trig(0).classList.contains('laeuft'));
+  assert.ok(!trig(0).classList.contains('lauf'));
 });
 
 test('a refused write leaves the drawing as the project has it', async () => {
@@ -310,7 +333,7 @@ test('a condition change posts a diff naming the changed note', async () => {
 
 test('changes outside the notes (a lock, LEN) stay whole-cell writes', async () => {
   await aufbau();
-  const f = eins('input.tk-len'); f.value = '8'; f.dispatch('change'); await warte();
+  const f = eins('select.tk-len'); f.value = '8'; f.dispatch('change'); await warte();
   assert.equal(posts().length, 1);
   assert.equal(notenPosts().length, 0);
 });

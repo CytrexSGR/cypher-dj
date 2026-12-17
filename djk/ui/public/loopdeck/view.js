@@ -12,6 +12,7 @@ import { zeigeColorName } from '../color_kinds.js';
 import { baueMenue } from './menue.js';
 import { baueSetMenue } from './sets.js';
 import { schreibeZelle } from './drag.js';
+import { baueEffektFach, ladeEffekte, zuruecksetzenEffekte } from './effect.js';
 import { RASTER, SPUREN, ZELLEN, beatJetzt, deckAnsicht, laufEreignis, neueUhr, uhrMelde } from './model.js';
 
 const jetzt = () => performance.now();
@@ -113,26 +114,26 @@ function baueStrip(nr, s) {
       const loese = !!sp?.kill?.[band];   // a killed band shows its knob fully left; turning it takes the kill off in the same request
       if (sp) { sp.eq = { ...(sp.eq ?? {}), [band]: db }; if (loese) sp.kill = { ...sp.kill, [band]: false }; }
       schickeLetzten(`eq/${nr}/${s}/${band}`, '/loopdeck/spur', { deck: nr, spur: s + 1, eq: { [band]: db }, ...(loese ? { kill: { [band]: false } } : {}) });
-    }, { ...EQ_OPT, klasse: 'ld-mini', label: `${text} EQ`, titel: `${text}: band gain in dB, fully left is off (double click: 0 dB)` });
+    }, { ...EQ_OPT, klasse: 'knopf ld-mini', label: `${text} EQ`, titel: `${text}: band gain in dB, fully left is off (double click: 0 dB)` });
     einheit('ld-band-einheit', k, text); baender[band] = { knopf: k };
   }
   // COLOR is the lane's `filter` (-1..+1, centre = dry); its label names the art chosen at the main mixer
   const color = knopf(0, (v) => {
     const sp = stand.decks[nr]?.spuren?.[s]; if (sp) sp.filter = v;
     schickeLetzten(`filter/${nr}/${s}`, '/loopdeck/spur', { deck: nr, spur: s + 1, filter: v });
-  }, { klasse: 'ld-mini', label: 'COLOR', titel: COLOR_TITEL });
+  }, { klasse: 'knopf ld-mini', label: 'COLOR', titel: COLOR_TITEL });
   const colorName = einheit('ld-color', color, 'COLOR'); colorName.dataset.colorname = '1'; zeigeColorName(colorName);
   for (const [art, text] of [['hall', 'HALL'], ['delay', 'DLY']]) {
     const k = knopf(-200, (db) => {
       const sp = stand.decks[nr]?.spuren?.[s]; if (sp) sp.send = { ...(sp.send ?? {}), [art]: db };
       schickeLetzten(`send/${nr}/${s}/${art}`, '/loopdeck/spur', { deck: nr, spur: s + 1, send: { [art]: db } });
-    }, { ...SEND_OPT, klasse: 'ld-mini', label: `${text} send`, titel: `${text} send in dB (double click: off)` });
+    }, { ...SEND_OPT, klasse: 'knopf ld-mini', label: `${text} send`, titel: `${text} send in dB (double click: off)` });
     einheit('ld-send', k, text).parentElement.dataset.send = art; sends[art] = k;
   }
   // keys 1 2 3: Beat FX 1, Beat FX 2 and FX3 (Remix) of this lane, lit = assigned (the look of the 1 2 3 keys of a mixer channel)
   const fxTasten = {}, fxReihe = el('div', 'ld-fxreihe');
   for (const u of FX_EINHEITEN) {
-    const b = el('button', 'ld-fxtaste', u); b.type = 'button'; b.dataset.einheit = u; b.setAttribute('aria-pressed', 'false');
+    const b = el('button', 'ld-fxtaste tb tb-klein tb-fx', u); b.type = 'button'; b.dataset.einheit = u; b.setAttribute('aria-pressed', 'false');
     b.title = `Assign this lane to ${u === '3' ? 'FX3 (Remix)' : `Beat FX ${u}`}`;
     b.addEventListener('click', () => {
       const sp = stand.decks[nr]?.spuren?.[s];
@@ -146,7 +147,14 @@ function baueStrip(nr, s) {
     fxReihe.append(b); fxTasten[u] = b;
   }
   strip.append(fxReihe);
-  return { strip, baender, sends, color, colorName, fxTasten };
+  // the effect slot of the lane (second line of the strip row): menu and on/off key, see effect.js
+  const effekt = baueEffektFach({
+    effekt: () => stand.decks[nr]?.spuren?.[s]?.effekt ?? null,
+    setze: (slot) => { const sp = stand.decks[nr]?.spuren?.[s]; if (sp) sp.effekt = slot; zeichneDeck(nr); },
+    sende: (daten) => senden('/loopdeck/effekt', { deck: nr, spur: s + 1, ...daten }),
+  });
+  strip.append(effekt.knoten);
+  return { strip, baender, sends, color, colorName, fxTasten, effekt };
 }
 
 function baueSpur(nr, s) {
@@ -163,7 +171,7 @@ function baueSpur(nr, s) {
     beiZiehen: (zelle, e) => schreibeZelle(e, { deck: nr, spur: s + 1, zelle }),
   });
   const fuss = el('div', 'ld-fuss');
-  const mute = el('button', 'ld-mute', 'M'); mute.type = 'button'; mute.title = 'Mute'; mute.setAttribute('aria-pressed', 'false');
+  const mute = el('button', 'ld-mute tb tb-mute tb-klein', 'M'); mute.type = 'button'; mute.title = 'Mute'; mute.setAttribute('aria-pressed', 'false');
   const fader = el('input', 'live-regler ld-fader'); fader.type = 'range'; fader.setAttribute('type', 'range'); fader.min = '-60'; fader.max = '6'; fader.step = '0.5'; fader.value = '0'; fader.title = 'Track volume (dB)';
   mute.addEventListener('click', () => {
     const sp = stand.decks[nr]?.spuren?.[s];
@@ -190,7 +198,7 @@ function baueDeck(wurzel, nr) {
   const name = el('span', 'ld-deckname', `LOOP ${nr}`);
   const raster = el('span', 'ld-raster'); raster.setAttribute('role', 'group'); raster.setAttribute('aria-label', 'Launch grid');
   const rasterKnoepfe = RASTER.map(([wert, text]) => {
-    const b = el('button', 'ld-r', text); b.type = 'button'; b.dataset.raster = wert; b.title = `Launch on the next grid point: ${text}`;
+    const b = el('button', 'ld-r tb tb-klein', text); b.type = 'button'; b.dataset.raster = wert; b.title = `Launch on the next grid point: ${text}`;
     b.addEventListener('click', () => {
       const d = stand.decks[nr], alt = d?.raster;
       if (d) { d.raster = wert; zeichneDeck(nr); }
@@ -198,9 +206,9 @@ function baueDeck(wurzel, nr) {
     });
     raster.append(b); return b;
   });
-  const stopAlle = el('button', 'ld-stopall', 'STOP ALL'); stopAlle.type = 'button';
+  const stopAlle = el('button', 'ld-stopall tb tb-stop', 'STOP ALL'); stopAlle.type = 'button';
   stopAlle.addEventListener('click', () => senden('/loopdeck/stopp', { deck: nr }));
-  const set = el('button', 'ld-set', 'SET'); set.type = 'button'; set.title = 'Set menu'; set.setAttribute('aria-haspopup', 'true');
+  const set = el('button', 'ld-set tb', 'SET'); set.type = 'button'; set.title = 'Set menu'; set.setAttribute('aria-haspopup', 'true');
   const menue = el('div', 'ld-setmenu'); menue.hidden = true;
   const schliesseSet = () => { menue.hidden = true; set.classList.remove('an'); };
   const setMenue = baueSetMenue(menue, {
@@ -208,14 +216,14 @@ function baueDeck(wurzel, nr) {
     speichern: (name) => speichereSet(nr, name), laden: (name) => ladeSet(nr, name), leeren: () => leereDeck(nr),
   });
   set.addEventListener('click', () => { menue.hidden = !menue.hidden; set.classList.toggle('an', !menue.hidden); if (!menue.hidden) setMenue.zuruecksetzen(); });
-  const neu = el('button', 'ld-neu', 'CREATE DECK'); neu.type = 'button'; neu.hidden = true; neu.title = 'Create this loop deck in the live container';
+  const neu = el('button', 'ld-neu tb', 'CREATE DECK'); neu.type = 'button'; neu.hidden = true; neu.title = 'Create this loop deck in the live container';
   neu.addEventListener('click', () => anlegen(nr));
   const hinweis = el('span', 'ld-hinweis', 'The live container is not open: CREATE DECK opens it.'); hinweis.hidden = true;
-  const stripTaste = el('button', 'ld-strip-taste', 'STRIP'); stripTaste.type = 'button'; stripTaste.title = 'Show or hide the lane strip row (EQ, COLOR, sends, FX 1 2 3)';
+  const stripTaste = el('button', 'ld-strip-taste tb', 'STRIP'); stripTaste.type = 'button'; stripTaste.title = 'Show or hide the lane strip row (EQ, COLOR, sends, FX 1 2 3)';
   const setzeStrip = (an) => { wurzel.classList.toggle('mit-strip', an); stripTaste.classList.toggle('an', an); stripTaste.setAttribute('aria-pressed', String(an)); };
   setzeStrip(leseStrip(nr));
   stripTaste.addEventListener('click', () => { const an = !wurzel.classList.contains('mit-strip'); setzeStrip(an); schreibeStrip(nr, an); });
-  const gross = el('button', 'ld-gross', '⤢'); gross.type = 'button'; gross.title = GROSS_TITEL;
+  const gross = el('button', 'ld-gross tb', '⤢'); gross.type = 'button'; gross.title = GROSS_TITEL;
   gross.addEventListener('click', () => grossHaken?.(nr, gross));
   name.addEventListener('dblclick', () => grossHaken?.(nr, gross));
   name.title = GROSS_TITEL;
@@ -224,7 +232,7 @@ function baueDeck(wurzel, nr) {
   // the scene column has the row template of a track (head, strip, cell rows, stop, [strip row], foot): its buttons sit exactly beside the cell rows
   const szenen = el('div', 'ld-szenen'), szenenZeilen = el('div', 'ld-szenenzeilen');
   for (let z = 1; z <= ZELLEN; z++) {
-    const b = el('button', 'ld-szene', String(z)); b.type = 'button'; b.dataset.zeile = String(z); b.title = `Launch row ${z} of all tracks`;
+    const b = el('button', 'ld-szene tb tb-klein', String(z)); b.type = 'button'; b.dataset.zeile = String(z); b.title = `Launch row ${z} of all tracks`;
     b.addEventListener('click', () => senden('/loopdeck/szene', { deck: nr, zeile: z }));
     szenenZeilen.append(b);
   }
@@ -357,15 +365,6 @@ export async function ladeInDeck(nr, quelle) {
   return true;
 }
 
-// Strudel place -> L1 / L2 1..4: a finished loop of the library goes into the first empty cell of track `spur` of deck nr (no selected cell).
-export async function ladeLoopInSpur(nr, spur, name) {
-  const r = await senden('/loopdeck/laden', { deck: nr, spur, quelle: { loop: name } });
-  if (!r.ok) return false;
-  melde(`Strudel sum loaded into LOOP ${nr}, track ${r.j.spur ?? spur}, cell ${r.j.zelle ?? '?'}`);
-  await ladeStand();
-  return true;
-}
-
 // EXPORT / LOOP -> 1..4 of track deck `von`: the running loop goes into loop deck track `spur` (cell: the selected one when it lies in that track,
 // else the first empty one) or, without `spur`, into the first empty cell of the target deck. The server opens or creates the live container.
 export const exportBusy = (von) => exportLaeuft.has(von);
@@ -463,6 +462,7 @@ export function zeichneDeck(nr) {
       const bd = x.strip.baender[band], gekillt = !!roh?.kill?.[band];
       if (!bd.knopf.gegriffen()) bd.knopf.setze(gekillt ? -200 : Number(roh?.eq?.[band] ?? 0));   // a killed band shows its knob fully left
     }
+    x.strip.effekt.zeichne(roh?.effekt ?? null);
     for (const u of FX_EINHEITEN) { const t = x.strip.fxTasten[u], an = !!roh?.fx?.[u]; t.classList.toggle('an', an); t.setAttribute('aria-pressed', String(an)); }
     x.spalte.zeichne({ kurz: s.name, name: s.titel, zellen: roh?.zellen ?? [], lauf: s.lauf }, a.ziel && a.ziel.spur === s.nr ? a.ziel.zelle : null, uhr.bpm);
   });
@@ -498,6 +498,7 @@ export function zeigeLoopdecks() {
     if (!ansichten.has(nr) && (nr === 1 || nr === 2)) { ansichten.set(nr, baueDeck(w, nr)); zeichneDeck(nr); }
   }
   const zeigt = [...ansichten.values()].some((a) => sichtbar(a.wurzel));
+  if (zeigt) ladeEffekte({ einmal: true });   // once: the list of effect graphs for the lane menus (read again when a menu opens)
   if (zeigt && (!stand.geladen || veraltet)) { veraltet = false; ladeStand(); }
   else { for (const nr of ansichten.keys()) zeigeHinweis(nr); anlegenFallsNoetig(); }
 }
@@ -511,6 +512,6 @@ export function loopdeckEreignis(a, f) {
 }
 // For tests: forget everything built and read so far.
 export function zuruecksetzen() {
-  ansichten.clear(); letztesDeck = null; exportDeck = null; stand.decks = { 1: null, 2: null }; stand.geladen = false; leereWellen(); fluege.clear();
+  zuruecksetzenEffekte(); ansichten.clear(); letztesDeck = null; exportDeck = null; stand.decks = { 1: null, 2: null }; stand.geladen = false; leereWellen(); fluege.clear();
   ladend = false; nochmal = false; veraltet = false; schleifeAb?.(); schleifeAb = null; standAngefragt = false; exportLaeuft.clear(); Object.assign(uhr, neueUhr());
 }

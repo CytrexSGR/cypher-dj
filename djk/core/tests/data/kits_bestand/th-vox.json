@@ -1,0 +1,62 @@
+{
+ "schema": 1,
+ "name": "th-vox",
+ "klaenge": [
+  {
+   "note": 36,
+   "name": "talk:0",
+   "datei": "36.f32",
+   "frames": 90000,
+   "quelle": "schnitt:th-vox-eeda/1"
+  },
+  {
+   "note": 37,
+   "name": "talk:1",
+   "datei": "37.f32",
+   "frames": 51075,
+   "quelle": "schnitt:th-vox-eeda/2"
+  },
+  {
+   "note": 38,
+   "name": "conc:0",
+   "datei": "38.f32",
+   "frames": 38925,
+   "quelle": "schnitt:th-vox-eeda/3"
+  },
+  {
+   "note": 39,
+   "name": "secret:0",
+   "datei": "39.f32",
+   "frames": 90000,
+   "quelle": "schnitt:th-vox-eeda/4"
+  },
+  {
+   "note": 40,
+   "name": "secret:1",
+   "datei": "40.f32",
+   "frames": 90000,
+   "quelle": "schnitt:th-vox-eeda/5"
+  },
+  {
+   "note": 41,
+   "name": "hold:0",
+   "datei": "41.f32",
+   "frames": 114750,
+   "quelle": "schnitt:th-vox-eeda/6"
+  },
+  {
+   "note": 42,
+   "name": "hold:1",
+   "datei": "42.f32",
+   "frames": 155250,
+   "quelle": "schnitt:th-vox-eeda/7"
+  },
+  {
+   "note": 43,
+   "name": "hold:2",
+   "datei": "43.f32",
+   "frames": 90000,
+   "quelle": "schnitt:th-vox-eeda/8"
+  }
+ ]
+}

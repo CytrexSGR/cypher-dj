@@ -4,8 +4,9 @@
 // default bank. Entries on other targets stay. A place that does not follow is never written by a focus change; when FOLLOW goes off it loses the rows the follow wrote (raeume). Presets are saved and loaded here too.
 //
 // What is applied is remembered per place as a signature `<model>|<graph>|<base>`: the same signature is not applied twice, so a repeated focus message
-// or a hook that finds nothing new writes nothing. The signature is only set when the kern took the table. The focus lives in memory only: a restart of the
-// page server forgets it (the page sends it again); the tables are files and stay. What the follow wrote last (`geschrieben`) is a file too (GEDAECHTNIS).
+// or a hook that finds nothing new writes nothing. The signature is only set when the kern took the table. The focus is kept in a file (S3, fokus_store.ts: the last
+// accepted input, its page and the slug of the open project) and set again when the area starts; an empty POST is the only way back to no focus. A track or stage
+// input of another project stays dormant until that project is open (the project listener wakes it). The tables are files and stay. What the follow wrote last (`geschrieben`) is a file too (GEDAECHTNIS).
 // Re-resolve hooks (a changed signature is applied): the focus message itself, the kern event /e/graph (another graph on an instrument channel), the
 // project's change listener (a track added, removed or given another graph: the slot or graph of the focused track moved) and a change of the devices file
 // (a place starts following, another device on a place). Without a hook, a change is only seen at the next focus message.
@@ -32,22 +33,39 @@ import type { LernenBereich } from '../learn/area.ts';
 import { LernFehler, PLAETZE, type Neu, type Zuordnung } from '../learn/store.ts';
 import { schreibeAtomar } from '../../atomar.ts';
 import { KATALOG } from './catalog.ts';
-import { bank, loese, makroGruppe, vornBank, type Aufgeloest, type Uebersprungen } from './preset_aufloesen.ts';
+import { padKarte, schwanzVon, type PadGrund, type PadKarte, type PadOptionen } from './pads.ts';
+import { padKarteStrom, seiteVonRack } from './pads_stream.ts';
+import { bank, findePreset, loese, makroGruppe, vornBank, type Aufgeloest, type Uebersprungen } from './preset_aufloesen.ts';
 import { ControllerPresets, SEITE, slugVon, type InstrumentEintrag, type Preset } from './preset_store.ts';
 import { liveMasterZeilen, zeilenVonZiel, type ZielZeilen } from './vorn_lines.ts';
 import { ladePanel } from '../../graphs.ts';
-import { parseZiel } from '../../public/dock/target.js';
+import { wertVon } from '../learn/value.ts';
 import { ReglerZurueck, laneTreibt, spurDerZeile, type ZurueckZugang } from './zurueck.ts';
 import { tastenSenke, type TastenArm } from './tasten.ts';
+import { SPUR_ID, kanalGueltig, liesFokus, projektGebunden, schreibFokus, zielGueltig, type FokusEingabe, type FokusStand } from './fokus_store.ts';
 import { sendeLiveTasten, stromVonKanal } from './tasten_live.ts';
+import { gleicherEintrag, istSynth, liesRing, ringDatei, ringMit, ringSchritt, schreibRing, type RingEintrag, type SynthEingabe } from './fokus_ring.ts';
 
-export interface FolgenOptionen { geraeteKonfig?: string; werk?: string; nutzer?: string; zugang?: ZurueckZugang; ruheMs?: number; tasten?: TastenArm }
+export interface FolgenOptionen {
+  geraeteKonfig?: string; werk?: string; nutzer?: string; zugang?: ZurueckZugang; ruheMs?: number; tasten?: TastenArm;
+  /** S3: the file the focus is kept in (fokus_store.ts); without it the focus lives in memory only, as before. */
+  fokusDatei?: string;
+  /** S3: the slug of the open project (a track id only counts in the project it was told in); without it no project is known. */
+  projektSlug?: () => string | null;
+  /** S5: the tracks that hold an open recording take, in the order they were armed (the machine area). While there are any, the keys and the pad map stay on the
+   *  one the recording began with, whatever the focus does; without it nothing is held (as before). */
+  haltSpuren?: () => readonly string[];
+  /** S5: the notes of a kit folder in ascending order (a drum track on a kit takes its pads from them); absent: no map for a kit track. */
+  kitNoten?: PadOptionen['kitNoten'];
+  /** W3-C: the notes of the kit of stream `strom` in ascending order (the rack pads, an extra kit from 128), null when the stream has no kit; absent: the pads never play the rack. */
+  rackNoten?: (strom: number) => readonly number[] | null;
+}
 export type FokusGrund = 'kein_graph' | 'kein_bk' | 'slot_ohne_zeile';
 interface Fokus {
   kanal?: string; spur_id?: string; ziel?: string; ziel_name?: string; zeilen?: string[];
   graph: string | null; basis: string | null; grund?: FokusGrund | 'ziel_weg' | 'keine_zeilen'; rack?: number;
 }
-type Eingabe = { kanal: string } | { spur_id: string } | { ziel: string } | null;
+type Eingabe = FokusEingabe | null;
 /** Where the MIDI keys go (N1): a project track (the focus arm), a live channel (N2) or nowhere, with the reason. */
 export type TastenGrund = 'kein_fokus' | 'kein_instrument' | 'keine_senke' | 'kein_ziel' | 'kern_alt';
 interface TastenZiel { ziel: { spur_id: string } | { kanal: string } | null; grund?: TastenGrund }
@@ -55,10 +73,10 @@ export interface ControllerBereich extends Bereich {
   /** Re-resolve the focus and the following places now (the hooks call this); resolves when the pass is done. */
   anstoss(): Promise<void>;
   lage(): Record<string, unknown>;
+  /** S5: the set of tracks with an open recording take changed: the keys and the pad map take hold of the armed track or let go of it. */
+  aufnahmeAnstoss(): Promise<void>;
 }
 
-const KANAL = /^[a-z]{1,8}\/[1-9][0-9]{0,2}$/;
-const SPUR_ID = /^[A-Za-z0-9_-]{1,32}$/;
 const NAME_MAX = 60;
 
 /** The catalogue model of a learnable device on a port (the page's rule: the catalogue's MIDI port name part occurs in the port), or null. */
@@ -103,6 +121,24 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   const zurueck = opt.zugang ? new ReglerZurueck(ctx, opt.zugang, opt.ruheMs) : null;   // write-back of controller values on project tracks (zurueck.ts)
   let eingabe: Eingabe = null;
   let fokus: Fokus | null = null;
+  // S3: the focus on disk. `ruhend` is a stored input of another project (or of a project not open yet): it waits for its project and is never shown as the focus.
+  // `wiederhergestellt` marks a focus that came from the file and was not told by a page since (display only).
+  const fokusPfad = opt.fokusDatei ?? null;
+  const slugJetzt = (): string | null => { try { return opt.projektSlug?.() ?? null; } catch { return null; } };
+  let ruhend: FokusStand | null = null;
+  let wiederhergestellt = false;
+  // The project the input was ACCEPTED in (set by POST /controller/fokus, or taken from the file when it wakes): the file keeps this slug, not the one open at save
+  // time. A project change in the same run keeps a track id of the old project as the input (known behavior); a later save (page turn) must not stamp it with the
+  // new project, or a restart would bring the old project's track back as a track of the new one.
+  let fokusProjekt: string | null = null;
+  // S7: the ring of the last synths in front (fokus_ring.ts), the newest last; kept next to the focus file. Track left/right step through it without reordering it.
+  const ringPfad = fokusPfad !== null ? ringDatei(path.dirname(fokusPfad)) : null;
+  let ring: RingEintrag[] = [];
+  let ringGeschrieben = '';
+  let schrittKette: Promise<void> = Promise.resolve();   // the ring steps and POST /controller/fokus run one after the other (one chain, so a click cannot overtake a step)
+  let schrittFokus = false;   // the focus in front came from a ring step (Track left/right), not from a page: told with the focus so the page does not pull it back (lage().fokus.schritt)
+  let durchlaufFehler = 0;   // how many passes failed (the catch of durchlauf counts): a step can tell whether its own pass went through
+  let zuletztGeschrieben: string | null = null;   // the last content written (or null for a deleted file): an unchanged input is not written again
   let vorn: ZielZeilen | null = null;   // the rows of the card in front when the focus is a target (a stage, a strip), else null
   // The page of the synth's panel that is in front (MAIN, MOD, FX ...), told with the focus by a page that shows the panel. It belongs to the synth it came
   // with: a focus on the same synth without a page keeps it, another synth starts without one.
@@ -114,6 +150,16 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   // Nothing of this is project data; the arm itself lives in opt.tasten and is sent to the core by the reconciler of proj/aufnahme.ts.
   let tastenAn = true;
   let tastenStand: TastenZiel = { ziel: null, grund: 'kein_fokus' };
+  // S5: the track a running recording holds the keys and the pad map on (null: nothing recorded, the focus decides). Taken when a take opens: the focus track if it
+  // holds a take, else the first armed one; kept while any take is open and that track is among them.
+  let gehalten: string | null = null;
+  // S5: per controller place what the kern holds as its pad map (the signature of the last map it acknowledged) and what the page shows of it
+  const padStand = new Map<number, { sig: string; kanal: number }>();
+  // a core without /k/live/pads never answers: every wait costs a pass 400 ms. After three misses in a row for the same map the place is left alone for a while
+  // (a changed map, a core restart or the time resets it).
+  const padOhne = new Map<number, { sig: string; n: number; bis: number }>();
+  const PAD_OHNE_MAX = 3, PAD_OHNE_PAUSE_MS = 30_000;
+  const padLage = new Map<number, { kanal: number; art: NonNullable<PadKarte['art']> | null; anzahl: number; grund?: PadGrund; geprueft: boolean }>();
   let liveKanal: string | null = null;   // the channel the live-key target was last set to (N2); null: not set
   let liveFehl: { kanal: string; grund: 'kern_alt' } | null = null;   // the core refused that channel: not tried again until the focus or the core changes
   const angewandt = new Map<number, { sig: string; preset: string | null; programm?: { nr: number; von: number; name: string }; gewollt?: Neu[] }>();   // gewollt: every row the last pass meant to write (C2)
@@ -189,13 +235,77 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     const liste = preset.art === 'instrument' ? preset.programme ?? [] : [];
     if (liste.length === 0) return null;
     let i = programm.get(platz);
+    if (i === undefined) {   // a place that starts to follow later takes the program of the device it borrows from, or lends to (one program for the pair)
+      const k = konfig();
+      for (const c of k ? controllerPlaetze(k) : []) {
+        const j = programm.get(c.platz), m2 = modellVonPort(c.port);
+        if (c.platz === platz || j === undefined || j >= liste.length || m2 === null || m2 === preset.modell) continue;
+        if (KATALOG.find((g) => g.id === m2)?.leiht_von === preset.modell || KATALOG.find((g) => g.id === preset.modell)?.leiht_von === m2) { i = j; programm.set(platz, j); break; }
+      }
+    }
     if (i === undefined || i < 0 || i >= liste.length || (seite !== null && liste[i].seite !== undefined && liste[i].seite !== seite && liste.some((x) => x.seite === seite))) {
       i = seite !== null ? Math.max(0, liste.findIndex((x) => x.seite === seite)) : 0;
       programm.set(platz, i);
     }
     return i;
   };
-  const lage = (): Record<string, unknown> => ({ fokus: fokus && seite !== null ? { ...fokus, seite } : fokus, plaetze: plaetzeLage(), tasten: { an: tastenAn, ...tastenStand } });
+  const lage = (): Record<string, unknown> => ({
+    fokus: fokus && (seite !== null || wiederhergestellt || schrittFokus) ? { ...fokus, ...(seite !== null ? { seite } : {}), ...(wiederhergestellt ? { wiederhergestellt: true } : {}), ...(schrittFokus ? { schritt: true } : {}) } : fokus,
+    plaetze: plaetzeLage(), tasten: { an: tastenAn, ...tastenStand, ...(gehalten !== null ? { gehalten } : {}) },
+    pads: [...padLage].sort((a, b) => a[0] - b[0]).map(([platz, p]) => ({ platz, ...p })), ...(ruhend ? { ruhend: ruhend.eingabe } : {}),
+  });
+  // S3: keep the accepted input (with the page and the open project) on disk; no input deletes the file. A failure is logged, the focus still works in memory.
+  const sichereFokus = (): void => {
+    if (fokusPfad === null) return;
+    try {
+      const stand: FokusStand | null = eingabe === null ? null : { eingabe, seite, projekt: fokusProjekt, ...(programm.size > 0 ? { programme: Object.fromEntries([...programm].map(([p, i]) => [String(p), i])) } : {}) };
+      const inhalt = JSON.stringify(stand);
+      if (inhalt === zuletztGeschrieben && (stand === null) === !fs.existsSync(fokusPfad)) return;   // nothing new on disk to say (a file removed from outside is written again)
+      schreibFokus(fokusPfad, stand);
+      zuletztGeschrieben = inhalt;
+    } catch (e) { ctx.log({ typ: 'controller_folgen_fehler', fehler: `focus file not written: ${(e as Error)?.message ?? String(e)}` }); }
+  };
+  /** Whether the dormant input belongs to the project that is open now (a stored input without a project binding never waits). */
+  const ruhendPasst = (): boolean => ruhend !== null && (!projektGebunden(ruhend.eingabe) || (ruhend.projekt !== null && ruhend.projekt === slugJetzt()));
+  const wecke = (): void => {
+    if (ruhend === null || !ruhendPasst()) return;
+    eingabe = ruhend.eingabe; seite = ruhend.seite; fokusProjekt = ruhend.projekt; wiederhergestellt = true;
+    programm.clear();
+    for (const [p, i] of Object.entries(ruhend.programme ?? {})) programm.set(Number(p), i);   // the programs of the places come back with the focus
+    ruhend = null;
+  };
+
+  // ---- ring of synths (S7) ----
+  const sichereRing = (): void => {
+    if (ringPfad === null) return;
+    const inhalt = JSON.stringify(ring);
+    if (inhalt === ringGeschrieben) return;
+    try { schreibRing(ringPfad, ring); ringGeschrieben = inhalt; } catch (e) { ctx.log({ typ: 'controller_folgen_fehler', fehler: `ring file not written: ${(e as Error)?.message ?? String(e)}` }); }
+  };
+  /** The ring entry of the focus in front, or null when it is no synth (a stage, the master, nothing). A track is stamped with the project it was told in. */
+  const ringEintragJetzt = (): RingEintrag | null => (istSynth(eingabe) ? { eingabe, projekt: 'spur_id' in eingabe ? fokusProjekt : null } : null);
+  /** Whether a ring entry can be put in front now as a synth that has something to drive: a channel that takes a graph and has one loaded, a track only in its project,
+   *  while it is still an instrument track on the Baukasten with a graph. A kit stream (erz/1), the production stream or a strip without a graph is a dead focus. */
+  const ringGueltig = (x: RingEintrag): boolean => {
+    if ('kanal' in x.eingabe) {
+      const k = x.eingabe.kanal;
+      let graph: string | null = null;
+      try { graph = ctx.baukasten?.geladen()[k] || null; } catch { /* no graph known */ }
+      return BK_KANAELE.includes(k) && graph !== null;
+    }
+    if (x.projekt !== slugJetzt()) return false;
+    let projekt = null;
+    try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
+    const id = x.eingabe.spur_id;
+    const g = projekt?.spuren.find((sp) => sp.id === id);
+    return g?.art === 'instrument' && g.geraet?.art === 'intern' && g.geraet.name === 'bk' && !!g.geraet.graph;
+  };
+  const ringName = (x: SynthEingabe): { name: string; graph: string | null } => {
+    if ('kanal' in x) return { name: x.kanal, graph: fokus?.graph ?? null };
+    let projekt = null;
+    try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
+    return { name: projekt?.spuren.find((sp) => sp.id === x.spur_id)?.name ?? x.spur_id, graph: fokus?.graph ?? null };
+  };
 
   // ---- keys (N1) ----
   // Where the keys should go for the current focus, before anything is sent: a project track with a note sink, a live channel that has a stream, or nothing.
@@ -217,7 +327,17 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
   // Puts the wish into effect: the focus arm for a project track, the live-key target for a channel (kern_alt when the core refuses it,
   // tasten_live.ts). A focus on a channel takes the focus arm back; a focus on a track clears the live target when one was set.
   async function tasten(): Promise<void> {
-    const w = tastenWunsch();
+    let w = tastenWunsch();
+    // S5: a running recording holds the armed track: the keys and the pad map stay on it while the focus wanders; without a recording the focus decides again
+    const wunschId = w.ziel && 'spur_id' in w.ziel ? w.ziel.spur_id : null;
+    const offen = opt.haltSpuren?.() ?? [];
+    if (offen.length === 0 || !tastenAn) gehalten = null;   // keys switched off on purpose stay off, a take or not
+    else if (gehalten === null || !offen.includes(gehalten)) gehalten = wunschId !== null && offen.includes(wunschId) ? wunschId : offen[0];
+    if (gehalten !== null) {
+      const sp = projektJetzt()?.spuren.find((x) => x.id === gehalten);
+      if (sp && sp.art === 'instrument' && tastenSenke(sp)) w = { ziel: { spur_id: gehalten } };
+      else gehalten = null;   // a track that is gone or takes no keys cannot be held
+    }
     const spurId = w.ziel && 'spur_id' in w.ziel ? w.ziel.spur_id : null;
     opt.tasten?.setze(spurId);
     const kanal = w.ziel && 'kanal' in w.ziel ? w.ziel.kanal : null;
@@ -230,6 +350,58 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     }
     if (liveFehl !== null && kanal === liveFehl.kanal) stand = { ziel: null, grund: liveFehl.grund };   // the core cannot take it: say so, nothing breaks
     tastenStand = stand;
+    await sendePads(spurId);   // the pad map follows the track the keys follow
+  }
+  function projektJetzt() { try { return ctx.projekt?.() ?? null; } catch { return null; } }
+
+  // ---- pad map (S5) ----
+  // Every place whose device has pads gets the map of the track the keys follow (pads.ts): the units of a drum machine, nothing for a drum track (no take records
+  // it) or a synth. It is sent when it differs from what the core holds (/k/live/pads replaces the whole map of the place and channel); a core restart forgets it, so the
+  // memory is cleared then. A place that lost its device or its pads gets an empty map for the channel it had.
+  async function sendePads(spurId: string | null): Promise<void> {
+    const k = konfig();
+    const projekt = projektJetzt();
+    const kitMerk = new Map<string, readonly number[] | null>();   // one disk read per kit and pass
+    const kitNoten = opt.kitNoten ? (kit: string) => { if (!kitMerk.has(kit)) kitMerk.set(kit, opt.kitNoten!(kit)); return kitMerk.get(kit)!; } : undefined;
+    // W3-C: the focus on the rack of stream 1 (the page told its page, pads_stream.ts) gives the pads the kit of the stream, unless a held take or a track holds them
+    const rackOrt = spurId === null && eingabe !== null && 'kanal' in eingabe && eingabe.kanal === 'erz/1' ? seiteVonRack(seite) : null;
+    let rackNoten: readonly number[] | null = null;
+    if (rackOrt !== null) { try { rackNoten = opt.rackNoten?.(1) ?? null; } catch { /* no kit known */ } }
+    const jetzt = new Map<number, { kanal: number; schwanz: number[]; sig: string; lage: ReturnType<typeof padLage.get> }>();
+    if (k) {
+      for (const c of controllerPlaetze(k)) {
+        const modell = modellVonPort(c.port);
+        const fl = KATALOG.find((g) => g.id === modell)?.pads;
+        if (!fl) continue;
+        const karte = rackOrt !== null ? padKarteStrom(1, fl, rackNoten, rackOrt) : padKarte(projekt, spurId, fl, { kitNoten });
+        const schwanz = schwanzVon(karte);
+        jetzt.set(c.platz, { kanal: fl.kanal, schwanz, sig: JSON.stringify([fl.kanal, schwanz]),
+          lage: { kanal: fl.kanal, art: karte.art ?? null, anzahl: karte.eintraege.length, ...(karte.grund ? { grund: karte.grund } : {}), geprueft: fl.geprueft } });
+      }
+    }
+    for (const platz of [...padLage.keys()]) if (!jetzt.has(platz)) padLage.delete(platz);
+    for (const [platz, j] of jetzt) padLage.set(platz, j.lage!);
+    const sende = async (platz: number, kanal: number, schwanz: number[], sig: string): Promise<void> => {
+      try {
+        const o = padOhne.get(platz);
+        if (o && o.sig === sig && o.n >= PAD_OHNE_MAX && Date.now() < o.bis) return;   // the core did not answer three times: not every pass
+        const q = await ctx.warteQuittung(ctx.sende('/k/live/pads', { port: platz, kanal, schwanz }));
+        if (q === null) {   // no receipt: the next pass sends again (after three misses only after the pause)
+          const n = o && o.sig === sig ? o.n + 1 : 1;
+          padOhne.set(platz, { sig, n, bis: Date.now() + PAD_OHNE_PAUSE_MS });
+          return;
+        }
+        padOhne.delete(platz);
+        if (q.status >= 6) ctx.log({ typ: 'controller_folgen_fehler', fehler: `pad map of place ${platz} refused by the core (${q.grund})` });
+        padStand.set(platz, { sig, kanal });
+      } catch (e) { ctx.log({ typ: 'controller_folgen_fehler', fehler: `pad map of place ${platz} not sent: ${(e as Error)?.message ?? String(e)}` }); }
+    };
+    for (const [platz, alt] of [...padStand]) {   // a place without pads now: clear what the core still holds
+      if (jetzt.has(platz) && jetzt.get(platz)!.kanal === alt.kanal) continue;
+      await sende(platz, alt.kanal, [], '');
+      if (padStand.get(platz)?.sig === '') padStand.delete(platz);
+    }
+    for (const [platz, j] of jetzt) if (padStand.get(platz)?.sig !== j.sig) await sende(platz, j.kanal, j.schwanz, j.sig);
   }
 
   // ---- follow ----
@@ -274,7 +446,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     for (const c of controllerPlaetze(k)) {
       const modell = modellVonPort(c.port);
       if (!folgenVon(k, c.platz) || modell === null) continue;
-      const treffer = hatBasis ? presets.findeInstrument(modell, graph) : null;   // a card in front: the mapping saved for its kind, else its front rows
+      const treffer = hatBasis ? findePreset(presets, modell, graph) : null;   // a card in front: the mapping saved for its kind, else its front rows
       // the preset's own content is part of the signature: a preset that changed on disk (saved again, a new factory file) is applied at the next pass
       const pi = treffer && !zeilen ? programmVon(c.platz, treffer.preset) : null;
       const zielSig = zeilen ? `|ziel:${fokus!.ziel ?? fokus!.kanal}|${zeilen.join(',')}` : '';   // a stage in front: the rows are part of the signature
@@ -333,9 +505,8 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
       const s = spurDerZeile(projekt, Number(m[1]));
       if (!s) continue;
       const param = `k${Number(m[2])}`;
-      if (laneTreibt(s.spur, param)) continue;
-      const w = (s.spur.geraet as { parameter?: Record<string, number> } | undefined)?.parameter?.[param] ?? BK_KNOPF_VORGABE;
-      soll.set(z.pfad, { id: s.id, wert: Math.min(1, Math.max(0, w)) });
+      if (laneTreibt(s.spur, param, ctx.maschine?.bearbeiteteZelle(s.id))) continue;   // a lane, an envelope or (machine) a cell envelope leads the knob
+      soll.set(z.pfad, { id: s.id, wert: wertVon(ctx, z.pfad, new Map()) ?? BK_KNOPF_VORGABE });   // the value that sounds (a machine knob is live, not in the project)
     }
     for (const [pfad, s] of soll) {
       if (zurueck?.wartet(pfad)) continue;                                 // a grip waits to be written back: it is newer than the project
@@ -357,7 +528,8 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
 
   // One pass: derive the focus again, apply, and tell the pages when the state changed. Passes run one after the other.
   function durchlauf(neu?: Eingabe | undefined, immer = false): Promise<void> {
-    if (neu === undefined && eingabe === null && !immer) {   // a hook without a focus: the places that stopped following are cleared (C1), then only the step rows (the table may still hold targets)
+    const weckt = neu === undefined && ruhendPasst();   // S3: the project of a dormant input is open now: a full pass
+    if (neu === undefined && eingabe === null && !immer && !weckt) {   // a hook without a focus: the places that stopped following are cleared (C1), then only the step rows (the table may still hold targets)
       const lauf = kette.then(async () => { const k = konfig(); if (k) await raeume(k); }).catch((e) => ctx.log({ typ: 'controller_folgen_fehler', fehler: (e as Error)?.message ?? String(e) }));
       kette = lauf;
       return lauf.then(stufenLauf);
@@ -365,13 +537,37 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     const lauf = kette.then(async () => {
       const vorher = JSON.stringify(lage());
       if (neu !== undefined) eingabe = neu;
+      else if (eingabe === null) wecke();
       fokus = leite(eingabe);
       await wende();
       await stufenSetzen();
       await tasten();
       if (JSON.stringify(lage()) !== vorher) ctx.verteile({ a: 'controller_fokus', f: lage() });
-    }).catch((e) => ctx.log({ typ: 'controller_folgen_fehler', fehler: (e as Error)?.message ?? String(e) }));
+    }).catch((e) => { durchlaufFehler++; ctx.log({ typ: 'controller_folgen_fehler', fehler: (e as Error)?.message ?? String(e) }); });
     kette = lauf;
+    return lauf;
+  }
+
+  /** Takes an input as the focus (a page told it, or a step of the ring): the page of the panel, the programs and the project stamp follow, the pass runs, the file is written.
+   *  Returns whether the pass went through (a failed pass is logged, the input is the focus all the same). `durchSchritt`: the input came from a ring step. */
+  async function uebernimm(neu: Eingabe, seiteNeu: string | null | undefined, durchSchritt = false): Promise<boolean> {
+    const fehlerVorher = durchlaufFehler;
+    schrittFokus = durchSchritt;
+    const gleich = JSON.stringify(neu) === JSON.stringify(eingabe);
+    if (typeof seiteNeu === 'string') seite = seiteNeu;
+    else if (!gleich || seiteNeu === null) seite = null;
+    if (!gleich) programm.clear();   // another synth: its programs start anew
+    ruhend = null; wiederhergestellt = false;   // S3: a page told the focus: a dormant input of the file is replaced
+    fokusProjekt = slugJetzt();   // the project this input is accepted in; later saves keep it
+    await durchlauf(neu);
+    sichereFokus();   // after the pass accepted it (S3); an empty body deletes the file
+    return durchlaufFehler === fehlerVorher;
+  }
+
+  /** Runs `f` after the steps and focus messages that came before it (one at a time). */
+  function inReihe<T>(f: () => Promise<T>): Promise<T> {
+    const lauf = schrittKette.then(f);
+    schrittKette = lauf.then(() => undefined, () => undefined);
     return lauf;
   }
 
@@ -431,7 +627,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
       if (eintraege.length === 0) throw ungueltig('platz: the place has no knob of this device assigned on the synth in front; nothing to save');
       // With a page in front only that page is saved: the other pages and the entries without a page stay as the preset in use has them (the user's file,
       // else the factory one), so saving MOD does not lose MAIN.
-      const alt = presets.findeInstrument(modell, fokus.graph)?.preset ?? null;
+      const alt = findePreset(presets, modell, fokus.graph)?.preset ?? null;
       const seiten: Record<string, InstrumentEintrag[]> = { ...(alt?.seiten ?? {}) };
       const pi = alt ? programmVon(platz, alt) : null;   // with programs only the program in front is replaced
       const programme = alt?.programme ? alt.programme.map((x, i) => (i === pi ? { ...x, eintraege } : x)) : undefined;
@@ -487,9 +683,38 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     return { gesetzt: r.gesetzt.length, uebersprungen: [...uebersprungen, ...r.kollidiert.map((z) => ({ regler: steuerung(modell, { ...z, platz }) ?? z.pfad, grund: 'quelle_belegt' }))], ...lern.lage() };
   }
 
+  // S3: set the focus from the file, then the first pass as after any focus message (the places follow, the keys move). A stored input of another project
+  // waits (ruhend) until the project listener finds that project open.
+  if (fokusPfad !== null) {
+    const alt = liesFokus(fokusPfad, (t) => ctx.log({ typ: 'controller_folgen_fehler', fehler: t }));
+    if (alt) {
+      ruhend = alt;
+      wecke();
+      if (eingabe !== null) void durchlauf(undefined, true);
+    }
+  }
+
+  // S7: the ring from its file; a focus that came from the file and is a synth is in it (a ring file of an older version of this server does not exist yet)
+  if (ringPfad !== null) {
+    ring = liesRing(ringPfad, (t) => ctx.log({ typ: 'controller_folgen_fehler', fehler: t }));
+    ringGeschrieben = JSON.stringify(ring);
+    const jetzt = ringEintragJetzt();
+    if (jetzt !== null && !ring.some((x) => gleicherEintrag(x, jetzt))) { ring = ringMit(ring, jetzt); sichereRing(); }
+  }
+
   return {
     name: 'controller',
     anstoss: () => durchlauf(),
+    // S5: only the keys and the pad map are looked at again (a take opened or ended); no focus pass, so it also works without a focus
+    aufnahmeAnstoss: () => {
+      const lauf = kette.then(async () => {
+        const vorher = JSON.stringify(lage());
+        await tasten();
+        if (JSON.stringify(lage()) !== vorher) ctx.verteile({ a: 'controller_fokus', f: lage() });
+      }).catch((e) => ctx.log({ typ: 'controller_folgen_fehler', fehler: (e as Error)?.message ?? String(e) }));
+      kette = lauf;
+      return lauf;
+    },
     lage,
     routen: () => [
       { methode: 'GET', pfad: '/controller/presets', schutz: 'offen', handler: (_q: http.IncomingMessage, a: http.ServerResponse, url: URL) => {
@@ -513,7 +738,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
       // Value feedback of a device bridge (lc3.py): {stellungen: [{pfad, wert}]}, wert 0..1 = the physical position the control behind `pfad` has now, because the
       // bridge sent that value to the device. The core takes it as the position the next absolute value scales from (/k/hand/stellung: position only, no value,
       // no holder, no event), so the next turn continues from the value shown. Sent without waiting for an answer: the core is silent on success.
-      { methode: 'POST', pfad: '/controller/stellung', schutz: 'fremdePost', handler: async (q: http.IncomingMessage, a: http.ServerResponse) => {
+      { methode: 'POST', pfad: '/controller/stellung', schutz: 'fremdePost', nurAgent: 'Brücke: value feedback of a device bridge (lc3.py), sent by the bridge, never by the page', handler: async (q: http.IncomingMessage, a: http.ServerResponse) => {
         try {
           const d = await leseKoerper(q);
           const liste = d.stellungen;
@@ -534,9 +759,9 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
       { methode: 'POST', pfad: '/controller/programm', schutz: 'fremdePost', handler: async (q: http.IncomingMessage, a: http.ServerResponse) => {
         try {
           const d = await leseKoerper(q);
-          const { platz, modell } = platzMitModell(d.platz);
+          const { platz, modell, k } = platzMitModell(d.platz);
           if (!fokus || fokus.graph === null) throw new LernFehler('kein_fokus', 409);
-          const liste = presets.findeInstrument(modell, fokus.graph)?.preset.programme ?? [];
+          const liste = findePreset(presets, modell, fokus.graph)?.preset.programme ?? [];
           if (liste.length === 0) throw new LernFehler('keine_programme', 409, 'the mapping of this synth has no programs');
           const jetzt = programm.get(platz) ?? 0;
           let ziel: number;
@@ -544,8 +769,15 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
           else if (d.schritt === 1 || d.schritt === -1) ziel = Math.min(liste.length - 1, Math.max(0, jetzt + d.schritt));
           else throw ungueltig('schritt: 1 or -1, or nr: the program number');
           programm.set(platz, ziel);
+          // a device that borrows the presets of this one (Launchkey from the LC3), or the one it borrows from, steps with it: one program for the pair
+          for (const c of controllerPlaetze(k)) {
+            const m2 = modellVonPort(c.port);
+            const verwandt = m2 !== null && m2 !== modell && (KATALOG.find((g) => g.id === m2)?.leiht_von === modell || KATALOG.find((g) => g.id === modell)?.leiht_von === m2);
+            if (verwandt && c.platz !== platz && (findePreset(presets, m2, fokus.graph)?.preset.programme?.length ?? 0) === liste.length) programm.set(c.platz, ziel);
+          }
           if (liste[ziel].seite !== undefined) seite = liste[ziel].seite!;
           await durchlauf(undefined, true);
+          sichereFokus();
           json(a, 200, { ok: true, ...lage() });
         } catch (e) { const r = antwort(e); json(a, r.code, r.j); }
       } },
@@ -559,6 +791,31 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
           json(a, 200, { ok: true, ...lage() });
         } catch (e) { const r = antwort(e); json(a, r.code, r.j); }
       } },
+      // S7: the ring of the last synths in front (read only; the newest last).
+      { methode: 'GET', pfad: '/controller/fokus/ring', schutz: 'offen', nurAgent: 'Brücke: the ring of the last synths, read by the controller bridge; the page shows the focus only', handler: (_q: http.IncomingMessage, a: http.ServerResponse) => json(a, 200, { ring: ring.map((x) => ({ ...x, gueltig: ringGueltig(x) })) }) },
+      // S7: step through the ring: {richtung: 1 | -1} (Track right / left on the Launch Control 3, sent by its bridge). The ring wraps and keeps its order; the synth
+      // reached becomes the focus like a click on it. A focus that is no synth (a stage, the master, nothing) steps to the oldest (+1) or the newest (-1).
+      // Steps run one after the other, so two quick presses move two synths on. Answers the synth now in front (`name`, `graph`, `nr` of `von`).
+      { methode: 'POST', pfad: '/controller/fokus/schritt', schutz: 'fremdePost', nurAgent: 'Brücke: step through the focus ring, sent by the Launch Control 3 bridge (Track left or right)', handler: async (q: http.IncomingMessage, a: http.ServerResponse) => {
+        try {
+          const d = await leseKoerper(q);
+          nurAndreas();
+          if (d.richtung !== 1 && d.richtung !== -1) throw ungueltig('richtung: 1 (next synth) or -1 (previous synth)');
+          const richtung: 1 | -1 = d.richtung;
+          const lauf = inReihe(async () => {
+            const liste = ring.filter(ringGueltig);
+            const r = ringSchritt(liste, ringEintragJetzt(), richtung);
+            if (r === null) throw new LernFehler('kein_synth_im_ring', 409, 'no synth was in front lately: touch one first');
+            const gewechselt = !(ringEintragJetzt() !== null && gleicherEintrag(r.eintrag, ringEintragJetzt()!));
+            const angewandt = gewechselt ? await uebernimm(r.eintrag.eingabe, undefined, true) : true;
+            return { angewandt, gewechselt, nr: r.index + 1, von: liste.length, ...ringName(r.eintrag.eingabe) };
+          });
+          const ergebnis = await lauf;
+          // the pass failed (logged): the synth is the focus, but the places did not follow; no "switched" answer for the display
+          if (!ergebnis.angewandt) json(a, 502, { fehler: 'durchlauf_fehlgeschlagen', text: 'the synth is in front, but the controller places could not follow (see the log)', ...ergebnis, ...lage() });
+          else json(a, 200, { ok: true, ...ergebnis, ...lage() });
+        } catch (e) { const r = antwort(e); json(a, r.code, r.j); }
+      } },
       { methode: 'POST', pfad: '/controller/fokus', schutz: 'fremdePost', handler: async (q: http.IncomingMessage, a: http.ServerResponse) => {
         try {
           const d = await leseKoerper(q);
@@ -567,7 +824,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
           if (gegeben.length > 1) throw ungueltig('give either kanal, spur_id or ziel, or nothing for no synth in front');
           let neu: Eingabe = null;
           if (d.kanal !== undefined) {
-            if (typeof d.kanal !== 'string' || !(KANAL.test(d.kanal) || d.kanal === 'master')) {
+            if (!kanalGueltig(d.kanal)) {
               throw ungueltig('kanal: an instrument channel such as erz/5, a send such as fx/3 or master');
             }
             neu = { kanal: d.kanal };
@@ -575,17 +832,17 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
             if (typeof d.spur_id !== 'string' || !SPUR_ID.test(d.spur_id)) throw ungueltig('spur_id: a track id such as s3');
             neu = { spur_id: d.spur_id };
           } else if (d.ziel !== undefined) {
-            if (typeof d.ziel !== 'string' || d.ziel.length > 64 || !['ins', 'grp', 'ret', 'master'].includes(parseZiel(d.ziel)?.art ?? '')) {
+            if (!zielGueltig(d.ziel)) {
               throw ungueltig('ziel: an effect stage, group, return or master such as ins:<stage id>, grp:<id>, ret:<id> or master');
             }
             neu = { ziel: d.ziel };
           }
           if (d.seite !== undefined && d.seite !== null && (typeof d.seite !== 'string' || !SEITE.test(d.seite))) throw ungueltig('seite: a page id of the panel such as main, mod, fx');
-          const gleich = JSON.stringify(neu) === JSON.stringify(eingabe);
-          if (typeof d.seite === 'string') seite = d.seite;
-          else if (!gleich || d.seite === null) seite = null;
-          if (!gleich) programm.clear();   // another synth: its programs start anew
-          await durchlauf(neu);
+          await inReihe(async () => {
+            await uebernimm(neu, d.seite as string | null | undefined);
+            // S7: the newest synth is the last of the ring; one that has nothing to drive (no graph, a kit stream) does not enter it
+            if (istSynth(neu)) { const e = { eingabe: neu, projekt: 'spur_id' in neu ? fokusProjekt : null }; if (ringGueltig(e)) { ring = ringMit(ring, e); sichereRing(); } }
+          });
           json(a, 200, lage());
         } catch (e) { const r = antwort(e); json(a, r.code, r.j); }
       } },
@@ -596,7 +853,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
         if (typeof felder.pfad === 'string' && typeof felder.wert === 'number' && STUFEN_ZEILE.test(felder.pfad)) zeilenIst.set(felder.pfad, felder.wert);   // the row's value, whoever moved it
         zurueck?.ereignis(felder);
       }
-      if (adresse === '/k/willkommen' || adresse === '/e/neustart') { liveKanal = null; liveFehl = null; zeilenIst.clear(); void durchlauf(); }   // a new core generation starts with no live-key target (N2)
+      if (adresse === '/k/willkommen' || adresse === '/e/neustart') { liveKanal = null; liveFehl = null; zeilenIst.clear(); padStand.clear(); padOhne.clear(); void durchlauf(); }   // a new core generation starts with no live-key target (N2)
     },
   };
 }

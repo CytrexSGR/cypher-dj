@@ -11,14 +11,14 @@ export const nameGueltig = (n) => typeof n === 'string' && SET_NAME.test(n) && n
 // o.liste(): -> Promise<{name, raster, zellen}[] | null>   o.frage(text): -> boolean | Promise<boolean>   o.schliesse(): closes the menu
 export function baueSetMenue(knoten, o) {
   const kopf = el('div', 'ld-setzeile');
-  const speichern = el('button', 'ld-seteintrag', 'SAVE SET'); speichern.type = 'button'; speichern.dataset.eintrag = 'set-speichern'; speichern.title = 'Save this deck as a named set';
-  const laden = el('button', 'ld-seteintrag', 'LOAD SET'); laden.type = 'button'; laden.dataset.eintrag = 'set-laden'; laden.title = 'Replace this deck with a saved set';
-  const leeren = el('button', 'ld-seteintrag ld-setleeren', 'CLEAR DECK'); leeren.type = 'button'; leeren.dataset.eintrag = 'set-leeren'; leeren.title = 'Remove every cell of this deck';
+  const speichern = el('button', 'ld-seteintrag tb tb-klein', 'SAVE SET'); speichern.type = 'button'; speichern.dataset.eintrag = 'set-speichern'; speichern.title = 'Save this deck as a named set';
+  const laden = el('button', 'ld-seteintrag tb tb-klein', 'LOAD SET'); laden.type = 'button'; laden.dataset.eintrag = 'set-laden'; laden.title = 'Replace this deck with a saved set';
+  const leeren = el('button', 'ld-seteintrag ld-setleeren tb tb-gefahr tb-klein', 'CLEAR DECK'); leeren.type = 'button'; leeren.dataset.eintrag = 'set-leeren'; leeren.title = 'Remove every cell of this deck';
   kopf.append(speichern, laden, leeren);
 
   const namensZeile = el('div', 'ld-setzeile ld-setname'); namensZeile.hidden = true;
   const feld = el('input', 'ld-mfeld'); feld.type = 'text'; feld.setAttribute('type', 'text'); feld.maxLength = 64; feld.placeholder = 'Set name'; feld.title = 'Set name (Enter to save)';
-  const ok = el('button', 'ld-seteintrag', 'SAVE'); ok.type = 'button'; ok.dataset.eintrag = 'set-speichern-ok';
+  const ok = el('button', 'ld-seteintrag tb tb-klein', 'SAVE'); ok.type = 'button'; ok.dataset.eintrag = 'set-speichern-ok';
   const hinweis = el('span', 'ld-hinweis', ''); hinweis.hidden = true;
   namensZeile.append(feld, ok, hinweis);
 

@@ -31,7 +31,7 @@ RATE_ZU_FUNC = {"l1_rate": ("f1_rise", "f1_fall"), "l2_rate": ("f2_rise", "f2_fa
 
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
 GRAPH = "synth-kraken"
-NOTIZ = "Measured by render, not heard yet (2026-11-19)."
+NOTIZ = "Measured by render (2026-11-19); auditioned by the owner 2026-12-16 (Hoerbank)."
 SAW, PULSE, TRI = 0, 1, 2
 LP, BOTH, VCA = 0, 1, 2
 LADDER, SEM, MS20, DIODE = 0, 1, 2, 3

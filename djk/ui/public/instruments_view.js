@@ -1,8 +1,10 @@
 // INSTRUMENTS area: one tab per instrument channel, below it the graph picker and the front panel (or the sliders) of the chosen one.
 // Pure markup here; app.js supplies the knob binding (bindeBkKnobs), the picker fill (zeigeGraphWahl) and the loaded graphs (graphVon).
 import { htmlText } from './effects.js';
+import { anzeigeVon } from './instrument_groups.js';
 import { geraeteknopfHtml } from './panel_kopf.js';
 import { containerName, stromVonKanal } from './kanaele.js';
+import { reiterZiel } from './bedien/reiter_tasten.js';
 
 /** Whether a learn path (<channel>/bk/<n>) belongs to channel k. */
 export const lernPfadVon = (pfad, k) => typeof pfad === 'string' && pfad.startsWith(`${k}/bk/`);
@@ -19,14 +21,14 @@ export function geraeteseiteKlasse(an, produktion) {
 export function instrumentReiterHtml(kanaele, gewaehlt, geladen = {}, hosts = {}, geraeteseite = false) {
   const tabs = kanaele.map((k) => {
     const an = k === gewaehlt;
-    return `<button type="button" role="tab" class="${an ? 'an' : ''}" data-instrument="${htmlText(k)}" aria-selected="${an}">${htmlText(instrumentLabel(k))} · ${geladen[k] ? htmlText(geladen[k]) : hosts[k] ? htmlText(hosts[k]) : 'empty'}</button>`;
+    return `<button type="button" role="tab" tabindex="${an ? 0 : -1}" class="chip chip-tab${an ? ' an' : ''}" data-instrument="${htmlText(k)}" aria-selected="${an}">${htmlText(instrumentLabel(k))} · ${geladen[k] ? htmlText(geladen[k]) : hosts[k] ? htmlText(hosts[k]) : 'empty'}</button>`;
   }).join('');
   // while the device page is open the strip carries its closer: the page has an exit whatever the body shows (no plate, sliders, empty channel, host text)
-  return `<div class="instrument-reiter" role="tablist" aria-label="Instrument channels">${tabs}${geraeteseite ? geraeteknopfHtml(true) : ''}</div>`
+  return `<div class="instrument-reiter chip-gruppe chip-reiter" role="tablist" aria-label="Instrument channels">${tabs}${geraeteseite ? geraeteknopfHtml(true) : ''}</div>`
     + `<div class="instrument-koerper" data-kanal="${htmlText(gewaehlt)}"><div class="graphplatz" data-graphplatz="${htmlText(gewaehlt)}"></div><div class="bkliste"></div></div>`;
 }
 
-/** ctx = { kanaele, graphVon, hostNameVon?(k), bindeKnobs(d, k), zeigeGraphWahl(), beiWechsel?(alt, neu), wurzel?, dokument?, speicher? }. Returns { baue, neuBauen, aktualisiere, gewaehlt, waehle }.
+/** ctx = { kanaele, graphVon, hostNameVon?(k), bindeKnobs(d, k), zeigeGraphWahl(), beiWechsel?(alt, neu), beiReiter?(k) (a click on the tab that is chosen already), beiBedienung?(k) (a knob of the panel pressed), wurzel?, dokument?, speicher? }. Returns { baue, neuBauen, aktualisiere, gewaehlt, waehle }.
  *  neuBauen() rebuilds at once, or after pointerup when a pointer is down inside the area (no teardown under a pointer capture). */
 export function bindeInstrumente(ctx) {
   const wurzel = ctx.wurzel ?? document.querySelector('#instrumente');
@@ -35,7 +37,7 @@ export function bindeInstrumente(ctx) {
   let gewaehlt = ctx.kanaele[0];
   try { const s = speicher?.getItem('djk-instrument'); if (s && ctx.kanaele.includes(s)) gewaehlt = s; } catch { /* without storage: first channel */ }
   let gedrueckt = false, offen = false;
-  const geladen = () => Object.fromEntries(ctx.kanaele.map((k) => [k, ctx.graphVon(k)?.name]).filter(([, n]) => n));
+  const geladen = () => Object.fromEntries(ctx.kanaele.map((k) => [k, ctx.graphVon(k) ? anzeigeVon(ctx.graphVon(k)) : undefined]).filter(([, n]) => n));
   function baue() {
     wurzel.innerHTML = instrumentReiterHtml(ctx.kanaele, gewaehlt, geladen(), Object.fromEntries(ctx.kanaele.map((k) => [k, ctx.hostNameVon?.(k)]).filter(([, n]) => n)), !!ctx.geraeteseite?.());
     const d = wurzel.querySelector('.instrument-koerper');
@@ -59,6 +61,17 @@ export function bindeInstrumente(ctx) {
   dok.addEventListener('pointerup', frei);
   dok.addEventListener('pointercancel', frei);
   wurzel.addEventListener('change', (e) => { if (e?.target?.closest?.('select')) frei(); });
-  wurzel.addEventListener('click', (e) => { const t = e.target.closest?.('[data-instrument]'); if (t) waehle(t.dataset.instrument); });
+  wurzel.addEventListener('click', (e) => { const t = e.target.closest?.('[data-instrument]'); if (t) { const schon = t.dataset.instrument === gewaehlt; waehle(t.dataset.instrument); if (schon) ctx.beiReiter?.(t.dataset.instrument); } });   // beiReiter: only the tab that is chosen already (a change reports through beiWechsel; both would send twice)
+  // the tab strip is markup, not a chipGruppe: it answers the keys of the tab master (bedien/reiter_tasten.js), one tab stop (the chosen tab), the focus follows the rebuild
+  wurzel.addEventListener('keydown', (e) => {
+    const t = e?.target?.closest?.('[data-instrument]');
+    if (!t) return;
+    const tabs = [...wurzel.querySelectorAll('.instrument-reiter [data-instrument]')], ziel = reiterZiel(e.key, tabs.indexOf(t), tabs.length);
+    if (ziel === undefined) return;
+    e.preventDefault?.();
+    waehle(tabs[ziel].dataset.instrument);
+    if (!offen) wurzel.querySelector('.instrument-reiter [aria-selected="true"]')?.focus?.();
+  });
+  wurzel.addEventListener('pointerdown', (e) => { if (e?.target?.closest?.('.bkliste')) ctx.beiBedienung?.(gewaehlt); });   // a knob of the panel in your hand: its channel is in front
   return { baue, neuBauen, waehle, gewaehlt: () => gewaehlt, aktualisiere: () => wurzel.querySelector('.bkliste')?._fp?.aktualisiere() };
 }

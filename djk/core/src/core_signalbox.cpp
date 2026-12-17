@@ -148,6 +148,8 @@ void Kern::audio(int64_t n0, int n) {
       float* dr[Arrangement::DJ_KANAELE] = {};
       float* fl[Arrangement::DJ_KANAELE] = {};   // loop lane strip K4: the pairs of the diverted FX 3 share, handed with the DJ pair of the same channel
       float* fr[Arrangement::DJ_KANAELE] = {};
+      float* rl[Arrangement::DJ_KANAELE][2] = {};   // Strudel machine W2-G: the pairs of the stream send share (the arrangement zeroes a pair itself, when a track adds to it)
+      float* rr[Arrangement::DJ_KANAELE][2] = {};
       for (int c = 0; c < Arrangement::DJ_KANAELE; ++c) {
         dj_gereicht_[c] = arr_->dj_kanal_aktiv(c + 1);   // asked once per sub-block, BEFORE block(): block() counts the held tail of a cleared module down and would answer false afterwards
         if (!dj_gereicht_[c]) continue;
@@ -159,9 +161,11 @@ void Kern::audio(int64_t n0, int n) {
         std::memset(dj_fx3_r_[c], 0, sizeof(float) * static_cast<size_t>(m));
         fl[c] = dj_fx3_l_[c];
         fr[c] = dj_fx3_r_[c];
+        for (int q = 0; q < 2; ++q) { rl[c][q] = dj_rack_->l[c][q]; rr[c][q] = dj_rack_->r[c][q]; }
       }
       arr_->dj_ausgang(dl, dr);
       arr_->dj_fx3_ausgang(fl, fr);
+      arr_->dj_rack_ausgang(rl, rr);
     }
     container_schluessel(m);   // P3 T1: the container keys follow the art (the art and the weights were applied at the block start, as for container_fuellen below)
     arr_->dj_schluessel(schl_l_, schl_r_);   // 1.10 slice 5 U2b (E6, E7), K4: containers A..D and the streams 1..16 for the sidechain keys; always handed, live and in a render (a render's inputs are silent)
@@ -202,7 +206,7 @@ void Kern::audio(int64_t n0, int n) {
       klick_seit_beat_ = e[0].beat;
     }
     Mitschnitt* mt_fertig = nullptr;  // MVP 2 Scheibe 2: this call copies erz/1 into a running recording (container core K1: the recorder is what is left of the loop boxes)
-    mitschnitt_aufnahme_.block(karte, s0, m, quell_.strom_l, quell_.strom_r, &mt_fertig);   // K3 (D-V4): streams 1..3 from the stream buffers
+    mitschnitt_aufnahme_.block(karte, s0, m, quell_.strom_l, quell_.strom_r, &mt_fertig, false);   // K3 (D-V4): streams 1..3 from the stream buffers
     if (mt_fertig) mitschnitt_melden(mt_fertig, mt_fertig->abgebrochen ? 1 : 0);  // voll: das Netz schreibt und gibt frei; abgebrochen (Scheibe 3 E4): nur frei
     // 1.8: Abgriff erz/1..3 (rec_tap) nach den Strömen, vor dem Mixer; Einsatz und Ende kommen aus dem Arrangement
     // S2a: the external pairs ein_1..4 of this sub-block (the JACK buffers of the cycle plus the sub-block offset); nullptr = the pair has no port
@@ -242,7 +246,18 @@ void Kern::audio(int64_t n0, int n) {
         std::memcpy(mixer_->stimme_eingang_r(), quell_.ein_r[k - 1], sizeof(float) * static_cast<size_t>(m));
       }
     }
+    mixer_->setze_mitschnitt_abgriff(mitschnitt_aufnahme_.mixer_kanal());   // kanal-export: a running container recording asks the mixer for its strip
     mixer_->verarbeite(m, links_ + off, rechts_ + off, cue_l_ + off, cue_r_ + off);
+    if (mitschnitt_aufnahme_.laeuft()) {   // kanal-export: container strips and the master exist only behind the mixer; the master is read as it goes to the output (behind the limiter)
+      Mitschnitt* mt_nach = nullptr;
+      const float* tl[1] = {mixer_->mitschnitt_abgriff_l()};
+      const float* tr[1] = {mixer_->mitschnitt_abgriff_r()};
+      const float* ml[1] = {links_ + off};
+      const float* mr[1] = {rechts_ + off};
+      const bool master = mitschnitt_aufnahme_.mixer_kanal() < 0;
+      mitschnitt_aufnahme_.block(karte, s0, m, master ? ml : tl, master ? mr : tr, &mt_nach, true);
+      if (mt_nach) mitschnitt_melden(mt_nach, mt_nach->abgebrochen ? 1 : 0);
+    }
     {  // Baukasten S3c: abgelöste Kanal-Graphen zur Freigabe in den Netz-Faden (dasselbe Ereignis wie beim Erzeuger)
       CypherBk* frei[Mixer::MIX_BK_FREI];
       for (int nf; (nf = mixer_->bk_frei(frei, Mixer::MIX_BK_FREI)) > 0;)

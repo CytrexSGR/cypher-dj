@@ -20,11 +20,12 @@ const kopfText = (p) => kopf(p).querySelectorAll('[data-platz-text]')[0].textCon
 const knoten = (n) => attrappe.body.querySelectorAll(`section.maschplatz[data-maschine="${n}"]`)[0];
 const sel = (n, s) => knoten(n).querySelectorAll(s);
 const musterTaste = (n, r) => sel(n, `button.ma-muster[data-muster="${r}"]`)[0];
-const posts = () => attrappe.anrufe.filter((a) => a.methode === 'POST').map((a) => [a.url, a.koerper]);
+const posts = () => attrappe.anrufe.filter((a) => a.methode === 'POST' && a.url !== '/controller/fokus').map((a) => [a.url, a.koerper]);
+const fokusPosts = () => attrappe.anrufe.filter((a) => a.methode === 'POST' && a.url === '/controller/fokus').map((a) => a.koerper);
 const frisch = () => { attrappe.anrufe.length = 0; };
 const warte = async () => { for (let i = 0; i < 20; i++) await new Promise((ok) => setImmediate(ok)); };
 const menue = () => attrappe.body.querySelectorAll('.ma-wahl')[0] ?? null;
-let dokTasten, dokKlick, ansicht, zustand, live, platz;
+let dokTasten, dokKlick, ansicht, zustand, live, platz, fokusSender;
 
 before(async () => {
   lagePlaetze = LEER; stand = { 1: null, 2: eintrag(), 3: null, 4: null };
@@ -34,6 +35,8 @@ before(async () => {
       'GET /bestand': { j: [] }, 'GET /loops': { j: [] },
       'GET /lage': () => ({ j: { plaetze: lagePlaetze, container: [{ art: 'modul' }, { art: 'player' }, { art: 'leer' }, { art: 'modul' }] } }),
       'GET /maschine/stand': () => { standNr++; return { j: stand }; },
+      // the page reads the live project after a machine event with a new rev: answer with the project the test set (else it reads none and redraws empty)
+      'GET /proj/aktuell': () => ({ j: { slug: 'live', projekt: live?.projekt ? { ...live.projekt, live: true, rev: live.rev ?? 0 } : null } }),
       'POST /maschine/neu': { j: { ok: true } }, 'POST /maschine/stopp': { j: { ok: true } }, 'POST /maschine/raster': { j: { ok: true } },
       'POST /maschine/fill': { j: { ok: true } }, 'POST /maschine/befehle': { j: { ok: true } }, 'POST /plaetze': { j: { ok: true } },
       'POST /maschine/start': () => startAntwort,
@@ -51,6 +54,7 @@ before(async () => {
   live = (await import('../public/live_view.js')).live;
   ansicht = await import('../public/slots_view.js');
   platz = await import('../public/maschine/platz.js');
+  fokusSender = (await import('../public/controller_fokus.js')).fokus;
   zustand.regler = {};
   live.projekt = { gruppen: [{ id: 'g1', name: 'Drums', maschine: { typ: 'rb338', raster: 'takt' } }, 
    { id: 'g9', name: 'Bass', maschine: { typ: 'takt16', raster: '1' } },
@@ -74,7 +78,7 @@ test('clicking MACHINE opens the menu (RB-338, TAKT-16, LOWLINE, the parked grou
   const m = menue();
   assert.ok(m !== null);
   assert.equal(m.getAttribute('role'), 'menu');
-  assert.deepEqual(m.querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'TAKT-16 (parked: Bass)']);
+  assert.deepEqual(m.querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'RAWLINE', 'TAKT-16 (parked: Bass)']);
   assert.equal(attrappe.body.querySelectorAll('.ma-wahl').length, 1);
   taste(1, 'maschine').click();
   assert.ok(menue() === null, 'a second click closes');
@@ -105,7 +109,8 @@ test('RB-338 sends /maschine/neu and reads /lage; the parked entry sends /plaetz
 
 test('place menu lists boxes below the types; a box posts /maschine/modul, a refusal shows its sentence', async () => {
   taste(1, 'maschine').click(); await warte();
-  assert.deepEqual(menue().querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'TAKT-16 (parked: Bass)', 'Acid box (box)']);
+  assert.deepEqual(menue().querySelectorAll('button').map((b) => b.textContent), ['RB-338', 'TAKT-16', 'LOWLINE', 'RAWLINE', 'TAKT-16 (parked: Bass)',
+    'Acid box (box)']);
   frisch();
   menue().querySelectorAll('[data-ma-box="acid-box"]')[0].click(); await warte();
   assert.deepEqual(posts(), [['/maschine/modul', { slug: 'acid-box', platz: 1 }]]);
@@ -302,7 +307,7 @@ test('free box reads FREE BOX and the menu has no empty free entry', async () =>
   nurEnglisch(kopf(4)); nurEnglisch(knoten(4));
   taste(1, 'maschine').click();
   const namen = menue().querySelectorAll('button').map((b) => b.textContent);
-  assert.deepEqual(namen.slice(0, 3), ['RB-338', 'TAKT-16', 'LOWLINE']);
+  assert.deepEqual(namen.slice(0, 4), ['RB-338', 'TAKT-16', 'LOWLINE', 'RAWLINE']);
   assert.ok(!namen.includes('FREE BOX'), 'no entry makes an empty free box');
   assert.equal(menue().querySelectorAll('[data-ma-typ="frei"]').length, 0);
   assert.ok(namen.includes('FREE BOX (parked: Spare)'), namen.join('|'));
@@ -324,37 +329,83 @@ test('feldLabel: T<nr> for no name, T<nr> and the default M<place>.<nr>; any oth
   assert.equal(feldLabel({ name: 'Bass' }, 3, 2), 'Bass');
 });
 
-test('takt16 place shows a compact track field: 16 tiles, lit by cells, dimmed when muted, a click posts MUTE, no knobs', async () => {
-  const vorher = stand;
+test('takt16 place shows the sequence window: a row per track with a label (MUTE per click), trigs lit, empty tracks collapse until ALL', async () => {
+  const vorher = stand, projVorher = live.projekt;
   const spuren = Array.from({ length: 16 }, (_, i) => ({ spur_id: `t${i}`, name: i === 1 ? 'Kickdrum' : i === 2 ? 'M4.3' : i === 3 ? 'M2.4' : `T${i + 1}`, werte: {},
-    zellen: i === 0 ? [zelle(1)] : [] }));
-  stand = { 1: null, 2: eintrag(), 3: null, 4: { ...eintrag(), typ: 'takt16', lauf: lauf({ wartend: null }), spuren, kanal: { 3: { mute: true } } } };
+    zellen: i === 0 || i === 1 ? [zelle(1)] : [] }));
+  stand = { 1: null, 2: eintrag(), 3: null, 4: { ...eintrag(), gruppe_id: 'g9', typ: 'takt16', lauf: lauf({ wartend: null }), spuren, kanal: { 2: { mute: true } } } };
+  live.projekt = { ...projVorher, spuren: [0, 1].map((i) => ({ id: `t${i}`, nr: i + 1, ausgang: { art: 'gruppe', id: 'g9' },
+    mzellen: [{ laenge_beats: 4, noten: [{ beat: 0, ton: 36, vel: 127, laenge: 0.25 }, { beat: 1, ton: 36, vel: 64, laenge: 0.25 }] }] })) };
   lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'maschine', gruppe: 'g9' }];
   await ansicht.holeLage();
   sendeStrom('maschine', { platz: 4, rev: 50 }); await warte();
-  const kacheln = sel(4, '.ma-spur-feld button.ma-spur-kachel');
-  assert.equal(kacheln.length, 16);
+  const kacheln = sel(4, '.ma-seq button.sz-kopf');
+  assert.equal(kacheln.length, 2, '16 tracks: only the two with a pattern, the rest collapses');
   assert.equal(kacheln[0].textContent, 'T1');
   assert.equal(kacheln[1].textContent, 'Kick…', 'a long name is shortened');
-  assert.equal(kacheln[2].textContent, 'T3', 'the default name M<place>.<nr> shows as T<nr>');
-  assert.equal(kacheln[3].textContent, 'T4', 'a default name of another place (a box carried over) shows as T<nr> too');
   assert.ok(kacheln[0].classList.contains('an'), 'T1 has a cell in the running pattern 1');
-  assert.ok(!kacheln[1].classList.contains('an'));
-  assert.ok(kacheln[2].classList.contains('stumm'), 'a muted track is dimmed');
-  assert.equal(sel(4, '.ma-spur-feld .knopf').length, 0, 'no knobs');
+  assert.ok(sel(4, '.sz-zeile')[1].classList.contains('stumm'), 'a muted track is dimmed');
+  assert.equal(sel(4, '.ma-seq .knopf').length, 0, 'no knobs');
+  const zeile = sel(4, '.sz-zeile')[0].children.filter((c) => c !== kacheln[0]);
+  assert.equal(zeile.length, 16, 'one pattern bar: 16 steps');
+  assert.ok(zeile[0].classList.contains('an') && zeile[0].classList.contains('takt'));
+  assert.ok(zeile[4].classList.contains('an') && zeile[4].classList.contains('viertel'));
+  assert.ok(!zeile[1].classList.contains('an'));
   assert.equal(einheiten(4).length, 0);
+  // ALL shows the collapsed tracks too
+  const alle = sel(4, 'button.ma-seq-alle')[0];
+  assert.ok(alle.hidden === false);
+  alle.click(); await warte();
+  assert.equal(sel(4, '.ma-seq button.sz-kopf').length, 16);
+  assert.equal(sel(4, '.ma-seq button.sz-kopf')[2].textContent, 'T3', 'the default name M<place>.<nr> shows as T<nr>');
   frisch();
-  kacheln[2].click(); await warte();
-  assert.deepEqual(posts().filter(([u]) => u === '/maschine/kanal'), [['/maschine/kanal', { platz: 4, ziel: 3, mute: false }]]);
+  sel(4, '.ma-seq button.sz-kopf')[1].click(); await warte();
+  assert.deepEqual(posts().filter(([u]) => u === '/maschine/kanal'), [['/maschine/kanal', { platz: 4, ziel: 2, mute: false }]]);
   frisch();
-  kacheln[0].click(); await warte();
+  sel(4, '.ma-seq button.sz-kopf')[0].click(); await warte();
   assert.deepEqual(posts().filter(([u]) => u === '/maschine/kanal'), [['/maschine/kanal', { platz: 4, ziel: 1, mute: true }]]);
-  // fewer tracks, fewer tiles; an RB-338 place has no field
+  // the range chips sit in the head; 'all' is the default
+  assert.equal(sel(4, '.ma-kopf .chip').length, 4);   // the master chip (bedien/chip.js)
+  // fewer tracks, fewer rows; an RB-338 place has the unit rows
   stand = { ...stand, 4: { ...stand[4], spuren: spuren.slice(0, 3) } };
   sendeStrom('maschine', { platz: 4, rev: 51 }); await warte();
-  assert.equal(sel(4, 'button.ma-spur-kachel').length, 3);
-  assert.equal(sel(2, 'button.ma-spur-kachel').length, 0);
-  assert.ok(sel(2, '.ma-spur-feld')[0]?.hidden !== false);
+  assert.equal(sel(4, '.ma-seq button.sz-kopf').length, 3);
+  assert.equal(sel(2, 'button.sz-kopf').length, 0);
+  assert.equal(sel(2, '.ma-seq .sz-kopf').length, 1, 'RB-338: the one unit the stand has');
+  assert.ok(sel(4, 'button.ma-seq-alle')[0].hidden === true, 'no ALL key for few tracks');
+  stand = vorher; live.projekt = projVorher;
+  sel(4, 'button.ma-seq-alle')[0].click?.();
+});
+
+test('rawline place shows its one-track field (pattern, level strip, mute) and no tile grid; other types show none', async () => {
+  const vorher = stand;
+  const spuren = [{ spur_id: 'r1', name: 'M4.1', werte: {}, zellen: [zelle(1)] }];
+  const kanal = { 1: { fader_db: -6, pan: 0, mute: false, delay: -200, delay_frei: true } };
+  stand = { 1: null, 2: eintrag(), 3: null, 4: { ...eintrag(), typ: 'rawline', lauf: lauf({ wartend: null }), spuren, kanal } };
+  lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'maschine', gruppe: 'g9' }];
+  await ansicht.holeLage();
+  sendeStrom('maschine', { platz: 4, rev: 60 }); await warte();
+  const feld = sel(4, '.ma-rl-feld')[0];
+  assert.ok(feld && feld.hidden === false, 'the one-track field is shown');
+  assert.equal(sel(4, '.ma-rl-kachel').length, 1);
+  assert.equal(sel(4, '.ma-rl-muster')[0].textContent, 'P1', 'the pattern that plays');
+  assert.ok(sel(4, '.ma-rl-kachel')[0].classList.contains('an'));
+  assert.equal(sel(4, '.ma-rl-streifen .kz-kompakt').length, 1, 'the compact strip of the track: level and mute');
+  assert.ok(sel(4, '.ma-spur-feld')[0]?.hidden !== false, 'the tile grid of TAKT stays hidden');
+  assert.equal(einheiten(4).length, 0, 'no unit rows');
+  frisch();
+  sel(4, '.ma-rl-kachel')[0].click(); await warte();
+  assert.deepEqual(posts().filter(([u]) => u === '/maschine/kanal'), [['/maschine/kanal', { platz: 4, ziel: 1, mute: true }]]);
+  // muted and stopped: dimmed, no pattern
+  stand = { ...stand, 4: { ...stand[4], lauf: lauf({ muster: null, wartend: null }), kanal: { 1: { ...kanal[1], mute: true } } } };
+  sendeStrom('maschine', { platz: 4, rev: 61 }); await warte();
+  assert.ok(sel(4, '.ma-rl-kachel')[0].classList.contains('stumm'));
+  assert.equal(sel(4, '.ma-rl-muster')[0].textContent, '·');
+  // an RB-338 place and a TAKT place show no RAWLINE field
+  assert.ok(sel(2, '.ma-rl-feld')[0]?.hidden !== false);
+  stand = { ...stand, 4: { ...stand[4], typ: 'takt16' } };
+  sendeStrom('maschine', { platz: 4, rev: 62 }); await warte();
+  assert.ok(sel(4, '.ma-rl-feld')[0]?.hidden !== false);
   stand = vorher;
 });
 
@@ -461,4 +512,100 @@ test('a place that does not become EMPTY (not silent) gets no machine and no res
   assert.ok(attrappe.body.querySelectorAll('#meldung')[0].textContent.includes('place 4 is not silent'));
   attrappe.antworten['POST /plaetze'] = { j: { ok: true } };
   lagePlaetze = LEER; await ansicht.holeLage(); await warte();
+});
+
+test('a touch on a machine place makes its chosen track the controller focus; the window focus sends it again', async () => {
+  fokusSender.vomServer({ fokus: null });   // the page server has no focus (restart)
+  platz.maschinenSeite(2).spur = 1;   // an earlier test may have touched another unit
+  frisch(); knoten(2).dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's1' }], 'one message: the track of the place, nothing else');
+  frisch(); knoten(2).dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [], 'the same track again: nothing new');
+  fokusSender.vomServer({ fokus: null }); frisch();
+  fokusSender.erneut(); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's1' }], 'the window focus sends the machine touched last');
+});
+
+test('a touch on a unit row of an RB-338 reports the unit track once (the place capture leaves it alone)', async () => {
+  fokusSender.vomServer({ fokus: null }); frisch();
+  const einheit = sel(2, '.ma-einheit')[0];
+  assert.ok(einheit !== undefined, 'the compact RB-338 has a unit row');
+  einheit.dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's1' }]);
+});
+
+test('an empty place and a hidden place send no focus', async () => {
+  fokusSender.vomServer({ fokus: null }); frisch();
+  knoten(1).dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [], 'no machine on place 1: nothing');
+  knoten(2).dispatch('pointerdown', { pointerId: 1 }); await warte();
+  frisch(); fokusSender.vomServer({ fokus: null });
+  knoten(2).hidden = true;
+  fokusSender.erneut(); await warte();
+  assert.deepEqual(fokusPosts(), [], 'the machine is not shown: the window focus sends nothing for it');
+  knoten(2).hidden = false;
+});
+
+test('RB-338 with two units: after a touch on unit 2 a touch elsewhere on the place stays on unit 2 (no jump back to unit 1)', async () => {
+  const vorher = stand;
+  stand = { ...stand, 2: zweiEinheiten() };
+  sendeStrom('maschine', { platz: 2, rev: 70 }); await warte();
+  platz.maschinenSeite(2).spur = 1;
+  fokusSender.vomServer({ fokus: null }); frisch();
+  einheiten(2)[1].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's2' }], 'unit 2 reports its own track, and only that one (the capture leaves the unit row alone)');
+  fokusSender.vomServer({ fokus: null }); frisch();
+  sel(2, '.ma-kopf')[0].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's2' }], 'the head of the place reports the unit touched last');
+  einheiten(2)[0].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  fokusSender.vomServer({ fokus: null }); frisch();
+  sel(2, '.ma-kopf')[0].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's1' }], 'and after unit 1 it follows unit 1');
+  stand = vorher; sendeStrom('maschine', { platz: 2, rev: 71 }); await warte();
+});
+
+test('TAKT-16 place: a touch on a row of the sequence window reports that track, a touch elsewhere stays on it', async () => {
+  const vorher = stand, projVorher = live.projekt;
+  const spuren = Array.from({ length: 4 }, (_, i) => ({ spur_id: `t${i}`, name: `T${i + 1}`, werte: {}, zellen: [zelle(1)] }));
+  stand = { 1: null, 2: eintrag(), 3: null, 4: { ...eintrag(), gruppe_id: 'g9', typ: 'takt16', lauf: lauf({ wartend: null }), spuren, kanal: {} } };
+  live.projekt = { ...projVorher, spuren: [0, 1, 2, 3].map((i) => ({ id: `t${i}`, nr: i + 1, ausgang: { art: 'gruppe', id: 'g9' },
+    mzellen: [{ laenge_beats: 4, noten: [{ beat: 0, ton: 36, vel: 127, laenge: 0.25 }] }] })) };
+  lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'maschine', gruppe: 'g9' }];
+  await ansicht.holeLage();
+  sendeStrom('maschine', { platz: 4, rev: 80 }); await warte();
+  platz.maschinenSeite(4).spur = 1;
+  const zeilen = sel(4, '.ma-seq .sz-zeile');
+  assert.ok(zeilen.length >= 3, 'the window shows a row per track');
+  fokusSender.vomServer({ fokus: null }); frisch();
+  zeilen[2].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 't2' }], 'the row names its track, once (the place capture leaves it alone)');
+  fokusSender.vomServer({ fokus: null }); frisch();
+  sel(4, '.ma-kopf')[0].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 't2' }], 'a touch on the head stays on the track touched last');
+  stand = vorher; live.projekt = projVorher;
+  lagePlaetze = LEER; stand = { 1: null, 2: eintrag(), 3: null, 4: null };
+  await ansicht.holeLage(); sendeStrom('maschine', { platz: 4, rev: 81 }); await warte();
+});
+
+test('the compact frame draws the ghost steps and the count-in of a take from the aufnahme event, and forgets them with the take', async () => {
+  const vorher = stand, projVorher = live.projekt;
+  const spuren = Array.from({ length: 2 }, (_, i) => ({ spur_id: `t${i}`, name: `T${i + 1}`, werte: {}, zellen: [zelle(1)] }));
+  stand = { 1: null, 2: eintrag(), 3: null, 4: { ...eintrag(), gruppe_id: 'g9', typ: 'takt16', lauf: lauf({ wartend: null }), spuren, kanal: {} } };
+  live.projekt = { ...projVorher, spuren: [0, 1].map((i) => ({ id: `t${i}`, nr: i + 1, ausgang: { art: 'gruppe', id: 'g9' },
+    mzellen: [{ laenge_beats: 4, noten: [{ beat: 0, ton: 36, vel: 127, laenge: 0.25 }] }] })) };
+  lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'maschine', gruppe: 'g9' }];
+  await ansicht.holeLage();
+  sendeStrom('maschine', { platz: 4, rev: 90 }); await warte();
+  const geister = () => sel(4, '.ma-seq .sz-zeile')[0].children.map((c, i) => (c.classList?.contains('geist') ? i : -1)).filter((i) => i >= 0);
+  assert.deepEqual(geister(), []);
+  sendeStrom('maschine', { platz: 4, spur: 1, aufnahme: { modus: 'overdub', offen: 2, schritte: 0, pass: 1, einzaehl: 2, geister: [{ schritt: 3, ton: 36 }, { schritt: 7, ton: 36 }], klick: false } }); await warte();
+  assert.equal(geister().length, 2, 'two dashed cells in the row of track 1');
+  const zaehler = sel(4, '.ma-seq .al-einzaehl')[0];
+  assert.ok(zaehler && zaehler.hidden === false && zaehler.textContent === 'COUNT-IN 2', 'the count-in number');
+  sendeStrom('maschine', { platz: 4, spur: 1, aufnahme: null }); await warte();
+  assert.deepEqual(geister(), []);
+  assert.equal(sel(4, '.ma-seq .al-einzaehl')[0].hidden, true);
+  stand = vorher; live.projekt = projVorher;
+  lagePlaetze = LEER; stand = { 1: null, 2: eintrag(), 3: null, 4: null };
+  await ansicht.holeLage(); sendeStrom('maschine', { platz: 4, rev: 91 }); await warte();
 });

@@ -24,7 +24,7 @@ import type { Bereich, BereichKontext, Route } from '../http/router.ts';
 import { json, koerper } from '../http/transport.ts';
 import { GERAETE } from './devices.ts';
 import { ANZAHL } from './vocabulary.ts';
-import { PresetFehler, pruefeHerkunft, type BeschreibungsFilter } from './model.ts';
+import { PresetFehler, pruefeHerkunft, type BeschreibungsFilter, type Filter } from './model.ts';
 import { PresetSpeicher, type SpeicherOptionen } from './store.ts';
 import { bauen, frage, frageSchema, liesRegister, pruefe, pruefeAnfrage, FrageFehler, WERK_REGISTER } from './register.ts';
 import { PRESET_ID } from './preset_id.ts';
@@ -34,18 +34,26 @@ import { listeGraphen, ladePanel, type GraphEintrag } from '../graphs.ts';
 import { austauschRouten } from './austausch_routes.ts';
 import type { PresetVorhoerer } from './prelisten.ts';
 import type { Element } from '../prelisten.ts';
+import type { Ausgang } from '../hoerbank_output.ts';
+import { Hoerbank, type BankRenderer } from './hoerbank.ts';
+import { HoerbankUrteile } from './hoerbank_urteile.ts';
+import { hoerbankRouten } from './hoerbank_routes.ts';
+
+/** renderer: the bench's own preview service (default: opt.vorhoerer.fuerBank()); kopfhoerer/lautsprecher: where a preview can sound; klingt: a live set runs through the master */
+export interface HoerbankAnschluss { kopfhoerer: Ausgang; lautsprecher: Ausgang | null; klingt: () => boolean; renderer?: BankRenderer; voraus?: number; wache_ms?: number }
 
 // register: the committed factory register checked by /presets/register/pruefen (default presets/register.json)
 // projekt: the open project (1.16 rest, apply plan and von_ziel; absent = no project); graphen: the Baukasten graphs (default graphs.ts)
 export interface PresetOptionen extends SpeicherOptionen {
   port?: number | (() => number);   // the page server's port: the owner routes answer on a loopback Host only
   vorhoerer?: PresetVorhoerer; spiele?: (e: Element, klick?: number) => Promise<void>; neuerKlick?: () => number;   // the preview service and the headphone previewer (austausch_routes.ts)
+  hoerbank?: HoerbankAnschluss;   // the listening bench: its outputs and the live-set guard (hoerbank.ts); absent = no bench routes (the discard hiding still applies)
   speicher?: PresetSpeicher; register?: string; projekt?: () => Projekt | null; graphVon?: (kanal: string) => string | undefined; graphen?: () => readonly (KatalogGraph & { latenz?: number })[];
 }
 
 // What the catalogue needs of a graph: name and art, plus the role (`kategorie`) and the synthesis type (`prinzip`) when the graph has them. The type is
 // optional on read: an older install without it lists its instruments under "Other" in the page.
-export type KatalogGraph = Pick<GraphEintrag, 'name' | 'art' | 'kategorie'> & { prinzip?: string; stufe?: string; verborgen?: boolean; titel?: string };
+export type KatalogGraph = Pick<GraphEintrag, 'name' | 'art' | 'kategorie'> & { prinzip?: string; stufe?: string; verborgen?: boolean; sample?: boolean; anzeige?: string; tags?: string[]; text?: string; titel?: string };
 // User IR copies of the Space device (space-<6 hex>) are derived graphs: reached from the Space panel, not listed in the browser.
 const ABGELEITET = /^space-/;   // room variants of Cypher Space (space-raum, space-platte, space-kammer) and copies with a user impulse response (space-<hex>)
 
@@ -68,7 +76,8 @@ export function katalog(graphen: readonly KatalogGraph[]): Record<string, unknow
   return {
     instrumente: [{ geraet: 'rb338', titel: 'RB-338', ziel: 'spur_neu' }, { geraet: 'surge', titel: 'Surge', ziel: 'spur_neu' },
       ...graphen.filter((g) => g.art === 'instrument').map((g) => ({ geraet: 'bk', titel: g.name, ziel: 'spur_neu', graph: g.name,
-        ...(g.kategorie ? { kategorie: g.kategorie } : {}), ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.stufe ? { stufe: g.stufe } : {}), ...(g.verborgen === true ? { verborgen: true } : {}) }))],
+        ...(g.kategorie ? { kategorie: g.kategorie } : {}), ...(g.prinzip ? { prinzip: g.prinzip } : {}), ...(g.stufe ? { stufe: g.stufe } : {}), ...(g.verborgen === true ? { verborgen: true } : {}),
+        ...(g.sample === true ? { sample: true } : {}), ...(g.anzeige ? { anzeige: g.anzeige } : {}), ...(g.tags?.length ? { tags: g.tags } : {}), ...(g.text ? { text: g.text } : {}) }))],
     effekte: [effekt('komp', 'Compressor', 'not active yet'), effekt('eq', 'EQ', 'comes with slice 4b'), effekt('saett', 'Saturation', 'comes with slice 4b'),
       { geraet: 'hall', titel: 'Hall', ziel: 'insert', aktiv: false, grund: 'the return hall lives on returns' },
       // an effect graph is a bk stage (art bk in INSERT_ARTEN_AKTIV); its presets apply to such a stage (apply.ts bkStufenPlan)
@@ -117,6 +126,8 @@ export const istPresetPfad = (p: string): boolean => p === '/presets' || p.start
 
 export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { speicher: PresetSpeicher } {
   const speicher = opt.speicher ?? new PresetSpeicher(opt);
+  const urteile = new HoerbankUrteile(speicher.nutzer);
+  speicher.verborgen ??= urteile.verborgen;   // a preset discarded in the Hoerbank is left out of the lists (reversible: rate it again or take the verdict back)
   const registerDatei = opt.register ?? WERK_REGISTER;
   const fehler = (a: http.ServerResponse, e: unknown): void => {
     if (e instanceof PresetFehler) return json(a, e.code, { fehler: e.fehler, text: e.text, ...(e.details ? { details: e.details } : {}), ...(e.zusatz ?? {}) });
@@ -130,24 +141,28 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
   // Path parts come URL-encoded; a part that does not decode is simply not a valid slug
   const teil = (s: string): string => { try { return decodeURIComponent(s); } catch { return '\u0000'; } };
 
+  // The list filter of a query string, validated against the vocabulary (shared by GET /presets and the Hoerbank start); ?verworfen=1 lists discarded presets too
+  const listenFilter = (s: URLSearchParams): Filter => {
+    const b = beschreibungsFilter(s);
+    const falsch = pruefeAnfrage(b, speicher.vok);
+    if (falsch.length) throw new PresetFehler(400, 'anfrage_ungueltig', undefined, falsch);
+    return { q: s.get('q') ?? undefined, tag: s.get('tag') ?? undefined, geraet: s.get('geraet') ?? undefined,
+      geraet_typ: s.get('geraet_typ') ?? undefined, herkunft: s.get('herkunft') ?? undefined, verworfene: s.get('verworfen') === '1', ...(b as BeschreibungsFilter) };
+  };
+
   const handler = async (q: http.IncomingMessage, a: http.ServerResponse, url: URL): Promise<void> => {
     try {
       const p = url.pathname;
-      if (p === '/presets' && q.method === 'GET') {
-        const s = url.searchParams;
-        const b = beschreibungsFilter(s);
-        const falsch = pruefeAnfrage(b, speicher.vok);
-        if (falsch.length) throw new PresetFehler(400, 'anfrage_ungueltig', undefined, falsch);
-        const f = { q: s.get('q') ?? undefined, tag: s.get('tag') ?? undefined, geraet: s.get('geraet') ?? undefined,
-          geraet_typ: s.get('geraet_typ') ?? undefined, herkunft: s.get('herkunft') ?? undefined, ...(b as BeschreibungsFilter) };
-        return json(a, 200, speicher.liste(f).map(({ notiz: _n, ...e }) => e));
-      }
+      if (p === '/presets' && q.method === 'GET') return json(a, 200, speicher.liste(listenFilter(url.searchParams)).map(({ notiz: _n, ...e }) => e));
       if (p === '/presets/geraete' && q.method === 'GET') return json(a, 200, GERAETE);
       if (p === '/presets/vokabular' && q.method === 'GET') {
         const v = speicher.vok;
         return json(a, 200, { version: v.version, pruefsumme: v.pruefsumme, inhalt: v.inhalt, anzahl: ANZAHL });
       }
-      if (p === '/presets/suche' && q.method === 'POST') return json(a, 200, frage(bauen(speicher).register, await lesen(q), speicher.vok));
+      if (p === '/presets/suche' && q.method === 'POST') {
+        const reg = bauen(speicher).register;   // discarded presets (Hoerbank) are not offered by the search either
+        return json(a, 200, frage({ ...reg, eintraege: reg.eintraege.filter((e) => !speicher.verborgen?.(e.id, e.klang)) }, await lesen(q), speicher.vok));
+      }
       if (p === '/presets/suche/schema' && q.method === 'GET') return json(a, 200, frageSchema(speicher.vok));
       if (p === '/presets/register' && q.method === 'GET') return json(a, 200, bauen(speicher));
       if (p === '/presets/register/pruefen' && q.method === 'GET') return json(a, 200, pruefe(liesRegister(registerDatei), speicher, ['werk']));
@@ -201,5 +216,9 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
   };
 
   const route: Route = { methode: '*', pfad: istPresetPfad, schutz: 'fremdePost', handler };
-  return { name: 'presets', routen: () => [...austauschRouten(ctx, { ...opt, speicher }), route], speicher };
+  const renderer = opt.hoerbank ? (opt.hoerbank.renderer ?? opt.vorhoerer?.fuerBank()) : undefined;
+  const bank = opt.hoerbank && renderer ? new Hoerbank({ speicher, urteile, renderer, kopfhoerer: opt.hoerbank.kopfhoerer, lautsprecher: opt.hoerbank.lautsprecher, klingt: opt.hoerbank.klingt,
+    voraus: opt.hoerbank.voraus, wache_ms: opt.hoerbank.wache_ms, log: (z) => ctx.log(z) }) : null;
+  const bankRouten = bank ? hoerbankRouten(ctx, { bank, urteile, speicher, filterVon: listenFilter }) : [];   // before the catch-all, which would answer /presets/hoerbank/... with a 404
+  return { name: 'presets', routen: () => [...bankRouten, ...austauschRouten(ctx, { ...opt, speicher }), route], speicher };
 }

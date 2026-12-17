@@ -13,6 +13,15 @@
 //!    rising edge of the voice's trigger (a held gate restarts once; the free-run `neustart` stays level-driven as before), `bl` band-limits the edge forms with a table BLEP of their own (`blep_lfo`) and a two-point BLAMP for
 //!    the kinks of `mix3`. In free run the random value of form 4 still follows the accumulator's wrap, not the shifted one.
 //!
+//! RAWLINE extension (forms 10..14 and the input `spiegel`; old graphs never reach it):
+//!  * 10 `duck` (a quadratic swell from -1 to +1 over the first half, then +1; a jump to -1 at phase 0), 11 `duck_weich` (the same, but the
+//!    start is a half cosine over the first 2 % of the period, no click), 12 `chop4` (+1 while frac(4 phi) < 0.5, else -1), 13 `chop4_fall`
+//!    (1 - 2 frac(4 phi)), 14 `kurve` (-1 + 2 phi^2). "4" counts per LFO period. The edges of 12 and 13 are linear ramps of 1 ms
+//!    (`RAMPE_N` samples, 48 kHz), laid after the edge and cut to a quarter of a chop at most; they need the step of the phase per sample.
+//!    Known limit: `RAMPE_N` is a constant, not computed from the sample rate, because `bei_phase*` (beat mode) and `welle` carry no sample rate;
+//!    the plumbing would touch every caller. The device runs at 48 kHz. With a step of 0 (rate 0, a standing clock) the edges are hard.
+//!  * `spiegel` runs the shape as 1 - phi (time reversed). The band limit mirrors with it: a symmetric filter commutes with the reversal.
+//!
 //! The table BLEP is not the one of `osz.rs`: that one (cut-off 0.38, support +-4) leaves an alias line of -47 dBFS for a saw at
 //! 2 kHz and 48 kHz, an LFO at audio rate (FM) needs < -60. Here: cut-off 0.32 of the sample rate, support +-6 samples, Kaiser
 //! beta 6; measured -88 dBFS at 2 kHz with the fundamental within 0.02 dB (`tests/lfo_formen.rs`). The edge of the filter lies
@@ -105,16 +114,26 @@ fn blep_lfo(t: f32, dt: f32) -> f32 {
     r
 }
 
-/// Number of forms; form 9 is the last.
-pub const FORMEN: u8 = 10;
+/// Number of forms; form 14 is the last.
+pub const FORMEN: u8 = 15;
 
-/// A form number from a runtime value: rounded, clamped to 0..9 (a NaN gives 0).
+/// Ramp of the chop forms: 1 ms at 48 kHz, in samples; default [D9], not measured at a device.
+const RAMPE_N: f32 = 48.0;
+
+/// A form number from a runtime value: rounded, clamped to 0..14 (a NaN gives 0).
 #[inline]
 pub fn form_aus(w: f32) -> u8 { w.round().clamp(0.0, f32::from(FORMEN - 1)) as u8 }
 
 /// A phase shift from a runtime value: the fraction of a period, wrapped into 0..1 (a NaN or infinity gives 0).
 #[inline]
 pub fn phase_bruch(w: f32) -> f32 { if w.is_finite() { w - w.floor() } else { 0.0 } }
+
+/// The phase of the mirrored shape, 1 - t, kept in 0..1 (t = 0 stays 0).
+#[inline]
+fn spiegeln(t: f32) -> f32 {
+    let m = 1.0 - t;
+    if m >= 1.0 { 0.0 } else { m }
+}
 
 /// Everything the beat mode needs besides the voice's own state (see `Lfo::takt_phase`).
 #[derive(Clone, Copy)]
@@ -173,7 +192,50 @@ impl Lfo {
             5 => if bl { 1.0 - 2.0 * t + blep_lfo(t, dt) } else { 1.0 - 2.0 * t },
             6 | 7 | 8 => self.drei(t, form, dt, bl),
             9 => self.zufall.sample(),
+            10..=14 => Self::rawline_welle(t, form, dt, bl),
             _ => self.halt,
+        }
+    }
+
+    /// Forms 10..14 (RAWLINE). The jumps of 10 and 14 (-2 at phase 0, like the rising saw) get the table BLEP and the kink there the BLAMP with `bl`; the chop
+    /// forms
+    /// carry their 1 ms ramps and the soft duck has no edge, so `bl` changes nothing there.
+    #[inline]
+    fn rawline_welle(t: f32, form: u8, dt: f32, bl: bool) -> f32 {
+        let duck = |t: f32| if t < 0.5 { 1.0 - 2.0 * (1.0 - 2.0 * t) * (1.0 - 2.0 * t) } else { 1.0 };
+        match form {
+            // kink at phase 0: the slope goes from 0 to 8 per phase unit
+            10 => if bl { duck(t) - blep_lfo(t, dt) + dt * 8.0 * blamp(t, dt) } else { duck(t) },
+            11 => {
+                const T0: f32 = 0.02;
+                if t < T0 {
+                    let v = duck(T0);
+                    1.0 + (v - 1.0) * 0.5 * (1.0 - (std::f32::consts::PI * t / T0).cos())
+                } else {
+                    duck(t)
+                }
+            }
+            12 => {
+                let u = (4.0 * t).fract();
+                // NaN counts as no ramp; dt = 0 (rate 0, a standing clock) gives the plain formula with hard edges
+                let w = (4.0 * dt * RAMPE_N).min(0.25);
+                let w = if w > 0.0 { w } else { 0.0 };
+                if w == 0.0 { if u < 0.5 { 1.0 } else { -1.0 } }
+                else if u >= w && u < 0.5 { 1.0 }
+                else if u < w { -1.0 + 2.0 * u / w }
+                else if u < 0.5 + w { 1.0 - 2.0 * (u - 0.5) / w }
+                else { -1.0 }
+            }
+            13 => {
+                let u = (4.0 * t).fract();
+                let w = (4.0 * dt * RAMPE_N).min(0.25);
+                if w > 0.0 && u < w { -1.0 + (2.0 - 2.0 * w) * u / w } else { 1.0 - 2.0 * u }
+            }
+            _ => {
+                let y = -1.0 + 2.0 * t * t;
+                // slope 4 before the wrap, 0 after: -4 at phase 0
+                if bl { y - blep_lfo(t, dt) - dt * 4.0 * blamp(t, dt) } else { y }
+            }
         }
     }
 
@@ -208,13 +270,20 @@ impl Lfo {
     /// exactly `sample`.
     #[inline]
     pub fn sample_ex(&mut self, rate_hz: f32, form: u8, neu: bool, ph: f32, bl: bool, sr: f32) -> f32 {
+        self.sample_sp(rate_hz, form, neu, ph, bl, false, sr)
+    }
+
+    /// `sample_ex` with the mirror `spiegel` (RAWLINE): the wave is read at 1 - phase. With `spiegel` off this is exactly `sample_ex`.
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn sample_sp(&mut self, rate_hz: f32, form: u8, neu: bool, ph: f32, bl: bool, spiegel: bool, sr: f32) -> f32 {
         if neu {
             self.phase = 0.0;
         }
         if self.offen != 0 { self.nachholen(rate_hz, sr); }
         let t = if ph == 0.0 { self.phase as f32 } else { (self.phase + f64::from(ph)).rem_euclid(1.0) as f32 };
         let dt = (rate_hz / sr).clamp(0.0, 0.5);
-        let y = self.welle(t, form, dt, bl);
+        let y = self.welle(if spiegel { spiegeln(t) } else { t }, form, dt, bl);
         self.schritt = f64::from(dt);
         self.bekannt = true;
         self.phase += self.schritt;
@@ -296,7 +365,13 @@ impl Lfo {
     /// `bei_phase` with the band limit `bl`: the step of the phase per sample (for the BLEP) is the distance to the last phase.
     #[inline]
     pub fn bei_phase_ex(&mut self, t: f32, form: u8, bl: bool) -> f32 {
-        let dt = if bl {
+        self.bei_phase_sp(t, form, bl, false)
+    }
+
+    /// `bei_phase_ex` with the mirror `spiegel` (RAWLINE). The step of the phase is also read for the ramps of the chop forms (12, 13).
+    #[inline]
+    pub fn bei_phase_sp(&mut self, t: f32, form: u8, bl: bool, spiegel: bool) -> f32 {
+        let dt = if bl || matches!(form, 12 | 13) {
             let d = (f64::from(t) - self.phase).rem_euclid(1.0);
             (if d > 0.5 { 1.0 - d } else { d }) as f32
         } else {
@@ -306,7 +381,7 @@ impl Lfo {
             self.halt = self.zufall.sample();
         }
         self.phase = f64::from(t);
-        self.welle(t, form, dt, bl)
+        self.welle(if spiegel { spiegeln(t) } else { t }, form, dt, bl)
     }
 
     /// The beat-mode phase of this sample, 0..1: the beat since the origin over the period, plus the phase shift. The origin is `versatz`,

@@ -7,7 +7,7 @@ export const BUCHSTABE = { 1: 'A', 2: 'B', 3: '3', 4: '4' };
 // The decks the page shows today (places plan, slice 1): the sections and strips of all DECKS exist, decks 3 and 4 stay hidden until slice 4 places them.
 // LADE_DECKS get a LOAD button in the library (places plan task 16: the deck 3 bar is gone, every deck is a Track place).
 export const LADE_DECKS = [1, 2, 3, 4];
-const KLASSE_LADEN = { 1: 'a', 2: 'b', 3: 'd3', 4: 'd3' };
+const KLASSE_LADEN = { 1: 'a', 2: 'b', 3: 'c', 4: 'd' };   // the place colour of the LOAD key: A teal, B orange, C pink, D blue (style.css .laden.a ... .laden.d)
 export const klasseLaden = (n) => KLASSE_LADEN[n];
 // Studio S1: Zustand je Instanz in `instanzen` (unten)
 export const jsonPost = (pfad, daten) => fetch(pfad, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(daten) });

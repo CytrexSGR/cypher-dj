@@ -13,6 +13,8 @@ take samples and tracks dragged from the library; instrument tracks play the RB-
 tracks) or a hosted instrument plugin (Surge XT or a third-party plugin, two such slots). To add an instrument track, double click an entry in the INSTRUMENTS list of the browser on the left (or drag it onto the arrangement): RB-338, Surge or a Cypher Modular graph. The graphs are listed under their file names, for example `synth-kraken` for Kraken and `synth-mono` for the Mono Synth. In a project without tracks the arrangement says so. Per track: volume, pan, mute, solo, a meter. Every change is one undo step, and the undo
 history survives a restart.
 
+![The instrument picker: a search field, the TYPE and ROLE switch and the list of instruments and graphs in groups](screens/instrument-picker.png)
+
 A return takes sends from every track and group (one send per return, taken after the fader and pan) and can carry
 Cypher Hall: pre-delay, decay, size, low factor, high cut, tail. A return can also take its sends before the fader of
 their source (the PRE and POST switch on the return).
@@ -30,6 +32,7 @@ carries a stamp of the map over its range and stays valid while the map under it
   Double click adds or deletes a marker, dragging moves it (with Shift its beat). Further: double or halve the tempo,
   Set 1.1.1 Here (bar one at this spot), Warp From Here (straight from here, or start here), Set Project Tempo from the
   clip.
+  ![The WAVE tab of an audio clip with a selection in the waveform](screens/wave-editor-mini.png)
 - **Tempo buttons in the warp controls of the clip inspector**: `×2` doubles the tempo of the whole warp (the same piece
   of the track takes twice as many beats, so the clip gets twice as long), `:2` halves it (the clip gets half as long),
   and `SET PROJECT TEMPO` sets the project tempo to the tempo of this clip, so the clip plays at its own speed.
@@ -245,7 +248,7 @@ only. Instrument tracks have take lanes too: a MIDI recording in replace mode ke
 (a note held across the loop end is cut there), the track gets the last complete pass, and comping and auditioning work as on
 audio tracks, without seam fades. Stream tracks have no take lanes.
 
-Takes and comping are part of 1.0: the tour step `j3.take` records two takes and proves the comp in the exported audio, but a person has not yet judged it by ear. Bounce, merge and resample are part of 1.0 as well.
+Takes and comping are part of 1.0: the tour step `j3.take` records two takes and proves the comp in the exported audio, slice 1 was heard by the owner on 2026-11-04; the comp proof in the exported audio is a tour step. Bounce, merge and resample are part of 1.0 as well.
 
 Merge Tracks renders two or more tracks into one new audio track. Bounce Track in Place replaces a track's clips with its
 rendered audio and keeps the old ones in a lane named Before bounce; Bounce to New Track puts the render on a new track;
@@ -262,10 +265,12 @@ undo step. The button is disabled until a project is open. The dialog was tested
 
 ## Presets
 
-A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 469 factory presets,
+A browser for presets of our own devices (EQ, Hall, compressor, saturator, RB-338, Cypher Modular): 497 factory presets,
 your own, and collections of samples, presets and devices. The Hall presets cannot be applied yet: applying one is refused, because the Hall of a return is another device. Presets are described with words from one closed vocabulary,
 and the agent can search them by those words. Drag a preset onto a track, a stage or a strip row, or save the current
 state of a target as a new preset.
+
+![The listening bench: one preset at a time with its tags and description, KEEP, REWORK and DISCARD, and the list of the other presets of the round](screens/listening-bench.png)
 
 ## Slices
 

@@ -20,7 +20,7 @@ const HIER = path.dirname(fileURLToPath(import.meta.url));
 const BK = path.resolve(HIER, '..', '..', 'instruments', 'modular_dsp');
 const WERK = path.resolve(HIER, '..', 'presets', 'factory', 'modular');
 const KATEGORIEN = JSON.parse(fs.readFileSync(path.join(BK, 'kategorien.json'), 'utf8'));
-const NAMEN = Object.keys(KATEGORIEN);
+const NAMEN = Object.keys(KATEGORIEN).filter((n) => n !== 'fm-glocke-hoch');   // fm-glocke-hoch is a user-made graph: it has a catalog entry but no graph file in the repo
 const hol = (u, o = {}) => fetch(u, { ...o, headers: { connection: 'close', ...(o.headers ?? {}) } });
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 const bis = async (f, ms = 3000) => { for (let i = 0; i < ms / 20 && !(await f()); i++) await warte(20); return f(); };
@@ -55,10 +55,10 @@ function erwartet(name) {
 }
 const art = (name) => (JSON.parse(fs.readFileSync(path.join(ORDNER, `${name}.json`), 'utf8')).knoten.some((k) => k.art === 'eingang') ? 'effekt' : 'instrument');
 
-test('the walk covers 72 shipped graphs, the 46 recipe graphs and the four fixtures', () => {
-  assert.equal(NAMEN.length, 121);
+test('the walk covers 74 shipped graphs, the 46 recipe graphs and the four fixtures', () => {
+  assert.equal(NAMEN.length, 123);
   assert.equal(BK_REGLER_ZAHL, 64);
-  assert.equal(listeGraphen(ORDNER).graphen.length, 125);
+  assert.equal(listeGraphen(ORDNER).graphen.length, 127);
 });
 
 // ---- (h) Drift ----

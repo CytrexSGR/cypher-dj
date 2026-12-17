@@ -31,7 +31,7 @@ export const meterEl = (kanal) => { const m = mk('div', 'meter senkrecht'); m.se
 
 // OPEN: the click handler gets the button itself (the window layer anchors a popover on it). `T` carries the texts `auf` and `aufTitel`.
 export const aufKnopf = (T, klick, aus = false) => {
-  const b = knopfEl('w-karte-auf', 'karte-auf', T.auf, T.aufTitel);
+  const b = knopfEl('w-karte-auf tb tb-klein', 'karte-auf', T.auf, T.aufTitel);
   b.disabled = aus; b.addEventListener('click', () => klick(b));
   return b;
 };
@@ -45,7 +45,7 @@ export function kartenMenueWeicht(ziel) {
 
 /** The DOM of a stage chip without any project lookup: `{ teil, text, an, titel }`, `{ klick(button, event), menue(event) }`. The caller appends dots, marks or bars. */
 export function chipEl({ teil, text, an, titel }, { klick, menue }) {
-  const b = knopfEl(`w-chip-teil${an ? '' : ' aus'}`, 'karte-teil', text, titel);
+  const b = knopfEl(`w-chip-teil chip chip-schalter ${an ? 'an' : 'aus'}`, 'karte-teil', text, titel);
   b.setAttribute('data-teil', teil);
   b.addEventListener('click', (e) => { e.stopPropagation?.(); klick?.(b, e); });
   b.addEventListener('contextmenu', (e) => menue?.(e));

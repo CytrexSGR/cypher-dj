@@ -31,3 +31,8 @@ export function zugewieseneText(zuweisung) {
   return an.length ? an.map((k) => kurzName(k)).join(' ') : '–';
 }
 export const kurzName = (k) => containerName(k) ?? k;
+
+// The text of the FX3 unit in the mixer (the card): the channels on 3 while the device sits on fx/3, the name of another graph that blocks fx/3,
+// else NO REMIX. Journal of 2026-12-16: deck 4 was keyed to FX3 while fx/3 was still empty (NO REMIX, correct), the device was loaded 12 s
+// later, deck 4 left again; from the load on the core named fx-remix on fx/3 all the time, so the card read "–", never NO REMIX.
+export const kartenText = (graphen, zuweisung) => (geladen(graphen) ? zugewieseneText(zuweisung) : fremd(graphen) || 'NO REMIX');

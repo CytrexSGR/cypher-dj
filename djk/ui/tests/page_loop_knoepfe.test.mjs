@@ -19,7 +19,7 @@ test('the page buttons use the new verbs and no old box route', () => {
   assert.match(app, /b\.disabled = !s\.aktiv \|\| loopImportLaeuft;/);
   assert.doesNotMatch(app, /\/loops\/aus-katalog/);
   assert.match(app, /'\/loopdeck\/laden', z \? \{ deck: nr, spur: z\.spur, zelle: z\.zelle, quelle \} : \{ deck: nr, quelle \}/);
-  assert.deepEqual([...html.matchAll(/data-nachspur="(\d)"/g)].map((m) => m[1]), ['1', '2', '3', '4']);   // loop deck P5
+  assert.doesNotMatch(html, /data-nachspur/);   // the 1-4 row of the track deck is gone: the mixer strips export
 });
 
 test('a disabled button is dimmed like EXPORT: general button:disabled rule (opacity .35, cursor default)', () => {

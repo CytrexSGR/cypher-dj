@@ -5,7 +5,7 @@ import type { AbMarkeZugang } from './master_ab_marker.ts';
 import type http from 'node:http';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import type { SicherGrund } from '../../plugins/state.ts';
-import { json } from '../../http/transport.ts';
+import { json, merkeKoerper } from '../../http/transport.ts';
 import { maschineArrangementRouten } from './machine_arrangement.ts';
 import { AblageFehler, type ProjektEintrag } from '../../project/storage.ts';
 import { BefehlFehler } from '../../project/commands.ts';
@@ -15,6 +15,7 @@ import { vorlagenListe } from '../../project/werkbank.ts';
 import { PatchFehler } from '../../project/patch.ts';
 import type { Haken, Meta, Verlauf, Wirkung } from '../../project/history.ts';
 import type { Projekt, Spur } from '../../project/model.ts';
+import type { MaschinenWerte } from '../live/machine_values.ts';
 import type { StartLauf } from '../../project/machine_render.ts';
 import type { ReglerAenderung } from '../../project/commands_helpers.ts';
 import { VerlaufFehler } from '../../project/history.ts';
@@ -76,6 +77,8 @@ export interface ProjZugang {
   beiStand(f: (p: Projekt) => void): void;
   // the valid live knob values of a machine track (those only turned live, not in the project); set by the machine area, so the arrangement can carry them
   liveWerte?(s: Spur): Record<string, number>;
+  // what a controller asks of a machine track (sounding value, hand write, kit write); set by the machine area, handed on as BereichKontext.maschine
+  maschinenWerte?: MaschinenWerte;
   beiNeustart?(f: () => void): void;   // f() at the start of the handling of a core restart (the core then gets the project's values anyway)
   hostZustandSichern?(grund: SicherGrund): Promise<void>;   // plan 1.11 D8: the plugin states are written (before an export), at most 3 s
   hostLage?(): { insert_id: string; status: string; grund?: string }[];   // plan 1.11 T13: the host manager's states
@@ -113,6 +116,7 @@ export async function leseKoerper(q: http.IncomingMessage, grenze = KOERPER_MAX)
   let j: unknown;
   try { j = n === 0 ? {} : JSON.parse(Buffer.concat(teile).toString('utf8')); } catch { throw new ProjFehler(400, 'json'); }
   if (!istObjekt(j)) throw new ProjFehler(400, 'koerper_kein_objekt');
+  merkeKoerper(q, j);   // the regie tap (areas/server/anfrage.ts) reads it: machine and loop deck moves carry their place
   return j;
 }
 
@@ -230,13 +234,13 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
         return r;
       }),
       // patch field of one bk track: ?spur_id=<id>
-      lies('/proj/steckfeld', (url) => {
+      { ...lies('/proj/steckfeld', (url) => {
         const o = s.zugangOffen();
         if (!o) throw new ProjFehler(409, 'kein_projekt');
         const id = url.searchParams.get('spur_id') ?? '';
         if (id === '') throw new ProjFehler(400, 'argument_ungueltig', { text: 'spur_id: a track ID is required' });
         return { code: 200, j: steckfeldSicht(o.projekt, id, steckfeldLookup) };
-      }),
+      }), nurAgent: 'Lesedoppel: the page reads the patch field from the project it already holds; this read serves the agents steckfeld' },
       lies('/proj/verlauf', () => s.verlaufListe()),
       // machine to arrangement (S6.7): the sources and the write (areas/proj/machine_arrangement.ts)
       ...maschineArrangementRouten({ zugang, lies, schreib }),
@@ -280,7 +284,7 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
       }),
       // Automation Slice 1: proj_auto (lane_id or spur_id, von_beat, bis_beat, bei_beat as project beats, punkte_max); 1.12 slice 5: clip_id (+ ziel) reads
       // a clip's envelopes, the beats are then CLIP beats
-      lies('/proj/auto', (url) => {
+      { ...lies('/proj/auto', (url) => {
         const modId = url.searchParams.get('mod_id');   // strand 6: the live offsets of one modulator, alone (not with lane_id, spur_id or clip_id)
         if (modId) {
           if (['lane_id', 'spur_id', 'strang_id', 'clip_id'].some((k) => url.searchParams.get(k))) {
@@ -303,7 +307,7 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
         if (spurArg !== null && strangArg !== null) throw new ProjFehler(400, 'argument_ungueltig', { text: 'spur_id and strang_id: give one of them' });
         return s.autoLage(url.searchParams.get('lane_id') || null, spurArg ?? strangArg, zahlArg('von_beat'), zahlArg('bis_beat'),
           zahlArg('bei_beat'), mx, url.searchParams.get('clip_id') || null, url.searchParams.get('ziel') || null);
-      }),
+      }), nurAgent: 'Lesedoppel: the page reads automation from the project it already holds (/proj/aktuell); this read serves the agents proj_auto' },
       // Spec 6.32: ?antwort=kurz (Werkzeuge proj_neu, proj_oeffnen) liefert slug, rev, Spuren ohne Noten, noten_zahl und kern statt des Projekts
       // plan live-module task 1: bestaetigt = Andreas's confirm of a switch away from a running live container (the session ignores it for Cypher)
       schreib('/proj/neu', (d, quelle) => s.neu(d.name, quelle, d.bestaetigt === true,
@@ -367,7 +371,8 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
         return s.transport(d, quelle);
       }),
       // 1.14 comping (R8): audition of one take per track, session state; the answer is the full map
-      lies('/proj/take_vorhoeren', () => s.vorhoerenLage()),
+      { ...lies('/proj/take_vorhoeren', () => s.vorhoerenLage()),
+        nurAgent: 'Lesedoppel: the page lights the auditioned take from the take_vorhoeren event of /strom' },
       schreib('/proj/take_vorhoeren', (d, quelle) => s.vorhoerenSetzen(d, quelle)),
       // 1.12 slice 3 (task 4): lane override. uebersteuern {spur_id, ziel} (D4, page; Cypher gets nur_andreas, D9); re_enable {alle: true} | {spur_id, ziel}
       schreib('/proj/auto/uebersteuern', (d, quelle) => s.autoUebersteuern(d, quelle)),

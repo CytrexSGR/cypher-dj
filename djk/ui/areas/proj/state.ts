@@ -6,6 +6,7 @@ import { insHostListe } from '../../plugins/hostverwaltung.ts';
 import type { Projekt, Modulator } from '../../project/model.ts';
 import { sucheStrang, zielBereichVon, sendZielVon, zerlegeKettenZiel, istSendZiel } from '../../project/model.ts';
 import { modVersatz, modWert } from '../../project/mod_formula.ts';
+import { KernLeben } from '../live/core_leben.ts';
 
 export interface ArrZustand {
   nr: number; status: number; loop_an: number; projekt_beat: number; ursprung_sample: number; start_beat: number; metronom_an: number;
@@ -29,6 +30,7 @@ export class KernLage {
   arr: ArrZustand | null = null;
   private tempoKarte: TempoKarteLage | undefined;   // the last /zustand/arr/tempo_karte, kept over every /zustand/arr (which replaces `arr`)
   generation: number | null = null;
+  private readonly leben = new KernLeben();   // generation 0 again (no continuation) sends no /e/neustart: see core_leben.ts
   // What feeds container A..D as the core reported it (/e/container/quelle: 0 empty, 1 player, 2 module). A new core starts with every container on its player.
   container: (0 | 1 | 2)[] = [1, 1, 1, 1];
   // SEQ scenes: core beat minus project beat from one same-block pair. The core emits /uhr and then /zustand/arr in one cycle (core.cpp), so a
@@ -84,7 +86,8 @@ export class KernLage {
         // or comes after this hello) is a new core as well: forget first, so the /e/neustart that follows finds g === alt and nothing stale is left.
         const alt = this.generation, g = Number(f.generation);
         this.generation = g;
-        if (alt !== null && g !== alt) this.vergiss();
+        const lebenNeu = this.leben.willkommen(f);   // a core without continuation (generation 0 again) sends no /e/neustart: its sample counter falls
+        if ((alt !== null && g !== alt) || lebenNeu) this.vergiss();
         break;
       }
       case '/e/neustart': {

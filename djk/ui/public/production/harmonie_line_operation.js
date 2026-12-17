@@ -155,6 +155,7 @@ export function bindeHarmonie(ctx) {
     const an = zeile.hidden;
     zeile.hidden = !an;
     knopf.setAttribute('aria-pressed', String(an));
+    knopf.classList.toggle('an', an);   // lit state of the key master
     if (!an) schliesseFeld();
     lage = null;
   });

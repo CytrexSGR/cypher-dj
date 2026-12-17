@@ -10,7 +10,7 @@ import { merkeBenutzt } from './usage.js';
 import { zaehlText } from './format_text.js';
 export function bindeLibrary() {
   for (const b of $$('[data-typ]')) b.addEventListener('click', () => {
-    for (const x of $$('[data-typ]')) x.classList.toggle('an', x === b);
+    for (const x of $$('[data-typ]')) { x.classList.toggle('an', x === b); x.setAttribute('aria-selected', String(x === b)); }
     Object.assign(stz, { typ: b.dataset.typ, sort: null, ab: false, vorrang: true, seite: 0, ordner: null, feld: null, wert: null, facetteOffen: {}, liste: null, listeArt: null });
     markiereTyp(); stoebernLaden(); ladeBaum();
   });
@@ -56,7 +56,7 @@ export function bindeLibrary() {
 // nachLaden: optional, called once the server answered 200 (the library marks the sample as recently used)
 export function ladeKnopf(n, e, nachLaden) {
   const b = document.createElement('button');
-  b.className = `laden ${klasseLaden(n)}`; b.textContent = `LOAD ${BUCHSTABE[n]}`;
+  b.className = `laden tb tb-klein tb-bereich ${klasseLaden(n)}`; b.textContent = `LOAD ${BUCHSTABE[n]}`;
   b.dataset.deck = String(n);
   b.addEventListener('click', async () => { if (await laden(n, e) === true) nachLaden?.(); });
   return b;
@@ -73,7 +73,7 @@ export function libKnoepfe(td, t) {
     return;
   }
   const b = document.createElement('button');
-  b.className = 'laden';
+  b.className = 'laden tb tb-klein';
   let zeile = null, fehlerzeile = false;
   if (!t.pfad_da) { b.textContent = 'MISSING'; b.disabled = true; b.title = 'File not found (drive unplugged?)'; }
   else if (t.vorbereitung === 'laeuft') {
@@ -228,7 +228,7 @@ function setZeile(p) {
   const e = p.laden_mid ? zustand.bestand.find((x) => x.material_id === p.laden_mid) : null;
   if (e) { for (const n of LADE_DECKS) td.append(ladeKnopf(n, e)); zeigePlaetzeSpaeter(); }
   const weg = document.createElement('button');
-  weg.className = 'laden weg'; weg.textContent = '✕'; weg.title = 'Remove from set';
+  weg.className = 'laden tb tb-klein tb-gefahr weg'; weg.textContent = '✕'; weg.title = 'Remove from set';
   weg.addEventListener('click', async () => {
     const r = await postJson(`/sammlungen/${encodeURIComponent(zustand.set.slug)}/posten/entfernen`, { id: p.id });
     if (!r.ok) return melde(`Remove: ${r.j.fehler}`, true);

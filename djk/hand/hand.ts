@@ -2,7 +2,7 @@
 // djk-hand: Cyphers Hand an djk als MCP-Server (stdio). Plan docs/superpowers/plans/2026-09-28-djk-hand-mcp.md.
 // Jeder Aufruf geht als HTTP an den Seiten-Server mit dem Kopf x-djk-quelle: cypher; der Server setzt damit die Quelle
 // cypher in jeden Kern-Befehl (Stop Cypher blockt, Andreas' Hand bricht Rampen ab, „nur Hand“-Regler lehnt der Kern ab,
-// geschlossene Kanäle öffnen und auf offene Decks springen sperrt der Server, bis das Ohr Hörscheine ausstellt).
+// Kanäle und Decks sind für Cypher frei, nur die Rampenregel bleibt).
 // Aufruf: node hand.ts [--seite http://127.0.0.1:47300]
 import { bereichVon, bereichText } from './hand_areas.ts';
 import fs from 'node:fs';
@@ -30,9 +30,12 @@ import { WERKZEUGE_GEWISSEN } from './hand_gewissen.ts';
 import { WERKZEUGE_SCHRITTE } from './hand_schritte.ts';
 import { WERKZEUGE_SPEKTRUM } from './hand_spectrum.ts';
 import { WERKZEUGE_SENDUNG } from './hand_sendung.ts';
+import { WERKZEUGE_EINSTELLUNGEN } from './hand_einstellungen.ts';
 import { WERKZEUGE_CDJ } from './hand_cdj.ts';
 import { WERKZEUGE_VORBEREITUNG } from './hand_vorbereitung.ts';
 import { WERKZEUGE_OHR } from './hand_ear.ts';
+import { WERKZEUGE_HOERBANK } from './hand_hoerbank.ts';
+import { WERKZEUGE_RACK } from './hand_rack.ts';
 
 let aufrufZaehler = 0;
 const W: Werkzeug[] = [
@@ -52,9 +55,12 @@ const W: Werkzeug[] = [
   ...WERKZEUGE_SCHRITTE,
   ...WERKZEUGE_SPEKTRUM,
   ...WERKZEUGE_SENDUNG,
+  ...WERKZEUGE_EINSTELLUNGEN,
   ...WERKZEUGE_CDJ,
   ...WERKZEUGE_VORBEREITUNG,
   ...WERKZEUGE_OHR,
+  ...WERKZEUGE_HOERBANK,
+  ...WERKZEUGE_RACK,
 ];
 
 // Ergebnis → MCP: HTTP ≥ 400 oder eine Quittung mit Fehlerstatus ist ein Werkzeugfehler mit Grund
@@ -110,8 +116,8 @@ const INSTRUCTIONS = [
   'Four DJ places A to D (strips deck/1, deck/2, pad/1, pad/2) hold a track, the Strudel module, a SEQ deck, loop decks, stems or a groove machine; a stream sounds through the place that plays it.',
   'Before you write to a stream, read studio: AUTO off means the human holds it and your write is refused. After a write, check pegel: a channel that is not listed is silent.',
   skille !== undefined
-    ? 'Skills come with this server: djk-live (play over streams and decks), djk-jam (a jam that becomes a song), djk-production, djk-craft (what to play), djk-measure (before you say how it sounds), djk-set (library, stick, broadcast); load the one that fits.'
-    : 'Skills djk-live, djk-jam, djk-production, djk-craft, djk-measure and djk-set tell how to play; this server could not load them, so use them from your own skill folder if you have them.',
+    ? 'Skills come with this server: djk-live (play over streams and decks), djk-jam (a jam that becomes a song), djk-production, djk-craft (what to play), djk-measure (before you say how it sounds), djk-set (library, stick, broadcast), djk-release (hand a finished track out); load the one that fits.'
+    : 'Skills djk-live, djk-jam, djk-production, djk-craft, djk-measure, djk-set and djk-release tell how to play; this server could not load them, so use them from your own skill folder if you have them.',
 ].join(' ');
 
 // serveStdio picks the era from the opening exchange: 2026-07-28 (server/discover) or 2025 (initialize), one instance per connection

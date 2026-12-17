@@ -14,10 +14,8 @@
 .ld-kopfzeile { display: flex; align-items: center; gap: 8px; min-height: 26px; flex: 0 0 auto; }
 .ld-deckname { font-size: 12px; font-weight: 800; letter-spacing: .12em; color: var(--farbe); }
 .ld-raster { display: flex; gap: 2px; margin-right: auto; }
-.ld-r, .ld-stopall, .ld-set, .ld-neu { font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 3px 9px; border-radius: 5px; color: var(--dim); border: 1px solid var(--line); }
-.ld-r.an, .ld-set.an { background: var(--farbe); border-color: var(--farbe); color: #0e0f12; }
-.ld-stopall { color: var(--text); }
-.ld-neu { color: var(--farbe); border-color: var(--farbe); }
+/* the head keys are master keys (.tb, bedien/key.css: colour, shape, states); this file only places them */
+.ld-r, .ld-stopall, .ld-set, .ld-neu { --tb-hoehe: 20px; padding: 0 9px; }
 /* UI polish task 5 (Nr. 3): the head keys stay on one line each; a narrow place wraps the head into a second row instead of breaking "STOP ALL" or the name */
 .ld-deckname, .ld-r, .ld-stopall, .ld-set, .ld-neu { white-space: nowrap; }
 .ld-kopfzeile { flex-wrap: wrap; row-gap: 4px; }
@@ -34,11 +32,10 @@
 .ld-spur .zellen::-webkit-scrollbar-thumb, .ld-szenenzeilen::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
 @supports not selector(::-webkit-scrollbar) { .ld-spur .zellen, .ld-szenenzeilen { scrollbar-width: thin; scrollbar-color: var(--dim) transparent; } }   /* not together with ::-webkit-scrollbar: Chrome then ignores the 4 px */
 .ld-rumpf.ld-schnitt .zellen, .ld-rumpf.ld-schnitt .ld-szenenzeilen { mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
-.ld-szene { min-height: 0; padding: 0; font-size: 10px; font-weight: 700; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; }
+.ld-szene { height: auto; min-height: 0; padding: 0; }   /* a master key (.tb) that fills its grid row */
 /* Review: the scene column keeps its full 22 px for the keys (its own scrollbar took 4 px and left 16 px keys); the fade is the cut hint there */
 .ld-szenenzeilen { scrollbar-width: none; }
 .ld-szenenzeilen::-webkit-scrollbar { display: none; }
-.ld-szene:hover { color: var(--farbe); border-color: var(--farbe); }
 .ld-spuren { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; flex: 1 1 0; min-width: 0; min-height: 0; }
 .ld-spur { background: var(--panel); border-color: var(--line); border-radius: 6px; }
 .ld-spur.spielt { border-top-color: var(--farbe); }
@@ -56,8 +53,7 @@
 .ld-spur .zelle.gewaehlt { outline: none; opacity: 1; border-color: var(--farbe); box-shadow: inset 0 0 0 1px var(--farbe); }
 .ld-spur .stopp { font-weight: 800; letter-spacing: .06em; border: 1px solid var(--line); border-radius: 4px; }
 .ld-fuss { display: flex; align-items: center; gap: 4px; height: 26px; min-width: 0; }
-.ld-mute { min-width: 22px; min-height: 22px; font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 3px 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--dim); }
-.ld-mute.an { background: var(--warn, #e0a040); border-color: var(--warn, #e0a040); color: #0e0f12; }
+.ld-mute { min-width: 22px; --tb-hoehe: 22px; padding: 0 5px; }   /* a master key (.tb .tb-mute) */
 .ld-fader { flex: 1 1 0; min-width: 0; height: 22px; }
 .ld-filter { flex: 0 0 26px; width: 26px; height: 26px; }
 @media (prefers-reduced-motion: reduce) { .ld-spur .zelle.wartet .go, .ld-spur .stopp.wartet, .ld-spur .zelle.stopp_wartet .go { animation: none; } }
@@ -72,13 +68,9 @@
 .ld-farben { display: grid; grid-template-columns: repeat(8, 14px); gap: 3px; }
 .ld-farbe { width: 14px; height: 14px; padding: 0; border-radius: 3px; border: 1px solid transparent; }
 .ld-farbe.an { border-color: #fff; }
-.ld-art-wahl { font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 4px; color: var(--dim); border: 1px solid var(--line); }
-.ld-art-wahl.an { background: var(--farbe); border-color: var(--farbe); color: #0e0f12; }
-.ld-leeren { justify-content: center; font-weight: 800; color: var(--warn, #e0a040); border: 1px solid var(--line); border-radius: 4px; padding: 3px; }
+.ld-leeren { justify-content: center; }   /* a master key (.tb .tb-gefahr) */
 .ld-setmenu { flex-direction: column; align-items: stretch; }
 .ld-setzeile { display: flex; align-items: center; gap: 6px; }
-.ld-seteintrag { font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 3px 9px; border-radius: 5px; color: var(--text); border: 1px solid var(--line); }
-.ld-seteintrag:hover { color: var(--farbe); border-color: var(--farbe); }
 .ld-setzeile[hidden], .ld-setliste[hidden] { display: none; }
 .ld-setname .ld-mfeld { flex: 1 1 auto; min-width: 0; }
 .ld-setliste { display: flex; flex-wrap: wrap; gap: 4px; max-height: 84px; overflow-y: auto; }
@@ -86,30 +78,27 @@
 .ld-setwahl:hover { border-color: var(--farbe); }
 .ld-setinfo { color: var(--dim); }
 /* Lane strip row: HI MID LOW, COLOR HALL DLY knobs and the keys 1 2 3 in one 28 px row (one track column is about 167 px wide at 1920 x 1080 with the dock open:
-   6 knob units of 18 px (COLOR 24 px) with 1 px gaps leave about 17 px for each key). M and the fader sit on the lane's foot. */
+   6 knob units of 18 px (COLOR 24 px) with 1 px gaps leave about 17 px for each key). M and the fader sit on the lane's foot.
+   Effect slot: a second 18 px line under the knobs (menu + on/off key), so the strip row is 48 px high (it was 28 before the slot). */
 .ld-strip, .ld-szenenstrip { display: none; }
-.mit-strip .ld-spur, .mit-strip .ld-szenen { grid-template-rows: 14px 14px minmax(0, 1fr) 20px 28px 26px; }
-.mit-strip .ld-spur .zug-slot { display: block; height: 28px; min-width: 0; }
-.mit-strip .ld-strip { display: flex; align-items: center; gap: 1px; height: 28px; min-width: 0; }
+.mit-strip .ld-spur, .mit-strip .ld-szenen { grid-template-rows: 14px 14px minmax(0, 1fr) 20px 48px 26px; }
+.mit-strip .ld-spur .zug-slot { display: block; height: 48px; min-width: 0; }
+.mit-strip .ld-strip { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 1px; height: 48px; min-width: 0; }
 .mit-strip .ld-szenenstrip { display: block; }
-.ld-strip-taste { font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 3px 9px; border-radius: 5px; color: var(--dim); border: 1px solid var(--line); }
-.ld-strip-taste.an { background: var(--farbe); border-color: var(--farbe); color: #0e0f12; }
+.ld-strip-taste { --tb-hoehe: 20px; padding: 0 9px; }   /* a master key (.tb) */
 .ld-einheit { flex: 0 0 18px; display: flex; flex-direction: column; align-items: center; height: 28px; min-width: 0; }
 .ld-einheit.ld-color { flex-basis: 24px; }
-.ld-mini { flex: 0 0 18px; width: 18px; height: 18px; cursor: ns-resize; touch-action: none; }
-.ld-mini svg { width: 100%; height: 100%; display: block; }
-.ld-mini .ring { fill: var(--panel2); stroke: var(--line); stroke-width: 5; }
-.ld-mini .zeiger { stroke: var(--text); stroke-width: 5; stroke-linecap: round; }
-.ld-mini.gegriffen .ring { stroke: var(--farbe); }
+.ld-mini { flex: 0 0 18px; width: 18px; height: 18px; }   /* master knob (.knopf, bedien/bedien.css): only the size is its own */
 .ld-sendname { flex: 0 0 8px; max-width: 100%; overflow: hidden; font-size: 7px; line-height: 8px; font-weight: 800; letter-spacing: .02em; color: var(--dim); white-space: nowrap; }
 .ld-sendname.color-an { color: var(--warn, #ffb020); }   /* the COLOR knob names the chosen COLOR type in its colour, as on a mixer channel */
 .ld-fxreihe { flex: 1 1 0; min-width: 0; display: flex; gap: 1px; margin-left: 2px; }
-.ld-fxtaste { flex: 1 1 0; min-width: 10px; height: 18px; padding: 0; font-size: 8px; font-weight: 800; color: var(--dim); border: 1px solid var(--line); border-radius: 4px; }
-.ld-fxtaste[data-einheit="1"].an { background: var(--text); border-color: var(--text); color: #0e0f12; }   /* the colours of the 1 2 3 keys of a mixer channel */
-.ld-fxtaste[data-einheit="2"].an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }
-.ld-fxtaste[data-einheit="3"].an { background: var(--l2); border-color: var(--l2); color: #0e0f12; }   /* FX3 = Remix, its colour */
-.ld-gross { font-size: 13px; line-height: 1; padding: 2px 8px; border-radius: 5px; color: var(--dim); border: 1px solid var(--line); cursor: pointer; }
-.ld-gross:hover { color: var(--farbe); border-color: var(--farbe); }
+.ld-fxtaste { --tb-hoehe: 18px; flex: 1 1 0; min-width: 10px; padding: 0; font-size: 8px; letter-spacing: 0; }   /* a master key (.tb .tb-fx): colours of the units from key.css */
+/* Effect slot of the lane: the second line of the strip row (the keys 1 2 3 stay at the end of the first): the menu (master field, field.css) takes the room,
+   the on/off key is a master key (.tb) and lit (.an) while the effect runs. Only sizes here. */
+.ld-effektfach { flex: 0 0 100%; display: flex; align-items: center; gap: 2px; height: 18px; min-width: 0; margin-top: 1px; }
+.ld-effektwahl { --feld-hoehe: 18px; --feld-pad-x: 3px; flex: 1 1 0; min-width: 0; width: 0; font-size: 9px; letter-spacing: 0; }
+.ld-effektan { --tb-hoehe: 18px; flex: 0 0 auto; min-width: 22px; padding: 0 4px; font-size: 8px; letter-spacing: 0; }
+.ld-gross { --tb-hoehe: 20px; font-size: 13px; line-height: 1; padding: 0 8px; }   /* a master key (.tb) */
 .ld-deckname[title] { cursor: pointer; }
 
 /* UI polish fix (1366 x 768): the deck head fits one row (the expand key no longer wraps into a second row), so the cell rows get that height;
@@ -123,6 +112,6 @@
   .ld-spur .zelle .art { flex-basis: 8px; }
   .ld-spur .zelle .griff { flex-basis: 9px; }
   .ld-kopfzeile { gap: 4px; }
-  .ld-r, .ld-stopall, .ld-set, .ld-neu { padding: 3px 6px; letter-spacing: .04em; }
+  .ld-r, .ld-stopall, .ld-set, .ld-neu { padding: 0 6px; letter-spacing: .04em; }
   .ld-raster { gap: 1px; }
 }

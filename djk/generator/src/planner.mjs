@@ -3,7 +3,7 @@
 // Takte voraus, wie Probe 06 Strom 1). Ein neues Muster gilt ab dem Takt, der mindestens WECHSEL_ABSTAND Beats entfernt
 // ist, und ersetzt sofort, was ab dort schon geschickt wurde.
 import { kodiereBundle } from '../../contract/mock_core/osc.mjs';
-import { ereignisse, teile } from './window.mjs';
+import { ereignisse, teile, passeAn } from './window.mjs';
 import { setzeLane } from './strudel.mjs';
 import { akkordBei, TON_NAMEN } from '../../ui/public/harmonie.js';
 import { ADRESSEN } from '../../contract/osc_addresses.ts';
@@ -36,6 +36,8 @@ export class Planer {
     this.harmonie = null;         // clash count of the latest window of a MIDI stream: {von_zyklus, bis_zyklus, noten, fremd, fremd_toene}; null without a lane
     this.felder = new Set();      // Strudel-Felder des GELTENDEN Musters ohne Weg in den Kern; wächst über seine Takte, setze() leert es
     this.ueberzaehlig = new Set(); // fields after the fourth control of an event (the core takes 4): counted, reported as status.ueberzaehlig; reset like felder
+    this.ueberzaehligPaare = 0;   // pairs of lowest priority dropped because one beat did not fit a bundle (status.ueberzaehlig_paare); grows over the bars, reset like felder
+    this.ausserhalb = new Set();  // pitches outside 0..127 of an instrument stream (status.ausserhalb, not "unknown in the kit"); reset like felder
     this.zielGen = 0;             // counts table changes (setzeFelder): the deaf-field report writes again when it changed (D4)
   }
 
@@ -81,11 +83,24 @@ export class Planer {
     this.zielGen++;
     this.felder = new Set();   // the deaf set follows the table: the next windows report again
     this.ueberzaehlig = new Set();
+    this.ueberzaehligPaare = 0;
+    this.ausserhalb = new Set();
     if (this.plan.length && Number.isFinite(this.horizont)) {
       const von = Number.isFinite(jetzt) ? this.naechsterBeat(jetzt) : this.horizont;   // without a clock nothing was sent in time to replace
       if (von < this.horizont) this.schicke(von, this.horizont);
     }
     return true;
+  }
+
+  // The kit of the stream changed (kit_ziel or a kit.json): note numbers mean other sounds now, so the window already sent is replaced from the next
+  // BEAT on (like setzeFelder); without a clock or a window sent nothing needs replacing.
+  setzeKit(kit, jetzt = -Infinity) {
+    this.kit = kit;
+    if (this.plan.length && Number.isFinite(this.horizont)) {
+      const von = Number.isFinite(jetzt) ? this.naechsterBeat(jetzt) : this.horizont;
+      if (von < this.horizont) return this.schicke(von, this.horizont);
+    }
+    return new Set();
   }
 
   // The beat setze() would pick for a pattern sent at `jetzt` (-Infinity: it applies at once).
@@ -99,6 +114,8 @@ export class Planer {
     this.plan.push({ ab, muster, nr: ++this.nr, proTakt: this.proTakt });
     this.felder = new Set();   // neues Muster: Felder des verdrängten gelten nicht mehr
     this.ueberzaehlig = new Set();
+    this.ueberzaehligPaare = 0;
+    this.ausserhalb = new Set();
     if (Number.isFinite(this.horizont) && Number.isFinite(jetzt)) {
       const von = Number.isFinite(ab) ? ab : this.naechsterTakt(jetzt);
       if (von < this.horizont) this.schicke(von, this.horizont, this.istStille(muster, ab));
@@ -116,6 +133,8 @@ export class Planer {
     this.plan.push({ ab, muster, nr: ++this.nr, proTakt: this.proTakt });
     this.felder = new Set();
     this.ueberzaehlig = new Set();
+    this.ueberzaehligPaare = 0;
+    this.ausserhalb = new Set();
     if (Number.isFinite(this.horizont) && ab < this.horizont) this.schicke(ab, this.horizont, this.istStille(muster, ab));
     return ab;
   }
@@ -168,10 +187,12 @@ export class Planer {
   // kappe (4th field of /erz/fenster): the kern ends the notes of this stream that still sound at ab (only the first window, the cut is once)
   schicke(a, b, kappe = false) {
     setzeLane(this.lane);
-    const { evs, ccs, unbekannt, felder, ueberzaehlig } = ereignisse(this.plan, this.kit, a, b, this.proTakt, this.tabelle);
+    const { evs, ccs, unbekannt, felder, ueberzaehlig, ausserhalb } = ereignisse(this.plan, this.kit, a, b, this.proTakt, this.tabelle);
     if (this.kit?.midi) this.harmonie = this.lane.length ? this.zaehleFremd(evs, a, b) : null;
     for (const f of felder) this.felder.add(f);
     for (const f of ueberzaehlig) this.ueberzaehlig.add(f);
+    for (const n of ausserhalb) this.ausserhalb.add(n);
+    this.ueberzaehligPaare += passeAn(evs, ccs);
     for (const t of teile(evs, a, b, undefined, ccs)) {
       const n = [['/erz/fenster', T_FENSTER, [this.strom, ++this.sendung, 66, kappe && t.ab === a ? 1 : 0, t.ab, t.bis, BigInt(Math.round(this.jetztUs()))]]];
       for (const c of t.ccs) n.push(['/erz/cc', T_CC, [this.strom, ++this.evId, c.cc, c.beat, c.wert]]);   // the CC before the notes of its beat

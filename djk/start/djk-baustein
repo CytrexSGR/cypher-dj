@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# djk-baustein: switch ONE building block of a running studio on or off, without stopping anything else.
+#
+# Usage: djk-baustein [--instanz a..i] <id> an|aus [--trocken]
+#   <id>   strudel      the three Strudel generators (drums, bass, melody; units cypherdj-erzeuger, -erzeuger2, -erzeuger3)
+#          bk_stroeme   the one generator process of the Baukasten streams 5, 6, 7, 9, 10 (djk-stroeme)
+#          instrumente  the bass and melody instrument hosts (djk-instrumente); needs strudel running
+#          arr1, arr2   the production hosts of the arrangement (djk-instrumente --arr1, --arr2)
+#          pult         the controller bridge, unit cypherdj-pult.service (the studio only, no test instance)
+#   --instanz  instance (default CYPHERDJ_INSTANZ, empty = the studio)
+#   --trocken  print the commands instead of running them (test seam); starts and stops nothing
+# The settings of the studio's start are read from its start.env (kit names, kit folder, kern configuration) and its umgebung file, so a block
+# started here is the block djk-start would have started: strudel uses the same function (generator.sh).
+# Exit: 0 done (or dry run), 2 usage or refused, 5 a step failed.
+# Test seam: CYPHERDJ_BAUSTEIN_KEIN_BETRIEB=1 refuses the studio (no --instanz) with 2, so a test can never touch it.
+set -uo pipefail
+export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+I=${CYPHERDJ_INSTANZ:-}; TROCKEN=0; ID=""; AKTION=""
+HIER=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+DJK=${DJK:-$(cd "$HIER/.." && pwd)}
+. "$HIER/orte.sh"
+. "$HIER/generator.sh"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --instanz)
+      if [ $# -lt 2 ] || [[ "$2" == -* ]]; then echo "djk-baustein: option --instanz needs a value (a..i, or '' for the studio)" >&2; exit 2; fi
+      I=$2; shift 2;;
+    --trocken) TROCKEN=1; shift;;
+    -h|--help) sed -n '2,/^set -uo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0;;
+    -*) echo "djk-baustein: unknown option $1 (see --help)" >&2; exit 2;;
+    *) if [ -z "$ID" ]; then ID=$1; elif [ -z "$AKTION" ]; then AKTION=$1; else echo "djk-baustein: unexpected argument $1" >&2; exit 2; fi; shift;;
+  esac
+done
+case "$ID" in strudel|bk_stroeme|instrumente|arr1|arr2|pult) ;; "") echo "djk-baustein: usage: djk-baustein [--instanz a..i] <id> an|aus [--trocken]" >&2; exit 2;;
+  *) echo "djk-baustein: unknown block '$ID' (strudel, bk_stroeme, instrumente, arr1, arr2, pult)" >&2; exit 2;; esac
+case "$AKTION" in an|aus) ;; *) echo "djk-baustein: the second argument must be an or aus" >&2; exit 2;; esac
+case "$I" in
+  "") SFX="";;
+  [a-i]) SFX="-$I";;
+  *) echo "djk-baustein: instance '$I' invalid, use a..i or empty" >&2; exit 2;;
+esac
+if [ -z "$I" ] && [ "${CYPHERDJ_BAUSTEIN_KEIN_BETRIEB:-}" = 1 ]; then echo "djk-baustein: refusing to act on the studio (CYPHERDJ_BAUSTEIN_KEIN_BETRIEB=1)" >&2; exit 2; fi
+if [ "$ID" = pult ] && [ -n "$I" ]; then echo "djk-baustein: the controller bridge belongs to the studio, not to a test instance" >&2; exit 2; fi
+
+aktiv() { [ "$(systemctl --user is-active "$1.service" 2>/dev/null)" = active ]; }
+fehler() { echo "djk-baustein: $1" >&2; exit 5; }
+# fuehre <command...>: run it, or in a dry run print it
+fuehre() { if [ "$TROCKEN" = 1 ]; then echo "$*"; else "$@"; fi; }
+
+# --- pult: one unit ---
+if [ "$ID" = pult ]; then
+  if [ "$AKTION" = an ]; then fuehre systemctl --user start cypherdj-pult.service || fehler "pult did not start"
+  else fuehre systemctl --user stop cypherdj-pult.service || fehler "pult did not stop"; fi
+  echo "  pult $AKTION"; exit 0
+fi
+
+# --- off: stop the units of the block ---
+SKRIPT_I=(--instanz "$I")
+if [ "$AKTION" = aus ]; then
+  case "$ID" in
+    strudel)
+      for u in cypherdj-erzeuger cypherdj-erzeuger2 cypherdj-erzeuger3; do
+        fuehre systemctl --user stop "$u$SFX.service" 2>/dev/null; rc=$?
+        # rc 5 = unit not loaded (fine); anything else means systemctl could not do it (bus unreachable ...)
+        [ "$rc" = 0 ] || [ "$rc" = 5 ] || fehler "systemctl stop $u$SFX failed (rc $rc)"
+        fuehre systemctl --user reset-failed "$u$SFX.service" 2>/dev/null
+      done
+      if [ "$TROCKEN" != 1 ]; then
+        for u in cypherdj-erzeuger cypherdj-erzeuger2 cypherdj-erzeuger3; do aktiv "$u$SFX" && fehler "$u$SFX is still active after stop"; done
+      fi;;
+    bk_stroeme) fuehre "$HIER/djk-stroeme" "${SKRIPT_I[@]}" stopp || fehler "djk-stroeme stopp failed";;
+    instrumente) fuehre "$HIER/djk-instrumente" "${SKRIPT_I[@]}" stopp || fehler "djk-instrumente stopp failed";;
+    arr1|arr2) fuehre "$HIER/djk-instrumente" "${SKRIPT_I[@]}" stopp "$ID" || fehler "djk-instrumente stopp $ID failed";;
+  esac
+  echo "  $ID aus"; exit 0
+fi
+
+# --- on: the same start the studio's own start does ---
+aktiv "cypherdj-kern$SFX" || { [ "$TROCKEN" = 1 ] || fehler "the studio (cypherdj-kern$SFX) is not running; start it with djk-start first"; }
+RUN=$XDG_RUNTIME_DIR/cypherdj$SFX; STATE=$RUN/start.env
+# the arguments and the umgebung file of the start that is running (start.env, written by djk-start); none = defaults
+START_ARGS=(); UMG_BENUTZT=""
+if [ -f "$STATE" ]; then
+  mapfile -d '' -t START_ARGS < <( ( ARGS=(); UMGEBUNG=""; . "$STATE" >/dev/null 2>&1; printf '%s\0' "${ARGS[@]}" ) )
+  UMG_BENUTZT=$( ( UMGEBUNG=""; . "$STATE" >/dev/null 2>&1; printf '%s' "$UMGEBUNG" ) )
+fi
+# umgebung file as djk-start reads it: a variable the caller set wins
+_gesetzt=$(export -p | grep '^declare -x CYPHERDJ_')
+if [ -n "$UMG_BENUTZT" ] && [ -f "$UMG_BENUTZT" ]; then set -a; . "$UMG_BENUTZT"; set +a; [ -z "$_gesetzt" ] || eval "$_gesetzt"; fi
+KIT=techno; KIT2=battery; KIT3=battery; KIT_G=0; KIT2_G=0; KIT3_G=0; KIT_ORDNER=""; KERN_KONFIG=""; INSTR=0; MELODIE=""; BASS=""
+for ((k = 0; k < ${#START_ARGS[@]}; k++)); do
+  case "${START_ARGS[k]}" in
+    --strudel-kit) KIT=${START_ARGS[k+1]-}; KIT_G=1;; --strudel-kit2) KIT2=${START_ARGS[k+1]-}; KIT2_G=1;; --strudel-kit3) KIT3=${START_ARGS[k+1]-}; KIT3_G=1;;
+    --kit-ordner) KIT_ORDNER=$(readlink -f -- "${START_ARGS[k+1]-}");; --kern-konfig) KERN_KONFIG=${START_ARGS[k+1]-};;
+    --melodie) MELODIE=${START_ARGS[k+1]-};; --bass) BASS=${START_ARGS[k+1]-};;
+  esac
+done
+case "$ID" in
+  strudel)
+    ABLAGE_AUS=$(PYTHONPATH="$DJK${PYTHONPATH:+:$PYTHONPATH}" PYTHONSAFEPATH=1 CYPHERDJ_INSTANZ=$I python3 -m ablage shell) || fehler "the storage table could not be read (python3 -m ablage shell)"
+    eval "$ABLAGE_AUS"
+    KITS=${KIT_ORDNER:-$ABLAGE_KITS}
+    . "$HIER/kit_choice.sh"
+    KIT=$(kit_wahl "$KITS" "$KIT_G" "$KIT") || exit 5
+    KIT2=$(kit_wahl "$KITS" "$KIT2_G" "$KIT2") || exit 5
+    KIT3=$(kit_wahl "$KITS" "$KIT3_G" "$KIT3") || exit 5
+    # the generators of a studio whose instrument hosts run play into them (djk-start --instrumente does the same)
+    aktiv "cypherdj-wirt-bass$SFX" && INSTR=1
+    SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
+    STRUDEL_ORDNER=$(orte_strudel) || exit 2
+    NODE=$(orte_node)
+    PAKETE_ENV=(--setenv=STRUDEL_PAKETE="${STRUDEL_PAKETE:-$STRUDEL_ORDNER/packages}")
+    V=$(orte_instanz_versatz "$I")
+    # the kern port: kern.toml udp_port (default 47100) + the instance offset, as djk-start reads it
+    KK=${KERN_KONFIG:-$HOME/.config/cypherdj$SFX/kern.toml}
+    KP=$(sed -n 's/^[[:space:]]*udp_port[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$KK" 2>/dev/null | head -1)
+    P_KERN=$(( ${KP:-47100} + V ))
+    P_ERZ=$(orte_port erzeuger "$I")
+    UNITS=()
+    # undo only what this call started (UNITS is filled by erzeuger_starten); generators that ran before stay
+    abbruch() { echo "djk-baustein: $1" >&2; for u in "${UNITS[@]}"; do systemctl --user stop "$u.service" 2>/dev/null; done; exit 5; }
+    w() { echo "$1"; }
+    lauscht() { [ -n "$(ss -Hln"$1" "sport = :$2" 2>/dev/null)" ]; }
+    warte() { local n=$(( $1 * 10 )) k; shift 2; for k in $(seq 1 "$n"); do "$@" && return 0; sleep 0.1; done; "$@"; }
+    if [ "$TROCKEN" = 1 ]; then
+      exec 3>&1
+      systemd-run() { echo "systemd-run $*" >&3; }; mkdir() { :; }; warte() { :; }
+    fi
+    for s in 1 2 3; do
+      if [ "$TROCKEN" != 1 ] && aktiv "cypherdj-erzeuger$([ "$s" = 1 ] || echo "$s")$SFX"; then continue; fi   # already running: leave it (idempotent)
+      erzeuger_starten "$s"
+    done;;
+  bk_stroeme)
+    KK=${KERN_KONFIG:-$HOME/.config/cypherdj$SFX/kern.toml}
+    KP=$(sed -n 's/^[[:space:]]*udp_port[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$KK" 2>/dev/null | head -1)
+    P_KERN=$(( ${KP:-47100} + $(orte_instanz_versatz "$I") ))
+    fuehre "$HIER/djk-stroeme" "${SKRIPT_I[@]}" --kern-port "$P_KERN" || fehler "djk-stroeme failed";;
+  instrumente)
+    aktiv "cypherdj-erzeuger2$SFX" || [ "$TROCKEN" = 1 ] || fehler "instruments need the strudel block (cypherdj-erzeuger2$SFX is not running)"
+    # the hosts of the stored start (djk-start --melodie/--bass), so a machine without Surge gets the same ones
+    fuehre "$HIER/djk-instrumente" "${SKRIPT_I[@]}" ${MELODIE:+--melodie "$MELODIE"} ${BASS:+--bass "$BASS"} || fehler "djk-instrumente failed";;
+  arr1|arr2) fuehre "$HIER/djk-instrumente" "${SKRIPT_I[@]}" "--$ID" || fehler "djk-instrumente --$ID failed";;
+esac
+echo "  $ID an"

@@ -1,0 +1,298 @@
+[
+  {
+    "id": "strudel",
+    "titel": "Strudel generators",
+    "hilfe": "The three Strudel generators for drums, bass and melody (streams 1 to 3). Each is a small Node process that writes patterns; they cost little CPU but some memory. Switch them off when you only play decks, loops or the arrangement.",
+    "units": [
+      "cypherdj-erzeuger",
+      "cypherdj-erzeuger[*]",
+      "cypherdj-erzeuger-[a-i*]",
+      "cypherdj-erzeuger2",
+      "cypherdj-erzeuger2[*]",
+      "cypherdj-erzeuger2-[a-i*]",
+      "cypherdj-erzeuger3",
+      "cypherdj-erzeuger3[*]",
+      "cypherdj-erzeuger3-[a-i*]",
+      "cypherdj-erzeuger[*][*]"
+    ],
+    "art": "schaltbar",
+    "braucht": [],
+    "fehlt_grund": "kein_erzeuger",
+    "autostart": "bausteine.autostart_strudel",
+    "hinweis": "The last pattern is the name the start scripts build from the generator number and the instance suffix."
+  },
+  {
+    "id": "bk_stroeme",
+    "titel": "Construction kit streams",
+    "hilfe": "The one generator process behind the construction kit streams 5, 6, 7, 9 and 10. Costs about as much as one Strudel generator process. Streams 5 to 10 stay silent while it is off.",
+    "units": [
+      "cypherdj-erzeuger-bk",
+      "cypherdj-erzeuger-bk[*]",
+      "cypherdj-erzeuger-bk-[a-i*]"
+    ],
+    "art": "schaltbar",
+    "braucht": [],
+    "autostart": "bausteine.autostart_bk_stroeme"
+  },
+  {
+    "id": "instrumente",
+    "titel": "Instrument hosts",
+    "hilfe": "The instrument hosts for bass and melody (Surge, RB-338, piano, graph or plugin: the host, whatever it plays). They are the biggest switchable item; leave them off if you do not play instruments. They need the Strudel generators.",
+    "units": [
+      "cypherdj-wirt-bass",
+      "cypherdj-wirt-bass[*]",
+      "cypherdj-wirt-bass-[a-i*]",
+      "cypherdj-wirt-melodie",
+      "cypherdj-wirt-melodie[*]",
+      "cypherdj-wirt-melodie-[a-i*]",
+      "cypherdj-wirt-[*][*]",
+      "cypherdj-wirt-arr[*][*]"
+    ],
+    "art": "schaltbar",
+    "braucht": [
+      "strudel"
+    ],
+    "fehlt_grund": "kein_wirt",
+    "autostart": "bausteine.autostart_instrumente",
+    "hinweis": "djk-instrumente and djk-start build the host name from a host id known only at run time (bass, melody, arr1, arr2). The two variable patterns are owned here, the exact arr1 and arr2 names by their own blocks."
+  },
+  {
+    "id": "arr1",
+    "titel": "Production host 1",
+    "hilfe": "The instrument host of arrangement slot 1. Only needed while you produce a track with a hosted instrument there.",
+    "units": [
+      "cypherdj-wirt-arr1",
+      "cypherdj-wirt-arr1[*]",
+      "cypherdj-wirt-arr1-[a-i*]"
+    ],
+    "art": "schaltbar",
+    "braucht": [],
+    "fehlt_grund": "wirt_fehlt",
+    "autostart": "bausteine.autostart_arr1"
+  },
+  {
+    "id": "arr2",
+    "titel": "Production host 2",
+    "hilfe": "The instrument host of arrangement slot 2. Only needed while you produce a track with a hosted instrument there.",
+    "units": [
+      "cypherdj-wirt-arr2",
+      "cypherdj-wirt-arr2[*]",
+      "cypherdj-wirt-arr2-[a-i*]"
+    ],
+    "art": "schaltbar",
+    "braucht": [],
+    "fehlt_grund": "wirt_fehlt",
+    "autostart": "bausteine.autostart_arr2"
+  },
+  {
+    "id": "pult",
+    "titel": "Controller bridge",
+    "hilfe": "The bridge for the APC20 and Traktor S8 controllers. It is an enabled user service that the start script does not start; switch it off if you have no such controller.",
+    "units": [
+      "cypherdj-pult"
+    ],
+    "art": "schaltbar",
+    "braucht": [],
+    "autostart": "bausteine.autostart_pult"
+  },
+  {
+    "id": "kern",
+    "titel": "Core",
+    "hilfe": "The real-time core: clock, decks, mixer, arrangement and audio. It is the largest part and cannot be switched; it is listed so that the numbers add up.",
+    "units": [
+      "cypherdj-kern",
+      "cypherdj-kern[*]",
+      "cypherdj-kern-[a-i*]"
+    ],
+    "art": "fest",
+    "braucht": []
+  },
+  {
+    "id": "notbahn",
+    "titel": "Safety lane",
+    "hilfe": "The emergency output that keeps playing when the core dies. Small and always on.",
+    "units": [
+      "cypherdj-notbahn",
+      "cypherdj-notbahn[*]",
+      "cypherdj-notbahn-[a-i*]"
+    ],
+    "art": "fest",
+    "braucht": []
+  },
+  {
+    "id": "leitstand",
+    "titel": "Control hub",
+    "hilfe": "The hub that connects the page, the tools and the core. Always on.",
+    "units": [
+      "cypherdj-leitstand",
+      "cypherdj-leitstand[*]",
+      "cypherdj-leitstand-[a-i*]"
+    ],
+    "art": "fest",
+    "braucht": []
+  },
+  {
+    "id": "oberflaeche",
+    "titel": "Page server",
+    "hilfe": "The server of this page and of the tool interface. Always on.",
+    "units": [
+      "cypherdj-oberflaeche",
+      "cypherdj-oberflaeche[*]",
+      "cypherdj-oberflaeche-[a-i*]"
+    ],
+    "art": "fest",
+    "braucht": []
+  },
+  {
+    "id": "digitalwache",
+    "titel": "Digital output watch",
+    "hilfe": "The small watch that guards a digital output. Always on.",
+    "units": [
+      "cypherdj-digitalwache",
+      "cypherdj-digitalwache[*]",
+      "cypherdj-digitalwache-[a-i*]"
+    ],
+    "art": "fest",
+    "braucht": []
+  },
+  {
+    "id": "link",
+    "titel": "Link bridge",
+    "hilfe": "The tempo bridge to other players (Ableton Link). Tiny, started with the studio and not switchable yet (no own script).",
+    "units": [
+      "cypherdj-link",
+      "cypherdj-link[*]",
+      "cypherdj-link-[a-i*]"
+    ],
+    "art": "fest",
+    "braucht": []
+  },
+  {
+    "id": "inserts",
+    "titel": "Insert hosts",
+    "hilfe": "The plugin racks of the insert stages. They run only while an insert plugin is loaded.",
+    "units": [
+      "cypherdj-ins1",
+      "cypherdj-ins1[*]",
+      "cypherdj-ins1-[a-i*]",
+      "cypherdj-ins2",
+      "cypherdj-ins2[*]",
+      "cypherdj-ins2-[a-i*]",
+      "cypherdj-ins3",
+      "cypherdj-ins3[*]",
+      "cypherdj-ins3-[a-i*]",
+      "cypherdj-ins4",
+      "cypherdj-ins4[*]",
+      "cypherdj-ins4-[a-i*]",
+      "cypherdj-ins5",
+      "cypherdj-ins5[*]",
+      "cypherdj-ins5-[a-i*]",
+      "cypherdj-ins6",
+      "cypherdj-ins6[*]",
+      "cypherdj-ins6-[a-i*]",
+      "cypherdj-ins7",
+      "cypherdj-ins7[*]",
+      "cypherdj-ins7-[a-i*]",
+      "cypherdj-ins8",
+      "cypherdj-ins8[*]",
+      "cypherdj-ins8-[a-i*]",
+      "cypherdj-ins[*][*]"
+    ],
+    "art": "bei_bedarf",
+    "braucht": []
+  },
+  {
+    "id": "vorbereitung",
+    "titel": "Preparation, stems and analysis",
+    "hilfe": "Track preparation, stem separation and analysis run in transient units in their own slice and only when asked for, at night or on demand. They show here while they run.",
+    "units": [
+      "cypherdj-vorbereitung",
+      "cypherdj-vorbereitung[*]",
+      "cypherdj-vorbereitung-[a-i*]",
+      "cypherdj-vorbereitung-nacht",
+      "cypherdj-vorbereitung-nacht[*]",
+      "cypherdj-vorbereitung-nacht-[a-i*]",
+      "cypherdj-vorbereitung-jetzt",
+      "cypherdj-vorbereitung-jetzt[*]",
+      "cypherdj-vorbereitung-jetzt-[a-i*]",
+      "cypherdj-vorbereitung-kind-[*]",
+      "cypherdj-vorbereitung-kind-[*][*]",
+      "cypherdj-vorbereitung-kind-[*]-[a-i*]",
+      "cypherdj-vorbereitung-[*][*]",
+      "cypherdj-vorbereitung-kind-",
+      "cypherdj-vorbereitung-"
+    ],
+    "art": "bei_bedarf",
+    "braucht": [],
+    "hinweis": "The two bare prefixes are the literal prefixes run.py matches the runner and child unit names with."
+  },
+  {
+    "id": "sendung",
+    "titel": "Broadcast",
+    "hilfe": "The broadcast sender and its source unit (Icecast or OBS). Runs only while you broadcast.",
+    "units": [
+      "cypherdj-sendung",
+      "cypherdj-sendung[*]",
+      "cypherdj-sendung-[a-i*]",
+      "cypherdj-sendung-quelle",
+      "cypherdj-sendung-quelle[*]",
+      "cypherdj-sendung-quelle-[a-i*]",
+      "cypherdj-sendung-test",
+      "cypherdj-sendung-test[*]",
+      "cypherdj-sendung-test-[a-i*]",
+      "cypherdj-sendung-testserver-[*]"
+    ],
+    "art": "bei_bedarf",
+    "braucht": [],
+    "hinweis": "The testserver pattern is the unit of the real-machine broadcast tests under djk/sendung/host."
+  },
+  {
+    "id": "mitschnitt",
+    "titel": "Recording",
+    "hilfe": "The set recorder that reads the core's audio ring and writes a WAV. Runs only while you record.",
+    "units": [
+      "cypherdj-setmitschnitt",
+      "cypherdj-setmitschnitt[*]",
+      "cypherdj-setmitschnitt-[a-i*]"
+    ],
+    "art": "bei_bedarf",
+    "braucht": []
+  },
+  {
+    "id": "stimme",
+    "titel": "Voice player",
+    "hilfe": "The voice player on a core input pair. Runs only while a voice is played.",
+    "units": [
+      "cypherdj-stimme",
+      "cypherdj-stimme[*]",
+      "cypherdj-stimme-[a-i*]"
+    ],
+    "art": "bei_bedarf",
+    "braucht": []
+  },
+  {
+    "id": "cdj_export",
+    "titel": "CDJ export",
+    "hilfe": "The export of a set to a USB stick. Runs only during an export (a plan unit and a run unit per stick).",
+    "units": [
+      "cypherdj-cdj-plan-[*]",
+      "cypherdj-cdj-lauf-[*]",
+      "cypherdj-cdj-[*]-[*]",
+      "cypherdj-cdj-[*]"
+    ],
+    "art": "bei_bedarf",
+    "braucht": []
+  },
+  {
+    "id": "anwenden",
+    "titel": "Settings apply",
+    "hilfe": "The short unit that restarts the studio when you press apply on the settings page. It runs only for the moment of the restart.",
+    "units": [
+      "cypherdj-anwenden",
+      "cypherdj-anwenden[*]",
+      "cypherdj-anwenden-[a-i*]"
+    ],
+    "art": "bei_bedarf",
+    "braucht": []
+  }
+]

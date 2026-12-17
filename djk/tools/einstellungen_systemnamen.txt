@@ -1,0 +1,38 @@
+# Environment names that shipped code reads but that belong to the system or a toolchain, not to cypher-dj. The settings gate
+# (einstellungen_pruefen.py, rule 1) does not ask for a registry entry for them. One name or glob per line; `#` starts a comment.
+HOME
+PATH
+USER
+LOGNAME
+SHELL
+PWD
+TERM
+TMPDIR
+LANG
+LC_*
+DISPLAY
+WAYLAND_DISPLAY
+XDG_*
+DBUS_SESSION_BUS_ADDRESS
+PULSE_*
+PIPEWIRE_*
+LD_LIBRARY_PATH
+PYTHONPATH
+PYTHONSAFEPATH
+PYTEST_ADDOPTS
+CARGO_TARGET_DIR
+CUDA_VISIBLE_DEVICES
+OMP_NUM_THREADS
+OPENBLAS_NUM_THREADS
+TF_*
+NOTIFY_SOCKET
+WATCHDOG_USEC
+CI
+# Variables of the parent script that a sourced fragment reads (djk/start/generator.sh, djk-start, djk-doctor, djk-stop): set by the
+# script itself, never by the caller.
+I
+KERN_CUE
+KERN_MASTER
+KERN_KONFIG
+KIT_ORDNER
+ABLAGE_HOTCUES

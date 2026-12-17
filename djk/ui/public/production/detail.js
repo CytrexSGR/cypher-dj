@@ -16,6 +16,7 @@ import { HkWahl, HK_TEXT } from './envelopes.js';
 import { bindeWaveMini, waveGeruest, WAVE_TEXT } from './wave_mini_operation.js';   // Wave Editor mini: the WAVE tab of an audio clip
 import { bindeRackPanel } from './rack_device_operation.js';
 import { RACK_TEXT } from './rack_device.js';
+import { knopfAnRange } from '../bedien/button_field.js';
 import { bindeMusterFeld } from './pattern_field.js';
 import { bindeGeraetAnsicht, kannGeraetAnsicht, GERAET_TEXT } from './device_view.js';
 import { geraetText } from './track_heads.js';
@@ -23,8 +24,8 @@ import { oeffneGeraetFenster, GERAET_FENSTER_TEXT } from '../device_open.js';
 
 // Gain-Regler: Bereich aus FELDER.gain_db (Spec 6.27, −96..+24 dB), sonst schnitte er Werte ab (V2 Fix F8: vorher −36..+12, +20 dB zeigte 12)
 const GERUEST = `<div class="p-detail-kopf"><span data-d="titel">CLIP</span><span class="p-detail-info" data-d="info"></span>
-  <span class="p-detail-knoepfe"><button data-d="fenster" title="${GERAET_FENSTER_TEXT.titel}" hidden>${GERAET_FENSTER_TEXT.knopf}</button><button data-d="loop" aria-pressed="false" title="Loop the clip: repeat it up to its length, then drag the right edge (Ctrl+L)" disabled>LOOP CLIP</button><button data-d="teilen" title="Split the selected clips at the start marker (Ctrl+E)" disabled>SPLIT CLIP</button><button data-d="duplizieren" title="Duplicate the selected clips behind themselves (Ctrl+D)" disabled>DUPLICATE CLIP</button><button data-d="loeschen" title="Delete the selected clips (Del)" disabled>DELETE CLIP</button></span></div>
-<div class="p-detail-reiter" role="tablist" data-d="reiter" hidden><button role="tab" data-d="reiterclip" aria-selected="true">${HK_TEXT.reiter_clip}</button><button role="tab" data-d="reiterhk" aria-selected="false">${HK_TEXT.reiter_hk}</button><button role="tab" data-d="reiterwave" aria-selected="false" title="Edit the waveform of the clip (W)" hidden>${WAVE_TEXT.reiter}</button></div>
+  <span class="p-detail-knoepfe"><button data-d="fenster" class="tb" title="${GERAET_FENSTER_TEXT.titel}" hidden>${GERAET_FENSTER_TEXT.knopf}</button><button data-d="loop" class="tb tb-loop" aria-pressed="false" title="Loop the clip: repeat it up to its length, then drag the right edge (Ctrl+L)" disabled>LOOP CLIP</button><button data-d="teilen" class="tb" title="Split the selected clips at the start marker (Ctrl+E)" disabled>SPLIT CLIP</button><button data-d="duplizieren" class="tb" title="Duplicate the selected clips behind themselves (Ctrl+D)" disabled>DUPLICATE CLIP</button><button data-d="loeschen" class="tb tb-gefahr" title="Delete the selected clips (Del)" disabled>DELETE CLIP</button></span></div>
+<div class="p-detail-reiter chip-gruppe chip-reiter" role="tablist" data-d="reiter" hidden><button role="tab" class="chip chip-tab" data-d="reiterclip" aria-selected="true">${HK_TEXT.reiter_clip}</button><button role="tab" class="chip chip-tab" data-d="reiterhk" aria-selected="false">${HK_TEXT.reiter_hk}</button><button role="tab" class="chip chip-tab" data-d="reiterwave" aria-selected="false" title="Edit the waveform of the clip (W)" hidden>${WAVE_TEXT.reiter}</button></div>
 <div class="p-detail-leer" data-d="leer">No clip selected. Click a clip; double click on an instrument track makes a MIDI clip.</div>
 <div class="p-clip-audio" data-d="audio" hidden>
   <label>NAME <input data-f="name" maxlength="80" autocomplete="off"></label>
@@ -36,7 +37,7 @@ const GERUEST = `<div class="p-detail-kopf"><span data-d="titel">CLIP</span><spa
   <label data-d="offsetl">OFFSET <input data-f="offset_s" inputmode="decimal" autocomplete="off"> s</label>
   <label data-d="versatzl" hidden>OFFSET <input data-f="versatz_beats" inputmode="decimal" autocomplete="off" title="Which beat of the warp plays at the clip start"> beats</label>
   <div class="p-warp" data-d="warp">
-    <button data-d="warpknopf" aria-pressed="false" title="Warp: play the clip in the project tempo. RE-PITCH: the pitch follows the tempo, like a record">WARP</button>
+    <button data-d="warpknopf" class="tb" aria-pressed="false" title="Warp: play the clip in the project tempo. RE-PITCH: the pitch follows the tempo, like a record">WARP</button>
     <select class="p-warp-modus" data-d="warpmodus" title="Warp mode. RE-PITCH: the pitch follows the tempo, like a record. BEATS: drums, each hit starts on its beat and keeps its shape. COMPLEX: whole tracks, the pitch stays. TONES: tonal material, finer grains" disabled>
       <option value="repitch">RE-PITCH</option><option value="beats">BEATS</option><option value="complex">COMPLEX</option><option value="tones">TONES</option></select>
     <label title="Where the grid beat falls on a hit. AS IN THE MATERIAL: the markers play as stored, a beat map sits a few milliseconds behind the attack, laid back. ON THE HIT: every marker snaps to the attack next to it, the hit lands on the grid, tight. The stored markers stay untouched, so you can switch back at any time">TARGET <select class="p-warp-modus" data-d="warpziel" disabled><option value="material">As in the material</option><option value="anschlag">On the hit</option></select></label>
@@ -46,9 +47,9 @@ const GERUEST = `<div class="p-detail-kopf"><span data-d="titel">CLIP</span><spa
       <label title="Transient Envelope: 100 keeps each slice whole, lower values fade it out sooner">TRANSIENT ENVELOPE <input data-d="beatshuelle" inputmode="numeric" autocomplete="off"></label>
     </span>
     <label class="p-warp-ton">TRANSPOSE <input data-d="transpose" inputmode="numeric" autocomplete="off" title="Semitones, whole numbers from -12 to 24. Takes effect after a moment (the clip is re-rendered ahead of time)" disabled> st</label><label class="p-warp-ton">DETUNE <input data-d="detune" inputmode="decimal" autocomplete="off" title="Cents" disabled> ct</label><span class="p-warp-info" data-d="warpinfo"></span>
-    <span class="p-warp-tempo"><button data-d="tempo2" title="Double the tempo of the whole warp: the same piece of the track takes twice as many beats, so the clip gets twice as long" disabled>×2</button><button data-d="tempohalb" title="Halve the tempo of the whole warp: the clip gets half as long" disabled>:2</button><button data-d="projekttempo" title="Set the project tempo to the tempo of this clip, so the clip plays at its own speed" disabled>SET PROJECT TEMPO</button></span>
+    <span class="p-warp-tempo"><button data-d="tempo2" class="tb" title="Double the tempo of the whole warp: the same piece of the track takes twice as many beats, so the clip gets twice as long" disabled>×2</button><button data-d="tempohalb" class="tb" title="Halve the tempo of the whole warp: the clip gets half as long" disabled>:2</button><button data-d="projekttempo" class="tb" title="Set the project tempo to the tempo of this clip, so the clip plays at its own speed" disabled>SET PROJECT TEMPO</button></span>
   </div>
-  <div class="p-noten-aktion" data-d="notenaktion"><button data-d="notenknopf" title="Detect the notes of this clip">DETECT NOTES</button><input type="number" class="p-noten-staerke" data-d="notenstaerke" min="0" max="100" step="5" value="100" aria-label="Quantise and snap strength in percent"><label class="p-noten-form" hidden>Vibrato <input data-d="notenvib" type="range" min="0" max="400" step="5" value="100" aria-label="Vibrato in percent"></label><label class="p-noten-form" hidden>Drift <input data-d="notendrift" type="range" min="0" max="400" step="5" value="100" aria-label="Drift in percent"></label><progress class="p-noten-balken" data-d="notenbalken" max="100" value="0" hidden></progress><button data-d="notenabbruch" title="Cancel the note detection" hidden>CANCEL</button></div>
+  <div class="p-noten-aktion" data-d="notenaktion"><button data-d="notenknopf" class="tb" title="Detect the notes of this clip">DETECT NOTES</button><input type="number" class="p-noten-staerke" data-d="notenstaerke" min="0" max="100" step="5" value="100" aria-label="Quantise and snap strength in percent"><label class="p-noten-form" hidden>Vibrato <input data-d="notenvib" type="range" min="0" max="400" step="5" value="100" aria-label="Vibrato in percent"></label><label class="p-noten-form" hidden>Drift <input data-d="notendrift" type="range" min="0" max="400" step="5" value="100" aria-label="Drift in percent"></label><progress class="p-noten-balken" data-d="notenbalken" max="100" value="0" hidden></progress><button data-d="notenabbruch" class="tb" title="Cancel the note detection" hidden>CANCEL</button></div>
   <div class="p-warp-editor" data-d="editor" hidden>
     <div class="p-warp-editor-leiste"><span class="p-warp-info" data-d="segment"></span><span class="p-roll-hilfe">Double click: add or delete a marker · drag: move it (Shift: move its beat) · right click: menu · wheel: scroll · Ctrl+wheel: zoom</span></div>
     <canvas class="p-warp-canvas" data-d="editorcanvas" tabindex="0" aria-label="Warp editor"></canvas>
@@ -179,6 +180,7 @@ export function bindeDetail(ctx) {
     });
   }
   const regler = d('gainregler');
+  knopfAnRange(regler, { klasse: 'knopf-klein' });   // the clip gain is a small master knob over the range input (its double click resets to 0 dB below)
   // V2 Fix-Runde 2 H6: ein neuer Serverstand überschreibt den Regler nur nicht, solange er bedient wird (Zeiger gedrückt oder Eingabe läuft);
   // bloßer Fokus schützt nicht mehr (vorher zeigte ein Regler mit Fokus weiter den alten Wert, −6-dB-Clip mit 12). Danach zeigt er den Serverwert.
   let bedient = false, wertBeimDruck = null;

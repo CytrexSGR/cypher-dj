@@ -343,5 +343,39 @@ int main() {
     }
     PRUEF(cache.eintraege() == 0 && konto.gesperrt() == 0);
   }
+  {  // 8 (t_7e48295c): a project switch. Playback A holds ~60 % of arr_budget (the kern plays it); loading playback B (other audio, ~60 % too) must be accepted: the outgoing
+     // playback no longer counts against the new one. Playback C names A's audio again plus a new one (together ~120 %): refused, the shared audio is not "outgoing" for it.
+    const int64_t kb = 5 * (F * 8) / 3;   // arr_budget: one audio is 60 % of it
+    const std::string b8 = o.audio('b', F);
+    o.wiedergabe(81, "{\"nr\":1,\"art\":\"audio\",\"clips\":[" + o.clip("c1", 0.0, 1.0, a, F) + "]}");
+    o.wiedergabe(82, "{\"nr\":1,\"art\":\"audio\",\"clips\":[" + o.clip("c1", 0.0, 1.0, b8, F) + "]}");
+    o.wiedergabe(83, "{\"nr\":1,\"art\":\"audio\",\"clips\":[" + o.clip("c1", 0.0, 1.0, a, F) + "," + o.clip("c2", 1.0, 1.0, b8, F) + "]}");
+    o.wiedergabe(84, "{\"nr\":1,\"art\":\"audio\",\"clips\":[" + o.clip("c1", 0.0, 1.0, b8, F) + "," + o.clip("c2", 1.0, 1.0, a, F) + "]}");   // 8b: the new audio first, the shared one second
+    cdj::SpeicherKonto konto(100LL << 20);
+    cdj::ArrLader lader(o.pfad, &konto, kb, false);
+    auto r = std::make_unique<cdj::ArrLaderRinge>();
+    auto lade = [&](int64_t id, int64_t nr) {
+      cdj::ArrErgebnis e{};
+      PRUEF(r->auftraege.schiebe(auftrag(id, nr)));
+      lader.einmal(*r);
+      PRUEF(r->ergebnisse.hole(e));
+      return e;
+    };
+    cdj::ArrErgebnis ea = lade(81, 81);
+    PRUEF(ea.snap && ea.grund[0] == '\0');
+    cdj::ArrErgebnis ec = lade(83, 83);   // A is out in the kern; A + B together would be 120 %
+    PRUEF(!ec.snap && !std::strcmp(ec.grund, "zu_gross"));
+    cdj::ArrErgebnis ed = lade(84, 84);   // 8b: B first, A's audio second: at B's check A still looks outgoing; after the load it is shared and must be refused
+    PRUEF(!ed.snap && !std::strcmp(ed.grund, "zu_gross"));
+    cdj::ArrErgebnis eb = lade(82, 82);   // B alone replaces A: accepted although A is still loaded
+    PRUEF(eb.snap && eb.grund[0] == '\0');
+    PRUEF(lader.cache().eintraege() == 2);   // A is still mapped (the kern may play it until the swap): no early free
+    PRUEF(r->rueckgabe.schiebe(ea.snap));   // the swap happened: A comes back through the ring
+    lader.einmal(*r);
+    PRUEF(lader.cache().eintraege() == 1 && lader.cache().gesperrt() == F * 8);
+    PRUEF(r->rueckgabe.schiebe(eb.snap));
+    lader.einmal(*r);
+    PRUEF(lader.cache().eintraege() == 0 && konto.gesperrt() == 0);
+  }
   PRUEF_ENDE();
 }

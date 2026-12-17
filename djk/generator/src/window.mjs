@@ -2,7 +2,9 @@
 // 1 Zyklus = 1 Takt = proTakt Beats (4 ohne Angabe, wie archiv/vor-aufraeumen-2026-12-07:proben/06-erzeuger-muster/uhr/sender.mjs; Plan studio-taktart: n/4 -> n).
 import { noteFuer } from './kit.mjs';
 import { SCOPE } from './strudel.mjs';
-import { PARAMETER, PARAMETER_KIT, BEKANNT_MIDI, BEKANNT_KIT, CC_FELDER, ccWirkt, feldZiel } from './fields_bekannt.mjs';
+import { PARAMETER, PARAMETER_KIT, BEKANNT_MIDI, BEKANNT_KIT, CC_FELDER, PRIORITAET, ccWirkt, feldZiel } from './fields_bekannt.mjs';
+import { kitPaare } from './kit_paare.mjs';
+import { humanisiere } from './humanize.mjs';
 import { ERZ_PARAMETER } from '../../contract/osc_addresses.ts';
 import { feldParameter, alsTabelle } from './fields_file.mjs';
 
@@ -29,14 +31,28 @@ export function ccEintrag(v, beat) {
   return { beat, cc, wert: Math.min(1, Math.max(0, w)) };
 }
 
-// Studio S5: MIDI-Note aus einem Strudel-Wert (note als Zahl oder Name, freq, sonst n ohne s); außerhalb 0..127 → null.
-export function midiNote(v) {
+// The rounded pitch of a Strudel value (note as a number or name, freq, else n), or null when it has none. Without `nMitS` an `n` beside an `s` is a sound index
+// (s("bd").n(2): not a pitch, the rule of the pattern facts and clips); with `nMitS` (an instrument stream: n(5).s("piano") is the note 5, the sound name picks
+// nothing there) it counts. Not range checked: a pitch outside 0..127 is reported as `ausserhalb`, not as an unknown sound.
+export function midiNoteRoh(v, nMitS = false) {
   if (v == null || typeof v !== 'object') return null;
-  let x = v.note ?? (v.freq != null ? SCOPE.freqToMidi(Number(v.freq)) : (v.s == null ? v.n : undefined));
+  let x = v.note ?? (v.freq != null ? SCOPE.freqToMidi(Number(v.freq)) : (v.s == null || nMitS ? v.n : undefined));
   if (typeof x === 'string') x = SCOPE.noteToMidi(x);
   x = Math.round(Number(x));
-  return Number.isInteger(x) && x >= 0 && x <= 127 ? x : null;
+  return Number.isInteger(x) ? x : null;
 }
+// Studio S5: MIDI-Note aus einem Strudel-Wert; außerhalb 0..127 → null.
+export function midiNote(v, nMitS = false) {
+  const x = midiNoteRoh(v, nMitS);
+  return x !== null && x >= 0 && x <= 127 ? x : null;
+}
+
+// Adds `wert` to the pair of `code` in `param`, or appends the pair when the event has none (a pattern's own .nudge() and the humanize offset share one pair).
+const addiere = (param, code, wert) => {
+  const p = param.find((x) => x[0] === code);
+  if (p) p[1] += wert;
+  else param.push([code, wert]);
+};
 
 // proTakt: default for plan entries without their own `proTakt` (an entry keeps the cycle it was planned with).
 // tabelle: the field table of felder.json (fields_file.mjs; the old filterziel mapping is accepted and converted). On an instrument stream every field the table
@@ -48,6 +64,7 @@ export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
   const ccs = [];
   const ccAn = ccWirkt(kit?.midi, tabelle);
   const unbekannt = new Set();
+  const ausserhalb = new Set();
   const felder = new Set();
   const ueberzaehlig = new Set();
   for (let k = 0; k < plan.length; k++) {
@@ -66,16 +83,23 @@ export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
       if (!h.hasOnset()) continue;
       const beat = Number(h.whole.begin) * pt;
       if (beat < sa - 1e-9 || beat >= sb - 1e-9) continue;
-      const note = kit?.midi ? midiNote(h.value) : noteFuer(kit, h.value);
+      const note = kit?.midi ? midiNote(h.value, true) : noteFuer(kit, h.value);
       if (note == null) {
         if (cc) continue;   // ccn/ccv without a note is a CC, not an unknown sound
+        if (kit?.midi) {   // a pitch outside 0..127 is dropped for that reason, not as "unknown in the kit"
+          const roh = midiNoteRoh(h.value, true);
+          if (roh !== null) { ausserhalb.add(String(roh)); continue; }
+        }
         unbekannt.add(String(h.value?.s ?? JSON.stringify(h.value)));
         continue;
       }
-      const g = kit?.midi   // Studio S5: wie Strudels MIDI-Ausgabe (midi.mjs:387): velocity (0,9) × gain
-        ? Number(h.value?.velocity ?? 0.9) * Number(h.value?.gain ?? 1)
-        : Number(h.value?.gain ?? h.value?.velocity ?? 1);
+      // Studio S5: on an instrument stream like Strudel's MIDI output (midi.mjs:387): velocity (0,9) × gain. Rack W2-D: on a kit stream velocity is its own field
+      // (default 1) and gain goes as the tail pair 101 (the core multiplies pad gain x velocity x gain, as superdough does); before, gain replaced velocity.
+      const g = kit?.midi ? Number(h.value?.velocity ?? 0.9) * Number(h.value?.gain ?? 1) : Number(h.value?.velocity ?? 1);
+      // gain(0) is silence: a MIDI host clamps velocity 0 to 1 (a quiet note instead of none), so a note that rounds to velocity 0 is not sent
+      if (kit?.midi && Math.round(Math.min(1, Math.max(0, Number.isFinite(g) ? g : 1)) * 127) < 1) continue;
       const param = [];
+      let velocity = Math.min(1, Math.max(0, Number.isFinite(g) ? g : 1));
       const v = h.value;
       const gib = (name, vorgabe) => {
         const w = v?.[name] == null ? NaN : Number(v[name]);
@@ -101,6 +125,14 @@ export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
           param.push([ERZ_PARAMETER.laenge_beats, ((e0 - b0) / Math.abs(sp)) * pt]);
           bekannt = new Set([...BEKANNT_KIT, 'unit']);
         }
+        param.push(...kitPaare(v));
+        // Rack W3-B: humanize of the sound (kit.json humanize_ms / humanize_vel): a deterministic offset of velocity and, as seconds on the nudge pair, of the onset
+        const hm = kit?.humanize?.get(note);
+        if (hm) {
+          const o = humanisiere(hm, beat, note, plan[k].nr, velocity);
+          velocity = o.velocity;
+          if (o.nudge > 0) addiere(param, ERZ_PARAMETER.nudge, o.nudge);
+        }
         const halbton = midiNote(v);
         if (halbton != null && (v.note != null || v.freq != null) && halbton !== 36) param.push([ERZ_PARAMETER.halbton, halbton - 36]);
         const klipp = Number(v?.clip ?? v?.legato);
@@ -117,13 +149,41 @@ export function ereignisse(plan, kit, a, b, proTakt = 4, tabelle = null) {
         for (const n of f.ueber) ueberzaehlig.add(n);
       }
       if (v && typeof v === 'object') for (const f of Object.keys(v)) if (!bekannt.has(f) && !f.startsWith('_') && !(kit?.midi && feldZiel(tabelle, f))) felder.add(f);  // _slices u. a.: Strudel-intern
-      evs.push({ beat, note, dauer,
-        velocity: Math.min(1, Math.max(0, Number.isFinite(g) ? g : 1)), muster: plan[k].nr, param });
+      evs.push({ beat, note, dauer, velocity, muster: plan[k].nr, param });
     }
   }
   evs.sort((x, y) => x.beat - y.beat || x.note - y.note);
   ccs.sort((x, y) => x.beat - y.beat || x.cc - y.cc);
-  return { evs, ccs, unbekannt, felder, ueberzaehlig };
+  return { evs, ccs, unbekannt, felder, ueberzaehlig, ausserhalb };
+}
+
+// Rack W2-D: an event with up to 12 more pairs makes a beat too big for one bundle, and two bundles for one window replace each other in the core (Erzeuger::fenster
+// drops the earlier events of [ab, bis)), so a beat cannot be split. Instead the pairs of lowest priority (PRIORITAET, last = first to go) of the events of an
+// overflowing beat are dropped, one at a time, until the beat fits; the pairs of the structure (begin, end, speed, halbton ...) and the knobs and CCs of an
+// instrument are never touched. Mutates evs; returns the number of pairs dropped. What does not fit even without pairs is left for teile() to refuse.
+const RANG = new Map(PRIORITAET.map((n, i) => [ERZ_PARAMETER[n], i]));
+export function passeAn(evs, ccs = [], budget = EV_BUDGET) {
+  let weg = 0;
+  const gruppen = new Map();
+  for (const e of evs) {
+    if (!gruppen.has(e.beat)) gruppen.set(e.beat, []);
+    gruppen.get(e.beat).push(e);
+  }
+  for (const [beat, g] of gruppen) {
+    let summe = g.reduce((s, e) => s + evGroesse(e), 0) + CC_GROESSE * ccs.filter((c) => c.beat === beat).length;
+    if (summe <= budget) continue;
+    const kandidaten = [];
+    g.forEach((e, i) => { for (const p of e.param) if (RANG.has(p[0])) kandidaten.push({ e, p, rang: RANG.get(p[0]), i }); });
+    kandidaten.sort((x, y) => y.rang - x.rang || y.i - x.i);
+    for (const k of kandidaten) {
+      if (summe <= budget) break;
+      const vor = evGroesse(k.e);
+      k.e.param.splice(k.e.param.indexOf(k.p), 1);
+      summe -= vor - evGroesse(k.e);
+      weg++;
+    }
+  }
+  return weg;
 }
 
 // Splits [a, b) into gapless sub-windows whose /erz/ev and /erz/cc together take at most `budget` bytes; cuts fall only between different beats.

@@ -1,23 +1,33 @@
 /* Machine place: compact frame. */
+/* THEME of the machine housings (RB-338, TAKT-16, LOWLINE, RAWLINE): one set of tokens, no hex per device. A style is another set of values (bedien/README.md rule 2).
+   Keys are the master key (bedien/key.css), knobs and faders the master knob and fader; what is on takes --farbe of the place. */
+:root {
+  --ma-sektion-grund: var(--panel2, #1c1f27);   /* a section / row box of a housing */
+  --ma-sektion-rand: color-mix(in srgb, var(--line, #2a2d36) 70%, var(--dim, #8a8d98));
+  --ma-sektion-radius: 6px;
+  --ma-tief: var(--panel, #16181e);              /* sunk fields: graph, form preview */
+  --ma-licht: var(--warn, #ffb020);              /* the running light, the pass limit, an accent step */
+  --ma-lock: var(--kill, #ff5a1f);               /* parameter lock mark */
+  --ma-sel: #4fd0ff;                             /* selected / held step */
+}
 .maschplatz { overflow: auto; padding: 8px 10px; gap: 8px; display: flex; flex-direction: column; }
 .maschplatz[hidden] { display: none; }
 :is(.maschplatz, .ma-panel, .w-maschine) .ma-kopf { display: flex; gap: 8px; align-items: baseline; }
 :is(.maschplatz, .ma-panel, .w-maschine) .ma-buchstabe { font-weight: 700; }
 :is(.maschplatz, .ma-panel, .w-maschine) .ma-gruppe { opacity: .7; flex: 1; }
 :is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-bank, .rb-bank) { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
-:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster) { padding: 6px 0; opacity: .55; }
-:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).voll { opacity: 1; background: var(--ma-farbe, #888); color: #000; }
-:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).spielt {
-  opacity: 1;
-  background: var(--ma-farbe, #fff);
-  color: #000;
-  box-shadow: 0 0 8px var(--ma-farbe, #fff);
-}
-:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).wartend { opacity: 1; animation: ma-blink .5s steps(2, jump-none) infinite; }
-:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).bearbeitet { outline: 2px solid currentColor; outline-offset: 1px; }
-:is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).spielt.aendert { outline: 2px dashed currentColor; outline-offset: 1px; }
+/* pattern bank (ma-muster, rb-muster, tg-muster, ll-muster): the master key (.tb .tb-fuellt). Own colour of a pattern (--ma-farbe, the colour of its loop cell) or the
+   colour of the place. empty = dim, filled = rim and text in the colour, playing = filled with a glow, waiting / source = blinking, edit target = outline. */
+:is(.ma-muster, .rb-muster, .tg-muster, .ll-muster) { --tb-farbe: var(--ma-farbe, var(--farbe, var(--a))); padding: 0; font-variant-numeric: tabular-nums; }
+:is(.ma-muster, .rb-muster, .tg-muster, .ll-muster).leer { opacity: .6; }
+:is(.ma-muster, .rb-muster, .tg-muster, .ll-muster).voll { color: var(--tb-farbe); border-color: color-mix(in srgb, var(--tb-farbe) 45%, var(--tb-rand)); }
+:is(.ma-muster, .rb-muster, .tg-muster, .ll-muster).spielt { background: var(--tb-farbe); border-color: var(--tb-farbe); color: var(--tb-text-an);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--tb-farbe) 60%, transparent); }
+:is(.ma-muster, .rb-muster, .tg-muster, .ll-muster):is(.wartend, .quelle) { animation: tb-blinken .5s steps(2) infinite; }
+:is(.ma-muster, .rb-muster, .tg-muster, .ll-muster).bearbeitet { outline: 2px solid var(--tb-text); outline-offset: 1px; }
+:is(.ma-muster, .rb-muster, .tg-muster, .ll-muster).spielt.aendert { outline-style: dashed; }
 :is(.maschplatz, .ma-panel, .w-maschine) .ma-steuer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-:is(.maschplatz, .ma-panel, .w-maschine) .ma-steuer button.an { background: #e6e628; color: #000; }
+:is(.maschplatz, .ma-panel, .w-maschine) .ma-steuer button.an:not(.tb) { background: var(--farbe, var(--a)); color: var(--tb-text-an, #0e0f12); }
 :is(.maschplatz, .ma-panel, .w-maschine) .ma-stopp.wartend { animation: ma-blink .5s steps(2, jump-none) infinite; }
 :is(.maschplatz, .ma-panel, .w-maschine) .ma-raster { display: inline-flex; gap: 2px; }
 @keyframes ma-blink { 50% { opacity: .25; } }
@@ -31,18 +41,17 @@
   gap: 2px;
   padding: 4px;
   background: var(--panel, #222);
-  border: 1px solid #555;
+  border: 1px solid var(--ma-sektion-rand);
 }
 .ma-wahl button { text-align: left; white-space: nowrap; }
 /* Machine pop-up. */
 .ma-overlay { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .55); }
 .ma-panel { position: absolute; inset: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; box-sizing: border-box;
-  padding: 12px 40px 12px 14px; overflow: auto; background: var(--panel, #1b1b1b); border: 1px solid #555; }
+  padding: 12px 40px 12px 14px; overflow: auto; background: var(--panel, #1b1b1b); border: 1px solid var(--ma-sektion-rand); }
 .ma-panel .ma-zu { position: absolute; top: 6px; right: 8px; }
 .ma-panel .ma-rahmen { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
 .ma-panel .ma-spuren { display: flex; flex-wrap: wrap; gap: 4px; }
 .ma-panel .ma-spuren[hidden] { display: none; }
-.ma-panel .ma-spur.an { background: #e6e628; color: #000; }
 .ma-panel .ma-face { flex: 1; min-height: 120px; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; }
 .ma-panel .ma-face-text { opacity: .6; }
 /* RB-338 face: the stacked box. Unit rows on the left (left column | middle | strip), the master column at the far right. */
@@ -50,7 +59,7 @@
 .rb-einheiten { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
 .rb-einheit-box { display: flex; }
 .rb-face { display: flex; flex-direction: column; gap: 10px; outline: none; }
-.rb-einheit { flex: 1; flex-direction: row; align-items: stretch; gap: 10px; min-width: 0; padding: 8px; background: #232323; border: 1px solid #444; }
+.rb-einheit { flex: 1; flex-direction: row; align-items: stretch; gap: 10px; min-width: 0; padding: 8px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); }
 .rb-spalte { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rb-spalte-links { flex: 0 0 220px; }
 .rb-spalte-mitte { flex: 1; }
@@ -60,30 +69,26 @@
 .rb-spalte-links .rb-muster { padding: 4px 0; font-size: 11px; }
 .rb-spalte-links .rb-links { flex-direction: row; }
 .rb-werkzeuge { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; align-content: center; }
-.rb-spalte-mitte .rb-schritt { min-height: 40px; padding: 4px 0; }
 .rb-spalte-mitte .rb-knoepfe { gap: 10px; }
-.rb-schritte { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
-.rb-schritt { display: flex; flex-direction: column; align-items: center; padding: 8px 0; min-height: 52px; }
-.rb-schritt .rb-name { font-weight: 700; }
-.rb-schritt .rb-marken { font-size: 10px; opacity: .8; min-height: 12px; }
-.rb-schritt[data-gate="note"] { background: #3a3a1a; }
-.rb-schritt.gewaehlt { outline: 2px solid #e6e628; outline-offset: 1px; }
-.rb-schritt.aus { opacity: .25; }
-.rb-schritt.laeuft { box-shadow: inset 0 0 0 3px #ff5a36; }
+.rb-schritte { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rb-bereich-reihe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.rb-seiten { display: flex; gap: 3px; }
+.rb-seite { min-width: 26px; }   /* the page keys are master keys (.tb .tb-klein): the lit pages take the colour of the place */
+.rb-schritt-slot { min-width: 0; }
+.rb-einheit .sz-raster { --sz-hoehe: 38px; --sz-luecke: 3px; }
+.rb-einheit .rb-name { font-weight: 700; font-size: 12px; }
 .rb-bearbeiten { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.rb-rec-reihe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
-.rb-rec.an { background: #e0281c; color: #fff; }
-.rb-face button.rb-rec.an { background: #e0281c; color: #fff; }
 .rb-len:disabled { opacity: .5; }
 .rb-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.rb-shuffle.an { background: var(--rb-an, #c9772b); color: #111; }
 .rb-klavier { display: flex; gap: 2px; }
 .rb-taste { min-width: 34px; padding: 10px 2px; background: #ddd; color: #000; }
 .rb-taste.schwarz { background: #222; color: #ddd; }
-.rb-taste.an { outline: 2px solid #e6e628; }
+.rb-taste.an { outline: 2px solid var(--farbe, var(--a)); }
 .rb-oktave, .rb-gates { display: inline-flex; gap: 4px; align-items: center; }
-.rb-face button.an { background: #e6e628; color: #000; }
+.rb-face button.an:not(.tb) { background: var(--farbe, var(--a)); color: var(--tb-text-an, #0e0f12); }   /* keys that are not master keys yet; a master key takes its own colour */
 .rb-len { width: 4em; }
+select.rb-len { width: 5em; }
+select.rb-grid { width: 5em; }
 .rb-knoepfe { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
 .rb-knopf-box { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
 .rb-knopf-name { font-size: 10px; letter-spacing: .05em; }
@@ -92,56 +97,63 @@
 /* TAKT face. */
 .tk-face { display: flex; flex-direction: column; gap: 10px; outline: none; width: 100%; }
 .tk-kopf { display: flex; gap: 16px; font-family: monospace; letter-spacing: .08em; opacity: .85; }
-.tk-trigs { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
-.tk-trig { min-height: 56px; padding: 6px 0; font-size: 11px; opacity: .9; }
-.tk-trig.an { background: #e6e628; color: #000; opacity: 1; }
-.tk-trig.gehalten { outline: 2px solid #4fd0ff; outline-offset: 1px; }
-.tk-trig.lock { box-shadow: inset 0 -4px 0 #ff5a36; }
-.tk-trig.aus { opacity: .25; }
+/* the trig keys are master steps (bedien/schritt.css: .sz on every key, .sz-vars on the row): look, running light and the states an, aus, gewaehlt (= a held trig), lauf come from there */
+.tk-trigs { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; --sz-hoehe: 56px; --sz-luecke: 3px; }
+.tk-trig { padding: 6px 0; font-size: 11px; }
+.tk-trig.an { color: var(--sz-text); }
+.tk-trig.lock:not(.lauf) { box-shadow: inset 0 -4px 0 var(--ma-lock); }   /* the running light (box-shadow of the master) wins over the lock mark */
 .tk-trig.verdeckt { background: #5a5a2a; color: #aaa; opacity: .55; }
 .tk-trig.euklid { background: #4fe08a; color: #000; opacity: 1; }
 .tk-euklid-streifen { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .tk-euklid-streifen[hidden] { display: none; }
 .tk-euklid-streifen input { width: 5em; }
-.tk-trig.laeuft { box-shadow: inset 0 0 0 3px #ff5a36; }
+/* beat marks of the 16 keys: a bar start / beat / 1/8 note gets a top rule (1/16: keys 4, 8, 12; 1/32: 8 beat, 4 and 12 eighth); the running light is the master's (.lauf) */
+.tk-trig.tk-takt { border-top: 3px solid color-mix(in srgb, var(--sz-text, #fff) 80%, transparent); }
+.tk-trig.tk-viertel { border-top: 3px solid color-mix(in srgb, var(--sz-text, #fff) 50%, transparent); }
+.tk-trig.tk-achtel { border-top: 2px dotted color-mix(in srgb, var(--sz-text, #fff) 40%, transparent); }
+.tk-kopf-grid { color: var(--ma-sel); }
 .tk-seiten, .tk-pseiten, .tk-lenspeed { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.tk-seite { min-width: 28px; }
-.tk-seite.an, .tk-pseite.an { background: #e6e628; color: #000; }
+.tk-seite { min-width: 28px; }   /* master key (.tb .tb-klein) */
 .tk-seite.aus { opacity: .25; }
 .tk-seite.blinkt { animation: ma-blink 1s steps(2) infinite; }
 .tk-len { width: 4em; }
+select.tk-len { width: 5em; }
 .tk-feld { display: inline-flex; flex-direction: column; gap: 2px; font-size: 10px; letter-spacing: .05em; }
 .tk-trigseite { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
 .tk-trigseite[hidden], .tk-knoepfe[hidden], .tk-vfad[hidden] { display: none; }
 .tk-knopf-box { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 64px; }
 .tk-knopf-name { font-size: 10px; letter-spacing: .05em; }
-.tk-knoepfe { min-height: 90px; }
+.tk-knopf-wert, .kz-wert { font-family: monospace; font-size: 10px; opacity: .85; min-height: 1.2em; white-space: nowrap; }   /* the readout, as .ll-wert of the LOWLINE knobs */
+.tk-knoepfe { display: contents; }
 .tk-hinweis { margin: 0; font-size: 12px; opacity: .75; }
-.tk-pknoepfe { display: flex; flex-wrap: wrap; gap: 16px; min-height: 90px; }
-.tk-pknoepfe[hidden] { display: none; }
-.tk-knopf-box.lock .knopf { box-shadow: 0 0 0 2px #ff5a36; border-radius: 50%; }
+.tk-pknoepfe { display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: flex-start; }
+.tk-gruppen { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; min-width: 0; }
+.tk-sektion { display: flex; flex-direction: column; gap: 6px; padding: 7px 10px 8px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); border-radius: var(--ma-sektion-radius); min-width: 0; }
+.tk-sektion[hidden] { display: none; }
+.tk-sektion-name { font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--farbe, var(--a)); }
+.tk-gruppen .tk-hinweis { flex: 0 0 100%; }
+.tk-knopf-box.lock .knopf { box-shadow: 0 0 0 2px var(--ma-lock); border-radius: 50%; }
 .tk-knopf-box.nicht-lockbar { opacity: .75; }
 /* Mixer strip (channel.js): a unit strip and the master column. */
-.kz { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 8px; width: 118px; box-sizing: border-box; background: #1f1f1f;
-  border: 1px solid #444; }
-.kz-master { width: 130px; height: 100%; background: #26262a; }
+.kz { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 8px; width: 118px; box-sizing: border-box; background: var(--ma-sektion-grund);
+  border: 1px solid var(--ma-sektion-rand); }
+.kz-master { width: 130px; height: 100%; }
 .rb-master-spalte { display: flex; flex: 0 0 auto; }
 .kz-kopf { font-weight: 700; letter-spacing: .08em; font-size: 12px; }
-.kz-box { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.kz-box { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 52px; }
 .kz-box .knopf { width: 34px; height: 34px; }
 .kz-name, .kz-gruppen-name { font-size: 10px; letter-spacing: .05em; opacity: .85; }
 .kz-reihe { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-.kz-gruppe { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; border: 1px solid #3a3a3a; width: 100%;
+.kz-gruppe { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--ma-sektion-rand); width: 100%;
   box-sizing: border-box; }
-.kz-fader { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 120px; margin: 0; }
+.kz-fader { writing-mode: vertical-lr; direction: rtl; --fader-richtung: to top; --fader-strich-form: calc(100% - 8px) 2px; width: 22px; height: 120px; margin: 0; }   /* vertical range input: groove and cap line run upwards (bedien/bedien.css) */
 .kz-master .kz-fader { height: 200px; }
-.kz button.an { background: #e6e628; color: #000; }
-.kz-mute.an { background: #ff5a36; color: #000; }
+/* the strip keys are master keys: MUTE has the function colour (.tb-mute), ON and the filter mode take the colour of the place */
 .kz .knopf.gesperrt { opacity: .35; cursor: not-allowed; }
 /* Compact DJ place of an RB-338: one row per unit (slot, MUTE, MIX, four live knobs). */
 .ma-einheiten { display: flex; flex-direction: column; gap: 6px; }
 .ma-einheiten[hidden] { display: none; }
-.ma-einheit { display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: #232323; border: 1px solid #444; }
+.ma-einheit { display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); }
 .ma-einheit-kopf { display: flex; gap: 6px; align-items: baseline; flex: 0 0 52px; font-weight: 700; letter-spacing: .06em; }
 .ma-einheit-lauf { min-width: 1.2em; opacity: .85; }
 .ma-einheit-kanal { display: flex; flex: 0 0 auto; }
@@ -151,15 +163,14 @@
 .ma-knopf-name { font-size: 10px; letter-spacing: .05em; }
 .kz-kompakt { flex-direction: row; width: auto; padding: 0; gap: 8px; background: none; border: 0; }
 .kz-kompakt .kz-kopf, .kz-kompakt .kz-reihe:empty { display: none; }
-.kz-kompakt .kz-fader { writing-mode: horizontal-tb; direction: ltr; width: 90px; height: 18px; }
+.kz-kompakt .kz-fader { writing-mode: horizontal-tb; direction: ltr; --fader-richtung: to right; --fader-strich-form: 2px calc(100% - 8px); width: 90px; height: 18px; }
 .ma-kette, .rb-kette, .ma-einheit-kette, .ma-kopie, .rb-kopie { font-variant-numeric: tabular-nums; letter-spacing: .04em; }
 .ma-kette:is(button), .rb-kette { white-space: nowrap; }
 .ma-kette:is(span), .ma-einheit-kette { opacity: .85; font-weight: 600; }
-.ma-kette.an, .rb-kette.an, .ma-kopie.an, .rb-kopie.an { background: #d9a400; color: #000; }
-.rb-face button.rb-kette.an, .rb-face button.rb-kopie.an { background: #d9a400; color: #000; }
 :is(.maschplatz, .ma-panel, .w-maschine) :is(.ma-muster, .rb-muster).quelle { opacity: 1; animation: ma-blink .5s steps(2, jump-none) infinite; }
 /* TAKT-16 face in the housing: track column | face | track strip and master. The column scrolls inside itself when 16 rows do not fit. */
 .tg-gehaeuse { display: flex; gap: 8px; align-items: stretch; width: 100%; min-width: 0; min-height: 0; max-height: 100%; }
+.tg-gehaeuse:focus { outline: none; }   /* tabindex -1: a click on a blank spot keeps the focus for Ctrl+Z */
 .tg-spalte { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
 .tg-links { flex: 0 0 230px; overflow-y: auto; max-height: 100%; }
 .tg-mitte { flex: 1; overflow-x: auto; }
@@ -168,34 +179,104 @@
 .tg-rechts [hidden] { display: none; }   /* an RB-338 track of a free box: the unit has its own head, REC, bank and strip */
 .tg-mitte-box { display: flex; min-width: 0; }
 .ma-spur-spalte { display: flex; flex-direction: column; gap: 2px; }
-.ma-spur-zeile { display: flex; align-items: center; gap: 6px; padding: 2px 4px; background: #232323; border: 1px solid #444; cursor: pointer; }
-.ma-spur-zeile.an { border-color: #e6e628; background: #2e2e1a; }
+.ma-spur-zeile { display: flex; align-items: center; gap: 6px; padding: 2px 4px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); cursor: pointer; }
+.ma-spur-zeile.an { border-color: var(--farbe, var(--a)); background: color-mix(in srgb, var(--farbe, var(--a)) 15%, var(--bg, #0e0f12)); }
 .ma-spur-name { flex: 0 0 26px; font-weight: 700; font-size: 11px; }
 .ma-spur-lauf { flex: 0 0 18px; text-align: center; font-size: 11px; opacity: .85; }
 .ma-spur-lauf.wartend { animation: ma-blink 0.6s steps(2) infinite; }
 .ma-spur-streifen { flex: 1; min-width: 0; }
 .ma-spur-zeile .kz-fader { width: 70px; }
 @keyframes ma-blink { 50% { opacity: .2; } }
-.tg-rec-reihe { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.tg-rec.an { background: #e0281c; color: #fff; }
 /* TAKT housing: the track bank (two rows of 8) and its latches under the track head */
 .tg-bank-block { flex: 0 0 100%; display: flex; flex-direction: column; gap: 4px; }
 .tg-bank { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
 .tg-bank-reihe { display: flex; flex-wrap: wrap; gap: 4px; }
-.tg-muster { padding: 4px 0; font-size: 11px; opacity: .55; }
-.tg-muster.voll { opacity: 1; background: var(--ma-farbe, #888); color: #000; }
-.tg-muster.spielt { opacity: 1; background: var(--ma-farbe, #fff); color: #000; box-shadow: 0 0 8px var(--ma-farbe, #fff); }
-.tg-muster.wartend, .tg-muster.quelle { opacity: 1; animation: ma-blink .5s steps(2, jump-none) infinite; }
-.tg-muster.bearbeitet { outline: 2px solid currentColor; outline-offset: 1px; }
-.tg-muster.spielt.aendert { outline-style: dashed; }
 .tg-kette, .tg-kopie, .tg-leeren { font-variant-numeric: tabular-nums; letter-spacing: .04em; white-space: nowrap; }
-.tg-kette.an, .tg-kopie.an, .tg-leeren.an { background: #d9a400; color: #000; }
 .ma-spur-kette { flex: 0 0 100%; font-size: 10px; opacity: .85; letter-spacing: .04em; }
 .ma-spur-zeile { flex-wrap: wrap; }
 
-/* compact track field of a TAKT-16 / free box place: 2 rows of 8 tiles */
-.ma-spur-feld { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
-.ma-spur-feld[hidden] { display: none; }
-.ma-spur-kachel { padding: 4px 2px; font-size: 11px; font-weight: 700; background: #232323; color: #888; border: 1px solid #444; cursor: pointer; overflow: hidden; white-space: nowrap; }
-.ma-spur-kachel.an { background: #e6e628; color: #000; border-color: #e6e628; }
-.ma-spur-kachel.stumm { opacity: .35; }
+/* the compact frame of a DJ place: tighter keys and rows so the sequence window gets the height */
+.maschplatz { padding: 6px 8px; gap: 5px; }
+.maschplatz .ma-muster { --tb-hoehe: 20px; font-size: 11px; }
+.maschplatz .ma-steuer { gap: 3px; }
+.maschplatz .ma-steuer button:not(.tb) { padding: 2px 6px; font-size: 12px; }
+.maschplatz .ma-bereich { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 10px; }
+.maschplatz .ma-kopf { align-items: center; }
+.maschplatz .ma-gruppe { flex: 1 1 auto; }
+.maschplatz .ma-einheiten { gap: 3px; }
+.maschplatz .ma-einheit { padding: 1px 6px; gap: 8px; }
+
+/* the live knob rows of the compact place: ONE look for the RB-338 unit rows and the rows of RAWLINE, LOWLINE and the TAKT master (deck_knoepfe.js).
+   Knob (master design, colour --farbe of the place) with the name and the value beside it; the row has a bar in the colour of the place. */
+.dk-reihe, .maschplatz .ma-einheit { border-left: 3px solid var(--farbe, #888); }
+.dk-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 10px; padding: 1px 6px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand);
+  border-left: 3px solid var(--farbe, #888); flex: 0 0 auto; }
+.dk-reihe[hidden] { display: none; }
+.dk-box { display: flex; flex-direction: row; align-items: center; gap: 4px; }
+.dk-box .dk-knopf { width: 26px; height: 26px; flex: 0 0 auto; }
+.dk-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.dk-name { font-size: 9px; letter-spacing: .06em; color: var(--dim, #8a90a0); white-space: nowrap; }
+.dk-wert { font-family: monospace; font-size: 10px; min-width: 3.4em; white-space: nowrap; color: var(--text, #e8e8ec); }
+.dk-kopf { font-size: 9px; letter-spacing: .08em; font-weight: 700; color: var(--farbe, #888); }
+/* TAKT master: the strip of baueKanal in one row */
+.dk-master { display: flex; flex: 1 1 auto; min-width: 0; }
+.dk-master .kz { flex-direction: row; flex-wrap: wrap; align-items: center; width: auto; padding: 0; gap: 2px 14px; background: none; border: 0; }
+.dk-master .kz-reihe { flex-wrap: nowrap; justify-content: flex-start; gap: 8px; }
+.dk-master .kz-reihe:empty { display: none; }
+.dk-master .kz-gruppe { flex-direction: row; width: auto; border: 0; padding: 0; gap: 6px; }
+.dk-master .kz-gruppe .kz-reihe { gap: 8px; }
+.dk-master .kz-box { display: flex; flex-direction: row; align-items: center; gap: 4px; }
+.dk-master .kz-name, .dk-master .kz-gruppen-name { font-size: 9px; letter-spacing: .06em; color: var(--dim, #8a90a0); }
+.dk-master .kz .knopf { width: 24px; height: 24px; }
+.dk-master .kz button { padding: 1px 6px; font-size: 10px; }
+
+/* the sequence window: as high as its cells need and no higher (the cell heights are capped below), so it weighs less than the head, the knobs and the
+   play-in bar; the rest of the place stays free. The steps themselves are the master design (bedien/schritt.css) */
+.ma-seq { flex: 0 1 auto; min-height: 60px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ma-seq[hidden] { display: none; }
+.ma-seq-leiste { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: .05em; color: var(--dim, #8a90a0); }
+.ma-seq-info { flex: 1 1 auto; font-variant-numeric: tabular-nums; }
+.ma-seq-flaeche { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.ma-seq .sz-raster { --sz-hoehe: auto; flex: 0 1 auto; grid-auto-rows: minmax(12px, 14px); max-height: 100%; user-select: none; }
+/* only the cells take the vertical drag away from the browser; the labels and the gaps still scroll a touch screen (the place scrolls where it is low) */
+.ma-seq .sz { touch-action: none; }
+.ma-seq .sz-raster:has(.sz-text) { grid-auto-rows: minmax(18px, 32px); }
+.ma-seq .sz-kopf.ma-spur-kachel { min-width: 34px; }
+.ma-seq .sz-kopf { line-height: 1; overflow: hidden; white-space: nowrap; }   /* a label never grows into the row below */
+/* a low screen (1366 x 768) gives a row 12 px: the 10 px bold label has a glyph box of 13 px and sticks out of its row, so it is 9 px on a 12 px line there (like the dense grid) */
+@media (max-height: 800px) { .ma-seq .sz-kopf { font-size: 9px; line-height: 12px; padding-block: 0; } }
+
+/* mini piano roll (RAWLINE, LOWLINE): bars in the colors of the step master */
+.ma-rolle { position: relative; flex: 0 1 auto; height: 112px; min-height: 64px; touch-action: none; user-select: none; background: var(--sz-leer, #1b1d23); border: 1px solid var(--sz-rand, #2c303a);
+  border-radius: var(--sz-radius, 3px); overflow: hidden; --sz-leer: #1b1d23; --sz-rand: #2c303a; --sz-takt-rand: #4a5060; --sz-lauf: color-mix(in srgb, var(--farbe, var(--a)) 30%, transparent); }
+.ma-rolle-gitter, .ma-rolle-noten { position: absolute; inset: 0; }
+.ma-rolle-zeile { position: absolute; left: 0; right: 0; border-bottom: 1px solid color-mix(in srgb, var(--sz-rand, #2c303a) 50%, transparent); }
+.ma-rolle-zeile.schwarz { background: rgba(0, 0, 0, .22); }
+.ma-rolle-zeile.c { border-bottom-color: var(--sz-takt-rand, #4a5060); }
+.ma-rolle-linie { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid var(--sz-rand, #2c303a); }
+.ma-rolle-linie.takt { border-left: 2px solid var(--sz-takt-rand, #4a5060); }
+.ma-rolle-note { position: absolute; box-sizing: border-box; min-width: 3px; border-radius: 2px; border: 1px solid color-mix(in srgb, var(--farbe, var(--a)) 80%, #fff);
+  background: var(--farbe, var(--a)); }
+.ma-rolle-note.akzent { background: #fff; border-color: #fff; }
+.ma-rolle-note.slide::after { content: ''; position: absolute; left: 100%; top: 40%; height: 20%; width: 4px; background: color-mix(in srgb, var(--farbe, var(--a)) 80%, #fff); }
+.ma-rolle-note.geist { background: transparent; border: 1px dashed color-mix(in srgb, var(--farbe, var(--a)) 80%, #fff); }
+.ma-rolle-kopf { position: absolute; top: 0; bottom: 0; background: var(--sz-lauf); box-shadow: 0 0 0 1px var(--farbe, var(--a)); pointer-events: none; }
+.ma-rolle-kopf[hidden] { display: none; }
+.ma-rolle.stumm .ma-rolle-note { opacity: .35; }
+
+/* the color of a place: A teal, B orange, C pink, D blue (the strips of the mixer); the sequence window and the step master read --farbe */
+.maschplatz[data-maschine="1"] { --farbe: var(--a, #2fd6c3); }
+.maschplatz[data-maschine="2"] { --farbe: var(--b, #e0a33e); }
+.maschplatz[data-maschine="3"] { --farbe: var(--l1, #ff6fa8); }
+.maschplatz[data-maschine="4"] { --farbe: var(--l2, #7ad0ff); }
+
+/* narrow places (1440 px wide pages): the RB-338 unit row and the transport row shrink instead of scrolling */
+.maschplatz .ma-einheit { gap: 6px; min-width: 0; }
+.maschplatz .ma-einheit-knoepfe { min-width: 0; gap: 6px; justify-content: space-between; }
+.maschplatz .ma-einheit .kz-kompakt .kz-fader { width: 56px; }
+.maschplatz .ma-einheit .kz-kompakt { gap: 4px; }
+.maschplatz .ma-einheit-kopf { flex: 0 0 40px; }
+.maschplatz .ma-einheit .kz-mute, .maschplatz .ma-einheit .kz button { padding: 1px 6px; font-size: 11px; }
+.maschplatz .ma-steuer { gap: 2px; }
+.maschplatz .ma-steuer :is(.tb, button) { padding-inline: 5px; }
+.maschplatz .ma-steuer .ma-raster { gap: 1px; }

@@ -334,6 +334,40 @@ void Kern::einsortieren25(const Befehl& c) {
       quittung(c.id, c.quelle, 1, sample_, beat0);
       quittung(c.id, c.quelle, 3, sample_, beat0);
       break;
+    case Befehl::LIVE_KLICK:  // live capture K1 (§4.7 /k/live/klick): the live click, independent of the production transport. The net thread checked the ranges; this is the backstop
+      if (q == sw::Quelle::cypher && sw_->ki_gestoppt()) {   // §4.7 stop key: Stop Cypher still stops this click
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ki_gestoppt");
+        break;
+      }
+      if (c.an < 0 || c.an > 1 || !std::isfinite(c.ab_beat) || c.ab_beat < 0.0 || c.nr < 0 || c.nr > 16) {
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");
+        break;
+      }
+      quittung(c.id, c.quelle, 1, sample_, beat0);
+      if (arr_) arr_->live_klick(c.an == 1, c.ab_beat, c.nr, takt_beats_);
+      quittung(c.id, c.quelle, 3, sample_, beat0);
+      break;
+    case Befehl::LIVE_PADS: {  // live capture K2 (§4.7 /k/live/pads): replaces the pad map of one (port, channel); the net thread checked the same, this is the backstop
+      if (q == sw::Quelle::cypher && sw_->ki_gestoppt()) {   // §4.7 stop key: Stop Cypher still stops this map
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ki_gestoppt");
+        break;
+      }
+      if (!pad_karte_gueltig(c.deck, c.fassung, c.nr, c.liste)) {
+        quittung(c.id, c.quelle, 6, sample_, beat0, "ausserhalb_bereich");   // the old map stays
+        break;
+      }
+      quittung(c.id, c.quelle, 1, sample_, beat0);
+      PadKarte& k = pad_karte_[c.deck - 1][c.fassung - 1];
+      k = PadKarte{};
+      k.n = static_cast<uint8_t>(c.nr);
+      for (int i = 0; i < c.nr; ++i) {   // the note book keeps what is held: the offs of held pads go where their ons went
+        k.ton[i] = static_cast<uint8_t>(c.liste[3 * i]);
+        k.spur[i] = static_cast<uint8_t>(c.liste[3 * i + 1]);
+        k.ton_ziel[i] = static_cast<uint8_t>(c.liste[3 * i + 2]);
+      }
+      quittung(c.id, c.quelle, 3, sample_, beat0);
+      break;
+    }
     case Befehl::HOERSCHEIN: {  // Ohr T14 (§4.5 /k/hoerschein): registriert im Register, sofort fertig
       sw::Schein s{};
       kopiere(s.hs_id, c.hoerschein, sizeof s.hs_id);

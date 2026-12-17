@@ -5,9 +5,11 @@ import { live, pruefeLiveSpaeter } from '../live_view.js';
 import { zeigePlaetze } from '../slots_view.js';   // the head text follows the stand (import cycle: used at run time only)
 import { containerName, pfadVonPlatz } from '../kanaele.js';
 import { neueUhr, uhrMelde, beatJetzt } from '../loopdeck/model.js';
-import { maschineAnsicht, laufEreignis, werteEreignis, aufnahmeEreignis, ketteEreignis, TYP_WORT } from './model.js';
+import { maschineAnsicht, laufEreignis, werteEreignis, aufnahmeEreignis, einspielEreignis, ketteEreignis, TYP_WORT } from './model.js';
 import { baueRahmen } from './frame.js';
 import { neuerSchreiber, neuerLiveSender } from './write.js';
+import { fokus } from '../controller_fokus.js';
+import { maschinenFokus, spurDesPlatzes, meldeMaschine, registriereMaschinenQuelle, merkeSpurNr } from './fokus_source.js';
 
 const PLAETZE = [1, 2, 3, 4];
 const knoten = new Map();   // platz -> {wurzel, rahmen, schreiber, seite}
@@ -90,13 +92,23 @@ function baue(n) {
   wurzel.setAttribute('aria-label', `Machine ${n}`);
   const schreiber = neuerSchreiber({ melde, nachher: async (ok) => { if (!ok) pruefeLiveSpaeter(0); await ladeMaschinen(); } });
   const seite = { gewaehlt: null, spur: 1 };
+  // touching the machine makes the chosen track of the place the controller focus; a unit row of an RB-338 and a row of the sequence window report their
+  // own track (frame.js, sequenz_window.js) and make it the chosen one (seite.spur), so the next touch elsewhere stays on it; the capture below leaves them alone
+  // (else two focus posts would race)
+  const meldeSpur = (einheit = null) => { merkeSpurNr(seite, stand, n, einheit); return meldeMaschine(fokus, n, spurDesPlatzes(stand, n, seite, einheit)); };
+  maschinenFokus.anmelden(n, { stand: () => stand[String(n)] ?? null, sichtbar: () => !wurzel.hidden });
+  wurzel.addEventListener('pointerdown', (e) => { if (e?.target?.closest?.('.ma-einheit, .sz-zeile')) return; meldeSpur(); }, true);
   const rahmen = baueRahmen(wurzel, n, { sende: (pfad, daten) => schreiber.sende(pfad, daten), seite, beiAenderung: () => maschinenAenderung(n),
-    live: sendeLive, stand: () => stand[String(n)] ?? null, melde });
+    live: sendeLive, stand: () => stand[String(n)] ?? null, melde, fokus: meldeSpur,
+    projekt: () => live.projekt ?? null, beat: () => maschinenBeat() });
   $('#pult').append(wurzel);
   knoten.set(n, { wurzel, rahmen, schreiber, seite });
 }
 /** Builds the four nodes once; called from app.js next to baueStemsPlaetze(). */
-export function baueMaschinenPlaetze() { for (const n of PLAETZE) if (!knoten.has(n)) baue(n); }
+export function baueMaschinenPlaetze() {
+  registriereMaschinenQuelle(fokus);   // the window focus sends the machine touched last (once, for the places, the pop-up and the workbench)
+  for (const n of PLAETZE) if (!knoten.has(n)) baue(n);
+}
 
 /** Called with every redraw of the places: builds missing nodes, reads the stand when a machine shows and the stand is old. */
 export function zeigeMaschinen() {
@@ -121,6 +133,10 @@ export function maschineEreignis(a, f) {
     }
     if (f?.aufnahme !== undefined) {   // a recording take: {platz, spur, aufnahme}
       if (aufnahmeEreignis(stand, f)) zeichneAlles(Number(f.platz));
+      return;
+    }
+    if (f?.einspiel !== undefined) {   // a play-in setting: {platz, spur, einspiel}
+      if (einspielEreignis(stand, f)) zeichneAlles(Number(f.platz));
       return;
     }
     if (f?.kette !== undefined) {   // a chain state: {platz, kette: {maschine, spuren}, fehler?, text?}
@@ -183,7 +199,7 @@ export function oeffneWahl(anker, platz, nachher, freimachen) {
     });
     menue.append(b);
   };
-  for (const typ of ['rb338', 'takt16', 'lowline']) eintrag(TYP_WORT[typ], 'data-ma-typ', typ, '/maschine/neu', { platz, typ }, true);
+  for (const typ of ['rb338', 'takt16', 'lowline', 'rawline']) eintrag(TYP_WORT[typ], 'data-ma-typ', typ, '/maschine/neu', { platz, typ }, true);
   for (const g of geparkteMaschinen()) {
     eintrag(`${TYP_WORT[g.maschine.typ] ?? g.maschine.typ} (parked: ${g.name ?? g.id})`, 'data-ma-gruppe', g.id, '/plaetze',
       { platz, typ: 'maschine', gruppe_id: g.id });

@@ -152,3 +152,90 @@ test('TO DECK: a route that does not answer yet is told in one line; a refusal i
   const r4 = await maschineZuDeck('m', 2, holeJson({ '/maschine/modul': { status: 200, j: { ok: true, rev: 5, gruppe_id: 'g9', bericht: { gruppe_id: 'g9', zellen: 3, uebrige_spuren: 2 } } } }), () => true);
   assert.deepEqual([r4.ok, r4.text], [true, 'Machine copied onto place 2 (3 cells); 2 other tracks stayed in the module']);
 });
+
+// ---------- RAWLINE (Task 22) ----------
+const rawlineModul = () => ({ ...modul(), gruppen: [{ id: 'g1', name: 'RAWLINE Mach', maschine: { typ: 'rawline', raster: 'takt' } }],
+  spuren: [{ ...modul().spuren[0], geraet: { art: 'intern', name: 'bk', graph: 'rawline-stimme', parameter: {} } }] });
+const rawlineStand = () => { const s = stand(); s[1] = { ...s[1], typ: 'rawline' }; return s; };
+
+test('RAWLINE: the shelf offers NEW MACHINE RAWLINE and a module with it shows the frame and the registered face', async () => {
+  const { setzeRawlineGesicht } = await import('../public/maschine/rawline_gesicht.js');
+  const { MASCHINEN_TYPEN } = await import('../public/werkbank/machine.js');
+  assert.ok(MASCHINEN_TYPEN.includes('rawline'));
+  aufbau(null, { 'POST /proj/neu': { j: { slug: 'mach', projekt: ohneMaschine() } }, 'POST /maschine/neu': { j: { ok: true } } });
+  await zeigen();
+  const karte = alle('leer-neue-maschine').find((b) => b.dataset.typ === 'rawline');
+  assert.ok(karte, 'the empty state offers NEW MACHINE RAWLINE');
+  assert.equal(karte.textContent, 'NEW MACHINE RAWLINE');
+  karte.dispatch('click'); await ruhe();
+  assert.deepEqual(POSTS('/proj/neu')[0].koerper, { name: 'RAWLINE Machine', werkbank: true });
+  assert.deepEqual(POSTS('/maschine/neu')[0].koerper, { platz: 1, typ: 'rawline' });
+  // without a registered face the slot says so; with one it holds the face of the housing
+  aufbau(rawlineModul(), { 'GET /maschine/stand': { j: rawlineStand() } });
+  setzeRawlineGesicht(null);
+  await zeigen();
+  assert.equal(wurzel.querySelectorAll('.ma-wort')[0].textContent, 'RAWLINE');
+  assert.match(wurzel.querySelectorAll('.ma-face-text')[0]?.textContent ?? '', /RAWLINE comes next/);
+  let gebaut = 0, geschlossen = 0;
+  setzeRawlineGesicht((slot) => { gebaut++; const k = document.createElement('div'); k.className = 'rl-stand-in'; slot.append(k); return { zeichne() {},
+    schliesse() { geschlossen++; } }; });
+  aufbau(rawlineModul(), { 'GET /maschine/stand': { j: rawlineStand() } });
+  await zeigen();
+  assert.equal(gebaut, 1);
+  assert.equal(wurzel.querySelectorAll('.rl-stand-in').length, 1, 'the face of RAWLINE stands in the face slot');
+  assert.equal(wurzel.querySelectorAll('.ma-bank').length, 1, 'the frame stays: bank and PLAY');
+  assert.equal(geschlossen, 0);
+  setzeRawlineGesicht(null);
+});
+
+// ---------- STOP of the page ----------
+// The transport stop does not end a machine run: machine patterns are launcher cells (/k/arr/zelle_start), independent of the arrangement transport.
+// The STOP key of the module top bar therefore stops the machine of the module too (POST /maschine/stopp, place 1), for every machine type.
+for (const typ of MASCHINEN_TYPEN_TEST()) {
+  test(`STOP of the top bar stops the running ${typ} machine of the module, besides the transport`, async () => {
+    const m = modul();
+    m.gruppen = [{ id: 'g1', name: typ, maschine: { typ, raster: 'takt' } }];
+    const s = stand(); s[1] = { ...s[1], typ };
+    aufbau(m, { 'GET /maschine/stand': { j: s }, 'POST /proj/transport': { j: { ok: true, quittung: { status: 3 } } }, 'POST /maschine/stopp': { j: { ok: true } } });
+    await zeigen();
+    $w('stopp').dispatch('click'); await ruhe();
+    assert.deepEqual(POSTS('/proj/transport').at(-1).koerper, { aktion: 'stopp' });
+    assert.deepEqual(POSTS('/maschine/stopp').at(-1)?.koerper, { platz: 1, raster: '1/4' });
+  });
+}
+
+test('STOP of the top bar sends no machine stop for a module without a machine', async () => {
+  aufbau(ohneMaschine(), { 'POST /proj/transport': { j: { ok: true, quittung: { status: 3 } } } });
+  await zeigen();
+  $w('stopp').dispatch('click'); await ruhe();
+  assert.equal(POSTS('/proj/transport').length, 1);
+  assert.equal(POSTS('/maschine/stopp').length, 0);
+});
+
+function MASCHINEN_TYPEN_TEST() { return ['rb338', 'takt16', 'lowline', 'rawline']; }
+
+test('a touch on the unit of the workbench machine makes its track the controller focus (source maschine)', async () => {
+  const { fokus } = await import('../public/controller_fokus.js');
+  const { maschinenFokus } = await import('../public/maschine/fokus_source.js');
+  const gesendet = [];
+  fokus.verbinde(async (b) => { gesendet.push(b); return { status: 200 }; });
+  fokus.vomServer({ fokus: null });
+  aufbau(modul());
+  await zeigen();
+  gesendet.length = 0; fokus.vomServer({ fokus: null });   // what the module view itself reported on opening is not the point here
+  wurzel.querySelectorAll('.rb-einheit')[0].dispatch('pointerdown', { pointerId: 1 }); await ruhe();
+  assert.deepEqual(gesendet, [{ spur_id: 'm1' }]);
+  assert.deepEqual(maschinenFokus.quelle(), { spur_id: 'm1' }, 'remembered for the window focus while the region shows and the track is in the stand');
+});
+
+test('a touch on the head of the workbench machine frame reports the chosen track (source maschine)', async () => {
+  const { fokus } = await import('../public/controller_fokus.js');
+  const gesendet = [];
+  fokus.verbinde(async (b) => { gesendet.push(b); return { status: 200 }; });
+  fokus.vomServer({ fokus: null });
+  aufbau(modul());
+  await zeigen();
+  gesendet.length = 0; fokus.vomServer({ fokus: null });
+  wurzel.querySelectorAll('.ma-kopf')[0].dispatch('pointerdown', { pointerId: 1 }); await ruhe();
+  assert.deepEqual(gesendet, [{ spur_id: 'm1' }]);
+});

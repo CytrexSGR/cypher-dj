@@ -4,14 +4,16 @@
 import { ADRESSEN as VERTRAG } from '../../contract/osc_addresses.ts';
 import { kodiere, lies, type OscNachricht } from './osc.ts';
 
-export interface Adresse { typen: string; felder: readonly string[] }
+// schwanz: the repeating group after the fixed fields (contract `schwanz`, e.g. 'iii' of /k/live/pads); absent for addresses without one
+export interface Adresse { typen: string; felder: readonly string[]; schwanz?: string }
 
 // typen ohne führendes Komma, wie osc.ts sie schreibt und liest
 export const ADRESSEN: Record<string, Adresse> = Object.fromEntries(
-  Object.entries(VERTRAG).map(([pfad, a]) => [pfad, { typen: a.typen.slice(1), felder: a.felder }]),
+  Object.entries(VERTRAG).map(([pfad, a]) => [pfad, 'schwanz' in a && a.schwanz ? { typen: a.typen.slice(1), felder: a.felder, schwanz: a.schwanz as string } : { typen: a.typen.slice(1), felder: a.felder }]),
 );
 
-export type Felder = Record<string, number | string>;
+// the key `schwanz` of an address with a repeating group carries the flat list of its values (baue)
+export type Felder = Record<string, number | string | readonly number[]>;
 
 export interface Dekodiert { adresse: string; felder: Felder }
 
@@ -43,7 +45,15 @@ export function baue(adresse: string, felder: Felder): Buffer {
   if (!a) throw new Error(`unbekannte Adresse ${adresse}`);
   const werte = a.felder.map((f) => {
     if (!(f in felder)) throw new Error(`${adresse}: Feld ${f} fehlt`);
-    return felder[f];
+    const v = felder[f];
+    if (typeof v !== 'number' && typeof v !== 'string') throw new Error(`${adresse}: Feld ${f} ist keine Zahl und keine Zeichenkette`);
+    return v;
   });
-  return kodiere(adresse, a.typen, werte);
+  if (!a.schwanz) return kodiere(adresse, a.typen, werte);
+  // the repeating group: `schwanz` is the flat list; its length must be a whole number of groups (0 groups clears, e.g. an empty pad map)
+  const flach = felder.schwanz ?? [];
+  if (typeof flach === 'number' || typeof flach === 'string') throw new Error(`${adresse}: schwanz muss eine Zahlenliste sein`);
+  if (flach.length % a.schwanz.length !== 0) throw new Error(`${adresse}: schwanz hat ${flach.length} Werte, erwartet ein Vielfaches von ${a.schwanz.length}`);
+  const gruppen = flach.length / a.schwanz.length;
+  return kodiere(adresse, a.typen + a.schwanz.repeat(gruppen), [...werte, ...flach]);
 }

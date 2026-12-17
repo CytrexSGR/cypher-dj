@@ -73,6 +73,7 @@ const arg = (text: string): SchnittFehler => new SchnittFehler(400, 'argument_un
 /** `tempo` (BPM of the open project) and `dateiMaxFrames` (a lower limit than 60 s, for tests) only matter for a source of the art `datei`. `packMaxBytes`
  *  (a lower limit than 2 GiB, for tests) only matters for the pack of an instrument. */
 export type Ordner = { ordner?: string; bk?: string; loops?: string; module?: string; tempo?: number; dateiMaxFrames?: number; packMaxBytes?: number; zonenMax?: number;
+  /** The readable name of a catalog sha (row name, else title and artist; null: unknown); only the pickers' naming of generated devices (graphs.ts) hands it in. */ katalogName?: (sha: string) => string | null;
   /** The file of a catalog sha (null: unknown); only the routes of the file part hand it in. */ katalogPfad?: (sha: string) => string | null;
   /** The folders a source of the art `pfad` may lie in; default `erlaubteWurzeln()` (tests hand their own). */ erlaubt?: () => Wurzel[] };
 

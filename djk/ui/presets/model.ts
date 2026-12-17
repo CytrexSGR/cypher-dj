@@ -36,6 +36,7 @@ export interface Eintrag {
   beschreibung: Beschreibung | null; familie: Familie | null;   // null only for a damaged file (fehler set)
   fehler?: string;
   autor?: 'cypher';
+  verworfen_bank?: true;   // only in a list asked with verworfene: this preset is discarded on the listening bench
 }
 
 // Limits (DECISIONS.md "Naming rules")
@@ -298,7 +299,7 @@ export function heuhaufen(e: { name: string; tags?: string[]; notiz?: string; ge
 }
 
 // Search over a list: q as above; tag, geraet, geraet_typ and herkunft filter exactly; then the description filter.
-export interface Filter extends BeschreibungsFilter { q?: string; tag?: string; geraet?: string; geraet_typ?: string; herkunft?: string }
+export interface Filter extends BeschreibungsFilter { q?: string; tag?: string; geraet?: string; geraet_typ?: string; herkunft?: string; verworfene?: boolean }
 export function passt(e: Eintrag & { notiz?: string }, f: Filter): boolean {
   if (f.geraet && e.geraet !== f.geraet) return false;
   if (f.geraet_typ && e.geraet_typ !== f.geraet_typ) return false;

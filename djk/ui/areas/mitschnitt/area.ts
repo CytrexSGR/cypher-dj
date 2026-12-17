@@ -1,10 +1,14 @@
 // Mix and set recording from the page (journey tours, task 2). The recorder cypherdj-setmitschnitt only reads the core's audio ring and writes a WAV
 // plus <file.wav>.json; it never touches the core. It runs in its own transient user unit (cypherdj-setmitschnitt plus the instance suffix, the name djk-demo
 // uses too, so a demo recording and a page recording exclude each other), not as a child of the page server: a page restart does not stop a recording.
-//   POST /mitschnitt/start {name?, segment_min?} -> { ok, datei, seit }                         page   (name: [a-z0-9_-]{1,40}, default date and time;
+//   POST /mitschnitt/start {name?, segment_min?} -> { ok, datei, seit, s0?, beat_start? }                         page   (name: [a-z0-9_-]{1,40}, default date and time;
 //                                                                                                   segment_min: 1..180, default 60, see below)
 //   POST /mitschnitt/stopp          -> { ok, datei, sekunden, luecken, spruenge, segmente }      page
 //   GET  /mitschnitt/stand          -> { laeuft, datei?, seit?, sekunden?, spitze_db?, segmente?, beendet? }  open
+// s0 / beat_start: the answer comes about 1 s (anlaufMs) after the first sample of the file, so its arrival time is NOT the file's zero. s0 is the core sample of
+// frame 0 of the file (the recorder writes <file.wav>.start.json at once, the start waits for it for at most startSidecarMs) and beat_start the core beat there,
+// worked out with the last /uhr of the core by the segment formula of INTERFACES 1.3 (exact at a constant tempo, an approximation across a tempo ramp
+// between the first sample and that /uhr). Both are absent when the sidecar did not appear in time or the core clock is unknown: the recording runs anyway.
 // Segments (wave 28): a WAV file holds 4 GiB, so the recorder cuts after segment_min minutes: <name>-01.wav, <name>-02.wav ...; a recording that never reaches
 // the first cut keeps <name>.wav. `datei` stays the name the recording was started under (the plain path, which does not exist once it was cut); `segmente` lists
 // the files: [{datei (full path), sekunden}] and, while it runs, the open one as {datei, offen: true}. The source is <name>.segmente.json beside them. The
@@ -21,6 +25,7 @@ import { json, koerper } from '../../http/transport.ts';
 import { fehlerKoerper } from '../../http/error_form.ts';
 import { grundText } from '../../http/reasons.ts';
 import { mitFluechtig } from '../../paths.ts';
+import { beatBeiSample as beatBeiSampleUhr } from '../../../conductor/src/time.ts';
 
 export const MITSCHNITT_NAME = /^[a-z0-9_-]{1,40}$/;
 export const NAME_TEXT = 'a recording name has 1 to 40 characters from a-z, 0-9, _ and -';
@@ -65,10 +70,22 @@ export interface MitschnittOptionen {
   laeufer?: EinheitLaeufer;
   jetzt?: () => Date;
   anlaufMs?: number;                    // how long the unit must stay up to count as started (default 1000)
+  uhr?: () => KernUhr | null;           // the core clock of the page server, for beat_start (absent: no beat_start)
+  startSidecarMs?: number;              // how long start waits for <file>.start.json after the unit is up (default 1500)
   stoppWarteMs?: number;                // how long the unit gets to end after the --stopp file (default 5000)
   /** Set journal hooks (areas/mitschnitt/set_buch.ts): called once the unit is confirmed running, and once when the recording ended (stop route or by itself). */
   beiStart?: (datei: string, z: { seit: string; start_ms: number }) => void;
   beiStopp?: (datei: string) => void;
+}
+
+/** The last /uhr of the core: sample and beat at a block start, bpm, bpm_pro_s = the segment's k (BPM per second, optional). */
+export interface KernUhr { sample: number; beat: number; bpm: number; bpm_pro_s?: number }
+
+/** The core beat at core sample `s` from a /uhr stamp (segment formula of INTERFACES 1.3, `s` before or after the stamp); null when the stamp is unusable. */
+export function beatBeiSample(uhr: KernUhr | null | undefined, s: number): number | null {
+  if (!uhr || ![uhr.sample, uhr.beat, uhr.bpm, s].every(Number.isFinite)) return null;
+  const k = Number.isFinite(Number(uhr.bpm_pro_s)) ? Number(uhr.bpm_pro_s) : 0;
+  return beatBeiSampleUhr({ sample: uhr.sample, mono_ns: 0, beat: uhr.beat, bpm: uhr.bpm, bpm_pro_s: k }, s);   // the formula lives in conductor/src/time.ts; mono_ns is not read
 }
 
 export interface SegmentAntwort { datei: string; sekunden?: number; offen?: true }
@@ -125,7 +142,7 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
   const laeufer = opt.laeufer ?? systemdLaeufer;
   const jetzt = opt.jetzt ?? ((): Date => new Date());
   const kernDa = opt.kernDa ?? ((): boolean => true);
-  const anlaufMs = opt.anlaufMs ?? 1000, stoppWarteMs = opt.stoppWarteMs ?? 5000;
+  const anlaufMs = opt.anlaufMs ?? 1000, startSidecarMs = opt.startSidecarMs ?? 1500, stoppWarteMs = opt.stoppWarteMs ?? 5000;
 
   const liesZustand = (): Zustand | null => {
     try {
@@ -175,11 +192,12 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
         const stamm = typeof roh === 'string' ? roh : standardName(jetztWert);
         let datei = path.join(ordner, `${stamm}.wav`);
         // never overwrite an earlier recording: a cut one has no plain file, only <name>-01.wav and <name>.segmente.json (after a crash no .json either)
-        const vorhanden = (d: string): boolean => fs.existsSync(d) || fs.existsSync(`${d}.json`) || fs.existsSync(d.replace(/\.wav$/, '-01.wav')) || fs.existsSync(d.replace(/\.wav$/, '.segmente.json'));
+        const vorhanden = (d: string): boolean => fs.existsSync(d) || fs.existsSync(`${d}.json`) || fs.existsSync(`${d}.start.json`) || fs.existsSync(d.replace(/\.wav$/, '-01.wav')) || fs.existsSync(d.replace(/\.wav$/, '.segmente.json'));
         for (let n = 2; vorhanden(datei); n++) datei = path.join(ordner, `${stamm}-${n}.wav`);
         const stoppDatei = datei.replace(/\.wav$/, '.stopp');
         const logDatei = `${datei}.log`;
         fs.rmSync(stoppDatei, { force: true });
+        fs.rmSync(`${datei}.start.json`, { force: true });
         fs.writeFileSync(logDatei, '');
         // stderr goes to <file>.log beside the WAV (a unit property, so no pipe of the page server is involved)
         await laeufer.start(unit, opt.programm(), ['--aus', datei, '--stopp', stoppDatei, '--segment-minuten', String(seg ?? SEGMENT_STANDARD_MIN)], { CYPHERDJ_INSTANZ: opt.instanz ?? '' }, logDatei);
@@ -192,12 +210,20 @@ export function mitschnittBereich(ctx: Pick<BereichKontext, 'log'>, opt: Mitschn
           ctx.log({ typ: 'mitschnitt_start_fehlt', code, zeile });
           return code === 3 ? fehler(a, 503, 'kern_fehlt', { detail: zeile }) : fehler(a, 500, 'mitschnitt_fehler', { detail: zeile || `recorder ended with status ${code ?? 'unknown'}` });
         }
+        // the first sample of the file: the recorder's start sidecar (bounded wait; the unit staying up is checked on the way)
+        let s0: number | undefined;
+        for (const bisS = Date.now() + startSidecarMs; ;) {
+          try { const v = Number((JSON.parse(fs.readFileSync(`${datei}.start.json`, 'utf8')) as { s0?: unknown }).s0); if (Number.isFinite(v)) { s0 = v; break; } } catch { /* not there yet */ }
+          if (Date.now() >= bisS || !(await laeufer.aktiv(unit))) break;
+          await schlaf(Math.min(20, Math.max(1, bisS - Date.now())));
+        }
+        const beatStart = s0 === undefined ? null : beatBeiSample(opt.uhr?.() ?? null, s0);
         const z: Zustand = { unit, datei, seit: jetztWert.toISOString(), start_ms: jetztWert.getTime() };
         fs.mkdirSync(path.dirname(opt.zustandsDatei), { recursive: true });
         fs.writeFileSync(opt.zustandsDatei, JSON.stringify(z));
         ctx.log({ typ: 'mitschnitt_start', datei });
         meldeHaken('beiStart', () => opt.beiStart?.(datei, { seit: z.seit, start_ms: z.start_ms }));
-        json(a, 200, { ok: true, datei, seit: z.seit, ...mitFluechtig(datei) });
+        json(a, 200, { ok: true, datei, seit: z.seit, ...(s0 !== undefined ? { s0 } : {}), ...(beatStart !== null ? { beat_start: beatStart } : {}), ...mitFluechtig(datei) });
       } catch (e) {
         ctx.log({ typ: 'mitschnitt_fehler', fehler: (e as Error)?.message ?? String(e) });
         fehler(a, 500, 'mitschnitt_fehler', { detail: (e as Error)?.message ?? String(e) });

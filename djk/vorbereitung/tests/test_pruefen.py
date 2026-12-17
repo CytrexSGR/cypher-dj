@@ -82,6 +82,69 @@ def test_unknown_lengths_are_not_a_verdict():
     assert pruefen.urteil(0, 100.0, None) is None
 
 
+# --- the two false verdicts of the first nightly runs (2026-12-15) ---------------------------------------------------------------------
+
+PAAR = ["[mp3float @ 0x1] Header missing", "[aist#0:0/mp3 @ 0x2] Error submitting packet to decoder: Invalid data found when processing input"]
+
+
+def test_a_damaged_frame_with_its_follow_up_line_is_one_event():
+    assert pruefen.zaehle(PAAR) == 1
+    assert pruefen.zaehle(PAAR * 16) == 16                      # Southside: 32 lines, 16 damaged frames
+    assert pruefen.zaehle(["", "  "]) == 0
+
+
+def test_a_follow_up_line_on_its_own_counts_and_two_messages_are_two():
+    assert pruefen.zaehle([PAAR[1]]) == 1
+    assert pruefen.zaehle([PAAR[1], PAAR[1]]) == 2
+    assert pruefen.zaehle(["[mp3float] invalid block type", PAAR[0]]) == 2
+    assert pruefen.zaehle([PAAR[0], PAAR[1], PAAR[1]]) == 2     # the second follow-up is a new event
+
+
+def test_the_files_of_the_first_night_are_judged_by_events():
+    # 273.9 s declared: limit 27. Before: 32 lines, broken. Now: 16 events, fine. A 246.8 s file with 25 events stays broken (limit 24).
+    assert pruefen.urteil(pruefen.zaehle(PAAR * 16), 273.9, 273.9) is None
+    assert pruefen.urteil(pruefen.zaehle(PAAR * 25), 246.8, 246.8).startswith("decode_fehler")
+
+
+def test_an_estimated_length_proves_no_truncation():
+    assert pruefen.urteil(0, 246.3, 222.8).startswith("abgeschnitten")
+    assert pruefen.urteil(0, 246.3, 222.8, laenge_genau=False) is None
+    assert pruefen.urteil(11, 100.0, 100.0, laenge_genau=False).startswith("decode_fehler")     # errors still count
+
+
+def test_which_lengths_are_measured():
+    assert pruefen.laenge_genau("flac", None, "/nicht/da") is True
+    assert pruefen.laenge_genau("mp3", 128000.0, "/nicht/da") is True            # constant rate: size divided by rate is exact
+    assert pruefen.laenge_genau("mp3", 162514.0, "/nicht/da") is True            # unreadable file: no guess that weakens the test
+
+
+def _vbr_ohne_kopf(tmp_path, kopf: bool) -> Path:
+    d = tmp_path / ("mit.mp3" if kopf else "ohne.mp3")
+    _ffmpeg("-f", "lavfi", "-i", "anoisesrc=d=20:c=pink:a=0.3", "-c:a", "libmp3lame", "-q:a", "4", "-write_xing", "1" if kopf else "0",
+            "-id3v2_version", "3", str(d))
+    return d
+
+
+def test_an_mp3_without_a_length_header_has_an_estimated_length(tmp_path):
+    ohne, mit = _vbr_ohne_kopf(tmp_path, False), _vbr_ohne_kopf(tmp_path, True)
+    assert pruefen._mp3_kopf(str(mit)) is True
+    assert pruefen._mp3_kopf(str(ohne)) is False
+    assert pruefen._sonde(str(mit))["laenge_genau"] is True
+    s = pruefen._sonde(str(ohne))
+    assert s["codec"] == "mp3" and s["laenge_genau"] is False                     # variable rate without a header: estimated
+
+
+def test_a_whole_vbr_file_without_header_whose_estimate_is_off_is_fine(tmp_path):
+    ohne = _vbr_ohne_kopf(tmp_path, False)
+    assert pruefen.pruefe(str(ohne))["ok"] is True
+
+
+def test_a_constant_rate_file_without_header_keeps_its_exact_length(tmp_path):
+    cbr = tmp_path / "cbr.mp3"
+    _ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=30", "-c:a", "libmp3lame", "-b:a", "128k", "-write_xing", "0", str(cbr))
+    assert pruefen._sonde(str(cbr))["laenge_genau"] is True
+
+
 # --- files --------------------------------------------------------------------------------------------------------------------------
 
 def test_a_good_mp3_is_fine(klaenge):

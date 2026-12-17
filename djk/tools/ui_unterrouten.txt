@@ -1,0 +1,47 @@
+# Sub-routes of the seven prefix routes of the router (a pattern function without a regex: its handler dispatches further inside).
+# The guard (ui/tests/ui_aufrufer_pflicht.test.mjs) cannot see them in the router table, so they are listed here and then follow the same rules as every
+# route: a caller in djk/ui/public, a line in djk/tools/ui_luecken.txt, or (not possible for a sub-route: it has no registration of its own) a
+# NUR_AGENT line there. Format: METHOD /path/:param # parent (the area and its dispatching handler). Paths only, no line numbers.
+# Add a line when a handler of a prefix route gets a new sub-route; delete it when the sub-route is removed (the guard names a line whose
+# prefix route does not accept the path any more, and one that has become a real registered route).
+GET /sammlungen # oberflaeche: areas/bibliothek/browse.ts
+POST /sammlungen # oberflaeche: areas/bibliothek/browse.ts
+POST /sammlungen/import # oberflaeche: areas/bibliothek/browse.ts
+GET /sammlungen/:slug # oberflaeche: areas/bibliothek/browse.ts
+POST /sammlungen/:slug/posten # oberflaeche: areas/bibliothek/browse.ts
+POST /sammlungen/:slug/posten/entfernen # oberflaeche: areas/bibliothek/browse.ts
+POST /sammlungen/:slug/posten/verschieben # oberflaeche: areas/bibliothek/browse.ts
+POST /sammlungen/:slug/umbenennen # oberflaeche: areas/bibliothek/browse.ts
+POST /sammlungen/:slug/vorbereiten # oberflaeche: areas/bibliothek/browse.ts
+POST /sammlungen/:slug/loeschen # oberflaeche: areas/bibliothek/browse.ts
+PUT /einstellungen/:id # einstellungen: areas/einstellungen/area.ts
+POST /bausteine/:id # bausteine: areas/einstellungen/blocks_routes.ts
+GET /wave/batch/:id # wave: areas/wave/routes.ts
+GET /presets # presets: presets/area.ts
+GET /presets/geraete # presets: presets/area.ts
+GET /presets/vokabular # presets: presets/area.ts
+POST /presets/suche # presets: presets/area.ts
+GET /presets/suche/schema # presets: presets/area.ts
+GET /presets/register # presets: presets/area.ts
+GET /presets/register/pruefen # presets: presets/area.ts
+GET /presets/katalog # presets: presets/area.ts
+POST /presets/anwenden # presets: presets/area.ts
+POST /presets/von_ziel # presets: presets/area.ts
+POST /presets # presets: presets/area.ts
+GET /presets/:herkunft/:geraet/:slug # presets: presets/area.ts
+POST /presets/:herkunft/:geraet/:slug/umbenennen # presets: presets/area.ts
+POST /presets/:herkunft/:geraet/:slug/loeschen # presets: presets/area.ts
+GET /kollektionen # kollektionen: collections/area.ts
+POST /kollektionen # kollektionen: collections/area.ts
+GET /kollektionen/:slug # kollektionen: collections/area.ts
+POST /kollektionen/:slug/posten # kollektionen: collections/area.ts
+POST /kollektionen/:slug/umbenennen # kollektionen: collections/area.ts
+POST /kollektionen/:slug/loeschen # kollektionen: collections/area.ts
+GET /tags/vokabular # tags: tags/area.ts
+GET /tags # tags: tags/area.ts
+GET /tags/suche # tags: tags/area.ts
+POST /tags/setzen # tags: tags/area.ts
+GET /tags/verwandt # tags: tags/area.ts
+GET /tags/gespeichert # tags: tags/area.ts
+POST /tags/gespeichert # tags: tags/area.ts
+POST /tags/gespeichert/weg # tags: tags/area.ts

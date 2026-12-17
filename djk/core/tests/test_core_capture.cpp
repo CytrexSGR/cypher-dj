@@ -4,11 +4,28 @@
 // [90 000, 180 000) in Blöcken zu 256 gerendert wird (wie kern35::N; erz/1 trägt in diesem Test nur den Klick, kein
 // Strudel-Strom). Fehlerfall test_kern_mitschnitt_mutation (Einsatz am Blockanfang statt ab_sample) scheitert:
 // Versatz 90 000 mod 256 = 144 Samples. Dazu Stop Cypher, Tempo ≠ 128 und Überlappung (§16.2 Gründe).
+// Kanal-Export Task 1 (K1..K7): the recorder takes its signal from a source (Mitschnitt::abgriff): the four container strips behind the
+// fader and the inserts (before the crossfader), or the master behind the limiter, aligned by Mitschnitt::versatz. See the cases at the end.
+#include <cstdlib>
+#include <new>
+
+#include "arr_run.h"
+#include "cypherdj/eq.h"
 #include "cypherdj/click.h"
 #include "cypherdj/loop.h"
+#include "cypherdj/capture.h"
 #include "core35.h"
 
 bool g_waechter = false;
+static long g_allokationen = 0;   // K7: allocations inside Kern::zyklus() while the watch is on
+void* operator new(std::size_t n) {
+  if (g_waechter) ++g_allokationen;
+  void* p = std::malloc(n ? n : 1);
+  if (!p) throw std::bad_alloc();
+  return p;
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 using namespace k35;
 
@@ -19,6 +36,249 @@ static cdj::Mitschnitt* neuer_mitschnitt(int takte) {  // Scheibe 3: Länge in B
   mt->frames = (int64_t)mt->beats * SPB;
   mt->daten.assign((size_t)mt->frames * 2, -999.0f);
   return mt;
+}
+
+// ---- Kanal-Export Task 1: the source of the recorder ---------------------------------------------------------------------------------------------------------------------------
+namespace {
+struct Auf {                       // one finished recording of the harness
+  std::vector<float> daten;        // L R interleaved, `frames` frames
+  int status = -1;                 // /e/mitschnitt status
+  bool abgebrochen = false;
+  int32_t versatz = -1;
+  int64_t ab_sample = -1;
+  long allokationen = 0;
+};
+int64_t erster_ungleich_null(const std::vector<float>& d) {   // frame index of the first left value that is not 0, else -1
+  for (size_t i = 0; i < d.size(); i += 2)
+    if (d[i] != 0.0f) return static_cast<int64_t>(i / 2);
+  return -1;
+}
+float spitze_links(const std::vector<float>& d) {
+  float m = 0.0f;
+  for (size_t i = 0; i < d.size(); i += 2) m = std::max(m, std::fabs(d[i]));
+  return m;
+}
+void klick_an(Lauf& x, const char* pfad) {
+  auto b = x.neu(cdj::Befehl::KLICK, "andreas");
+  std::snprintf(b.pfad, sizeof b.pfad, "%s", pfad);
+  b.an = 1;
+  x.sende(b);
+}
+// 4 beats from `abgriff`, requested at beat ~2 (so the window is beats 4..8, sample 90000..180000); the click of `pfad` runs from the start. watch: K7
+Auf nimm(Lauf& x, int8_t abgriff, bool wache = false, int64_t anfrage = 2 * SPB, int64_t bis = 12 * SPB) {
+  x.zyklen(anfrage);
+  const size_t vorher = x.alle(cdj::Ereignis::MITSCHNITT).size();
+  cdj::Mitschnitt* mt = neuer_mitschnitt(1);
+  mt->abgriff = abgriff;
+  auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+  r.nr = 1;
+  r.zeiger = mt;
+  x.sende(r);
+  x.bewachen = wache;
+  g_allokationen = 0;
+  x.zyklen(bis);
+  x.bewachen = false;
+  Auf a;
+  std::vector<cdj::Ereignis> mev;   // the events of this recording: those after the ones the run held before (a freed buffer's address is reused, so the pointer alone does not tell)
+  const auto alle_mev = x.alle(cdj::Ereignis::MITSCHNITT);
+  for (size_t i = vorher; i < alle_mev.size(); ++i) mev.push_back(alle_mev[i]);
+  PRUEF(mev.size() == 1 && mev[0].zeiger == mt);
+  a.status = mev.empty() ? -1 : mev[0].status;
+  a.abgebrochen = mt->abgebrochen;
+  a.versatz = mt->versatz;
+  a.ab_sample = mt->ab_sample;
+  a.allokationen = g_allokationen;
+  a.daten = mt->daten;
+  if (mt->gefuellt != mt->frames) std::printf("nimm: abgriff %d gefuellt %lld of %lld, status %d\n", (int)abgriff, (long long)mt->gefuellt, (long long)mt->frames, a.status);
+  PRUEF(mt->gefuellt == mt->frames);
+  delete mt;
+  return a;
+}
+float pegel_db(const Lauf& x, const char* kanal, int64_t von, int64_t bis) {   // the largest /pegel report with a sample in [von, bis]
+  float w = -1000.0f;
+  for (const auto& e : x.alle(cdj::Ereignis::PEGEL, kanal))
+    if (e.sample >= von && e.sample <= bis) w = std::max(w, e.pegel[0]);
+  return w;
+}
+}  // namespace
+
+// K6 fixture: a playback (live head flag) whose group 1 leads into DJ channel `dj`; track 1 carries an EQ insert (silent audio, so the playback has a delay compensation), track 2 holds
+// an impulse on its first frame at clip start beat `von`. Loaded like test_arr_dj_kanal does it.
+static void lade_modul(arr35::Lauf& x, int dj, double von) {
+  const int64_t FR = 400000;
+  const std::string stumm = x.ordner.audio('a', FR, 0.0f), imp = x.ordner.impuls('b', FR);
+  const std::string spur1 = "{\"nr\":1,\"art\":\"audio\",\"ausgang\":{\"art\":\"gruppe\",\"nr\":1},\"clips\":[" + x.ordner.clip("c1", 0.0, 16.0, stumm, FR) +
+                            "],\"chain\":[{\"art\":\"eq\",\"slot\":1}]}";
+  const std::string spur2 = "{\"nr\":2,\"art\":\"audio\",\"ausgang\":{\"art\":\"gruppe\",\"nr\":1},\"clips\":[" + x.ordner.clip("c2", von, 4.0, imp, FR) + "]}";
+  x.ordner.roh(1, "{\"format\":\"cypherdj-arr/4\",\"nr\":1,\"spuren\":[" + spur1 + "," + spur2 + "],\"live\":true,\"gruppen\":[{\"nr\":1,\"ausgang\":{\"art\":\"dj\",\"nr\":" + std::to_string(dj) + "}}]}");
+  cdj::ArrLadeErgebnis e = cdj::lade_wiedergabe(x.ordner.pfad, 1, x.cache);
+  if (!e.snap) std::fprintf(stderr, "K6 load: %s %s\n", e.grund.c_str(), e.meldung.c_str());
+  PRUEF(e.snap != nullptr);
+  if (!e.snap) return;
+  cdj::Befehl b = x.neu(cdj::Befehl::ARR_LADEN, "andreas");
+  b.zeiger = e.snap.release();
+  b.arr_nr = 1;
+  x.sende(b);
+}
+
+static void kanal_export_faelle(const std::string& ab_pfad) {
+  using cdj::MITSCHNITT_CONTAINER1;
+  using cdj::MITSCHNITT_MASTER;
+  {  // K7 positive control: the counter sees an allocation made while the watch is on
+    g_allokationen = 0;
+    g_waechter = true;
+    auto* probe = new int(7);
+    g_waechter = false;
+    PRUEF(g_allokationen == 1);
+    delete probe;
+  }
+  int64_t index_container = -2;
+  {  // K1 container/1 behind the fader: fader at the minimum -> exact zeros
+    Lauf x(ab_pfad, nullptr);
+    PRUEF(x.kern->regler_setzen("pad/1/fader", -200.0f));   // the default of a strip is down, too; set so the case does not lean on it
+    klick_an(x, "pad/1");
+    const Auf a = nimm(x, MITSCHNITT_CONTAINER1 + 2);
+    int nicht_null = 0;
+    for (float v : a.daten) nicht_null += v != 0.0f;
+    std::printf("K1 fader down: %d values != 0 of %zu, status %d\n", nicht_null, a.daten.size(), a.status);
+    PRUEF(a.status == 0 && !a.abgebrochen && a.daten.size() == static_cast<size_t>(4 * SPB) * 2);
+    PRUEF(nicht_null == 0);
+  }
+  {  // K1 and K7: fader at unity. The first value != 0 sits exactly on the click, the peak equals the /pegel peak of deck/1 within 0.01 dB; 0 allocations over the whole recording
+    Lauf x(ab_pfad, nullptr);
+    PRUEF(x.kern->regler_setzen("pad/1/fader", 0.0f));
+    klick_an(x, "pad/1");
+    const Auf a = nimm(x, MITSCHNITT_CONTAINER1 + 2, true);
+    index_container = erster_ungleich_null(a.daten);
+    const float sp = spitze_links(a.daten);
+    const float pegel = pegel_db(x, "pad/1", a.ab_sample, a.ab_sample + 4 * SPB);
+    std::printf("K1 unity: first frame != 0 at %lld (click on the first frame of the window), peak %.4f = %.3f dB, /pegel %.3f dB, allocations %ld\n",
+                (long long)index_container, sp, 20.0 * std::log10(sp), pegel, a.allokationen);
+    PRUEF(a.status == 0 && !a.abgebrochen && a.ab_sample == 4 * SPB && a.versatz == 0);
+    PRUEF(index_container == 0);   // the click of beat 4 is on the grid at sample 90000 = ab_sample
+    PRUEF(sp > 0.1f && std::fabs(20.0 * std::log10(sp) - pegel) <= 0.01);
+    PRUEF(a.allokationen == 0);   // K7
+  }
+  {  // K2 behind the insert: a compressor with make-up on deck/1 changes the recording against the same run without it
+    Auf ohne, mit;
+    for (int lauf = 0; lauf < 2; ++lauf) {
+      Lauf x(ab_pfad, nullptr);
+      PRUEF(x.kern->regler_setzen("deck/1/fader", 0.0f));
+      if (lauf == 1) {
+        PRUEF(x.kern->regler_setzen("deck/1/komp/an", 1.0f));
+        PRUEF(x.kern->regler_setzen("deck/1/komp/schwelle", -30.0f));
+        PRUEF(x.kern->regler_setzen("deck/1/komp/ratio", 4.0f));
+        PRUEF(x.kern->regler_setzen("deck/1/komp/makeup", 6.0f));
+      }
+      klick_an(x, "deck/1");
+      (lauf ? mit : ohne) = nimm(x, MITSCHNITT_CONTAINER1);
+    }
+    float groesste = 0.0f;
+    PRUEF(ohne.daten.size() == mit.daten.size());
+    for (size_t i = 0; i < ohne.daten.size() && i < mit.daten.size(); ++i) groesste = std::max(groesste, std::fabs(ohne.daten[i] - mit.daten[i]));
+    std::printf("K2 insert: largest difference with / without the compressor %.6f\n", groesste);
+    PRUEF(groesste > 1e-6f);
+  }
+  {  // K3 sleeping strip: deck/2 is loud (click), deck/1 has no input. First container/2 is recorded (its last block, with the click of beat 8, stays in the tap buffer), then container/1:
+     // exact zeros, not the neighbour (a sleeping strip writes nothing into the shared strip output, so the tap has to be cleared).
+    Lauf x(ab_pfad, nullptr);
+    PRUEF(x.kern->regler_setzen("deck/2/fader", 0.0f));
+    klick_an(x, "deck/2");
+    const Auf nachbar = nimm(x, MITSCHNITT_CONTAINER1 + 1);                                  // beats 4..8
+    const Auf a = nimm(x, MITSCHNITT_CONTAINER1, false, 12 * SPB + N, 22 * SPB);            // beats 16..20 (ab_beat is the next multiple of 4 after beat 12)
+    int nicht_null = 0;
+    for (float v : a.daten) nicht_null += v != 0.0f;
+    std::printf("K3 sleeping strip: %d values != 0 of %zu (neighbour container/2 peak %.3f, container/1 window from %lld)\n", nicht_null, a.daten.size(), spitze_links(nachbar.daten),
+                (long long)a.ab_sample);
+    PRUEF(spitze_links(nachbar.daten) > 0.1f);   // positive control: the neighbour was recorded loud in the same run
+    PRUEF(a.status == 0 && a.ab_sample == 16 * SPB && nicht_null == 0);
+  }
+  {  // K4 master behind the limiter, on the beat as it is heard: versatz = limiter look-ahead + channel latency, the click of beat 4 lands on the first frame
+    Lauf x(ab_pfad, nullptr);
+    const int soll_versatz = x.kern->mixer().limiter_vorhalt() + x.kern->mixer().kanal_latenz();
+    PRUEF(x.kern->mixer().limiter_vorhalt() > 0);
+    PRUEF(x.kern->regler_setzen("pad/1/fader", 0.0f));
+    klick_an(x, "pad/1");
+    const Auf a = nimm(x, MITSCHNITT_MASTER, true);
+    const int64_t i0 = erster_ungleich_null(a.daten);
+    std::printf("K4 master: versatz %d (limiter %d + channel %d), first frame != 0 at %lld, abgebrochen %d, allocations %ld\n", a.versatz, x.kern->mixer().limiter_vorhalt(),
+                x.kern->mixer().kanal_latenz(), (long long)i0, (int)a.abgebrochen, a.allokationen);
+    PRUEF(a.versatz == soll_versatz);
+    PRUEF(a.status == 0 && !a.abgebrochen);
+    PRUEF(i0 == 0 && i0 == index_container);
+    PRUEF(a.allokationen == 0);   // K7
+  }
+  {  // K5 overlap across sources: container/2 runs, then master -> receipt 6 ueberlappung, the master buffer comes back as an aborted event
+    Lauf x(ab_pfad, nullptr);
+    x.zyklen(2 * N);
+    cdj::Mitschnitt* m1 = neuer_mitschnitt(1);
+    m1->abgriff = MITSCHNITT_CONTAINER1 + 1;
+    auto r1 = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+    r1.zeiger = m1;
+    const int64_t id1 = x.sende(r1);
+    cdj::Mitschnitt* m2 = neuer_mitschnitt(1);
+    m2->abgriff = MITSCHNITT_MASTER;
+    auto r2 = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+    r2.zeiger = m2;
+    const int64_t id2 = x.sende(r2);
+    x.zyklen(6 * N);
+    const Q* q2 = x.quittung(id2, 6);
+    std::printf("K5 overlap: receipt 6 %s\n", q2 ? q2->grund.c_str() : "(none)");
+    PRUEF(x.quittung(id1, 1) != nullptr && q2 && q2->grund == "ueberlappung");
+    auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
+    PRUEF(mev.size() == 1 && mev[0].zeiger == m2 && mev[0].status == 1);
+    delete m2;
+    x.zyklen(400000);
+    PRUEF(x.alle(cdj::Ereignis::MITSCHNITT).size() == 2);
+    delete m1;
+  }
+  {  // X1 (O2): the container tap sits before the crossfader. Strip on side A, crossfader fully to B: the master is silent, the container tap is not
+    Lauf x(ab_pfad, nullptr);
+    PRUEF(x.kern->regler_setzen("pad/1/fader", 0.0f));
+    PRUEF(x.kern->regler_setzen("pad/1/xseite", 0.0f));
+    PRUEF(x.kern->regler_setzen("xfader", 1.0f));
+    klick_an(x, "pad/1");
+    const Auf c = nimm(x, MITSCHNITT_CONTAINER1 + 2);
+    Lauf y(ab_pfad, nullptr);
+    PRUEF(y.kern->regler_setzen("pad/1/fader", 0.0f));
+    PRUEF(y.kern->regler_setzen("pad/1/xseite", 0.0f));
+    PRUEF(y.kern->regler_setzen("xfader", 1.0f));
+    klick_an(y, "pad/1");
+    const Auf m = nimm(y, MITSCHNITT_MASTER);
+    const float sp_c = spitze_links(c.daten), sp_m = spitze_links(m.daten);
+    std::printf("X1 crossfader: container peak %.4f, master peak %.6f\n", sp_c, sp_m);
+    PRUEF(c.status == 0 && m.status == 0);
+    PRUEF(sp_c > 0.1f);
+    PRUEF(sp_m < 1e-4f);
+  }
+  for (int master = 0; master < 2; ++master) {  // K6 measurement O1 (master = 1: the same playback recorded at the master): a loop deck cell (playback with an EQ insert, so pdc_latenz > 0) plays an impulse on beat 4 into container C; container/3 is recorded from beat 4
+    arr35::Lauf x(ab_pfad, master ? "test_kern_mitschnitt_k6m" : "test_kern_mitschnitt_k6");
+    const int l_eq = cdj::EqNativ().latenz();
+    PRUEF(l_eq > 0);
+    PRUEF(x.kern->regler_setzen("pad/1/fader", 0.0f));
+    auto modul = x.neu(cdj::Befehl::CONTAINER_QUELLE, "andreas");
+    modul.nr = 3;
+    modul.an = cdj::Kern::CONTAINER_ART_MODUL;
+    x.sende(modul);
+    lade_modul(x, 3, 4.0);
+    x.start(0.0, 2);   // on the next bar line: the playback's beat 0 is kern beat 4, its impulse (clip start beat 4) is on kern beat 8
+    x.lauf(6 * SPB);
+    PRUEF(x.kern->arrangement().pdc_latenz() == l_eq);   // positive control: the playback in force has a delay compensation
+    cdj::Mitschnitt* mt = neuer_mitschnitt(1);
+    mt->abgriff = master ? MITSCHNITT_MASTER : MITSCHNITT_CONTAINER1 + 2;
+    auto r = x.neu(cdj::Befehl::MITSCHNITT, "andreas");
+    r.zeiger = mt;
+    x.sende(r);
+    x.lauf(16 * SPB);
+    auto mev = x.alle(cdj::Ereignis::MITSCHNITT);
+    PRUEF(mev.size() == 1 && mev[0].status == 0 && mt->gefuellt == mt->frames && mt->ab_beat == 8.0);
+    const int64_t i0 = erster_ungleich_null(mt->daten);
+    std::printf("K6 O1 %s: first frame != 0 at %lld (pdc_latenz %d, ab_sample %lld, versatz %d)\n", master ? "master" : "container/3", (long long)i0, l_eq, (long long)mt->ab_sample, mt->versatz);
+    const int soll = master ? x.kern->mixer().limiter_vorhalt() + x.kern->mixer().kanal_latenz() + l_eq : l_eq;
+    PRUEF(mt->versatz == soll);   // O1: the container (and the master, behind limiter and channel latency) carries the delay compensation of the playback in its offset
+    PRUEF(i0 == 0);               // pinned: without that offset the first frame sat at l_eq (measured 69 before the offset was added)
+    delete mt;
+  }
 }
 
 int main() {
@@ -251,5 +511,6 @@ int main() {
     PRUEF(mev.size() == 1 && mev[0].status == 0 && mev[0].zeiger == mt && mt->gefuellt == mt->frames);
     delete mt;  // der Test ist hier das Netz und gibt frei
   }
+  kanal_export_faelle(ab.pfad);
   PRUEF_ENDE();
 }

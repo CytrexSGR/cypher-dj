@@ -1,0 +1,118 @@
+{
+ "schema": 1,
+ "name": "rec-a",
+ "klaenge": [
+  {
+   "note": 116,
+   "name": "av1:0",
+   "datei": "av1_0.f32",
+   "frames": 377706,
+   "quelle": "wav:/samples/DHP1_Avalon_Vocal_01_122_A.wav"
+  },
+  {
+   "note": 117,
+   "name": "av2:0",
+   "datei": "av2_0.f32",
+   "frames": 188854,
+   "quelle": "wav:/samples/DHP1_Avalon_Vocal_02_122_A.wav"
+  },
+  {
+   "note": 118,
+   "name": "av3:0",
+   "datei": "av3_0.f32",
+   "frames": 188854,
+   "quelle": "wav:/samples/DHP1_Avalon_Vocal_03_122_A.wav"
+  },
+  {
+   "note": 121,
+   "name": "nx1:0",
+   "datei": "nx1_0.f32",
+   "frames": 139199,
+   "quelle": "wav:/samples/vkiss.wav"
+  },
+  {
+   "note": 122,
+   "name": "nx2:0",
+   "datei": "nx2_0.f32",
+   "frames": 151680,
+   "quelle": "wav:/samples/vreal.wav"
+  },
+  {
+   "note": 123,
+   "name": "nx3:0",
+   "datei": "nx3_0.f32",
+   "frames": 357600,
+   "quelle": "wav:/samples/vhold.wav"
+  },
+  {
+   "note": 124,
+   "name": "nx4:0",
+   "datei": "nx4_0.f32",
+   "frames": 193440,
+   "quelle": "wav:/samples/vdark.wav"
+  },
+  {
+   "note": 112,
+   "name": "dgroove:0",
+   "datei": "dgroove_0.f32",
+   "frames": 188854,
+   "quelle": "wav:/samples/DHP1_Avalon_Groove_01_122.wav"
+  },
+  {
+   "note": 113,
+   "name": "dkick:0",
+   "datei": "dkick_0.f32",
+   "frames": 94428,
+   "quelle": "wav:/samples/DHP1_Avalon_Kick_01_122.wav"
+  },
+  {
+   "note": 114,
+   "name": "dbass1:0",
+   "datei": "dbass1_0.f32",
+   "frames": 188854,
+   "quelle": "wav:/samples/DHP1_Avalon_Bass_01_122_E.wav"
+  },
+  {
+   "note": 115,
+   "name": "dbass2:0",
+   "datei": "dbass2_0.f32",
+   "frames": 188854,
+   "quelle": "wav:/samples/DHP1_Avalon_Bass_02_122_E.wav"
+  },
+  {
+   "note": 119,
+   "name": "disco:0",
+   "datei": "disco_0.f32",
+   "frames": 188854,
+   "quelle": "wav:/samples/DHP1_Avalon_Disco_01_122_E.wav"
+  },
+  {
+   "note": 120,
+   "name": "dccp:0",
+   "datei": "dccp_0.f32",
+   "frames": 377706,
+   "quelle": "wav:/samples/DHP1_Avalon_CCP_01_122_E.wav"
+  },
+  {
+   "note": 125,
+   "name": "dstring:0",
+   "datei": "dstring_0.f32",
+   "frames": 188854,
+   "quelle": "wav:/samples/DHP1_Avalon_String_01_122.wav"
+  },
+  {
+   "note": 126,
+   "name": "dsynth:0",
+   "datei": "dsynth_0.f32",
+   "frames": 188854,
+   "quelle": "wav:/samples/DHP1_Avalon_Synth_01_122.wav"
+  },
+  {
+   "note": 127,
+   "name": "ddeep:0",
+   "datei": "ddeep_0.f32",
+   "frames": 188854,
+   "quelle": "wav:/samples/DHP1_Avalon_Deep_01_122.wav"
+  }
+ ]
+}

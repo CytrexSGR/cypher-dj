@@ -61,7 +61,7 @@ export function baueSchrittekarte() {
   p.innerHTML = '<div class="sk-kopf"><span class="sk-titel">STEP MAP</span><span class="sk-takt"></span><span class="sk-befund" role="status"></span></div><div class="sk-reihen"></div>';
   k.appendChild(p);
   const kopf = $('.deckkopf', k), b = document.createElement('button');
-  b.type = 'button'; b.className = 'sq-chip sg-karte-knopf'; b.setAttribute('data-sg-karte', ''); b.setAttribute('aria-label', 'Step map'); b.textContent = '▦'; b.hidden = true;
+  b.type = 'button'; b.className = 'chip chip-schalter sg-karte-knopf'; b.setAttribute('data-sg-karte', ''); b.setAttribute('aria-label', 'Step map'); b.textContent = '▦'; b.hidden = true;
   b.title = 'Step map: show or hide the hits of every voice on the sixteen steps of the bar';
   b.addEventListener('click', () => { an = !an; schreibe(); auffrischeSchrittekarte(); });
   kopf?.insertBefore(b, $('[data-strudel-gross]', kopf) ?? null);
@@ -95,7 +95,7 @@ export function auffrischeSchrittekarte(jetzt = Date.now()) {
   if (!p || !b) return;
   lies();
   const gross = strudelGrossOffen();
-  b.hidden = !gross; b.setAttribute('aria-pressed', String(gross && an));
+  b.hidden = !gross; b.setAttribute('aria-pressed', String(gross && an)); b.classList.toggle('an', gross && an);
   p.hidden = !(gross && an);
   if (p.hidden) return;
   const proTakt = proTaktJetzt();

@@ -233,6 +233,17 @@ static double max_schritt(const std::vector<float>& m, int64_t a, int64_t b) {
   return d;
 }
 
+// A step with one silent side (8 samples before or from k on below 5e-4) is an onset from or into silence: the hard edge of the kick itself.
+// Since the channel strip stopped rotating the phase at neutral EQ (isolator bypass, f1531d6f7) such an edge reaches the master unsmeared and,
+// wherever it falls (also on a cycle border), is many times its neighbours; it says nothing about the seam of the deck, so the seam measure skips it.
+// (Shifting the hand by 0.001 to 0.005 beat moves the two kick edges of this run to other places in the cycle with ratios 1 to 19; the seams stay at 0.5.)
+static bool aus_stille_oder_in_stille(const std::vector<float>& m, int64_t k) {
+  double vor = 0.0, nach = 0.0;
+  for (int64_t i = k - 8; i < k; ++i) vor = std::max(vor, (double)std::fabs(m[i]));
+  for (int64_t i = k; i < k + 8; ++i) nach = std::max(nach, (double)std::fabs(m[i]));
+  return vor < 5e-4 || nach < 5e-4;
+}
+
 // Überhöhung an den Zyklusgrenzen: Schritt an der Grenze gegen das Doppelte des größten Nachbarschritts (±8 Samples). Der Limiter
 // verzögert den Master um vorhalt Samples; gemessen liegt die Naht des Decks am Master bei k·256 + 1 (der Vorhalt zählt 85 statt 84),
 // darum gelten beide Lagen k·256 und k·256 + 1, die größere Überhöhung zählt.
@@ -240,6 +251,7 @@ static double grenz_ueberhoehung(const std::vector<float>& m, int64_t a, int64_t
   double w = 0.0;
   for (int64_t g = (a / N + 1) * N + versatz; g + 12 < b && g + 12 < (int64_t)m.size(); g += N)
     for (int64_t k = g; k <= g + 1; ++k) {
+      if (aus_stille_oder_in_stille(m, k)) continue;   // an onset from silence is the material's own edge, no seam can be told from it
       double nachbar = 1e-4;
       for (int64_t i = k - 8; i < k + 8; ++i)
         if (i != k && i > 0) nachbar = std::max(nachbar, (double)std::fabs(m[i] - m[i - 1]));

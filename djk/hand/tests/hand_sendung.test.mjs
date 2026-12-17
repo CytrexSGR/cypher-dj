@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { HAND_KLASSEN, klasseVon } from '../../ui/http/hand_klassen.ts';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const QUELLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand_sendung.ts');
@@ -56,7 +57,7 @@ test('the tool is listed with a closed schema of exactly six actions and no pass
 
 test('the description names every refusal and says that targets and passwords are set in the page only', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'sendung').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'sendung'));
   for (const grund of [
     'sendung_agent_gesperrt', 'sendung_kein_ziel', 'sendung_laeuft_schon', 'sendung_laeuft_nicht', 'sendung_ziel_unbekannt',
     'sendung_studio_fehlt', 'sendung_encoder_fehlt',
@@ -258,7 +259,7 @@ test('obs: the tool is listed with a closed schema of exactly four actions and n
 
 test('obs: the description names the gate, every OBS reason and that the connection settings are the page only', async (t) => {
   const { c } = await aufbau(t, () => [200, {}]);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'obs').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'obs'));
   for (const grund of ['obs_agent_gesperrt', 'obs_nicht_erreichbar', 'obs_anmeldung_abgelehnt', 'obs_version_alt', 'obs_ausgabe_laeuft',
     'obs_ausgabe_laeuft_nicht', 'obs_szene_unbekannt', 'obs_anfrage_abgelehnt', 'argument_ungueltig']) assert.ok(d.includes(grund), grund);
   assert.match(d, /agent_darf_obs_senden/);

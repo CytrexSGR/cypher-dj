@@ -73,7 +73,7 @@ export function baukastenAutoPanel(params, namen = {}) {
   for (let s = 0; s * 8 < nrs.length; s++) {
     const teil = nrs.slice(s * 8, s * 8 + 8);
     sections.push({ id: `s${s + 1}`, title: `KNOBS ${teil[0]}-${teil.at(-1)}`, cols: Math.min(4, teil.length),
-      controls: teil.map((n) => ({ id: `k${n}`, type: 'knob', label: String(namen?.[`Knob ${n}`] || `Knob ${n}`).slice(0, 24), bind: { param: `k${n}` } })) });
+      controls: teil.map((n) => ({ id: `k${n}`, type: 'knob', label: String(namen?.[`Knob ${n}`] || `Param ${n}`).slice(0, 24), bind: { param: `k${n}` } })) });
   }
   return { format: 'cypherdj-panel/2', geraet: { art: 'bk', graph: 'host' }, title: 'Cypher Modular', akzent: 'orange', sections };
 }

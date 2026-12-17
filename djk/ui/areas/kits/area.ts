@@ -5,13 +5,22 @@
 //        stream resolves them (the later part wins on a name both hold; its notes count from 128); a missing part is a 404 kit_unbekannt that names it, a malformed name a 400
 //   GET  /kits/export?name=[&quelle=projekt] the kit as a zip download                              owner, loopback Host
 //   POST /kits/import?name=                  raw zip body (x-djk-roh: 1) -> { ok, name, umbenannt? }  owner
+//        a zip with kit.json installs that kit; a zip of plain sound files (no kit.json) becomes a kit of its sounds (sub folders count, notes 36..127 then 0..35,
+//        banks with variants and round-robin groups) -> { ok, name, neu, pads, uebrig, umbenannt? }
+//        ?an=<kit>: the sounds of such a zip are appended to that running kit instead (see aus_ordner `an`) -> { ok, name, pads, angehaengt, noten, uebrig, fassung }
 //   POST /kits/umbenennen {name, neu, quelle?} · /kits/kopie {name, neu?, quelle?} · /kits/loeschen {name, trotzdem?, quelle?} -> { ok, name }   page
 //   POST /kits/vorhoeren {name, pad?, quelle?}  renders the pads to one WAV and plays it on the preview path          page
-//   POST /kits/aus_dateien {dateien: [1..16 paths], name, normieren_db?, namen?}   a new kit from an ordered list of files (first file = pad 36); aus_ordner takes normieren_db too
+//   POST /kits/aus_dateien {dateien: [1..128 paths], name, normieren_db?, namen?}   a new kit from an ordered list of files (first file = pad 36); aus_ordner takes normieren_db too
 //        namen (Befund 18): one bank per file, or 'dateiname' = each pad named after its file stem (bankAusText); aus_ordner takes 'dateiname'   page
-//   POST /kits/aus_ordner {pfad, name, namen?}       a new kit from a folder of audio files (roots check; the tablet is refused by TABLET_VERBOTEN)   page
-//   POST /kits/pad_bearbeiten {name, pad, start_ms?, ende_ms?, ausblenden_ms?, gain_db?, quelle?}  new .f32 + kit.json, old file to the kit bin; a kit a project names is copied (<name>-2) and the copy edited   page
-//   POST /kits/klang_einstellen {name, pad, halbton?, start_ms?, ende_ms?, attack_ms?, release_ms?, halten?, choke?, tasten?, quelle?}  static sound parameters into kit.json (schema 2); null removes a field   page
+//   POST /kits/aus_ordner {pfad, name, namen?, rekursiv?}  a new kit from a folder of audio files (roots check; the tablet is refused by TABLET_VERBOTEN): up to 128 pads on the
+//        notes 36..127, then 0..35; the files are named bd:0..n per bank (class from the file or, with rekursiv, the folder name) and a bank with several variants gets a round-robin
+//        group (schema 3); what does not fit is listed in `uebrig`   page
+//        `an: <kit>` instead of `name` (aus_ordner and aus_dateien): the sounds are appended to that running kit, on its free notes only, in place: a version a saved project names is
+//        frozen first (`fassung`), the whole append is one undo step of the rack (POST /rack/rueckgaengig); a frozen kit is 409 kit_eingefroren, a kit without a free note 409 kit_voll,
+//        what does not fit is listed in `uebrig` -> { ok, name, pads, angehaengt, noten, uebrig, fassung }
+//   POST /kits/pad_bearbeiten {name, pad, start_ms?, ende_ms?, ausblenden_ms?, gain_db?, quelle?}  new .f32 + kit.json, old file to the kit bin; the kit is edited in place, a version a saved project names is frozen first (`fassung`) and the edit is an undo step   page
+//   POST /kits/klang_einstellen {name, pad, halbton?, start_ms?, ende_ms?, attack_ms?, release_ms?, halten?, choke?, tasten?, quelle?}  static sound parameters into kit.json (schema 2); null removes a field; in place like pad_bearbeiten   page
+//   GET  /kits/welle?name&note&n=64         { ok, name, note, n, min[n], max[n] } the peaks of the sound of a note (name may be a composite `a+b`; notes from 128 lie in b)   open
 //   POST /kits/stimmen {name, tonart?}      a tuned copy <name>-<note> of a kit (tonal sounds onto the tonic or fifth of the key); tonart = note name or 0..11, default the key of the open project   page
 //   `quelle` ('global' | 'projekt', as GET /kits lists it) says which kit of that name is meant; without it the global one is preferred.
 // Errors answer { ok: false, grund, text, fehler } (http/error_form.ts).
@@ -34,10 +43,16 @@ import { bearbeitePad } from '../../project/kit_pad.ts';
 import { stelleKlangEin } from '../../project/kit_sound.ts';
 import { stimmeKit } from '../../project/kit_voices.ts';
 import { legeKitAusDateien, legeKitAusOrdner, type AusOrdnerOpt } from '../../sampler/kit_ordner.ts';
+import { haengeDateienAn, haengeOrdnerAn } from '../../project/kit_anhaengen.ts';
+import { pruefeZip } from '../../project/zipwerk.ts';
+import { importiereAudioZip } from './audio_zip.ts';
 import { kitKlaenge, klangNamenVon } from '../proj/kits.ts';
 import { teileVon, verbundZeige } from '../proj/kit_verbund.ts';
 import { kitsOrdnerVorgabe } from '../../paths.ts';
 import { kitSchreibGrund } from '../../sampler/bk_schutz.ts';
+import type { ProjektZugriff } from '../../project/kit_rendition.ts';
+import { berechneWelle, WELLE_N_STANDARD } from '../rack/wave.ts';
+import { RACK_ROUTEN } from '../rack/contract.ts';
 
 export interface KitsBereichOptionen {
   kitsOrdner?: string;
@@ -49,6 +64,7 @@ export interface KitsBereichOptionen {
   ausOrdner?: Pick<AusOrdnerOpt, 'erlaubt' | 'dekodiere'>;   // test hooks: allowed roots and decoder
   tonart?: () => number | null;        // the pitch class of the key of the open project (default of /kits/stimmen)
   vorhoeren?: (wavPfad: string, sha: string) => Promise<void>;   // plays a WAV on the preview path (the server supplies it)
+  zugriff?: () => ProjektZugriff | undefined;   // how the freeze before a pad edit reaches the saved projects (default: the project files below projekteWurzel)
 }
 
 export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: KitsBereichOptionen = {}): Bereich {
@@ -111,9 +127,20 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
       if (wunsch !== null && wunsch !== '' && !KIT_NAME.test(wunsch)) throw new KitFehler(400, 'kit_name_ungueltig');
       const r = await rohInTeilDatei(q, { ordner: rohOrdner(), laenge: rohLaenge(q), maxBytes: opt.maxBytes ?? KIT_MAX_BYTES });
       teil = r.teil;
-      const e = await installiereKitZip(teil, wunsch || null, kitOpt());
-      ctx.log({ typ: 'kit_import', neu: e.neu });
-      json(a, 200, { ok: true, name: e.name, neu: e.neu, ...(e.umbenannt ? { umbenannt: e.umbenannt } : {}) });
+      const an = url.searchParams.get('an');
+      if (an !== null && an !== '' && !KIT_NAME.test(an)) throw new KitFehler(400, 'kit_name_ungueltig');
+      // a zip with kit.json is a kit as it was; any other zip is read for sound files (a kit of them, or appended to the kit `an`)
+      const kopf = await pruefeZip(teil, { maxBytes: KIT_MAX_BYTES * 8, maxEintraege: 2000 }).catch(() => null);
+      if (kopf === null || kopf.hat_kit_json === true || kopf.hat_projekt_json === true) {
+        if (an) throw new KitFehler(400, 'argument_ungueltig', 'an: a kit zip cannot be appended; send a zip of sound files');
+        const e = await installiereKitZip(teil, wunsch || null, kitOpt());
+        ctx.log({ typ: 'kit_import', neu: e.neu });
+        return json(a, 200, { ok: true, name: e.name, neu: e.neu, ...(e.umbenannt ? { umbenannt: e.umbenannt } : {}) });
+      }
+      const z = await importiereAudioZip(teil, { name: wunsch || null, an: an || null, arbeit: rohOrdner() }, { ...verwOpt({}), ...(opt.ausOrdner?.dekodiere ? { dekodiere: opt.ausOrdner.dekodiere } : {}) });
+      ctx.log({ typ: 'kit_import_audio', pads: z.pads, an: z.art === 'an' });
+      const { art, ...antwort } = z;
+      json(a, 200, { ok: true, ...(art === 'neu' ? { neu: true } : {}), ...antwort });
     } catch (e) { unerwartet(q, a, e, true); }
     finally { if (teil) fs.rmSync(teil, { force: true }); }
   };
@@ -125,7 +152,7 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
   };
   const verwOpt = (d: Record<string, unknown>): VerwaltungsOpt => ({
     ...kitOpt(), ...(opt.projekteWurzel?.() ? { projekteWurzel: opt.projekteWurzel() as string } : {}),
-    ...(projektOrdner() ? { projektOrdner: projektOrdner() } : {}), ...quelleAus(d),
+    ...(projektOrdner() ? { projektOrdner: projektOrdner() } : {}), ...quelleAus(d), ...(opt.zugriff?.() ? { zugriff: opt.zugriff() as ProjektZugriff } : {}),
   });
   const name = (d: Record<string, unknown>, feld = 'name'): string => {
     const n = d[feld];
@@ -169,11 +196,26 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
     } catch (e) { unerwartet(q, a, e); }
   };
 
+  const ausOpt = (): Pick<AusOrdnerOpt, 'erlaubt' | 'dekodiere'> => opt.ausOrdner ?? {};
+  const anVon = (d: Record<string, unknown>): string | null => {
+    if (d.an === undefined || d.an === null) return null;
+    if (d.name !== undefined && d.name !== null) throw new KitFehler(400, 'argument_ungueltig', 'give name (a new kit) or an (append to a kit), not both');
+    return name(d, 'an');
+  };
+  const anAntwort = (r: Awaited<ReturnType<typeof haengeOrdnerAn>>): Record<string, unknown> => ({
+    ok: true, name: r.name, pads: r.pads, angehaengt: r.angehaengt, noten: r.noten, uebrig: r.uebrig, fassung: r.fassung, ...(r.gain_db ? { gain_db: r.gain_db, begrenzt: r.begrenzt } : {}),
+  });
   const ausOrdner: Route['handler'] = async (q, a) => {
     try {
       const d = await koerperLesen(q);
       if (typeof d.pfad !== 'string') throw new KitFehler(400, 'argument_ungueltig');
-      const r = await legeKitAusOrdner({ pfad: d.pfad, name: name(d), normieren_db: d.normieren_db, namen: d.namen }, { ...kitOpt(), ...(opt.ausOrdner ?? {}) });
+      const an = anVon(d);
+      if (an !== null) {
+        const r = await haengeOrdnerAn({ an, pfad: d.pfad, rekursiv: d.rekursiv, normieren_db: d.normieren_db, namen: d.namen }, { ...verwOpt(d), ...ausOpt() });
+        ctx.log({ typ: 'kit_angehaengt', pads: r.angehaengt, fassung: r.fassung !== null });
+        return json(a, 200, anAntwort(r));
+      }
+      const r = await legeKitAusOrdner({ pfad: d.pfad, name: name(d), normieren_db: d.normieren_db, namen: d.namen, rekursiv: d.rekursiv }, { ...kitOpt(), ...ausOpt() });
       ctx.log({ typ: 'kit_aus_ordner', pads: r.pads });
       json(a, 200, { ok: true, name: r.name, pads: r.pads, uebrig: r.uebrig, ...(r.gain_db ? { gain_db: r.gain_db, begrenzt: r.begrenzt } : {}) });
     } catch (e) { unerwartet(q, a, e); }
@@ -181,7 +223,13 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
   const ausDateien: Route['handler'] = async (q, a) => {
     try {
       const d = await koerperLesen(q);
-      const r = await legeKitAusDateien({ dateien: d.dateien, name: name(d), normieren_db: d.normieren_db, namen: d.namen }, { ...kitOpt(), ...(opt.ausOrdner ?? {}) });
+      const an = anVon(d);
+      if (an !== null) {
+        const r = await haengeDateienAn({ an, dateien: d.dateien, normieren_db: d.normieren_db, namen: d.namen }, { ...verwOpt(d), ...ausOpt() });
+        ctx.log({ typ: 'kit_angehaengt', pads: r.angehaengt, fassung: r.fassung !== null });
+        return json(a, 200, anAntwort(r));
+      }
+      const r = await legeKitAusDateien({ dateien: d.dateien, name: name(d), normieren_db: d.normieren_db, namen: d.namen }, { ...kitOpt(), ...ausOpt() });
       ctx.log({ typ: 'kit_aus_dateien', pads: r.pads });
       json(a, 200, { ok: true, name: r.name, pads: r.pads, ...(r.gain_db ? { gain_db: r.gain_db, begrenzt: r.begrenzt } : {}) });
     } catch (e) { unerwartet(q, a, e); }
@@ -193,8 +241,8 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
       const n = name(d);
       const r = await bearbeitePad({ name: n, pad: d.pad as number, start_ms: d.start_ms as number | undefined, ende_ms: d.ende_ms as number | undefined,
         ausblenden_ms: d.ausblenden_ms as number | undefined, gain_db: d.gain_db as number | undefined }, verwOpt(d));
-      ctx.log({ typ: 'kit_pad_bearbeitet', kopie: r.kopie });
-      json(a, 200, { ok: true, name: r.name, kopie: r.kopie, pad: r.pad, frames: r.frames });
+      ctx.log({ typ: 'kit_pad_bearbeitet', fassung: r.fassung !== null });
+      json(a, 200, { ok: true, name: r.name, kopie: r.kopie, fassung: r.fassung, pad: r.pad, frames: r.frames });
     } catch (e) { unerwartet(q, a, e); }
   };
 
@@ -202,8 +250,8 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
     try {
       const d = await koerperLesen(q);
       const r = await stelleKlangEin({ ...(d as object), name: name(d), pad: d.pad as number } as Parameters<typeof stelleKlangEin>[0], verwOpt(d));
-      ctx.log({ typ: 'kit_klang_eingestellt', kopie: r.kopie });
-      json(a, 200, { ok: true, name: r.name, kopie: r.kopie, pad: r.pad, schema: r.schema, klang: r.klang });
+      ctx.log({ typ: 'kit_klang_eingestellt', fassung: r.fassung !== null });
+      json(a, 200, { ok: true, name: r.name, kopie: r.kopie, fassung: r.fassung, pad: r.pad, schema: r.schema, klang: r.klang });
     } catch (e) { unerwartet(q, a, e); }
   };
 
@@ -245,8 +293,17 @@ export function kitsBereich(ctx: Pick<BereichKontext, 'log' | 'quelle'>, opt: Ki
     } catch (e) { unerwartet(q, a, e); }
   };
 
+  const welle: Route['handler'] = async (q, a, url) => {
+    try {
+      const n = url.searchParams.get('n');
+      json(a, 200, await berechneWelle(kitsOrdnerVon(kitOpt()), url.searchParams.get('name') ?? '', Number(url.searchParams.get('note')),
+        n === null ? WELLE_N_STANDARD : Number(n)));
+    } catch (e) { unerwartet(q, a, e); }
+  };
+
   const routen = (): Route[] => [
     { methode: 'GET', pfad: '/kits', schutz: 'offen', handler: liste },
+    { ...RACK_ROUTEN.welle, schutz: 'offen', handler: welle },
     { methode: 'GET', pfad: '/kits/klaenge', schutz: 'offen', handler: klaenge },
     { methode: 'GET', pfad: '/kits/export', schutz: 'offen', handler: exportRoute },
     { methode: 'POST', pfad: '/kits/import', schutz: 'offen', offenErlaubt: true, handler: importRoute },

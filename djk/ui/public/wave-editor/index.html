@@ -6,6 +6,7 @@
 <title>Wave Editor</title>
 <link rel="icon" href="data:,">
 <meta name="theme-color" content="#0e0f12">
+<link rel="stylesheet" href="../bedien/field.css">
 <link rel="stylesheet" href="wave-editor.css">
 <script type="module" src="wave-editor.js"></script>
 </head>
@@ -56,6 +57,9 @@
       <div id="wl-scheiben" class="scheiben"></div>
       <h3>Kit</h3>
       <div class="zeile"><input type="text" id="wl-kitname" placeholder="kit name" aria-label="Kit name" size="16"><button type="button" id="wl-kit" class="haupt">Export slices as kit</button></div>
+      <h3>Rack pad</h3>
+      <div class="zeile"><label>Pad <input type="number" id="wl-padnote" min="0" max="255" value="36" aria-label="Rack pad number (note)"></label><button type="button" id="wl-pad" class="haupt">Selection to rack pad</button><button type="button" id="wl-pad-alle">All slices to pads</button></div>
+      <p class="hinweis">Drag a region on the waveform or select a slice, then Selection to rack pad: the sound lands on that pad of the running kit and plays at once. All slices go onto consecutive pads from the number.</p>
       <h3>Stutter</h3>
       <div class="raster">
         <label>Repeats <input type="number" id="wl-st-n" min="2" max="16" value="4"></label>

@@ -56,13 +56,13 @@
   "knob49": 0.0,
   "knob50": 0.08333,
   "knob51": 0.46269,
-  "knob52": 0.06,
+  "knob52": 0,
   "knob53": 0.6,
   "knob54": 0.48072,
   "knob55": 0.08333,
   "knob56": 0.1,
   "knob57": 0.50313,
-  "knob58": 0.0,
+  "knob58": 0,
   "knob59": 0.0,
   "knob60": 0.74428,
   "knob61": 0.0,
@@ -92,7 +92,7 @@
   "synth-greif",
   "wavetable"
  ],
- "notiz": "Measured by render, not heard yet (2026-11-16).",
+ "notiz": "Measured by render (2026-11-16); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Stab geht unter: nur -29,7 LUFS (idiomatisch, Spitze -15 dBFS) bei kurzen Noten, dazu 6 ct Vibrato (LFO2) über Unisono-Verstimmung, Klang sitzt zu 39 % in den Tiefmitten -> Master-Volume auf -2,5 dB (vorher -7,3 dB), LFO2 auf Tonhöhe 6 -> 0 ct (Sync-Sweep und Charakter bleiben).",
  "angelegt": "2026-11-16T00:00:00.000Z",
- "geaendert": "2026-11-16T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

@@ -25,6 +25,10 @@ address is `http://127.0.0.1:47300/` unless you changed it; open it in a browser
 material to play with on your machine (graphs for our instruments, drum kits, three loops and a demo project). No music
 is included.
 
+![The first-start guide on the SETTINGS page: step 1 of 3, choosing the music folder](screens/first-start-guide.png)
+
+![The SETTINGS page with its sections](screens/settings-page.png)
+
 Two more commands tell you how the machine is doing:
 
 - `cypher-dj status` shows what runs.

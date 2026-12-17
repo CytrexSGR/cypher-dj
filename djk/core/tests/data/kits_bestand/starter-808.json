@@ -1,0 +1,144 @@
+{
+ "schema": 1,
+ "name": "starter-808",
+ "klaenge": [
+  {
+   "note": 35,
+   "name": "bd:1",
+   "datei": "35.f32",
+   "frames": 72000
+  },
+  {
+   "note": 36,
+   "name": "bd:0",
+   "datei": "36.f32",
+   "frames": 37757
+  },
+  {
+   "note": 37,
+   "name": "rim:0",
+   "datei": "37.f32",
+   "frames": 4080
+  },
+  {
+   "note": 38,
+   "name": "sd:0",
+   "datei": "38.f32",
+   "frames": 15323
+  },
+  {
+   "note": 39,
+   "name": "cp:0",
+   "datei": "39.f32",
+   "frames": 16916
+  },
+  {
+   "note": 40,
+   "name": "sd:1",
+   "datei": "40.f32",
+   "frames": 12262
+  },
+  {
+   "note": 41,
+   "name": "lt:0",
+   "datei": "41.f32",
+   "frames": 32129
+  },
+  {
+   "note": 42,
+   "name": "hh:0",
+   "datei": "42.f32",
+   "frames": 2934
+  },
+  {
+   "note": 43,
+   "name": "lt:1",
+   "datei": "43.f32",
+   "frames": 32123
+  },
+  {
+   "note": 44,
+   "name": "hh:1",
+   "datei": "44.f32",
+   "frames": 3950
+  },
+  {
+   "note": 45,
+   "name": "mt:0",
+   "datei": "45.f32",
+   "frames": 27312
+  },
+  {
+   "note": 46,
+   "name": "oh:0",
+   "datei": "46.f32",
+   "frames": 24487
+  },
+  {
+   "note": 47,
+   "name": "mt:1",
+   "datei": "47.f32",
+   "frames": 27312
+  },
+  {
+   "note": 48,
+   "name": "ht:0",
+   "datei": "48.f32",
+   "frames": 22488
+  },
+  {
+   "note": 49,
+   "name": "cr:0",
+   "datei": "49.f32",
+   "frames": 136889
+  },
+  {
+   "note": 50,
+   "name": "ht:1",
+   "datei": "50.f32",
+   "frames": 22488
+  },
+  {
+   "note": 51,
+   "name": "rd:0",
+   "datei": "51.f32",
+   "frames": 77585
+  },
+  {
+   "note": 53,
+   "name": "rd:1",
+   "datei": "53.f32",
+   "frames": 46752
+  },
+  {
+   "note": 55,
+   "name": "cr:1",
+   "datei": "55.f32",
+   "frames": 56013
+  },
+  {
+   "note": 56,
+   "name": "perc:0",
+   "datei": "56.f32",
+   "frames": 20494
+  },
+  {
+   "note": 57,
+   "name": "cr:2",
+   "datei": "57.f32",
+   "frames": 121561
+  },
+  {
+   "note": 59,
+   "name": "rd:2",
+   "datei": "59.f32",
+   "frames": 70397
+  },
+  {
+   "note": 75,
+   "name": "perc:1",
+   "datei": "75.f32",
+   "frames": 3521
+  }
+ ]
+}

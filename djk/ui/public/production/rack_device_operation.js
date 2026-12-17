@@ -14,6 +14,7 @@ const zahlFeld = (klasse, titel, wert, label) => {
 const pct = (v, min, max) => `${((v - min) / (max - min)) * 100}%`;
 
 import { rackMakroBefehl } from './inserts.js';
+import { knopfAnRange } from '../bedien/button_field.js';
 
 export function bindeRackPanel(ctx, wurzel) {
   // haelt: a drag or an edit is running, the panel is not rebuilt meanwhile; stand: the device as last drawn, an unchanged device is not rebuilt
@@ -40,13 +41,14 @@ export function bindeRackPanel(ctx, wurzel) {
     });
   }
   function makroZeile(spur) {
-    const z = el('div', 'p-irack-makros');
+    const z = el('div', 'p-irack-makros knopf-gruppe');   // the four macros side by side as master knobs (the range inputs stay the carriers)
+    z.append(el('span', 'knopf-gruppe-kopf', 'Macros'));
     makroRegler = [];
     for (let nr = 1; nr <= MAKRO_N; nr++) {
-      const name = spur.rack?.namen?.[nr - 1] || `Macro ${nr}`, b = el('label', 'p-irack-makro', name);
+      const name = spur.rack?.namen?.[nr - 1] || `Macro ${nr}`, b = el('label', 'p-irack-makro knopf-zelle'); b.append(el('span', 'knopf-name', name)); b.title = name;
       const regler = el('input', 'p-irack-makro-regler'); regler.type = 'range'; regler.min = '0'; regler.max = '1'; regler.step = '0.001'; regler.title = 'Double click: 0';
       regler.setAttribute('aria-label', `${name} of the rack macros`);
-      const wert = el('output', 'p-irack-makro-wert');
+      const wert = el('output', 'p-irack-makro-wert knopf-wert');
       const sende = () => {
         if (regler.disabled) return;
         wert.textContent = `${Math.round(Number(regler.value) * 100)} %`;
@@ -58,6 +60,7 @@ export function bindeRackPanel(ctx, wurzel) {
       regler.addEventListener('pointerup', () => greiftMakro.delete(nr));
       regler.addEventListener('dblclick', () => { regler.value = '0'; sende(); greiftMakro.delete(nr); });
       b.append(regler, wert); z.append(b);
+      knopfAnRange(regler);
       makroRegler.push({ regler, wert });
     }
     if (!spur.rack) z.append(el('span', 'p-irack-makro-hinweis', 'Map a member parameter to a macro (RACK button of this track in INSERTS) to use the knobs'));
@@ -132,6 +135,7 @@ export function bindeRackPanel(ctx, wurzel) {
     regler.addEventListener('pointerup', los); regler.addEventListener('pointercancel', los);
     regler.addEventListener('dblclick', () => sende('Rack member gain', gainBefehl(spurId, glied(), 0)));
     gl.append(regler, zahl, el('span', 'p-irack-einheit', 'dB'));
+    knopfAnRange(regler, { klasse: 'knopf-klein' });
     const weg = el('button', 'p-irack-weg', RACK_TEXT.entfernen); weg.type = 'button'; weg.title = RACK_TEXT.entfernen_titel; weg.disabled = !m.kannEntfernen;
     weg.setAttribute('aria-label', `Remove member ${m.id}`);
     weg.addEventListener('click', () => ctx.aendere(`Remove rack member ${m.id}`, [gliedEntfernenBefehl(spurId, m.id)]));
@@ -154,6 +158,7 @@ export function bindeRackPanel(ctx, wurzel) {
     kr.addEventListener('input', () => { kz.value = kr.value; });
     kr.addEventListener('change', () => sende('Rack chain', ketteBefehl(spurId, Number(kr.value))));
     kl.append(kr, kz);
+    knopfAnRange(kr, { klasse: 'knopf-klein' });
     const neu = el('button', 'p-irack-neu', RACK_TEXT.hinzu); neu.type = 'button';
     neu.title = kannGliedHinzu(spur) ? RACK_TEXT.hinzu_titel : RACK_TEXT.voll; neu.disabled = !kannGliedHinzu(spur);
     neu.addEventListener('click', () => ctx.aendere('Add rack member', [gliedHinzuBefehl(spurId)]));

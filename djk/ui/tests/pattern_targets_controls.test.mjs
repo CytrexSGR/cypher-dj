@@ -169,3 +169,12 @@ test('review R24: two names for one knob: the one that comes first in the text w
   nah(b.huellkurven[0].punkte[0].wert, 10 / 40 - 0.3);
   assert.ok(b.hinweise.some((h) => /^resonance: the target geraet\.k5 is already taken/.test(h)), JSON.stringify(b.hinweise));
 });
+
+// W2-D: pan became a role of the live stream (a graph's Pan knob), but in a lane or production text it keeps meaning the track's own pan (the table row)
+test('pan on a bk track is not decided by the generic branch: the track pan row stays (undefined), also when the graph has a Pan knob', () => {
+  const regler = (g) => (g === 'mit-pan' ? { namen: { 1: 'Cutoff', 2: 'Pan' }, bereiche: { 1: { min: 40, max: 12000, log: true, vorgabe: 0.5 }, 2: { min: -1, max: 1, log: false, vorgabe: 0.5 } } } : GRAPHEN[g] ?? null);
+  const spur = { ...SPUREN.mono, geraet: { ...SPUREN.mono.geraet, graph: 'mit-pan' } };
+  assert.equal(musterZiele(null, spur, regler)('pan'), undefined);
+  assert.equal(musterZiele(null, SPUREN.mono, bkRegler)('pan'), undefined);
+  assert.equal(musterZiele(null, spur, regler)('hcutoff')?.grund, 'kein_knopf', 'a new role without a knob is refused with the reason, not silently dropped');
+});

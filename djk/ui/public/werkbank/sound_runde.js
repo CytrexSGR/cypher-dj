@@ -40,11 +40,14 @@ const stationText = (s) => (s.uebersprungen ? `Station${s.nr !== null && s.anzah
 const stationTitel = (s) => `${s.nr !== null && s.anzahl !== null ? `${s.nr}/${s.anzahl} ` : ''}${s.titel}: ${s.entscheidung}`;
 const nachbarnText = (n) => `${n} neighbour${n === 1 ? '' : 's'} found`;
 
-export function bindeKlangRunde(ctx) {
+// opt (PRODUCTION binds the window a second time, production/sound_runde_bindung.js): klasse/attribut/ort place the button, wahl gives the selected track id.
+export function bindeKlangRunde(ctx, opt = {}) {
   const { st, $ } = ctx;
-  const knopf = el('button', 'w-export w-runde-auf', 'runde-auf', TEXT.knopf);
+  const o = { klasse: 'w-export tb w-runde-auf', ort: (k) => $('kopf').append(k), wahl: () => st.wahl, ...opt };
+  const knopf = el('button', o.klasse, 'runde-auf', TEXT.knopf);
   knopf.type = 'button'; knopf.title = TEXT.knopfTitel; knopf.disabled = true;
-  $('kopf').append(knopf);
+  if (o.attribut) knopf.setAttribute(o.attribut, 'runde-auf');
+  o.ort(knopf);
 
   // state of the open window (null/false while closed)
   let offen = false, ui = null, lage = null, meldung = '', gen = 0, wegFertig = false;
@@ -60,7 +63,7 @@ export function bindeKlangRunde(ctx) {
   let bauwege = [];   // the build paths the server offers (GET /proj/klang/bauwege); empty without a path file: only the knob round is offered
 
   const bkSpur = () => {
-    const s = (st.projekt?.spuren ?? []).find((x) => x.id === st.wahl && x.art === 'instrument');
+    const s = (st.projekt?.spuren ?? []).find((x) => x.id === o.wahl() && x.art === 'instrument');
     return s?.geraet?.art === 'intern' && s.geraet.name === 'bk' ? s : null;
   };
   const schritt = () => { const v = ctx.lies(SCHRITT_KEY, 'normal'); return SCHRITTE.some((x) => x[0] === v) ? v : 'normal'; };

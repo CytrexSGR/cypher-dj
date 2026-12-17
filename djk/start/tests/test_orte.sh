@@ -89,21 +89,18 @@ pruef $? "O6 djk-stroeme --trocken with the root's strudel: grant and setenv nam
 A=$(mit "$R2" "$START/djk-stroeme" --instanz i --trocken 2>&1)
 grep -qF -- "--setenv=STRUDEL_PAKETE=$H/strudel/packages " <<<"$A"
 pruef $? "O6 djk-stroeme --trocken default: setenv names \$HOME/strudel/packages"
-# the erzeuger line of djk-start: the folder block and one pass of the erzeuger block, cut out of djk-start and run against stubs
+# the erzeuger line of djk-start: the folder block and one pass of the erzeuger block, cut out of djk-start (the folder block) and sourced from generator.sh, run against stubs
 PBLOCK=$(sed -n '/^PAKETE_ENV=()$/,/^fi$/p' "$START/djk-start")
-EBLOCK=$(sed -n '/^    ZIEL=""$/,/^    UNITS+=("\$U")$/p' "$START/djk-start")
-[ -n "$PBLOCK" ] && [ -n "$EBLOCK" ]; pruef $? "O6 blocks found in djk-start"
+[ -n "$PBLOCK" ] && [ -f "$START/generator.sh" ]; pruef $? "O6 blocks found in djk-start and generator.sh"
 KITD="$O/kits"; mkdir -p "$KITD/techno" "$KITD/battery"; echo '{}' > "$KITD/techno/kit.json"; echo '{}' > "$KITD/battery/kit.json"
 erz() {  # $1 root, the rest: env assignments; prints the first erzeuger systemd-run line
   local r=$1; shift
   mit "$r" "$@" SFX="" I="" P_KERN=47100 P_ERZ=47300 KIT=techno KIT2=battery KIT3=battery KITS="$KITD" KIT_ORDNER="" INSTR=0 STRUDEL=1 NODE=/usr/bin/node HIER="$START" bash -c '
-    . "$HIER/orte.sh"
+    . "$HIER/orte.sh"; . "$HIER/generator.sh"
     systemd-run() { echo "RUN $*"; }; mkdir() { :; }; warte() { :; }; abbruch() { echo "ABBRUCH $1"; exit 5; }; w() { echo "$1"; }
     UNITS=()
     '"$PBLOCK"'
-    for s in 1; do
-'"$EBLOCK"'
-    done' 2>&1 | sed -n 's/^    RUN/RUN/p'
+    for s in 1; do erzeuger_starten "$s"; done' 2>&1 | sed -n 's/^    RUN/RUN/p'
 }
 A=$(erz "$R1" CYPHERDJ_STRUDEL="$S6")
 grep -qF -- "--setenv=STRUDEL_PAKETE=$S6/packages " <<<"$A" && grep -qF -- "--allow-fs-read=$S6 " <<<"$A"

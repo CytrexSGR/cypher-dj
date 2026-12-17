@@ -1,18 +1,21 @@
 // Edit one pad of a kit: cut the start and/or the tail, fade the end out, change the gain. The result is a NEW .f32 file plus a kit.json that names it
-// (frames follow); the old file goes into the kit bin. A kit that a project names is never changed: the edit lands in a copy `<name>-2` (like `kopie`).
+// (frames follow); the old file goes into the kit bin. The kit is edited in place; a version a saved project names is frozen first (kit_rendition.ts) and the
+// edit is one step of the undo stack of the kit (kit_history.ts).
 // Sounds are raw stereo float32 at 48 kHz, exactly what the core reads (djk/core/src/kit.cpp lade_kit).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { schreibeAtomar } from '../atomar.ts';
 import { KIT_NAME } from './model.ts';
-import { KitFehler, braucheFreienPlatz, kitBenutzer, kitsOrdnerVon, kopiereKit, type VerwaltungsOpt } from './kit_storage.ts';
+import { KitFehler, braucheFreienPlatz, kitsOrdnerVon, type VerwaltungsOpt } from './kit_storage.ts';
+import { brauchtKeineFassung, friereEin } from './kit_rendition.ts';
+import { merkeSchritt, parkeDatei, verwirfLetzten } from './kit_history.ts';
 import { leseKit } from '../areas/proj/kits.ts';
 import { kitSchreibGrund } from '../sampler/bk_schutz.ts';
 
 export const KIT_PAD_RATE = 48000;
 export type PadEdit = { name: string; pad: number; start_ms?: number; ende_ms?: number; ausblenden_ms?: number; gain_db?: number };
-export type PadErgebnis = { name: string; kopie: boolean; pad: number; frames: number; datei: string; papierkorb: string };
+export type PadErgebnis = { name: string; kopie: false; fassung: string | null; pad: number; frames: number; datei: string; papierkorb: string };
 
 const bad = (text: string): KitFehler => new KitFehler(400, 'argument_ungueltig', text);
 const zahl = (v: unknown, feld: string, min: number, max: number): number | undefined => {
@@ -77,13 +80,9 @@ export async function bearbeitePad(d: PadEdit, o: VerwaltungsOpt): Promise<PadEr
   const klang0 = (JSON.parse(fs.readFileSync(path.join(fund.ordner, 'kit.json'), 'utf8')) as { klaenge?: { note: number }[] }).klaenge ?? [];
   if (!klang0.some((k) => k.note === d.pad)) throw new KitFehler(404, 'pad_unbekannt');
 
-  // a kit that a project names is copied first; the copy is edited
-  let ziel = fund, name = d.name, kopie = false;
-  if (o.projekteWurzel && kitBenutzer(d.name, o.projekteWurzel).length > 0) {
-    const k = await kopiereKit(d.name, null, o);
-    name = k.name; kopie = true;
-    ziel = { ordner: path.join(fund.wurzel, k.name), wurzel: fund.wurzel };
-  }
+  brauchtKeineFassung(fund.ordner, d.name);
+  const ziel = fund, name = d.name;
+  let gemerkt = false, geschrieben = false;
   try {
     const jDatei = path.join(ziel.ordner, 'kit.json');
     const j = JSON.parse(fs.readFileSync(jDatei, 'utf8')) as { klaenge: { note: number; datei: string; frames: number }[] };
@@ -97,6 +96,8 @@ export async function bearbeitePad(d: PadEdit, o: VerwaltungsOpt): Promise<PadEr
       ausblendFrames: Math.round((aus ?? 0) * ms), gain: gainDb === undefined ? 1 : 10 ** (gainDb / 20),
     });
     braucheFreienPlatz(ziel.wurzel, neu.byteLength);
+    const fassung = await friereEin(d.name, fund, o);   // a version a saved project names is frozen first; the edit lands on the kit itself
+    merkeSchritt(ziel.ordner, [kl.datei]); gemerkt = true;
     const stamm = kl.datei.replace(/\.f32$/, '').replace(/-e[0-9a-f]{6}$/, '').slice(0, 50);
     const datei = `${stamm}-e${crypto.randomBytes(3).toString('hex')}.f32`;
     const tmp = path.join(ziel.ordner, `.${datei}.tmp`);
@@ -107,12 +108,11 @@ export async function bearbeitePad(d: PadEdit, o: VerwaltungsOpt): Promise<PadEr
     klemmeFenster(kl as unknown as Record<string, unknown>, Math.min(roh.length >> 1, Math.round((start ?? 0) * ms)), kl.frames);
     try { schreibeAtomar(jDatei, JSON.stringify(j, null, 1), { endung: 'tmp', schema: 'zufall', mkdir: false, aufraeumen: true }); }
     catch (e) { fs.rmSync(path.join(ziel.ordner, datei), { force: true }); throw e; }
-    const korb = path.join(ziel.wurzel, '.papierkorb', `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
-    fs.mkdirSync(korb, { recursive: true });
-    fs.renameSync(path.join(ziel.ordner, alt), path.join(korb, alt));
-    return { name, kopie, pad: d.pad, frames: neu.length >> 1, datei, papierkorb: korb };
+    geschrieben = true;
+    const korb = parkeDatei(ziel.wurzel, name, ziel.ordner, alt);
+    return { name, kopie: false, fassung, pad: d.pad, frames: neu.length >> 1, datei, papierkorb: korb };
   } catch (e) {
-    if (kopie) fs.rmSync(ziel.ordner, { recursive: true, force: true });
+    if (gemerkt && !geschrieben) verwirfLetzten(ziel.ordner);
     throw e;
   }
 }

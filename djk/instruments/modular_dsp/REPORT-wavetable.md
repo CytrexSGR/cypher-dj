@@ -1,7 +1,7 @@
 # Baukasten: wavetable oscillator with unison (type 32)
 
 STATUS: built and verified on branch `claude/baukasten-wavetable-unison-1an536` (2026-11-02), merged into main the same day after review
-Nothing installed, not heard. All numbers are measurements on synthetic signals in a cloud container.
+Nothing installed, not heard at build time (2026-11); the 6 presets of this family were played and kept by the owner in the listening bench 2026-12-16 (quick pass, no notes). All numbers are measurements on synthetic signals in a cloud container.
 
 ## Why
 
@@ -237,7 +237,7 @@ convention lint (`beispiele_konvention.rs`) now covers the three new graphs; in 
 
 ## Open
 
-1. **Not heard.** Detune spread, pan law, the vowel spectra (formants drawn at C3; like every wavetable they move with
+1. **Not heard as such.** The presets were kept in the listening bench 2026-12-16 (quick pass, no notes); the rest was not judged separately. Detune spread, pan law, the vowel spectra (formants drawn at C3; like every wavetable they move with
    the pitch, so high notes sound small) and the example levels are numbers, not ear judgements.
 2. **Retrigger click:** a `trig` on a voice that still sounds (same note again, voice stealing) jumps all copies to new
    phases while the envelope is not at 0. A short crossfade (2 ms, as the sampler has) would cost double reads during

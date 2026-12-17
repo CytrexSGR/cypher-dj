@@ -10,6 +10,11 @@
 // rueckweg) relies on the same field. So: only events with halter `mensch` are taken, and only when the value differs from the one seen before
 // (a touch without a move repeats the value) and from the project's value (an echo of what the project holds).
 //
+// A machine track (a track of a groove machine, S4) is written like a housing knob, not as a project value: the hand value goes out as /k/arr/geraet_wert with the live
+// map and the event (BereichKontext.maschine.schreibeHand, the route of POST /maschine/live) and holds until the next start of a cell that names the knob in its kit
+// (the core ends the written row spur/<n>/bk/<k> then; core change bk_ueber_frei, so the core must be restarted together with this server). The kit of a cell is NOT written: the
+// page may edit another cell than the one that plays (pin, edit pattern), and only the page knows that. A cell envelope of the cell the track plays or waits for
+// (huellkurven of the mzellen) locks the knob like a lane of a project track.
 // A knob that a lane or a clip envelope of its track drives is never written back (the lane wins in the core; the stored value would not sound).
 // The hand holds the row for 32 beats after the last grip and the core refuses a /k/teil on it, so before the write the hold is released with
 // /k/hand/frei (source andreas, only that row); the controller's next grip takes it again.
@@ -34,11 +39,14 @@ export function spurDerZeile(p: Projekt, slot: number): { id: string; spur: Proj
   return s && slot <= BK_LIVE_SLOTS && bkSlot(p, s.id) === slot ? { id: s.id, spur: s } : null;
 }
 
-/** True when a lane or a clip envelope of the track drives the knob. */
-export function laneTreibt(spur: Projekt['spuren'][number], param: string): boolean {
+/** True when a lane, a clip envelope or (machine track) an envelope of a cell drives the knob. `zelle` (1..16): only that cell counts (the one a machine track plays or waits
+ *  for; 0 = it plays nothing, so no cell leads); absent: every cell of the track counts. A cell envelope without points leads nothing (as the housing shows it). */
+export function laneTreibt(spur: Projekt['spuren'][number], param: string, zelle?: number): boolean {
   const ziel = `geraet.${param}`;
   if ((spur.automation ?? []).some((l) => (l.ziel as unknown) === ziel)) return true;
-  return (spur.clips ?? []).some((c) => ((c as { huellkurven?: { ziel: string }[] }).huellkurven ?? []).some((h) => h.ziel === ziel));
+  if ((spur.clips ?? []).some((c) => ((c as { huellkurven?: { ziel: string }[] }).huellkurven ?? []).some((h) => h.ziel === ziel))) return true;
+  const zellen = zelle === undefined ? spur.mzellen ?? [] : zelle > 0 ? [spur.mzellen?.[zelle - 1] ?? null] : [];
+  return zellen.some((z) => (z?.huellkurven ?? []).some((h) => h.ziel === ziel && (h.punkte?.length ?? 0) > 0));
 }
 
 /** True when a lane of the strip drives rack macro `nr` (1..4). */
@@ -91,8 +99,10 @@ export class ReglerZurueck {
     const z = spurDerZeile(o.projekt, Number(m[1]));
     if (!z) return;
     const param = `k${Number(m[2])}`;
-    if (laneTreibt(z.spur, param)) return;
+    const mw = this.ctx.maschine?.istMaschinenSpur(z.id) ? this.ctx.maschine : null;
+    if (laneTreibt(z.spur, param, mw?.bearbeiteteZelle(z.id))) return;
     const w = Math.min(1, Math.max(0, wert));
+    if (mw) return this.schreibeMaschine(mw, pfad, o, z, param, w);
     const ist = (z.spur.geraet as { parameter?: Record<string, number> } | undefined)?.parameter?.[param] ?? BK_KNOPF_VORGABE;
     if (Math.abs(ist - w) < EPS) return;
     const id = this.ctx.sende('/k/hand/frei', { quelle: 'andreas', pfade: pfad });
@@ -103,6 +113,19 @@ export class ReglerZurueck {
     const z2 = spurDerZeile(p, Number(m[1]));
     if (!z2 || z2.id !== z.id || laneTreibt(z2.spur, param)) return;
     await this.zugang.aendern({ rev: p.rev, label: 'Controller', befehle: [{ befehl: 'geraet_param_setzen', spur_id: z.id, param, wert: w }] }, 'andreas');
+  }
+
+  // A machine track: the hand value only; no geraet_param_setzen (the project value of a machine knob is the device value, the sound is the live map).
+  private async schreibeMaschine(mw: NonNullable<BereichKontext['maschine']>, pfad: string, o: { slug?: string; projekt: Projekt }, z: { id: string }, param: string, w: number): Promise<void> {
+    const ist = mw.klingenderWert(z.id, param) ?? BK_KNOPF_VORGABE;
+    if (Math.abs(ist - w) < EPS) return;                                       // an echo of what sounds
+    const id = this.ctx.sende('/k/hand/frei', { quelle: 'andreas', pfade: pfad });
+    await this.ctx.warteQuittung(id);
+    const jetzt = this.zugang.offen();
+    if (!jetzt || jetzt.slug !== o.slug) return;                               // the project was closed or replaced meanwhile
+    const z2 = spurDerZeile(jetzt.projekt, Number(ZEILE.exec(pfad)?.[1]));
+    if (!z2 || z2.id !== z.id || !mw.istMaschinenSpur(z.id) || laneTreibt(z2.spur, param, mw.bearbeiteteZelle(z.id))) return;
+    await mw.schreibeHand(z.id, param, w);
   }
 
   private async schreibeRack(pfad: string, wert: number): Promise<void> {

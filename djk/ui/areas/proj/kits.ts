@@ -12,10 +12,18 @@ export interface KitEintrag { name: string; klaenge: number }
 export function leseKit(ordner: string): number | null {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(ordner, 'kit.json'), 'utf8')) as { schema?: unknown; klaenge?: unknown };
-    if (typeof j !== 'object' || j === null || (j.schema !== 1 && j.schema !== 2) || !Array.isArray(j.klaenge) || j.klaenge.length === 0) return null;
+    if (typeof j !== 'object' || j === null || (j.schema !== 1 && j.schema !== 2 && j.schema !== 3) || !Array.isArray(j.klaenge)
+      || j.klaenge.length === 0) return null;
     if (!j.klaenge.every((k) => typeof k === 'object' && k !== null && Number.isInteger((k as { note?: unknown }).note))) return null;
     return j.klaenge.length;
   } catch { return null; }
+}
+
+// True for a frozen version (kit.json `fassung_von`, project/kit_rendition.ts): a saved project plays it by name, the pickers never list it.
+export function istFassungsKit(ordner: string): boolean {
+  try {
+    return typeof (JSON.parse(fs.readFileSync(path.join(ordner, 'kit.json'), 'utf8')) as { fassung_von?: unknown }).fassung_von === 'string';
+  } catch { return false; }
 }
 
 // Does the kit folder hold a kit of this name (the name rule first: no path leaves the folder)
@@ -33,7 +41,7 @@ export function listeKits(): KitEintrag[] {
   for (const name of namen.sort()) {
     if (!KIT_NAME.test(name)) continue;
     const n = leseKit(path.join(wurzel, name));
-    if (n !== null) aus.push({ name, klaenge: n });
+    if (n !== null && !istFassungsKit(path.join(wurzel, name))) aus.push({ name, klaenge: n });
   }
   return aus;
 }

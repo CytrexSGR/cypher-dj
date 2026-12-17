@@ -1,0 +1,17 @@
+/* The play-in bar (recording_leiste.js): REC, ODUB, UNDO PASS ..., the raster chips, STRENGTH, SWING, VEL, START chips, CLICK, status line.
+   Only place and size here: keys are .tb (key.css), chips .chip (chip.css), knobs .knopf (bedien.css). The bar wraps and never covers its neighbours. */
+.al-leiste { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.al-leiste[hidden] { display: none; }
+.al-reihe { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
+.al-reihe[hidden], .al-vel[hidden], .al-leiste [hidden] { display: none; }
+.al-name { font-size: 10px; letter-spacing: .06em; opacity: .7; white-space: nowrap; }
+.al-raster, .al-vel { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; min-width: 0; }
+.al-raster .chip-gruppe, .al-vel .chip-gruppe, .al-start .chip-gruppe { flex-wrap: wrap; }
+.al-knopf-box { display: inline-flex; align-items: center; gap: 4px; }
+.al-knopf-box .knopf { width: 30px; height: 30px; flex: 0 0 auto; }
+.al-wert { min-width: 2.2em; font-family: monospace; font-size: 11px; font-variant-numeric: tabular-nums; }
+.al-status { flex: 1 1 8em; min-width: 0; font-size: 11px; letter-spacing: .03em; opacity: .85; overflow-wrap: anywhere; }
+.al-status:empty { display: none; }
+
+/* count-in label of the step views (VORZ): a master label (.chip.chip-fest.an, chip.css), only the place is set here; it shows only while a count-in runs */
+.al-einzaehl[hidden] { display: none; }

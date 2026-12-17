@@ -169,7 +169,7 @@ int main() {
   {
     const Lauf l = lauf({"version"});
     PRUEF(l.code == 0 && l.err.empty());
-    PRUEF(l.out == "{\"status\":\"ok\",\"programm\":\"cypherdj-noten\",\"vertrag\":1,\"detektor\":\"pyin-1\",\"segmentierer\":\"noten_hmm-1\",\"maschine\":\"teilton-2\"}\n");
+    PRUEF(l.out == "{\"status\":\"ok\",\"programm\":\"cypherdj-noten\",\"vertrag\":1,\"detektor\":\"pyin-1\",\"segmentierer\":\"noten_hmm-1\",\"maschine\":\"teilton-3\"}\n");
   }
 
   // ---- usage errors: exit 2, one error line

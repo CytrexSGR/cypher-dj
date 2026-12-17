@@ -1,6 +1,6 @@
 // Loop (schleife) supervision of a track run: watcher, bar ticks, passes, hand-grip handling (methods of Oberflaeche).
 // Moved unchanged out of server.ts (pure move): plain functions bound to the Oberflaeche instance with `this`; server.ts installs them by a method table.
-import { oeffnetKanal, beatZuMono, wirtRuf } from '../../track.ts';
+import { beatZuMono, wirtRuf } from '../../track.ts';
 import { planeDurchlauf, type Spur } from '../../track.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { VORLAUF_SCHLEIFE_BEATS } from '../../server_kopf.ts';
@@ -119,8 +119,8 @@ export function schleifenSperre(this: Oberflaeche, spur: Spur, teile: { pfad: st
     const st = this.stromVonZielOffen(f.ziel);
     if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return { grund: 'auto_aus', strom: st, ziel: f.ziel };
   }
-  const p = oeffnetKanal(this.stand.regler, teile as Parameters<typeof oeffnetKanal>[1]);
-  return p ? { grund: 'kein_hoerschein', pfad: p } : null;
+  void teile;   // owner decision 2026-12-16: opening a closed channel no longer stops Cypher's loop (Plan Hand D8 lock gone)
+  return null;
 }
 // MAJOR 3: a hand on a target of Cypher's loop (the core reports holder mensch) ends that loop; Andreas' own loops keep running
 export function schleifenHandgriff(this: Oberflaeche, pfad: string): void {

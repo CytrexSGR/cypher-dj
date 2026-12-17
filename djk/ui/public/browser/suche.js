@@ -53,7 +53,7 @@ export function baueChipWahl({ vokabular, gewaehlt = () => [], beiWahl, frei = t
       if (g.art !== offen) continue;
       const reihe = el('div', 'b-chips-reihe');
       for (const c of g.tags) {
-        const b = el('button', 'b-chip', c.titel); b.type = 'button'; b.title = c.tag; b.setAttribute('aria-pressed', String(an.has(c.tag)));
+        const b = el('button', 'b-chip chip chip-klein chip-schalter', c.titel); b.type = 'button'; b.title = c.tag; b.setAttribute('aria-pressed', String(an.has(c.tag))); b.classList.toggle('an', an.has(c.tag));
         b.addEventListener('click', (e) => { e.stopPropagation(); beiWahl(c.tag); zeichne(offen); });
         reihe.append(b);
       }
@@ -100,7 +100,7 @@ export function baueSuchleiste({ vokabular, beiAenderung, speichere }) {
   function zeichneAktiv() {
     aktiv.textContent = '';
     for (const t of tagsAn()) {
-      const b = el('button', 'b-chip an', t); b.type = 'button'; b.title = 'Remove this tag from the search';
+      const b = el('button', 'b-chip chip chip-klein chip-schalter an', t); b.type = 'button'; b.title = 'Remove this tag from the search';
       b.addEventListener('click', () => { such.schalteTag(t); wahl?.zeichne(); });
       aktiv.append(b);
     }
@@ -119,14 +119,14 @@ export function baueSuchleiste({ vokabular, beiAenderung, speichere }) {
   const reihe = el('div', 'b-suchreihe');
   reihe.append(feld);
   if (vokabular) {
-    tagsKnopf = el('button', 'b-taste', 'TAGS'); tagsKnopf.type = 'button'; tagsKnopf.title = 'Filter by tag'; tagsKnopf.setAttribute('aria-pressed', 'false');
+    tagsKnopf = el('button', 'b-taste tb tb-klein', 'TAGS'); tagsKnopf.type = 'button'; tagsKnopf.title = 'Filter by tag'; tagsKnopf.setAttribute('aria-pressed', 'false');
     wahl = baueChipWahl({ vokabular, gewaehlt: tagsAn, beiWahl: (t) => { such.schalteTag(t); wahl.zeichne(); }, frei: true });
     wahl.wurzel.hidden = true;
     tagsKnopf.addEventListener('click', (e) => { e.stopPropagation(); wahl.wurzel.hidden = !wahl.wurzel.hidden; tagsKnopf.setAttribute('aria-pressed', String(!wahl.wurzel.hidden)); });
     reihe.append(tagsKnopf);
   }
   if (speichere) {
-    merkeKnopf = el('button', 'b-taste', 'SAVE SEARCH'); merkeKnopf.type = 'button'; merkeKnopf.title = 'Keep this search as a smart collection'; merkeKnopf.hidden = true;
+    merkeKnopf = el('button', 'b-taste tb tb-klein', 'SAVE SEARCH'); merkeKnopf.type = 'button'; merkeKnopf.title = 'Keep this search as a smart collection'; merkeKnopf.hidden = true;
     merkeKnopf.addEventListener('click', (e) => { e.stopPropagation(); speichere(such.stand()); });
     reihe.append(merkeKnopf);
   }

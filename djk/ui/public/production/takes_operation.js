@@ -9,7 +9,7 @@ import { menueOffen } from './context_menu.js';
 import { bounceHuelle } from './bounce.js';
 
 const KOPF = `<span class="p-takename" role="button" tabindex="0" title="${TAKE_TEXT.name_titel}"></span>
-<button class="p-takehoer" aria-pressed="false" title="${TAKE_TEXT.hoeren_titel}">🔊</button>`;
+<button class="p-takehoer tb" aria-pressed="false" title="${TAKE_TEXT.hoeren_titel}">🔊</button>`;
 
 // sende(body): the POST of the audition (one per click). aendere(label, befehle): the write path of the page. menue(punkte, x, y): context_menu.js oeffneMenue.
 // vorhoeren(): the map {spur_id: take_id} of the last /proj/aktuell.

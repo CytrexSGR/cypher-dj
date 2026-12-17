@@ -1,7 +1,14 @@
 // Folder picker of the browser (browser plan 2, task 6): a modal over GET /dateisystem/ordner. The page cannot read a folder path from the desktop,
 // so a folder is chosen here (spec B7). `a.in` (optional element, default document.body) is where the overlay is appended: a caller that sits in a modal
 // <dialog> (top layer) passes that dialog, because an overlay on the body would lie behind it and be inert. Top level = the roots the server offers; a refused path (403) shows the server's own text in the dialog.
+// `a.art`: 'ordner' (default, directories only), 'datei' (a file row is selectable), 'programm' (like datei, executables only).
+export const ART_VORGABE = 'ordner';
+export const abfragePfad = (art, pfad) => `/dateisystem/ordner?pfad=${encodeURIComponent(pfad)}${art === 'datei' || art === 'programm' ? '&dateien=1' : ''}${art === 'programm' ? '&art=programm' : ''}`;
+/** The note under the list when the server cut it off (`mehr`: more than 2000 folders or files), else null. */
+export const mehrHinweis = (j) => (j?.mehr === true ? 'More entries exist than are shown. Open a subfolder to narrow the list down.' : null);
+export const dateiZeilen = (art, dateien) => (art === 'datei' ? (dateien ?? []) : art === 'programm' ? (dateien ?? []).filter((d) => d.ausfuehrbar) : []);
 export function waehleOrdner(a) {
+  const art = a.art ?? ART_VORGABE, dateiModus = art !== ART_VORGABE;
   return new Promise((fertig) => {
     const huelle = document.createElement('div');
     huelle.className = 'b-dialog-huelle';
@@ -28,12 +35,12 @@ export function waehleOrdner(a) {
     };
     async function lade(pfad) {
       meldung.textContent = 'Loading…';
-      const r = await a.host.holeGet(`/dateisystem/ordner?pfad=${encodeURIComponent(pfad)}`);
+      const r = await a.host.holeGet(abfragePfad(art, pfad));
       if (r.status !== 200) { meldung.textContent = r.j?.text || `The folder list failed (${r.status || 'no connection'})`; meldung.classList.add('fehler'); return; }
       meldung.textContent = ''; meldung.classList.remove('fehler');
       const j = r.j ?? {};
       aktuell = j.pfad ?? pfad;
-      waehle.disabled = aktuell === '';
+      waehle.disabled = dateiModus || aktuell === '';   // in a file mode only a file row chooses
       krumen.textContent = '';
       krumen.append(knopf('Roots', '', 'b-krume'));
       let teil = '';
@@ -42,7 +49,16 @@ export function waehleOrdner(a) {
       if (aktuell !== '' && j.eltern !== undefined && j.eltern !== null) liste.append(knopf('..', j.eltern, 'b-dialog-zeile'));
       const eintraege = aktuell === '' ? (j.wurzeln ?? []) : (j.ordner ?? []);
       for (const o of eintraege) liste.append(knopf(o.name, o.pfad, 'b-dialog-zeile'));
-      if (eintraege.length === 0) { const l = document.createElement('div'); l.className = 'b-dialog-leer'; l.textContent = 'No folders here'; liste.append(l); }
+      const dateien = aktuell === '' ? [] : dateiZeilen(art, j.dateien);
+      for (const d of dateien) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'b-dialog-zeile b-dialog-datei'; b.textContent = d.name;
+        b.addEventListener('click', () => zu(d.pfad));
+        liste.append(b);
+      }
+      const mehr = mehrHinweis(j);
+      if (mehr) { const l = document.createElement('div'); l.className = 'b-dialog-leer'; l.textContent = mehr; liste.append(l); }
+      if (eintraege.length + dateien.length === 0) { const l = document.createElement('div'); l.className = 'b-dialog-leer'; l.textContent = dateiModus ? 'No files or folders here' : 'No folders here'; liste.append(l); }
     }
     abbruch.addEventListener('click', () => zu(null));
     waehle.addEventListener('click', () => zu(aktuell));

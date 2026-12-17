@@ -75,7 +75,7 @@ for name, ue, (art, unter, char, genre, eins, en), text in P:
     werte = {f"knob{k[0]}": round(norm(k[2], ue[k[2]]) if k[2] in ue else vorgabe(k[2]), 5) for k in K}
     doc = {"schema": 1, "name": name, "geraet_typ": "instrument", "geraet": "baukasten", "graph": "bass-banddrive", "werte": werte,
            "beschreibung": {"art": art, "unterart": unter, "charakter": char, "genre": genre, "einsatz": eins, "energie": en, "text": text},
-           "tags": ["bass-banddrive", "band-split"], "notiz": "Measured by render, not heard yet (2026-11-15).",
+           "tags": ["bass-banddrive", "band-split"], "notiz": "Measured by render (2026-11-15); auditioned by the owner 2026-12-16 (Hoerbank).",
            "angelegt": "2026-11-15T00:00:00.000Z", "geaendert": "2026-11-15T00:00:00.000Z"}
     (ZIEL / f"{slug}.preset.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
 print(len(P), "presets in", ZIEL)

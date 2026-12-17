@@ -14,6 +14,8 @@ listed in the output with the command that rewrites them.
 `djk/tools/pins_follow_up.sh --pruefen` compares only and exits 1 naming each drifted pin. CI runs it right after the export sieve, so drift
 shows up in the first two minutes of a job instead of after the gate. In a gate log, failing tests whose message starts with `[pin]` are drift
 (`djk/tools/ci/zeige_error.sh` prints how many); the fix is always the same command.
+The Pins stage also runs the settings registry gate: a name or `kern.toml`, `leitstand.toml` or `werkstatt.toml` key that code reads without an entry in
+`djk/config/einstellungen.json` (ADR 045) turns it red; `djk/tools/einstellungen_pruefen.py --fehlende` lists what is missing.
 
 Counts that tests pin (commands, hand tools, routes) live in `djk/tests/zaehlstaende.json`; `djk/tools/zaehlstaende.mjs` computes them from the code.
 The router table is pinned once, in `djk/ui/tests/support/routen_golden.json`. A new golden test honours `CYPHERDJ_PINS_SCHREIBEN=1`
@@ -23,6 +25,36 @@ The router table is pinned once, in `djk/ui/tests/support/routen_golden.json`. A
 
 The export sieve step also fails a source file over 1000 lines (tests and generated files excepted). Files already over are listed with a reason in
 `djk/tools/grosse_dateien.txt`; a listed file must not grow and leaves the list when it drops under 1000.
+
+## UI caller guard (no new agent-only routes)
+
+Every route of the page server needs a caller in the browser UI. `djk/ui/tests/ui_aufrufer_pflicht.test.mjs` builds the router in-process, reads the path literals of
+`djk/ui/public`, and finds each route's caller (method and path). A route without one needs one of three things:
+
+- a UI caller (the right fix: build the control or the call in `djk/ui/public`);
+- a `nurAgent: 'Art: Grund'` mark at its registration in `djk/ui/areas/**` (Art = Diagnose, Lesedoppel, Altpfad, Brücke or Absicht, reason of at least 20 characters;
+  only for a route the page really needs no caller for); on a registration with a path list the mark covers the paths without a caller;
+- a `// ui-ruft: METHOD /path` comment next to a composed call the search cannot see (a path built from parts).
+
+`djk/tools/ui_luecken.txt` is the frozen list of the routes that had no caller when the guard came (`METHOD /path # CATEGORY # reason`). It only shrinks:
+`pins_follow_up.sh` strikes a line when its route got a caller (`[pin]`), and `djk/tools/ci/ui_gaps_nur_weniger.py` (run by `sieb.sh`) fails a line that is
+new against the merge base with origin/main (the commit that creates the file is exempt). The sub-routes of the prefix routes (a handler that dispatches itself)
+are listed in `djk/tools/ui_unterrouten.txt`.
+
+**Report-only for now.** The test prints a route without caller, mark and line (`[ui-sperre]` lines) and does not fail on it, because the rack routes of the parallel
+Strudel machine get their UI caller one wave after the route. Every other rule (a malformed mark or line, a line whose route is gone, a `ui-ruft` that names no
+route) is always red. To switch the guard on, set `SCHARF_VORGABE = true` in the test (or run with `CYPHERDJ_UI_SPERRE_SCHARF=1`; `0` forces report-only) and commit.
+Counts: `ui_luecken` and `routen_nur_agent` in `djk/tests/zaehlstaende.json`.
+
+`pins_follow_up.sh` (so pre-push and CI stage 1) prints the `[ui-sperre]` block of a passing test run: the routes without caller, mark or line and the ways out. Read it
+in the pin step of a push or a CI job; it never changes the exit code. While the guard is report-only that block is the only place where a new route without caller shows up.
+
+**Known hole: a `ui-ruft` claim is not bound to a call.** A `// ui-ruft: METHOD /path` comment counts as a caller as soon as it names an existing route (method and path
+placeholders are compared, nothing else). The guard does not check that the code next to the comment really makes that call: a stale claim (the call was removed or
+moved), a claim copied to a file that never calls the route, or a claim written only to silence the guard all pass. Only the opposite case is red (a claim that names no
+route, `ruftOhneRoute`). So a claim is a statement the reviewer must check: put it directly above the composed call, and name the route by its real path. A route that
+only has a claim is not proven to have a caller. Closing the hole would need the test to run the page or to match the claim to a call expression in the next lines;
+neither is done.
 
 ## Type check (suite `typen`)
 

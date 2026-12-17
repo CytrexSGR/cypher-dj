@@ -24,7 +24,7 @@
   "knob17": 0.6,
   "knob18": 0.0,
   "knob19": 0.0,
-  "knob20": 0.25,
+  "knob20": 0.18,
   "knob21": 0.08,
   "knob22": 0.4,
   "knob23": 0.0,
@@ -56,18 +56,18 @@
   "knob49": 0.0,
   "knob50": 0.0,
   "knob51": 0.70257,
-  "knob52": 0.06,
+  "knob52": 0.02,
   "knob53": 0.1,
   "knob54": 0.48072,
-  "knob55": 0.08333,
+  "knob55": 0.0,
   "knob56": 0.1,
   "knob57": 0.5525,
-  "knob58": 0.2,
-  "knob59": 0.2,
+  "knob58": 0.1,
+  "knob59": 0.08,
   "knob60": 0.7735,
-  "knob61": 0.3125,
+  "knob61": 0.175,
   "knob62": 0.0,
-  "knob63": 0.81111
+  "knob63": 0.79722
  },
  "beschreibung": {
   "art": "keys",
@@ -92,7 +92,7 @@
   "synth-greif",
   "wavetable"
  ],
- "notiz": "Measured by render, not heard yet (2026-11-16).",
+ "notiz": "Measured by render (2026-11-16); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Gestapelte Modulation auf einem Klang, der klar stehen soll: Vibrato 6 ct, Chorus 0,2, Chaos auf Cutoff, Phasenmodulation C>A 0,25 und 25 % unsynchrones Delay (380 ms) verschmieren den Glockenton; Rauigkeit der Akkorde hoch -> LFO2 Pitch 6 -> 2 ct, Chorus mix 0,2 -> 0,08, Chaos>Cutoff 3 -> 0 st, PM C>A 0,25 -> 0,18, Delay mix 0,25 -> 0,14.",
  "angelegt": "2026-11-16T00:00:00.000Z",
- "geaendert": "2026-11-16T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

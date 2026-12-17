@@ -7,34 +7,60 @@
  "bassmusik": {
   "kategorie": "bass",
   "prinzip": "analog",
-  "text": "Dubstep-style wobble bass: saw and pulse into a ladder filter with LFO and growl."
+  "text": "Dubstep-style wobble bass: saw and pulse into a ladder filter with LFO and growl.",
+  "tags": [
+   "wobble",
+   "dubstep"
+  ]
  },
  "diode-acid-bass": {
   "kategorie": "bass",
   "prinzip": "analog",
-  "text": "Acid bass with a diode ladder filter; squelchy and resonant."
+  "text": "Acid bass with a diode ladder filter; squelchy and resonant.",
+  "tags": [
+   "acid",
+   "303"
+  ]
  },
  "diode-goa-linie": {
   "kategorie": "bass",
   "prinzip": "analog",
-  "text": "Rolling goa bass line: diode ladder filter, saw plus pulse; works for fast 16th lines."
+  "text": "Rolling goa bass line: diode ladder filter, saw plus pulse; works for fast 16th lines.",
+  "tags": [
+   "acid",
+   "303",
+   "goa"
+  ]
  },
  "drums-808": {
   "kategorie": "drums",
   "prinzip": "drums",
   "stufe": "flagship",
-  "text": "808-style drum kit: boomy kick, snappy snare, hats; MIDI notes pick the drums."
+  "text": "808-style drum kit: boomy kick, snappy snare, hats; MIDI notes pick the drums.",
+  "tags": [
+   "808",
+   "kick",
+   "snare",
+   "hihat"
+  ]
  },
  "drums-909": {
   "kategorie": "drums",
   "prinzip": "drums",
   "stufe": "flagship",
-  "text": "909-style drum kit: punchy kick, clap and snare, crisp hats; MIDI notes pick the drums."
+  "text": "909-style drum kit: punchy kick, clap and snare, crisp hats; MIDI notes pick the drums.",
+  "tags": [
+   "909",
+   "kick",
+   "snare",
+   "hihat"
+  ]
  },
  "falter-demo": {
   "kategorie": "textur",
   "prinzip": "analog",
-  "text": "Wavefolder demo: saw folded into rich harmonics; fold and symmetry change the timbre."
+  "text": "Wavefolder demo: saw folded into rich harmonics; fold and symmetry change the timbre.",
+  "verborgen": true
  },
  "fm-bass": {
   "kategorie": "bass",
@@ -44,7 +70,11 @@
  "fm-epiano": {
   "kategorie": "keys",
   "prinzip": "fm",
-  "text": "FM electric piano with tremolo and chorus; soft bell-like attack."
+  "text": "FM electric piano with tremolo and chorus; soft bell-like attack.",
+  "tags": [
+   "rhodes",
+   "dx7"
+  ]
  },
  "fm-glocke": {
   "kategorie": "keys",
@@ -59,7 +89,11 @@
  "formant-neuro-bass": {
   "kategorie": "bass",
   "prinzip": "analog",
-  "text": "Neuro bass with a moving vowel filter; talks and growls in drum and bass style."
+  "text": "Neuro bass with a moving vowel filter; talks and growls in drum and bass style.",
+  "tags": [
+   "neuro",
+   "reese"
+  ]
  },
  "gated-hall-snare": {
   "kategorie": "drums",
@@ -74,7 +108,10 @@
  "granular-drone": {
   "kategorie": "textur",
   "prinzip": "granular",
-  "text": "Dark drone from grains of a saw wave; freeze it for endless texture."
+  "text": "Dark drone from grains of a saw wave; freeze it for endless texture.",
+  "tags": [
+   "drone"
+  ]
  },
  "granular-pad": {
   "kategorie": "pad",
@@ -104,7 +141,11 @@
  "juno-pad": {
   "kategorie": "pad",
   "prinzip": "analog",
-  "text": "Chorus pad: PWM, sub and chorus; warm and lush for chords."
+  "text": "Chorus pad: PWM, sub and chorus; warm and lush for chords.",
+  "tags": [
+   "juno",
+   "roland"
+  ]
  },
  "juno-pad-dyn": {
   "kategorie": "pad",
@@ -132,12 +173,18 @@
  "kamm-goa-zupf": {
   "kategorie": "keys",
   "prinzip": "physik",
-  "text": "Plucked goa tone from a tuned comb filter; short, hollow and bubbly."
+  "text": "Plucked goa tone from a tuned comb filter; short, hollow and bubbly.",
+  "tags": [
+   "pluck"
+  ]
  },
  "kick-synth": {
   "kategorie": "drums",
   "prinzip": "drums",
-  "text": "Synthesized sine kick tuned in Hz: pitch envelope, click, drive and a polarity switch."
+  "text": "Synthesized sine kick tuned in Hz: pitch envelope, click, drive and a polarity switch.",
+  "tags": [
+   "kick"
+  ]
  },
  "lead": {
   "kategorie": "lead",
@@ -163,17 +210,30 @@
  "ms20-bass": {
   "kategorie": "bass",
   "prinzip": "analog",
-  "text": "Twin-filter bass: raw, screaming filter with drive; gritty and edgy."
+  "text": "Twin-filter bass: raw, screaming filter with drive; gritty and edgy.",
+  "tags": [
+   "ms20",
+   "korg"
+  ]
  },
  "ms20-goa-lead": {
   "kategorie": "lead",
   "prinzip": "analog",
-  "text": "Twin-filter goa lead: biting filter, LFO and detune; psychedelic and sharp."
+  "text": "Twin-filter goa lead: biting filter, LFO and detune; psychedelic and sharp.",
+  "tags": [
+   "ms20",
+   "korg",
+   "goa"
+  ]
  },
  "mseg-neuro-bass": {
   "kategorie": "bass",
   "prinzip": "analog",
-  "text": "Neuro bass whose cutoff follows a multi-segment envelope; deep, evolving movement."
+  "text": "Neuro bass whose cutoff follows a multi-segment envelope; deep, evolving movement.",
+  "tags": [
+   "neuro",
+   "reese"
+  ]
  },
  "resonator-conga": {
   "kategorie": "drums",
@@ -188,7 +248,10 @@
  "resonator-marimba": {
   "kategorie": "keys",
   "prinzip": "physik",
-  "text": "Marimba from a resonator model; mallet hardness and strike position shape the wood."
+  "text": "Marimba from a resonator model; mallet hardness and strike position shape the wood.",
+  "tags": [
+   "marimba"
+  ]
  },
  "resonator-metall": {
   "kategorie": "keys",
@@ -203,7 +266,10 @@
  "rueckkopplung": {
   "kategorie": "bass",
   "prinzip": "feedback",
-  "text": "Feedback-string bass tone that sings and bites; tune, colour and feedback on knobs."
+  "text": "Feedback-string bass tone that sings and bites; tune, colour and feedback on knobs.",
+  "tags": [
+   "feedback"
+  ]
  },
  "saege-ladder": {
   "kategorie": "lead",
@@ -218,37 +284,72 @@
  "saite-gitarre": {
   "kategorie": "keys",
   "prinzip": "physik",
-  "text": "Plucked guitar string with body resonance; pick position and damping on knobs."
+  "text": "Plucked guitar string with body resonance; pick position and damping on knobs.",
+  "tags": [
+   "guitar"
+  ]
  },
  "saite-harfe": {
   "kategorie": "keys",
   "prinzip": "physik",
-  "text": "Plucked harp string; bright attack and long ring."
+  "text": "Plucked harp string; bright attack and long ring.",
+  "tags": [
+   "harp"
+  ]
  },
  "saite-karplus": {
   "kategorie": "keys",
   "prinzip": "physik",
-  "text": "Bare Karplus-Strong pluck; plain string sound without body."
+  "text": "Bare Karplus-Strong pluck; plain string sound without body.",
+  "tags": [
+   "karplus",
+   "pluck"
+  ]
  },
  "saite-klavier": {
   "kategorie": "keys",
   "prinzip": "physik",
-  "text": "Piano string model with hammer and soundboard; damper control on a knob."
+  "text": "Piano string model with hammer and soundboard; damper control on a knob.",
+  "tags": [
+   "piano"
+  ]
  },
  "sampler-fairlight": {
   "kategorie": "textur",
   "prinzip": "sampler",
-  "text": "Fairlight-style orchestra hit sampler with slices and reverse; crunchy and retro."
+  "text": "Fairlight-style orchestra hit sampler with slices and reverse; crunchy and retro.",
+  "tags": [
+   "fairlight",
+   "sample"
+  ]
  },
  "sem-house-akkord": {
   "kategorie": "pad",
   "prinzip": "analog",
-  "text": "State-variable house chord stab: filter envelope with a morphing filter shape."
+  "text": "State-variable house chord stab: filter envelope with a morphing filter shape.",
+  "tags": [
+   "sem",
+   "oberheim",
+   "house"
+  ]
  },
  "sem-pad": {
   "kategorie": "pad",
   "prinzip": "analog",
-  "text": "State-variable pad with a morphing filter that sweeps slowly; smooth and analog."
+  "text": "State-variable pad with a morphing filter that sweeps slowly; smooth and analog.",
+  "tags": [
+   "sem",
+   "oberheim"
+  ]
+ },
+ "synth-golem": {
+  "kategorie": "keys",
+  "prinzip": "physik",
+  "stufe": "flagship",
+  "text": "Physical models: guitar and harp strings, bars, bell, glass; strike, bow or breath.",
+  "tags": [
+   "golem"
+  ]
  },
  "synth-greif": {
   "kategorie": "lead",
@@ -266,83 +367,143 @@
   "kategorie": "drums",
   "prinzip": "drums",
   "stufe": "flagship",
-  "text": "Eight drum recipes as pads (kick, snare, clap, hats, tom, rim, cymbal), knobs per pad."
+  "text": "Eight drum recipes as pads (kick, snare, clap, hats, tom, rim, cymbal), knobs per pad.",
+  "tags": [
+   "kick",
+   "snare",
+   "hihat",
+   "clap"
+  ]
  },
  "synth-hydra": {
   "kategorie": "keys",
   "prinzip": "fm",
   "stufe": "flagship",
-  "text": "Six-operator FM: 32 DX7 algorithms, feedback per operator, fixed pitch, oversampled."
+  "text": "Six-operator FM: 32 DX7 algorithms, feedback per operator, fixed pitch, oversampled.",
+  "tags": [
+   "fm",
+   "dx7"
+  ]
  },
  "synth-kraken": {
   "kategorie": "lead",
   "prinzip": "analog",
   "stufe": "flagship",
-  "text": "Semi-modular synth: East oscillators and filters, West folder and gate, cross modulation."
+  "text": "Semi-modular synth: East oscillators and filters, West folder and gate, cross modulation.",
+  "tags": [
+   "kraken"
+  ]
  },
  "synth-mono": {
   "kategorie": "bass",
   "prinzip": "analog",
   "stufe": "flagship",
-  "text": "Full mono synth for bass and lead: two oscillators, sub, five switchable filters."
+  "text": "Full mono synth for bass and lead: two oscillators, sub, five switchable filters.",
+  "tags": [
+   "moog",
+   "mono"
+  ]
  },
  "synth-neuro": {
   "kategorie": "bass",
   "prinzip": "analog",
   "stufe": "flagship",
-  "text": "Complete neuro and reese bass machine: detuned saws, FM, fold, formant and filter moves."
+  "text": "Complete neuro and reese bass machine: detuned saws, FM, fold, formant and filter moves.",
+  "tags": [
+   "neuro",
+   "reese",
+   "dnb"
+  ]
  },
  "synth-poly": {
   "kategorie": "pad",
   "prinzip": "analog",
   "stufe": "flagship",
-  "text": "Polyphonic unison synth with ladder, SV and diode filters: stabs, supersaws, pads."
+  "text": "Polyphonic unison synth with ladder, SV and diode filters: stabs, supersaws, pads.",
+  "tags": [
+   "poly",
+   "analog"
+  ]
  },
  "synth-phoenix": {
   "kategorie": "pad",
   "prinzip": "sampler",
-  "text": "Resynthesis: partials and noise of a recorded sound played on the keys, frozen or moving."
+  "stufe": "flagship",
+  "text": "Resynthesis: partials and noise of a recorded sound played on the keys, frozen or moving.",
+  "tags": [
+   "sampler"
+  ]
  },
  "synth-sylphe": {
   "kategorie": "pad",
   "prinzip": "granular",
   "stufe": "flagship",
-  "text": "Granular synth: file or vowel grains, three windows, jitter per axis, 128 grains shared."
+  "text": "Granular synth: file or vowel grains, three windows, jitter per axis, 128 grains shared.",
+  "tags": [
+   "granular"
+  ]
  },
  "wavetable-chor": {
   "kategorie": "pad",
   "prinzip": "wavetable",
-  "text": "Choir-like pad from a vowel wavetable; the vowel moves slowly."
+  "text": "Choir-like pad from a vowel wavetable; the vowel moves slowly.",
+  "tags": [
+   "choir",
+   "chorus"
+  ]
  },
  "wavetable-reese": {
   "kategorie": "bass",
   "prinzip": "wavetable",
-  "text": "Reese bass from detuned wavetable oscillators; wide, dark and growling."
+  "text": "Reese bass from detuned wavetable oscillators; wide, dark and growling.",
+  "tags": [
+   "reese",
+   "dnb"
+  ]
  },
  "wavetable-supersaw": {
   "kategorie": "pad",
   "prinzip": "wavetable",
-  "text": "Wide supersaw from detuned wavetable oscillators; trance chords and big leads."
+  "text": "Wide supersaw from detuned wavetable oscillators; trance chords and big leads.",
+  "tags": [
+   "supersaw",
+   "trance"
+  ]
  },
  "labor": {
   "kategorie": "textur",
   "prinzip": "feedback",
-  "text": "Feedback synth: a note pings two resonant filters, one echoes the other."
+  "text": "Feedback synth: a note pings two resonant filters, one echoes the other.",
+  "tags": [
+   "feedback",
+   "lab"
+  ]
  },
  "bass-sub": {
   "kategorie": "bass",
   "prinzip": "analog",
-  "text": "Clean mono sub: sine plus a quiet triangle an octave up under a 12 dB low-pass."
+  "text": "Clean mono sub: sine plus a quiet triangle an octave up under a 12 dB low-pass.",
+  "tags": [
+   "sub"
+  ]
  },
  "bass-reese": {
   "kategorie": "bass",
   "prinzip": "wavetable",
-  "text": "Dark DnB reese: two saws detuned +-38 cent, tube drive and a slowly moving notch, legato."
+  "text": "Dark DnB reese: two saws detuned +-38 cent, tube drive and a slowly moving notch, legato.",
+  "tags": [
+   "reese",
+   "dnb"
+  ]
  },
  "bass-acid": {
   "kategorie": "bass",
   "prinzip": "analog",
-  "text": "Squelchy acid bass: square plus 25 % pulse into a 24 dB ladder at 450 Hz."
+  "text": "Squelchy acid bass: square plus 25 % pulse into a 24 dB ladder at 450 Hz.",
+  "tags": [
+   "acid",
+   "303"
+  ]
  },
  "bass-fm": {
   "kategorie": "bass",
@@ -352,12 +513,20 @@
  "bass-wobble": {
   "kategorie": "bass",
   "prinzip": "wavetable",
-  "text": "Dubstep wobble: detuned saws under a resonant ladder swept by a tempo-synced LFO."
+  "text": "Dubstep wobble: detuned saws under a resonant ladder swept by a tempo-synced LFO.",
+  "tags": [
+   "wobble",
+   "dubstep"
+  ]
  },
  "bass-wobble-mod": {
   "kategorie": "bass",
   "prinzip": "wavetable",
-  "text": "Wobble bass on the modulation matrix: velocity-scaled LFO and envelope on the cutoff."
+  "text": "Wobble bass on the modulation matrix: velocity-scaled LFO and envelope on the cutoff.",
+  "tags": [
+   "wobble",
+   "dubstep"
+  ]
  },
  "bass-analog": {
   "kategorie": "bass",
@@ -367,12 +536,18 @@
  "bass-rolling": {
   "kategorie": "bass",
   "prinzip": "wavetable",
-  "text": "Rolling 16th-note bass: detuned saws an octave over a sine sub, plucked."
+  "text": "Rolling 16th-note bass: detuned saws an octave over a sine sub, plucked.",
+  "tags": [
+   "rolling"
+  ]
  },
  "bass-pluck": {
   "kategorie": "bass",
   "prinzip": "wavetable",
-  "text": "Tight plucked bass: unison saws through a ladder opened by a short, deep filter envelope."
+  "text": "Tight plucked bass: unison saws through a ladder opened by a short, deep filter envelope.",
+  "tags": [
+   "pluck"
+  ]
  },
  "lead-mono": {
   "kategorie": "lead",
@@ -387,12 +562,20 @@
  "lead-supersaw": {
   "kategorie": "lead",
   "prinzip": "wavetable",
-  "text": "Trance supersaw: seven detuned saws in one voice, spread wide, hall with pre-delay."
+  "text": "Trance supersaw: seven detuned saws in one voice, spread wide, hall with pre-delay.",
+  "tags": [
+   "supersaw",
+   "trance"
+  ]
  },
  "lead-acid": {
   "kategorie": "lead",
   "prinzip": "analog",
-  "text": "Acid lead: the 303-style acid bass lifted an octave, 60 % resonance, tube drive."
+  "text": "Acid lead: the 303-style acid bass lifted an octave, 60 % resonance, tube drive.",
+  "tags": [
+   "acid",
+   "303"
+  ]
  },
  "lead-sync": {
   "kategorie": "lead",
@@ -417,7 +600,12 @@
  "pad-choir": {
   "kategorie": "pad",
   "prinzip": "wavetable",
-  "text": "Synth choir: two scattered pulse layers with slow vibrato and swell."
+  "text": "Synth choir: two scattered pulse layers with slow vibrato and swell.",
+  "tags": [
+   "choir",
+   "vocal",
+   "voice"
+  ]
  },
  "pad-atmosphere": {
   "kategorie": "pad",
@@ -437,27 +625,44 @@
  "pad-drone": {
   "kategorie": "pad",
   "prinzip": "analog",
-  "text": "Dark drone bed: two triangles an octave apart under a resonant ladder that opens."
+  "text": "Dark drone bed: two triangles an octave apart under a resonant ladder that opens.",
+  "tags": [
+   "drone"
+  ]
  },
  "keys-piano": {
   "kategorie": "keys",
   "prinzip": "analog",
-  "text": "Synth piano: saw and synced pulse whose filter brightness decays with the note."
+  "text": "Synth piano: saw and synced pulse whose filter brightness decays with the note.",
+  "tags": [
+   "piano"
+  ]
  },
  "keys-electric-piano": {
   "kategorie": "keys",
   "prinzip": "analog",
-  "text": "Electric piano: saw and synced thin pulse for the tine, velocity bark."
+  "text": "Electric piano: saw and synced thin pulse for the tine, velocity bark.",
+  "tags": [
+   "rhodes",
+   "epiano"
+  ]
  },
  "keys-organ": {
   "kategorie": "keys",
   "prinzip": "analog",
-  "text": "Two-triangle organ: 8' and 16' with a slow click-free attack, rotary-style chorus."
+  "text": "Two-triangle organ: 8' and 16' with a slow click-free attack, rotary-style chorus.",
+  "tags": [
+   "organ"
+  ]
  },
  "keys-mallet": {
   "kategorie": "keys",
   "prinzip": "analog",
-  "text": "Glockenspiel: two triangles at an inharmonic +2 oct +6 st, a bright filter tick."
+  "text": "Glockenspiel: two triangles at an inharmonic +2 oct +6 st, a bright filter tick.",
+  "tags": [
+   "marimba",
+   "vibraphone"
+  ]
  },
  "keys-chord": {
   "kategorie": "keys",
@@ -466,28 +671,41 @@
  },
  "keys-bell": {
   "kategorie": "keys",
-  "prinzip": "analog",
+  "prinzip": "fm",
   "text": "FM bell: four sine carriers, three rung by one 1:7 modulator that dies in a second."
  },
  "pluck-synth": {
   "kategorie": "keys",
   "prinzip": "analog",
-  "text": "Thin synth pluck: a combed pulse through a resonant 2 kHz band-pass with a fast envelope."
+  "text": "Thin synth pluck: a combed pulse through a resonant 2 kHz band-pass with a fast envelope.",
+  "tags": [
+   "pluck"
+  ]
  },
  "pluck-mallet": {
   "kategorie": "keys",
   "prinzip": "analog",
-  "text": "Wooden xylophone: two triangles at +1 oct +10 st, a filter envelope for the strike."
+  "text": "Wooden xylophone: two triangles at +1 oct +10 st, a filter envelope for the strike.",
+  "tags": [
+   "pluck"
+  ]
  },
  "pluck-string": {
   "kategorie": "keys",
   "prinzip": "analog",
-  "text": "Plucked string: synced pulse pair with a noise pick and a falling filter, 1.7 s decay."
+  "text": "Plucked string: synced pulse pair with a noise pick and a falling filter, 1.7 s decay.",
+  "tags": [
+   "pluck"
+  ]
  },
  "pluck-stab": {
   "kategorie": "keys",
   "prinzip": "analog",
-  "text": "House stab: two detuned saws with a snappy filter, velocity brightness."
+  "text": "House stab: two detuned saws with a snappy filter, velocity brightness.",
+  "tags": [
+   "pluck",
+   "stab"
+  ]
  },
  "drums-kick": {
   "kategorie": "drums",
@@ -542,81 +760,143 @@
  "fx-riser": {
   "kategorie": "textur",
   "prinzip": "analog",
-  "text": "Noise riser: white noise through a band-pass that sweeps up over four seconds."
+  "text": "Noise riser: white noise through a band-pass that sweeps up over four seconds.",
+  "tags": [
+   "riser",
+   "sweep"
+  ]
  },
  "fx-downlifter": {
   "kategorie": "textur",
   "prinzip": "analog",
-  "text": "Noise downlifter: a band-passed noise wash that falls from bright to dark."
+  "text": "Noise downlifter: a band-passed noise wash that falls from bright to dark.",
+  "tags": [
+   "downlifter",
+   "sweep"
+  ]
  },
  "fx-impact": {
   "kategorie": "textur",
   "prinzip": "analog",
-  "text": "Cinematic impact: a sine boom falling an octave and a half, noise debris."
+  "text": "Cinematic impact: a sine boom falling an octave and a half, noise debris.",
+  "tags": [
+   "impact",
+   "boom"
+  ]
  },
  "fx-noise": {
   "kategorie": "textur",
   "prinzip": "analog",
-  "text": "Ocean wind: filtered noise swelling slowly at 0.2 Hz, long hall, high- and low-passed."
+  "text": "Ocean wind: filtered noise swelling slowly at 0.2 Hz, long hall, high- and low-passed.",
+  "tags": [
+   "noise"
+  ]
  },
  "fx-texture": {
   "kategorie": "textur",
   "prinzip": "wavetable",
-  "text": "Machine texture bed: saw and square two octaves apart, a resonant filter wandering."
+  "text": "Machine texture bed: saw and square two octaves apart, a resonant filter wandering.",
+  "tags": [
+   "texture"
+  ]
  },
  "amiga": {
   "kategorie": "textur",
   "prinzip": "sampler",
-  "text": "Amiga sample player: 8-bit slots, rate and bit depth, A500 low-pass with LED filter."
+  "text": "Amiga sample player: 8-bit slots, rate and bit depth, A500 low-pass with LED filter.",
+  "tags": [
+   "tracker",
+   "mod",
+   "chip"
+  ]
  },
  "chip-puls": {
   "kategorie": "lead",
   "prinzip": "analog",
-  "text": "NES-style pulse voice: 12.5, 25 and 50 % duty, 4-bit stepped level envelope."
+  "text": "NES-style pulse voice: 12.5, 25 and 50 % duty, 4-bit stepped level envelope.",
+  "tags": [
+   "chip",
+   "8bit"
+  ]
  },
  "chip-dreieck": {
   "kategorie": "bass",
   "prinzip": "analog",
-  "text": "NES-style triangle voice: 4-bit stepped triangle with no volume envelope, made for bass."
+  "text": "NES-style triangle voice: 4-bit stepped triangle with no volume envelope, made for bass.",
+  "tags": [
+   "chip",
+   "8bit"
+  ]
  },
  "chip-rauschen": {
   "kategorie": "drums",
   "prinzip": "analog",
-  "text": "NES-style noise channel: long and short LFSR, pitch sweep and 4-bit level envelope."
+  "text": "NES-style noise channel: long and short LFSR, pitch sweep and 4-bit level envelope.",
+  "tags": [
+   "chip",
+   "8bit"
+  ]
  },
  "vcsl-grand-piano": {
   "kategorie": "keys",
   "prinzip": "sampler",
-  "text": "Grand piano sampled from CC0 VCSL recordings, 13 zones, soft release."
+  "text": "Grand piano sampled from CC0 VCSL recordings, 13 zones, soft release.",
+  "sample": true,
+  "anzeige": "Grand Piano (VCSL)"
  },
  "vcsl-upright-piano": {
   "kategorie": "keys",
   "prinzip": "sampler",
-  "text": "Upright piano sampled from CC0 VCSL recordings, 13 zones, close and woody."
+  "text": "Upright piano sampled from CC0 VCSL recordings, 13 zones, close and woody.",
+  "sample": true,
+  "anzeige": "Upright Piano (VCSL)"
  },
  "vcsl-harpsichord": {
   "kategorie": "keys",
   "prinzip": "sampler",
-  "text": "English harpsichord sampled from CC0 VCSL recordings, 10 zones, short and bright."
+  "text": "English harpsichord sampled from CC0 VCSL recordings, 10 zones, short and bright.",
+  "sample": true,
+  "anzeige": "Harpsichord (VCSL)"
  },
  "vcsl-pipe-organ": {
   "kategorie": "keys",
   "prinzip": "sampler",
-  "text": "Single 8-foot flue organ rank from CC0 VCSL recordings, looped sustain, 14 zones."
+  "text": "Single 8-foot flue organ rank from CC0 VCSL recordings, looped sustain, 14 zones.",
+  "sample": true,
+  "anzeige": "Pipe Organ (VCSL)"
  },
  "vcsl-vibraphone": {
   "kategorie": "keys",
   "prinzip": "sampler",
-  "text": "Vibraphone with soft mallets from CC0 VCSL recordings, 11 zones, long ring."
+  "text": "Vibraphone with soft mallets from CC0 VCSL recordings, 11 zones, long ring.",
+  "sample": true,
+  "anzeige": "Vibraphone (VCSL)"
  },
  "takt-stimme": {
   "kategorie": "sampler",
   "prinzip": "sampler",
-  "text": "Groove box sample voice: oneshot, grid, slice, six filters, overdrive, three synced LFOs."
+  "text": "Groove box sample voice: oneshot, grid, slice, six filters, overdrive, three synced LFOs.",
+  "tags": [
+   "takt"
+  ]
  },
  "lowline-stimme": {
   "kategorie": "bass",
   "prinzip": "analog",
   "text": "Mono bass voice: saw, square or triangle, resonant filter, RC envelopes, accent."
+ },
+ "rawline-stimme": {
+  "kategorie": "bass",
+  "prinzip": "analog",
+  "text": "Mono acid voice: saw or pulse, diode or ladder filter, accent with sweep memory, slide."
+ },
+ "fm-glocke-hoch": {
+  "kategorie": "keys",
+  "prinzip": "fm",
+  "text": "FM bell that rises in pitch as it rings; brightness, decay and feedback on the panel.",
+  "tags": [
+   "bell",
+   "glockenspiel"
+  ]
  }
 }

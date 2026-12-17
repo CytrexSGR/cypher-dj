@@ -277,13 +277,21 @@ test('save form asks for the graph of a Baukasten preset (instrument graphs from
   const p = new PresetPanel(w, host);
   await p.lade();
   p.setzeFilter({ geraet: 'baukasten' });
-  assert.match(w.innerHTML, /<select data-preset-graph[^>]*>.*<option value="lead">lead<\/option><option value="pad">pad<\/option><\/select>/s);
-  assert.doesNotMatch(/<select data-preset-graph[\s\S]*?<\/select>/.exec(w.innerHTML)[0], /value="fx"/, 'effect graphs are not offered');
+  assert.match(w.innerHTML, /<button[^>]*data-preset-aktion="graph-wahl"[^>]*>graph… ▾<\/button>/, 'the graph is a picker button, no select');
+  assert.deepEqual(p.z.graphen.map((x) => x.name), ['pad', 'lead'], 'the instrument graphs of the catalog; effect graphs are not offered');
   const ent = { name: 'Pad', art: 'pad', unterart: 'analog', charakter: 'warm', genre: '', einsatz: 'intro', energie: '1', text: 'A pad.' };
   await p.speichere(ent);
   assert.equal(p.z.meldung.text, 'Not saved: pick the graph of this Baukasten preset');
   assert.equal(gesendet.length, 0);
-  p.ereignis('change', { target: { dataset: { presetGraph: '' }, value: 'pad' } });
+  const taste = { dataset: { presetAktion: 'graph-wahl' }, getBoundingClientRect: () => ({ left: 5, bottom: 9 }) };
+  let offen = null;
+  p.host.oeffneInstrumentWahl = (o) => { offen = o; };
+  p.ereignis('click', { target: { closest: (q) => (q === '[data-preset-aktion]' ? taste : null) } });
+  assert.deepEqual(offen.eintraege.map((x) => x.name).sort(), ['lead', 'pad'], 'the shared picker gets the instrument graphs');
+  assert.deepEqual([offen.x, offen.y], [5, 9], 'it opens under the button');
+  offen.beiWahl({ name: 'pad' });
+  assert.equal(p.z.graph, 'pad');
+  assert.match(w.innerHTML, /data-preset-aktion="graph-wahl"[^>]*>pad ▾<\/button>/);
   await p.speichere(ent);
   assert.equal(gesendet[0][1].graph, 'pad');
   // negative control: another device shows no graph field and sends no graph

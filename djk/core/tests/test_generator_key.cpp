@@ -6,8 +6,10 @@
 //   4) closing: target change, change of the MIDI target (the off goes to the OLD port and channel), tasten_alle_aus, change of the graph; per-note offs only (no CC 123, no all-off), the
 //      notes of a pattern on the same stream keep their own off
 //   5) the same pitch as a pattern note: a pattern off does not cut a held key, a key release does not cut a scheduled pattern note (host stream: the exact message list)
-//   6) a stream with a kit and no target takes no keys; target 0 (the state after start) changes nothing: a pattern run is bit-identical with and without a key queue; the queue never fills
+//   6) a kit stream that is the key target plays a key as a pad hit (drum rack W2-C: velocity 100/127 at the stamp, the key release is ignored, no MIDI, nothing held);
+//      without a target a kit stream takes no keys; target 0 (the state after start) changes nothing: a pattern run is bit-identical with and without a key queue; the queue never fills
 //      (an On beyond the queue is counted, an off is never lost)
+//      Rack W3-C: the stamped pad() (a /k/live/pads stream target) plays at its stamp, needing no key target
 //   7) under the allocation guard taste, tasten_ziel and block allocate nothing
 #include <algorithm>
 #include <chrono>
@@ -311,17 +313,39 @@ int main() {
     PRUEF(k.erz.tasten_offen() == 0);
     k.frei();
   }
-  {  // 6) a kit stream takes no keys; target 0 changes nothing
+  {  // 6) a kit stream plays a key as a pad hit; without a target it takes none; target 0 changes nothing
     cdj::Kit kit;
     kit.klang[57].frames = 1;
     kit.klang[57].daten = {1.0f, 1.0f};
     kit.n = 1;
-    Welt k;
-    k.erz.setze_strom(2, &kit);
-    k.erz.tasten_ziel(2);
-    k.plan = {{S1, 57, 100, true}, {T1, 57, 0, false}};
-    k.bis(ENDE);
-    PRUEF(erstes(k.aus) == -1 && k.erz.tasten_offen() == 0 && k.msgs.empty());
+    {  // deliberate change (W2-C): this case used to expect silence for a key on a kit stream
+      Welt k;
+      k.erz.setze_strom(2, &kit);
+      k.erz.tasten_ziel(2);
+      k.plan = {{S1, 57, 100, true}, {T1, 57, 0, false}};
+      k.bis(ENDE);
+      PRUEF(erstes(k.aus) == S1 && std::fabs(k.aus[S1] - 100.0f / 127.0f) < 1e-3f);   // the hit at its stamp with the key velocity
+      PRUEF(k.erz.tasten_offen() == 0 && k.msgs.empty());                              // the release changed nothing, no MIDI went out
+      PRUEF(k.erz.pad_verloren() == 0);
+    }
+    {  // Rack W3-C: a pad hit routed from a /k/live/pads stream target is the stamped pad(): it plays at its stamp, with its velocity, without a key target
+      Welt k;
+      k.erz.setze_strom(2, &kit);
+      k.bis(N);
+      const int64_t z = k.s + 20;                   // the stamp is inside the next block
+      k.erz.pad(2, 57, 64.0f / 127.0f, z);
+      k.erz.pad(2, 58, 1.0f, z);                    // a note without a sound: no effect
+      k.bis(k.s + 4 * N);
+      PRUEF(erstes(k.aus) == z && std::fabs(k.aus[z] - 64.0f / 127.0f) < 1e-3f);
+      PRUEF(k.erz.tasten_offen() == 0 && k.erz.pad_verloren() == 0);
+    }
+    {  // no target: the key is not taken
+      Welt k;
+      k.erz.setze_strom(2, &kit);
+      k.plan = {{S1, 57, 100, true}, {T1, 57, 0, false}};
+      k.bis(ENDE);
+      PRUEF(erstes(k.aus) == -1 && k.erz.tasten_offen() == 0 && k.msgs.empty());
+    }
     Welt a, b;   // pattern run with and without keys offered to a stream that is not the target: bit-identical, nothing held
     a.erz.setze_midi(2, 1, 3);
     a.erz.setze_strom(2, nullptr);

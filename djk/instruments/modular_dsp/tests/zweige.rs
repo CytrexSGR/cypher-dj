@@ -292,6 +292,31 @@ fn oszillatorzweige_laufen_im_uebersprung_in_phase_weiter() {
     }
 }
 
+/// RAWLINE task 6: two unison blocks (one with retrigger, one free with seeded phases) and a plain saw in the three candidates
+fn schwarm_osz(blende: u32) -> String {
+    schalt(
+        concat!(
+            r#",{"id":"w1","art":"schwarm","stimmen":5,"verstimmung":20,"retrig":1},"#,
+            r#"{"id":"w2","art":"schwarm","stimmen":7,"verstimmung":30,"breite":1,"saat":4},{"id":"sa","art":"saege"}"#),
+        concat!(
+            r#",{"von":"n.hz","nach":"w1.hz"},{"von":"n.trig","nach":"w1.trig"},{"von":"w1.l","nach":"w.e1"},"#,
+            r#"{"von":"n.hz","nach":"w2.hz"},{"von":"w2.r","nach":"w.e2"},{"von":"n.hz","nach":"sa.hz"},"#,
+            r#"{"von":"sa.aus","nach":"w.e3"}"#),
+        blende, 0,
+    )
+}
+
+#[test]
+fn schwarm_laeuft_im_uebersprung_in_phase_weiter() {
+    for (name, j) in [("schwarm hard", schwarm_osz(0)), ("schwarm fade", schwarm_osz(20))] {
+        assert!(zweige(&j).iter().all(|&g| g == 1), "{name}: expected one-oscillator branches, got {:?}", zweige(&j));
+        let (a, pa) = schalte(&j, true, Fehlerprobe::Keine);
+        let (b, _) = schalte(&j, false, Fehlerprobe::Keine);
+        assert!(pa.uebersprungen() > 0, "{name}: nothing was skipped, the test would prove nothing");
+        assert!(gleich(&a, &b), "{name}: differs from the reference, max diff {:e}", diff(&a, &b, 0, LAENGE));
+    }
+}
+
 /// LOWLINE task 8: an LFO whose `form`, `takt` or `phase` comes from the note pitch through a stateless step `mx` (`mul`) that a second
 /// candidate of the selector reads as well. (A knob in front of an input is folded into a parameter slot and is no step, so the note is the
 /// source here.) The three inputs are wired one at a time, so that each can be left out of the dependency list on its own (`eingaenge` in

@@ -88,7 +88,35 @@ struct Pruefung {
 };
 
 // Learn page targets task 4: prefixes of the targets the page server owns (ZielArt::seite)
-constexpr const char* SEITEN_PRAEFIXE[] = {"modul/"};
+constexpr const char* SEITEN_PRAEFIXE[] = {"modul/", "aufnahme/"};
+
+// Live capture K3 (§7.2): the closed list of the actions under aufnahme/. The rest of the target text must be exactly one of these; the page server runs them, the core reports them as /e/seitenziel.
+constexpr const char* AUFNAHME_AKTIONEN[] = {"rec", "rec_alle", "undo", "quant_weiter", "start_weiter", "klick"};
+constexpr const char* AUFNAHME_PRAEFIX = "aufnahme/";
+
+bool aufnahme_aktion_bekannt(const char* z) {
+  const size_t l = std::strlen(AUFNAHME_PRAEFIX);
+  for (const char* a : AUFNAHME_AKTIONEN)
+    if (std::strcmp(z + l, a) == 0) return true;
+  return false;
+}
+
+// Drum rack W1-F (§7.2): strom/<1..16, no leading zero>/rack/<[a-z0-9_]+> is a page target (a knob of the selected pad of a kit stream). A pattern, not
+// a list: the page server owns the names, so a new rack knob needs no core change.
+bool rack_ziel(const char* z) {
+  if (std::strncmp(z, "strom/", 6) != 0) return false;
+  const char* n = z + 6;
+  int nr = 0, stellen = 0;
+  while (n[stellen] >= '0' && n[stellen] <= '9' && stellen < 3) nr = nr * 10 + (n[stellen++] - '0');
+  if (stellen == 0 || n[0] == '0' || nr < 1 || nr > 16) return false;
+  n += stellen;
+  if (std::strncmp(n, "/rack/", 6) != 0) return false;
+  n += 6;
+  if (*n == 0) return false;
+  for (; *n; ++n)
+    if (!((*n >= 'a' && *n <= 'z') || (*n >= '0' && *n <= '9') || *n == '_')) return false;
+  return true;
+}
 
 // ziel -> Eintrag-Felder; false: unbekanntes Ziel
 bool ziel_aufloesen(const char* z, const stellwerk::ReglerTabelle& tab, Eintrag* e) {
@@ -121,9 +149,14 @@ bool ziel_aufloesen(const char* z, const stellwerk::ReglerTabelle& tab, Eintrag*
   for (const char* pr : SEITEN_PRAEFIXE) {
     const size_t l = std::strlen(pr);
     if (std::strncmp(z, pr, l) == 0 && z[l] != 0) {
+      if (std::strcmp(pr, AUFNAHME_PRAEFIX) == 0 && !aufnahme_aktion_bekannt(z)) return false;   // K3: an unknown action under aufnahme/ is no target
       e->ziel_art = ZielArt::seite;
       return true;
     }
+  }
+  if (rack_ziel(z)) {   // W1-F: the rack knobs of a kit stream, run by the page server
+    e->ziel_art = ZielArt::seite;
+    return true;
   }
   // Control macros (§7.2): steuermakro/<1..32>, no leading zero; the targets come from the entry's "ziele"
   if (std::strncmp(z, "steuermakro/", 12) == 0) {
@@ -220,6 +253,14 @@ bool art_passt(const Eintrag& e, const stellwerk::ReglerTabelle& tab, std::strin
       if (e.art != Art::taste) *warum = "arr/start_stopp nur taste";
       return e.art == Art::taste;
     case ZielArt::seite:   // learn page targets task 4: a knob (absolut, the CC value) or a key (taste, press and release)
+      if (std::strncmp(e.ziel, AUFNAHME_PRAEFIX, std::strlen(AUFNAHME_PRAEFIX)) == 0) {   // live capture K3: a record action is a key
+        if (e.art != Art::taste) *warum = "aufnahme nur taste";
+        return e.art == Art::taste;
+      }
+      if (rack_ziel(e.ziel)) {   // W1-F: a rack knob is a knob
+        if (e.art != Art::absolut) *warum = "rack nur absolut";
+        return e.art == Art::absolut;
+      }
       if (e.art != Art::absolut && e.art != Art::taste) *warum = "seite nur absolut oder taste";
       return e.art == Art::absolut || e.art == Art::taste;
     case ZielArt::steuermakro:   // control macros: a knob or fader (CC value -> position 0..1)

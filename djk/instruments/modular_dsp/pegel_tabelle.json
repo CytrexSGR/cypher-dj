@@ -281,5 +281,11 @@
    "volm"
   ],
   "b": 0.21255
+ },
+ "rawline-stimme": {
+  "knoten": [
+   "volm"
+  ],
+  "b": 1.127
  }
 }

@@ -29,7 +29,7 @@ function vorlage() {
 const idBei = (c, beat) => c.noten.find((x) => Math.abs(x.beat - beat) < 1e-9).id;
 
 test('constants', () => {
-  assert.deepEqual([SCHRITT, SCHRITTE_TAKT, SICHTEN, TON_MIN, TON_MAX, FENSTER, RAD, VEL_VORGABE, LAENGE_VORGABE], [0.25, 16, [1, 2, 4], 24, 119, 24, 2, 100, 1]);
+  assert.deepEqual([SCHRITT, SCHRITTE_TAKT, SICHTEN, TON_MIN, TON_MAX, FENSTER, RAD, VEL_VORGABE, LAENGE_VORGABE], [0.25, 16, [1, 2, 4, 'all'], 24, 119, 24, 2, 100, 1]);
   assert.equal(vorlage().drums.clips[0].noten.length, 40);
   assert.equal(vorlage().bass.clips[0].noten.length, 48);
 });

@@ -277,20 +277,22 @@ replaces the label, and a write without one clears it.
 | Field | Live stream | Jam track / clip |
 |---|---|---|
 | `s n note freq` | play (`note` on a kit stream shifts the sound by semitones from c2 = 36) | play (kit tracks need `s`, instrument tracks need a note; `note` on a kit track plays the key of a sound with `tasten`, a note outside them is refused with `klang_ausserhalb_tasten`) |
-| `gain`, `velocity` | level of the note | note velocity; a `gain` driven by a signal is a fader ride instead |
+| `gain`, `velocity` | an instrument stream: velocity (default 0.9) times `gain` as the note velocity, and `gain(0)` is silence (no note is sent, a MIDI host would play velocity 1). A kit stream: `velocity` (0..1, default 1) and `gain` (times `postgain`, up to 4) are separate: `.gain(1.5)` is now louder than the pad instead of clamped, `.gain(.8)` still gives level 0.8 | note velocity; a `gain` driven by a signal is a fader ride instead |
 | `clip` (also `legato`) | shortens the note on an instrument stream (`clip` times its step; 0, negative or no number: as before); on a kit stream it is read and holds the hit, audible only on a kit sound that holds | shortens the note (`clip` times its step) |
 | `begin`, `end`, `speed`, `cut`, `attack`, `release`, `unit` | play on kit streams (`speed` also reverses, `cut` is a cut group per stream, `attack` and `release` are seconds; `loopAt` and `fit` set the window length in beats) | `ohne_ziel`, reason `kein_kit_parameter` |
-| `pan` | deaf | track pan ride |
-| `cutoff` (`lpf`), `resonance` (`lpq`, `reso`: 0..40, linear onto the knob) | play at every event on a graph stream whose graph has a knob labelled Cutoff (a log Hz range) / Resonance, and on a Surge stream (stream 2 and 3 with Surge loaded, MIDI channel 1 only; CC 74 / 71); deaf on a kit stream, on the grand piano, on a graph without those knobs and on a Surge stream whose MIDI target is not channel 1 | ride on an RB-338 or a graph with a Cutoff / Resonance knob; else `kein_filter` |
+| `pan` | kit stream: pan 0..1 per hit (0.5 centre); graph stream: the knob labelled Pan, position 0..1 (a Pan knob with -1..1 gets the text value as its position); deaf on a stream without such a knob (`kein_knopf`) | track pan ride |
+| `cutoff` (`lpf`), `resonance` (`lpq`, `reso`: 0..40, linear onto the knob) | play at every event on a graph stream whose graph has a knob labelled Cutoff (a log Hz range) / Resonance, and on a Surge stream (stream 2 and 3 with Surge loaded, MIDI channel 1 only; CC 74 / 71); on a kit stream they are the sound's own low-pass (cutoff in Hz, resonance in dB, see the next rows); deaf on the grand piano, on a graph without those knobs and on a Surge stream whose MIDI target is not channel 1 |
+| `hcutoff` (`hpf`), `hresonance` (`hpq`), `bandf` (`bpf`), `bandq`, `lpenv`, `lpattack`, `lpdecay`, `lpsustain`, `lprelease`, `ftype` (`"12db"`, `"ladder"`, `"24db"` or 0..2), `shape`, `distort`, `crush` (bits), `coarse`, `decay`, `sustain`, `accelerate`, `loop`, `loopBegin`, `loopEnd`, `nudge`, `postgain` | kit stream: each goes to the core exactly when the hit carries it (a hit without it plays the pad's own value); the core applies them once it knows the codes 80..107, an older core ignores them. On an instrument stream `hcutoff` (log Hz like `cutoff`), `hresonance`, `crush` (bits over the knob's own range), `shape` (not on a latched knob), `sustain`, `glide`, `vibrato` (`vib`) and `pan` are roles of the field table below | not a jam field (`ohne_ziel`) |
+| `size` (`roomsize`), `delaytime`, `delayfeedback`, `orbit` | deaf with the reason `nur_strom_fx` (they need the stream's FX path) | `ohne_ziel` | ride on an RB-338 or a graph with a Cutoff / Resonance knob; else `kein_filter` |
 | `room`, `delay` | deaf, except on an instrument with a Hall mix / Delay mix knob (next row) | ride on the track's send to a hall or delay return; else `kein_send` |
-| `drive attack decay release lpenv wt detune level tune wobble room delay`, `pos` (role names), `k1`..`k64`, `surge.<param>` | play at every event on an instrument stream whose instrument has that role: the value is the knob position 0..1 (a graph: the knob labelled like the role, `k<n>` is knob n of any graph, n from 1 to 64; Surge: only the roles of the host's CC table with a CC the host reports: `lpenv drive wt detune wobble decay release room delay`, 7 bit, `surge.<param>` names a parameter of that table; `attack level tune` and `k<n>` are deaf on Surge). A role the instrument lacks is deaf with the reason `kein_knopf` (`status.taub_gruende`); a kit stream has none of them (`nur_instrument` for the extra roles `reso pos level tune wobble`, `kein_weg` for the others). `cutoff` and `resonance` are the exception to the position: Hz and 0..40. `.k65` is a pattern error. At most 4 controls per event reach the core, in the order they appear in the text; the rest is counted in `status.ueberzaehlig`. `env` stays Strudel's own envelope function: use `lpenv` | see section 4 |
+| `drive attack decay release lpenv wt detune level tune wobble room delay pan hcutoff hresonance crush shape sustain glide vibrato`, `pos` `vib` (role names), `k1`..`k64`, `surge.<param>` | play at every event on an instrument stream whose instrument has that role: the value is the knob position 0..1 (a graph: the knob labelled like the role, `k<n>` is knob n of any graph, n from 1 to 64; Surge: only the roles of the host's CC table with a CC the host reports: `lpenv drive wt detune wobble decay release room delay`, 7 bit, `surge.<param>` names a parameter of that table; `attack level tune` and `k<n>` are deaf on Surge). A role the instrument lacks is deaf with the reason `kein_knopf` (`status.taub_gruende`); a kit stream has none of them (`nur_instrument` for the extra roles `reso pos level tune wobble glide`; the sound fields of the rows above play on a kit stream, `kein_weg` for the rest). `cutoff` and `resonance` are the exception to the position: Hz and 0..40. `.k65` is a pattern error. At most 4 controls per event reach the core, in the order they appear in the text; the rest is counted in `status.ueberzaehlig`. `env` stays Strudel's own envelope function: use `lpenv` | see section 4 |
 | everything else | deaf | `ohne_ziel` |
 
 `room(0.5)` is an absolute send level (about -6 dB), 0 is off. The delay time, feedback and room size belong to the return:
 set them with `regler` / `proj_aendern`, not in the text. A jam module has no returns: nothing is created for you.
 
 ```strudel-check
-s("bd*4").lpf(800) // expect: stream[kit]=deaf:cutoff ; jam[kit]=reason:cutoff:kein_filter
+s("bd*4").lpf(800) // expect: stream[kit]=played ; jam[kit]=reason:cutoff:kein_filter
 note("c2*4").lpf(800) // expect: jam[surge]=curve:geraet.cc74
 note("c2*4").lpf(800).resonance(10) // expect: jam[rb338]=curve:geraet.cutoff ; jam[rb338]=curve:geraet.resonanz ; jam[bk]=curve:geraet.k1 ; jam[bk]=curve:geraet.k2
 note("c2*4").lpf(800) // expect: jam[drums-bk]=reason:cutoff:kein_filter ; stream[midi]=deaf:cutoff
@@ -301,7 +303,7 @@ note("c2*4").k65(.3) // expect: error=k65
 note("c2*4").room(.4).delay(.3) // expect: jam[bk]=reason:room:kein_send ; jam[bk]=reason:delay:kein_send ; jam[bk-send]=curve:send.r1 ; jam[bk-send]=curve:send.r2 ; stream[midi]=deaf:room
 note("c2*4").delaytime(.25) // expect: jam[bk-send]=deaf:delaytime
 note("c2*4").pan(.2) // expect: jam[bk]=curve:spur_pan ; stream[midi]=deaf:pan
-s("bd*4").pan(.2) // expect: jam[kit]=curve:spur_pan ; stream[kit]=deaf:pan
+s("bd*4").pan(.2) // expect: jam[kit]=curve:spur_pan ; stream[kit]=played
 note("c2*4").clip(.5).legato(.5) // expect: jam[bk]=played ; stream[midi]=played
 s("bd*4").begin(.25).speed(2) // expect: jam[kit]=reason:begin:kein_kit_parameter ; jam[kit]=reason:speed:kein_kit_parameter ; stream[kit]=played
 s("hh*8").gain(sine.range(.4,1)) // expect: jam[kit]=curve:spur_fader ; stream[kit]=played
@@ -324,7 +326,7 @@ whose target is another channel has no filter target (the fields stay deaf and `
 ramp ends (also after `abbrechen`); then the CC of the next note plays again.
 
 ```strudel-check
-s("bd*4").hpf(300).hpq(2).size(.8).speed(2).cut(1).attack(.1).release(.2).shape(.3).distort(.2).crush(4).coarse(4).orbit(2).postgain(1) // expect: jam[kit]=deaf:hcutoff,hresonance,roomsize,shape,distort,crush,coarse,orbit,postgain ; jam[kit]=reason:speed:kein_kit_parameter ; jam[kit]=reason:cut:kein_kit_parameter ; jam[kit]=reason:attack:kein_kit_parameter ; jam[kit]=reason:release:kein_kit_parameter ; stream[kit]=deaf:hcutoff,shape
+s("bd*4").hpf(300).hpq(2).size(.8).speed(2).cut(1).attack(.1).release(.2).shape(.3).distort(.2).crush(4).coarse(4).orbit(2).postgain(1) // expect: jam[kit]=deaf:hcutoff,hresonance,roomsize,shape,distort,crush,coarse,orbit,postgain ; jam[kit]=reason:speed:kein_kit_parameter ; jam[kit]=reason:cut:kein_kit_parameter ; jam[kit]=reason:attack:kein_kit_parameter ; jam[kit]=reason:release:kein_kit_parameter ; stream[kit]=deaf:orbit,roomsize
 s("bd*4").decay(.2).sustain(.5).vowel("a").nudge(.1).bank("x").fm(2).duck(1).delayfeedback(.4) // expect: jam[kit]=deaf:bank,decay,delayfeedback,duckorbit,fmi,nudge,sustain,vowel
 s("bd*2").chop(4) // expect: jam[kit]=reason:begin:kein_kit_parameter ; jam[kit]=reason:end:kein_kit_parameter ; stream[kit]=played
 ```
@@ -402,11 +404,9 @@ Each case shows the symptom an agent sees.
    banks; a drum stream plays only the `bd` and says nothing. Read the kit's sound names first (`kits zeige`).
 2. **A note on a kit track, a sound on an instrument track.** `note("c2")` on a kit track and `s("bd*4")` on a bass track
    are `muster_ziel_passt_nicht`. Drums need `s`, pitched tracks need `note` or `n().scale()`.
-3. **Tone fields in the pattern.** `hpf` and `pan` on a live stream: no error, no sound change, `taub` in
-   `studio`. `room`, `delay` and the other role names play only where the instrument has the knob or CC, otherwise they are `taub` with `kein_knopf` (instrument stream) or `nur_instrument` / `kein_weg` (kit stream), see the table. On a jam track: `ohne_ziel`, or `kein_filter` / `kein_send` / `kein_kit_parameter` with the next step. Put the tone in the device.
+3. **Tone fields in the pattern.** `size`, `orbit` and `hpenv` on a live stream: no error, no sound change, `taub` in `studio` (`nur_strom_fx` or `kein_weg`). `hpf`, `pan`, `crush` and the other sound fields play on a kit stream; `room` and `delay` there are sends into the graphs on `fx/3` and `fx/4` (they follow the stream's fader, mute and deck, and are silent while no graph is loaded on the channel); `room`, `delay` and the other role names play on an instrument stream only where the instrument has the knob or CC, otherwise they are `taub` with `kein_knopf` (instrument stream) or `nur_instrument` / `nur_strom_fx` / `kein_weg` (kit stream), see the table. An instrument stream sends velocity 0.9 by default; a voice whose accent starts at velocity 120/127 (0.945, the RB-338 voice) gets none from it, write `.velocity(1)` for an accent. On a jam track: `ohne_ziel`, or `kein_filter` / `kein_send` / `kein_kit_parameter` with the next step. Put the tone in the device.
 4. **Arithmetic after `.scale`, or with a plain string.** `n("0 2").scale("C2:minor").add(7)` and `n("0 2").add("<0 3>")` play the
-   plain notes and warn in `hinweise`, which every write answers. Add before `.scale`, and add a pattern: `.add(note(7))`
-   or `.add(n("<0 3>"))`.
+   plain notes and warn in `hinweise`, which every write answers. Add before `.scale`, and add a pattern: `.add(note(7))` or `.add(n("<0 3>"))`.
 5. **A period that does not divide 32.** `s("bd*4").slow(3)` repeats every 3 bars: the jam keeps the 3-bar loop but it jumps
    where the 32-bar module wraps (`naht: true`). For a clean loop pick 1, 2, 4, 8 or 16 bars.
 

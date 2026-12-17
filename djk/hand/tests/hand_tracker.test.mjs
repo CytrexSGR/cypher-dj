@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -33,7 +34,7 @@ test('tracker: schema lists the actions, the description explains the grammar', 
     'abschnitt_verschieben', 'abschnitt_laenge', 'abschnitt_umbenennen']);
   assert.deepEqual(x.inputSchema.required, ['aktion']);
   for (const w of ['NOTE VOL DLY CHN RPT', '===', 'K01', '~~~', 'from', 'one undo step', 'argument_ungueltig', 'ohne_aenderung']) {
-    assert.ok(x.description.includes(w), `description names ${w}`);
+    assert.ok(voll(x).includes(w), `description names ${w}`);
   }
 });
 
@@ -85,7 +86,7 @@ test('missing arguments are refused by the tool without a request', async (t) =>
 
 test('the description of the tracker tool: effect and knob values 00..FF, VOL 01..7F, the effect codes with their units, the hidden head and the note off rule', async (t) => {
   const { c } = await verbinde(t);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'tracker').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'tracker'));
   assert.match(d, /VOL is hex 01\.\.7F; the effect and knob values are hex 00\.\.FF/);
   assert.ok(!d.includes('(00..7F)'));
   for (const code of ['ARP xy', 'SLU xx', 'SLD xx', 'GLD xx', 'VIB xy', 'TRM xy', 'VSL xy', 'LVL xx', 'RTG 0y', 'PAN xx', 'OFS xx', 'REV 01']) assert.ok(d.includes(code), code);

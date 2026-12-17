@@ -23,24 +23,24 @@ const LEISTE = `<div class="p-roll-leiste">
   <label>NOTE <select data-r="laenge" title="Length of new notes"></select></label>
   <label>VEL <input data-r="vel" inputmode="numeric" size="4" autocomplete="off" title="Velocity of the selected notes, 1 to 127: Enter sets it"></label>
   <span class="p-roll-gruppe">
-    <button data-r="quant" title="Quantize the selected notes (or all) to the snap grid, BAR and OFF use 1/16 (Q)">QUANTIZE 1/16</button>
+    <button data-r="quant" class="tb" title="Quantize the selected notes (or all) to the snap grid, BAR and OFF use 1/16 (Q)">QUANTIZE 1/16</button>
     <label>SWING <input class="p-roll-zahl" data-r="swing" inputmode="numeric" size="3" autocomplete="off" value="50" title="Swing in percent, 50 to 75: 50 is straight, about 67 is a triplet feel (not on triplet grids)"></label>
     <label>STR <input class="p-roll-zahl" data-r="staerke" inputmode="numeric" size="3" autocomplete="off" value="100" title="Strength of QUANTIZE in percent, 0 to 100: how far the notes move to the grid"></label>
   </span>
   <span class="p-roll-gruppe">
-    <button data-r="human" title="Humanize the selected notes (or all): a new random shift of start and velocity on every click">HUMANIZE</button>
+    <button data-r="human" class="tb" title="Humanize the selected notes (or all): a new random shift of start and velocity on every click">HUMANIZE</button>
     <label>TIME <input class="p-roll-zahl" data-r="human-zeit" inputmode="numeric" size="3" autocomplete="off" value="20" title="Largest shift of the start in percent of a sixteenth, 0 to 50"></label>
     <label>±VEL <input class="p-roll-zahl" data-r="human-vel" inputmode="numeric" size="3" autocomplete="off" value="10" title="Largest change of the velocity in steps, 0 to 40"></label>
   </span>
   <span class="p-roll-gruppe">
-    <button data-r="skala" aria-pressed="false" title="Keep new notes, vertical moves and the arrow keys in the key of the project">SCALE</button>
+    <button data-r="skala" class="tb" aria-pressed="false" title="Keep new notes, vertical moves and the arrow keys in the key of the project">SCALE</button>
   </span>
   <label>KEY <select data-r="grundton" title="Root of the project key: its pitches are marked in the roll"></select><select data-r="tonart-skala" title="Scale of the project key"></select></label>
-  <button data-r="finde" title="Find the key that fits the notes of this clip and set it">FIND</button>
-  <button data-r="fit" title="Move the selected notes (or all) that lie outside the key to the nearest pitch of the key">FIT</button>
-  <button data-r="inv-ab" title="Inversion: the highest note of every chord an octave down (selection or all)">INV▼</button>
-  <button data-r="inv-auf" title="Inversion: the lowest note of every chord an octave up (selection or all)">INV▲</button>
-  <button data-r="arp" title="Arpeggio: every chord of the selection (or of the clip) becomes single notes on the snap grid">ARP</button>
+  <button data-r="finde" class="tb" title="Find the key that fits the notes of this clip and set it">FIND</button>
+  <button data-r="fit" class="tb" title="Move the selected notes (or all) that lie outside the key to the nearest pitch of the key">FIT</button>
+  <button data-r="inv-ab" class="tb" title="Inversion: the highest note of every chord an octave down (selection or all)">INV▼</button>
+  <button data-r="inv-auf" class="tb" title="Inversion: the lowest note of every chord an octave up (selection or all)">INV▲</button>
+  <button data-r="arp" class="tb" title="Arpeggio: every chord of the selection (or of the clip) becomes single notes on the snap grid">ARP</button>
   <span class="p-roll-hilfe">Double click: add a note · right button: delete · Alt+double click: chord · drag: move · right edge: length · drag empty: select · Shift+click: range · Ctrl+click: add · arrows · Del · Ctrl+A · Q</span>
 </div>
 <canvas class="p-roll" data-r="roll" tabindex="0" aria-label="Piano roll"></canvas>`;

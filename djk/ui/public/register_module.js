@@ -25,6 +25,6 @@ export function modulVon(ziel) {
   if (t[0] === 'bus') return { id: `bus/${n}`, name: `Bus ${n}` };
   if (t[0] === 'modul' && n) return { id: `modul/${n}`, name: `Module ${n}` };
   if (t[0] === 'seite' || t[0] === '<kanal>') return { id: 'graph', name: 'Graph knobs (Maschine)' };
-  const fest = { color: 'Color FX', duck: 'Ducking', xfader: 'Crossfader', master: 'Master', ansicht: 'S8 screens', cue: 'Cue', keylock: 'Keylock', ins: 'Inserts', pm: 'Project master', spektrum: 'Spectrum' }[t[0]];
+  const fest = { color: 'Color FX', duck: 'Ducking', xfader: 'Crossfader', master: 'Master', ansicht: 'S8 screens', cue: 'Cue', keylock: 'Keylock', aufnahme: 'Live recorder', ins: 'Inserts', pm: 'Project master', spektrum: 'Spectrum' }[t[0]];
   return { id: t[0], name: fest ?? t[0] };
 }

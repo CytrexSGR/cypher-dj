@@ -3,6 +3,99 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-17, sixty-second update (1.1.0)
+
+Release 1.1.0, the first package since 1.0.0. It carries the fifty-third to the sixty-second update: two new bass machines (LOWLINE
+and RAWLINE), the Strudel machine (a drum rack behind Strudel stream 1), live play-in on the machines, the Wave Editor, a settings page
+with a guided first start, CDJ export to a USB stick, live streaming, library preparation for the whole stock, the listening bench for
+presets, controller focus everywhere, one instrument picker, and two new agent skills (`djk-set`, `djk-release`). The entries below
+list this update; the earlier ones follow further down.
+
+- **The Strudel machine, a drum rack behind Strudel stream 1:** the kit of stream 1 becomes an editable rack. Every hit can carry its own
+  sound from the Strudel pattern (pan, filter and its envelope, amp envelope, pitch, room and delay sends), mapped 1:1 onto the pad, the way
+  a drum machine sets values per step. The kit swaps softly while the groove runs, pads are tuned, cut, filtered and shaped in place with
+  undo, and a saved project freezes the kit version it was made with. A name without a variant (`hh` instead of `hh:1`) cycles through
+  the variants of its bank (round robin), and kits can define random groups and velocity layers. The rack shows as a pad grid in the large
+  Strudel view and the compact deck; one-shots drop onto pads, slices of a cut or 1 to 4 resampled bars go onto a pad, and the pads of a
+  controller play the rack once it has the focus. Pad hits record into the stream's pattern as a marked block, quantised to a raster
+  from 1/4 to 1/32, with overdub or replace, count-in and undo per pass. The agent reaches it through the new `rack` tool (measure a pad,
+  find similar sounds, fit a swapped pad). Tested with core, route and page tests; heard in one listening round (sound per hit, live kit
+  swap and pad edits, round robin, pad play-in); velocity layers and curation not yet judged by ear.
+
+- **Listening bench for presets:** the PRESETS section starts a bench for the filtered list. A modal plays one preset after the other
+  (Space play/stop, arrows for previous and next, 1 keep, 2 rework, 3 discard, N for a note), the server keeps the queue and renders
+  the next three ahead, so switching is instant. Bank previews play a phrase of the preset's genre and role at that genre's tempo,
+  levelled to -18 LUFS. Discarded presets are hidden reversibly and marked DISCARDED. Verdicts can be taken back, the queue can jump,
+  and the agent reaches the bench through the tools `hoerbank` and `hoerbank_urteile`. 38 factory presets were reworked after the
+  first bench session, each with one to eight knobs aimed at a measured cause, the cause written into the preset's note.
+- **Live play-in on the machines:** RB-338, TAKT-16, the free box, LOWLINE and RAWLINE record through one play-in engine with a
+  per-unit setting for grid, strength, swing, velocity curve, start mode and click. Output latency is taken off every note, replace
+  mode clears only the steps a pass played, and QUANT LAST requantises the newest take from its raw times in one undo step. Each
+  housing gets one play-in bar; open notes of a take show as ghost steps and the count-in number sits beside the grid. A live click
+  in the core runs without a project and with the production transport stopped. Pads play the drums of the machine you touched
+  last, and the record actions can be learned onto controller keys.
+- **Fine grid:** a machine cell runs at 1/16 or 1/32 (GRID next to STEPS on RB-338, LOWLINE, RAWLINE and per track on TAKT-16);
+  gate, overlap and the running light follow the step of the cell.
+- **Controller focus everywhere:** touching a machine, a Strudel voice, a graph picker, an instrument window or the INSTRUMENTS tab
+  points the controller at that synth channel, and the focus survives a restart and a project change. The Launch Control 3 has
+  factory presets for every instrument panel, with a drift check, and the Launchkey Mini MK4 joins the catalogue: its eight knobs
+  follow the running program.
+- **One instrument picker:** every place that chooses an instrument (SEQ, workbench, live dock, INSTRUMENTS, strip pickers, preset
+  save) opens the same popover with search, Recent, Favourites, collapsible groups, a Samples group and keys.
+- **Controls without the agent:** a SNAP popover in the live head bar saves, previews and loads snapshots and session setups and
+  lists what a load would change before it replaces anything that plays. TO PROJECT turns a finished REC MIX into a project, the
+  PROJECTS section can CLOSE one, a stems place has KEY, FADE OUT, SAVE AS MODULE and SEPARATE AGAIN, the loop deck pop-up edits
+  scenes (start key, + SCENE, CAPTURE, DUPLICATE, DELETE) and has an effect slot per lane, and the compact machine places edit steps
+  in place. A test now fails for a new page server route that has neither a caller in the page nor a stated reason to be agent-only.
+- **One look:** keys, chips, knobs, faders, meters and input fields across the page are drawn from shared masters; volume knobs of
+  LOWLINE, RAWLINE and TAKT-16 read in percent.
+- **Fixes:** the FX3 send return no longer plays on after the channel leaves it (it fades out after 4 s of silent input); the
+  stream filter keeps its bass at full resonance (loss 0.6 dB instead of 3.6 dB); automation tracks written by the agent may open a
+  closed channel.
+- **Skills:** djk-craft, djk-measure, djk-production and djk-release carry book-backed cards and sources (section lengths, mix order,
+  headroom, loudness and true peak, with loudness numbers marked as convention). djk-craft asks for a played gesture on every element
+  from the first draft; djk-live covers transition shapes, pumping and swapping the dominant band.
+
+## 2026-12-16, sixty-first update
+
+- **An eighth agent skill, `djk-release`:** taking a finished track from the arrangement to delivery files. It walks the steps in order, each
+  with the condition that ends it: save the state, read the mix, fix a loudness target, set the master level (a `utility` before the `lim`,
+  measured with `proj_export` and `ziel`), set release data and cover, export up to four delivery files in one call (`abgabe`: wav, flac,
+  mp3, aac, ogg, opus), and look at the written file (format, header, duration, cover). A reference holds the format table, the file
+  names, the tags per format and the cover rules. It names the traps: the master is 48 kHz, 32 bit float and no delivery file, a WAV or FLAC
+  comes out at 24 bit unless you set `bits`, `ziel` only reports, and a limiter in the master chain is read with `pm_limiter_db_p95`, not
+  `limiter_db_max`. The skill is installed with the Hermes profile and served over MCP like the other seven. Written from the tool
+  definitions; the check of a delivery file on a real export is still open.
+
+## 2026-12-14, sixtieth update
+
+- **Settings page and guided first start:** the SETTINGS button in the header opens a page that shows every setting the studio reads,
+  with its default, where the value comes from and whether a change waits for a restart, and writes your changes into the existing
+  files (`umgebung.env`, `kern.toml`, `leitstand.toml`). Folders and programs are chosen in a picker. [SETTINGS.md](SETTINGS.md) lists
+  every setting and is generated from the same registry, which a CI check keeps in step with the code. A fresh install opens a
+  three step guide (your music folder, where the studio plays, your home folder).
+- **Building blocks:** the page lists the parts of the studio you can switch (Strudel streams, device graph streams, instrument hosts,
+  two arrangement hosts, the controller bridge) with the memory and processor time each one uses right now, and switches them on and off.
+- **`cypher-dj start` follows the autostart settings (behaviour change):** it no longer passes `--strudel --instrumente --bk-stroeme`
+  but `--autostart-vorgaben`. An autostart setting you have not set counts as its default, so a fresh install starts the same blocks as
+  before; the two arrangement hosts stay off. Test instances never inherit your autostart or output choice.
+- **Folder picker:** choosing a program lists executables only, before the cap of 2000 entries, and says when more entries exist.
+  Tested with unit, route and page tests and a browser probe on a stub server; not yet used by a person on a real install.
+
+## 2026-12-14, fifty-ninth update
+
+- **RAWLINE, a new groove machine type:** one acid bass voice with its own sound graph (`rawline-stimme`) and 63 knobs: cutoff, resonance,
+  envelope mod, accent sweep and accent memory, slide with a legato rule, a layer and unison stack, a three band stage with drive, a
+  density stage, a tempo synced pingpong echo and two modulators. A step has accent, slide, a loop roll (`c1!L4`: 2, 3, 4, 8 or 16 hits
+  inside the step) and a cell can run at its own step rate (`schritt`). The machine page, the broadcast scene and the MK2 controller know
+  the type; random and mutate patterns, a cell to MIDI file and back, and eight factory presets with pattern sets (`werkboxen`) come with
+  it. The agent reaches it through the `maschine` tool (`neu` with `typ: rawline`, `zufall`, `mutiere`, `midi_hinaus`, `midi_herein`).
+  Tested with unit, route and page tests and measured offline for level, cost and silence; not yet judged by ear in a real session.
+- **MK2 STEP mode on the other bass machines (behaviour change):** pads beyond the track count of a machine now toggle steps instead of
+  doing nothing. This applies to LOWLINE and RB-338 as well, whose pad grid has more pads than tracks.
+- **Smaller things:** the knob names of the machine page, the broadcast scene and the server come from one table;
+  the broadcast scene reloads the knob names when the graph of a machine changes; two selector knobs no longer share the same label.
+
 ## 2026-12-12, fifty-eighth update
 
 - **Wave Editor, mini and extended:** the WAVE tab in the detail of an audio clip shows the waveform with a selection and edits it in

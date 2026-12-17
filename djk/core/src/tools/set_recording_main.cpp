@@ -23,6 +23,9 @@
 // deliberate djk-stop / djk-start.
 //
 // Call: cypherdj-setmitschnitt --aus <file.wav> [--ring path] [--stopp file] [--segment-minuten N] [--min-frei-mb N]
+// Start sidecar: <file.wav>.start.json = {s0, start_unix_ns, rate} is written (atomically) as soon as the first read of the ring
+// has fixed frame 0 of the file, i.e. within a few ms of the start, so a caller can learn s0 while the recording still runs
+// (POST /mitschnitt/start turns it into a core beat with the clock of the page server). The recorder knows no tempo map.
 // Beside the WAV: <file.wav>.json with start time (wall clock), s0 (kern sample of the first frame), frames (all segments),
 // gaps, jumps, end reason, the segment files. Every 10 s one line on stderr with the peak of the last 10 s in dBFS.
 // Return: 0 written, 2 call, 3 ring missing or invalid, 5 writing failed.
@@ -369,7 +372,16 @@ int main(int argc, char** argv) {
     }
     if (neu) {
       neu = false;
-      if (s0 < 0) s0 = mt.s0;
+      if (s0 < 0) {
+        s0 = mt.s0;
+        const std::string spfad = aus + ".start.json";
+        if (FILE* f = std::fopen((spfad + ".teil").c_str(), "w")) {
+          std::fprintf(f, "{\"s0\":%lld,\"start_unix_ns\":%lld,\"rate\":48000}\n", static_cast<long long>(s0),
+                       static_cast<long long>(wanduhr_ns()));
+          std::fclose(f);
+          std::rename((spfad + ".teil").c_str(), spfad.c_str());
+        }
+      }
       if (erwartet >= 0 && mt.s0 > erwartet) {   // overrun: fill the missing frames with silence, same time axis
         int64_t fehlt = mt.s0 - erwartet;
         if (!ereignisse.empty() && ereignisse.back().art == "luecke") ereignisse.back().frames = fehlt;

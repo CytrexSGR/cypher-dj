@@ -2,49 +2,64 @@
 // per instrument graph) and effects (Compressor active; EQ, Saett, Hall shown greyed with their reason). Every row is draggable with
 // the type application/x-djk-geraet (drag.js geraetNutzlast); storage.js turns a drop into spur_neu or insert_setzen.
 import { GERAET_TYP, geraetNutzlast, instrumentBefehl, effektBefehl } from './drag.js';
-import { stufenGruppen, stufenGruppeVon, nebenText, ohneVerborgene, sortiere, leseAchse, beiAchse } from '../instrument_groups.js';
+import { wahlAbschnitte, passtSuche, anzeigeVon, nebenText, sortiere, leseAchse, merkeAchse, beiAchse, offenLesen, merkeOffen, istOffen, zuletztLesen, merkeZuletzt } from '../instrument_groups.js';
 import { FAVORITEN_SLUG as FAVORITEN, ZULETZT_SLUG } from '../usage.js';
 import { esc as html } from '../util.js';
 
 const FILTER_SPEICHER = 'djk-geraete-filter';   // the chosen filter chip, per browser (a convenience)
 
-/** The instruments in display order: RB-338 and Surge (the rows without a graph) first, then the graphs grouped by the axis (inside a group by the other axis, then by name). */
+/** The instruments in display order: RB-338 and Surge (the rows without a graph) first, then EVERY graph row grouped by the axis (hidden and sample rows included, so that a row keeps its
+ *  index whatever is searched, folded away or hidden behind "Show all"; inside a group by the other axis, then by name). */
 export function instrumenteGeordnet(k, achse = 'prinzip') {
   const alle = k?.instrumente ?? [];
-  return [...alle.filter((e) => !e.graph), ...sortiere(ohneVerborgene(alle.filter((e) => e.graph)), achse)];   // hidden duplicates are not offered as a new track
+  return [...alle.filter((e) => !e.graph), ...sortiere(alle.filter((e) => e.graph), achse)];
 }
-/** The entries in the order the rows are shown: the index of a row (data-geraet-i) is the index here, so a drag and a click find their entry. */
+/** Every entry in one fixed order: the index of a row (data-geraet-i) is its index here, so a drag, a double click and a right click find their entry however the list is filtered or folded. */
 export const eintraege = (k, achse = 'prinzip') => [...instrumenteGeordnet(k, achse), ...(k?.effekte ?? [])];
 
 /** The key of a device in a collection (collections: {art:'geraet', geraet}): bk:<graph> for a graph, else the device name; null for none. Pure. */
 export const geraetKey = (e) => (!e || typeof e.geraet !== 'string' ? null : e.geraet === 'bk' ? (typeof e.graph === 'string' ? `bk:${e.graph}` : null) : e.geraet);
 
-/** `opt.zeigen(e)` -> whether the row is listed (a filter); hidden rows keep their index, so data-geraet-i still points into eintraege().
- *  `opt.favoriten` = Set of device keys with a star; `opt.stern` = whether rows carry the star button. */
+/** The head of the DEVICES list, drawn once (the list under it is redrawn, the search field keeps the focus): the search field and the Type / Role switch. */
+export const GERAETE_KOPF_HTML = '<div class="geraete-kopf"><input type="search" class="geraete-suche" placeholder="Search instruments" aria-label="Search instruments" autocomplete="off" spellcheck="false">'
+  + '<span class="geraete-achse" role="group" aria-label="Group by"><button type="button" class="geraete-achse-knopf" data-achse="prinzip">Type</button><button type="button" class="geraete-achse-knopf" data-achse="rolle">Role</button></span></div>';
+/** Marks the pressed key of the Type / Role switch inside `kopf` (any element holding the buttons). */
+export function markiereAchse(kopf, achse) {
+  for (const k of kopf?.querySelectorAll?.('[data-achse]') ?? []) { const an = k.dataset?.achse === achse; k.classList?.toggle('an', an); k.setAttribute?.('aria-pressed', String(an)); }
+}
+
+/** The list of the instruments and effects.
+ *  `opt.zeigen(e)` -> whether the row is listed (a collection filter); hidden rows keep their index, so data-geraet-i still points into eintraege().
+ *  `opt.favoriten` = Set of device keys with a star; `opt.stern` = whether rows carry the star button.
+ *  `opt.suche` = the search text, `opt.zeigeAlle` = the hidden entries too, `opt.offen` = {group id: boolean} of the axis, `opt.zuletzt` = the names last chosen (newest first).
+ *  The instruments are grouped as in the picker (Recent, Favourites, Flagship, the groups of the axis, Samples) with a count; a group is folded by a click on its head. */
 export function geraeteHtml(k, achse = 'prinzip', opt = {}) {
   if (!k) return '<p class="geraete-leer">Loading…</p>';
-  const zeigen = opt.zeigen ?? (() => true), fav = opt.favoriten ?? new Set();
-  let i = 0;
+  const zeigen = opt.zeigen ?? (() => true), fav = opt.favoriten ?? new Set(), suche = String(opt.suche ?? '').trim(), gefiltert = typeof opt.zeigen === 'function';
+  const nr = new Map(eintraege(k, achse).map((e, i) => [e, i]));
   const zeile = (e) => {
     // a disabled effect stays draggable: its drop gives no command, only its reason (T6.5 drags EQ for that)
-    const n = i++, ziehbar = !!geraetNutzlast(e), aus = e.aktiv === false;
-    if (!zeigen(e)) return '';
+    const n = nr.get(e), ziehbar = !!geraetNutzlast(e), aus = e.aktiv === false;
     const neben = e.graph && e.ziel === 'spur_neu' ? nebenText(e, achse) : '';
     const key = geraetKey(e), an = key !== null && fav.has(key);
     const stern = opt.stern && key !== null ? `<button type="button" class="geraete-stern${an ? ' an' : ''}" data-stern="${html(key)}" aria-pressed="${an}" title="${an ? 'Remove from favourites' : 'Mark as favourite'}">${an ? '★' : '☆'}</button>` : '';
-    return `<li data-geraet-i="${n}" class="geraete-zeile${aus ? ' aus' : ''}"${e.grund ? ` title="${html(e.grund)}"` : e.ziel === 'spur_neu' ? ' title="Double-click or drag to add as a track"' : ''} draggable="${ziehbar}">`
-      + `${stern}<span class="geraete-name">${html(e.titel)}</span>${neben ? `<span class="geraete-neben">\u00b7 ${html(neben)}</span>` : ''}${e.graph ? '<span class="geraete-art">graph</span>' : ''}</li>`;
+    const name = e.graph ? anzeigeVon(e) : e.titel, dateiname = e.graph && name !== e.titel ? `${e.titel} · ` : '';
+    return `<li data-geraet-i="${n}" class="geraete-zeile${aus ? ' aus' : ''}"${e.grund ? ` title="${html(e.grund)}"` : e.ziel === 'spur_neu' ? ` title="${html(dateiname)}Double-click or drag to add as a track"` : ''} draggable="${ziehbar}">`
+      + `${stern}<span class="geraete-name">${html(name)}</span>${neben ? `<span class="geraete-neben">· ${html(neben)}</span>` : ''}</li>`;
   };
-  const inst = instrumenteGeordnet(k, achse);
-  let reihen = inst.filter((e) => !e.graph).map(zeile).join('');
-  for (const g of stufenGruppen(achse, inst.filter((e) => e.graph))) {
-    const in_ = inst.filter((e) => e.graph && stufenGruppeVon(e, achse) === g.id);
-    const z = in_.map(zeile).join('');
-    if (z) reihen += `<li class="geraete-gruppe"><h5>${html(g.name)}</h5></li>${z}`;
+  const inst = instrumenteGeordnet(k, achse).filter((e) => zeigen(e));
+  let reihen = inst.filter((e) => !e.graph && passtSuche(e, suche)).map(zeile).join('');
+  const favNamen = new Set([...fav].filter((x) => typeof x === 'string' && x.startsWith('bk:')).map((x) => x.slice(3)));
+  const r = wahlAbschnitte(inst.filter((e) => e.graph), { achse, suche, zuletzt: gefiltert ? [] : opt.zuletzt ?? [], favoriten: gefiltert ? [] : favNamen, zeigeAlle: opt.zeigeAlle === true, offen: opt.offen ?? {} });
+  for (const g of r.abschnitte) {
+    reihen += `<li class="geraete-gruppe${g.offen ? '' : ' zu'}" data-gruppe="${html(g.id)}" role="button" tabindex="0" aria-expanded="${g.offen}"><h5>${html(g.name)}</h5><span class="geraete-zahl">${g.anzahl}</span></li>`;
+    if (g.offen) reihen += g.eintraege.map(zeile).join('');
   }
-  const eff = (k.effekte ?? []).map(zeile).join('');
+  const eff = (k.effekte ?? []).filter((e) => zeigen(e) && passtSuche(e, suche)).map(zeile).join('');
   const leer = '<li class="geraete-zeile geraete-leer">None in this filter</li>';
-  return `<h4>INSTRUMENTS</h4><p class="geraete-hinweis">Double-click or drag an instrument to add it as a track</p><ul class="geraete-liste">${reihen || leer}</ul>`
+  const alle = r.ausgeblendet > 0 || opt.zeigeAlle === true
+    ? `<p class="geraete-fuss"><button type="button" class="geraete-alle" data-alle>${opt.zeigeAlle === true ? 'Hide extras' : `Show all (${r.ausgeblendet})`}</button></p>` : '';
+  return `<h4>INSTRUMENTS</h4><p class="geraete-hinweis">Double-click or drag an instrument to add it as a track</p><ul class="geraete-liste">${reihen || (suche ? '<li class="geraete-zeile geraete-leer">No instrument matches</li>' : leer)}</ul>${alle}`
     + `<h4>EFFECTS</h4><ul class="geraete-liste">${eff || leer}</ul>`;
 }
 
@@ -89,18 +104,19 @@ export function pluginZeilenHtml(liste) {
 export function bindeGeraeteBrowser(ctx) {
   const wurzel = document.getElementById('geraete-browser');
   if (!wurzel) return;
-  let katalog = null, geladen = false, achse = leseAchse();   // achse: the grouping the rows were drawn with (a drag looks its entry up in the same order)
+  let katalog = null, geladen = false, achse = leseAchse(), suchText = '', zeigeAlle = false;   // achse: the grouping the rows were drawn with (a drag looks its entry up in the same order)
   let plugins = [], pluginsGeladen = false, pluginTimer = null, scanTimer = 0;
-  wurzel.innerHTML = '<div data-teil="geraete">' + geraeteHtml(null) + '</div>'
+  wurzel.innerHTML = GERAETE_KOPF_HTML + '<div data-teil="geraete">' + geraeteHtml(null) + '</div>'
     + '<div class="plugin-gruppe" data-teil="plugins"><h4>PLUGINS</h4><div class="plugin-kopf">'
     + '<input type="search" class="plugin-suche" placeholder="Search plugins" aria-label="Search plugins">'
     + '<select class="plugin-format" aria-label="Plugin format"><option value="">All</option><option value="vst3">VST3</option><option value="lv2">LV2</option></select>'
-    + '<button class="plugin-rescan" title="Scan the plugin folders again">Rescan</button></div>'
+    + '<button class="plugin-rescan tb tb-klein" title="Scan the plugin folders again">Rescan</button></div>'
     + '<div class="plugin-stand" aria-live="polite"></div><ul class="geraete-liste plugin-liste"></ul></div>';
-  const teilG = wurzel.querySelector('[data-teil="geraete"]'), suche = wurzel.querySelector('.plugin-suche'), format = wurzel.querySelector('.plugin-format');
+  const teilG = wurzel.querySelector('[data-teil="geraete"]'), kopf = wurzel.querySelector('.geraete-kopf'), geraeteSuche = wurzel.querySelector('.geraete-suche'), suche = wurzel.querySelector('.plugin-suche'), format = wurzel.querySelector('.plugin-format');
   const knopf = wurzel.querySelector('.plugin-rescan'), stand = wurzel.querySelector('.plugin-stand'), pl = wurzel.querySelector('.plugin-liste');
   // favourites and own groups (Andreas 2026-11-18: "ein favoritensternchen ... nur nach fav filtern ... eigene gruppen anlegen und zuordnen"): the collections
   // of the server (/kollektionen) that hold devices; the star writes the collection `favourites`, a right click on a row adds to any other (collections.js)
+  markiereAchse(kopf, achse);
   let koll = [];   // [{slug, name, keys: Set of device keys}]
   let filter = 'alle';
   try { filter = globalThis.localStorage?.getItem(FILTER_SPEICHER) || 'alle'; } catch { /* no storage: All */ }
@@ -109,7 +125,9 @@ export function bindeGeraeteBrowser(ctx) {
     if (!geladen) return;
     if (filter !== 'alle' && !koll.some((c) => c.slug === filter)) filter = 'alle';   // a deleted collection
     const keys = filter === 'alle' ? null : koll.find((c) => c.slug === filter)?.keys ?? new Set();
-    teilG.innerHTML = filterHtml(koll, filter) + geraeteHtml(katalog, achse, { zeigen: keys ? (e) => keys.has(geraetKey(e)) : undefined, favoriten: favoriten(), stern: true });
+    teilG.innerHTML = filterHtml(koll, filter) + geraeteHtml(katalog, achse, { zeigen: keys ? (e) => keys.has(geraetKey(e)) : undefined, favoriten: favoriten(), stern: true,
+      suche: suchText, zeigeAlle, offen: offenLesen(achse), zuletzt: zuletztLesen() });
+    markiereAchse(kopf, achse);
   };
   async function ladeKoll() {
     const r = await ctx.holeGet('/kollektionen');
@@ -134,6 +152,12 @@ export function bindeGeraeteBrowser(ctx) {
   teilG.addEventListener('click', async (e) => {
     const chip = e.target.closest?.('[data-filter]');
     if (chip) { filter = chip.dataset.filter; try { globalThis.localStorage?.setItem(FILTER_SPEICHER, filter); } catch { /* only now */ } zeichne(); return; }
+    const gruppe = e.target.closest?.('[data-gruppe]');
+    if (gruppe && !e.target.closest?.('[data-stern]')) {   // fold a group (while searching every group with a hit is open)
+      if (suchText.trim() === '') { const id = gruppe.dataset.gruppe; merkeOffen(achse, id, !istOffen(offenLesen(achse), id)); zeichne(); }
+      return;
+    }
+    if (e.target.closest?.('[data-alle]')) { zeigeAlle = !zeigeAlle; zeichne(); return; }
     const stern = e.target.closest?.('[data-stern]');
     if (!stern) return;
     e.stopPropagation();
@@ -144,6 +168,13 @@ export function bindeGeraeteBrowser(ctx) {
     if (f) { if (an) f.keys.add(key); else f.keys.delete(key); }
     zeichne();
   });
+  teilG.addEventListener('keydown', (e) => {   // Enter or Space on a group head folds it
+    const gruppe = e.target.closest?.('[data-gruppe]');
+    if (gruppe && (e.key === 'Enter' || e.key === ' ') && suchText.trim() === '') { e.preventDefault(); const id = gruppe.dataset.gruppe; merkeOffen(achse, id, !istOffen(offenLesen(achse), id)); zeichne(); }
+  });
+  geraeteSuche?.addEventListener('input', () => { suchText = geraeteSuche.value; zeichne(); });
+  geraeteSuche?.addEventListener('keydown', (e) => { if (e.key === 'Escape' && geraeteSuche.value !== '') { e.preventDefault(); geraeteSuche.value = ''; suchText = ''; zeichne(); } });
+  kopf?.addEventListener('click', (e) => { const k = e.target.closest?.('[data-achse]'); if (k) merkeAchse(k.dataset.achse); });   // the page-wide listener below redraws
   teilG.addEventListener('mouseenter', () => { if (geladen) ladeKoll(); });   // a right click elsewhere may have changed a collection
   async function ladePlugins() {
     const q = new URLSearchParams({ text: suche.value.trim(), art: '', format: format.value });
@@ -184,9 +215,9 @@ export function bindeGeraeteBrowser(ctx) {
   teilG.addEventListener('dblclick', (e) => {
     const li = e.target.closest?.('[data-geraet-i]');
     if (!li || !katalog || e.target.closest?.('[data-stern]')) return;
-    const n = geraetNutzlast(eintraege(katalog, achse)[Number(li.dataset.geraetI)]);
+    const eintrag = eintraege(katalog, achse)[Number(li.dataset.geraetI)], n = geraetNutzlast(eintrag);
     if (!n) return;
-    if (n.ziel === 'spur_neu') { const r = instrumentBefehl(n); ctx.aendere(r.label, [r.befehl]); return; }
+    if (n.ziel === 'spur_neu') { if (eintrag.graph) merkeZuletzt(eintrag.graph); const r = instrumentBefehl(n); ctx.aendere(r.label, [r.befehl]); return; }
     const strang = [...(ctx.st?.spurWahl ?? [])][0];
     if (!strang) { ctx.melde('Select a track first (click its head), then double click the effect', true); return; }
     const r = effektBefehl(ctx.st.projekt, strang, n);
@@ -195,11 +226,12 @@ export function bindeGeraeteBrowser(ctx) {
   });
   teilG.addEventListener('dragstart', (e) => {
     const li = e.target.closest?.('[data-geraet-i]');
-    const n = geraetNutzlast(eintraege(katalog, achse)[Number(li?.dataset.geraetI)]);
+    const eintrag = eintraege(katalog, achse)[Number(li?.dataset.geraetI)], n = geraetNutzlast(eintrag);
     if (!n) { e.preventDefault(); return; }
+    if (n.ziel === 'spur_neu' && eintrag.graph) merkeZuletzt(eintrag.graph);
     e.dataTransfer.setData(GERAET_TYP, JSON.stringify(n)); e.dataTransfer.effectAllowed = 'copy';
   });
-  beiAchse((neu) => { if (geladen) { achse = neu; zeichne(); } });   // the page-wide grouping changed: redraw, send nothing
+  beiAchse((neu) => { achse = neu; markiereAchse(kopf, neu); if (geladen) zeichne(); });   // the page-wide grouping changed: redraw, send nothing
   // the list is hidden while the browser component is docked (browser.css); then its own section loads catalogue and plugins and this one stays still
   ctx.beimSichtwechsel.push((an) => { if (!an || wurzel.getClientRects?.().length === 0) return; if (!geladen) lade(); if (!pluginsGeladen) ladePlugins(); });
 }

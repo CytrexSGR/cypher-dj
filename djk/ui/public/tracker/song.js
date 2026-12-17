@@ -66,9 +66,9 @@ export function bindeSong(ctx) {
   const menue = el('div', 't-lied-menue', 'song-menue');
   menue.hidden = true;
   const knoepfe = el('div', 't-lied-knoepfe', 'song-knoepfe');
-  const kn = (t, text, tip) => knoepfe.appendChild(el('button', 't-knopf', t, text, tip));
+  const kn = (t, text, tip, rolle = '') => knoepfe.appendChild(el('button', rolle ? `t-knopf tb tb-${rolle}` : 't-knopf', t, text, tip));
   kn('song-neu', 'NEW', SONG_TEXT.neu); kn('song-dup-link', 'DUP LINK', SONG_TEXT.dupLink); kn('song-dup-kopie', 'DUP COPY', SONG_TEXT.dupKopie);
-  kn('song-loeschen', 'DELETE', SONG_TEXT.loeschen); kn('song-hoch', 'UP', SONG_TEXT.hoch); kn('song-runter', 'DOWN', SONG_TEXT.runter);
+  kn('song-loeschen', 'DELETE', SONG_TEXT.loeschen, 'gefahr'); kn('song-hoch', 'UP', SONG_TEXT.hoch); kn('song-runter', 'DOWN', SONG_TEXT.runter);
   const feld = (t, beschriftung, tip) => {
     const l = el('label', 't-feld'); const s = document.createElement('span'); s.textContent = beschriftung;
     const i = el('input', 't-eingabe t-lied-feld', t); i.setAttribute('type', 'text'); i.setAttribute('title', tip); i.setAttribute('aria-label', beschriftung);

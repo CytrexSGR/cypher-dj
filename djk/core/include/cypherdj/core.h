@@ -772,6 +772,13 @@ private:
   float schl_cont_l_[PULT_CONTAINER][MIX_BLOCK] = {}, schl_cont_r_[PULT_CONTAINER][MIX_BLOCK] = {};   // P3 T1: the weighted player copy, the DJ key of a container during a blend (container_schluessel)
   float dj_fx3_l_[Arrangement::DJ_KANAELE][MAX_BLOCK] = {};   // loop lane strip K4: the share of the tracks of the channel that goes into the fx/3 bus input (Arrangement::dj_fx3_ausgang), weighted and handed to the mixer by container_fuellen
   float dj_fx3_r_[Arrangement::DJ_KANAELE][MAX_BLOCK] = {};
+  // Strudel machine W2-G: the stream send share (room, delay) of the tracks of the channel (Arrangement::dj_rack_ausgang), weighted and handed to the mixer by container_fuellen.
+  // On the heap (about 512 KB, allocated once in the constructor, not in the callback): inside the Kern object it overflowed the stack of tests that build a Kern as a local.
+  struct RackPuffer {
+    float l[Arrangement::DJ_KANAELE][2][MAX_BLOCK];
+    float r[Arrangement::DJ_KANAELE][2][MAX_BLOCK];
+  };
+  std::unique_ptr<RackPuffer> dj_rack_;
   int dj_kanal_[Arrangement::DJ_KANAELE];   // mixer index of the DJ channel nr = c + 1: container A..D = deck/1, deck/2, pad/1, pad/2 (K5, interim); every entry is set in the constructor (core.cpp), -1 = none
   // K5: true when a DJ pair was handed to this sub-block for the DJ output whose container input is the mixer channel of deck `d` (deck/1, deck/2 are containers A, B; deck/3, deck/4 have none)
   bool deck_gereicht(int d) const noexcept {
@@ -860,6 +867,21 @@ private:
   int64_t lern_id_ = 0, lern_rest_ = 0;
   void lern_melden(int quelle, const uint8_t* d, uint32_t versatz) noexcept;
   void note_melden(int port, uint8_t ton, uint8_t vel, uint32_t versatz) noexcept;
+  // Live capture K2 (§4.7 /k/live/pads, §5.8 /e/pad): the pad map per (port, channel) and the note book of the held pad hits, per (port, channel, ton): the track and the note its On went to,
+  // so the Off finds it after a map change. Callback thread only; the book is 8 * 16 * 128 * 2 bytes.
+  struct PadKarte {
+    uint8_t n = 0;
+    uint8_t ton[PAD_KARTE_MAX] = {}, spur[PAD_KARTE_MAX] = {}, ton_ziel[PAD_KARTE_MAX] = {};
+  };
+  struct PadBuch {
+    uint8_t spur = 0;   // 0 = no pad hit held; else the track 1..128, or PAD_SPUR_STROM + stream (a kit pad; ton_ziel is then the pad note 0..255)
+    uint8_t ton_ziel = 0;
+  };
+  PadKarte pad_karte_[MIDI_EIN_PORTS][16];
+  PadBuch pad_buch_[MIDI_EIN_PORTS][16][128];
+  bool pad_treffer(int port, int kanal, uint8_t ton, uint8_t vel, int64_t z, uint32_t versatz, bool gelernt) noexcept;   // a pad hit (true) is played, reported and consumed here
+  void pad_melden(int port, int kanal, uint8_t ton, uint8_t vel, int spur, uint8_t ton_ziel, uint32_t versatz) noexcept;
+  void pad_port_weg(int port) noexcept;   // the port went away: an off and /e/pad vel 0 for every held pad hit of it
   void note_port_weg(int port) noexcept;   // the port went away: an off for every key still reported on   // plan 2 task 5: /e/note for one played key
   uint64_t hand_ohne_wirkung_ = 0;
   uint64_t hand_ueberlauf_ = 0;

@@ -313,14 +313,14 @@ test('S7 loop T12.3 AK31 (2): core clock away 3 s, after its return no part star
   await postJson(url, '/spur/stopp', { name: 'weg' });
 });
 
-test('S7 loop T12.3 MAJOR 3: D8 for Cypher\'s loop at the start covers the seam (a fade-out reopened by the next pass)', async (t) => {
-  const { o, url, log } = await stapel(t);
+test('S7 loop T12.3: Cypher\'s loop may reopen a closed channel at the seam (owner decision 2026-12-16, D8 lock gone)', async (t) => {
+  const { o, url } = await stapel(t);
   for (const [pfad, wert] of [['deck/1/fader', 0], ['deck/1/trim', 0]]) o.vomKern({ adresse: '/e/regler', felder: { pfad, wert, halter: 'frei', sample: 0, beat: 0 } });
   const aus = { name: 'aus', schleife_takte: 1, fahrten: [{ ziel: 'deck/1/fader', ab_takt: 1, nach: 0 }, { ziel: 'deck/1/fader', ab_takt: 1, takte: 1, nach: -40 }] };
   const x = await postJson(url, '/spur', { spur: aus }, CYPHER);
-  assert.equal(x.code, 409, JSON.stringify(x.j)); assert.equal(x.j.fehler, 'kein_hoerschein');
-  assert.equal(teileVon(log, 'aus').length, 0, 'nothing went to the core');
-  // negative controls: the same lines once (no seam) for Cypher, and the loop for Andreas
+  assert.equal(x.code, 200, JSON.stringify(x.j));
+  await postJson(url, '/spur/stopp', { name: 'aus' }, CYPHER);
+  // controls: the same lines once (no seam) for Cypher, and the loop for Andreas
   const { schleife_takte, ...einmal } = aus;
   assert.equal(schleife_takte, 1);
   assert.equal((await postJson(url, '/spur', { spur: einmal }, CYPHER)).code, 200);
@@ -504,7 +504,7 @@ test('S7 loop T13.1: a change may change the length; later passes follow the new
   await postJson(url, '/spur/stopp', { name: 'band-2-fader' });
 });
 
-test('S7 loop T13.2 MAJOR 3: only the owner changes a loop; Cypher\'s change obeys Stop Cypher, AUTO and D8', async (t) => {
+test('S7 loop T13.2 MAJOR 3: only the owner changes a loop; Cypher\'s change obeys Stop Cypher and AUTO', async (t) => {
   const wo = fs.mkdtempSync(path.join(TMP, 'w-'));
   const { o, url, log } = await stapel(t, { wirtOrdner: wo });
   await fakeWirt(t, wo, 'bass');
@@ -526,12 +526,12 @@ test('S7 loop T13.2 MAJOR 3: only the owner changes a loop; Cypher\'s change obe
   assert.ok((x.code === 409 && x.j.fehler === 'auto_aus') || (x.code === 404 && geendet), JSON.stringify(x));
   assert.equal((await postJson(url, '/strudel/autonom', { an: true, strom: 2 })).code, 200);
   if (geendet) assert.equal((await postJson(url, '/spur', { spur: c3(-12) }, CYPHER)).code, 200);
-  // D8: a change of Cypher's deck loop that reopens a closed channel at the seam
+  // a change of Cypher's deck loop that reopens a closed channel at the seam is allowed (owner decision 2026-12-16, D8 lock gone)
   for (const [pfad, wert] of [['deck/1/fader', 0], ['deck/1/trim', 0]]) o.vomKern({ adresse: '/e/regler', felder: { pfad, wert, halter: 'frei', sample: 0, beat: 0 } });
   const deck = (nach) => ({ name: 'd1', schleife_takte: 1, fahrten: [{ ziel: 'deck/1/fader', ab_takt: 1, nach: 0 }, { ziel: 'deck/1/fader', ab_takt: 1, takte: 1, nach }] });
   assert.equal((await postJson(url, '/spur', { spur: deck(-10) }, CYPHER)).code, 200);
   x = await postJson(url, '/spur/aendern', { name: 'd1', spur: deck(-40) }, CYPHER);
-  assert.equal(x.code, 409); assert.equal(x.j.fehler, 'kein_hoerschein');
+  assert.equal(x.code, 200, JSON.stringify(x.j));
   // Stop Cypher (through the core, as Andreas presses it): Cypher's loops end, a change of his is refused with ki_gestoppt
   o.kern.sende('/k/ki/stopp', { id: Number(++o.id), quelle: 'andreas' });
   await bis(() => o.kiGestoppt, 3000);

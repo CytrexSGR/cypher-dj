@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -183,8 +184,8 @@ test('C6 warte: bis_takt and takte exclude each other, bis_takt is an integer fr
 test('C6 warte: the tool says how to land a write on bar N', async (t) => {
   const { c } = await aufbau(t, () => null);
   const w = (await c.listTools()).tools.find((x) => x.name === 'warte');
-  assert.match(w.description, /bis_takt/);
-  assert.match(w.description, /bar N-1/);
+  assert.match(voll(w), /bis_takt/);
+  assert.match(voll(w), /bar N-1/);
   assert.equal(w.inputSchema.properties.takte.maximum, 64);
   assert.ok(w.inputSchema.properties.bis_takt);
 });

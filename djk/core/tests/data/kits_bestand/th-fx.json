@@ -1,0 +1,102 @@
+{
+ "schema": 1,
+ "name": "th-fx",
+ "klaenge": [
+  {
+   "note": 36,
+   "name": "cr:0",
+   "datei": "36.f32",
+   "frames": 87186
+  },
+  {
+   "note": 37,
+   "name": "rise:0",
+   "datei": "37.f32",
+   "frames": 182769
+  },
+  {
+   "note": 38,
+   "name": "rise:1",
+   "datei": "38.f32",
+   "frames": 360000
+  },
+  {
+   "note": 39,
+   "name": "rise:2",
+   "datei": "39.f32",
+   "frames": 120000
+  },
+  {
+   "note": 40,
+   "name": "imp:0",
+   "datei": "40.f32",
+   "frames": 133923
+  },
+  {
+   "note": 41,
+   "name": "imp:1",
+   "datei": "41.f32",
+   "frames": 194134
+  },
+  {
+   "note": 42,
+   "name": "imp:2",
+   "datei": "42.f32",
+   "frames": 109745
+  },
+  {
+   "note": 43,
+   "name": "down:0",
+   "datei": "43.f32",
+   "frames": 221538
+  },
+  {
+   "note": 44,
+   "name": "down:1",
+   "datei": "44.f32",
+   "frames": 222843
+  },
+  {
+   "note": 45,
+   "name": "gl:0",
+   "datei": "45.f32",
+   "frames": 39105
+  },
+  {
+   "note": 46,
+   "name": "gl:1",
+   "datei": "46.f32",
+   "frames": 56934
+  },
+  {
+   "note": 47,
+   "name": "gl:2",
+   "datei": "47.f32",
+   "frames": 41846
+  },
+  {
+   "note": 48,
+   "name": "vg:0",
+   "datei": "48.f32",
+   "frames": 11137
+  },
+  {
+   "note": 49,
+   "name": "vg:1",
+   "datei": "49.f32",
+   "frames": 11251
+  },
+  {
+   "note": 50,
+   "name": "vg:2",
+   "datei": "50.f32",
+   "frames": 11252
+  },
+  {
+   "note": 51,
+   "name": "drone:0",
+   "datei": "51.f32",
+   "frames": 453241
+  }
+ ]
+}

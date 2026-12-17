@@ -1,0 +1,17 @@
+/* Large views of the machines: the overview and range controls around the step grids. The cells themselves are drawn by bedien/schritt.css only. */
+.tu-uebersicht { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); border-radius: var(--ma-sektion-radius); min-width: 0; }
+.tu-kopf, .gs-kopf { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tu-wort, .gs-wort { font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--farbe, var(--a)); }
+.tu-hinweis { font-size: 11px; opacity: .55; margin-left: auto; }
+.tu-seiten, .gs-seiten { display: flex; gap: 3px; }
+.tu-seite, .gs-seite { min-width: 26px; }   /* master key (.tb .tb-klein): the lit pages take the colour of the place */
+.tu-gitter, .gs-gitter { min-width: 0; }
+.sz-bloecke { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tu-gitter .sz-raster { --sz-hoehe: 21px; --sz-luecke: 3px; }
+.tu-gitter .sz-raster.dicht { --sz-hoehe: 16px; --sz-luecke: 2px; }
+.tu-gitter .sz-kopf.gewaehlt, .gs-gitter .sz-kopf.gewaehlt { color: #fff; background: color-mix(in srgb, var(--farbe, var(--a)) 35%, transparent); border-radius: 3px; }
+.tu-gitter .sz-zeile.gewaehlt .sz:not(.an) { border-color: color-mix(in srgb, var(--farbe, var(--a)) 40%, #2c303a); }
+.ma-bereich { display: inline-flex; gap: 6px; align-items: center; }
+.ma-bereich .sq-breite-wort { font-size: 11px; opacity: .7; }
+.tu-seiten::before, .gs-seiten::before { content: 'page'; font-size: 11px; opacity: .7; align-self: center; margin-right: 4px; }
+.tu-gitter .sz-kopf { font-size: 11px; min-width: 34px; }

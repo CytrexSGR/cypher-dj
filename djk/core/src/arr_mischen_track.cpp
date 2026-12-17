@@ -257,6 +257,17 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
     }
   }
   const bool fx3 = fx3_kann && (fx3_zuw_[i] || fx3_gew_[i] > 0.0f || fx3_rest_[i] > 0);
+  // Strudel machine W2-G: the stream send share of a strom track (kit streams with room / delay). It takes the very gains of the dry stream in the loop below and is added into the DJ pair after the loop. A track
+  // that does not lead into a DJ channel, or a stream without a share in this block, does nothing here: the dry path and the diversion stay bit-identical.
+  unsigned rk = 0;
+  const float* rq[ARR_RACK_SENDS][2] = {};
+  if (senke_strom_ && dj_k > 0 && !dj_master_ && dj_aus_l_[dj_k - 1]) {
+    for (int q = 0; q < ARR_RACK_SENDS; ++q) {
+      rq[q][0] = senke_strom_->send(i, q, 0);
+      rq[q][1] = senke_strom_->send(i, q, 1);
+      if (rq[q][0] && rq[q][1] && rack_.l[dj_k - 1][q] && rack_.r[dj_k - 1][q]) rk |= 1u << q;
+    }
+  }
   const bool puffer = fx_weg || fx3;   // what goes into the target is held back for the second pass after this loop
   const float* gbl = zg > 0 ? gsend[zg - 1] : nullptr;   // fade of the target group and of its ancestors: a muted group silences the sends of its members too
   float* kpl[ARR_INS_SCHL];   // structural post keys (slice 5 U1): the key buffers of the stages listening to the post of this track, mostly none
@@ -284,6 +295,13 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
     for (int q = 0; q < nk; ++q) {   // the capture point of the track post: what the track sends on to its target after fader, pan and mute/solo fade
       kpl[q][t] = l;
       kpr[q][t] = r;
+    }
+    if (rk) {   // W2-G: the same factors as the dry (fader, pan, mute/solo fade), applied to the send share of the stream
+      for (int q = 0; q < ARR_RACK_SENDS; ++q)
+        if (rk & (1u << q)) {
+          rack_.x_l[q][t] = rq[q][0][t] * lin * gl * g_ms;
+          rack_.x_r[q][t] = rq[q][1][t] * lin * gr * g_ms;
+        }
     }
     const float lz = l * gz, rz = r * gz;   // what the track adds into its target (the key above is taken before the mask)
     if (puffer) {   // loop lane strip K3/K4: held back, the second pass below runs the fx chain and splits off the fx/3 share (the target blend advances as in the cases below)
@@ -386,6 +404,7 @@ void Arrangement::mischen_spur(const MischLage& L, int i) {
       }
     }
   }
+  if (rk) rack_teilen(zg, gbl, dj_k, m, rk);   // W2-G: the group chain of the share and the add into the DJ pair
   ms_gain_[i] = g_ms;
   spitze_[i] = sp;
   ziel_w_[i] = zw;

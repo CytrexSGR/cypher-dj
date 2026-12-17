@@ -15,19 +15,23 @@ import { bindeHandLog } from './hand_log.js';
 import { oeffneFensterRoh, FENSTER_GESPERRT } from './window_open.js';
 import { bindeKopplung } from './coupling.js';   // task 10: pair a tablet (main page only)
 import { bindeMitschnitt } from './capture_button.js';   // journey tours task 2: REC MIX
+import { bindeSnap } from './snap/snap_view.js';   // SNAP: snapshots and session setups
+import { snapLage } from './snap/snap_state.js';
+import { deckSpielt } from './seq_field.js';
 import { DECKS } from './curves.js';
 import { leitstand, strom, zeigeCypher } from './stream.js';
 import { baueDecks, ladeBestand, zeigeDeck } from './deck_view.js';
 import { baueRec, ladeLoops, letzterBeat } from './loop_rec_view.js';
+import { baueKanalExport } from './channel_export_view.js';
 import { bindePlaetze, setzeLiveOeffnen } from './slots_view.js';
 import { baueSeqPlaetze } from './seq_view.js';
 import { baueStemsPlaetze } from './stems_view.js';
-import { baueMaschinenPlaetze } from './maschine/platz.js';
+import { baueMaschinenPlaetze, zeigeMaschinen } from './maschine/platz.js';
 import { setzeMaschineGrossHaken } from './maschine/frame.js';
 import { bindeMaschineGross } from './maschine/gross.js';   // the machine pop-up
 import { neuerLiveSender } from './maschine/write.js';   // live knob turns of the machine pop-up
 import { $, $$, jsonPost, melde, zustand } from './page_state.js';
-import { pruefeLive, pruefeLiveSpaeter, exportTaste, zeigeExport, liveOeffnen, setzeSessionHaken, setzeProjektHaken, setzeMaschinenHaken, live, holeJson } from './live_view.js';
+import { pruefeLive, pruefeLiveSpaeter, arrLaeuft, exportTaste, zeigeExport, liveOeffnen, setzeSessionHaken, setzeProjektHaken, setzeMaschinenHaken, live, holeJson } from './live_view.js';
 import { neuerSessionSchreiber } from './session/schreibweg.js';
 import { bindeAnsicht, bindeMusterFeld, bindeReiter, bindeSchublade, bindeTablet, setzeProduktion, setzeWerkbank, setzeTracker, setzeGraph, setzeAnsicht, meldeAnsicht, setzeGrossOffen } from './seitenrahmen.js';
 import { bindeLibrary, bindeSets } from './library_view.js';
@@ -64,6 +68,7 @@ baueMaschinenPlaetze();   // and the four machine nodes
 setzeLiveOeffnen(liveOeffnen);
 bindePlaetze();
 baueRec();
+baueKanalExport();   // →L 1 2 3 4 on the mixer strips A..D and the master
 bindeReiter();
 bindeLibrary(); markiereTyp();
 
@@ -83,7 +88,8 @@ if (!geraetFensterAn) try { setzeGraph(bindeGraph({ post: jsonPost, graphenListe
 if (!geraetFensterAn) try { bindeStromFelder(); } catch (e) { console.error('Strudel field of the views:', e); }   // the STRUDEL key and field in the bar of STUDIO, PRODUCTION and TRACKER (stream_field.js)
 // the loop deck pop-up (opened from the loop deck places): reads the same stand and events as the places and writes through the SESSION routes
 if (!geraetFensterAn) try { const gross = bindeLoopdeckGross({ beatVon: () => letzterBeat, oeffneLive: liveOeffnen, spurAendern: sessionSpurAendern, aendere: sessionAendere, projekt: () => live.projekt, holeJson, beiOffen: setzeGrossOffen }); setzeGrossHaken((nr, anker) => gross.oeffne(nr, anker)); setzeSessionHaken(gross.ereignis); setzeProjektHaken(gross.projekt); } catch (e) { console.error('Loop deck pop-up:', e); }
-if (!geraetFensterAn) try { const liveSender = neuerLiveSender({ melde: (t, f) => melde(t, f) }); const mgross = bindeMaschineGross({ projekt: () => live.projekt, beiOffen: setzeGrossOffen, live: (p, s, k, w) => liveSender.sende(p, s, k, w) }); setzeMaschineGrossHaken((p, anker) => mgross.oeffne(p, anker)); setzeMaschinenHaken(() => mgross.zeichne()); } catch (e) { console.error('Machine pop-up:', e); }
+// after a project read: an open machine pop-up and the sequence windows of the machine places redraw (zeigeMaschinen reads the stand first when it is old)
+if (!geraetFensterAn) try { const liveSender = neuerLiveSender({ melde: (t, f) => melde(t, f) }); const mgross = bindeMaschineGross({ projekt: () => live.projekt, beiOffen: setzeGrossOffen, live: (p, s, k, w) => liveSender.sende(p, s, k, w) }); setzeMaschineGrossHaken((p, anker) => mgross.oeffne(p, anker)); setzeMaschinenHaken(() => { mgross.zeichne(); zeigeMaschinen(); }); } catch (e) { console.error('Machine pop-up:', e); }
 // Project writes of the loop deck pop-up (and the same commands PRODUCTION writes): solo, arm and the grid of a cell are track and cell commands: one /proj/aendern, one undo step (PRODUCTION writes the same commands)
 const sessionSchreiber = neuerSessionSchreiber({ holeJson, rev: () => live.projekt?.rev ?? live.rev, laden: () => pruefeLive(), aktuelleRev: async () => (await (await fetch('/proj/aktuell?nur=rev')).json()).rev, melde: (t, f) => melde(t, f) });
 async function sessionAendere(label, befehle) {
@@ -110,7 +116,8 @@ if (!geraetFensterAn && !controllerFenster && !remixFenster) {   // the APC20 ba
 if (!geraetFensterAn && !controllerFenster && !remixFenster) fetch('/controller/fokus').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) zeigeCtlMarke(j); }, () => {});   // the CTL mark on the track the controllers drive, before the first event
 { const reiter = $('[data-reiter="module"]'), tabelle = $('#module-tabelle'); if (reiter && tabelle) bindeModule({ reiter, tabelle, melde: (t) => melde(t), laden: (n, q) => { ladeInDeck(n, q); } }); }   // task 10
 bindePhonesKnopf();   // header: the PHONES key of a narrow window
-{ const knopf = $('#mitschnitt-knopf'); if (knopf) bindeMitschnitt({ knopf }); }   // journey tours task 2: REC MIX
+{ const knopf = $('#mitschnitt-knopf'); if (knopf) bindeMitschnitt({ knopf, projektKnopf: $('#mitschnitt-projekt-knopf') ?? undefined, oeffne: (slug) => holeHost('produktion').oeffne(slug), melde: (t, f) => melde(t, f), zeigeProduktion: () => setzeAnsicht('produktion') }); }   // journey tours task 2: REC MIX; TO PROJECT opens through the PRODUCTION host (live container question included)
+{ const knopf = $('#snap-knopf'), fenster = $('#snap-fenster'); if (knopf && fenster) bindeSnap({ knopf, fenster, lage: () => snapLage({ zustand, projekt: live.projekt, laeuft: arrLaeuft(performance.now()), deckSpielt }) }); }   // SNAP popover: snapshots (POST /szene) and session setups (POST /aufbau)
 { const knopf = $('#t-agentlog'), fenster = $('#agentlog'); if (knopf && fenster) bindeHandLog({ knopf, fenster }); }   // agent log popover
 { const knopf = $('#cdj-knopf');   // the CDJ page: USB sticks
   if (knopf) knopf.addEventListener('click', () => oeffneFensterRoh({ adresse: '/cdj/index.html', name: 'cdj', breite: 1280, hoehe: 900,

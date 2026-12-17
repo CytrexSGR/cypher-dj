@@ -52,7 +52,7 @@ K_ROHE = [
     ("fine", "Fine", -100, 100, 0, 0, "raw", "ct", "src", "source", 1, None, None),
     ("slice", "Slice", 0, 15, 0, 0, "raw", None, "src", "source", 1, None, None),
     ("repitch", "Repitch", 0.25, 4, 1, 1, "raw", "x", "src", "source", 1, 1, None),
-    ("src_lvl", "Level", 0, 2, 0, 1, "raw", "x", "src", "source", 1, None, None),
+    ("src_lvl", "Level", 0, 2, 0, 1, "percent", None, "src", "source", 1, None, None),
     ("f_typ", "Filter", 0, 5, 0, 0, "raw", None, "fltr", "filter", 0, None, OPT_FILTER),
     ("cut", "Cutoff", 20, 20000, 1, 20000, "hz", None, "fltr", "filter", 0, None, None),
     ("reso", "Reso", 0, 1, 0, 0, "percent", None, "fltr", "filter", 0, None, None),
@@ -68,7 +68,7 @@ K_ROHE = [
     ("a_d", "Decay", 0.001, 8, 1, 1, "raw", "s", "amp", "amp", 1, None, None),
     ("a_s", "Sustain", 0, 1, 0, 1, "percent", None, "amp", "amp", 0, None, None),
     ("a_r", "Release", 0.001, 8, 1, 0.3, "raw", "s", "amp", "amp", 0, None, None),
-    ("vol", "Volume", 0, 2, 0, 1, "raw", "x", "amp", "amp", 0, None, None),
+    ("vol", "Volume", 0, 2, 0, 1, "percent", None, "amp", "amp", 0, None, None),
     ("pan", "Pan", -1, 1, 0, 0, "percent", None, "amp", "amp", 0, 0, None),
     ("vsens", "Vel sens", 0, 1, 0, 1, "percent", None, "amp", "amp", 0, None, None),
     ("br", "Bit reduction", 16, 1, 0, 16, "raw", "bit", "fx", "fx", 1, None, None),
@@ -86,7 +86,7 @@ for _i in (1, 2, 3):
 K_ROHE += [
     ("cut_lock", "Cutoff lock", -48, 48, 0, 0, "raw", "st", None, None, 1, 0, None),
     ("reso_lock", "Reso lock", -1, 1, 0, 0, "percent", None, None, None, 1, 0, None),
-    ("vol_lock", "Volume lock", 0, 2, 0, 1, "raw", "x", None, None, 1, 1, None),
+    ("vol_lock", "Volume lock", 0, 2, 0, 1, "percent", None, None, None, 1, 1, None),
     ("pan_lock", "Pan lock", -1, 1, 0, 0, "percent", None, None, None, 1, 0, None),
 ]
 K = [(i + 1, *k) for i, k in enumerate(K_ROHE)]   # (nr, id, name, min, max, log, default, format, unit, page, section, latched, mitte, options)

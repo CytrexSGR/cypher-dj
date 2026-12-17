@@ -1,7 +1,7 @@
 // Per-view host of the browser (browser plan 2, task 3): everything that differs between PRODUCTION, DJ, STUDIO and TRACKER.
 // A view registers what it has (registriereHost); holeHost fills the rest with page-wide defaults. Nothing here touches the DOM at import time.
 import { bestaetige } from '../dock/bestaetigen.js';
-import { mitBestaetigung } from '../production/project_choice.js';
+import { mitBestaetigung, schliesseProjekt } from '../production/project_choice.js';
 
 const eingetragen = new Map();
 
@@ -29,6 +29,7 @@ export function standardHost(ansicht, teile = {}) {
   const frage = (t) => bestaetige(t, { ok: 'OK' });
   h.neu ??= async (name) => { const r = await mitBestaetigung(h.holeJson, '/proj/neu', { name }, frage); const e = ergebnis(r); if (e.ok) h.nachWechsel(); return e; };
   h.oeffne ??= async (slug) => { const r = await mitBestaetigung(h.holeJson, '/proj/oeffnen', { slug }, frage); const e = ergebnis(r); if (e.ok) h.nachWechsel(); return e; };
+  h.schliesse ??= async () => { const e = await schliesseProjekt(h.holeJson); if (e.ok) h.nachWechsel(); return e; };   // CLOSE of the PROJECTS section; a view whose page keeps the project in memory brings its own
   h.vorhoeren ??= async (row) => { const m = await import('../prelisten_view.js'); m.vorhoeren(row); };
   h.stoppeVorhoeren ??= async () => { const m = await import('../prelisten_view.js'); m.vorhoerenStopp(); };
   return h;

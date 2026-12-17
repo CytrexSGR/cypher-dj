@@ -5,15 +5,30 @@
 import { $, $$ } from './page_state.js';
 import { instanzen } from './instanzen.js';
 import { bestaetige } from './dock/bestaetigen.js';
+import { KIT_EREIGNIS } from './rack/rack_storage.js';
 
 const GESPEICHERT_MAX = 12;
+const VARIANTEN_MAX = 16;   // chips per sound name: a recordings kit can hold hundreds of one name
 
-/** Pure: the distinct sound names of a kit ("bd:36" -> "bd"), in kit order. `klaenge` is the `klaenge` array of GET /kits/klaenge. */
+/** Pure: the chips of a kit, in kit order. `klaenge` is the `klaenge` array of GET /kits/klaenge (for a stream that plays `kit:a+b`: the arrays of both
+ *  kits one after the other). A sound name with one sound is one chip, its bare name ("hh"); a name with several variants (kit names "sd:0", "sd:1" ...)
+ *  is one chip per variant ("sd:0" .. "sd:k", numeric order, at most 16), which is what the pattern writes to pick one: s("sd:2"). The same full name in both
+ *  kits is one chip. */
 export function chipNamen(klaenge) {
-  const aus = [];
+  const baenke = new Map();   // bank name -> [{ voll, n }] distinct variants
   for (const k of Array.isArray(klaenge) ? klaenge : []) {
-    const n = String(k?.name ?? '').split(':')[0];
-    if (n !== '' && !aus.includes(n)) aus.push(n);
+    const voll = String(k?.name ?? '');
+    const [bank, rest] = voll.split(':');
+    if (bank === '') continue;
+    const n = rest === undefined ? 0 : Number(rest);
+    const liste = baenke.get(bank) ?? baenke.set(bank, []).get(bank);
+    if (!liste.some((v) => v.voll === voll)) liste.push({ voll, n: Number.isFinite(n) ? n : 0 });
+  }
+  const aus = [];
+  for (const [bank, liste] of baenke) {
+    if (liste.length === 1) { aus.push(liste[0].voll.includes(':') ? bank : liste[0].voll); continue; }
+    liste.sort((a, b) => a.n - b.n);
+    for (const v of liste.slice(0, VARIANTEN_MAX)) aus.push(v.voll);
   }
   return aus;
 }
@@ -53,7 +68,7 @@ export function baueGrossHilfe(n) {
   return s;
 }
 
-const kits = new Map();   // kit name -> chip names, or null while asked / after a failure (asked once per kit name until the view closes)
+const kits = new Map();   // kit name -> its `klaenge`, or null while asked / after a failure (asked once per kit name until the view closes or the rack says the kit changed)
 let gespeichertAlle = null;   // treffer of the last GET /stoebern, null before the first answer
 let warGross = false;
 let frage = 0;
@@ -87,7 +102,7 @@ function zeigeChips(z, namen) {
   feld.replaceChildren();
   for (const name of namen) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'sg-chip'; b.textContent = name; b.title = `Insert ${name} at the cursor`;
+    b.type = 'button'; b.className = 'chip chip-klein sg-chip'; b.textContent = name; b.title = `Insert ${name} at the cursor`;
     b.addEventListener('click', () => eintragen(z, name, false));
     feld.append(b);
   }
@@ -104,7 +119,7 @@ function zeigeGespeichert(z, n) {
   feld.replaceChildren();
   for (const e of liste) {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'sg-gesp'; b.textContent = e.name;
+    b.type = 'button'; b.className = 'chip chip-klein sg-gesp'; b.textContent = e.name;
     b.title = `Put “${e.name}” into the editor${e.gespeichert ? ` (saved ${kurz(e.gespeichert)})` : ''}; nothing is sent`;
     b.addEventListener('click', () => ladeInEditor(z, n, e));
     feld.append(b);
@@ -131,20 +146,32 @@ function globaleKits() {
   return kitListe;
 }
 
-async function ladeKit(name) {
-  kits.set(name, null);
+const kitFrage = new Map();   // kit name -> number of the last question: only the newest answer counts
+async function ladeKit(name, nachladen = false) {
+  if (!nachladen) kits.set(name, null);   // a reread keeps the old chips until the new answer is there: no flicker
+  const mein = (kitFrage.get(name) ?? 0) + 1;
+  kitFrage.set(name, mein);
   try {
     const da = await globaleKits();
     if (da === null || !da.has(name)) return;   // no request that is known to fail (404 kit_unbekannt) in the console
     const j = await (await fetch(`/kits/klaenge?name=${encodeURIComponent(name)}`)).json();
-    if (Array.isArray(j?.klaenge)) kits.set(name, chipNamen(j.klaenge));
+    if (Array.isArray(j?.klaenge) && kitFrage.get(name) === mein) kits.set(name, j.klaenge);
   } catch { /* no chips for this kit until the view opens again */ }
 }
+
+// The rack changed a kit (a pad was set, a kit was picked): read every kit the view knows again, and the list of global kits too (a frozen version is new).
+// Only while the large view is open; a closed view asks afresh on its next opening anyway.
+function kitGeaendert() {
+  if (!warGross) return;
+  kitListe = null;
+  for (const name of [...kits.keys()]) ladeKit(name, true);
+}
+globalThis.document?.addEventListener?.(KIT_EREIGNIS, kitGeaendert);
 
 /** Follows the columns while the large view is open (250 ms follow-up of strudel_module.js); returns at once otherwise. */
 export function auffrischeGrossHilfe() {
   if (!$('#deck-c')?.classList.contains('gross')) {
-    if (warGross) { warGross = false; kits.clear(); kitListe = null; }   // a failed or stale answer is asked again on the next opening
+    if (warGross) { warGross = false; kits.clear(); kitFrage.clear(); kitListe = null; }   // a failed or stale answer is asked again on the next opening
     return;
   }
   if (!warGross) { warGross = true; ladeGespeichert(); }
@@ -155,7 +182,7 @@ export function auffrischeGrossHilfe() {
     // a stream can play two kits at once (`kit:<name>+<extra>`, the extra one holds the recordings): the chips of both, the main kit first
     const kitNamen = ziel.startsWith('kit:') ? ziel.slice(4).split('+').filter(Boolean) : [];
     for (const kit of kitNamen) if (!kits.has(kit)) ladeKit(kit);
-    zeigeChips(z, [...new Set(kitNamen.flatMap((kit) => kits.get(kit) ?? []))]);
+    zeigeChips(z, chipNamen(kitNamen.flatMap((kit) => kits.get(kit) ?? [])));
     zeigeGespeichert(z, n);
     // a SAVE shows as "saved as ..." in the row's message line: ask the library again once per such message
     const meldung = $('.muster-fehler', z)?.textContent ?? '';

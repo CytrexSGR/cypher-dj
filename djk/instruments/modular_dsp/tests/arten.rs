@@ -283,6 +283,34 @@ fn minimalgraph(art: &str) -> Option<String> {
         // jitter: the saw through a multiplier driven by the linear gain curve (6 dB deep at 20 Hz so the second run shows a forgotten band state)
         "jitter" => um(r#",{"id":"p","art":"jitter","rate":20,"ct":30,"db":6,"saat":3},{"id":"m","art":"mul"}"#,
                        r#",{"von":"s.aus","nach":"m.a"},{"von":"p.gain","nach":"m.b"},{"von":"m.aus","nach":"o.x"}"#),
+        // RAWLINE blocks (akzentkreis has its body since task 1, the others are stubs until their tasks): the envelope circuit opens the VCA from the note; the
+        // unison takes
+        // pitch and trigger of the note and feeds both channels; the two sum points take the saw on `x` and give both sides to the output.
+        // A forgotten reset of a block state shows as a second run
+        "akzentkreis" => um(
+            r#",{"id":"p","art":"akzentkreis","decay":0.3,"sweep":1,"akzent":1},{"id":"m","art":"mul"},{"id":"a","art":"add"}"#,
+            concat!(
+                r#",{"von":"n.gate","nach":"p.gate"},{"von":"n.trig","nach":"p.trig"},{"von":"s.aus","nach":"m.a"},"#,
+                // the dry saw beside the product keeps the reset comparison from being blind when the envelope is 0
+                r#"{"von":"p.meg","nach":"m.b"},{"von":"m.aus","nach":"a.a"},{"von":"s.aus","nach":"a.b"},{"von":"a.aus","nach":"o.x"}"#
+            ),
+        ),
+        "schwarm" => um(
+            r#",{"id":"p","art":"schwarm","stimmen":5,"verstimmung":20,"breite":0.8}"#,
+            // the stub is silent: the saw on `x` keeps the reset comparison from being blind
+            concat!(
+                r#",{"von":"n.hz","nach":"p.hz"},{"von":"n.trig","nach":"p.trig"},"#,
+                r#"{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"},{"von":"s.aus","nach":"o.x"}"#
+            ),
+        ),
+        "dreiband" => um(
+            r#",{"id":"p","art":"dreiband","charakter":0.5,"an1":12,"mix":0.7,"os":2}"#,
+            r#",{"von":"s.aus","nach":"p.x"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#,
+        ),
+        "dichte" => um(
+            r#",{"id":"p","art":"dichte","menge":0.6}"#,
+            r#",{"von":"s.aus","nach":"p.x"},{"von":"p.l","nach":"o.l"},{"von":"p.r","nach":"o.r"}"#,
+        ),
         _ => return None,
     })
 }
@@ -445,6 +473,13 @@ fn arten_nur_angehaengt_chaos_schieber() {
 fn arten_nur_angehaengt_kreuz() {
     assert_eq!(ARTEN.iter().position(|a| a.art == "kreuz"), Some(53), "kreuz is type 53 and must not move");
 }
+/// The RAWLINE blocks are types 77..80, appended after jitter (final numbers, Task 28); a new block goes behind them.
+#[test]
+fn rawline_arten_haben_die_endgueltigen_nummern() {
+    for (n, i) in [("akzentkreis", 77), ("schwarm", 78), ("dreiband", 79), ("dichte", 80)] {
+        assert_eq!(ARTEN.iter().position(|a| a.art == n), Some(i), "{n} is type {i} and must not move");
+    }
+}
 /// The eq block is type 63, appended after tonhoehe.
 #[test]
 fn arten_nur_angehaengt_eq() {
@@ -591,13 +626,15 @@ fn lfo_neue_eingaenge_und_werte() {
     };
     let regler = |id: &str| format!(r#",{{"id":"{id}","art":"regler","nr":1,"min":0,"max":9}}"#);
     for ok in [
-        r#","form":9"#, r#","form":0"#, r#","phase":0"#, r#","phase":1"#, r#","taktneustart":1"#, r#","bl":1"#, r#","takt":256,"taktneustart":1"#,
+        r#","form":9"#, r#","form":14"#, r#","spiegel":1"#, r#","form":0"#, r#","phase":0"#, r#","phase":1"#, r#","taktneustart":1"#, r#","bl":1"#,
+            r#","takt":256,"taktneustart":1"#,
         r#","takt":4,"phase":0.5,"bl":0"#,
     ] {
         uebersetze(&lfo(ok, "", ""), SR).unwrap_or_else(|e| panic!("{ok}: {e:?}"));
     }
     for (schlecht, name) in [
-        (r#","form":10"#, "form"), (r#","form":-1"#, "form"), (r#","form":2.5"#, "form"), (r#","takt":257"#, "takt"), (r#","phase":1.5"#, "phase"),
+        (r#","form":15"#, "form"), (r#","spiegel":2"#, "spiegel"), (r#","form":-1"#, "form"), (r#","form":2.5"#, "form"), (r#","takt":257"#, "takt"),
+            (r#","phase":1.5"#, "phase"),
         (r#","phase":-0.1"#, "phase"), (r#","taktneustart":2"#, "taktneustart"), (r#","bl":2"#, "bl"), (r#","bl":0.5"#, "bl"),
     ] {
         match uebersetze(&lfo(schlecht, "", ""), SR) {
@@ -607,7 +644,7 @@ fn lfo_neue_eingaenge_und_werte() {
         }
     }
     // every new input can be wired
-    for eingang in ["form", "takt", "phase"] {
+    for eingang in ["form", "takt", "phase", "spiegel"] {
         let g = lfo("", &regler("k"), &format!(r#",{{"von":"k.aus","nach":"p.{eingang}"}}"#));
         uebersetze(&g, SR).unwrap_or_else(|e| panic!("wired {eingang}: {e:?}"));
     }
@@ -643,4 +680,38 @@ fn glatt_neuer_eingang_und_wert() {
     // the third input sits behind `x` and `setzen`
     let def = ARTEN.iter().find(|a| a.art == "glatt").expect("glatt");
     assert_eq!(def.ein, &["x", "setzen", "zeit"], "zeit is appended behind the old inputs");
+}
+
+/// The RAWLINE blocks are appended directly after the last entry of the merge base (`jitter`), in this order. Pinned by the name of that
+/// entry, not by a number, because parallel waves append at the end as well; the integrator re-checks the numbers after each rebase.
+#[test]
+fn arten_nur_angehaengt_rawline() {
+    let pos = |n: &str| ARTEN.iter().position(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
+    let base = pos("jitter");
+    for (i, n) in ["akzentkreis", "schwarm", "dreiband", "dichte"].into_iter().enumerate() {
+        assert_eq!(pos(n), base + 1 + i, "{n} is appended directly after jitter, in the order akzentkreis, schwarm, dreiband, dichte");
+    }
+}
+
+/// The interface of the four RAWLINE blocks as fixed by the plan ("Shared interfaces"): later tasks fill the bodies, they do not rename ports.
+#[test]
+fn rawline_schnittstellen() {
+    let def = |n: &str| ARTEN.iter().find(|a| a.art == n).unwrap_or_else(|| panic!("{n} missing"));
+    assert_eq!(def("akzentkreis").ein, &["gate", "trig", "akzent", "decay", "acc_decay", "sweep", "attack", "torzeit", "slide"]);
+    assert_eq!(def("akzentkreis").aus, &["meg", "sweep", "puls", "tor", "legato"]);
+    assert_eq!(def("schwarm").ein, &["hz", "trig", "stimmen", "verstimmung", "breite", "pegel"]);
+    assert_eq!(def("schwarm").aus, &["l", "r"]);
+    assert_eq!(
+        def("dreiband").ein,
+        &["x", "l", "r", "eingang", "resonator", "charakter", "kante1", "kante2", "an1", "an2", "an3", "g1", "g2", "g3", "solo", "mix"]
+    );
+    assert_eq!(def("dreiband").aus, &["l", "r", "p1", "p2", "p3"]);
+    assert_eq!(def("dichte").ein, &["x", "l", "r", "menge"]);
+    assert_eq!(def("dichte").aus, &["l", "r"]);
+    let frei = |n: &str, w: &str| def(n).frei.iter().find(|(f, _)| *f == w).map(|(_, v)| *v).unwrap_or_else(|| panic!("{n}.{w} has no default"));
+    assert_eq!(frei("akzentkreis", "acc_decay"), 0.2);
+    assert_eq!(frei("akzentkreis", "takt"), 1.0);
+    assert_eq!(frei("schwarm", "stimmen"), 1.0);
+    assert_eq!((frei("dreiband", "kante1"), frei("dreiband", "kante2"), frei("dreiband", "os")), (748.0, 2100.0, 2.0));
+    assert_eq!(frei("dreiband", "angleich"), 1.0);
 }

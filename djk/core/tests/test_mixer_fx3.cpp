@@ -239,8 +239,13 @@ int main() {
     const float zweit = a.spitze();
     a.block();
     const float dritt = a.spitze();
+    float spaeter[4];   // blocks 4..7 after the release
+    for (float& p : spaeter) { a.block(); p = a.spitze(); }
     PRUEF(erst > 0.01f && zweit > 0.01f && dritt > 0.001f);   // rings on, not cut
-    PRUEF(zweit < erst && dritt < zweit);                     // and decays (fb 0.5 per 10 ms)
+    // And decays by the feedback, 0.5 per echo of 10 ms = 480 samples. A block is 256 samples, so the blocks 1 and 2 hold the same echo (and block 1 also the end of the
+    // strip's own dry signal, whose phase against the echo depends on the isolator: with the bypass at neutral EQ block 2 is a hair above block 1). Compare blocks two apart
+    // (512 samples, a little more than one echo): 2 -> 4, 3 -> 5, 4 -> 6, 5 -> 7, observed 0.44 .. 0.49 each.
+    PRUEF(spaeter[0] < 0.6f * zweit && spaeter[1] < 0.6f * dritt && spaeter[2] < 0.6f * spaeter[0] && spaeter[3] < 0.6f * spaeter[1]);
   }
   // (g) a graph set and removed while channels are assigned: no hole, no jump (idle graph; the reference is the unassigned mixer without graph)
   {

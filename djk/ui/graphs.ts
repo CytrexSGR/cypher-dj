@@ -18,6 +18,9 @@ export type GraphArt = 'instrument' | 'effekt';
 export type GraphEintrag = { name: string; art: GraphArt; regler_namen: Record<string, string>; latenz: number; kategorie?: string; prinzip?: string; text?: string;
   /** Picker tier (kategorien.json `stufe`): 'flagship' = listed first in the group Flagship; absent = simple. */ stufe?: 'flagship';
   /** true: a duplicate the instrument pickers do not offer (kategorien.json `verborgen`); the graph stays loadable by name. Absent = not hidden. */ verborgen?: boolean;
+  /** true: a sampled sound (a generated smp-/tk-/ton-/ins- device or a sample library such as vcsl-*); the pickers file it under the closed group "Samples". */ sample?: true;
+  /** Readable name for the pickers (1..40 characters); the file name stays as tooltip and search hit. Absent = the file name. */ anzeige?: string;
+  /** Extra search words of the pickers (kategorien.json `tags`). */ tags?: string[];
   /** Tracker (D16), from the device register: the device runs its effect commands as jumps per tick; absent = smooth. */ fx_stufig?: true;
   /** Tracker (D16), from the device register: knob numbers of the roles slot, start and reverse (latched knobs); absent = no roles. */ rollen?: FxRollen };
 /** Instrument categories (ids of kategorien.json). `host` is the Surge/plugin entry the page adds itself, so no graph carries it by default, but it is valid. */
@@ -26,7 +29,8 @@ export const KATEGORIE_TEXT_MAX = 90;
 /** Synthesis types of the instruments (`prinzip` of kategorien.json): the picker's second grouping axis next to the role (`kategorie`). The page adds the
  *  groups `host` and `sonst` (Other) itself; no graph carries them. */
 export const PRINZIP_IDS = ['analog', 'wavetable', 'fm', 'physik', 'granular', 'sampler', 'drums', 'feedback'] as const;
-export type KategorieEintrag = { kategorie: string; prinzip?: string; stufe?: 'flagship'; text: string; verborgen?: true };
+export const ANZEIGE_MAX = 40;
+export type KategorieEintrag = { kategorie: string; prinzip?: string; stufe?: 'flagship'; text: string; verborgen?: true; sample?: true; anzeige?: string; tags?: string[] };
 export type GraphListe = { graphen: GraphEintrag[]; uebersprungen: string[] };
 
 // Same rule as the kern (net_erz.cpp kit_name_ok): [a-z0-9_-], 1..32 characters. The graph name is the FILE name.
@@ -161,9 +165,57 @@ export function pruefeKategorien(roh: unknown): { gueltig: Record<string, Katego
     // stufe is optional: only "flagship" counts, absent means simple; any other value is reported and the entry stays without it
     const st = (v as { stufe?: unknown }).stufe;
     if (st !== undefined && st !== 'flagship') fehler.push(`${n}: stufe must be "flagship" or absent`);
-    gueltig[n] = { kategorie: e.kategorie, ...(prinzipOk ? { prinzip: p } : {}), ...(st === 'flagship' ? { stufe: 'flagship' as const } : {}), text: e.text, ...(vb === true ? { verborgen: true as const } : {}) };
+    // sample (boolean), anzeige (1..ANZEIGE_MAX characters) and tags (a list of short words) are optional; a wrong one is reported and the entry stays without it
+    const sa = (v as { sample?: unknown }).sample;
+    if (sa !== undefined && typeof sa !== 'boolean') fehler.push(`${n}: sample must be true or false`);
+    const an = (v as { anzeige?: unknown }).anzeige;
+    const anzeigeOk = typeof an === 'string' && an.trim() !== '' && an.length <= ANZEIGE_MAX;
+    if (an !== undefined && !anzeigeOk) fehler.push(`${n}: anzeige must be 1..${ANZEIGE_MAX} characters`);
+    const tg = (v as { tags?: unknown }).tags;
+    const tagsOk = Array.isArray(tg) && tg.length > 0 && tg.every((t) => typeof t === 'string' && t.trim() !== '' && t.length <= 20);
+    if (tg !== undefined && !tagsOk) fehler.push(`${n}: tags must be a list of words of 1..20 characters`);
+    gueltig[n] = { kategorie: e.kategorie, ...(prinzipOk ? { prinzip: p } : {}), ...(st === 'flagship' ? { stufe: 'flagship' as const } : {}), text: e.text, ...(vb === true ? { verborgen: true as const } : {}),
+      ...(sa === true ? { sample: true as const } : {}), ...(anzeigeOk ? { anzeige: an } : {}), ...(tagsOk ? { tags: tg as string[] } : {}) };
   }
   return { gueltig, fehler };
+}
+
+const gekuerzt = (t: string): string => (t.length <= ANZEIGE_MAX ? t : `${t.slice(0, ANZEIGE_MAX - 1).trimEnd()}\u2026`);
+const quellNameVon = (ref: string): string => (ref.split('/').pop() ?? ref).replace(/\.[a-z0-9]{2,5}$/i, '');
+/** The picker name of a cut: `<cut name> · <source name>`. A loop, module, file or path source has a readable name; a catalog source is a hash, resolved through
+ *  `o.katalogName` (row name, else title and artist). With no such name (no catalog, unknown row) the time the cut was made tells two cuts of one name apart.
+ *  When the source name is the cut name, it is not repeated. */
+function anzeigeSchnitt(s: { name: string; quelle: { art: string; ref: string }; erstellt?: string }, o: Ordner = {}): string {
+  let q: string;
+  if (s.quelle.art !== 'katalog') q = quellNameVon(s.quelle.ref);
+  else {
+    let k: string | null = null;
+    try { k = o.katalogName?.(s.quelle.ref) ?? null; } catch { /* an unreadable catalog: the fallback below */ }
+    const m = /^(\d{4})-(\d{2}-\d{2})T(\d{2}:\d{2})/.exec(s.erstellt ?? '');
+    q = k !== null && k.trim() !== '' ? k.trim() : m ? `${m[2]} ${m[3]}` : '';
+  }
+  const n = s.name.trim();
+  return gekuerzt(q === '' || q.toLowerCase() === n.toLowerCase() ? n : `${n} \u00b7 ${q}`);
+}
+/** Two devices never share a picker name. Equal names are told apart by the time their cut was made (`stempel`, `MM-DD HH:MM`, both get it);
+ *  only what is still equal after that gets ` (2)`, ` (3)` in file name order. */
+function eindeutigeAnzeigen(graphen: GraphEintrag[], stempel: Map<string, string> = new Map()): void {
+  const zaehl = new Map<string, number>();
+  for (const g of graphen) if (g.anzeige !== undefined) zaehl.set(g.anzeige, (zaehl.get(g.anzeige) ?? 0) + 1);
+  for (const g of graphen) {
+    const st = stempel.get(g.name);
+    if (g.anzeige === undefined || (zaehl.get(g.anzeige) ?? 0) < 2 || st === undefined) continue;
+    const m = ` \u00b7 ${st}`;
+    if (g.anzeige.endsWith(m)) continue;
+    g.anzeige = `${g.anzeige.slice(0, ANZEIGE_MAX - m.length).trimEnd()}${m}`;
+  }
+  const gesehen = new Map<string, number>();
+  for (const g of graphen) {
+    if (g.anzeige === undefined) continue;
+    const n = (gesehen.get(g.anzeige) ?? 0) + 1;
+    gesehen.set(g.anzeige, n);
+    if (n > 1) g.anzeige = `${g.anzeige.slice(0, ANZEIGE_MAX - String(n).length - 3).trimEnd()} (${n})`;
+  }
 }
 
 /** `o` is the sampler store (cuts, tones, instruments) the generated devices are named from; absent = the default folders. */
@@ -182,14 +234,19 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
   }
   graphen.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const kat = ladeKategorien(ordner);   // instruments only; entries without one carry no fields (the page files them under "Other")
-  for (const g of graphen) if (g.art === 'instrument' && kat[g.name]) { g.kategorie = kat[g.name].kategorie; if (kat[g.name].prinzip) g.prinzip = kat[g.name].prinzip; if (kat[g.name].stufe) g.stufe = kat[g.name].stufe; g.text = kat[g.name].text; if (kat[g.name].verborgen) g.verborgen = true; }
+  for (const g of graphen) if (g.art === 'instrument' && kat[g.name]) { g.kategorie = kat[g.name].kategorie; if (kat[g.name].prinzip) g.prinzip = kat[g.name].prinzip; if (kat[g.name].stufe) g.stufe = kat[g.name].stufe; g.text = kat[g.name].text; if (kat[g.name].verborgen) g.verborgen = true;
+    if (kat[g.name].sample) g.sample = true; if (kat[g.name].anzeige) g.anzeige = kat[g.name].anzeige; if (kat[g.name].tags) g.tags = kat[g.name].tags; }
   // Sampler A1 D10: the generated devices of the cut store (smp-<id>) belong to the category `sampler`, named after their cut; no entry of kategorien.json.
   // A cut that reads as a chopped break (schnitt_kind.ts) is filed under the role `drums` with its own text.
+  const stempel = new Map<string, string>();
   for (const g of graphen) {
     if (g.art !== 'instrument' || !g.name.startsWith('smp-')) continue;
     g.kategorie = 'sampler';
     g.prinzip = 'sampler';
     const schnitt = liesSchnitt(g.name.slice(4), o);
+    const zeit = /^\d{4}-(\d{2}-\d{2})T(\d{2}:\d{2})/.exec(schnitt?.erstellt ?? ''); if (zeit) stempel.set(g.name, `${zeit[1]} ${zeit[2]}`);
+    g.sample = true;
+    g.anzeige = schnitt ? anzeigeSchnitt(schnitt, o) : `Sliced sample \u00b7 ${g.name.slice(4)}`.slice(0, ANZEIGE_MAX);
     g.text = schnitt ? `Slices of ${schnitt.name}`.slice(0, KATEGORIE_TEXT_MAX) : 'Sliced sample';
     // a chopped break plays as drums: the role axis of the pickers files it under Drums, the type axis keeps it under Sampler
     if (schnitt && istBreakSchnitt(schnitt)) { g.kategorie = 'drums'; g.text = breakText(schnitt); }
@@ -201,6 +258,9 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
     g.prinzip = 'sampler';
     const schnitt = liesSchnitt(g.name.slice(3), o);
     g.text = schnitt ? `TAKT voice · ${schnitt.name}`.slice(0, KATEGORIE_TEXT_MAX) : 'TAKT voice';
+    // the same cut as the smp- device with the same id, as a one-voice TAKT voice: a duplicate the pickers do not offer (the TAKT demo keeps it through `behalte`)
+    g.sample = true; g.verborgen = true;
+    g.anzeige = schnitt ? gekuerzt(`${anzeigeSchnitt(schnitt, o)} (TAKT)`) : `TAKT voice \u00b7 ${g.name.slice(3)}`.slice(0, ANZEIGE_MAX);
   }
   // Sampler C: the generated tones (ton-<cut>-<n>) are filed under `sampler` as well; the text names the tone and its root
   for (const g of graphen) {
@@ -208,6 +268,7 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
     g.kategorie = 'sampler';
     g.prinzip = 'sampler';
     g.text = tonKategorieText(g.name, o);
+    g.sample = true; g.anzeige = gekuerzt(g.text.startsWith('Tone from') ? `Tone \u00b7 ${g.name.slice(4)}` : g.text);
   }
   // Sample player stage 2: the generated instruments (ins-<id>) are filed under `sampler` too
   for (const g of graphen) {
@@ -215,7 +276,9 @@ export function listeGraphen(ordner: string = graphenOrdner(), o: Ordner = {}, f
     g.kategorie = 'sampler';
     g.prinzip = 'sampler';
     g.text = instrumentKategorieText(g.name, o);
+    g.sample = true; g.anzeige = gekuerzt(g.text.startsWith('Instrument \u00b7 ') ? g.text.slice('Instrument \u00b7 '.length) : `Instrument \u00b7 ${g.name.slice(4)}`);
   }
+  eindeutigeAnzeigen(graphen, stempel);
   // tracker D16: the register's description of a device (a graph `amiga-<id>` takes the entry of `amiga`); an entry without the fields stays as it was
   for (const g of graphen) {
     if (g.art !== 'instrument') continue;

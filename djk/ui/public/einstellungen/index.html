@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings</title>
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#0e0f12">
+<link rel="stylesheet" href="../bedien/theme.css">
+<link rel="stylesheet" href="../bedien/bedien.css">
+<link rel="stylesheet" href="../bedien/field.css">
+<link rel="stylesheet" href="../bedien/key.css">
+<link rel="stylesheet" href="../bedien/page.css">
+<link rel="stylesheet" href="../browser/browser.css">
+<link rel="stylesheet" href="einstellungen.css">
+<script type="module" src="einstellungen.js"></script>
+<script type="module" src="blocks.js"></script>
+</head>
+<body>
+<header class="kopf">
+  <a class="zurueck" href="../index.html" title="Back to the studio">djk</a>
+  <h1>Settings</h1>
+  <span class="unterzeile">Where the studio keeps its things, and how it runs</span>
+  <label class="experte" title="Show the settings most people never need"><input type="checkbox" id="einst-experte"> Advanced</label>
+</header>
+<div id="einst-balken" class="balken" role="status" aria-live="polite" hidden></div>
+<main>
+  <p id="einst-meldung" class="meldung info" role="status" aria-live="polite"></p>
+  <section id="einst-fuehrung" class="bereich fuehrung" aria-label="Guided first start" hidden></section>
+  <div id="einst-abschnitte"></div>
+  <!-- BUILDING BLOCKS: the block switches (with their autostart setting) and their measured cost, after all setting groups. -->
+  <section id="einst-bausteine" class="bereich" aria-label="Building blocks" hidden></section>
+</main>
+</body>
+</html>

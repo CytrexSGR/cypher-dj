@@ -1,0 +1,70 @@
+/* Settings page: only its own layout. Palette: bedien/theme.css; frame, key and fields: bedien/page.css and the masters (key.css, field.css). */
+h2 { margin-bottom: 4px; }
+.unterzeile { flex: 1 1 200px; }
+.experte { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); cursor: pointer; }
+.meldung:empty { display: none; }
+
+input[type=text], input[type=password], select { width: 100%; }   /* the look is the master field (bedien/field.css) */
+
+/* the bar of pending restarts: stays in view while the page scrolls */
+.balken { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; margin-bottom: var(--abstand);
+  background: var(--panel2); border: 1px solid var(--warn); border-radius: var(--seite-radius); }
+.balken[hidden] { display: none; }
+.balken .text { flex: 1 1 240px; }
+.balken .grund { color: var(--warn); font-size: 13px; flex: 1 1 100%; }
+
+.zeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+.zeile:first-of-type { border-top: 0; }
+.titel { font-weight: 600; }
+.hilfe { color: var(--dim); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.widget { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.widget > input[type=text], .widget > input[type=password], .widget > select { flex: 1 1 180px; }
+.festwert { overflow-wrap: anywhere; color: var(--text); }
+.angaben { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--dim); }
+.quelle { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; }
+.quelle.datei { color: var(--a); border-color: var(--a); }
+.quelle.umgebung { color: var(--warn); border-color: var(--warn); }
+.wartet { color: var(--warn); }
+.sperre { grid-column: 2; font-size: 13px; color: var(--warn); overflow-wrap: anywhere; }
+.zeilenfehler { grid-column: 2; font-size: 13px; color: var(--gefahr); overflow-wrap: anywhere; }
+.zeilenfehler:empty, .sperre:empty { display: none; }
+.klein { padding: 2px 8px; font-size: 12px; }
+
+@media (max-width: 640px) {
+  .zeile { grid-template-columns: minmax(0, 1fr); }
+  .angaben, .sperre, .zeilenfehler { grid-column: 1; }
+}
+
+/* building blocks section (task 15) */
+#einst-bausteine h3 { margin: 14px 0 2px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+#einst-bausteine .summe { display: flex; gap: 14px; padding: 6px 0 10px; font-weight: 600; }
+.baustein { display: grid; grid-template-columns: minmax(0, 1fr) 7.5em 11em; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
+.baustein .schalter, .baustein .autostart { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.baustein .autostart { grid-column: 3; color: var(--dim); font-size: 13px; }
+.baustein .kosten { display: flex; gap: 12px; justify-content: flex-end; font-variant-numeric: tabular-nums; color: var(--dim); }
+.baustein .zustand.an { color: var(--gut); }
+.baustein .zustand.aus { color: var(--dim); }
+.baustein .zeilenfehler { grid-column: 1 / -1; }
+.summe .cpu, .summe .ram { color: var(--dim); font-weight: 400; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .baustein { grid-template-columns: minmax(0, 1fr) auto; }
+  .baustein .kosten { grid-column: 1 / -1; justify-content: flex-start; }
+  .baustein .autostart { grid-column: 1 / -1; }
+}
+/* guided first start (?erststart=1) */
+.fuehrung-modus #einst-abschnitte, .fuehrung-modus #einst-bausteine { display: none; }
+.fuehrung { max-width: 640px; margin-left: auto; margin-right: auto; }
+.fuehrung[hidden] { display: none; }
+.fuehrung .schrittname { margin: 2px 0 8px; font-size: 22px; font-weight: 600; }
+.fuehrung .wahl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--karte-radius); background: var(--panel2); }
+.fuehrung .wahl .festwert { flex: 1 1 240px; }
+.fuehrung .optionen { display: grid; gap: 6px; margin: 10px 0; }
+.fuehrung .option { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--karte-radius); cursor: pointer; overflow-wrap: anywhere; }
+.fuehrung .option input { flex: none; }
+.fuehrung .knoepfe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.fuehrung .knoepfe .platz { flex: 1 1 auto; }
+.fuehrung .fortschritt { font-size: 18px; margin: 8px 0; }
+.fuehrung .fortschritt.problem, .fuehrung .protokoll .problem { color: var(--warn); }
+.fuehrung .protokoll { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--dim); max-height: 14em; overflow: auto; overflow-wrap: anywhere; margin-bottom: 10px; }
+.fuehrung .zeilenfehler { grid-column: auto; margin: 8px 0 0; }
+.willkommen { font-size: 15px; margin: 0 0 8px; }

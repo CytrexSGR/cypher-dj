@@ -56,10 +56,9 @@ Genres added to `genres.md` later work the same way: the card is the groove.
 
 Each entry has the facts that make a language recognisable, one or two blocks that show the figure, and what to avoid. The
 blocks are written to play on their own on one jam track; in a pairing you move them into the part named in rule 4. All blocks
-are checked by the card checker (`node craft/check_cards.mjs`) and were played on a silent test instance (see Status).
+evaluate without error and were played on a test instance (see Status).
 
-Two things the test instance showed that the blocks do not say. **`clip` shortens the note on an instrument stream too**
-(it is no longer listed in `status.taub`): a note sounds for `clip` times its step, on a jam track and on a live stream alike.
+Two things that the blocks do not say. **`clip` shortens the note on an instrument stream too**: a note sounds for `clip` times its step, on a jam track and on a live stream alike.
 The short skank, the held bass notes and the held sub below therefore read as written. **Two blocks of an entry in different keys are alternatives, not
 layers:** the two blocks of L5 (C whole-tone, Db major) and of L7 (E and A pentatonic) are not to be stacked.
 
@@ -472,10 +471,9 @@ n("<0!2 3!2 0!2 3 0>").scale("A1:dorian").clip(1).struct("x ~ ~ ~")
 
 ## Status
 
-Written from the conventions of the idioms and checked by the card checker (every block evaluates, no seam, no note outside
-the declared key). Every block was also played on a silent test instance (streams 1 drums, 2 bass, 3 melody, the tempo of the
-card where one is named: 88, 74, 132, 120 BPM) and measured: no `fehler`, no `hinweise`, `taub` lists nothing on the
-bass and melody streams, every stream gives level (peaks between -1 and -10 dB on the generator level, none silent, none more
-than 9 dB from the other streams of its card at the peak, the sub of the Satie pairing being the loudest). The Minimal Mozart block was played by an agent in a live session (one cell, G minor, 126 to 130 BPM) and is checked by the card
-checker; it was not played again on the test instance. Not heard by a human: what the pairings sound like is for the
+Written from the conventions of the idioms; every block evaluates, closes without a seam and stays inside its declared key. Every block was
+also played on a test instance (streams 1 drums, 2 bass, 3 melody, at the tempo of the card where one is named: 88, 74, 132, 120 BPM) and
+measured: no error, no `hinweise`, level on every stream (peaks between -1 and -10 dB on the generator level, none more than 9 dB from the
+other streams of its card, the sub of the Satie pairing being the loudest). The Minimal Mozart block was played by an agent in a live session
+(one cell, G minor, 126 to 130 BPM) and not again on the test instance. Not heard by a human: what the pairings sound like is for the
 human's ear, and the first one played may need its velocities and lengths adjusted.

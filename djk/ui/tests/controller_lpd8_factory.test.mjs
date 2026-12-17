@@ -11,8 +11,7 @@ import { alsPreset } from '../areas/controller/preset_store.ts';
 const WERK = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'areas', 'controller', 'werk');
 const GRAPHEN = ['synth-mono', 'synth-poly', 'synth-neuro', 'wavetable-reese', 'wavetable-supersaw', 'wavetable-chor'];
 const lies = (modell, g) => JSON.parse(fs.readFileSync(path.join(WERK, modell, `${g}.json`), 'utf8'));
-// which synth knob each pad drives. The option counts (stufen) are not compared with the lc3 files: lc3/wavetable-reese.json lags behind its panel
-// (a generator run changes one stufen there), the lpd8 file was built from the current panel and the lc3 file is left as it was.
+// which synth knob each pad drives. The option counts (stufen) are not compared with the lc3 files (both come from the same panel via build_pages.py).
 const tasten = (l) => l.filter((e) => e.regler.startsWith('Btn ')).map((e) => ({ regler: 'Pad ' + e.regler.slice(4), knopf: e.knopf }));
 const ohneStufen = (l) => l.map((e) => ({ regler: e.regler, knopf: e.knopf }));
 // the pad notes of the four LPD8 programs (catalog.ts baenke), by program channel: the resolver writes one entry per program for a pad
@@ -22,8 +21,10 @@ test('lpd8 factory presets: pads carry the button entries of the lc3 preset, per
   for (const g of GRAPHEN) {
     const lc3 = lies('lc3', g), lpd = lies('lpd8', g);
     assert.ok(alsPreset(lpd), `${g} is a well-formed preset`);
-    assert.deepEqual(ohneStufen(lpd.eintraege), tasten(lc3.eintraege), `${g} entries`);
-    assert.deepEqual(Object.fromEntries(Object.entries(lpd.seiten).map(([s, l]) => [s, ohneStufen(l)])), Object.fromEntries(Object.entries(lc3.seiten).map(([s, l]) => [s, tasten(l)])), `${g} pages`);
+    // no Page up/down on the LPD8: entries and a page show the first program (of the page) that HAS pads, so no choice field becomes unreachable
+    const mitPads = (progs) => progs.map((p) => tasten(p.eintraege)).find((l) => l.length) ?? [];
+    assert.deepEqual(ohneStufen(lpd.eintraege), mitPads(lc3.programme), `${g} entries`);
+    assert.deepEqual(Object.fromEntries(Object.entries(lpd.seiten).map(([s, l]) => [s, ohneStufen(l)])), Object.fromEntries(Object.keys(lc3.seiten).map((s) => [s, mitPads(lc3.programme.filter((p) => p.seite === s))])), `${g} pages`);
     assert.deepEqual(lpd.programme.map((p) => [p.name, p.seite]), lc3.programme.map((p) => [p.name, p.seite]), `${g} programs`);
     lpd.programme.forEach((p, i) => assert.deepEqual(ohneStufen(p.eintraege), tasten(lc3.programme[i].eintraege), `${g} program ${i + 1}`));
     for (const e of [...lpd.eintraege, ...lpd.programme.flatMap((p) => p.eintraege)]) {

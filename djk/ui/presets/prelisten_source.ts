@@ -10,6 +10,8 @@ import type { Preset } from './model.ts';
 
 /** bump to force a re-render of every cached preview */
 export const VORHOEREN_VERSION = 2;
+/** bump to force a re-render of every cached Hoerbank preview (phrase table, loudness target) */
+export const BANK_VERSION = 1;
 export const ROLLEN = ['bass', 'lead', 'pad', 'keys', 'pluck', 'drums', 'percussion', 'fx'] as const;
 export type Rolle = (typeof ROLLEN)[number];
 export const EFFEKT_ARTEN = ['reverb', 'delay', 'compressor', 'eq', 'saturation', 'filter', 'modulation', 'utility'] as const;
@@ -18,7 +20,8 @@ type EffektArt = (typeof EFFEKT_ARTEN)[number];
 export interface LoopEintrag { name: string; graph: string; beats: number; off_beats?: number; hits: string[] }
 export type LoopsDatei = readonly LoopEintrag[];
 export interface PhraseNote { ton: number; beat: number; vel: number; laenge_beats: number }
-export interface Phrase { loop: string; bpm: 128; takte: 2; noten: PhraseNote[] }
+/** beats = the length of the clip in beats; the starter phrases are 2 bars at 128 bpm (8 beats), the Hoerbank phrases (hoerbank_phrasen.ts) 4 or 8 bars at the genre tempo */
+export interface Phrase { loop: string; bpm: number; takte: number; beats: number; noten: PhraseNote[] }
 
 interface Tabelle { rollen: Record<Rolle, { loop: string; transponiere: number }>; effekte: Record<EffektArt, string> }
 const TABELLE: Tabelle = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'vorhoeren_phrasen.json'), 'utf8')) as Tabelle;
@@ -53,7 +56,7 @@ export function phraseFuer(rolle: Rolle, loops: LoopsDatei): Phrase {
     const vel = m[3] === undefined ? 100 : Math.max(1, Math.min(127, Math.round(Number(m[3]) * 127)));
     noten.push({ ton: Math.max(0, Math.min(127, Number(m[1]) + def.transponiere)), beat, vel, laenge_beats: Math.min(laenge, PHRASE_BEATS - beat) });
   }
-  return { loop: l.name, bpm: 128, takte: 2, noten };
+  return { loop: l.name, bpm: 128, takte: 2, beats: PHRASE_BEATS, noten };
 }
 
 /** the transposition in semitones the table gives a role (0 for an effect preview) */
@@ -71,11 +74,13 @@ export function klangVon(p: Pick<Preset, 'geraet' | 'werte' | 'graph' | 'stifte'
 }
 
 /** What besides the sound decides how a preview sounds: the phrase transposition, the loops.json content hash (instruments), the renderer build. */
-export interface VorhoerQuelle { loop: string; transponiere?: number; loopsHash?: string | null; renderer?: string; starter?: string | null; kit?: string }
+export interface VorhoerQuelle { loop: string; transponiere?: number; loopsHash?: string | null; renderer?: string; starter?: string | null; kit?: string;
+  /** 'bank' for a Hoerbank preview (genre phrase, loudness matched in LUFS); left out for the short library preview, so its keys stay what they were */ modus?: 'bank' }
 
 /** graphHashe: content hash of the preset's graph file (graphHash() of graphs.ts), null for a device without a graph */
 export function vorhoerSchluessel(p: Preset, quelle: VorhoerQuelle, graphHashe: string | null): string {
   const a = art(p);
   return sha256(kanonisch({ klang: klangVon(p), graph: graphHashe, v: VORHOEREN_VERSION, loop: quelle.loop, art: typeof a === 'string' ? a : null,
-    transp: quelle.transponiere ?? 0, loops: quelle.loopsHash ?? null, renderer: quelle.renderer ?? '', starter: quelle.starter ?? null, kit: quelle.kit ?? '' }));
+    transp: quelle.transponiere ?? 0, loops: quelle.loopsHash ?? null, renderer: quelle.renderer ?? '', starter: quelle.starter ?? null, kit: quelle.kit ?? '',
+    ...(quelle.modus ? { modus: quelle.modus, bank_v: BANK_VERSION } : {}) }));
 }

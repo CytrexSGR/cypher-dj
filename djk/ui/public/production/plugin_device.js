@@ -14,6 +14,9 @@ export function oeffnePluginGeraet(ctx, s, wurzel = document, bau = { liste: bau
   const el = wurzel.createElement ? wurzel.createElement('div') : document.createElement('div');
   el.className = 'p-ins-popover p-geraet-plugin'; el.dataset.spur = s.id;
   const weg = geraetWeg(s.id);
+  // The paths are built from `weg` (/proj/spur/<id>/geraet), so the guard (tests/ui_aufrufer_pflicht.test.mjs) cannot see them:
+  // ui-ruft: GET /proj/spur/:spur/geraet/parameter
+  // ui-ruft: POST /proj/spur/:spur/geraet/param
   const holeListe = async () => alsListe(await ctx.holeGet(`${weg}/parameter`));
   const sende = (w) => ctx.holeJson(`${weg}/param`, { werte: w });
   const fehler = (r) => ctx.melde(ctx.antwortText(r), true);
@@ -61,6 +64,7 @@ let fensterAn = new Set();
 // opens the window of the plugin in the host, or closes it when this page opened it before
 export async function schaltePluginFenster(ctx, s) {
   const an = !fensterAn.has(s.id);
+  // ui-ruft: POST /proj/spur/:spur/geraet/fenster
   const r = await ctx.holeJson(`${geraetWeg(s.id)}/fenster`, { an });
   if (r.status !== 200) { ctx.melde(GERAET_FENSTER_TEXT[r.j?.fehler] ?? ctx.antwortText(r), true); return false; }
   if (r.j?.fenster) fensterAn.add(s.id); else fensterAn.delete(s.id);

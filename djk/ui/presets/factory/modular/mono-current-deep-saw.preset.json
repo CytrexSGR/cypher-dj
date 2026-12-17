@@ -5,7 +5,7 @@
  "geraet": "baukasten",
  "graph": "synth-mono",
  "werte": {
-  "knob1": 0.3,
+  "knob1": 0.35326,
   "knob2": 0.2,
   "knob3": 0.2857,
   "knob4": 0.4604,
@@ -14,7 +14,10 @@
   "knob14": 0.5,
   "knob20": 0.7539,
   "knob21": 0.517,
-  "knob64": 1.0
+  "knob64": 1.0,
+  "knob10": 0.0,
+  "knob26": 0.0,
+  "knob27": 0.0
  },
  "beschreibung": {
   "art": "bass",
@@ -39,7 +42,7 @@
   "synth-mono",
   "stromsvf-family"
  ],
- "notiz": "Measured by level on render, not heard yet (2026-12-08).",
+ "notiz": "Measured by level on render (2026-12-08); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): ungesetzte Regler greifen mit Startwerten: LFO auf Tonhöhe (ca. 3 ct Vibrato bei 1,4 Hz), LFO auf Cutoff 2,2 st und Rauschen 0,5 lassen den Grundton im Sub wackeln (6,9 ct Spitze-Spitze auf langen Noten) und machen den Bass unruhig -> Rauschen 0, LFO auf Cutoff 0,1 st, LFO auf Tonhöhe 0,001 st, Cutoff 221 -> 300 Hz.",
  "angelegt": "2026-12-08T00:00:00.000Z",
- "geaendert": "2026-12-08T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

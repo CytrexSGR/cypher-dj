@@ -26,7 +26,7 @@ export function presetsFuer(register, geraet) {
 /** The device page button in a plate's title bar (app.js appends it to `.fp-kopf` of every plate in #instrumente; one delegated listener finds it by GERAETEKNOPF). `an`: the page is open. */
 export const GERAETEKNOPF = '[data-fp-gross]';
 export function geraeteknopfHtml(an) {
-  return `<button type="button" class="fp-gross" data-fp-gross aria-pressed="${an ? 'true' : 'false'}" title="${an ? 'Close device page (Esc)' : 'Open device page'}" aria-label="${an ? 'Close device page' : 'Open device page'}">${an ? '&#10529;' : '&#10530;'}</button>`;
+  return `<button type="button" class="fp-gross tb tb-klein${an ? ' an' : ''}" data-fp-gross aria-pressed="${an ? 'true' : 'false'}" title="${an ? 'Close device page (Esc)' : 'Open device page'}" aria-label="${an ? 'Close device page' : 'Open device page'}">${an ? '&#10529;' : '&#10530;'}</button>`;
 }
 
 /** The id one step further in the list (wraps both ways). An unknown id gives the first for +1 and the last for -1; an empty list gives ''. */
@@ -44,12 +44,12 @@ export function kopfHtml({ titel, akzent, presets = [], aktiv = '', lernen = fal
   const gewaehlt = presets.find((p) => p.id === aktiv);
   const opts = presets.map((p) => `<option value="${esc(p.id)}"${p.id === aktiv ? ' selected' : ''}>${esc(p.herkunft === 'nutzer' ? `${p.name} (mine)` : p.name)}</option>`).join('');
   return `<div class="fp-presetzeile"${farbe} aria-label="${esc(`Presets of ${titel ?? ''}`)}">`
-    + '<button type="button" class="fp-knopf-klein" data-fp-zurueck aria-label="Previous preset" title="Previous preset">&lsaquo;</button>'
+    + '<button type="button" class="fp-knopf-klein tb tb-klein" data-fp-zurueck aria-label="Previous preset" title="Previous preset">&lsaquo;</button>'
     + '<span class="fp-etikett">PRESET</span>'
     + `<select class="fp-preset" aria-label="Preset"${presets.length ? '' : ' disabled'}>${opts}</select>`
-    + '<button type="button" class="fp-knopf-klein" data-fp-vor aria-label="Next preset" title="Next preset">&rsaquo;</button>'
-    + '<button type="button" class="fp-knopf-klein" data-fp-sichern title="Save the current knob values as a preset">SAVE</button>'
-    + (lernen ? `<button type="button" class="fp-knopf-klein${lernAn ? ' an' : ''}" data-fp-lernen aria-pressed="${lernAn ? 'true' : 'false'}" title="MIDI learn: click a control, then move a knob on your controller (right click forgets)">LEARN</button>` : '')
+    + '<button type="button" class="fp-knopf-klein tb tb-klein" data-fp-vor aria-label="Next preset" title="Next preset">&rsaquo;</button>'
+    + '<button type="button" class="fp-knopf-klein tb tb-klein" data-fp-sichern title="Save the current knob values as a preset">SAVE</button>'
+    + (lernen ? `<button type="button" class="fp-knopf-klein tb tb-klein${lernAn ? ' an' : ''}" data-fp-lernen aria-pressed="${lernAn ? 'true' : 'false'}" title="MIDI learn: click a control, then move a knob on your controller (right click forgets)">LEARN</button>` : '')
     + `<span class="fp-aktiv">${esc(gewaehlt?.name ?? '')}</span></div>`;
 }
 
@@ -161,7 +161,7 @@ export function raumKopfHtml(graph, kopieName = '') {
   return '<div class="fp-presetzeile fp-raumzeile" aria-label="Room of Cypher Space">'
     + '<span class="fp-etikett">ROOM</span>'
     + `<select class="fp-preset fp-raum" aria-label="Room">${opts}</select>`
-    + '<button type="button" class="fp-knopf-klein" data-fp-ir title="Load your own impulse response (a file of a sample folder, up to 2 s)">LOAD IR</button></div>';
+    + '<button type="button" class="fp-knopf-klein tb tb-klein" data-fp-ir title="Load your own impulse response (a file of a sample folder, up to 2 s)">LOAD IR</button></div>';
 }
 
 /** The command list that swaps the graph of the stage at `pos` of a strip: ONE `insert_setzen` that replaces the stage (`ersetzen`) and carries the six knob values

@@ -43,7 +43,7 @@ test('geaenderteIds: compares as the render key does (rounded), p never counts',
   assert.deepEqual(geaenderteIds(liste(), andereZiele), ['t2'], 'every target field counts, not only ton');
 });
 
-const e = (schluessel, o = {}) => ({ schluessel, slug: 'p1', clip_id: 'c1', quelle: 'a'.repeat(64), kurve: 'pyin-1.noten_hmm-1', maschine: 'teilton-2',
+const e = (schluessel, o = {}) => ({ schluessel, slug: 'p1', clip_id: 'c1', quelle: 'a'.repeat(64), kurve: 'pyin-1.noten_hmm-1', maschine: 'teilton-3',
   liste: [], bytes: 100, zeit: 1000, ...o });
 
 test('raeumePlan keeps the 3 newest per clip, then removes oldest first down to maxBytes, never a key in use', () => {

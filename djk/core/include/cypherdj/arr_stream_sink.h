@@ -21,6 +21,8 @@ class ArrStromSenke final : public ArrSenke {
   ArrStromSenke& operator=(const ArrStromSenke&) = delete;
 
   int64_t vorhalt() const noexcept override { return 0; }
+  // W2-G: the send pair of the stream while its flag is set (Erzeuger::block set it in this sub-block), else nullptr
+  const float* send(int spur, int s, int kanal) const noexcept override;
   void note(int, int64_t, uint8_t, uint8_t, bool) noexcept override {}
   void alle_aus(int, int64_t) noexcept override {}
   void transport_start(int, int64_t) noexcept override {}

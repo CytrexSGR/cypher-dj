@@ -1,4 +1,4 @@
-// cdj_noten: partial analysis of the engine `teilton-2` (a port of m21_k_teilton.py, BERICHT_teilton2.md section 8), the harmonic
+// cdj_noten: partial analysis of the engine `teilton-3` (a port of m21_k_teilton.py, BERICHT_teilton2.md section 8), the harmonic
 // resynthesis, the harmonic-to-residual ratio and the monophonic check (A2). Owned by task A5; the render (A6) builds on this header.
 #pragma once
 #include <complex>

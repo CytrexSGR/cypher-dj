@@ -132,7 +132,8 @@ function huellenDerLautstaerke(knoten: Zeile[], kanten: { von: string; nach: str
 }
 
 // ---- Wave 28 G1: modulation that is not tied to the tempo -------------------------------------------------------------------------------------------------
-const LFO_FORMEN = ['sine', 'triangle', 'saw', 'square', 'random', 'fall', 'fall3', 'mix3', 'rise3', 'noise'];
+const LFO_FORMEN = ['sine', 'triangle', 'saw', 'square', 'random', 'fall', 'fall3', 'mix3', 'rise3', 'noise', 'duck', 'duck_soft', 'chop4', 'chop4_fall',
+  'curve'];
 const FILTER_ARTEN = new Set(['ladder', 'svf', 'ms20', 'sem', 'diode', 'formant']);
 const FILTER_TOR = new Set(['cutoff', 'reso', 'form', 'antrieb', 'bass', 'vokal', 'versatz', 'q']);
 const OSZ_ARTEN = new Set(['saege', 'puls', 'dreieck', 'sinus']);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # cypher-dj: the one command of the package. Wraps djk-start, djk-stop and djk-starter; it replaces none of them.
 #
-#   cypher-dj start    real output on the default sink, Strudel, instruments, Baukasten streams
+#   cypher-dj start    real output on the default sink, the blocks of the autostart settings (default: Strudel, instruments, Baukasten streams)
 #   cypher-dj stop     djk-stop
 #   cypher-dj status   djk-start --zustand
 #   cypher-dj demo     open the starter project "demo" and play it
@@ -54,6 +54,14 @@ post() {
 # json_ok <body> <key>: true when the body is a JSON object and has key == true.
 json_ok() { printf '%s' "$1" | python3 -I -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get(sys.argv[1]) is True else 1)' "$2" 2>/dev/null; }
 
+# master_gesetzt: true when the audio output setting CYPHERDJ_MASTER has a value, in the environment or as a line of the owner's umgebung file
+# (the file djk-start reads, CYPHERDJ_UMGEBUNG or ~/.config/cypherdj/umgebung.env). Unset: the wrapper keeps choosing the pactl default sink.
+master_gesetzt() {
+  [ -n "${CYPHERDJ_MASTER:-}" ] && return 0
+  local f=${CYPHERDJ_UMGEBUNG:-$HOME/.config/cypherdj/umgebung.env}
+  [ -f "$f" ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?CYPHERDJ_MASTER=[[:space:]]*("[^"]+|'"'"'[^'"'"']+|[^"'"'"'[:space:]#])' "$f"
+}
+
 befehl_start() {
   if [ "${CYPHERDJ_UID:-$(id -u)}" = 0 ]; then
     echo "cypher-dj: do not run as root; start it as the user who will use the studio." >&2
@@ -65,12 +73,17 @@ befehl_start() {
   fi
   "$HIER/djk-starter" || echo "cypher-dj: djk-starter reported a problem, starting anyway" >&2
   local sink args
-  sink=$(pactl get-default-sink 2>/dev/null) || sink=""
-  args=(--strudel --instrumente --bk-stroeme)
-  if [ -n "$sink" ]; then
-    args=(--master "$sink:playback_F" --ohne-cue --ton-frei "${args[@]}")
+  args=(--autostart-vorgaben)   # the blocks come from the autostart settings; unset entries count as their defaults (strudel, instruments, bk streams)
+  if master_gesetzt; then
+    # audio.master is set (environment or umgebung file): djk-start takes the sink from it, the wrapper names none
+    args=(--ohne-cue --ton-frei "${args[@]}")
   else
-    echo "cypher-dj: no default sink found, starting with the silent sink (no sound reaches your speakers)."
+    sink=$(pactl get-default-sink 2>/dev/null) || sink=""
+    if [ -n "$sink" ]; then
+      args=(--master "$sink:playback_F" --ohne-cue --ton-frei "${args[@]}")
+    else
+      echo "cypher-dj: no default sink found, starting with the silent sink (no sound reaches your speakers)."
+    fi
   fi
   surge_da || args+=(--melodie baukasten --bass rb338)
   exec "$HIER/djk-start" "${args[@]}"

@@ -157,7 +157,10 @@ int main() {
     rest_ohne_sprung[ib++] = eg.rest_db;
     std::printf("Fall 2 (Gegenprobe nur auf der Rampe, %.0f BPM): %s rest %.1f dB (unter der Schwelle: die Rampe allein beweist nichts)\n", bpm,
                 cdj::null_urteil_text(eg.urteil), eg.rest_db);
-    PRUEF(eg.rest_db < cdj::NULL_SCHWELLE_DB && eg.rest_db > -115.0);
+    // floor lowered from -115 to -125 dB on 2026-12-15: the neutral channel strip no longer rotates the phase (isolator bypass, f1531d6f7), so the plain
+    // all-pass crest of about +5.4 dB is gone and the one-sample rest drops by 5.7 dB (-109.2 / -109.6 with the c6bbc3920 isolator, -114.9 / -115.4 now);
+    // the floor only says the counter-check measures a real rest above the float noise, Fall 1 stays at -200 dB and Fall 3 / 5 / 6 stay red
+    PRUEF(eg.rest_db < cdj::NULL_SCHWELLE_DB && eg.rest_db > -125.0);
   }
   for (double bpm : {128.0, 120.0}) {
     // 3. counter-check lane with the jump

@@ -408,16 +408,13 @@ export function hotcuesWieder(this: Oberflaeche, deck: number, f: Fassung): void
   if (n > 0) this.opt.log?.({ typ: 'hotcues_wieder', deck, anzahl: n, ...(von !== null ? { geerbt_von: von } : {}) });
 }
 // POST /deck/start {deck, ab?='takt', quell_beat?} (Plan Hand T5): synchron zum Master auf den Takt, ab der Takt-Eins der
-// Fassung (oder quell_beat). Politik 0: zu spät heißt verworfen, nicht verschoben. Für cypher auf offenem Deck gesperrt.
+// Fassung (oder quell_beat). Politik 0: zu spät heißt verworfen, nicht verschoben. Free for cypher on an open deck too (owner decision 2026-12).
 export async function deckStartStopp(this: Oberflaeche, start: boolean, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   if (!istOffenesDeck(d.deck)) return this.json(a, 400, { fehler: 'unbekanntes_deck' });
   const ab = d.ab ?? (start ? 'takt' : 'jetzt');
   if (typeof ab !== 'string' || !(ab in AB)) return this.json(a, 400, { fehler: 'ab' });
   const st = this.deckStand(d.deck);
   if (!st) return this.json(a, 409, { fehler: 'kein_kernstand' });
-  if (start && this.quelle() === 'cypher' && kanalOffen(this.stand.regler, pultContainerPfad[d.deck - 1])) {
-    return this.json(a, 409, { fehler: 'ziel_ungehoert', text: 'deck is open; starting it plays unheard material' });
-  }
   const q = d.quell_beat === undefined ? st.eins : d.quell_beat;
   if (typeof q !== 'number' || !Number.isFinite(q)) return this.json(a, 400, { fehler: 'quell_beat' });
   const basis = { id: Number(++this.id), quelle: this.quelle(), plan: this.planVon(), gruppe: '', hoerschein: '', deck: d.deck, ab_beat: this.abVon(ab) };

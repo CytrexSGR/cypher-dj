@@ -202,7 +202,8 @@ n("<[0,2,4] [0,2,4] [5,7,9] [5,7,9] [3,5,7] [3,5,7] [0,2,4] [0,2,4]>").scale("F3
 **Why it works:** three different chords over eight bars, each held for two. Two chords can be enough for a whole track; four is the
 usual maximum. The change comes every second bar, which leaves room for the groove and a new element at each change. The
 first and last chords are the root chord, so the loop closes and starts again with no jolt. Unequal lengths make it less
-predictable: hold one chord for four bars, the next for one.
+predictable: hold one chord for four bars, the next for one, and repeat that pattern so the listener
+can still count the change (H30).
 
 **Vary:** common four-chord loops in minor use the chords on the 1st, 6th, 4th and 5th degree (or 1st, 5th, 6th, 4th), one per
 bar; stretch one of them. A seventh on the second-last chord adds tension.
@@ -239,6 +240,9 @@ to stumble. Short, off the beat, or both.
 pulse against the kick. A syncopated figure (hits on 16th steps 2, 6, 8 and 12, say) has no such pulse, and a stab with no
 note on any beat gave the human no way to find the bar ("it keeps tripping me out of the beat"). Give a syncopated stab at
 least the downbeat, and check that its effect chain has no echo that is not tied to the tempo.
+
+Source: Snoman 2025, techno chords and stabs: a triad or seventh chord on the root, sampled or played as one key, or a four-bar
+pad time-compressed to a 1/16 or 1/8 note. For the studio that is the same short chord written by hand.
 
 ## H11: A pad under the track
 
@@ -711,3 +715,39 @@ n("<[0,2,4]>").scale("C3:major").clip(0.9)
 **Pitfall:** claiming just intonation for the whole piece. This is a fixed stack on the root of each played note; there is no tuning file or per-note tuning in the studio (no hit in `djk/hand` or `djk/hosts`), so a bass in equal temperament and a pure stab above it differ by a few cents. Use on a pad or stab, not as the tuning of the key. The 7/4 is 31 cents flat of the ET minor seventh, which clashes with any ET instrument holding that note.
 
 Source: van Heerden 2016, the harmonic series and its chords.
+
+## H30: Chords over a held bass note, and a harmonic rhythm you can count
+
+**When:** the progression needs more life but the bass must stay put, as in house; or the chord changes feel random.
+
+**Play:** the bass holds the tonic while the same few chords move above it, some of them inverted so the bass note stays in them:
+
+```strudel
+// key: A:minor
+// bars: 4
+// the bass holds A; the chords are Am, F over A, Am, Dm over A (each has A as its lowest tone)
+n("<[0,2,4] [0,2,5] [0,2,4] [0,3,5]>").scale("A3:minor")
+```
+
+```strudel
+// key: A:minor
+// bars: 1
+n("0*4").scale("A1:minor").clip(0.9)
+```
+
+**Why it works:** an inversion has the same notes as its chord, so it adds variety without wandering far from the last chord, and the
+held tonic or dominant ties the changes together. Harmonic rhythm, the pacing of the chord changes, should be symmetrical so the
+listener can predict when the next change comes: for example two chords in the first bar, one in the second, two in the third, one in
+the fourth, or one chord per bar, or two per bar. The chords may surprise; the moment they change should not.
+
+**Vary:** a suspension: the middle tone of a chord moves up one scale step for a bar (`[0,3,4]` for Am, the third lifted to the
+fourth) and must return to the plain chord, or the tension never resolves. A seventh on the fifth degree makes it pull hard
+toward the tonic; going to another chord instead of the tonic is the twist.
+
+**Check:** `jam {}` shows `periode_takte: 4` and the lowest note of every chord is the bass note. Count the chord changes per bar:
+they repeat every four bars.
+
+**Pitfall:** a suspension that never resolves, or a pedal note that is not in the chord above it for more than a beat (that is a
+different, harder sound; write it on purpose).
+
+Source: Snoman 2025, harmonic function: inversions, suspensions, sevenths and harmonic symmetry.

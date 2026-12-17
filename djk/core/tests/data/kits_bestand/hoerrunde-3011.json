@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "name": "hoerrunde-3011",
+ "klaenge": [
+  {
+   "note": 36,
+   "name": "rb338-alt",
+   "datei": "36.f32",
+   "frames": 384000
+  },
+  {
+   "note": 37,
+   "name": "rb338-neu",
+   "datei": "37.f32",
+   "frames": 384000
+  },
+  {
+   "note": 38,
+   "name": "808-alt",
+   "datei": "38.f32",
+   "frames": 336000
+  },
+  {
+   "note": 39,
+   "name": "808-neu",
+   "datei": "39.f32",
+   "frames": 336000
+  }
+ ]
+}

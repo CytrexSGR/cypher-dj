@@ -602,7 +602,7 @@ def test_melodie_baukasten_ohne_bundle_ist_ein_aufruffehler(tmp_path):
 def test_melodie_unbekannt_nennt_baukasten(tmp_path):
     env, _, _ = _attrappen(tmp_path)
     r = _lauf(env, "--melodie", "zauber")
-    assert r.returncode == 2 and "surge, fluegel or baukasten" in r.stderr, r.stderr
+    assert r.returncode == 2 and "surge, fluegel, baukasten or plugin:" in r.stderr, r.stderr
 
 
 # 1.9 U3 (acceptance run u3-abnahme-1): the first start of instance d with --arr1 --arr2 stopped with "wirt arr2: own port ...:audio-out1 missing

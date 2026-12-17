@@ -10,12 +10,45 @@ import type { Regler } from './catalog.ts';
 import { KATALOG } from './catalog.ts';
 import { eintragsArt, zielArt } from '../learn/targets.ts';
 import type { Neu } from '../learn/store.ts';
-import type { Preset } from './preset_store.ts';
+import type { ControllerPresets, InstrumentEintrag, InstrumentPreset, Preset } from './preset_store.ts';
 
 export interface Uebersprungen { regler: string; grund: 'regler_unbekannt' | 'ziel_ungueltig' | 'doppelt' | 'ziel_vergeben' }
 export interface Aufgeloest { eintraege: Neu[]; uebersprungen: Uebersprungen[] }
 
 const reglerVon = (modell: string): readonly Regler[] => KATALOG.find((k) => k.id === modell)?.regler ?? [];
+
+const knoepfeVon = (modell: string): readonly Regler[] => reglerVon(modell).filter((r) => r.art === 'knob').sort((a, b) => a.zeile - b.zeile || a.spalte - b.spalte);
+const ENC = /^Enc ([1-9][0-9]?)$/;
+
+/**
+ * The preset of `quelle` (a model with factory presets, the Launch Control 3) as a preset of `modell`: `Enc n` becomes the n-th knob of `modell` (Launchkey: `Knob n`),
+ * for n up to the number of its knobs; everything else (buttons, encoders beyond) is dropped. Programs and pages keep their names, order and page, so the program
+ * that Page steps on the LC3 is the same one the Launchkey follows. The target and the knob number stay as the original has them.
+ */
+export function leihe(preset: InstrumentPreset, modell: string): InstrumentPreset {
+  const knoepfe = knoepfeVon(modell);
+  const um = (l: InstrumentEintrag[]): InstrumentEintrag[] => l.flatMap((z) => {
+    const m = ENC.exec(z.regler), r = m ? knoepfe[Number(m[1]) - 1] : undefined;
+    return r ? [{ regler: r.name, knopf: z.knopf }] : [];
+  });
+  return {
+    ...preset, modell, eintraege: um(preset.eintraege),
+    ...(preset.seiten ? { seiten: Object.fromEntries(Object.entries(preset.seiten).map(([id, l]) => [id, um(l)])) } : {}),
+    ...(preset.programme ? { programme: preset.programme.map((p) => ({ ...p, eintraege: um(p.eintraege) })) } : {}),
+  };
+}
+
+/**
+ * The instrument preset of (model, graph), as `ControllerPresets.findeInstrument` gives it; a model that has none of its own and names a `leiht_von` model in the
+ * catalogue gets that model's preset of the graph through `leihe` (id `leih:<id of the lent preset>`). Null when neither has one: the caller takes the bank.
+ */
+export function findePreset(presets: ControllerPresets, modell: string, graph: string): { id: string; herkunft: 'werk' | 'nutzer'; preset: InstrumentPreset } | null {
+  const eigen = presets.findeInstrument(modell, graph);
+  if (eigen) return eigen;
+  const von = KATALOG.find((k) => k.id === modell)?.leiht_von;
+  const fremd = von ? presets.findeInstrument(von, graph) : null;
+  return fremd ? { id: `leih:${fremd.id}`, herkunft: fremd.herkunft, preset: leihe(fremd.preset, modell) } : null;
+}
 
 /** The learn entry of a control on a target, or null when the control cannot drive the target. */
 function eintrag(r: Regler, pfad: string, daw: boolean, stufen?: number): Neu | null {

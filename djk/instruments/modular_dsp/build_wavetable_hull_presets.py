@@ -38,7 +38,7 @@ for graph, name, k, (art, unter, char, genre, eins, en), text in P:
     doc = {"schema": 1, "name": f"{graph.split('-')[1].capitalize()} {name}", "geraet_typ": "instrument", "geraet": "baukasten", "graph": graph,
            "werte": {f"knob{n}": v for n, v in sorted(k.items())},
            "beschreibung": {"art": art, "unterart": unter, "charakter": char, "genre": genre, "einsatz": eins, "energie": en, "text": text},
-           "tags": [graph, "wave-envelope"], "notiz": "Measured by level on render, not yet heard (2026-11-11).",
+           "tags": [graph, "wave-envelope"], "notiz": "Measured by level on render (2026-11-11); auditioned by the owner 2026-12-16 (Hoerbank).",
            "angelegt": "2026-11-11T00:00:00.000Z", "geaendert": "2026-11-11T00:00:00.000Z"}
     (ZIEL / f"{slug}.preset.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
 print(len(P), "presets in", ZIEL)

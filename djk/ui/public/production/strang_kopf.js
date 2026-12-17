@@ -8,7 +8,7 @@ export function baueStrangKopf(id, handler, doc = document) {
   const el = doc.createElement('div');
   el.className = 'p-arr-strang'; el.dataset.strang = id; el.setAttribute('role', 'group');
   el.innerHTML = '<span class="p-arr-farbe"></span><span class="p-strangname"></span>'
-    + '<button class="p-lane" type="button" aria-pressed="false" title="Automation lanes of this strip">A</button>';
+    + '<button class="p-lane tb" type="button" aria-pressed="false" title="Automation lanes of this strip">A</button>';
   el.querySelector('.p-lane').addEventListener('click', () => handler.lane?.(id));
   return el;
 }

@@ -232,3 +232,30 @@ test('a refused learned jump is counted ohne_wirkung end to end (page function a
   await still();
   assert.deepEqual(b.w.zaehler(), { ausgefuehrt: 0, abgelehnt: 0, ohne_wirkung: 1 });
 });
+
+// Drum rack W1-F: a CC on strom/<n>/rack/<key> goes to the learn side of the rack with the raw value 0..127.
+function rackAufbau(ok = true) {
+  const griffe = [], log = [];
+  const w = new LernzielWeiterleitung({ deck: () => undefined, log: (z) => log.push(z), rack: () => ({ greife: (...a) => { griffe.push(a); return ok; } }) });
+  return { w, griffe, log };
+}
+
+test('a rack target hands the raw CC value to greife for every value, 0 included, and counts a gesture once', () => {
+  const x = rackAufbau();
+  for (const v of [0, 64, 127]) x.w.ereignis(...ziel('strom/1/rack/halbton', v));
+  x.w.ereignis(...ziel('strom/2/rack/pad', 5));
+  assert.deepEqual(x.griffe, [['strom/1/rack/halbton', 0], ['strom/1/rack/halbton', 64], ['strom/1/rack/halbton', 127], ['strom/2/rack/pad', 5]]);
+  assert.deepEqual(x.w.zaehler(), { ausgefuehrt: 2, abgelehnt: 0, ohne_wirkung: 0 });
+});
+
+test('a rack target that greife refuses counts as refused once per gesture; a throw is logged and never leaves the hook', () => {
+  const x = rackAufbau(false);
+  for (const v of [1, 2, 3]) x.w.ereignis(...ziel('strom/1/rack/halbton', v));
+  assert.deepEqual(x.w.zaehler(), { ausgefuehrt: 0, abgelehnt: 1, ohne_wirkung: 0 });
+  const log = [];
+  const bos = new LernzielWeiterleitung({ deck: () => undefined, log: (z) => log.push(z), rack: () => ({ greife: () => { throw new Error('boom'); } }) });
+  assert.doesNotThrow(() => bos.ereignis(...ziel('strom/1/rack/halbton', 10)));
+  assert.equal(log[0].typ, 'lernziel_fehler');
+  const ohne = new LernzielWeiterleitung({ deck: () => undefined, log: () => {} });
+  assert.doesNotThrow(() => ohne.ereignis(...ziel('strom/1/rack/halbton', 10)), 'no rack area: nothing happens');
+});

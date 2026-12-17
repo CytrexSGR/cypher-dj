@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { handQuelle } from './support/hand_source.mjs';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -162,7 +163,7 @@ test('the schema and the description', async (t) => {
   assert.deepEqual(x.inputSchema.properties.platz.enum, ['A', 'B', 'C', 'D']);
   assert.deepEqual(x.inputSchema.properties.schritt.enum, ['fein', 'normal', 'grob']);
   for (const wort of ['Baukasten', 'does not write the project', 'one undo step', 'measured', 'listen', 'places', 'runde_veraltet', 'keine_runde', 'subtle', 'clear', 'strong', 'COMPARE', 'vergleich_steht', '30 s']) {
-    assert.ok(x.description.includes(wort), `the description names ${wort}`);
+    assert.ok(voll(x).includes(wort), `the description names ${wort}`);
   }
 });
 

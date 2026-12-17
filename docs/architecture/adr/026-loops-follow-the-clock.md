@@ -33,7 +33,7 @@ clock was already the master tempo (the Strudel streams followed it), only not e
 - The consequence from ADR 025 "loops silent at tempo ≠ 128" is lifted; `/e/loop` status 5 is no longer reported.
 - A recording made at ≠ 128 BPM is interpolated twice (resampling, then varispeed). Measured on a sine: deviation
   2·10⁻⁵ after the resampling.
-- The sound fidelity of the varispeed path (Catmull-Rom) is calculated, not heard: signal-to-noise ratio at 130 BPM
+- The sound fidelity of the varispeed path (Catmull-Rom) is calculated; the varispeed path was heard on the decks 2026-10-06 ("yes, that fits"), the loop-box fidelity is not separately judged: signal-to-noise ratio at 130 BPM
   about 47 dB at 5 kHz, 27 dB at 10 kHz, 15 dB at 15 kHz (code review F2, `~/messungen/2026-09-30-tempo-folgen/code-review.md`);
   at 128 BPM bit-exact. Measured are phase and tempo of the box, not its high-frequency picture. If it does not suffice
   for Andreas' ear: longer interpolator (windowed sinc) in `spiele_frei`.

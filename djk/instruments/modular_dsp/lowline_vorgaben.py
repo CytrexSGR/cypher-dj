@@ -25,7 +25,7 @@ STUETZEN_D1 = [
 # ---- [D16] resonance: knob 0..1 -> damping (2 strongly damped, 0 stability limit, negative = self-oscillation) -----------------------
 # default [D16], not measured at a device
 DAEMPFUNG_D16 = [(0.0, 2.0), (0.25, 1.41), (0.5, 0.82), (0.75, 0.235), (0.85, 0.0), (1.0, -0.35)]
-VK_D16 = 1.0              # default [D16], not measured at a device: limiter v_k * tanh(v / v_k) of the resonance feedback
+VK_D16 = 0.4              # default [D16] (0.4 since 2026-12-16, was 1.0: bass loss at full resonance), not measured at a device: limiter v_k * tanh(v / v_k) of the resonance feedback
 
 # ---- RC envelope range: tau = (2.2 k + 250 k * x) * 5.6 uF, x = knob 0..1 (linear in the resistance) -------------------------------
 TAU_LO = 0.01232          # 12.32 ms, from the circuit values of the build file

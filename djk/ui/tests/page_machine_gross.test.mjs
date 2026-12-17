@@ -17,13 +17,14 @@ let stand, standNr = 0;
 const LAGE = [{ typ: 'maschine', gruppe: 'g1' }, { typ: 'maschine', gruppe: 'g2' }, { typ: 'leer' }, { typ: 'leer' }];
 const warte = async () => { for (let i = 0; i < 20; i++) await new Promise((ok) => setImmediate(ok)); };
 const frisch = () => { attrappe.anrufe.length = 0; };
-const posts = () => attrappe.anrufe.filter((a) => a.methode === 'POST').map((a) => [a.url, a.koerper]);
+const posts = () => attrappe.anrufe.filter((a) => a.methode === 'POST' && a.url !== '/controller/fokus').map((a) => [a.url, a.koerper]);
+const fokusPosts = () => attrappe.anrufe.filter((a) => a.methode === 'POST' && a.url === '/controller/fokus').map((a) => a.koerper);
 const platzKnoten = (n) => attrappe.body.querySelectorAll(`section.maschplatz[data-maschine="${n}"]`)[0];
 const gross = (n) => platzKnoten(n).querySelectorAll('button.ma-gross')[0];
 const overlays = () => attrappe.body.querySelectorAll('.ma-overlay');
 const panel = () => attrappe.body.querySelectorAll('.ma-panel')[0];
 const pq = (s) => panel().querySelectorAll(s);
-let dokTasten, ansicht, platz, zustand, live;
+let dokTasten, ansicht, platz, zustand, live, fokusSender;
 const taste = (key) => { for (const f of [...dokTasten]) f({ key, target: attrappe.body, preventDefault() {}, stopPropagation() {} }); };
 
 before(async () => {
@@ -47,6 +48,7 @@ before(async () => {
   live = (await import('../public/live_view.js')).live;
   ansicht = await import('../public/slots_view.js');
   platz = await import('../public/maschine/platz.js');
+  fokusSender = (await import('../public/controller_fokus.js')).fokus;
   zustand.regler = {};
   live.projekt = { gruppen: [{ id: 'g1', name: 'Drums', maschine: { typ: 'rb338', raster: 'takt' } }, { id: 'g2', name: 'Lead', maschine: { typ: 'takt16', raster: '1' } }],
     spuren: Array.from({ length: 16 }, (_, i) => ({ id: `t${i + 1}`, nr: i + 1, ausgang: { art: 'gruppe', id: 'g2' }, mzellen: Array(16).fill(null), geraet: { art: 'intern', name: 'bk', graph: 'takt-stimme', parameter: {} } })) };
@@ -179,7 +181,6 @@ test('live knob turns of the pop-up go to POST /maschine/live with place, track 
   taste('Escape');
   gross(2).click(); await warte();
   pq('button.ma-spur')[4].click();
-  pq('button.tk-pseite[data-pseite="fltr"]')[0].click();
   frisch();
   const tk = pq('.tk-knopf[data-regler="k11"]')[0];
   tk.dispatch('pointerdown', { clientY: 100, pointerId: 1 }); tk.dispatch('pointermove', { clientY: 80 }); tk.dispatch('pointerup', {}); await warte();
@@ -306,5 +307,37 @@ test('frame COPY copies a row', async () => {
   k('CLEAR').click();
   pq('button.ma-muster[data-muster="6"]')[0].click(); await warte();
   assert.deepEqual(posts(), [['/maschine/muster', { platz: 1, aktion: 'leeren', muster: 6 }]]);
+  taste('Escape');
+});
+
+test('the pop-up makes the chosen track the controller focus: on open, on a track key, on a touch of the face', async () => {
+  fokusSender.vomServer({ fokus: null }); frisch();
+  platz.maschinenSeite(2).spur = 1;
+  gross(2).click(); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's1' }], 'opening reports the chosen track at once');
+  frisch(); pq('button.ma-spur')[4].click(); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's5' }], 'a track key of the frame reports that track');
+  frisch(); pq('.ma-face')[0].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [], 'a touch on the face names the same track: nothing new');
+  pq('button.ma-spur')[1].click(); await warte();
+  frisch(); fokusSender.vomServer({ fokus: null });
+  pq('.ma-face')[0].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's2' }], 'after the server lost it, a touch on the face brings it back');
+  taste('Escape');
+});
+
+test('the pop-up: a touch on the head or the pattern keys of the frame reports the chosen track too; a track key press reports nothing before its click', async () => {
+  fokusSender.vomServer({ fokus: null }); frisch();
+  platz.maschinenSeite(2).spur = 3;
+  gross(2).click(); await warte();
+  frisch(); fokusSender.vomServer({ fokus: null });
+  pq('.ma-kopf')[0].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's3' }], 'a touch on the head reports the chosen track');
+  frisch(); fokusSender.vomServer({ fokus: null });
+  pq('button.ma-muster')[0].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [{ spur_id: 's3' }], 'a touch on a pattern key reports it as well');
+  frisch(); fokusSender.vomServer({ fokus: null });
+  pq('button.ma-spur')[4].dispatch('pointerdown', { pointerId: 1 }); await warte();
+  assert.deepEqual(fokusPosts(), [], 'a track key reports its own track on the click, not the old one on the press');
   taste('Escape');
 });

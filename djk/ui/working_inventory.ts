@@ -4,7 +4,8 @@
 // Audiodateien, die der Kern lädt (basis.f32, oder die vier Stems, wenn analyse_quelle = stems, §4.4), in
 // <arbeitsbestand>/.kopie-<pid>-<n>; jede Audiodatei wird beim Kopieren gegen Größe (frames · 2 · 4) und sha256 aus
 // fassung.json geprüft (§13.2); sichtbar wird die Fassung erst per rename des ganzen Ordners. Bei jedem Fehler wird der
-// .kopie-Ordner entfernt: es bleibt keine halbe Kopie liegen. Kein Entladen und kein Löschen fertiger Fassungen.
+// .kopie-Ordner entfernt: es bleibt keine halbe Kopie liegen. Fertige Fassungen löscht nur raeumeFassungen (see the end of the file):
+// versions that no deck holds and that are not among the most recently loaded ones up to a byte cap.
 // Pad shots (spec 3.7): the cutter adds schuesse/<nr>.f32 and a list entry to a version of the store at any time. They are copied
 // with the version, each checked against size and sha256 of its entry; a shot that is new to a version already in the working
 // stock is copied alone (shot file first, then the list, each by rename), and the copy of fassung.json follows the store's.
@@ -35,6 +36,10 @@ interface FassungKopf {
 const STEMS = ['drums', 'bass', 'vocals', 'other'] as const;
 const PRAEFIX = '.kopie-';
 let zaehler = 0;
+// Marks a version as loaded just now: the mtime of its fassung.json is the recency the clean-up goes by (best effort).
+function touch(ziel: string): void {
+  try { const t = new Date(); fs.utimesSync(path.join(ziel, 'fassung.json'), t, t); } catch { /* read-only or gone: the clean-up sees the old mtime */ }
+}
 const laufend = new Map<string, Promise<KopieErgebnis>>();
 
 // Wie Plan 36 bestand_index.ts: 128000_r1
@@ -179,7 +184,10 @@ async function kopiere(bestand: string, arbeitsbestand: string, material_id: str
   const ms = () => Number((process.hrtime.bigint() - t0) / 1000000n);
   if (fs.existsSync(ziel)) {
     const st = stand(ziel, roh, dateien, schuesse);
-    if (st === 'da') return { ordner: ziel, kopiert: false, bytes: 0, dauer_ms: ms(), mit_stems, schuesse_neu: 0 };
+    if (st === 'da') {
+      touch(ziel);   // a load of a version that is already there makes it the most recently loaded one
+      return { ordner: ziel, kopiert: false, bytes: 0, dauer_ms: ms(), mit_stems, schuesse_neu: 0 };
+    }
     if (st === 'anders') throw new KopieFehler('pruefung', `${ziel} liegt schon da, aber anders als ${quelle}`);
     const fehlen = schuesse.filter((d) => !groesseOk(ziel, d));
     const bytes = await ergaenze(quelle, ziel, arbeitsbestand, roh, fehlen);
@@ -234,4 +242,62 @@ export function raeumeAuf(arbeitsbestand: string): number {
     n++;
   }
   return n;
+}
+
+export const FASSUNGEN_DECKEL = 1_000_000_000;   // bytes of unheld versions the stock keeps (the most recently loaded first)
+export const fassungsSchluessel = (material_id: string, basis_bpm: number, fassung: number): string =>
+  `${material_id}|${fassungsName(basis_bpm, fassung)}`;
+
+function ordnerBytes(ordner: string): number {
+  let n = 0;
+  for (const e of fs.readdirSync(ordner, { withFileTypes: true })) {
+    const p = path.join(ordner, e.name);
+    try { n += e.isDirectory() ? ordnerBytes(p) : fs.statSync(p).size; } catch { /* vanished: counts nothing */ }
+  }
+  return n;
+}
+
+export interface RaeumErgebnis { geloescht: string[]; bytes: number; behalten: number }
+
+// Drops finished versions that no deck holds (`haltend`: keys of fassungsSchluessel) and that are not among the most recently loaded ones.
+// Held versions always stay (a version that carries pad shots counts as held: shots are fired without a deck). Of the others the newest (mtime of fassung.json, touched by every load) stay while held + recent fit `deckel`
+// bytes; the rest goes. A version that is being copied right now is never touched. Material folders left empty go too.
+export function raeumeFassungen(arbeitsbestand: string, haltend: ReadonlySet<string>, deckel: number = FASSUNGEN_DECKEL): RaeumErgebnis {
+  interface V { mid: string; name: string; ordner: string; bytes: number; mtime: number; gehalten: boolean }
+  const alle: V[] = [];
+  let ids: string[] = [];
+  try { ids = fs.readdirSync(arbeitsbestand); } catch { return { geloescht: [], bytes: 0, behalten: 0 }; }
+  for (const mid of ids) {
+    if (mid.startsWith('.')) continue;   // .kopie-* are the business of raeumeAuf
+    let namen: string[] = [];
+    try { namen = fs.readdirSync(path.join(arbeitsbestand, mid, 'fassungen')); } catch { continue; }
+    for (const name of namen) {
+      if (!/^\d+_r\d+$/.test(name)) continue;
+      const ordner = path.join(arbeitsbestand, mid, 'fassungen', name);
+      let mtime: number;
+      try { mtime = fs.statSync(path.join(ordner, 'fassung.json')).mtimeMs; } catch { continue; }   // no fassung.json: not ours to judge
+      const imFlug = [...laufend.keys()].some((k) => k === `${arbeitsbestand}|${mid}/${name}`);
+      // a pad shot is fired without a deck and the core reads schuesse/<nr>.f32 at fire time: a version carrying shots counts as held
+      const mitSchuessen = (() => { try { return fs.readdirSync(path.join(ordner, 'schuesse')).some((f) => f.endsWith('.f32')); } catch { return false; } })();
+      alle.push({ mid, name, ordner, bytes: ordnerBytes(ordner), mtime, gehalten: imFlug || mitSchuessen || haltend.has(`${mid}|${name}`) });
+    }
+  }
+  let frei = deckel - alle.filter((v) => v.gehalten).reduce((s, v) => s + v.bytes, 0);
+  const behalten = new Set<V>(alle.filter((v) => v.gehalten));
+  for (const v of alle.filter((x) => !x.gehalten).sort((a, b) => b.mtime - a.mtime)) {
+    if (v.bytes > frei) break;   // the recent ones stay contiguous: no older version slips in behind a big newer one
+    frei -= v.bytes;
+    behalten.add(v);
+  }
+  const erg: RaeumErgebnis = { geloescht: [], bytes: 0, behalten: behalten.size };
+  for (const v of alle) {
+    if (behalten.has(v)) continue;
+    fs.rmSync(v.ordner, { recursive: true, force: true });
+    erg.geloescht.push(`${v.mid}/${v.name}`);
+    erg.bytes += v.bytes;
+    for (const leer of [path.join(arbeitsbestand, v.mid, 'fassungen'), path.join(arbeitsbestand, v.mid)]) {
+      try { fs.rmdirSync(leer); } catch { /* not empty: stays */ }
+    }
+  }
+  return erg;
 }

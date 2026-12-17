@@ -5,16 +5,16 @@
  "geraet": "baukasten",
  "graph": "fx-feinpitch",
  "werte": {
-  "knob1": 0.5,
+  "knob1": 0.45,
   "knob10": 0.8654,
   "knob11": 0.0,
   "knob12": 0.0,
   "knob2": 0.5,
-  "knob3": 0.5263,
-  "knob4": 0.5263,
+  "knob3": 0.5,
+  "knob4": 0.5,
   "knob5": 0.09,
-  "knob6": 0.13,
-  "knob7": 0.3,
+  "knob6": 0.2,
+  "knob7": 0.2,
   "knob8": 0.3471,
   "knob9": 0.0
  },
@@ -36,12 +36,12 @@
    "intro"
   ],
   "energie": 2,
-  "text": "A 14 cent up, B 14 cent down, 18 and 26 ms, a slow 3 cent drift, mix 50 %; a wide double without chorus wobble that fattens a vocal or a lead."
+  "text": "A 12 cent up, B 12 cent down, 18 and 26 ms, a slow 2 cent drift, mix 45 %; a wide double without chorus wobble that fattens a vocal or a lead."
  },
  "tags": [
   "fx-feinpitch"
  ],
- "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "notiz": "Set by the knob ranges of the graph (2026-12-05); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Delay B stand auf Stufe 0 (18 ms) statt der beschriebenen 26 ms, beide Seiten also gleich lang; dazu 14 Cent Verstimmung und 50 % Mix, was einen deutlichen Schwebungs-Wobbel (Pegelschwankung 1,6 dB) und wenig Raumtiefe brachte -> Delay B auf 26 ms, Verstimmung 12 Cent, Drift 2 Cent, Mix 0,45 (Pegelschwankung 1,3 dB, Doppler weicher).",
  "angelegt": "2026-12-05T00:00:00.000Z",
- "geaendert": "2026-12-05T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

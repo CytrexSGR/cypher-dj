@@ -1,8 +1,9 @@
 // Machine frame model (pure): what the frame draws from the stand of GET /maschine/stand. No DOM, no fetch.
 import { RASTER, farbeVon } from '../loopdeck/model.js';
+import { schrittBeats } from './schritt_grid.js';
 
 export const RASTER_M = [...RASTER, ['ende', 'END']];
-export const TYP_WORT = { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', frei: 'FREE BOX' };
+export const TYP_WORT = { rb338: 'RB-338', takt16: 'TAKT-16', lowline: 'LOWLINE', rawline: 'RAWLINE', frei: 'FREE BOX' };
 
 const leerLauf = () => ({ muster: null, ab_beat: 0, wartend: null, durchlauf: null, aendert: false });
 
@@ -75,16 +76,36 @@ export function werteEreignis(stand, f) {
   return geaendert;
 }
 
-// Event {platz, spur: 1..n, aufnahme: null | {modus, offen, schritte}}: the recording take of one unit (REC armed, notes waiting for their flush, undo depth).
-// True when something changed.
+// Event {platz, spur: 1..n, aufnahme: null | {modus, offen, schritte, quant, start, ab_beat, einzaehl, pass, geister, klick}, letzter_take}: the recording take of one unit
+// (REC armed, notes waiting for their flush, undo depth, the play-in setting in force, the count-in number, the notes played and not written yet).
+// The whole take is kept: the play-in bar and the step views read it. True when something changed.
 export function aufnahmeEreignis(stand, f) {
   const s = stand?.[String(f?.platz)]?.spuren?.[Number(f?.spur) - 1];
   const a = f?.aufnahme;
   if (!s || a === undefined || (a !== null && typeof a !== 'object')) return false;
-  const neu = a === null ? null : { modus: a.modus, offen: a.offen, schritte: a.schritte };
-  if (JSON.stringify(s.aufnahme ?? null) === JSON.stringify(neu)) return false;
-  s.aufnahme = neu;
-  return true;
+  const neu = a === null ? null : { ...a };
+  let geaendert = false;
+  // `letzter_take`: the unit keeps a take that QUANT LETZTE / UNDO PASS can still work on (it outlives the take itself)
+  if (typeof f.letzter_take === 'boolean' && s.letzter_take !== f.letzter_take) { s.letzter_take = f.letzter_take; geaendert = true; }
+  if (JSON.stringify(s.aufnahme ?? null) !== JSON.stringify(neu)) { s.aufnahme = neu; geaendert = true; }
+  return geaendert;
+}
+
+// Event {platz, spur: 1..n, einspiel: {quant: {raster, staerke, swing, vel}, start, klick}}: the play-in setting of one unit (it outlives a take). The click is one
+// switch of the whole studio, so every unit of every machine takes it. True when something changed.
+export function einspielEreignis(stand, f) {
+  const e = stand?.[String(f?.platz)], s = e?.spuren?.[Number(f?.spur) - 1], n = f?.einspiel;
+  if (!s || !n || typeof n !== 'object') return false;
+  const neu = { quant: { ...(n.quant ?? {}) }, start: n.start, klick: n.klick === true };
+  let geaendert = false;
+  if (JSON.stringify(s.einspiel ?? null) !== JSON.stringify(neu)) { s.einspiel = neu; geaendert = true; }
+  for (const x of Object.values(stand)) {
+    for (const t of x?.spuren ?? []) {
+      if (t === s || !t.einspiel || t.einspiel.klick === neu.klick) continue;
+      t.einspiel = { ...t.einspiel, klick: neu.klick }; geaendert = true;
+    }
+  }
+  return geaendert;
 }
 
 // Event {platz, kette: {maschine, spuren}, fehler?, text?}: the chain state of one machine ({muster: [..], pos} or null for the machine and each unit).
@@ -113,11 +134,11 @@ export function bearbeitZiel(lauf, gewaehlt, editMuster) {
   return lauf?.wartend?.muster ?? lauf?.muster ?? editMuster;
 }
 
-// Running light: the 0-based step the playing cell is at, or null (swing ignored).
+// Running light: the 0-based step the playing cell is at, or null (swing ignored). The step is the cell's `schritt` (default 1/16).
 export function laufSchritt(lauf, zelle, beat) {
   if (!lauf || lauf.muster == null || !zelle || beat == null || !Number.isFinite(beat)) return null;
   if (beat < lauf.ab_beat) return null;
-  const P = zelle.laenge_beats / (zelle.tempo_faktor ?? 1), L = zelle.laenge_beats * 4;
+  const P = zelle.laenge_beats / (zelle.tempo_faktor ?? 1), L = zelle.laenge_beats / schrittBeats(zelle);   // L = steps of the cell: 4 per beat at 1/16
   if (!(P > 0)) return null;
   return Math.floor((((beat - lauf.ab_beat) % P + P) % P) / P * L);
 }

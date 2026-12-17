@@ -5,6 +5,7 @@ import { layoutSchichten } from './layout.js';
 import { graphAblehnung } from '../graph_ablehnung.js';
 import { latenzGrund } from '../effects.js';
 import { esc } from '../util.js';
+import { knopfSvgText } from '../bedien/button.js';   // the master knob
 
 export const GRAPH_TEXT = {
   pult: 'Console',
@@ -195,11 +196,10 @@ export function svgText(antwort, platzNamen = {}) {
     teile.push(`<text class="g-kopf" x="${x0}" y="-8">${GRAPH_TEXT.knoepfe}</text>`);
     regler.forEach((k, i) => {
       const y = i * (KNOPF_SPALTE.h + 4), w = k.info?.wert;
-      const balken = Number.isFinite(w) ? Math.max(0, Math.min(1, w)) * (KNOPF_SPALTE.b - 16) : 0;
       teile.push(`<g class="g-knopf" data-id="${esc(k.id)}"><rect x="${x0}" y="${y}" width="${KNOPF_SPALTE.b}" height="${KNOPF_SPALTE.h}" rx="5"/>`
         + `<text class="g-name" x="${x0 + 8}" y="${y + 13}">${esc(kurz(k.name, 18))}</text>`
-        + `<text class="g-wert-k" x="${x0 + KNOPF_SPALTE.b - 8}" y="${y + 13}" text-anchor="end">${Number.isFinite(w) ? zahl(w) : '–'}</text>`
-        + `<rect class="g-balken" x="${x0 + 8}" y="${y + 21}" width="${balken}" height="3" rx="1.5"/></g>`);
+        + `<text class="g-wert-k" x="${x0 + KNOPF_SPALTE.b - 40}" y="${y + 13}" text-anchor="end">${Number.isFinite(w) ? zahl(w) : '–'}</text>`
+        + `${knopfSvgText(w, { x: x0 + KNOPF_SPALTE.b - 32, y: y + 3, groesse: 24 })}</g>`);   // the value as the master knob (read-only)
     });
   }
   const reglerHoehe = regler.length * (KNOPF_SPALTE.h + 4);

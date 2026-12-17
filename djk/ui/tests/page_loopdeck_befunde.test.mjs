@@ -130,19 +130,16 @@ test('I2: the stand event of the stream (reconnect) reads the loop deck stand ag
   assert.equal(a.anrufe.filter((c) => c.url === '/loopdeck/stand').length, vorher + 1);
 });
 
-test('I3: the export row reads the stand once when no loop place is shown, and the L1/L2 toggle then works', async () => {
+test('I3: the export button reads the stand once when no loop place is shown', async () => {
   const sz = await import('../public/page_state.js');
-  const a = installiere({ html: '<body><div id="meldung"></div><section class="deck" data-deck="1"><button data-nachdeck hidden>L1</button><button data-nachspur="1">1</button></section></body>',
+  const a = installiere({ html: '<body><div id="meldung"></div><section class="deck" data-deck="1"></section></body>',
     antworten: { 'GET /loopdeck/stand': () => ({ j: { decks: { 1: deck(1), 2: deck(2) }, beat: 1, bpm: 120 } }), 'POST /loopdeck/laden': { j: { ok: true, spur: 1, zelle: 2 } } } });
   const m = await import('../public/loopdeck/view.js'), la = await import('../public/live_view.js');
   m.zuruecksetzen(); sz.zustand.decks[1] = { status: 3, beats_bis_ende: null };
   la.zeigeExport(1); la.zeigeExport(1); await ruhe(); la.zeigeExport(1); await ruhe();
   assert.equal(a.anrufe.filter((c) => c.url === '/loopdeck/stand').length, 1);
-  const wahl = document.querySelector('[data-nachdeck]');
-  assert.equal(wahl.hidden, false);
   m.wechsleExportDeck(); await ruhe();
   assert.equal(m.exportZiel().deck, 2);
-  assert.equal(wahl.textContent, 'LOOP 2');
 });
 
 // ---------- I4 ----------
@@ -164,24 +161,23 @@ test('I4: no page source calls /modul/loop any more', () => {
 });
 
 // ---------- smaller findings ----------
-test('export: while the request runs all buttons of the deck are locked and a second click sends nothing', async () => {
-  const ROW = '<button data-nachdeck hidden>L1</button><button data-nachspur="1">1</button><button data-nachspur="2">2</button>';
-  const HTMLX = `<body><div id="meldung"></div><section class="deck" data-deck="1"><div data-muell></div><div data-sync></div><div data-pads></div><div data-loops></div><div data-ueber></div><div data-lauf></div><div data-gridwert></div><div data-gridfix></div><div data-gridset></div>${ROW}</section><section id="platz-loops"><div class="loopdeck" data-deck="1"></div></section></body>`;
+test('export: while the request runs the EXPORT button is locked and a second click sends nothing', async () => {
+  const HTMLX = `<body><div id="meldung"></div><section class="deck" data-deck="1"><div data-muell></div><div data-sync></div><div data-pads></div><div data-loops></div><div data-ueber></div><div data-lauf></div><div data-gridwert></div><div data-gridfix></div><div data-gridset></div></section><section id="platz-loops"><div class="loopdeck" data-deck="1"></div></section></body>`;
   const sz = await import('../public/page_state.js'), g = await import('../public/deck_griffe.js');
   const { a, m, la } = await start({ html: HTMLX, stand: { decks: { 1: deck(1), 2: null }, beat: 1, bpm: 120 }, live: { live: true } });
   sz.deckAnsicht[1] = {}; g.bindeDeckBedienung(1, document.querySelector('.deck[data-deck="1"]'));
+  const t1 = la.exportTaste(1); document.querySelector('.deck[data-deck="1"]').append(t1);
   sz.zustand.decks[1] = { status: 3, beats_bis_ende: null };
   la.zeigeExport(1);
   let frei; const tor = new Promise((ok) => { frei = ok; });
   const echt = globalThis.fetch;
   globalThis.fetch = async (u, o) => { if (u === '/loopdeck/laden') { await tor; } return echt(u, o); };
   a.antworten['POST /loopdeck/laden'] = { j: { ok: true, spur: 1, zelle: 2 } };
-  const t1 = document.querySelector('[data-nachspur="1"]'), t2 = document.querySelector('[data-nachspur="2"]');
   t1.click(); await ruhe();
-  assert.equal(t1.disabled, true); assert.equal(t2.disabled, true);
-  la.zeigeExport(1);   // a redraw in the middle of the request does not release them
-  assert.equal(t2.disabled, true);
-  t2.click(); t1.click(); await ruhe();
+  assert.equal(t1.disabled, true);
+  la.zeigeExport(1);   // a redraw in the middle of the request does not release it
+  assert.equal(t1.disabled, true);
+  t1.click(); await ruhe();
   frei(); await ruhe();
   globalThis.fetch = echt;
   assert.equal(posts(a).filter((c) => c.url === '/loopdeck/laden').length, 1);

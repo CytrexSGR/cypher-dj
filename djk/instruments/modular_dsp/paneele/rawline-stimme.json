@@ -1,0 +1,918 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "rawline-stimme"
+ },
+ "title": "RAWLINE acid",
+ "akzent": "orange",
+ "pages": [
+  {
+   "id": "voice",
+   "title": "VOICE"
+  },
+  {
+   "id": "stack",
+   "title": "STACK"
+  },
+  {
+   "id": "bands",
+   "title": "BANDS"
+  }
+ ],
+ "layout": {
+  "rows": [
+   [
+    "osc",
+    "filter",
+    "accent"
+   ],
+   [
+    "gate",
+    "out",
+    "tone"
+   ],
+   [
+    "layer",
+    "unison",
+    "echo"
+   ],
+   [
+    "amp",
+    "mod1",
+    "mod2"
+   ],
+   [
+    "bsetup",
+    "bdrive"
+   ],
+   [
+    "bgain",
+    "bsplit"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "osc",
+   "title": "OSCILLATOR",
+   "page": "voice",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "c1",
+     "type": "selector",
+     "label": "Wave",
+     "bind": {
+      "param": "k1"
+     },
+     "options": [
+      "Saw",
+      "Pulse",
+      "Saw drift",
+      "Pulse drift"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c17",
+     "type": "knob",
+     "label": "Transpose",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    }
+   ]
+  },
+  {
+   "id": "filter",
+   "title": "FILTER",
+   "page": "voice",
+   "cols": 5,
+   "controls": [
+    {
+     "id": "c11",
+     "type": "selector",
+     "label": "Filter type",
+     "bind": {
+      "param": "k11"
+     },
+     "options": [
+      "Diode",
+      "Ladder"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c2",
+     "type": "knob",
+     "label": "Cutoff floor",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.2
+    },
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.15
+    },
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.7
+    },
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Env mod",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.3
+    }
+   ]
+  },
+  {
+   "id": "accent",
+   "title": "ACCENT",
+   "page": "voice",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.352183,
+     "unit": "s"
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Accent",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Accent decay",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.375804,
+     "unit": "s"
+    },
+    {
+     "id": "c15",
+     "type": "knob",
+     "label": "Accent sweep",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "c6",
+     "type": "knob",
+     "label": "Bass",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "percent",
+     "default": 0.3
+    }
+   ]
+  },
+  {
+   "id": "gate",
+   "title": "GATE",
+   "page": "voice",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Gate",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 1.0
+    },
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Env attack",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "s"
+    },
+    {
+     "id": "c16",
+     "type": "knob",
+     "label": "Slide time",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "raw",
+     "default": 0.526803,
+     "unit": "s"
+    },
+    {
+     "id": "c26",
+     "type": "switch",
+     "label": "Slide step",
+     "bind": {
+      "param": "k26"
+     },
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "out",
+   "title": "OUTPUT",
+   "page": "voice",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c23",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "percent",
+     "default": 0.375
+    },
+    {
+     "id": "c24",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c25",
+     "type": "switch",
+     "label": "Accent step",
+     "bind": {
+      "param": "k25"
+     },
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "tone",
+   "title": "TONE",
+   "page": "voice",
+   "cols": 2,
+   "controls": [
+    {
+     "id": "c7",
+     "type": "knob",
+     "label": "Treble",
+     "bind": {
+      "param": "k7"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "c8",
+     "type": "knob",
+     "label": "Density",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "layer",
+   "title": "LAYER",
+   "page": "stack",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c18",
+     "type": "knob",
+     "label": "Layer level",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c19",
+     "type": "knob",
+     "label": "Layer tune",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st"
+    },
+    {
+     "id": "c20",
+     "type": "knob",
+     "label": "Layer detune",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct"
+    }
+   ]
+  },
+  {
+   "id": "unison",
+   "title": "UNISON",
+   "page": "stack",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c21",
+     "type": "knob",
+     "label": "Unison voices",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "einheitlos": true
+    },
+    {
+     "id": "c22",
+     "type": "knob",
+     "label": "Unison spread",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c27",
+     "type": "selector",
+     "label": "Unison retrig",
+     "bind": {
+      "param": "k27"
+     },
+     "options": [
+      "Free",
+      "Retrig"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "echo",
+   "title": "ECHO",
+   "page": "stack",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c28",
+     "type": "knob",
+     "label": "Echo time",
+     "bind": {
+      "param": "k28"
+     },
+     "einheitlos": true,
+     "scale": {
+      "labels": [
+       "1/32",
+       "1/16T",
+       "1/16",
+       "1/8T",
+       "1/16.",
+       "1/8",
+       "1/4T",
+       "1/8.",
+       "1/4",
+       "1/4.",
+       "1/2",
+       "1/1"
+      ]
+     },
+     "default": 0.636364
+    },
+    {
+     "id": "c29",
+     "type": "knob",
+     "label": "Echo mix",
+     "bind": {
+      "param": "k29"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c30",
+     "type": "knob",
+     "label": "Echo feedback",
+     "bind": {
+      "param": "k30"
+     },
+     "format": "percent",
+     "default": 0.421053
+    },
+    {
+     "id": "c32",
+     "type": "knob",
+     "label": "Echo low cut",
+     "bind": {
+      "param": "k32"
+     },
+     "format": "hz",
+     "default": 0.363778
+    },
+    {
+     "id": "c33",
+     "type": "knob",
+     "label": "Echo width",
+     "bind": {
+      "param": "k33"
+     },
+     "format": "percent",
+     "default": 0.8
+    },
+    {
+     "id": "c34",
+     "type": "knob",
+     "label": "Echo high cut",
+     "bind": {
+      "param": "k34"
+     },
+     "format": "hz",
+     "default": 0.486898
+    }
+   ]
+  },
+  {
+   "id": "amp",
+   "title": "AMP ENVELOPE",
+   "page": "stack",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c35",
+     "type": "knob",
+     "label": "Amp attack",
+     "bind": {
+      "param": "k35"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "s"
+    },
+    {
+     "id": "c36",
+     "type": "knob",
+     "label": "Amp decay",
+     "bind": {
+      "param": "k36"
+     },
+     "format": "raw",
+     "default": 0.772763,
+     "unit": "s"
+    },
+    {
+     "id": "c37",
+     "type": "knob",
+     "label": "Amp release",
+     "bind": {
+      "param": "k37"
+     },
+     "format": "raw",
+     "default": 0.334605,
+     "unit": "s"
+    }
+   ]
+  },
+  {
+   "id": "mod1",
+   "title": "MOD 1",
+   "page": "stack",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c38",
+     "type": "knob",
+     "label": "Mod 1 rate",
+     "bind": {
+      "param": "k38"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "c39",
+     "type": "knob",
+     "label": "Mod 1 depth",
+     "bind": {
+      "param": "k39"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c40",
+     "type": "knob",
+     "label": "Mod 1 phase",
+     "bind": {
+      "param": "k40"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c41",
+     "type": "knob",
+     "label": "Mod 1 shape",
+     "bind": {
+      "param": "k41"
+     },
+     "einheitlos": true,
+     "scale": {
+      "labels": [
+       "Sine",
+       "Tri",
+       "Saw",
+       "Square",
+       "S&H",
+       "Duck",
+       "Duck s",
+       "Chop4",
+       "Chop4f",
+       "Curve"
+      ]
+     },
+     "default": 0.0
+    },
+    {
+     "id": "c42",
+     "type": "selector",
+     "label": "Mod 1 sync",
+     "bind": {
+      "param": "k42"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c43",
+     "type": "selector",
+     "label": "Mod 1 mode",
+     "bind": {
+      "param": "k43"
+     },
+     "options": [
+      "Free",
+      "Retrig",
+      "Free mirror",
+      "Retrig mirror"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c44",
+     "type": "selector",
+     "label": "Mod 1 target",
+     "bind": {
+      "param": "k44"
+     },
+     "options": [
+      "Off",
+      "Cutoff",
+      "Pitch",
+      "Wave",
+      "Resonance",
+      "Volume",
+      "Band drive",
+      "Echo mix"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "mod2",
+   "title": "MOD 2",
+   "page": "stack",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c45",
+     "type": "knob",
+     "label": "Mod 2 rate",
+     "bind": {
+      "param": "k45"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "c46",
+     "type": "knob",
+     "label": "Mod 2 depth",
+     "bind": {
+      "param": "k46"
+     },
+     "format": "percent",
+     "default": 0.5
+    },
+    {
+     "id": "c47",
+     "type": "knob",
+     "label": "Mod 2 phase",
+     "bind": {
+      "param": "k47"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c48",
+     "type": "knob",
+     "label": "Mod 2 shape",
+     "bind": {
+      "param": "k48"
+     },
+     "einheitlos": true,
+     "scale": {
+      "labels": [
+       "Sine",
+       "Tri",
+       "Saw",
+       "Square",
+       "S&H",
+       "Duck",
+       "Duck s",
+       "Chop4",
+       "Chop4f",
+       "Curve"
+      ]
+     },
+     "default": 0.0
+    },
+    {
+     "id": "c49",
+     "type": "selector",
+     "label": "Mod 2 sync",
+     "bind": {
+      "param": "k49"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c50",
+     "type": "selector",
+     "label": "Mod 2 mode",
+     "bind": {
+      "param": "k50"
+     },
+     "options": [
+      "Free",
+      "Retrig",
+      "Free mirror",
+      "Retrig mirror"
+     ],
+     "default": 0
+    },
+    {
+     "id": "c51",
+     "type": "selector",
+     "label": "Mod 2 target",
+     "bind": {
+      "param": "k51"
+     },
+     "options": [
+      "Off",
+      "Cutoff",
+      "Pitch",
+      "Wave",
+      "Resonance",
+      "Volume",
+      "Band drive",
+      "Mod 1 depth"
+     ],
+     "default": 0
+    }
+   ]
+  },
+  {
+   "id": "bsetup",
+   "title": "BAND DRIVE",
+   "page": "bands",
+   "cols": 4,
+   "controls": [
+    {
+     "id": "c52",
+     "type": "knob",
+     "label": "Band resonator",
+     "bind": {
+      "param": "k52"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c53",
+     "type": "knob",
+     "label": "Band character",
+     "bind": {
+      "param": "k53"
+     },
+     "format": "percent",
+     "default": 0.0
+    },
+    {
+     "id": "c54",
+     "type": "knob",
+     "label": "Band input",
+     "bind": {
+      "param": "k54"
+     },
+     "format": "db",
+     "default": 0.333333
+    },
+    {
+     "id": "c55",
+     "type": "knob",
+     "label": "Band mix",
+     "bind": {
+      "param": "k55"
+     },
+     "format": "percent",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "id": "bdrive",
+   "title": "DRIVE",
+   "page": "bands",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c56",
+     "type": "knob",
+     "label": "Low drive",
+     "bind": {
+      "param": "k56"
+     },
+     "format": "db",
+     "default": 0.333333
+    },
+    {
+     "id": "c57",
+     "type": "knob",
+     "label": "Mid drive",
+     "bind": {
+      "param": "k57"
+     },
+     "format": "db",
+     "default": 0.333333
+    },
+    {
+     "id": "c58",
+     "type": "knob",
+     "label": "High drive",
+     "bind": {
+      "param": "k58"
+     },
+     "format": "db",
+     "default": 0.333333
+    }
+   ]
+  },
+  {
+   "id": "bgain",
+   "title": "GAIN",
+   "page": "bands",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c59",
+     "type": "knob",
+     "label": "Low gain",
+     "bind": {
+      "param": "k59"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "c60",
+     "type": "knob",
+     "label": "Mid gain",
+     "bind": {
+      "param": "k60"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "c61",
+     "type": "knob",
+     "label": "High gain",
+     "bind": {
+      "param": "k61"
+     },
+     "format": "db",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "bsplit",
+   "title": "SPLIT",
+   "page": "bands",
+   "cols": 3,
+   "controls": [
+    {
+     "id": "c62",
+     "type": "knob",
+     "label": "Split low",
+     "bind": {
+      "param": "k62"
+     },
+     "format": "hz",
+     "default": 0.421195
+    },
+    {
+     "id": "c63",
+     "type": "knob",
+     "label": "Split high",
+     "bind": {
+      "param": "k63"
+     },
+     "format": "hz",
+     "default": 0.365099
+    },
+    {
+     "id": "c64",
+     "type": "selector",
+     "label": "Band solo",
+     "bind": {
+      "param": "k64"
+     },
+     "options": [
+      "Off",
+      "Low",
+      "Mid",
+      "High"
+     ],
+     "default": 0
+    }
+   ]
+  }
+ ]
+}

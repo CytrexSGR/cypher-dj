@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const PUBLIC = new URL('../public/', import.meta.url).pathname;
-// Every page module is clean: U5 cleared the stream and player strips, U6 the effects lists, the registers and the module places.
+// Every page module of the studio pages is clean: U5 cleared the stream and player strips, U6 the effects lists, the registers and the module places. The broadcast page (sende/) uses the same aliases.
 const OFFEN = [];
 
 const dateien = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dateien(path.join(dir, e.name)) : e.name.endsWith('.js') ? [path.join(dir, e.name)] : []));

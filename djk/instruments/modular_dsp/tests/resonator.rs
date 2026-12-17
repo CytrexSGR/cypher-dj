@@ -87,13 +87,13 @@ fn resonator_ist_art_34_mit_ein_und_ausgaengen() {
 #[test]
 fn werte_werden_geprueft() {
     let ok = |v: &str| uebersetze(&graph(v, 1, "", ""), SR);
-    for v in [r#","satz":7"#, r#","satz":1.5"#, r#","satz":-1"#, r#","moden":0"#, r#","moden":33"#, r#","moden":2.5"#, r#","anregung":2"#,
+    for v in [r#","satz":8"#, r#","satz":1.5"#, r#","satz":-1"#, r#","moden":0"#, r#","moden":33"#, r#","moden":2.5"#, r#","anregung":2"#,
               r#","burst":0.4"#, r#","burst":51"#, r#","saat":-1"#, r#","saat":70000"#, r#","staerke":-0.1"#, r#","staerke":11"#,
               r#","material":1.1"#, r#","material":-0.1"#, r#","helligkeit":2"#, r#","groesse":0.2"#, r#","groesse":4.1"#,
               r#","position":1.01"#, r#","inharmonie":-0.1"#, r#","inharmonie":2.1"#] {
         assert!(matches!(ok(v), Err(Fehler::Wert { .. })), "{v}: {:?}", ok(v).err());
     }
-    for v in ["", r#","satz":6"#, r#","moden":1"#, r#","moden":32"#, r#","anregung":1"#, r#","burst":0.5"#, r#","burst":50"#,
+    for v in ["", r#","satz":7"#, r#","moden":1"#, r#","moden":32"#, r#","anregung":1"#, r#","burst":0.5"#, r#","burst":50"#,
               r#","saat":65535"#, r#","staerke":10"#, r#","material":0"#, r#","material":1"#, r#","groesse":0.25"#, r#","groesse":4"#,
               r#","position":1"#, r#","inharmonie":0"#, r#","inharmonie":2"#] {
         assert!(ok(v).is_ok(), "{v}: {:?}", ok(v).err());
@@ -115,6 +115,8 @@ fn veroeffentlicht(satz: usize) -> Vec<f64> {
         0 => (1..=32).map(|n| (stab_beta(n) / stab_beta(1)).powi(2)).collect(),
         1 => (1..=32).map(|n| if n <= 3 { [1.0, 4.0, 10.0][n - 1] } else { 10.0 * (stab_beta(n) / stab_beta(3)).powi(2) }).collect(),
         2 => vec![0.5, 1.0, 1.183, 1.506, 2.0, 2.514, 2.662, 3.011, 4.166, 5.433, 6.796, 8.215],
+        // tuned bell, founder's ratios: hum, prime, tierce, quint, nominal, 2.5, 8:3, 3, double octave, 16:3, 6, triple octave
+        7 => vec![0.5, 1.0, 1.2, 1.5, 2.0, 2.5, 2.667, 3.0, 4.0, 5.333, 6.0, 8.0],
         3 => (2..=33).map(|n: usize| { let n = n as f64; n * (n * n - 1.0) / (n * n + 1.0).sqrt() / (6.0 / 5f64.sqrt()) }).collect(),
         4 => {
             let rho2 = 0.25f64.powi(2) / 12.0;
@@ -137,7 +139,7 @@ fn verhaeltnisse_wie_veroeffentlicht() {
     for nr in 0..SAETZE.len() {
         let s = Satz::neu(nr);
         let soll = veroeffentlicht(nr);
-        assert_eq!(s.n, if nr == 2 { 12 } else { 32 }, "{}", s.name);
+        assert_eq!(s.n, if nr == 2 || nr == 7 { 12 } else { 32 }, "{}", s.name);
         let mut schlimmst = 0.0f64;
         for (m, v) in soll.iter().enumerate() {
             let c = cent(s.verhaeltnis(m, 1.0), *v).abs();
@@ -499,4 +501,22 @@ fn neuer_anschlag_baut_sofort_die_neue_tonhoehe() {
     let d = a.iter().zip(&b).fold(0.0f32, |m, (x, y)| m.max((x - y).abs()));
     assert!(d < 1e-6, "the new note starts on the old coefficients (difference {d})");
     assert!(b.iter().any(|v| v.abs() > 0.01), "positive control: the strike sounds");
+}
+
+/// The tuned bell (set 7): the prime carries the strongest strike gain at the default strike position and over the whole range of
+/// strike positions and mallet brightness, and the tierce (a minor third that clashes with a major chord) is at least 12 dB under it.
+#[test]
+fn die_gestimmte_glocke_hat_den_grundton_vorn_und_eine_leise_terz() {
+    let s = Satz::neu(7);
+    for pos in [0.0f32, 0.15, 0.3, 0.6, 1.0] {
+        for hell in [0.2f32, 0.5, 0.8] {
+            let v = gebaut(&s, SR, eingabe(220.0, 0.6, hell, 1.0, pos, 1.0));
+            let g: Vec<f32> = (0..12).map(|m| v.modus(m, SR).2.abs()).collect();
+            let db = |m: usize| 20.0 * (g[m] / g[1]).log10();
+            // prime (1) is the largest, or within 1 dB of the largest (hum and nominal share its mode family)
+            let top = g.iter().cloned().fold(0.0f32, f32::max);
+            assert!(g[1] >= 0.89 * top, "pos {pos} hell {hell}: prime {:.3} but the strongest partial is {top:.3} ({:?})", g[1], g);
+            assert!(db(2) < -12.0, "pos {pos} hell {hell}: tierce only {:.1} dB under the prime", db(2));
+        }
+    }
 }

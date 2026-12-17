@@ -18,6 +18,15 @@
 //   l window: start 4800, ende 9600 plays exactly the source frames 4800..9599, bit for bit (rate 1, fast path)
 //   m no allocation in note/block with rate != 1
 //   n a held sound whose window ends before its note off (or less than the release before it) ends with a ramp, no click at the window end
+//   Rack W2-F (schema 3 pad defaults in the arrangement sink, static values only):
+//   o parity: a pad with pan, filters, filter envelope, drive, amp decay and gain sounds sample for sample (1e-6) like the stream chain
+//     (KitEinsatz -> KitLeser + kit_leser_erweitern -> KitKlangweg, which is what the Erzeuger starts), at blocks of 256 and 61
+//   p a held pad with a loop and a filter envelope releases at the note off like the chain; a pad with accelerate, crush and coarse likewise
+//   q a pad that carries only room, delay and nudge (no chain stage) reads on the old fast path, bit for bit as a pad without schema 3 keys
+//   r a pad with pan 0 puts the whole signal on the left, a cutoff attenuates the highs, gain 2 doubles the level (velocity 127), velocity
+//     64 halves it before the chain (gain x velocity as at the stream)
+//   t a schema 3 kit.json through lade_kit (pan, cutoff, gain on a pad) reaches the sink: it sounds like the chain, right channel silent for pan 0
+//   s no allocation with schema 3 voices (steals, choke, offs, fading voices with the chain), no NaN or Inf
 // Mutations: ARR_KIT_BLOCKANFANG (a), ARR_KIT_RAUB_JUENGSTE (c), ARR_KIT_START_OHNE_LEEREN (d), ARR_KIT_NUTZT_FALSCH (f2),
 // ARR_KIT_OHNE_TONHOEHE (i), ARR_KIT_OHNE_CHOKE (j), ARR_KIT_HALTEN_IGNORIERT (k).
 #include <atomic>
@@ -26,15 +35,20 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <new>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include <unistd.h>
+
 #include "arr_build.h"
 #include "cypherdj/arr_kit_sink.h"
 #include "cypherdj/kit.h"
+#include "cypherdj/kit_klangweg.h"
 #include "check.h"
 
 using namespace arrtest;
@@ -197,6 +211,98 @@ double nulldurchgang_hz(const std::vector<float>& v, size_t von, size_t bis) {
       ++n;
     }
   return n > 1 ? 48000.0 * (n - 1) / 2.0 / static_cast<double>(letzter - erster) : 0.0;
+}
+
+// ---- Rack W2-F: schema 3 pad defaults ----------------------------------------------------------------------------------------------------------
+
+constexpr uint32_t bit(int i) { return 1u << i; }
+
+// The noise of a sound (both channels differ), deterministic.
+std::vector<float> rauschen(int64_t frames, uint32_t samen) {
+  std::vector<float> m(static_cast<size_t>(frames) * 2);
+  uint32_t x = samen;
+  for (float& v : m) {
+    x = x * 1664525u + 1013904223u;
+    v = static_cast<float>(static_cast<int32_t>(x)) / 2147483648.0f * 0.5f;
+  }
+  return m;
+}
+
+void stereo_setzen(cdj::Kit& k, int note, const std::vector<float>& lr) {   // lr interleaved L R
+  cdj::KitKlang& kl = k.klang[note];
+  kl.name = "x:" + std::to_string(note);
+  kl.frames = static_cast<int64_t>(lr.size() / 2);
+  kl.ende = kl.frames;
+  kl.daten = lr;
+  ++k.n;
+}
+
+// The sink alone on track slot 1, events (sample, note, velocity, on/off) in the block that holds their sample; returns both channels.
+struct Ev3 {
+  int64_t s;
+  uint8_t ton;
+  uint8_t vel;
+  bool an;
+};
+void sink_lauf_lr(const cdj::Kit* kit, const std::vector<Ev3>& ev, int64_t samples, int block, std::vector<float>* l, std::vector<float>* r) {
+  Treiber t;
+  cdj::ArrKitSenke se(t.arr);
+  cdj::ArrSnapshot* a = Bau().spur(2, ArrArt::intern).fertig();
+  kit_spur(a, 2, kit, 1);
+  t.laden(a);
+  l->clear();
+  r->clear();
+  for (int64_t s0 = 0; s0 < samples; s0 += block) {
+    for (const Ev3& e : ev)
+      if (e.s >= s0 && e.s < s0 + block) se.note(1, e.s, e.ton, e.vel, e.an);
+    std::vector<float> bl(static_cast<size_t>(block), 0.0f), br(static_cast<size_t>(block), 0.0f);
+    se.block(1, s0, block, bl.data(), br.data());
+    l->insert(l->end(), bl.begin(), bl.end());
+    r->insert(r->end(), br.begin(), br.end());
+  }
+}
+
+// The stream chain of one hit, as the Erzeuger starts it: kit_einsatz, KitLeser, kit_leser_erweitern, KitKlangweg with velocity at the input.
+// `aus`: output sample (since the onset) of the note off, -1: none. Writes `n` samples from the onset (silence after the voice ended).
+void kette(const cdj::Kit& k, int ton, int vel, int64_t aus, int64_t n, std::vector<float>* l, std::vector<float>* r) {
+  l->assign(static_cast<size_t>(n), 0.0f);
+  r->assign(static_cast<size_t>(n), 0.0f);
+  cdj::KitEinsatz ez;
+  if (!cdj::kit_einsatz(k, ton, cdj::KitEvParam{}, &ez)) return;
+  cdj::KitLeser les;
+  if (!les.starte(ez)) return;
+  const cdj::KitKlangParam& p = ez.klang->param;
+  cdj::kit_leser_erweitern(les, p, ez.att > 0, ez.att / 48.0 / 1000.0, ez.rel > 0, ez.rel / 48.0 / 1000.0);
+  les.schnell = false;
+  cdj::KitKlangweg kw;
+  kw.starte(p, 48000.0, -1, static_cast<float>(vel) / 127.0f);
+  for (int64_t i = 0; i < n; ++i) {
+    if (i == aus) {
+      les.loslassen();
+      kw.loslassen();
+    }
+    float sl, sr;
+    if (!les.schritt(sl, sr)) break;
+    kw.schritt(sl, sr);
+    (*l)[static_cast<size_t>(i)] = sl;
+    (*r)[static_cast<size_t>(i)] = sr;
+  }
+}
+
+double groesster_abstand(const std::vector<float>& sink, int64_t ab, const std::vector<float>& ref) {
+  double m = 0.0;
+  for (size_t i = 0; i < ref.size(); ++i) {
+    const size_t j = static_cast<size_t>(ab) + i;
+    const double s = j < sink.size() ? sink[j] : 0.0;
+    m = std::fmax(m, std::fabs(s - static_cast<double>(ref[i])));
+  }
+  return m;
+}
+
+double energie(const std::vector<float>& v, size_t von, size_t bis) {
+  double e = 0.0;
+  for (size_t i = von; i < bis && i < v.size(); ++i) e += static_cast<double>(v[i]) * static_cast<double>(v[i]);
+  return e;
 }
 
 }  // namespace
@@ -606,6 +712,196 @@ int main() {
     std::printf("m: allocations with rate != 1: %ld, voices %d, fading %d\n", g_allokationen.load(), se.stimmen(1), se.ausklingend(1));
     PRUEF(g_allokationen.load() == 0);
     PRUEF(se.stimmen(1) > 0);
+  }
+  {  // o: parity with the stream chain
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "w2f-o";
+    stereo_setzen(*k, 0, rauschen(9600, 11));
+    cdj::KitKlangParam& p = k->klang[0].param;
+    p.gesetzt = bit(cdj::KP_PAN) | bit(cdj::KP_CUTOFF) | bit(cdj::KP_RESONANCE) | bit(cdj::KP_HCUTOFF) | bit(cdj::KP_LPENV) | bit(cdj::KP_LPDECAY) |
+                bit(cdj::KP_SHAPE) | bit(cdj::KP_DECAY) | bit(cdj::KP_SUSTAIN) | bit(cdj::KP_GAIN);
+    p.pan = 0.2f;
+    p.cutoff = 3000.0f;
+    p.resonance = 6.0f;
+    p.hcutoff = 200.0f;
+    p.lpenv = 2.0f;
+    p.lpdecay = 0.05f;
+    p.shape = 0.3f;
+    p.decay = 0.04f;
+    p.sustain = 0.5f;
+    p.gain = 1.5f;
+    stereo_setzen(*k, 1, rauschen(9600, 29));   // the second pad: drive, accelerate, band pass, no pan
+    cdj::KitKlangParam& q = k->klang[1].param;
+    q.gesetzt = bit(cdj::KP_CRUSH) | bit(cdj::KP_COARSE) | bit(cdj::KP_DISTORT) | bit(cdj::KP_ACCELERATE) | bit(cdj::KP_BANDF) | bit(cdj::KP_BANDQ) |
+                bit(cdj::KP_FTYPE);
+    q.crush = 6.0f;
+    q.coarse = 3.0f;
+    q.distort = 2.0f;
+    q.accelerate = 0.5f;
+    q.bandf = 1500.0f;
+    q.bandq = 2.0f;
+    q.ftype = 2;
+    double d_max = 0.0;
+    for (int block : {256, 61}) {
+      std::vector<float> l, r, rl, rr;
+      sink_lauf_lr(k.get(), {{300, 0, 100, true}, {20000, 1, 127, true}}, 40000, block, &l, &r);
+      kette(*k, 0, 100, -1, 12000, &rl, &rr);
+      d_max = std::fmax(d_max, std::fmax(groesster_abstand(l, 300, rl), groesster_abstand(r, 300, rr)));
+      kette(*k, 1, 127, -1, 12000, &rl, &rr);
+      d_max = std::fmax(d_max, std::fmax(groesster_abstand(l, 20000, rl), groesster_abstand(r, 20000, rr)));
+      PRUEF(energie(l, 300, 9900) > 1.0);   // the comparison is not between two silences
+    }
+    std::printf("o parity with the stream chain: largest difference %.3g\n", d_max);
+    PRUEF(d_max < 1e-6);
+  }
+  {  // p: a held, looping pad with a filter envelope; accelerate; both release at the note off like the chain
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "w2f-p";
+    stereo_setzen(*k, 2, rauschen(24000, 5));
+    k->klang[2].halten = true;
+    k->klang[2].release_ms = 20.0f;
+    k->hat_halten = true;
+    cdj::KitKlangParam& p = k->klang[2].param;
+    p.gesetzt = bit(cdj::KP_LOOP) | bit(cdj::KP_LOOP_BEGIN) | bit(cdj::KP_LOOP_END) | bit(cdj::KP_CUTOFF) | bit(cdj::KP_LPENV) | bit(cdj::KP_LPATTACK) |
+                bit(cdj::KP_LPDECAY) | bit(cdj::KP_LPSUSTAIN) | bit(cdj::KP_LPRELEASE);
+    p.loop = true;
+    p.loop_begin = 0.1f;
+    p.loop_end = 0.3f;
+    p.cutoff = 800.0f;
+    p.lpenv = 3.0f;
+    p.lpattack = 0.01f;
+    p.lpdecay = 0.1f;
+    p.lpsustain = 0.4f;
+    p.lprelease = 0.2f;
+    std::vector<float> l, r, rl, rr;
+    sink_lauf_lr(k.get(), {{500, 2, 127, true}, {500 + 15000, 2, 0, false}}, 40000, 256, &l, &r);
+    kette(*k, 2, 127, 15000, 20000, &rl, &rr);
+    const double d = std::fmax(groesster_abstand(l, 500, rl), groesster_abstand(r, 500, rr));
+    const double still = energie(l, 500 + 15000 + 2500, 40000);
+    std::printf("p held loop with a filter envelope: largest difference %.3g, energy long after the release %.3g (before the off %.3g)\n", d, still,
+                energie(l, 500 + 10000, 500 + 15000));
+    PRUEF(d < 1e-6);
+    PRUEF(energie(l, 500 + 10000, 500 + 15000) > 1.0);   // it loops (the sound is 24000 frames; 15000 samples into a 4800 frame loop)
+    PRUEF(still == 0.0);
+  }
+  {  // q: room, delay and nudge alone leave the fast path alone, bit for bit
+    auto a = std::make_unique<cdj::Kit>(), b = std::make_unique<cdj::Kit>();
+    a->name = "w2f-q0";
+    b->name = "w2f-q1";
+    stereo_setzen(*a, 4, rauschen(9600, 77));
+    stereo_setzen(*b, 4, rauschen(9600, 77));
+    cdj::KitKlangParam& p = b->klang[4].param;
+    p.gesetzt = bit(cdj::KP_ROOM) | bit(cdj::KP_DELAY) | bit(cdj::KP_NUDGE);
+    p.room = 0.7f;
+    p.delay = 0.4f;
+    p.nudge = 0.01f;
+    std::vector<float> l0, r0, l1, r1;
+    sink_lauf_lr(a.get(), {{300, 4, 90, true}}, 15000, 256, &l0, &r0);
+    sink_lauf_lr(b.get(), {{300, 4, 90, true}}, 15000, 256, &l1, &r1);
+    PRUEF(l0 == l1 && r0 == r1);
+    PRUEF(energie(l0, 300, 9900) > 1.0);
+    std::printf("q room/delay/nudge only: output identical to a pad without schema 3 keys: %d\n", l0 == l1 && r0 == r1);
+  }
+  {  // r: pan, cutoff, gain and velocity on a constant tone (the 1 kHz and the 8 kHz sine)
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "w2f-r";
+    for (int i = 0; i < 5; ++i) klang_setzen(*k, i, sinus(9600, i == 3 ? 8000.0 : 1000.0));
+    k->klang[1].param.gesetzt = bit(cdj::KP_PAN);
+    k->klang[1].param.pan = 0.0f;
+    k->klang[2].param.gesetzt = bit(cdj::KP_GAIN);
+    k->klang[2].param.gain = 2.0f;
+    k->klang[3].param.gesetzt = bit(cdj::KP_CUTOFF);
+    k->klang[3].param.cutoff = 500.0f;
+    k->klang[4].param.gesetzt = bit(cdj::KP_GAIN);
+    k->klang[4].param.gain = 1.0f;
+    std::vector<float> l, r;
+    sink_lauf_lr(k.get(),
+                 {{100, 0, 127, true}, {10100, 1, 127, true}, {20100, 2, 127, true}, {30100, 3, 127, true}, {50100, 4, 64, true}},
+                 60000, 256, &l, &r);
+    const double ref = energie(l, 100, 9700);                       // plain 1 kHz at 127: left energy
+    const double pan_l = energie(l, 10100, 19700), pan_r = energie(r, 10100, 19700);
+    const double g2 = energie(l, 20100, 29700);
+    const double hoch = energie(l, 30100, 39700);   // the 8 kHz tone through a 500 Hz low pass, against the plain 1 kHz tone (same amplitude)
+    const double v64 = energie(l, 50100, 59700);
+    std::printf("r pan 0: right/left %.3g; gain 2: %.3f x energy (4 expected); 8 kHz through 500 Hz LP: %.4f of the plain energy; vel 64 with gain 1: %.4f (0.254 expected)\n",
+                pan_r / pan_l, g2 / ref, hoch / ref, v64 / ref);
+    PRUEF(pan_r == 0.0 && pan_l > 0.5 * ref);
+    PRUEF(std::fabs(g2 / ref - 4.0) < 0.02);
+    PRUEF(hoch / ref < 0.01);   // at least 20 dB down
+    PRUEF(std::fabs(v64 / ref - (64.0 / 127.0) * (64.0 / 127.0)) < 0.005);
+  }
+  {  // s: no allocation and finite output with schema 3 voices (steals, choke, offs, the fading pool)
+    auto k = std::make_unique<cdj::Kit>();
+    k->name = "w2f-s";
+    for (int i = 0; i < 8; ++i) {
+      stereo_setzen(*k, i, rauschen(6000, 100 + static_cast<uint32_t>(i)));
+      k->klang[i].choke = i % 2;
+      k->klang[i].halten = i % 3 == 0;
+      k->klang[i].release_ms = 3.0f;
+      cdj::KitKlangParam& p = k->klang[i].param;
+      p.gesetzt = bit(cdj::KP_CUTOFF) | bit(cdj::KP_RESONANCE) | bit(cdj::KP_LPENV) | bit(cdj::KP_PAN) | bit(cdj::KP_CRUSH) | bit(cdj::KP_GAIN);
+      p.cutoff = 600.0f + 300.0f * static_cast<float>(i);
+      p.resonance = 20.0f;
+      p.lpenv = 2.0f;
+      p.pan = 0.1f * static_cast<float>(i);
+      p.crush = 8.0f;
+      p.gain = 2.0f;
+    }
+    k->hat_halten = true;
+    Treiber t;
+    cdj::ArrKitSenke se(t.arr);
+    cdj::ArrSnapshot* a = Bau().spur(2, ArrArt::intern).fertig();
+    kit_spur(a, 2, k.get(), 1);
+    t.laden(a);
+    std::vector<float> bl(256), br(256);
+    bool endlich = true;
+    g_allokationen = 0;
+    g_waechter = true;
+    for (int64_t s0 = 0; s0 < 256 * 80; s0 += 256) {
+      for (int i = 0; i < 6; ++i) {
+        se.note(1, s0 + 30 * i, static_cast<uint8_t>((s0 / 256 + i) % 8), 100, true);
+        se.note(1, s0 + 30 * i + 7, static_cast<uint8_t>((s0 / 256 + i + 3) % 8), 0, false);
+      }
+      std::fill(bl.begin(), bl.end(), 0.0f);
+      std::fill(br.begin(), br.end(), 0.0f);
+      se.block(1, s0, 256, bl.data(), br.data());
+      for (int i = 0; i < 256; ++i) endlich = endlich && std::isfinite(bl[i]) && std::isfinite(br[i]);
+    }
+    g_waechter = false;
+    std::printf("s schema 3 voices: allocations %ld, output finite %d, voices %d, fading %d\n", g_allokationen.load(), endlich, se.stimmen(1),
+                se.ausklingend(1));
+    PRUEF(g_allokationen.load() == 0);
+    PRUEF(endlich);
+    PRUEF(se.stimmen(1) > 0);
+  }
+  {  // t: a schema 3 kit.json loaded from disk
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / ("w2f_kit_" + std::to_string(static_cast<long>(::getpid())));
+    fs::create_directories(dir);
+    const std::vector<float> m = rauschen(4800, 3);
+    {
+      std::ofstream f(dir / "n_0.f32", std::ios::binary);
+      f.write(reinterpret_cast<const char*>(m.data()), static_cast<std::streamsize>(m.size() * sizeof(float)));
+      std::ofstream j(dir / "kit.json");
+      j << "{\"schema\": 3, \"name\": \"w2f\", \"klaenge\": [{\"note\": 0, \"name\": \"n:0\", \"datei\": \"n_0.f32\", \"frames\": 4800, "
+           "\"pan\": 0.0, \"cutoff\": 2000, \"gain\": 1.5}]}";
+    }
+    std::string fehler;
+    std::unique_ptr<cdj::Kit> k = cdj::lade_kit(dir.string(), &fehler);
+    PRUEF(k != nullptr);
+    if (k) {
+      std::vector<float> l, r, rl, rr;
+      sink_lauf_lr(k.get(), {{200, 0, 127, true}}, 8000, 256, &l, &r);
+      kette(*k, 0, 127, -1, 6000, &rl, &rr);
+      const double d = std::fmax(groesster_abstand(l, 200, rl), groesster_abstand(r, 200, rr));
+      std::printf("t schema 3 kit.json from disk: gesetzt 0x%x, difference to the chain %.3g, right channel energy %.3g, left %.3g\n", k->klang[0].param.gesetzt, d,
+                  energie(r, 0, 8000), energie(l, 0, 8000));
+      PRUEF(k->klang[0].param.gesetzt != 0 && d < 1e-6);
+      PRUEF(energie(r, 0, 8000) == 0.0 && energie(l, 0, 8000) > 1.0);
+    } else {
+      std::fprintf(stderr, "lade_kit: %s\n", fehler.c_str());
+    }
+    fs::remove_all(dir);
   }
   PRUEF_ENDE();
 }

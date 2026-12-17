@@ -37,6 +37,7 @@
   "synth-phoenix",
   "synth-hydra",
   "synth-sylphe",
+  "synth-golem",
   "synth-kraken",
   "synth-greif",
   "synth-greif2",
@@ -115,10 +116,15 @@
   "percussion-rim",
   "percussion-metallic",
   "takt-stimme",
-  "lowline-stimme"
+  "lowline-stimme",
+  "rawline-stimme"
  ],
  "offen": ["bass-wobble-mod"],
  "ausnahmen": {
+  "rawline-stimme": {
+   "abweichung_db": 8.0,
+   "grund": "-6.9 dB from the target on the reference phrase (-28.3 LUFS against -21.4 LUFS, measured with the voice v3 defaults, band mix 0 and density 0 equal to v2): two held notes fall through the amplifier decay (sustain 0), so a 2 s note is mostly tail; the trim is set on the typical 16-step line (tests/rawline_stimme.rs, -21.4 LUFS at the defaults); the output limiter holds the worst case at -1 dBFS"
+  },
   "bass-pluck": {
    "abweichung_db": 13.2,
    "grund": "-13.2 dB from the target: the eight-note chord at velocity 127 reaches the bound before the phrase reaches the target"
@@ -441,7 +447,7 @@
   },
   "synth-sylphe/synth-sylphe-glass-shimmer": {
    "abweichung_db": 2.7,
-   "grund": "-2.6 dB from the target: the eight-note chord at velocity 127 reaches the bound first (preset level raised as far as the bound allows)"
+   "grund": "-2.5 dB from the target: level 0.535 on its volume knob: above the lower edge of this window and below the loudness ceiling of the sylphe_pegel test (-16.6 LUFS on the three grain seeds)"
   },
   "synth-sylphe/synth-sylphe-grain-pluck": {
    "abweichung_db": 13.7,
@@ -472,8 +478,8 @@
    "grund": "The eight-note chord at velocity 127 reaches -3.0 dBFS before the loudness reaches the window (P5 wins); -2.2 dB off the target."
   },
   "synth-greif/synth-greif-bell-keys": {
-   "abweichung_db": 9.1,
-   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -9.1 dB off the target."
+   "abweichung_db": 10.0,
+   "grund": "The eight-note chord at velocity 127 reaches -3.1 dBFS before the loudness reaches the window (P5 wins); -10.0 dB off the target (Volume lowered 0.5 dB to bring the chord under the bound after the 2026-12-16 rework)."
   },
   "synth-greif/synth-greif-chaos-drift-pad": {
    "abweichung_db": 2.4,
@@ -628,9 +634,9 @@
    "grund": "The chord bound wins (P5): the eight-note chord at 127 reaches -3.0 dBFS; level -2.4 dB off the target."
   },
   "synth-poly/synth-poly-brass": {
-   "abweichung_db": 2.6,
-   "akkord_dbfs": -1.4,
-   "grund": "Factory preset, +2.5 dB off the target, chord peak -1.5 dBFS; its own knob values decide it, not retuned (P4)."
+   "abweichung_db": 2.9,
+   "akkord_dbfs": -1.2,
+   "grund": "Factory preset, +2.9 dB off the target, chord peak -1.3 dBFS; its own knob values decide it, not retuned (P4). The graph has no volume knob, so the level cannot be moved by the preset without changing the sound."
   },
   "synth-poly/synth-poly-detroit-strings": {
    "abweichung_db": 1.5,
@@ -676,6 +682,10 @@
   "synth-neuro": {
    "abweichung_db": 1.5,
    "grund": "Inside the window; listed because an exception on its graph would otherwise cover it."
+  },
+  "synth-neuro/neuro-current-full-reso": {
+   "abweichung_db": 3.5,
+   "grund": "Factory preset, -3.4 dB off the target, chord peak -17.5 dBFS; full resonance; the stromsvf limiter change of 2026-12-16 (v_k 1.0 -> 0.4) is the likely cause (not measured against the old limiter). The graph has no volume knob, so the level cannot be moved by the preset without changing the sound (P4)."
   },
   "synth-neuro/synth-neuro-classic-reese": {
    "abweichung_db": 1.5,
@@ -1031,6 +1041,43 @@
   "pad-jitter/pad-jitter-jitter-pad-drift": {
    "abweichung_db": 1.8,
    "grund": "Factory preset, -1.7 dB off the target; the pad trim of juno-pad, its own knob values decide it, not retuned (P4)."
+  },
+  "rawline-stimme/rawline-stimme-acid-mid": {
+   "abweichung_db": 8.5,
+   "grund": "-7.5 dB from the target on the reference phrase (two held 2 s notes), chord peak -8.8 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-stimme-band-crunch": {
+   "abweichung_db": 10.7,
+   "grund": "-9.6 dB from the target on the reference phrase (two held 2 s notes), chord peak -11.2 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-stimme-chop-lead": {
+   "abweichung_db": 9.8,
+   "akkord_dbfs": -1.6,
+   "grund": "-8.7 dB from the target on the reference phrase (two held 2 s notes), chord peak -2.7 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value; the chop on the volume swells to the -1 dBFS limiter on every cycle"
+  },
+  "rawline-stimme/rawline-stimme-dub-echo": {
+   "abweichung_db": 11.4,
+   "grund": "-10.4 dB from the target on the reference phrase (two held 2 s notes), chord peak -5.0 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-stimme-rubber-low": {
+   "abweichung_db": 14.9,
+   "grund": "-13.9 dB from the target on the reference phrase (two held 2 s notes), chord peak -12.4 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-stimme-scream-accent": {
+   "abweichung_db": 11.1,
+   "grund": "-10.0 dB from the target on the reference phrase (two held 2 s notes), chord peak -6.8 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-stimme-wide-stack": {
+   "abweichung_db": 10.6,
+   "grund": "-9.6 dB from the target on the reference phrase (two held 2 s notes), chord peak -7.2 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "rawline-stimme/rawline-stimme-duck-pump": {
+   "abweichung_db": 11.7,
+   "grund": "-10.7 dB from the target on the reference phrase (two held 2 s notes), chord peak -15.1 dBFS: the preset is trimmed on the typical 16-step line (tests/rawline_werkspresets.rs, -21.4 LUFS +-2) where its notes fall through the amplifier decay; the phrase holds each note for 2 s, so it reads quiet. About 1 dB reserve on the measured value"
+  },
+  "synth-golem/synth-golem-membrane-tom": {
+   "abweichung_db": 6.1,
+   "grund": "-6.0 dB from the target: a tom is its attack, so its volume stops at 0.46, where the fast peak control (kennlinie) takes at most 1 dB off the first 50 ms (0.76 dB measured at C2, C3 and C4, velocity 0.6 and 1.0); a louder tom would squash the attack by up to 5 dB for 0.2 s"
   }
  },
  "aus": {

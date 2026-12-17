@@ -57,3 +57,19 @@ test('the event route starts its child under nice -n 10; the pool itself still s
   assert.equal(r.code, 200, JSON.stringify(r.j));
   assert.equal(messung.niedrigeStarts - vor, 1, 'the route asked for a low-priority child');
 });
+
+test('asked for 8 bars the route cuts the events to the loop and says its length: periode_takte (the strip of the large view reads it)', T, async (t) => {
+  const { post } = await echterServer(t, 'se5', 16);
+  let r = await post('/strudel/ereignisse', { text: 's("bd*4")', takte: 8 });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(r.j.ereignisse.map((e) => e.beat), [0, 1, 2, 3], 'one bar of events, not eight');
+  assert.equal(r.j.periode_takte, 1);
+  r = await post('/strudel/ereignisse', { text: 's("<bd sd>")', takte: 8 });
+  assert.deepEqual(r.j.ereignisse.map((e) => e.beat), [0, 4]);
+  assert.equal(r.j.periode_takte, 2);
+  r = await post('/strudel/ereignisse', { text: 's("<bd sd cp hh oh rim cb lt>")', takte: 8 });
+  assert.equal(r.j.periode_takte, null, 'no repeat inside 8 bars');
+  assert.equal(r.j.ereignisse.length, 8, 'then every bar is there');
+  r = await post('/strudel/ereignisse', { text: 's("bd*4")', takte: 1 });
+  assert.equal(r.j.periode_takte, null, 'asked for one bar nothing can repeat');
+});

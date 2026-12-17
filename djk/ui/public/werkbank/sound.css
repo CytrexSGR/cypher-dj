@@ -1,9 +1,7 @@
 /* Workbench SOUND host: the cut strip of a sampler track and the kit dialog. The host sits hidden in the root and moves into the big view of a track (window.js). */
 #werkbank .w-klang { display: flex; flex-direction: column; gap: 8px; }
 #werkbank .w-klang[hidden] { display: none; }
-#werkbank .w-effekt-knopf { padding: 3px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel2); color: var(--text); cursor: pointer; font-weight: 700; font-size: 11px; }
-#werkbank .w-effekt-knopf:disabled { opacity: .4; cursor: default; }
-#werkbank .w-effekt-knopf[aria-pressed="false"] { color: var(--dim); }
+/* .w-effekt-knopf is a hook, not a look: the key is the master (bedien/key.css, class .tb set where the key is built) */
 
 /* sampler A1 task 8: the cut strip (waveform, numbered slices, selection) */
 #werkbank .w-schnitt { display: flex; flex-direction: column; gap: 5px; }
@@ -30,23 +28,20 @@
 #werkbank .w-ton { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11px; }
 #werkbank .w-ton[hidden] { display: none; }
 #werkbank .w-ton-name { font-weight: 700; color: var(--dim); }
-#werkbank .w-ton-grund { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; font: inherit; }
+#werkbank .w-ton-grund { --feld-hoehe: 20px; --feld-schrift: 11px; --feld-pad-x: 4px; --feld-pfeil-platz: 14px; }   /* a menu of the master (bedien/field.css) */
 #werkbank .w-ton-erkannt { color: var(--dim); }
 /* Phoenix task 14: the answer of the PHOENIX button */
 #werkbank .w-phoenix { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 11px; }
 #werkbank .w-phoenix[hidden] { display: none; }
 #werkbank .w-phoenix-text { color: var(--dim); }
-#werkbank .w-phoenix-spur {
-  background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; font: inherit; cursor: pointer;
-}
 
 /* sampler A2 task 4: editing the cut. Controls in the head; a handle per interior bound (amber = moved, dashed = no hit within reach); ticks at the stored hits */
 #werkbank .w-schnitt-steuer { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 #werkbank .w-schnitt-steuer[hidden] { display: none; }
-#werkbank .w-schnitt-wahl { font-size: 11px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+#werkbank .w-schnitt-wahl { --feld-hoehe: 20px; --feld-schrift: 11px; --feld-pad-x: 4px; --feld-pfeil-platz: 14px; }
 #werkbank .w-schnitt-wahl:disabled, #werkbank .w-schnitt-empf:disabled { opacity: .4; }
 #werkbank .w-schnitt-empf { width: 80px; accent-color: var(--d3); }
-#werkbank .w-schnitt-pause { width: 58px; font-size: 11px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
+#werkbank .w-schnitt-pause { width: 58px; --feld-hoehe: 20px; --feld-schrift: 11px; }   /* a field of the master (bedien/field.css) */
 #werkbank .w-schnitt-empfwert { font: 10px ui-monospace, monospace; color: var(--dim); min-width: 28px; }
 #werkbank .w-schnitt-text .w-effekt-knopf { margin-left: 6px; }
 #werkbank .w-treffer { position: absolute; bottom: 0; width: 1px; height: 9px; background: var(--d3); opacity: .8; pointer-events: none; }

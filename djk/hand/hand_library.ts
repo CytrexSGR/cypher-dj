@@ -16,6 +16,20 @@ export async function vorbereitenWarten(mid: string): Promise<{ code: number; j:
   }
 }
 
+// The plugin ID of an instrument from the plugin index as the identity djk-instrumente takes (`<format>:<path>#<uid>`, a later VST3 class `@<klasse>`).
+// Refusals: plugin_unbekannt (404) for an ID that is not in the index, kein_instrument (409) for an effect, a blocked entry or anything that is not an instrument.
+export async function pluginKennung(id: string): Promise<string | { code: number; j: Json }> {
+  const r = await http('GET', '/plugins');
+  if (r.code !== 200) return r;
+  const e = ((Array.isArray(r.j.plugins) ? r.j.plugins : []) as Json[]).find((x) => x.id === id);
+  if (!e) return { code: 404, j: { fehler: 'plugin_unbekannt', text: 'that plugin is not in the plugin index (plugins liste)' } };
+  if (e.status !== 'ok' || e.art !== 'instrument') {
+    return { code: 409, j: { fehler: 'kein_instrument', text: e.status !== 'ok' ? `the plugin is not usable (status ${String(e.status)}${e.grund ? `: ${String(e.grund)}` : ''})` : `the plugin is an ${String(e.art)}, not an instrument` } };
+  }
+  const klasse = typeof e.klasse === 'number' && Number.isInteger(e.klasse) && e.klasse > 0 && e.format === 'vst3' ? `@${e.klasse}` : '';
+  return `${String(e.format)}:${String(e.pfad)}#${String(e.uid ?? '')}${klasse}`;
+}
+
 export const WERKZEUGE_BIBLIOTHEK: Werkzeug[] = [
   { name: 'bibliothek', description: 'Search the whole media library (tracks only): text (title, artist, mix), camelot key, bpm range "124-130", genre. Each hit: material_id, title, artist, bpm, key, genre, length, pfad_da (file reachable), im_bestand (ready to load). Not ready: use vorbereiten.',
     inputSchema: { type: 'object', properties: { text: { type: 'string' }, camelot: { type: 'string' }, bpm: { type: 'string', pattern: '^\\d+-\\d+$' }, genre: { type: 'string' }, max: { type: 'integer', minimum: 1, maximum: 200 } } },
@@ -76,8 +90,12 @@ export const WERKZEUGE_BIBLIOTHEK: Werkzeug[] = [
   { name: 'set_vorbereiten', description: 'Queue every not-yet-prepared track of a set for the workshop (two at a time, about a minute each). Returns how many were queued; watch progress with set_zeige.',
     inputSchema: { type: 'object', required: ['slug'], properties: { slug: { type: 'string' } } },
     lauf: (p) => http('POST', `/sammlungen/${encodeURIComponent(String(p.slug))}/vorbereiten`, {}) },
-  { name: 'instrumente', description: 'Two jobs. (1) With produktion [1] and/or [2]: start the Surge hosts of the PRODUCTION slots arr1/arr2, which proj_freeze, proj_export and proj_lautheit need for a Surge track of the arrangement (without them wirt_fehlt); nothing live is touched. (2) Without produktion: load the Surge XT instruments into the RUNNING studio without stopping anything else: starts the bass and melody hosts, wires them to the core, and restarts only the bass (strom 2) and melody (strom 3) instances so they play into Surge instead of the sample kit. Patterns are kept and sound through Surge from the next bar (say so before). Drums, decks and the core keep running. Idempotent: already loaded parts are skipped. Afterwards klang works. Refused while Stop Cypher is set or AUTO of instance 2 or 3 is off. melodie: surge or fluegel (omitted: the melody host keeps the kind its status file says, Surge if there is none) ; fluegel = a real sampled grand piano (Ableton Core Library, 4 velocity layers) on the melody instance (strom 3) instead of Surge; switching only restarts the melody host, the pattern keeps playing. With fluegel klang does not work on melodie (no Surge there), velocity("<0.3 0.9>") picks the piano layer.',
-    inputSchema: { type: 'object', properties: { melodie: { type: 'string', enum: ['surge', 'fluegel'] },
+  { name: 'instrumente', description: 'Two jobs. (1) With produktion [1] and/or [2]: start the Surge hosts of the PRODUCTION slots arr1/arr2, which proj_freeze, proj_export and proj_lautheit need for a Surge track of the arrangement (without them wirt_fehlt); nothing live is touched. (2) Without produktion: load the Surge XT instruments into the RUNNING studio without stopping anything else: starts the bass and melody hosts, wires them to the core, and restarts only the bass (strom 2) and melody (strom 3) instances so they play into Surge instead of the sample kit. Patterns are kept and sound through Surge from the next bar (say so before). Drums, decks and the core keep running. Idempotent: already loaded parts are skipped. Afterwards klang works. Refused while Stop Cypher is set or AUTO of instance 2 or 3 is off. melodie: surge, fluegel or plugin (omitted: the melody host keeps the kind its status file says, Surge if there is none) ; fluegel = a real sampled grand piano (Ableton Core Library, 4 velocity layers) on the melody instance (strom 3) instead of Surge; switching only restarts the melody host, the pattern keeps playing. With fluegel klang does not work on melodie (no Surge there), velocity("<0.3 0.9>") picks the piano layer. '
+      + 'bass: surge or plugin (omitted: the bass host keeps its kind). plugin (bass or melodie) plays a FOREIGN plugin INSTRUMENT (VST3/LV2, e.g. Vital) in that host instead of Surge: give plugin_id from plugins liste (only status ok and art instrument, else kein_instrument; an ID that is not in the index is plugin_unbekannt). '
+      + 'Only that host is swapped, the stream and its pattern stay and play through the plugin from the next bar (say so before); the same plugin again does nothing, surge swaps back. klang and fahre do not work on a plugin host (kein_surge): its parameters are plugins parameter/param with gruppe bass or melodie (optional takte 1..64 for a ramp over bars). The plugin window is the human\'s.',
+    inputSchema: { type: 'object', properties: { melodie: { type: 'string', enum: ['surge', 'fluegel', 'plugin'] },
+      bass: { type: 'string', enum: ['surge', 'plugin'], description: 'the bass host (strom 2): surge or plugin (with plugin_id)' },
+      plugin_id: { type: 'string', description: 'with bass or melodie "plugin": the plugin ID of an INSTRUMENT from plugins liste (status ok, art instrument)' },
       produktion: { type: 'array', items: { type: 'integer', enum: [1, 2] }, description: 'start the Surge hosts of the PRODUCTION slots instead (1 = arr1, 2 = arr2): the hosts proj_freeze, proj_export and proj_lautheit need for a Surge track of the arrangement (refused wirt_fehlt without them). The live streams, bass and melody are not touched.' } } },
     lauf: async (p) => {
       if (p.produktion !== undefined) {
@@ -89,11 +107,22 @@ export const WERKZEUGE_BIBLIOTHEK: Werkzeug[] = [
         if (l.ki?.gestoppt) return { code: 409, j: { fehler: 'gestoppt', text: 'Stop Cypher is set' } };
         return instrumenteLaden(slots.sort().map((x) => `--arr${x}`));
       }
-      if (p.melodie !== undefined && p.melodie !== 'surge' && p.melodie !== 'fluegel') return { code: 400, j: { fehler: 'melodie', text: 'melodie: surge or fluegel' } };
+      if (p.melodie !== undefined && p.melodie !== 'surge' && p.melodie !== 'fluegel' && p.melodie !== 'plugin') return { code: 400, j: { fehler: 'melodie', text: 'melodie: surge, fluegel or plugin' } };
+      if (p.bass !== undefined && p.bass !== 'surge' && p.bass !== 'plugin') return { code: 400, j: { fehler: 'bass', text: 'bass: surge or plugin' } };
+      const plugin = p.bass === 'plugin' || p.melodie === 'plugin';
+      if (p.plugin_id !== undefined && !plugin) return { code: 400, j: { fehler: 'argument_ungueltig', text: 'plugin_id belongs to bass or melodie "plugin"' } };
+      if (plugin && (typeof p.plugin_id !== 'string' || p.plugin_id === '')) return { code: 400, j: { fehler: 'argument_fehlt', text: 'bass or melodie "plugin" needs plugin_id (an instrument from plugins liste)' } };
+      let kennung = '';
+      if (plugin) {   // resolved before anything is touched: the index entry, its status and kind
+        const k = await pluginKennung(String(p.plugin_id));
+        if (typeof k !== 'string') return k;
+        kennung = k;
+      }
       const l = (await http('GET', '/lage')).j as { ki?: { gestoppt?: boolean }; studio?: { stroeme?: Json[] } };
       if (l.ki?.gestoppt) return { code: 409, j: { fehler: 'gestoppt', text: 'Stop Cypher is set' } };
       const aus = (l.studio?.stroeme ?? []).filter((x) => (x.strom === 2 || x.strom === 3) && x.autonom === false).map((x) => x.strom);
       if (aus.length) return { code: 409, j: { fehler: 'auto_aus', text: autoAusText(aus as number[]) } };
-      return instrumenteLaden(p.melodie ? ['--melodie', String(p.melodie)] : []);
+      const wahl = (n: unknown): string => (n === 'plugin' ? `plugin:${kennung}` : String(n));
+      return instrumenteLaden([...(p.bass ? ['--bass', wahl(p.bass)] : []), ...(p.melodie ? ['--melodie', wahl(p.melodie)] : [])]);
     } },
 ];

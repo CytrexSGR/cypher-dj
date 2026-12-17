@@ -115,7 +115,8 @@ export function baueMeter(host, { min, max, label, einheit = 'dB', halte = true,
   const wurzel = mk('div', 'fa-meter');
   wurzel.setAttribute('role', 'meter'); wurzel.setAttribute('aria-label', label);
   wurzel.setAttribute('aria-valuemin', String(min)); wurzel.setAttribute('aria-valuemax', String(max));
-  const bahn = mk('div', 'fa-meter-bahn'), balken = mk('i', 'fa-meter-balken'), halt = mk('i', 'fa-meter-halt'), text = mk('output', 'fa-meter-text', '–');
+  // the bar is the master meter (bedien/meter.js, meter.css): div.meter.senkrecht.einfarbig > i (bar) + u (hold marker); it hangs from the top (gain reduction) or stands on the bottom
+  const bahn = mk('div', `meter senkrecht einfarbig fa-meter-bahn${von === 'unten' ? '' : ' haengend'}`), balken = mk('i', 'fa-meter-balken'), halt = mk('u', 'fa-meter-halt'), text = mk('output', 'fa-meter-text', '–');
   bahn.append(balken, halt);
   wurzel.append(bahn, text);
   host.append(wurzel);
@@ -125,7 +126,7 @@ export function baueMeter(host, { min, max, label, einheit = 'dB', halte = true,
   const zeigeHalt = (w) => {
     if (w === null) { halt.hidden = true; halt.dataset.wert = ''; return; }
     halt.hidden = false; halt.dataset.wert = String(w);
-    halt.style.setProperty('--b', String(bruch(w)));
+    halt.style.setProperty('--halt', String(bruch(w)));
   };
   const hoehePx = (b) => `${(b * 100).toFixed(2)}%`;
   return {

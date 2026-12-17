@@ -87,7 +87,7 @@ for name, ue, (art, unter, char, genre, eins, en), text in P:
     werte = {f"knob{k[0]}": round(norm(k[2], ue[k[2]]) if k[2] in ue else vorgabe(k[2]), 5) for k in IM_PANEL}
     doc = {"schema": 1, "name": name, "geraet_typ": "instrument", "geraet": "baukasten", "graph": "lowline-stimme", "werte": werte,
            "beschreibung": {"art": art, "unterart": unter, "charakter": char, "genre": genre, "einsatz": eins, "energie": en, "text": text},
-           "tags": ["lowline-stimme", "bass-voice"], "notiz": "Measured by render, not heard yet (2026-12-08).",
+           "tags": ["lowline-stimme", "bass-voice"], "notiz": "Measured by render (2026-12-08); auditioned by the owner 2026-12-16 (Hoerbank).",
            "angelegt": DATUM, "geaendert": DATUM}
     (ZIEL / f"lowline-stimme-{name.lower().replace(' ', '-')}.preset.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n")
 print(len(P), "presets in", ZIEL)

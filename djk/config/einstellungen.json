@@ -1,0 +1,5037 @@
+[
+ {
+  "id": "orte.heim",
+  "gruppe": "orte",
+  "titel": "Home folder",
+  "hilfe": "Folder of your own work (projects, sounds, presets, sets under werke/); an absolute path on a mounted disk.",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/cypherdj",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_HEIM"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer",
+  "grenzen": {
+   "beschreibbar": true
+  }
+ },
+ {
+  "id": "orte.module",
+  "gruppe": "orte",
+  "titel": "Modules folder",
+  "hilfe": "Where saved workbench modules are kept.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/module",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_MODULE"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.sampler",
+  "gruppe": "orte",
+  "titel": "Sampler folder",
+  "hilfe": "Where sampler instruments and cut samples are kept.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/sampler",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SAMPLER"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.klaenge",
+  "gruppe": "orte",
+  "titel": "Own sounds folder",
+  "hilfe": "Where your own instrument sounds (.fxp) are saved.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/klaenge",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KLAENGE"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.loopsets",
+  "gruppe": "orte",
+  "titel": "Loop sets folder",
+  "hilfe": "Where sets of cut loops are kept.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/loopsets",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_LOOPSETS"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.inventory",
+  "gruppe": "bibliothek",
+  "titel": "Track store folder",
+  "hilfe": "The folder of the analysed track store; an old store next to the program is still used while it is not empty.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/bestand",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_BESTAND"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.sammlungen",
+  "gruppe": "bibliothek",
+  "titel": "Collections folder",
+  "hilfe": "Where prepared sets and collections are saved.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/sets",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SAMMLUNGEN"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.muster",
+  "gruppe": "orte",
+  "titel": "Patterns folder",
+  "hilfe": "Where saved patterns are kept.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/muster",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_MUSTER"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.journal",
+  "gruppe": "orte",
+  "titel": "Journal folder",
+  "hilfe": "Where the operating journal of the studio is written.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/journal",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_JOURNAL"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.importe",
+  "gruppe": "orte",
+  "titel": "Imports folder",
+  "hilfe": "Where imported files are copied to.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/importe",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_IMPORTE"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.mitschnitte",
+  "gruppe": "orte",
+  "titel": "Recordings folder",
+  "hilfe": "Where recordings made from the page are saved.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/mitschnitte",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_MITSCHNITTE"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.inhalt",
+  "gruppe": "bibliothek",
+  "titel": "Content store folder",
+  "hilfe": "Where the content store (analysis results per track) lives.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/inhalt",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_INHALT"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.cdj",
+  "gruppe": "orte",
+  "titel": "CDJ stick registry folder",
+  "hilfe": "Where the registry of known USB sticks and their assignments is kept.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/cdj",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_CDJ"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.kit_ordner",
+  "gruppe": "orte",
+  "titel": "Drum kits folder",
+  "hilfe": "Folder of the drum kits (kit.json and sounds); the core reads it too.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/kits",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KIT_ORDNER"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.bk_ordner",
+  "gruppe": "orte",
+  "titel": "Device graphs folder",
+  "hilfe": "Folder of the building-kit device graphs (<graph>.json and samples/); the core reads it too.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/geraete",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_BK_ORDNER"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.projekte",
+  "gruppe": "orte",
+  "titel": "Projects folder",
+  "hilfe": "Where projects are saved. Follows the home folder, no setting of its own.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/projekte",
+  "speicher": {
+   "art": "abgeleitet",
+   "von": "orte.heim"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.presets",
+  "gruppe": "orte",
+  "titel": "Presets folder",
+  "hilfe": "Where saved presets are kept. Follows the home folder, no setting of its own.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/presets",
+  "speicher": {
+   "art": "abgeleitet",
+   "von": "orte.heim"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.kollektionen",
+  "gruppe": "orte",
+  "titel": "Collections of sounds folder",
+  "hilfe": "Where sound collections are kept. Follows the home folder, no setting of its own.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/sammlungen/kollektionen",
+  "speicher": {
+   "art": "abgeleitet",
+   "von": "orte.heim"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.raster",
+  "gruppe": "orte",
+  "titel": "Beat grid corrections folder",
+  "hilfe": "Where hand-corrected beat grids are kept. Follows the home folder, no setting of its own.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/korrekturen/raster",
+  "speicher": {
+   "art": "abgeleitet",
+   "von": "orte.heim"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.hotcues",
+  "gruppe": "orte",
+  "titel": "Hot cue corrections folder",
+  "hilfe": "Where hand-set hot cues are kept. Follows the home folder, no setting of its own.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/korrekturen/hotcues",
+  "speicher": {
+   "art": "abgeleitet",
+   "von": "orte.heim"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.loops",
+  "gruppe": "orte",
+  "titel": "Loops folder",
+  "hilfe": "Where cut loops are kept; the core reads it too. Follows the home folder, no setting of its own.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/loops",
+  "speicher": {
+   "art": "abgeleitet",
+   "von": "orte.heim"
+  },
+  "leser": [
+   "seite",
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.pruefen",
+  "gruppe": "orte",
+  "titel": "Review folder",
+  "hilfe": "Where review files are kept. Follows the home folder, no setting of its own.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/pruefen",
+  "speicher": {
+   "art": "abgeleitet",
+   "von": "orte.heim"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.mediathek",
+  "gruppe": "bibliothek",
+  "titel": "Media library database",
+  "hilfe": "Media library database (sqlite, read only); without it the media library routes answer that it is missing.",
+  "typ": "datei",
+  "vorgabe": "{HOME}/.local/share/cypherdj/mediathek/mediathek.sqlite",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_MEDIATHEK"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.analysis",
+  "gruppe": "bibliothek",
+  "titel": "Analysis store folder",
+  "hilfe": "Where the night analysis keeps its track cards and the analysis-only jobs write.",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/werkstatt/cypher-dj-analyse",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_ANALYSE"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.bibliothek_konfig",
+  "gruppe": "bibliothek",
+  "titel": "Library roots file",
+  "hilfe": "The file that lists the library's catalog roots.",
+  "typ": "datei",
+  "vorgabe": "{KONFIG}/bibliothek.json",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_BIBLIOTHEK_KONFIG"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.surge_werk",
+  "gruppe": "programme",
+  "titel": "Surge factory patches folder",
+  "hilfe": "Folder of the Surge XT factory patches that Surge tracks can name.",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/.local/share/cypherdj/surge-daten/usr/share/surge-xt/patches_factory",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SURGE_PATCHES"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.plugin_index",
+  "gruppe": "programme",
+  "titel": "Plugin index file",
+  "hilfe": "The index of scanned plugins.",
+  "typ": "datei",
+  "vorgabe": "{HOME}/.local/state/cypherdj/plugins/index.json",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_PLUGIN_INDEX"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.referenzen",
+  "gruppe": "orte",
+  "titel": "Reference tracks folder",
+  "hilfe": "Where reference tracks for comparing a mix are kept.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/referenzen",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_REFERENZEN"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.vorbereitung",
+  "gruppe": "bibliothek",
+  "titel": "Preparation folder",
+  "hilfe": "Where the preparation runs keep their work.",
+  "typ": "ordner",
+  "vorgabe": "{HEIM}/werke/vorbereitung",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_VORBEREITUNG"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.umgebung",
+  "gruppe": "orte",
+  "titel": "Settings file",
+  "hilfe": "The umgebung.env file the studio and the page read; set by the start script, not meant to be edited from the page.",
+  "typ": "datei",
+  "vorgabe": "{KONFIG}/umgebung.env",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_UMGEBUNG"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "orte.quellen",
+  "gruppe": "orte",
+  "titel": "Library sources",
+  "hilfe": "The list of music folders and sample sources (quellen.toml); edited on its own page.",
+  "typ": "datei",
+  "vorgabe": "{HEIM}/quellen.toml",
+  "speicher": {
+   "art": "editor",
+   "route": "/quellen"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "bibliothek.katalog",
+  "gruppe": "bibliothek",
+  "titel": "Catalog file",
+  "hilfe": "Another katalog.sqlite for the page; without it the catalog lies next to the media library database.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KATALOG"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.merkmale_cache",
+  "gruppe": "bibliothek",
+  "titel": "Features cache file",
+  "hilfe": "Another merkmale.sqlite (cached track features); without it the library tools choose their own place.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_BIBLIOTHEK_CACHE"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.korrekturen",
+  "gruppe": "bibliothek",
+  "titel": "Corrections store folder",
+  "hilfe": "Store of the deck in which the one-correction of the set tool is written; an absolute path.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KORREKTUREN"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.musik",
+  "gruppe": "bibliothek",
+  "titel": "Music folder",
+  "hilfe": "Root of your music collection (folder with the MP3 files), needed by the cue tool.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_MUSIK"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.nml",
+  "gruppe": "bibliothek",
+  "titel": "Traktor collection file",
+  "hilfe": "A Traktor collection.nml for the cue tool and for structure suggestion measurements; optional.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_NML"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.klang_battery",
+  "gruppe": "bibliothek",
+  "titel": "Battery drum samples",
+  "hilfe": "Folder with the Battery drum subfolders (Kick, Snare ...), named by sound/rollen.json as a kit source.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KLANG_BATTERY"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.klang_maschine",
+  "gruppe": "bibliothek",
+  "titel": "Maschine drum samples",
+  "hilfe": "Folder with the Maschine drum subfolders, named by sound/rollen.json as a kit source.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KLANG_MASCHINE"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.klang_quellen",
+  "gruppe": "bibliothek",
+  "titel": "Further kit sources",
+  "hilfe": "Any CYPHERDJ_KLANG_<NAME> line is a kit source that sound/rollen.json can name (dynamic names).",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env_muster",
+   "muster": "CYPHERDJ_KLANG_*"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "orte.export_genannt",
+  "gruppe": "orte",
+  "titel": "Protected export folders",
+  "hilfe": "Folders (':' separated) with listening sheets; an export named in one of them is never tidied away. If a listed folder is missing, nothing is tidied.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_EXPORT_GENANNT"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "bibliothek.mediathek_projekt",
+  "gruppe": "bibliothek",
+  "titel": "Media library project folder",
+  "hilfe": "Checkout of the media library project used for scans after adding a folder (its own venv is used).",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/projects/cypher-mediathek",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_MEDIATHEK_PROJEKT"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.python",
+  "gruppe": "programme",
+  "titel": "Python for the workshop",
+  "hilfe": "Python interpreter (numpy, torchaudio) for workshop jobs; without it the workshop venv is used.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_PYTHON"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.ffmpeg",
+  "gruppe": "programme",
+  "titel": "ffmpeg program",
+  "hilfe": "The encoder program for broadcast and export; an empty value counts as unset.",
+  "typ": "programm",
+  "vorgabe": "ffmpeg",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_FFMPEG"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.pactl",
+  "gruppe": "programme",
+  "titel": "pactl program",
+  "hilfe": "The PulseAudio-compatible control program; an empty value counts as unset.",
+  "typ": "programm",
+  "vorgabe": "pactl",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_PACTL"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.pwcat",
+  "gruppe": "programme",
+  "titel": "pw-cat program",
+  "hilfe": "The PipeWire player; an empty value counts as unset.",
+  "typ": "programm",
+  "vorgabe": "pw-cat",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_PWCAT"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.rubberband",
+  "gruppe": "programme",
+  "titel": "rubberband program",
+  "hilfe": "The time-stretch program the wave editor calls.",
+  "typ": "programm",
+  "vorgabe": "rubberband",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_RUBBERBAND"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.hall_render",
+  "gruppe": "programme",
+  "titel": "hall_render program",
+  "hilfe": "The reverb render program; without it the installed one is used, else the cargo build of the checkout.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_HALL_RENDER"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.node",
+  "gruppe": "programme",
+  "titel": "Node program",
+  "hilfe": "Node binary used for the agent hand server; without it the one next to the install, else /usr/bin/node.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_NODE"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.strudel",
+  "gruppe": "programme",
+  "titel": "Strudel folder",
+  "hilfe": "Folder that holds the Strudel packages/ folder; it must exist. Without it the one next to the install or ~/strudel is used.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STRUDEL"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "muss_existieren": true
+  }
+ },
+ {
+  "id": "programme.vst3_pfade",
+  "gruppe": "programme",
+  "titel": "Extra VST3 folders",
+  "hilfe": "Further folders with your own VST3 bundles, ':' separated, added after ~/.local/lib/cypherdj/vst3.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_VST3_PFADE"
+  },
+  "leser": [
+   "seite",
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.harmonie_python",
+  "gruppe": "programme",
+  "titel": "Chord detector Python",
+  "hilfe": "Interpreter of the chord detector; without it CYPHERDJ_PYTHON, then the workshop venv.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_HARMONIE_PYTHON"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.mik_python",
+  "gruppe": "programme",
+  "titel": "Key detector Python",
+  "hilfe": "Interpreter of the key analysis environment; default is the key_energy venv under ~/cypher-dj/cues.",
+  "typ": "programm",
+  "vorgabe": "{HOME}/cypher-dj/cues/venv-mik/bin/python",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_MIK_PYTHON"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.mik",
+  "gruppe": "programme",
+  "titel": "Key detector folder",
+  "hilfe": "Folder of the key analysis environment; its bin/python is used when no interpreter is named.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_MIK"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.plugin_pfade",
+  "gruppe": "programme",
+  "titel": "Plugin folders",
+  "hilfe": "The folders scanned for plugins; edited on its own page.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "editor",
+   "route": "/plugins/pfade"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "programme.carla_discovery",
+  "gruppe": "programme",
+  "titel": "Carla discovery program",
+  "hilfe": "Program that probes plugins during a scan; without it the system carla-discovery-native is used.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_CARLA_DISCOVERY"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "programme.vst3_ziel",
+  "gruppe": "programme",
+  "titel": "VST3 install folder",
+  "hilfe": "Where the instrument installer puts the VST3 bundles.",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/.local/lib/cypherdj/vst3",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_VST3_ZIEL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "leistung.kern_kerne",
+  "gruppe": "leistung",
+  "titel": "Cores for the audio core",
+  "hilfe": "Physical cores (with their SMT siblings) the audio core may use; all other cores go to the stem separation. Clamped to 1 .. cores-1. Has no effect while the core CPU list (CYPHERDJ_KERN_CPUS) is set: that list takes precedence.",
+  "typ": "ganzzahl",
+  "vorgabe": 4,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KERN_KERNE"
+  },
+  "leser": [
+   "start",
+   "seite"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 1
+  }
+ },
+ {
+  "id": "leistung.kern_cpus",
+  "gruppe": "leistung",
+  "titel": "Core CPU list",
+  "hilfe": "Explicit CPU list for the audio core; wins over the core count (setting leistung.kern_kerne, CYPHERDJ_KERN_KERNE): while it is set, changing the core count changes nothing.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KERN_CPUS"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.stems_cpus",
+  "gruppe": "leistung",
+  "titel": "Stems CPU list",
+  "hilfe": "Explicit CPU list for the stem separation; wins over the automatic choice.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STEMS_CPUS"
+  },
+  "leser": [
+   "start",
+   "seite"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.stems_cpu_threads",
+  "gruppe": "leistung",
+  "titel": "Stem separation threads on CPU",
+  "hilfe": "Threads of a CPU stem run: a whole number from 1, or max (all cores of its mask, up to 8).",
+  "typ": "text",
+  "vorgabe": "2",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STEMS_CPU_THREADS"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.stems_gpu_frei",
+  "gruppe": "leistung",
+  "titel": "GPU memory needed for stems",
+  "hilfe": "Free GPU memory in MB a stem run needs before it starts.",
+  "typ": "ganzzahl",
+  "vorgabe": 4500,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STEMS_GPU_FREI_MB"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0
+  }
+ },
+ {
+  "id": "leistung.stems_speicher_frei",
+  "gruppe": "leistung",
+  "titel": "Main memory override for stems",
+  "hilfe": "Main memory in MB a stem run may still use; overrides the measured value.",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STEMS_SPEICHER_FREI_MB"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0
+  }
+ },
+ {
+  "id": "leistung.worte_gpu_frei",
+  "gruppe": "leistung",
+  "titel": "GPU memory needed for word detection",
+  "hilfe": "Free GPU memory in MB the word detection needs before it starts.",
+  "typ": "ganzzahl",
+  "vorgabe": 5000,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_WORTE_GPU_FREI_MB"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0
+  }
+ },
+ {
+  "id": "leistung.insert_ruhe",
+  "gruppe": "leistung",
+  "titel": "Insert stage sleep",
+  "hilfe": "Idle insert stages of the arrangement cost nothing; set 0 to turn the sleep off.",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_INSERT_RUHE"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.spur_ruhe",
+  "gruppe": "leistung",
+  "titel": "Instrument track sleep",
+  "hilfe": "Idle instrument tracks sleep during playback; set 0 to turn the sleep off.",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SPUR_RUHE"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "audio.master",
+  "gruppe": "audio",
+  "titel": "Audio output",
+  "hilfe": "The output the studio master plays on (a sink name). Without a value, cypher-dj start plays on the system's default output; a direct djk-start without --master stays on the silent sink.",
+  "typ": "senke",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_MASTER"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "audio.aufnahme_eingaenge",
+  "gruppe": "audio",
+  "titel": "Recording inputs",
+  "hilfe": "Which inputs the studio records from (geraete.json); edited on the devices page.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "editor",
+   "route": "/geraete"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "audio.digitalwache_pci",
+  "gruppe": "audio",
+  "titel": "Digital out guard PCI address",
+  "hilfe": "Forces the digital out guard on this PCI address (test stand only).",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_DIGITALWACHE_PCI"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "audio.noten_netz",
+  "gruppe": "audio",
+  "titel": "Note detection over network",
+  "hilfe": "Set to aus to keep the note detection off the network.",
+  "typ": "auswahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_NOTEN_NETZ"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern",
+  "grenzen": {
+   "werte": [
+    "aus"
+   ]
+  }
+ },
+ {
+  "id": "zugriff.hand_schluessel_datei",
+  "gruppe": "zugriff",
+  "titel": "Agent key file",
+  "hilfe": "File with the agent key the hand tool uses; by default the user's hand.token for the production page.",
+  "typ": "datei",
+  "vorgabe": "{KONFIG}/hand.token",
+  "speicher": {
+   "art": "env",
+   "name": "DJK_HAND_SCHLUESSEL_DATEI"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "zugriff.hand_skille",
+  "gruppe": "zugriff",
+  "titel": "Agent skills folder",
+  "hilfe": "Folder of skill folders the hand tool offers; without it the public skills next to the program.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_HAND_SKILLE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "zugriff.hand_skille_nur",
+  "gruppe": "zugriff",
+  "titel": "Limit agent skills",
+  "hilfe": "Comma list of skill names the hand tool offers; without it all of them.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_HAND_SKILLE_NUR"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "zugriff.hand_antwort_max",
+  "gruppe": "zugriff",
+  "titel": "Agent answer size limit",
+  "hilfe": "Largest answer of a hand tool in characters.",
+  "typ": "ganzzahl",
+  "vorgabe": 80000,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_HAND_ANTWORT_MAX"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 1
+  }
+ },
+ {
+  "id": "zugriff.hand_fristen",
+  "gruppe": "zugriff",
+  "titel": "Agent tool time limits",
+  "hilfe": "DJK_HAND_FRIST_<TOOL>_MS: how long a long-running hand tool waits, in ms (dynamic names; the defaults live in the code).",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env_muster",
+   "muster": "DJK_HAND_FRIST_*_MS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "zugriff.ohr_schluessel_datei",
+  "gruppe": "zugriff",
+  "titel": "Listening service key file",
+  "hilfe": "File with the key for the external listening service.",
+  "typ": "datei",
+  "vorgabe": "{HOME}/.config/cypher/keys/openrouter.key",
+  "speicher": {
+   "art": "env",
+   "name": "DJK_OHR_SCHLUESSEL_DATEI"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "zugriff.ohr_url",
+  "gruppe": "zugriff",
+  "titel": "Listening service address",
+  "hilfe": "Address of the external listening service.",
+  "typ": "text",
+  "vorgabe": "https://openrouter.ai/api/v1/chat/completions",
+  "speicher": {
+   "art": "env",
+   "name": "DJK_OHR_URL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "zugriff.ohr_modell",
+  "gruppe": "zugriff",
+  "titel": "Listening service model",
+  "hilfe": "Model the listening service uses.",
+  "typ": "text",
+  "vorgabe": "openai/gpt-6.3-astra",
+  "speicher": {
+   "art": "env",
+   "name": "DJK_OHR_MODELL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte"
+ },
+ {
+  "id": "zugriff.ohr_usd_je_minute",
+  "gruppe": "zugriff",
+  "titel": "Listening cost estimate",
+  "hilfe": "Estimated cost in USD per minute of audio when the service reports none.",
+  "typ": "zahl",
+  "vorgabe": 0.15,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_OHR_USD_JE_MINUTE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0
+  }
+ },
+ {
+  "id": "zugriff.kopplung",
+  "gruppe": "zugriff",
+  "titel": "Tablet pairing",
+  "hilfe": "Pairing of tablets and the list of paired devices; managed on its own page.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "editor",
+   "route": "/kopplung"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "zugriff.hand",
+  "gruppe": "zugriff",
+  "titel": "Agent keys",
+  "hilfe": "Agent keys, the agent brake and the agent log; managed on its own page.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "editor",
+   "route": "/hand"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "sendung.ziele",
+  "gruppe": "sendung",
+  "titel": "Broadcast targets",
+  "hilfe": "Broadcast targets and their secrets; managed on its own page.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "editor",
+   "route": "/sendung"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "controller.echte_geraete",
+  "gruppe": "controller",
+  "titel": "Real controllers for a test instance",
+  "hilfe": "A test instance may use the real controllers only when this is 1; asked for per start, the owner file does not grant it.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_ECHTE_GERAETE"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "audio.kern_start_bpm",
+  "gruppe": "audio",
+  "titel": "Start tempo",
+  "hilfe": "Tempo in BPM the core starts with.",
+  "typ": "zahl",
+  "vorgabe": 128.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "start_bpm"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "zugriff.kern_udp_port",
+  "gruppe": "zugriff",
+  "titel": "Core UDP port",
+  "hilfe": "UDP port of the audio core (the instance offset is added).",
+  "typ": "ganzzahl",
+  "vorgabe": 47100,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "udp_port"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.kern_arbeitsbestand",
+  "gruppe": "orte",
+  "titel": "Working store folder",
+  "hilfe": "Folder in memory where the core keeps the material it works on.",
+  "typ": "ordner",
+  "vorgabe": "/dev/shm/cypherdj/material",
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "arbeitsbestand"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.kern_speicher_budget_mib",
+  "gruppe": "leistung",
+  "titel": "Locked memory budget",
+  "hilfe": "Locked memory the core may use, in MiB.",
+  "typ": "ganzzahl",
+  "vorgabe": 3800,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "speicher_budget_mib"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "controller.kern_controller_geraet",
+  "gruppe": "controller",
+  "titel": "Controller mapping",
+  "hilfe": "Name of the controller mapping file (controller/<name>.json) the core loads; empty means no controller.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "controller_geraet"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "audio.kern_ziel_lufs",
+  "gruppe": "audio",
+  "titel": "Target loudness",
+  "hilfe": "Target loudness of the master in LUFS.",
+  "typ": "zahl",
+  "vorgabe": -16.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "ziel_lufs"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "audio.kern_hoerbar_db",
+  "gruppe": "audio",
+  "titel": "Audible threshold",
+  "hilfe": "Level in dB above which a channel counts as audible.",
+  "typ": "zahl",
+  "vorgabe": -26.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "hoerbar_db"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "audio.kern_tief_offen_db",
+  "gruppe": "audio",
+  "titel": "Low band open threshold",
+  "hilfe": "Level in dB at which the low band counts as open.",
+  "typ": "zahl",
+  "vorgabe": -12.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "tief_offen_db"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.kern_max_stretcher",
+  "gruppe": "leistung",
+  "titel": "Time stretchers",
+  "hilfe": "Largest number of time stretchers the core builds.",
+  "typ": "ganzzahl",
+  "vorgabe": 4,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "max_stretcher"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.kern_stretcher_threads",
+  "gruppe": "leistung",
+  "titel": "Stretcher threads",
+  "hilfe": "Worker threads of the time stretchers.",
+  "typ": "ganzzahl",
+  "vorgabe": 2,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "stretcher_threads"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "audio.kern_limiter_dbtp",
+  "gruppe": "audio",
+  "titel": "Master limiter ceiling",
+  "hilfe": "True-peak ceiling of the master limiter in dBTP.",
+  "typ": "zahl",
+  "vorgabe": -1.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "limiter_dbtp"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "entwicklung.kern_pruefmodus",
+  "gruppe": "entwicklung",
+  "titel": "Test mode",
+  "hilfe": "Starts the core in its test mode.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "pruefmodus"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "zugriff.kern_hand_osc",
+  "gruppe": "zugriff",
+  "titel": "Hand over OSC",
+  "hilfe": "Lets the agent hand play over OSC (/test/hand) without the test mode.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "hand_osc"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "audio.kern_filter_guete",
+  "gruppe": "audio",
+  "titel": "Filter resonance",
+  "hilfe": "Resonance (Q) of the DJ filter, 0.5 to 4.",
+  "typ": "zahl",
+  "vorgabe": 0.707,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "filter_guete"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0.5,
+   "max": 4.0
+  }
+ },
+ {
+  "id": "entwicklung.kern_hoerschein_pflicht",
+  "gruppe": "entwicklung",
+  "titel": "Listening receipt required",
+  "hilfe": "Channels need a listening receipt; off by default (no locks on Cypher).",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "hoerschein_pflicht"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "audio.kern_keylock_maschine",
+  "gruppe": "audio",
+  "titel": "Key lock engine",
+  "hilfe": "Engine of the key lock: r3, bungee or bungee_fein.",
+  "typ": "auswahl",
+  "vorgabe": "r3",
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "keylock_maschine"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "werte": [
+    "r3",
+    "bungee",
+    "bungee_fein"
+   ]
+  }
+ },
+ {
+  "id": "audio.kern_keylock",
+  "gruppe": "audio",
+  "titel": "Key lock",
+  "hilfe": "Time stretching keeps the pitch; off plays varispeed.",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "keylock"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "audio.kern_kanal_limiter_vorhalt_ms",
+  "gruppe": "audio",
+  "titel": "Channel limiter lookahead",
+  "hilfe": "Lookahead of the channel limiters in ms; 0 builds no limiters, 0.1 to 20 builds them (adds latency).",
+  "typ": "zahl",
+  "vorgabe": 0.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "kanal_limiter_vorhalt_ms"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0,
+   "max": 20.0
+  }
+ },
+ {
+  "id": "audio.kern_kanal_limiter_echtspitze",
+  "gruppe": "audio",
+  "titel": "Channel limiter true peak",
+  "hilfe": "True-peak detection of the channel limiters (adds 12 samples of latency).",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "kanal_limiter_echtspitze"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.kern_arr_ordner",
+  "gruppe": "orte",
+  "titel": "Arrangement work folder",
+  "hilfe": "Work folder of the arrangement playbacks; empty means the cache folder of the instance.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "arr_ordner"
+  },
+  "leser": [
+   "kern",
+   "seite"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.kern_arr_budget_mib",
+  "gruppe": "leistung",
+  "titel": "Arrangement memory budget",
+  "hilfe": "Part of the locked memory for arrangement audio in MiB, at most the memory budget.",
+  "typ": "ganzzahl",
+  "vorgabe": 1024,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "arr_budget_mib"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 1,
+   "max": 4095
+  }
+ },
+ {
+  "id": "leistung.kern_warp_faeden",
+  "gruppe": "leistung",
+  "titel": "Warp threads",
+  "hilfe": "Worker threads of the warp engine, 1 to 8.",
+  "typ": "ganzzahl",
+  "vorgabe": 4,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "warp_faeden"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 1,
+   "max": 8
+  }
+ },
+ {
+  "id": "leistung.kern_graph_faeden",
+  "gruppe": "leistung",
+  "titel": "Device graph threads",
+  "hilfe": "Worker threads that compute the device graphs one block ahead, 0 to 8; 0 computes in the callback.",
+  "typ": "ganzzahl",
+  "vorgabe": 2,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "graph_faeden"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0,
+   "max": 8
+  }
+ },
+ {
+  "id": "leistung.kern_hall_faeden",
+  "gruppe": "leistung",
+  "titel": "Reverb threads",
+  "hilfe": "Worker threads of the reverb pool, 0 to 7; 0 computes the reverbs in the callback.",
+  "typ": "ganzzahl",
+  "vorgabe": 7,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "hall_faeden"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0,
+   "max": 7
+  }
+ },
+ {
+  "id": "leistung.kern_hall_cpus",
+  "gruppe": "leistung",
+  "titel": "Reverb CPU list",
+  "hilfe": "CPU ids of the reverb workers, comma separated; empty picks them automatically.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "hall_cpus"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.kern_spur_pool",
+  "gruppe": "leistung",
+  "titel": "Track pool",
+  "hilfe": "Whether tracks compute on the reverb pool: aus, an or auto.",
+  "typ": "auswahl",
+  "vorgabe": "an",
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "spur_pool"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "werte": [
+    "aus",
+    "an",
+    "auto"
+   ]
+  }
+ },
+ {
+  "id": "audio.kern_stimme_eingang",
+  "gruppe": "audio",
+  "titel": "Voice input",
+  "hilfe": "Input pair 1 to 4 whose voice ducks the music; 0 is off.",
+  "typ": "ganzzahl",
+  "vorgabe": 0,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "stimme_eingang"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0,
+   "max": 4
+  }
+ },
+ {
+  "id": "audio.kern_stimme_duck_db",
+  "gruppe": "audio",
+  "titel": "Voice ducking",
+  "hilfe": "Music gain while the voice speaks, -40 to 0 dB.",
+  "typ": "zahl",
+  "vorgabe": -12.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "stimme_duck_db"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": -40,
+   "max": 0
+  }
+ },
+ {
+  "id": "audio.kern_stimme_pegel_db",
+  "gruppe": "audio",
+  "titel": "Voice gain",
+  "hilfe": "Gain of the voice in front of the master limiter, -40 to +12 dB.",
+  "typ": "zahl",
+  "vorgabe": 0.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "kern.toml",
+   "schluessel": "stimme_pegel_db"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": -40,
+   "max": 12
+  }
+ },
+ {
+  "id": "zugriff.leitstand_ws_port",
+  "gruppe": "zugriff",
+  "titel": "Leitstand websocket port",
+  "hilfe": "WebSocket port of the leitstand (the instance offset is added).",
+  "typ": "ganzzahl",
+  "vorgabe": 47200,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "ws_port"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "zugriff.leitstand_abo_port",
+  "gruppe": "zugriff",
+  "titel": "Leitstand subscription port",
+  "hilfe": "UDP port on which the leitstand subscribes to the core.",
+  "typ": "ganzzahl",
+  "vorgabe": 47110,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "abo_port"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "audio.leitstand_set_basis_bpm",
+  "gruppe": "audio",
+  "titel": "Set base tempo",
+  "hilfe": "Base tempo in BPM of a set.",
+  "typ": "zahl",
+  "vorgabe": 128.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "set_basis_bpm"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "controller.leitstand_autonomie_start",
+  "gruppe": "controller",
+  "titel": "Autonomy at start",
+  "hilfe": "Autonomy level 0 to 3 the leitstand starts with.",
+  "typ": "ganzzahl",
+  "vorgabe": 1,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "autonomie_start"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 0,
+   "max": 3
+  }
+ },
+ {
+  "id": "orte.leitstand_bestand",
+  "gruppe": "orte",
+  "titel": "Leitstand track store",
+  "hilfe": "Track store folder of the leitstand; empty means the storage table.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "bestand"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "orte.leitstand_sets",
+  "gruppe": "orte",
+  "titel": "Sets folder",
+  "hilfe": "Folder of the sets; empty means the storage table.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "sets"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "zugriff.leitstand_rechner_socket",
+  "gruppe": "zugriff",
+  "titel": "Calculator socket",
+  "hilfe": "Socket file of the calculator service.",
+  "typ": "datei",
+  "vorgabe": "$XDG_RUNTIME_DIR/cypherdj/rechner.sock",
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "rechner_socket"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.leitstand_zug_vorlauf_takte",
+  "gruppe": "leistung",
+  "titel": "Move lead time",
+  "hilfe": "Bars of lead time for a planned move.",
+  "typ": "ganzzahl",
+  "vorgabe": 12,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "zug_vorlauf_takte"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.leitstand_antwort_frist_takte",
+  "gruppe": "leistung",
+  "titel": "Answer deadline",
+  "hilfe": "Bars the leitstand waits for an answer.",
+  "typ": "ganzzahl",
+  "vorgabe": 4,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "antwort_frist_takte"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.leitstand_nachrender_ruhe_takte",
+  "gruppe": "leistung",
+  "titel": "Re-render quiet time",
+  "hilfe": "Bars of quiet before a re-render starts.",
+  "typ": "ganzzahl",
+  "vorgabe": 16,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "nachrender_ruhe_takte"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "audio.leitstand_grenzen_tief_verriegeln",
+  "gruppe": "audio",
+  "titel": "Lock low band limits",
+  "hilfe": "Locks the low band limits.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "grenzen_tief_verriegeln"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "leistung.leitstand_journal",
+  "gruppe": "leistung",
+  "titel": "Journal detail",
+  "hilfe": "voll journals every message, schlank leaves out what carries no news.",
+  "typ": "auswahl",
+  "vorgabe": "voll",
+  "speicher": {
+   "art": "toml",
+   "datei": "leitstand.toml",
+   "schluessel": "journal"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "werte": [
+    "voll",
+    "schlank"
+   ]
+  }
+ },
+ {
+  "id": "bausteine.autostart_strudel",
+  "gruppe": "bausteine",
+  "titel": "Start Strudel streams with the studio",
+  "hilfe": "Whether djk-start starts the strudel streams block when the studio starts; unset means off for a direct djk-start.",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_AUTOSTART_STRUDEL"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "bausteine.autostart_bk_stroeme",
+  "gruppe": "bausteine",
+  "titel": "Start Device graph streams with the studio",
+  "hilfe": "Whether djk-start starts the device graph streams block when the studio starts; unset means off for a direct djk-start.",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_AUTOSTART_BK_STROEME"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "bausteine.autostart_instrumente",
+  "gruppe": "bausteine",
+  "titel": "Start Instrument hosts with the studio",
+  "hilfe": "Whether djk-start starts the instrument hosts block when the studio starts; unset means off for a direct djk-start.",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_AUTOSTART_INSTRUMENTE"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "bausteine.autostart_arr1",
+  "gruppe": "bausteine",
+  "titel": "Start Arrangement host 1 with the studio",
+  "hilfe": "Whether djk-start starts the arrangement host 1 block when the studio starts; unset means off for a direct djk-start.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_AUTOSTART_ARR1"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "bausteine.autostart_arr2",
+  "gruppe": "bausteine",
+  "titel": "Start Arrangement host 2 with the studio",
+  "hilfe": "Whether djk-start starts the arrangement host 2 block when the studio starts; unset means off for a direct djk-start.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_AUTOSTART_ARR2"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "bausteine.autostart_muster",
+  "gruppe": "bausteine",
+  "titel": "Autostart switches",
+  "hilfe": "CYPHERDJ_AUTOSTART_<BLOCK>: whether a building block starts with the studio (dynamic names).",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env_muster",
+   "muster": "CYPHERDJ_AUTOSTART_*"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "bausteine.autostart_pult",
+  "gruppe": "bausteine",
+  "titel": "Start the controller bridge at login",
+  "hilfe": "Whether the controller bridge unit is enabled so that it starts at login.",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "systemd_enable",
+   "unit": "cypherdj-pult.service"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "entwicklung.abgriff",
+  "gruppe": "entwicklung",
+  "titel": "Ring tap program",
+  "hilfe": "The ring tap program of the broadcast host test; default is the one in the core build folder.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_ABGRIFF"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.bericht_doctor",
+  "gruppe": "entwicklung",
+  "titel": "Report doctor command",
+  "hilfe": "Test hook: command run instead of the sibling djk-doctor in the bug report.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_BERICHT_DOCTOR"
+  },
+  "leser": [
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.bericht_host",
+  "gruppe": "entwicklung",
+  "titel": "Report host name",
+  "hilfe": "Test hook: host name the bug report scrubs.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_BERICHT_HOST"
+  },
+  "leser": [
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ci_tasks_url",
+  "gruppe": "entwicklung",
+  "titel": "CI task list address",
+  "hilfe": "Address of the CI server task list the broadcast host tests wait on before they start.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_CI_TASKS_URL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ci_token",
+  "gruppe": "entwicklung",
+  "titel": "CI token",
+  "hilfe": "Token for the CI task list.",
+  "typ": "geheim",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_CI_TOKEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ci_wait",
+  "gruppe": "entwicklung",
+  "titel": "CI wait",
+  "hilfe": "Set to no when there is no CI on this host; the host tests then do not wait for an idle CI.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_CI_WAIT"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.dauerlauf_aus",
+  "gruppe": "entwicklung",
+  "titel": "Endurance run output folder",
+  "hilfe": "Output folder of the endurance run; default is a temp folder.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_DAUERLAUF_AUS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.dauerlauf_minuten",
+  "gruppe": "entwicklung",
+  "titel": "Endurance run minutes",
+  "hilfe": "Length of the endurance run in minutes.",
+  "typ": "ganzzahl",
+  "vorgabe": 120,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_DAUERLAUF_MINUTEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.doctor_frei_bytes",
+  "gruppe": "entwicklung",
+  "titel": "Doctor free bytes",
+  "hilfe": "Test hook: free disk bytes the doctor assumes.",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_DOCTOR_FREI_BYTES"
+  },
+  "leser": [
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.doctor_ports",
+  "gruppe": "entwicklung",
+  "titel": "Doctor port table",
+  "hilfe": "Test hook: replaces the doctor's port table (tcp:PORT:what,udp:PORT:what).",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_DOCTOR_PORTS"
+  },
+  "leser": [
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.doctor_venv_python",
+  "gruppe": "entwicklung",
+  "titel": "Doctor venv Python",
+  "hilfe": "Test hook: Python the doctor probes CUDA with.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_DOCTOR_VENV_PYTHON"
+  },
+  "leser": [
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.gw_zyklen",
+  "gruppe": "entwicklung",
+  "titel": "Graph worker cycles",
+  "hilfe": "Cycles of the graph worker core test (50000, ctest sets 5000).",
+  "typ": "ganzzahl",
+  "vorgabe": 50000,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_GW_ZYKLEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.echtzeit_schloss",
+  "gruppe": "entwicklung",
+  "titel": "Real-time lock file",
+  "hilfe": "Lock file of the real-time measurement runs (flock); default is cypherdj-echtzeit.lock in the runtime folder.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_ECHTZEIT_SCHLOSS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.echtzeit_lock2",
+  "gruppe": "entwicklung",
+  "titel": "Second real-time lock",
+  "hilfe": "Overrides the checkout-derived lock path when running from a git worktree.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_ECHTZEIT_LOCK2"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.timing_lock",
+  "gruppe": "entwicklung",
+  "titel": "Timing lock",
+  "hilfe": "The machine-wide timing lock of the cost measurement; default is a per-user file in the temp folder.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_TIMING_LOCK"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.fixture_schreiben",
+  "gruppe": "entwicklung",
+  "titel": "Write fixtures (old name)",
+  "hilfe": "Old alias of CYPHERDJ_PINS_SCHREIBEN.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_FIXTURE_SCHREIBEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.golden_schreiben",
+  "gruppe": "entwicklung",
+  "titel": "Write goldens (old name)",
+  "hilfe": "Old alias of CYPHERDJ_PINS_SCHREIBEN.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_GOLDEN_SCHREIBEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.pins_schreiben",
+  "gruppe": "entwicklung",
+  "titel": "Rewrite pinned files",
+  "hilfe": "Set to 1 and the golden tests rewrite their pinned files.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_PINS_SCHREIBEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ui_sperre_scharf",
+  "gruppe": "entwicklung",
+  "titel": "UI caller guard strict",
+  "hilfe": "Set to 1 and a page route without a UI caller, a nurAgent mark or a line in ui_luecken.txt fails ui_aufrufer_pflicht.test.mjs; 0 forces the report-only mode. Unset follows SCHARF_VORGABE in that test.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_UI_SPERRE_SCHARF"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.pins_frist",
+  "gruppe": "entwicklung",
+  "titel": "Pins check time limit",
+  "hilfe": "Seconds per test file of the pins check.",
+  "typ": "ganzzahl",
+  "vorgabe": 120,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_PINS_FRIST"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.pins_ohne_browser",
+  "gruppe": "entwicklung",
+  "titel": "Pins check without browser",
+  "hilfe": "Set to 1 to skip the browser goldens (CI sets it).",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_PINS_OHNE_BROWSER"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.icecast_deb",
+  "gruppe": "entwicklung",
+  "titel": "Icecast package",
+  "hilfe": "A .deb (or folder of them) the test server unpacks to get an Icecast binary.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_ICECAST_DEB"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.insert_befehl",
+  "gruppe": "entwicklung",
+  "titel": "Insert command",
+  "hilfe": "Replaces the djk-insert command the page runs (tests).",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_INSERT_BEFEHL"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.instrumente_befehl",
+  "gruppe": "entwicklung",
+  "titel": "Instruments command",
+  "hilfe": "Replaces the djk-instrumente command the page runs (tests).",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_INSTRUMENTE_BEFEHL"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.instanz",
+  "gruppe": "entwicklung",
+  "titel": "Test instance letter",
+  "hilfe": "Letter a to m of a test instance (ports, folders, units); empty means the production instance. Set by djk-start --instanz.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_INSTANZ"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "kern",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.kaitai",
+  "gruppe": "entwicklung",
+  "titel": "Kaitai reader",
+  "hilfe": "Kaitai reader for the foreign-reader check of the stick files.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KAITAI"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.rekordcrate",
+  "gruppe": "entwicklung",
+  "titel": "rekordcrate reader",
+  "hilfe": "rekordcrate reader for the foreign-reader check of the stick files.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_REKORDCRATE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.cdj_referenz",
+  "gruppe": "entwicklung",
+  "titel": "CDJ reference file",
+  "hilfe": "Reference file of the CDJ time base measurement.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_CDJ_REFERENZ"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.kontrollen",
+  "gruppe": "entwicklung",
+  "titel": "Checks output folder",
+  "hilfe": "Folder for generated check files; default is a temp folder.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KONTROLLEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.lauf_gesehen",
+  "gruppe": "entwicklung",
+  "titel": "Run fingerprints seen",
+  "hilfe": "Internal: fingerprints this chain of restarts has started from.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_LAUF_GESEHEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.lauf_vorher",
+  "gruppe": "entwicklung",
+  "titel": "Run counters before restart",
+  "hilfe": "Internal: counters of a night's earlier pieces (JSON).",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_LAUF_VORHER"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.noten",
+  "gruppe": "entwicklung",
+  "titel": "Note program",
+  "hilfe": "Replaces the cypherdj-noten program (tests).",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_NOTEN"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.render",
+  "gruppe": "entwicklung",
+  "titel": "Render program",
+  "hilfe": "Replaces the cypherdj-render program; default is the one in the core build folder.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_RENDER"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.setmitschnitt",
+  "gruppe": "entwicklung",
+  "titel": "Set recorder program",
+  "hilfe": "Replaces the cypherdj-setmitschnitt program; default is the one in the core build folder.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SETMITSCHNITT"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.zipwerk",
+  "gruppe": "entwicklung",
+  "titel": "Zip script",
+  "hilfe": "Replaces tools/zipwerk.py (tests).",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_ZIPWERK"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.quittung_kappe",
+  "gruppe": "entwicklung",
+  "titel": "Receipt wait cap",
+  "hilfe": "Shortens the page server's wait for a core receipt in test shards, in ms.",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_QUITTUNG_KAPPE_MS"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.regler_messung",
+  "gruppe": "entwicklung",
+  "titel": "Control measurement folder",
+  "hilfe": "Folder of control class measurements for the class builder.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_REGLER_MESSUNG"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.seite",
+  "gruppe": "entwicklung",
+  "titel": "Page address for tools",
+  "hilfe": "Page URL of a tool that talks to a running studio; wins over the page of CYPHERDJ_INSTANZ.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SEITE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.stapel_instanz",
+  "gruppe": "entwicklung",
+  "titel": "Stack test instance",
+  "hilfe": "Instance letter reserved for the stack test.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STAPEL_INSTANZ"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.stolper",
+  "gruppe": "entwicklung",
+  "titel": "Spike diagnosis",
+  "hilfe": "Set to 1 and the core callback measures thread CPU time, page faults and context switches per cycle.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STOLPER"
+  },
+  "leser": [
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.strudel_zeitlimit",
+  "gruppe": "entwicklung",
+  "titel": "Pattern check time limit",
+  "hilfe": "Wall-clock limit of the pattern check child in ms (tests raise it).",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STRUDEL_ZEITLIMIT_MS"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.sysfs_cpu",
+  "gruppe": "entwicklung",
+  "titel": "Alternative sysfs tree",
+  "hilfe": "Test hook: another sysfs CPU tree for the core allocation.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_SYSFS_CPU"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.studio_cpus",
+  "gruppe": "entwicklung",
+  "titel": "Studio CPU list",
+  "hilfe": "Test hook: replaces the query of the studio unit's CPU affinity.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_STUDIO_CPUS"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.kern_cpus_teilen",
+  "gruppe": "entwicklung",
+  "titel": "Share CPUs with the studio",
+  "hilfe": "Set to 1 to allow explicit core CPUs that overlap the studio's.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_KERN_CPUS_TEILEN"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.test_instanz",
+  "gruppe": "entwicklung",
+  "titel": "Test instance of a test run",
+  "hilfe": "Instance letter a test run uses (tests refuse the production instance).",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_TEST_INSTANZ"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.tour_arr1",
+  "gruppe": "entwicklung",
+  "titel": "Tour with arrangement host",
+  "hilfe": "Set to 1 and the tour starts djk-start with --arr1.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_TOUR_ARR1"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.tour_a_start",
+  "gruppe": "entwicklung",
+  "titel": "Tour deck start mode",
+  "hilfe": "play or sync: how deck 1 starts in the tour.",
+  "typ": "text",
+  "vorgabe": "play",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_TOUR_A_START"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.tour_j3_schritte",
+  "gruppe": "entwicklung",
+  "titel": "Tour extension steps",
+  "hilfe": "Comma list of extension steps of the J3 tour; without it all of them.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_TOUR_J3_SCHRITTE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.tour_keylock",
+  "gruppe": "entwicklung",
+  "titel": "Tour key lock",
+  "hilfe": "0 runs the tour with key lock off (proof of the check).",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_TOUR_KEYLOCK"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.uid",
+  "gruppe": "entwicklung",
+  "titel": "User id for the wrapper",
+  "hilfe": "Test hook: replaces id -u in the cypher-dj wrapper.",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_UID"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.vcsl",
+  "gruppe": "entwicklung",
+  "titel": "VCSL folder",
+  "hilfe": "Local VCSL sample folder for the sample pack builder.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_VCSL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.vcsl_ref",
+  "gruppe": "entwicklung",
+  "titel": "VCSL commit",
+  "hilfe": "VCSL commit to download from; default is the pinned one.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_VCSL_REF"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.vertrag",
+  "gruppe": "entwicklung",
+  "titel": "Contract folder",
+  "hilfe": "Folder with the contract schemas; default is djk/contract of the checkout.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_VERTRAG"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.wurzel",
+  "gruppe": "entwicklung",
+  "titel": "Checkout root",
+  "hilfe": "Root of the checkout for the workshop checks.",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/cypher-dj",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_WURZEL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.vorbereitung_einheiten",
+  "gruppe": "entwicklung",
+  "titel": "Preparation units on a test instance",
+  "hilfe": "Set to 1 to allow planned preparation units on a test instance.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_VORBEREITUNG_EINHEITEN"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.baukasten_graph",
+  "gruppe": "entwicklung",
+  "titel": "Building kit graph for the plugin",
+  "hilfe": "Graph file the Modular plugin loads; set by djk-instrumente for its host.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_BAUKASTEN_GRAPH"
+  },
+  "leser": [
+   "start",
+   "kern"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.aufnehmer",
+  "gruppe": "entwicklung",
+  "titel": "Recorder stub",
+  "hilfe": "Test hook: replaces the recorder with a stub script.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_AUFNEHMER"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.aufnehmer_frist",
+  "gruppe": "entwicklung",
+  "titel": "Recorder time limit",
+  "hilfe": "Test hook: time limit of the recorder in seconds.",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_AUFNEHMER_FRIST"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.demo_ordner",
+  "gruppe": "entwicklung",
+  "titel": "Demo recordings folder",
+  "hilfe": "Folder of the demo recordings.",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/werkstatt/cypher-dj-demo/aufnahmen",
+  "speicher": {
+   "art": "env",
+   "name": "DJK_DEMO_ORDNER"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.fix_default",
+  "gruppe": "entwicklung",
+  "titel": "Test stand: recorded default sink",
+  "hilfe": "Test stand: file with the recorded output of the default sink command, replaces the live read.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_FIX_DEFAULT"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.fix_inputs",
+  "gruppe": "entwicklung",
+  "titel": "Test stand: recorded sink inputs",
+  "hilfe": "Test stand: file with the recorded output of the sink inputs command, replaces the live read.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_FIX_INPUTS"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.fix_karten",
+  "gruppe": "entwicklung",
+  "titel": "Test stand: recorded cards",
+  "hilfe": "Test stand: file with the recorded output of the cards command, replaces the live read.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_FIX_KARTEN"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.fix_pwlink",
+  "gruppe": "entwicklung",
+  "titel": "Test stand: recorded pw-link",
+  "hilfe": "Test stand: file with the recorded output of the pw-link command, replaces the live read.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_FIX_PWLINK"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.fix_senken",
+  "gruppe": "entwicklung",
+  "titel": "Test stand: recorded sinks",
+  "hilfe": "Test stand: file with the recorded output of the sinks command, replaces the live read.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_FIX_SENKEN"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.fix_sinks",
+  "gruppe": "entwicklung",
+  "titel": "Test stand: recorded sinks",
+  "hilfe": "Test stand: file with the recorded output of the sinks command, replaces the live read.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_FIX_SINKS"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.pw_dump",
+  "gruppe": "entwicklung",
+  "titel": "Test stand: PipeWire dump",
+  "hilfe": "Test stand: file replacing the PipeWire dump.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_PW_DUMP"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.profil_trocken",
+  "gruppe": "entwicklung",
+  "titel": "Profile dry run",
+  "hilfe": "Set to 1 and the profile repair prints its commands instead of running them.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_PROFIL_TROCKEN"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.insert_warte",
+  "gruppe": "entwicklung",
+  "titel": "Insert host wait",
+  "hilfe": "Seconds djk-insert waits for the host status file.",
+  "typ": "ganzzahl",
+  "vorgabe": 30,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_INSERT_WARTE"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.shm_basis",
+  "gruppe": "entwicklung",
+  "titel": "Shared memory base",
+  "hilfe": "Test hook: replaces /dev/shm for djk-stop.",
+  "typ": "ordner",
+  "vorgabe": "/dev/shm",
+  "speicher": {
+   "art": "env",
+   "name": "DJK_SHM_BASIS"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.hand_mix_frist",
+  "gruppe": "entwicklung",
+  "titel": "Mix round wait",
+  "hilfe": "Wait of the mix round tool in ms (override for the test only).",
+  "typ": "ganzzahl",
+  "vorgabe": 60000,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_HAND_MIX_FRIST_MS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.hand_stems_fehlt",
+  "gruppe": "entwicklung",
+  "titel": "Missing stems wait",
+  "hilfe": "How long the hand tool keeps checking for missing stems, in ms.",
+  "typ": "ganzzahl",
+  "vorgabe": 2000,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_HAND_STEMS_FEHLT_MS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.hand_strom_poll",
+  "gruppe": "entwicklung",
+  "titel": "Stream poll interval",
+  "hilfe": "Poll interval of the stream writes of the hand tool in ms.",
+  "typ": "ganzzahl",
+  "vorgabe": 100,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_HAND_STROM_POLL_MS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.hand_instrumente",
+  "gruppe": "entwicklung",
+  "titel": "Instruments command of the hand",
+  "hilfe": "Replaces the djk-instrumente command the hand tool runs.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_INSTRUMENTE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.integration_instanz",
+  "gruppe": "entwicklung",
+  "titel": "Integration test instance",
+  "hilfe": "Instance an integration shell test uses; unset for the shell tests.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_INTEGRATION_INSTANZ"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.stimme_bauen",
+  "gruppe": "entwicklung",
+  "titel": "Voice builder",
+  "hilfe": "Replaces tools/voice_build.py for the voice tool (tests).",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_STIMME_BAUEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ws_port",
+  "gruppe": "entwicklung",
+  "titel": "Player CLI port",
+  "hilfe": "Websocket port of the player CLI; --ws-port wins.",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK_WS_PORT"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.dsp_mutation",
+  "gruppe": "entwicklung",
+  "titel": "DSP mutation switches",
+  "hilfe": "CYPHERDJ_DSP_MUTATION_<CASE>: compile switches that build a deliberately broken DSP library for the mutation tests (dynamic names).",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env_muster",
+   "muster": "CYPHERDJ_DSP_MUTATION_*"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.mutation",
+  "gruppe": "entwicklung",
+  "titel": "Core mutation switches",
+  "hilfe": "CYPHERDJ_MUTATION_<CASE>: compile switches that build a deliberately broken core variant for the mutation tests (dynamic names).",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env_muster",
+   "muster": "CYPHERDJ_MUTATION_*"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.bungee",
+  "gruppe": "entwicklung",
+  "titel": "Build with Bungee",
+  "hilfe": "CMake option: Bungee as key lock and warp engine (required in the production build).",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_BUNGEE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.tsan",
+  "gruppe": "entwicklung",
+  "titel": "Build with ThreadSanitizer",
+  "hilfe": "CMake option: ThreadSanitizer for the command ring.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_TSAN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.sanitize",
+  "gruppe": "entwicklung",
+  "titel": "Build with ASan and UBSan",
+  "hilfe": "CMake option: address and undefined behaviour sanitizers.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_SANITIZE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ccache",
+  "gruppe": "entwicklung",
+  "titel": "Build with ccache",
+  "hilfe": "CMake option: use ccache as compiler launcher when found.",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_CCACHE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.dsp_tests",
+  "gruppe": "entwicklung",
+  "titel": "Build DSP tests",
+  "hilfe": "CMake option: build the DSP tests and tools (default: on when DSP is the top-level project).",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_DSP_TESTS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.dsp_sanitize",
+  "gruppe": "entwicklung",
+  "titel": "Build DSP with sanitizers",
+  "hilfe": "CMake option: ASan and UBSan for the DSP library and tests.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_DSP_SANITIZE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.messer_tests",
+  "gruppe": "entwicklung",
+  "titel": "Build meter tests",
+  "hilfe": "CMake option: build the meter tests and tools (default: on when the meters are the top-level project).",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_MESSER_TESTS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.mutation_geteilt",
+  "gruppe": "entwicklung",
+  "titel": "Share mutation objects",
+  "hilfe": "CMake option: mutation targets share the objects their switch does not touch (fast build).",
+  "typ": "schalter",
+  "vorgabe": true,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_MUTATION_GETEILT"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.mutation_geteilt_panne",
+  "gruppe": "entwicklung",
+  "titel": "Mutation sharing negative control",
+  "hilfe": "CMake cache value <target>:<source>: wrongly treats it as untouched, negative control of the proof.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_MUTATION_GETEILT_PANNE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.mutation_ring_relaxed",
+  "gruppe": "entwicklung",
+  "titel": "Ring without release/acquire",
+  "hilfe": "CMake option: failure case, only with the ThreadSanitizer build.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_MUTATION_RING_RELAXED"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.rec_faden_bremse",
+  "gruppe": "entwicklung",
+  "titel": "Recording thread brake",
+  "hilfe": "CMake option: positive control, the record thread sleeps 50 ms per chunk.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_REC_FADEN_BREMSE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.rec_kosten_aufschlag",
+  "gruppe": "entwicklung",
+  "titel": "Recording cost surcharge",
+  "hilfe": "CMake option: positive control, a 150 us busy wait in the recorder.",
+  "typ": "schalter",
+  "vorgabe": false,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_REC_KOSTEN_AUFSCHLAG"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ebur128_dir",
+  "gruppe": "entwicklung",
+  "titel": "libebur128 folder",
+  "hilfe": "CMake cache path of the libebur128 sources.",
+  "typ": "ordner",
+  "vorgabe": "djk/third_party/libebur128",
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_EBUR128_DIR"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ebur128_c",
+  "gruppe": "entwicklung",
+  "titel": "libebur128 source file",
+  "hilfe": "CMake variable: found ebur128.c.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_EBUR128_C"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ebur128_inc",
+  "gruppe": "entwicklung",
+  "titel": "libebur128 include folder",
+  "hilfe": "CMake variable: found ebur128.h folder.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_EBUR128_INC"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.baender_json",
+  "gruppe": "entwicklung",
+  "titel": "Band definitions file",
+  "hilfe": "CMake cache path of baender.json.",
+  "typ": "datei",
+  "vorgabe": "djk/contract/baender.json",
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_BAENDER_JSON"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.messer_djk",
+  "gruppe": "entwicklung",
+  "titel": "djk root for the meters",
+  "hilfe": "CMake cache path of the djk root.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_MESSER_DJK"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.messer_gen",
+  "gruppe": "entwicklung",
+  "titel": "Generated meter files folder",
+  "hilfe": "CMake variable: folder of the generated band coefficient header.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_MESSER_GEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.python3",
+  "gruppe": "entwicklung",
+  "titel": "Build Python",
+  "hilfe": "CMake variable: python3 found for the build.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_PYTHON3"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.bin",
+  "gruppe": "entwicklung",
+  "titel": "Program folder compile definition",
+  "hilfe": "Compile definition of test_export_programme: folder of the built programs.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_BIN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.djk",
+  "gruppe": "entwicklung",
+  "titel": "djk folder compile definition",
+  "hilfe": "Compile definition of core tests: the djk folder.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_DJK"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.kern_exe",
+  "gruppe": "entwicklung",
+  "titel": "Core program compile definition",
+  "hilfe": "Compile definition of test_konfig_pruefen: path of the built core.",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_KERN_EXE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.rustc_version",
+  "gruppe": "entwicklung",
+  "titel": "Golden rustc version",
+  "hilfe": "Compile definition: the rustc version the golden digests were recorded with.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_RUSTC_VERSION"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.orakel_kette_fremd",
+  "gruppe": "entwicklung",
+  "titel": "Foreign toolchain oracle",
+  "hilfe": "Compile definition: the oracle test as if the digests came from another toolchain.",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_ORAKEL_KETTE_FREMD"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.probe_vorlage_bis_einsatz",
+  "gruppe": "entwicklung",
+  "titel": "Lead-in probe build",
+  "hilfe": "Compile definition: probe build of the deck planner test.",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_PROBE_VORLAGE_BIS_EINSATZ"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.pruef_gen",
+  "gruppe": "entwicklung",
+  "titel": "Generation counter test build",
+  "hilfe": "Compile definition: test build with the lease generation counter.",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_PRUEF_GEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.pruef_reihum",
+  "gruppe": "entwicklung",
+  "titel": "Round-robin place test build",
+  "hilfe": "Compile definition: test build that hands out places round robin.",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_PRUEF_REIHUM"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.test_ohne_maschine",
+  "gruppe": "entwicklung",
+  "titel": "Test without warp engine",
+  "hilfe": "Compile definition: test build without a warp engine.",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_TEST_OHNE_MASCHINE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.tsan_ohne_ring",
+  "gruppe": "entwicklung",
+  "titel": "ThreadSanitizer without ring",
+  "hilfe": "Compile definition: freeze test under ThreadSanitizer without the ring.",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "bau",
+   "name": "CYPHERDJ_TSAN_OHNE_RING"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.plugin_pfade_datei",
+  "gruppe": "entwicklung",
+  "titel": "Plugin folder list file",
+  "hilfe": "A test instance's own plugin_pfade.txt; wins over the instance default (page and Python scan read it).",
+  "typ": "datei",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_PLUGIN_PFADE_DATEI"
+  },
+  "leser": [
+   "seite",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.bin_ziel",
+  "gruppe": "entwicklung",
+  "titel": "Program install folder",
+  "hilfe": "Where the instrument installer puts plain programs such as hall_render.",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/.local/lib/cypherdj/bin",
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_BIN_ZIEL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.baustein_kein_betrieb",
+  "gruppe": "entwicklung",
+  "titel": "Block script: refuse the operating studio",
+  "hilfe": "Test seam: djk-baustein refuses to act on the operating instance when set to 1.",
+  "typ": "schalter",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_BAUSTEIN_KEIN_BETRIEB"
+  },
+  "leser": [
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "programme.strudel_pakete",
+  "gruppe": "programme",
+  "titel": "Strudel packages folder",
+  "hilfe": "The packages folder of a Strudel checkout that the generators read. It wins over CYPHERDJ_STRUDEL; without it the folder is taken from there, else from the bundled copy, else ~/strudel/packages.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "STRUDEL_PAKETE"
+  },
+  "leser": [
+   "seite",
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte"
+ },
+ {
+  "id": "sendung.obs_ws_port",
+  "gruppe": "sendung",
+  "titel": "OBS WebSocket port",
+  "hilfe": "Port of the OBS WebSocket server that the broadcast control talks to on this machine.",
+  "typ": "ganzzahl",
+  "vorgabe": 4455,
+  "speicher": {
+   "art": "env",
+   "name": "OBS_WS_PORT"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "experte",
+  "grenzen": {
+   "min": 1,
+   "max": 65535
+  }
+ },
+ {
+  "id": "entwicklung.muster_wand_ms",
+  "gruppe": "entwicklung",
+  "titel": "Pattern run wall clock limit",
+  "hilfe": "Wall clock ceiling in milliseconds for a pattern run child; tests shorten it.",
+  "typ": "ganzzahl",
+  "vorgabe": 30000,
+  "speicher": {
+   "art": "env",
+   "name": "MUSTER_WAND_MS"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.muster_ohne_netzsperre",
+  "gruppe": "entwicklung",
+  "titel": "Pattern run without network lock",
+  "hilfe": "Set to 1 to run pattern children without the empty network namespace (tests only).",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "MUSTER_OHNE_NETZSPERRE"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.cdj_laufzeit_s",
+  "gruppe": "entwicklung",
+  "titel": "CDJ stick export time cap",
+  "hilfe": "Hard time cap in seconds of the first-stick export tool.",
+  "typ": "ganzzahl",
+  "vorgabe": 3600,
+  "speicher": {
+   "art": "env",
+   "name": "CDJ_LAUFZEIT_S"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.leitstand_mutation",
+  "gruppe": "entwicklung",
+  "titel": "Controller check mutation",
+  "hilfe": "Comma separated mutations of the controller for its check runs (autonomy off, coupling off); checks only.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "LEITSTAND_MUTATION"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.attrappe_mutation",
+  "gruppe": "entwicklung",
+  "titel": "Core stand-in mutation",
+  "hilfe": "Comma separated mutations of the core stand-in (mock_core) for mutation tests.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "ATTRAPPE_MUTATION"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.attrappe_einsatz_verzug_ms",
+  "gruppe": "entwicklung",
+  "titel": "Core stand-in entry delay",
+  "hilfe": "Test hook: delays the entry of a waiting transport in the core stand-in by this many milliseconds.",
+  "typ": "ganzzahl",
+  "vorgabe": 0,
+  "speicher": {
+   "art": "env",
+   "name": "ATTRAPPE_EINSATZ_VERZUG_MS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.attrappe_rec_laufend_verzug_ms",
+  "gruppe": "entwicklung",
+  "titel": "Core stand-in recording delay",
+  "hilfe": "Test hook: delays the start of a recording in a running transport in the core stand-in by this many milliseconds.",
+  "typ": "ganzzahl",
+  "vorgabe": 0,
+  "speicher": {
+   "art": "env",
+   "name": "ATTRAPPE_REC_LAUFEND_VERZUG_MS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.attrappe_pruefe_aktiv",
+  "gruppe": "entwicklung",
+  "titel": "Core stand-in control scan check",
+  "hilfe": "Test hook: 1 compares every call of the active controls scan with the full scan, N (above 1) every Nth call.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "ATTRAPPE_PRUEFE_AKTIV"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.abnahme_material",
+  "gruppe": "entwicklung",
+  "titel": "Acceptance material folder",
+  "hilfe": "Folder with the material of the stand-in acceptance run; default below the temporary folder of the instance.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "MATERIAL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.abnahme_wurzel",
+  "gruppe": "entwicklung",
+  "titel": "Acceptance checkout root",
+  "hilfe": "Checkout that the stand-in acceptance script runs against.",
+  "typ": "ordner",
+  "vorgabe": "{HOME}/cypher-dj",
+  "speicher": {
+   "art": "env",
+   "name": "WURZEL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.mfb_quelle",
+  "gruppe": "entwicklung",
+  "titel": "Bass meter source file",
+  "hilfe": "Source recording of the bass meter check fetch script.",
+  "typ": "datei",
+  "vorgabe": "{HOME}/cypher-dj/stems/mfbass/orig.mp3",
+  "speicher": {
+   "art": "env",
+   "name": "MFB_QUELLE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.bk_proben",
+  "gruppe": "entwicklung",
+  "titel": "Instrument sample root",
+  "hilfe": "Folder with the sample files that instrument graphs name (granular, sampler); none when unset.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "BK_PROBEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.phrase_dauer",
+  "gruppe": "entwicklung",
+  "titel": "Loudness measurement phrase",
+  "hilfe": "Set to play two held chords instead of the default material in the loudness measurement example.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "PHRASE_DAUER"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.messe_null_arbeiter",
+  "gruppe": "entwicklung",
+  "titel": "Null measurement workers",
+  "hilfe": "Number of parallel workers of the null measurement tool.",
+  "typ": "ganzzahl",
+  "vorgabe": 4,
+  "speicher": {
+   "art": "env",
+   "name": "MESSE_NULL_ARBEITER"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.messe_null_aus",
+  "gruppe": "entwicklung",
+  "titel": "Null measurement output folder",
+  "hilfe": "Where the null measurement tool writes its raw output; MESSUNG_DIR is the older name.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "MESSE_NULL_AUS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.messung_dir",
+  "gruppe": "entwicklung",
+  "titel": "Measurement output folder",
+  "hilfe": "Older name of MESSE_NULL_AUS; used when that is unset.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "MESSUNG_DIR"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.analyse_stderr_offen",
+  "gruppe": "entwicklung",
+  "titel": "Analysis keeps stderr",
+  "hilfe": "Set to keep the stderr output of the audio analysis models instead of silencing it.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "ANALYSE_STDERR_OFFEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.systemlage_frist",
+  "gruppe": "entwicklung",
+  "titel": "System state probe limit",
+  "hilfe": "Seconds that the system state probe of the doctor may take.",
+  "typ": "ganzzahl",
+  "vorgabe": 15,
+  "speicher": {
+   "art": "env",
+   "name": "SYSTEMLAGE_FRIST"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.systemlage_pwjack",
+  "gruppe": "entwicklung",
+  "titel": "System state pw-jack program",
+  "hilfe": "The pw-jack program the system state probe starts.",
+  "typ": "programm",
+  "vorgabe": "/usr/bin/pw-jack",
+  "speicher": {
+   "art": "env",
+   "name": "SYSTEMLAGE_PWJACK"
+  },
+  "leser": [
+   "start"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.testfaeden",
+  "gruppe": "entwicklung",
+  "titel": "Rust test threads",
+  "hilfe": "Number of test threads of the Rust suite in the gate.",
+  "typ": "ganzzahl",
+  "vorgabe": 4,
+  "speicher": {
+   "art": "env",
+   "name": "TESTFAEDEN"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.cdjci_repo_fixed",
+  "gruppe": "entwicklung",
+  "titel": "CI fixed checkout path",
+  "hilfe": "Second mount of the checkout at a path that is the same in every CI job (container runs).",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CDJCI_REPO_FIXED"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.cdjci_repo_real",
+  "gruppe": "entwicklung",
+  "titel": "CI real checkout path",
+  "hilfe": "The real path of the checkout that the container run compares with.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CDJCI_REPO_REAL"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.rerun_j",
+  "gruppe": "entwicklung",
+  "titel": "Gate rerun width",
+  "hilfe": "Number of node and pytest units the gate runs side by side.",
+  "typ": "ganzzahl",
+  "vorgabe": 6,
+  "speicher": {
+   "art": "env",
+   "name": "RERUN_J"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.core_j",
+  "gruppe": "entwicklung",
+  "titel": "Gate core ctest jobs",
+  "hilfe": "ctest -j of the core suite in the gate.",
+  "typ": "ganzzahl",
+  "vorgabe": 8,
+  "speicher": {
+   "art": "env",
+   "name": "CORE_J"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.core_w",
+  "gruppe": "entwicklung",
+  "titel": "Gate core weight",
+  "hilfe": "Weight of the core suites in the gate scheduler; default is the value of CORE_J.",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CORE_W"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ui_w",
+  "gruppe": "entwicklung",
+  "titel": "Gate page suite weight",
+  "hilfe": "Weight of the page suite in the gate scheduler; default is the number of test jobs.",
+  "typ": "ganzzahl",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "UI_W"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.quittung_kappe_ms",
+  "gruppe": "entwicklung",
+  "titel": "Gate receipt cap",
+  "hilfe": "Cap in milliseconds for a control receipt in the gate page tests.",
+  "typ": "ganzzahl",
+  "vorgabe": 1000,
+  "speicher": {
+   "art": "env",
+   "name": "QUITTUNG_KAPPE_MS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.ruhig_pakete",
+  "gruppe": "entwicklung",
+  "titel": "Gate quiet test packages",
+  "hilfe": "Number of packages the quiet page tests are split into.",
+  "typ": "ganzzahl",
+  "vorgabe": 4,
+  "speicher": {
+   "art": "env",
+   "name": "RUHIG_PAKETE"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.lane_schloss",
+  "gruppe": "entwicklung",
+  "titel": "Cost campaign lock marker",
+  "hilfe": "Set by the cost measurement itself while it holds both locks; do not set by hand.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "LANE_SCHLOSS"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.oberflaeche_mutation",
+  "gruppe": "entwicklung",
+  "titel": "Page server check mutation",
+  "hilfe": "riegel_aus switches the target latch off for the page check runs; checks only.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "OBERFLAECHE_MUTATION"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "intern"
+ },
+ {
+  "id": "entwicklung.djk_wurzel",
+  "gruppe": "entwicklung",
+  "titel": "Code root override",
+  "hilfe": "Root of the djk folder that the start scripts use; default is the parent of the script folder.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "DJK"
+  },
+  "leser": [
+   "start",
+   "werkzeug"
+  ],
+  "wirkung": "neustart_studio",
+  "sicht": "intern"
+ },
+ {
+  "id": "programme.werkstatt_comfy_musik_url",
+  "gruppe": "programme",
+  "titel": "Music server address",
+  "hilfe": "Address of the image and music server of the workshop, for example http://host:8288. Empty keeps the default of the music skill. Read from werkstatt.toml by the workshop tools when they run.",
+  "typ": "text",
+  "vorgabe": null,
+  "speicher": {
+   "art": "toml",
+   "datei": "werkstatt.toml",
+   "schluessel": "comfy_musik_url"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer"
+ },
+ {
+  "id": "programme.werkstatt_bestand",
+  "gruppe": "programme",
+  "titel": "Workshop library folder",
+  "hilfe": "Library store folder of the workshop. Empty means the storage table. Read from werkstatt.toml by the workshop tools when they run.",
+  "typ": "ordner",
+  "vorgabe": null,
+  "speicher": {
+   "art": "toml",
+   "datei": "werkstatt.toml",
+   "schluessel": "bestand"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer",
+  "grenzen": {
+   "muss_existieren": false
+  }
+ },
+ {
+  "id": "programme.werkstatt_threads",
+  "gruppe": "programme",
+  "titel": "Analysis threads",
+  "hilfe": "Number of threads of the workshop analysis. Read from werkstatt.toml by the workshop tools when they run.",
+  "typ": "ganzzahl",
+  "vorgabe": 4,
+  "speicher": {
+   "art": "toml",
+   "datei": "werkstatt.toml",
+   "schluessel": "threads"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer",
+  "grenzen": {
+   "min": 1,
+   "max": 64
+  }
+ },
+ {
+  "id": "programme.werkstatt_luft_db",
+  "gruppe": "programme",
+  "titel": "Air band level (dB)",
+  "hilfe": "Air band level in dB of the workshop rendering. Read from werkstatt.toml by the workshop tools when they run.",
+  "typ": "zahl",
+  "vorgabe": -12.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "werkstatt.toml",
+   "schluessel": "luft_db"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer",
+  "grenzen": {
+   "min": -60,
+   "max": 0
+  }
+ },
+ {
+  "id": "programme.werkstatt_tor_raster_ms",
+  "gruppe": "programme",
+  "titel": "Gate grid (ms)",
+  "hilfe": "Grid of the gate effect in milliseconds. Read from werkstatt.toml by the workshop tools when they run.",
+  "typ": "zahl",
+  "vorgabe": 8.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "werkstatt.toml",
+   "schluessel": "tor_raster_ms"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer",
+  "grenzen": {
+   "min": 1,
+   "max": 100
+  }
+ },
+ {
+  "id": "programme.werkstatt_tor_klarheit",
+  "gruppe": "programme",
+  "titel": "Gate clarity",
+  "hilfe": "Clarity amount of the gate effect, 0 to 1. Read from werkstatt.toml by the workshop tools when they run.",
+  "typ": "zahl",
+  "vorgabe": 0.1,
+  "speicher": {
+   "art": "toml",
+   "datei": "werkstatt.toml",
+   "schluessel": "tor_klarheit"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer",
+  "grenzen": {
+   "min": 0,
+   "max": 1
+  }
+ },
+ {
+  "id": "programme.werkstatt_tor_streckfaktor",
+  "gruppe": "programme",
+  "titel": "Gate stretch factor",
+  "hilfe": "Stretch factor of the gate effect, 0 to 1. Read from werkstatt.toml by the workshop tools when they run.",
+  "typ": "zahl",
+  "vorgabe": 0.2,
+  "speicher": {
+   "art": "toml",
+   "datei": "werkstatt.toml",
+   "schluessel": "tor_streckfaktor"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer",
+  "grenzen": {
+   "min": 0,
+   "max": 1
+  }
+ },
+ {
+  "id": "programme.werkstatt_tor_headroom_dbtp",
+  "gruppe": "programme",
+  "titel": "Gate headroom (dBTP)",
+  "hilfe": "True-peak headroom of the gate effect in dBTP (at most 0). Read from werkstatt.toml by the workshop tools when they run.",
+  "typ": "zahl",
+  "vorgabe": -1.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "werkstatt.toml",
+   "schluessel": "tor_headroom_dbtp"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer",
+  "grenzen": {
+   "min": -12,
+   "max": 0
+  }
+ },
+ {
+  "id": "programme.werkstatt_stimmung_max_cent",
+  "gruppe": "programme",
+  "titel": "Tuning limit (cent)",
+  "hilfe": "Largest tuning correction in cent the workshop applies to a sound. Read from werkstatt.toml by the workshop tools when they run.",
+  "typ": "zahl",
+  "vorgabe": 35.0,
+  "speicher": {
+   "art": "toml",
+   "datei": "werkstatt.toml",
+   "schluessel": "stimmung_max_cent"
+  },
+  "leser": [
+   "werkzeug"
+  ],
+  "wirkung": "sofort",
+  "sicht": "nutzer",
+  "grenzen": {
+   "min": 0,
+   "max": 100
+  }
+ }
+]

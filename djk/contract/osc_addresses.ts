@@ -46,12 +46,15 @@ export const ADRESSEN = {
   '/k/mapping': { typen: ',hss', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'geraet'], bereiche: {} },
   '/k/lernen': { typen: ',hsi', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'an'], bereiche: { an: [0, 1] } },
   '/k/live/tasten': { typen: ',hsi', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'strom'], bereiche: { strom: [0, 10] } },
+  '/k/live/klick': { typen: ',hsidi', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'an', 'ab_beat', 'takte'], bereiche: { an: [0, 1], ab_beat: [0, null], takte: [0, 16] } },
+  '/k/live/pads': { typen: ',hsii', schwanz: 'iii', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'port', 'kanal'], bereiche: { port: [1, 8], kanal: [1, 16] } },
   '/k/latenz': { typen: ',hssi', abschnitt: '4.7', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'ziel', 'samples'], bereiche: {} },
   '/erz/strom': { typen: ',hsis', abschnitt: '4.8', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'strom', 'ziel'], bereiche: { strom: [1, 16] } },
   '/erz/fenster': { typen: ',iiiiddh', abschnitt: '4.8', richtung: 'an_kern', nurPruefmodus: false, felder: ['strom', 'sendung', 'modus', 'kappe', 'ab_beat', 'bis_beat', 't_send_us'], bereiche: { strom: [1, 16] } },
   '/erz/ev': { typen: ',iiiiddf', schwanz: 'if', abschnitt: '4.8', richtung: 'an_kern', nurPruefmodus: false, felder: ['strom', 'muster', 'ev_id', 'note', 'beat', 'dauer_beats', 'velocity'], bereiche: { strom: [1, 16], note: [0, 255], velocity: [0, 1] } },
   '/erz/cc': { typen: ',iiidf', abschnitt: '4.8', richtung: 'an_kern', nurPruefmodus: false, felder: ['strom', 'ev_id', 'cc', 'beat', 'wert'], bereiche: { strom: [1, 16], wert: [0, 1] } },
-  '/k/loop/rec': { typen: ',hsisi', abschnitt: '4.9', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'beats', 'name', 'summe'], bereiche: { summe: [0, 1] } },
+  '/erz/pad': { typen: ',iif', abschnitt: '4.8', richtung: 'an_kern', nurPruefmodus: false, felder: ['strom', 'note', 'velocity'], bereiche: { strom: [1, 16], note: [0, 255], velocity: [0, 1] } },
+  '/k/loop/rec': { typen: ',hsiss', abschnitt: '4.9', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'beats', 'name', 'abgriff'], bereiche: {} },
   '/k/fx': { typen: ',hsiidddddi', abschnitt: '4.10', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'einheit', 'art', 'beats', 'wet', 'param1', 'param2', 'param3', 'an'], bereiche: { einheit: [1, 2], art: [1, 12], wet: [0, 1], param1: [0, 1], param2: [0, 1], param3: [0, 1], an: [0, 1] } },
   '/k/fx/zuweisung': { typen: ',hsisi', abschnitt: '4.10', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'einheit', 'kanal', 'an'], bereiche: { einheit: [1, 3], an: [0, 1] } },
   '/k/fx/routing': { typen: ',hsi', abschnitt: '4.10', richtung: 'an_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'routing'], bereiche: { routing: [0, 1] } },
@@ -97,6 +100,7 @@ export const ADRESSEN = {
   '/e/hand': { typen: ',sfhd', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['pfad', 'wert', 'sample', 'beat'], bereiche: {} },
   '/e/taste': { typen: ',sihd', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['name', 'wert', 'sample', 'beat'], bereiche: {} },
   '/e/note': { typen: ',iiihd', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['quelle', 'ton', 'vel', 'sample', 'beat'], bereiche: { quelle: [1, 8], ton: [0, 127], vel: [0, 127] } },
+  '/e/pad': { typen: ',iiiiiihd', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['quelle', 'kanal', 'ton', 'vel', 'spur', 'ton_ziel', 'sample', 'beat'], bereiche: { quelle: [1, 8], kanal: [1, 16], ton: [0, 127], vel: [0, 127], spur: [1, 128], ton_ziel: [0, 127] } },
   '/e/seitenziel': { typen: ',siihd', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['ziel', 'wert', 'quelle', 'sample', 'beat'], bereiche: { quelle: [0, 8] } },
   '/e/gelernt': { typen: ',hiiiii', abschnitt: '5.8', richtung: 'vom_kern', nurPruefmodus: false, felder: ['id', 'quelle', 'kanal', 'nr', 'wert', 'belegt'], bereiche: { quelle: [0, 8], kanal: [1, 16], nr: [0, 127], wert: [0, 127], belegt: [0, 1] } },
   '/e/geladen': { typen: ',isdiih', abschnitt: '5.9', richtung: 'vom_kern', nurPruefmodus: false, felder: ['deck', 'material_id', 'basis_bpm', 'fassung', 'mit_stems', 'sample'], bereiche: { deck: [1, 4] } },
@@ -186,12 +190,15 @@ export interface Werte {
   '/k/mapping': [id: bigint, quelle: string, geraet: string];
   '/k/lernen': [id: bigint, quelle: string, an: number];
   '/k/live/tasten': [id: bigint, quelle: string, strom: number];
+  '/k/live/klick': [id: bigint, quelle: string, an: number, ab_beat: number, takte: number];
+  '/k/live/pads': [id: bigint, quelle: string, port: number, kanal: number];
   '/k/latenz': [id: bigint, quelle: string, ziel: string, samples: number];
   '/erz/strom': [id: bigint, quelle: string, strom: number, ziel: string];
   '/erz/fenster': [strom: number, sendung: number, modus: number, kappe: number, ab_beat: number, bis_beat: number, t_send_us: bigint];
   '/erz/ev': [strom: number, muster: number, ev_id: number, note: number, beat: number, dauer_beats: number, velocity: number];
   '/erz/cc': [strom: number, ev_id: number, cc: number, beat: number, wert: number];
-  '/k/loop/rec': [id: bigint, quelle: string, beats: number, name: string, summe: number];
+  '/erz/pad': [strom: number, note: number, velocity: number];
+  '/k/loop/rec': [id: bigint, quelle: string, beats: number, name: string, abgriff: string];
   '/k/fx': [id: bigint, quelle: string, einheit: number, art: number, beats: number, wet: number, param1: number, param2: number, param3: number, an: number];
   '/k/fx/zuweisung': [id: bigint, quelle: string, einheit: number, kanal: string, an: number];
   '/k/fx/routing': [id: bigint, quelle: string, routing: number];
@@ -237,6 +244,7 @@ export interface Werte {
   '/e/hand': [pfad: string, wert: number, sample: bigint, beat: number];
   '/e/taste': [name: string, wert: number, sample: bigint, beat: number];
   '/e/note': [quelle: number, ton: number, vel: number, sample: bigint, beat: number];
+  '/e/pad': [quelle: number, kanal: number, ton: number, vel: number, spur: number, ton_ziel: number, sample: bigint, beat: number];
   '/e/seitenziel': [ziel: string, wert: number, quelle: number, sample: bigint, beat: number];
   '/e/gelernt': [id: bigint, quelle: number, kanal: number, nr: number, wert: number, belegt: number];
   '/e/geladen': [deck: number, material_id: string, basis_bpm: number, fassung: number, mit_stems: number, sample: bigint];
@@ -285,6 +293,7 @@ export interface Werte {
 }
 
 export const QUELLE = ['andreas', 'cypher', 'leitstand', 'erzeuger', 'werkstatt', 'pruefstand'] as const;
+export const MITSCHNITT_ABGRIFF = ['strom1', 'strom_summe', 'container/1', 'container/2', 'container/3', 'container/4', 'master'] as const;
 export const POLITIK = { musik: 0, zustand: 1, raster: 2, takt: 3 } as const;
 export const POLITIK_TEIL = { musik: 0, zustand: 1 } as const;
 export const FORM = { linear: 0, s_kurve: 1 } as const;
@@ -299,7 +308,7 @@ export const ROLL_ART = { band_schatten: 0, puffer_keylock: 1 } as const;
 export const AUTO_ZIEL = ['fader', 'pan', 'mute', 'solo'] as const;
 export const URTEIL = ['ok'] as const;
 export const LED_ZUSTAND = { aus: 0, an: 1, blinkt: 2, blinkt_schnell: 3 } as const;
-export const ERZ_PARAMETER = { begin: 0, end: 1, speed: 2, halbton: 3, cut: 4, attack: 5, release: 6, halten: 7, laenge_beats: 8, regler: 16, cc: 128 } as const;
+export const ERZ_PARAMETER = { begin: 0, end: 1, speed: 2, halbton: 3, cut: 4, attack: 5, release: 6, halten: 7, laenge_beats: 8, regler: 16, pan: 80, cutoff: 81, resonance: 82, hcutoff: 83, hresonance: 84, bandf: 85, bandq: 86, lpenv: 87, lpattack: 88, lpdecay: 89, lpsustain: 90, lprelease: 91, ftype: 92, shape: 93, distort: 94, crush: 95, coarse: 96, decay: 97, sustain: 98, room: 99, delay: 100, gain: 101, accelerate: 102, loop: 103, loop_begin: 104, loop_end: 105, nudge: 106, variante: 107, cc: 128 } as const;
 export const ERZ_MODUS = { B: 66 } as const;
 export const STATUS = { angenommen: 1, gestartet: 2, fertig: 3, verspaetet_verworfen: 4, verspaetet_ausgefuehrt: 5, abgelehnt: 6, abgebrochen: 7, storniert: 8 } as const;
 export const STATUS_STAND = { wartet: 1, laeuft: 2 } as const;

@@ -270,3 +270,34 @@ def test_rot_marker_und_dateien_tragen_den_basisnamen_der_teile(tmp_path):
     assert (tmp_path / "rot" / "r3").read_text().split()[-1] == "suites=hand,mock_core,py-tools"
     assert sorted(d.read_text().splitlines()) == sorted(["py-tools\ttests/test_zipwerk.py", "mock_core\ttests/frist.test.mjs",
                                                        "mock_core\ttests/uhr.test.mjs", "hand\ttests/hand_x.test.mjs"])
+
+
+def test_rote_ganze_runde_auf_der_merge_basis_gibt_rotmerge(tmp_path):
+    """The merge base was red in a whole run (full job on main): the change since then plus the red suites, recorded as basis=merge."""
+    repo, c = fixture(tmp_path)
+    gruen, rot = tmp_path / "gruen", tmp_path / "rot"
+    gruen.mkdir(); rot.mkdir()
+    (rot / c["m2"]).write_text("585-full\nbasis=full\nref=\nsuites=instruments,sendung\n")
+    assert lauf(repo, gruen, rot=rot) == f"{c['m2']} rotmerge instruments,sendung"
+    (rot / c["m2"]).write_text("580-quick\nbasis=merge\nref=x\nsuites=ui-seite\n")
+    assert lauf(repo, gruen, rot=rot) == f"{c['m2']} rotmerge ui-seite"
+
+
+def test_rote_teilrunde_auf_der_merge_basis_bleibt_merge(tmp_path):
+    """A red delta run or a marker without suites on the merge base covered only part of the gate: the whole change is tested."""
+    repo, c = fixture(tmp_path)
+    gruen, rot = tmp_path / "gruen", tmp_path / "rot"
+    gruen.mkdir(); rot.mkdir()
+    (rot / c["m2"]).write_text("581-quick\nbasis=delta\nref=x\nsuites=ui-seite\n")
+    assert lauf(repo, gruen, rot=rot) == f"{c['m2']} merge"
+    (rot / c["m2"]).write_text("585-full\nbasis=full\nref=\nsuites=\n")
+    assert lauf(repo, gruen, rot=rot) == f"{c['m2']} merge"
+
+
+def test_eigener_marker_des_zweigs_geht_vor_rotmerge(tmp_path):
+    repo, c = fixture(tmp_path)
+    gruen, rot = tmp_path / "gruen", tmp_path / "rot"
+    gruen.mkdir(); rot.mkdir()
+    (rot / c["m2"]).write_text("585-full\nbasis=full\nref=\nsuites=sendung\n")
+    (gruen / c["b2"]).write_text("590-quick\nbasis=merge\n")
+    assert lauf(repo, gruen, rot=rot) == f"{c['b2']} delta"

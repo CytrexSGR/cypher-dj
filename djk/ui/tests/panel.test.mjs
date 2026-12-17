@@ -1426,3 +1426,11 @@ test('cabinet DOM: no overlay and no jacks without a page with all; no layout (n
     a.fp.zerstoere();
   }
 });
+
+// T29b: in the browser column the sidebar scrolls, not the preset list (overflow: visible); a fixed 58 px basis of the list row let narrow-column rows run over
+// SAVE AS PRESET
+test('the preset list of the browser column takes the height of its rows (no fixed flex basis)', () => {
+  const css = fs.readFileSync(new URL('../public/browser/browser.css', import.meta.url), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  assert.match(css, /#browser \.b-presets \.preset-liste \{[^}]*overflow:\s*visible/);
+  assert.match(css, /#browser \.b-presets \.preset-rumpf \{[^}]*flex:\s*0 0 auto/);
+});

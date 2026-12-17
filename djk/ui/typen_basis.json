@@ -79,9 +79,6 @@
  "areas/live/loopdeck_load.ts": {
   "TS2322": 1
  },
- "areas/live/machine.ts": {
-  "TS2322": 1
- },
  "areas/live/machine_recording.ts": {
   "TS2345": 1
  },
@@ -283,15 +280,8 @@
  "project/live.ts": {
   "TS2339": 2
  },
- "project/machine_channel.ts": {
-  "TS2339": 1
- },
  "project/machine_channel_anlegen.ts": {
   "TS2339": 1
- },
- "project/machine_module.ts": {
-  "TS2353": 1,
-  "TS2559": 3
  },
  "project/mix_union.ts": {
   "TS2339": 1

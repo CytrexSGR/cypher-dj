@@ -195,10 +195,11 @@ fn gleich(a: &[f32], b: &[f32]) -> bool { a.len() == b.len() && a.iter().zip(b).
 
 #[test]
 fn form_input_switches_at_run_time_and_is_rounded_and_clamped() {
-    // the knob runs from -3 to 12: positions below 0 and above 9 clamp, the value is rounded
+    // the knob runs from -3 to 12: positions below 0 clamp (RAWLINE: the last form is 14, above it clamps too), the value is rounded
     let wired = graph(&format!(r#","rate":{RATE_1024}"#), &regler("k", 1, -3.0, 12.0), r#",{"von":"k.aus","nach":"l.form"}"#);
-    for pos in [0.0f32, 0.2, 0.22, 0.28, 0.4, 0.5, 0.62, 0.8, 0.9, 1.0] {
-        let soll = (-3.0 + pos as f64 * 15.0).round().clamp(0.0, 9.0) as u8;
+    // not 0.9: 10.5 sits on a rounding edge between f32 and f64, harmless once the clamp is at 14
+    for pos in [0.0f32, 0.2, 0.22, 0.28, 0.4, 0.5, 0.62, 0.8, 0.87, 0.95, 1.0] {
+        let soll = (-3.0 + pos as f64 * 15.0).round().clamp(0.0, 14.0) as u8;
         let mut a = lade(&wired);
         a.setze_regler(1, pos);
         let mut b = lade(&graph(&format!(r#","rate":{RATE_1024},"form":{soll}"#), "", ""));

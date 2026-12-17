@@ -153,6 +153,7 @@ void Arrangement::trim_wert_anwenden(const Wert& tr, int m, float* l, float* r) 
 
 void Arrangement::mischen(int m, float* aus_l, float* aus_r) {
   ziele_pruefen();
+  rack_.neuer_block();   // Strudel machine W2-G: the stream send pairs are untouched until a strom track adds to them
   for (bool& b : dj_fx3_da_) b = false;   // loop lane strip K4: the pairs of the diverted FX 3 share are untouched until a track adds to them
   const bool dj_rest_gilt = dj_rest_n_ > 0;   // DJ view places: the held DJ channels of groups that just left (tausche); block() counts them down AFTER this pass, so the block that ends the hold still uses it
   MischLage L(*this, m);   // Z-plan W2-K2: the block state the phases share (arr_mischen_intern.h)
@@ -393,6 +394,17 @@ void Arrangement::bk_ueber_melden(int m) {
       if (u.da) se->auto_parameter(i, k, u.wert);
     }
   }
+}
+
+// Groove machines (S4 controller): a machine track's base value (a live value of POST /maschine/live, the kit of a started cell) ends the written override of that one knob. Until then the override
+// (reported every block, wins over the base) would hide both: a controller grip on spur/<slot>/bk/<k> would stay on top of the housing knob and of every later cell kit. Runs on the caller, as
+// setze_sofort(), before bk_ueber_melden() of the same block. No bk slot (not a bk track, or beyond the rows) does nothing.
+// Rollout: the controller write of the page server (a machine grip is geraet_wert and the live map, no project write any more) relies on this; an older core keeps the row over the housing knob
+// until a project write. So restart the core together with the server that carries S4, never the server alone.
+void Arrangement::bk_ueber_frei(int spur, int param) {
+  if (spur < 0 || spur >= ARR_SPUREN || param < 0 || param >= BK_UEBER_KNOEPFE) return;
+  const int slot = bk_slot_[spur];
+  if (slot >= 0) bk_ueber_[slot][param] = BkUeber{};
 }
 
 // In tausche(): every playback build ends the override (the project value is authoritative again, D11) and numbers the bk tracks of the snapshot being installed (D10).

@@ -336,7 +336,16 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
     protokollfehler(adr, "unbekannte_adresse", 0);
     return;
   }
-  if (std::strcmp(m.typen, a->typen.data() + 1) != 0) { protokollfehler(adr, "falsche_typen", 0); return; }
+  if (std::strcmp(m.typen, a->typen.data() + 1) != 0) {
+    // live capture K2: /k/live/pads carries 0 to n triples after its fixed fields (the contract's "schwanz"); the count is checked below, here only the shape
+    bool schwanz_ok = false;
+    if (a->pfad == v::k_live_pads.pfad) {
+      const std::string_view fest = a->typen.substr(1), rest = m.typen;
+      schwanz_ok = rest.size() >= fest.size() && rest.substr(0, fest.size()) == fest && (rest.size() - fest.size()) % v::schwanz::k_live_pads.size() == 0;
+      for (size_t i = fest.size(); schwanz_ok && i < rest.size(); ++i) schwanz_ok = rest[i] == v::schwanz::k_live_pads[(i - fest.size()) % v::schwanz::k_live_pads.size()];
+    }
+    if (!schwanz_ok) { protokollfehler(adr, "falsche_typen", 0); return; }
+  }
 
   if (a->pfad == v::k_hallo.pfad) {
     hallo(m, jetzt_ns);
@@ -594,6 +603,45 @@ void Netz::paket(const char* p, size_t n, int64_t jetzt_ns) {
       return;
     }
     einreihen(b);
+  } else if (a->pfad == v::k_live_klick.pfad) {  // live capture K1, §4.7: a click that does not depend on the production transport; every source may, Stop Cypher stops the source cypher in the kern
+    namespace f = v::feld::k_live_klick;
+    namespace g = v::bereich::k_live_klick;
+    Befehl b{};
+    b.art = Befehl::LIVE_KLICK;
+    b.id = m.werte[f::id].h;
+    kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
+    b.an = m.werte[f::an].i;
+    b.ab_beat = m.werte[f::ab_beat].d;
+    b.nr = m.werte[f::takte].i;
+    if (!quelle_ok(b.quelle) || b.an < g::an_min || b.an > g::an_max || !std::isfinite(b.ab_beat) || b.ab_beat < g::ab_beat_min ||
+        b.nr < g::takte_min || b.nr > g::takte_max) {
+      quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
+      return;
+    }
+    einreihen(b);
+  } else if (a->pfad == v::k_live_pads.pfad) {  // live capture K2, §4.7: the pad map of one input; every source may, Stop Cypher stops the source cypher in the kern
+    namespace f = v::feld::k_live_pads;
+    Befehl b{};
+    b.art = Befehl::LIVE_PADS;
+    b.id = m.werte[f::id].h;
+    kopiere(b.quelle, m.werte[f::quelle].s, sizeof b.quelle);
+    b.deck = m.werte[f::port].i;
+    b.fassung = m.werte[f::kanal].i;
+    const int dreier = static_cast<int>(v::schwanz::k_live_pads.size());
+    const int n = (m.anzahl - 4) / dreier;
+    bool ok = quelle_ok(b.quelle) && n <= PAD_KARTE_MAX;
+    for (int i = 0; ok && i < n; ++i)
+      for (int j = 0; j < 3; ++j) {
+        const int32_t x = m.werte[4 + 3 * i + j].i;
+        if (x < 0 || x > 255) ok = false;   // the real range is checked by pad_karte_gueltig; this keeps the byte cast honest
+        else b.liste[3 * i + j] = static_cast<char>(x);
+      }
+    b.nr = n;
+    if (!ok || !pad_karte_gueltig(b.deck, b.fassung, b.nr, b.liste)) {
+      quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
+      return;
+    }
+    einreihen(b);
   } else if (a->pfad == v::test_hand.pfad) {  // §19.0 Prüf-Handeingang (nur im Prüfmodus, oben geprüft)
     namespace f = v::feld::test_hand;
     Befehl b{};
@@ -709,6 +757,10 @@ void Netz::ereignisse_senden() {
     } else if (e.art == Ereignis::NOTE) {  // §5.8 /e/note: quelle, ton, vel, sample, beat (plan 2 task 5)
       osc::Schreiber s(v::e_note);
       s.i(e.deck).i(e.teil).i(e.status).h(e.sample).d(e.beat);
+      an_alle(s);
+    } else if (e.art == Ereignis::PAD) {  // §5.8 /e/pad: quelle, kanal, ton, vel, spur, ton_ziel, sample, beat (live capture K2)
+      osc::Schreiber s(v::e_pad);
+      s.i(e.deck).i(e.fassung).i(e.teil).i(e.status).i(e.alt).i(e.neu).h(e.sample).d(e.beat);
       an_alle(s);
     } else if (e.art == Ereignis::SEITENZIEL) {  // §5.8 /e/seitenziel: ziel, wert, quelle, sample, beat (learn page targets task 1)
       osc::Schreiber s(v::e_seitenziel);

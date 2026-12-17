@@ -33,7 +33,7 @@ export function bindeVarianten(behaelter, { aendere }) {
         reihe.append(name);
         for (const t of g.tasten) {
           const b = document.createElement('button');
-          b.className = 'p-var';
+          b.className = 'p-var tb';
           b.dataset.gruppe = g.gruppe;
           b.dataset.spur = t.spur_id;
           b.textContent = t.buchstabe;

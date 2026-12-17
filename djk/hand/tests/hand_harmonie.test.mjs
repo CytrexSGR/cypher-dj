@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -46,7 +47,7 @@ test('listed, schema, count is the number of entries in the code', async (t) => 
 test('description: the lane, both methods with an example, one call one downbeat, fremd; strudel points to .harm()', async (t) => {
   const { c } = await verbinde(t);
   const tools = (await c.listTools()).tools;
-  const d = tools.find((y) => y.name === 'harmonie').description;
+  const d = voll(tools.find((y) => y.name === 'harmonie'));
   assert.match(d, /\.harm\(oktave\)/);
   assert.match(d, /\.akkordton\(oktave\)/);
   assert.match(d, /n\("0 2 4 7"\)\.harm\(2\)/);
@@ -54,7 +55,7 @@ test('description: the lane, both methods with an example, one call one downbeat
   assert.match(d, /ONE call/);
   assert.match(d, /same downbeat/);
   assert.match(d, /harmonie\.fremd/);
-  assert.match(tools.find((y) => y.name === 'strudel').description, /\.harm\(oktave\)/);
+  assert.match(voll(tools.find((y) => y.name === 'strudel')), /\.harm\(oktave\)/);
 });
 
 test('posts the body unchanged to POST /harmonie and returns the answer', async (t) => {

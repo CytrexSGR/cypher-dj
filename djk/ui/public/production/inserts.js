@@ -169,7 +169,7 @@ export const mbBandName = (m, name) => `b${m}/${name}`;
 export const mbUpName = (m, name) => `u${m}/${name}`;
 // the name of a band group as the popover and the labels say it: the EQ counts "Band 3", the multiband names "Low band"
 export const bandText = (art, m) => (art === 'mb' ? `${MB_BAND_NAMEN[m - 1]} band` : `Band ${m}`);
-// arr-bk: the 64 knobs of a Baukasten effect stage (0..1, the graph maps them; the names come from the graph, the page shows K1..K64).
+// arr-bk: the 64 knobs of a Baukasten effect stage (0..1, the graph maps them; the names come from the graph (regler_namen), without one the page says "Knob n").
 // The popover lists as many as the graph defines (bkZahl), at least the first eight.
 export const BK_ZAHL_MIN = 8;
 export const bkZahl = (reglerNamen) => {
@@ -177,7 +177,7 @@ export const bkZahl = (reglerNamen) => {
   if (typeof reglerNamen === 'object' && reglerNamen !== null) for (const k of Object.keys(reglerNamen)) { const nr = Number(k); if (Number.isInteger(nr) && nr > n && nr <= 64) n = nr; }
   return n;
 };
-export const BK_PARAMETER = Array.from({ length: 64 }, (_, i) => ({ name: `k${i + 1}`, label: `K${i + 1}`, einheit: '', min: 0, max: 1, vorgabe: 0.5, schritt: 0.01 }));
+export const BK_PARAMETER = Array.from({ length: 64 }, (_, i) => ({ name: `k${i + 1}`, label: `Knob ${i + 1}`, einheit: '', min: 0, max: 1, vorgabe: 0.5, schritt: 0.01 }));
 export const EQ_KOPF_PARAMETER = [
   { name: 'out', label: 'Output', einheit: 'dB', min: -24, max: 24, vorgabe: 0, schritt: 0.1 },
   { name: 'propq', label: 'Proportional Q', einheit: '', min: 0, max: 1, vorgabe: 0, typ: 'schalter' },
@@ -427,11 +427,15 @@ export function freieZiele(strang) {
 // 1.9 U8 T11: the member parameters a macro may drive (E12; the twin of gliedMakroParam in project/model.ts): RB-338 four smoothed ones, bk k1..k64, gain_db of any
 // member but Surge. [{glied, param, text}] in member order; a strip without a rack device offers none.
 const GLIED_RB_PARAMETER = [['lautstaerke', 'Volume'], ['cutoff', 'Cutoff'], ['resonanz', 'Resonance'], ['env_mod', 'Env mod']];
-const GLIED_BK_PARAMETER = Array.from({ length: 64 }, (_, i) => [`k${i + 1}`, `K${i + 1}`]);
+// the knob names of the Baukasten graphs (GET /graphen: regler_namen {"1": "Cutoff"}), filled by insert_popover.js; without a name the page says "Knob n"
+const graphKnoepfe = new Map();
+export const merkeGraphKnoepfe = (graph, namen) => { if (typeof graph === 'string' && namen && typeof namen === 'object') graphKnoepfe.set(graph, namen); };
+export const bkKnopfName = (graph, nr) => { const n = graphKnoepfe.get(graph)?.[nr] ?? graphKnoepfe.get(graph)?.[String(nr)]; return typeof n === 'string' && n.trim() !== '' ? n.trim() : `Knob ${nr}`; };
+const GLIED_BK_PARAMETER = (graph) => Array.from({ length: 64 }, (_, i) => [`k${i + 1}`, bkKnopfName(graph, i + 1)]);
 const GLIED_GAIN = ['gain_db', 'Gain'];
 export function gliedParameter(g) {
   if (!g || g.art === 'wirt') return [];
-  const eigene = g.art === 'intern' && g.name === 'rb338' ? GLIED_RB_PARAMETER : g.art === 'intern' && g.name === 'bk' ? GLIED_BK_PARAMETER : [];
+  const eigene = g.art === 'intern' && g.name === 'rb338' ? GLIED_RB_PARAMETER : g.art === 'intern' && g.name === 'bk' ? GLIED_BK_PARAMETER(g.graph) : [];
   return [...eigene, GLIED_GAIN];
 }
 export function gliedZiele(strang) {
@@ -555,11 +559,13 @@ export function bindeInsertDienste(ctx) {
 
   ctx.beimEreignis.push((a, f) => { if (a === '/e/ins_gr') insGrAufnehmen(gr, f, performance.now()); });
   ctx.beimEreignis.push((a, f) => { if (a === '/e/stufe_pegel') insPegelAufnehmen(pegel, f, performance.now()); });   // only an open face reads the store
-  ctx.beimProjekt.push((p) => {
-    if (p && !graphenGeholt && [...(p.spuren ?? []), ...(p.gruppen ?? []), ...(p.returns ?? []), p.master].some((x) => x?.geraet?.name === 'bk' || (x?.inserts ?? []).some((i) => i.art === 'bk'))) {
+  const haken = (p) => {
+    if (p && !graphenGeholt && [...(p.spuren ?? []), ...(p.gruppen ?? []), ...(p.returns ?? []), p.master].some((x) => x?.geraet?.name === 'bk' || (x?.geraet?.glieder ?? []).some((m) => m.geraet?.name === 'bk') || (x?.inserts ?? []).some((i) => i.art === 'bk'))) {
       graphenGeholt = true;
-      ladeGraphNamen();
+      // the lane menus and the rack target lists carry the knob names of the graphs: draw them again once the names are known
+      Promise.resolve(ladeGraphNamen()).then(() => { if (ctx.st.projekt) for (const h of ctx.beimProjekt) if (h !== haken) h(ctx.st.projekt, false); }).catch(() => {});
     }
     if (p && straenge(p).some((x) => x.inserts.some((y) => y.art === 'host'))) { if (!lageTimer) holeHosts(); } else { clearTimeout(lageTimer); lageTimer = null; lage.clear(); }
-  });
+  };
+  ctx.beimProjekt.push(haken);
 }

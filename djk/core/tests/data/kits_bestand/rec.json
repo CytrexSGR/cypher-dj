@@ -1,0 +1,475 @@
+{
+ "schema": 1,
+ "name": "rec",
+ "klaenge": [
+  {
+   "note": 112,
+   "name": "rec0:0",
+   "datei": "rec0_0.f32",
+   "frames": 90000,
+   "quelle": "loop:c-191703-4b"
+  },
+  {
+   "note": 113,
+   "name": "stimme:0",
+   "datei": "stimme_0.f32",
+   "frames": 180000,
+   "quelle": "loop:jam-stimme"
+  },
+  {
+   "note": 114,
+   "name": "anlauf:0",
+   "datei": "anlauf_0.f32",
+   "frames": 90000,
+   "quelle": "loop:jam-anlauf"
+  },
+  {
+   "note": 115,
+   "name": "rumble:0",
+   "datei": "rumble_0.f32",
+   "frames": 22500,
+   "quelle": "loop:jam-rumble"
+  },
+  {
+   "note": 116,
+   "name": "rumble2:0",
+   "datei": "rumble2_0.f32",
+   "frames": 22500,
+   "quelle": "loop:jam-rumble2"
+  },
+  {
+   "note": 117,
+   "name": "boom:0",
+   "datei": "boom_0.f32",
+   "frames": 20160,
+   "quelle": "loop:jam-boom"
+  },
+  {
+   "note": 118,
+   "name": "boom2:0",
+   "datei": "boom2_0.f32",
+   "frames": 20160,
+   "quelle": "loop:jam-boom2"
+  },
+  {
+   "note": 119,
+   "name": "hallhat:0",
+   "datei": "hallhat_0.f32",
+   "frames": 81600,
+   "quelle": "sox reverb auf techno hh:1 (2026-09-29)"
+  },
+  {
+   "note": 120,
+   "name": "hallhh:0",
+   "datei": "hallhh_0.f32",
+   "frames": 32469,
+   "quelle": "sox reverb 20 60 30 50 10 -8 auf techno hh:0 (v2, weniger Hall)"
+  },
+  {
+   "note": 121,
+   "name": "tph:0",
+   "datei": "tph_0.f32",
+   "frames": 55162,
+   "quelle": "sox phaser/flanger auf techno toms (2026-09-29)"
+  },
+  {
+   "note": 122,
+   "name": "tph:1",
+   "datei": "tph_1.f32",
+   "frames": 55162,
+   "quelle": "sox phaser/flanger auf techno toms (2026-09-29)"
+  },
+  {
+   "note": 123,
+   "name": "tph:2",
+   "datei": "tph_2.f32",
+   "frames": 54570,
+   "quelle": "sox phaser/flanger auf techno toms (2026-09-29)"
+  },
+  {
+   "note": 124,
+   "name": "tfl:0",
+   "datei": "tfl_0.f32",
+   "frames": 22454,
+   "quelle": "sox phaser/flanger auf techno toms (2026-09-29)"
+  },
+  {
+   "note": 125,
+   "name": "tfl:1",
+   "datei": "tfl_1.f32",
+   "frames": 55162,
+   "quelle": "sox phaser/flanger auf techno toms (2026-09-29)"
+  },
+  {
+   "note": 126,
+   "name": "tfl:2",
+   "datei": "tfl_2.f32",
+   "frames": 54570,
+   "quelle": "sox phaser/flanger auf techno toms (2026-09-29)"
+  },
+  {
+   "note": 100,
+   "name": "pno:0",
+   "datei": "pno_0.f32",
+   "frames": 144000,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono, C5 Eb5 F5 Ab5"
+  },
+  {
+   "note": 101,
+   "name": "pno:1",
+   "datei": "pno_1.f32",
+   "frames": 143999,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono, C5 Eb5 F5 Ab5"
+  },
+  {
+   "note": 102,
+   "name": "pno:2",
+   "datei": "pno_2.f32",
+   "frames": 143999,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono, C5 Eb5 F5 Ab5"
+  },
+  {
+   "note": 103,
+   "name": "pno:3",
+   "datei": "pno_3.f32",
+   "frames": 144000,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono, C5 Eb5 F5 Ab5"
+  },
+  {
+   "note": 76,
+   "name": "kl:0",
+   "datei": "kl_0.f32",
+   "frames": 144000,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 77,
+   "name": "kl:1",
+   "datei": "kl_1.f32",
+   "frames": 144000,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 78,
+   "name": "kl:2",
+   "datei": "kl_2.f32",
+   "frames": 144000,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 79,
+   "name": "kl:3",
+   "datei": "kl_3.f32",
+   "frames": 143999,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 80,
+   "name": "kl:4",
+   "datei": "kl_4.f32",
+   "frames": 143999,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 81,
+   "name": "kl:5",
+   "datei": "kl_5.f32",
+   "frames": 143999,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 82,
+   "name": "kl:6",
+   "datei": "kl_6.f32",
+   "frames": 143999,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 83,
+   "name": "kl:7",
+   "datei": "kl_7.f32",
+   "frames": 144000,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 84,
+   "name": "kl:8",
+   "datei": "kl_8.f32",
+   "frames": 144000,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 85,
+   "name": "kl:9",
+   "datei": "kl_9.f32",
+   "frames": 144000,
+   "quelle": "VCSL Steinway B Sus vl3 (CC0), mono; kl:0-9 = Ab4 Bb4 C5 Db5 Eb5 F5 G5 Ab5 Bb5 C6"
+  },
+  {
+   "note": 86,
+   "name": "klb:0",
+   "datei": "klb_0.f32",
+   "frames": 144000,
+   "quelle": "VCSL Steinway B (CC0), mono; klb:0-3 = Ab2 Db3 Eb3 F3"
+  },
+  {
+   "note": 87,
+   "name": "klb:1",
+   "datei": "klb_1.f32",
+   "frames": 143999,
+   "quelle": "VCSL Steinway B (CC0), mono; klb:0-3 = Ab2 Db3 Eb3 F3"
+  },
+  {
+   "note": 88,
+   "name": "klb:2",
+   "datei": "klb_2.f32",
+   "frames": 143999,
+   "quelle": "VCSL Steinway B (CC0), mono; klb:0-3 = Ab2 Db3 Eb3 F3"
+  },
+  {
+   "note": 89,
+   "name": "klb:3",
+   "datei": "klb_3.f32",
+   "frames": 143999,
+   "quelle": "VCSL Steinway B (CC0), mono; klb:0-3 = Ab2 Db3 Eb3 F3"
+  },
+  {
+   "note": 127,
+   "name": "rec1:0",
+   "datei": "rec1_0.f32",
+   "frames": 90000,
+   "quelle": "loop:a-161316-4b"
+  },
+  {
+   "note": 73,
+   "name": "probe:0",
+   "datei": "probe_0.f32",
+   "frames": 360000,
+   "quelle": "loop:c-153837-4t"
+  },
+  {
+   "note": 74,
+   "name": "loop:0",
+   "datei": "loop_0.f32",
+   "frames": 360000,
+   "quelle": "loop:promo-loop-1"
+  },
+  {
+   "note": 75,
+   "name": "brk:0",
+   "datei": "brk_0.f32",
+   "frames": 180000,
+   "quelle": "loop:sr-brk-a"
+  },
+  {
+   "note": 90,
+   "name": "brkc:0",
+   "datei": "brkc_0.f32",
+   "frames": 180000,
+   "quelle": "loop:sr-brk-c"
+  },
+  {
+   "note": 0,
+   "name": "tkick:0",
+   "datei": "tkick_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-kick"
+  },
+  {
+   "note": 1,
+   "name": "tkickrumpel:0",
+   "datei": "tkickrumpel_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-kick-rumpel"
+  },
+  {
+   "note": 2,
+   "name": "that16:0",
+   "datei": "that16_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-hat16"
+  },
+  {
+   "note": 3,
+   "name": "thatoffen:0",
+   "datei": "thatoffen_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-hat-offen"
+  },
+  {
+   "note": 4,
+   "name": "tclap:0",
+   "datei": "tclap_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-clap"
+  },
+  {
+   "note": 5,
+   "name": "tclaphall:0",
+   "datei": "tclaphall_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-clap-hall"
+  },
+  {
+   "note": 6,
+   "name": "tride:0",
+   "datei": "tride_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-ride"
+  },
+  {
+   "note": 7,
+   "name": "tconga:0",
+   "datei": "tconga_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-conga"
+  },
+  {
+   "note": 8,
+   "name": "tstab:0",
+   "datei": "tstab_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-stab"
+  },
+  {
+   "note": 9,
+   "name": "tstabg:0",
+   "datei": "tstabg_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-stab-g"
+  },
+  {
+   "note": 10,
+   "name": "tdrone:0",
+   "datei": "tdrone_0.f32",
+   "frames": 360000,
+   "quelle": "loop:t132-drone"
+  },
+  {
+   "note": 11,
+   "name": "vx1:0",
+   "datei": "vx1_0.f32",
+   "frames": 90000,
+   "quelle": "loop:vox1"
+  },
+  {
+   "note": 12,
+   "name": "vx2:0",
+   "datei": "vx2_0.f32",
+   "frames": 90000,
+   "quelle": "loop:vox3"
+  },
+  {
+   "note": 13,
+   "name": "vx3:0",
+   "datei": "vx3_0.f32",
+   "frames": 90000,
+   "quelle": "loop:vox6"
+  },
+  {
+   "note": 14,
+   "name": "vx4:0",
+   "datei": "vx4_0.f32",
+   "frames": 90000,
+   "quelle": "loop:vox8"
+  },
+  {
+   "note": 15,
+   "name": "gs1:0",
+   "datei": "gs1_0.f32",
+   "frames": 180000,
+   "quelle": "loop:gesang1"
+  },
+  {
+   "note": 16,
+   "name": "gs2:0",
+   "datei": "gs2_0.f32",
+   "frames": 360000,
+   "quelle": "loop:gesang2"
+  },
+  {
+   "note": 17,
+   "name": "gs3:0",
+   "datei": "gs3_0.f32",
+   "frames": 360000,
+   "quelle": "loop:gesang3"
+  },
+  {
+   "note": 18,
+   "name": "gs4:0",
+   "datei": "gs4_0.f32",
+   "frames": 360000,
+   "quelle": "loop:gesang4"
+  },
+  {
+   "note": 19,
+   "name": "gs5:0",
+   "datei": "gs5_0.f32",
+   "frames": 180000,
+   "quelle": "loop:gesang5"
+  },
+  {
+   "note": 20,
+   "name": "gs6:0",
+   "datei": "gs6_0.f32",
+   "frames": 180000,
+   "quelle": "loop:gesang6"
+  },
+  {
+   "note": 21,
+   "name": "gv1:0",
+   "datei": "gv1_0.f32",
+   "frames": 180000,
+   "quelle": "loop:gesang1"
+  },
+  {
+   "note": 22,
+   "name": "gv2:0",
+   "datei": "gv2_0.f32",
+   "frames": 360000,
+   "quelle": "loop:gesang2"
+  },
+  {
+   "note": 23,
+   "name": "gv3:0",
+   "datei": "gv3_0.f32",
+   "frames": 360000,
+   "quelle": "loop:gesang3"
+  },
+  {
+   "note": 24,
+   "name": "gv4:0",
+   "datei": "gv4_0.f32",
+   "frames": 360000,
+   "quelle": "loop:gesang4"
+  },
+  {
+   "note": 25,
+   "name": "gv5:0",
+   "datei": "gv5_0.f32",
+   "frames": 180000,
+   "quelle": "loop:gesang5"
+  },
+  {
+   "note": 26,
+   "name": "gv6:0",
+   "datei": "gv6_0.f32",
+   "frames": 180000,
+   "quelle": "loop:gesang6"
+  },
+  {
+   "note": 27,
+   "name": "kl1:0",
+   "datei": "kl1_0.f32",
+   "frames": 180000,
+   "quelle": "loop:klavier1"
+  },
+  {
+   "note": 28,
+   "name": "ri1:0",
+   "datei": "ri1_0.f32",
+   "frames": 360000,
+   "quelle": "loop:riser1"
+  }
+ ]
+}

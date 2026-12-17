@@ -8,6 +8,7 @@ using namespace wiedergabe_intern;
 
 void gib_wiedergabe(ArrSnapshot* s, ArrAudioCache& cache) {
   if (!s) return;
+  cache.zurueckgegeben(s);
   {   // groove machines K1: a stream a launcher voice still holds outlives the snapshot (deferred in the cache, freed by mstrom_nachholen once halter is 0)
     const std::vector<ArrMzStrom*> alle = s->mstroeme;
     for (ArrMzStrom* m : alle) cache.mstrom_uebernehmen(*s, m);
@@ -904,6 +905,14 @@ ArrLadeErgebnis lade_wiedergabe(const std::string& ordner, int64_t nummer, ArrAu
     for (ArrAudio* x : geholt) cache.gib(x);
     erg.grund = "format";
     erg.meldung = pfad + ": " + e.what();
+    return erg;
+  }
+  if (std::string g, m; !cache.budget_pruefen(g, m)) {   // the load is complete: audio shared with the outgoing playback counts again, whatever order the load named it in
+    for (int32_t sl : snap->bk_refs) cache.bk_gib(sl);
+    for (int32_t sl : snap->kit_refs) cache.kit_gib(sl);
+    for (ArrAudio* x : geholt) cache.gib(x);
+    erg.grund = g;
+    erg.meldung = pfad + ": " + m;
     return erg;
   }
   if (std::string g, m; !cache.sperre(*snap, g, m)) {   // K1-Fix 8: Kopf und Felder gesperrt und gebucht

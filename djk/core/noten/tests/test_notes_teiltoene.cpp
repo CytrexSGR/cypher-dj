@@ -1,4 +1,4 @@
-// Partial analysis `analysiere`, resynthesis `harmonisch`, `hrrDb` and `hrrFrames` (the port of the engine `teilton-2`) against the golden
+// Partial analysis `analysiere`, resynthesis `harmonisch`, `hrrDb` and `hrrFrames` (the port of the engine `teilton-3`) against the golden
 // vectors of `m21_gold.py --teil analyse` (per gold voice item: the prototype's HRR per evaluated frame and the partial amplitudes of
 // 20 frames in the middle of a note) and against clean synthetic tones, including a 41 Hz note at the very start and at the very end of
 // a source (the prototype raises there: the window is sized from the curve pitch but fitted with the refined pitch).
@@ -70,7 +70,7 @@ int main() {
   const json index = leseJson(GOLD + "gold.json");
   PRUEF(index.contains("analyse"));
   const std::vector<std::string> items = index["analyse"]["items"].get<std::vector<std::string>>();
-  PRUEF(items.size() == 9);
+  PRUEF(items.size() == 10);
 
   // ---- per gold item: HRR per frame within 0.5 dB on at least 95 % of the voiced frames; partial amplitudes within 1 %
   for (const std::string& name : items) {
@@ -103,7 +103,8 @@ int main() {
     PRUEF(n > 0 || name == "kurz");
     PRUEF(n == 0 || static_cast<double>(gut) >= 0.95 * static_cast<double>(n));
 
-    // partial amplitudes of the 20 frames of the table
+    // partial amplitudes of the 20 frames of the table (bass_gezupft has none: the detector voices only 15 frames of its one note)
+    if (!g.contains("tabelle")) { PRUEF(name == "bass_gezupft"); continue; }
     const json& tab = g["tabelle"];
     const int64_t f0i = tab["frame0"].get<int64_t>();
     const int nfr = tab["frames"].get<int>(), nk = tab["teiltoene"].get<int>();

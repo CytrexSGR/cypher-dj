@@ -284,8 +284,9 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "regler" if !w("mitte").is_nan() && !((w("min") < w("mitte") && w("mitte") < w("max")) || (w("max") < w("mitte") && w("mitte") < w("min"))) =>
                 return falsch("mitte", "strictly between min and max"),
             "regler" if w("log") == 1.0 && !(w("min") > 0.0 && w("max") > 0.0) => return falsch("min", "log needs min > 0 and max > 0"),
-            "lfo" if !ganz(w("form"), 0.0, 9.0) =>
-                return falsch("form", "0 sine, 1 triangle, 2 rise, 3 square, 4 random, 5 fall, 6 fall3, 7 mix3, 8 rise3, 9 noise"),
+            "lfo" if !ganz(w("form"), 0.0, 14.0) =>
+                return falsch("form", "0 sine, 1 triangle, 2 rise, 3 square, 4 random, 5 fall, 6 fall3, 7 mix3, 8 rise3, 9 noise, 10 duck, 11 duck_weich, 12 chop4, 13 chop4_fall, 14 kurve"),
+            "lfo" if !ganz(w("spiegel"), 0.0, 1.0) => return falsch("spiegel", "0 or 1"),
             "lfo" if !ganz(w("neustart"), 0.0, 1.0) => return falsch("neustart", "0 or 1"),
             "lfo" if !(0.0..=256.0).contains(&w("takt")) => return falsch("takt", "0..256 beats"),
             "lfo" if !(0.0..=4096.0).contains(&w("versatz")) => return falsch("versatz", "0..4096 beats"),
@@ -329,10 +330,14 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "hall" if !(0.05..=4.0).contains(&w("hoch")) => return falsch("hoch", "0.05..4"),
             "delay" if !(10.0..=4000.0).contains(&w("max")) => return falsch("max", "10..4000 ms"),
             // nur ein ausdrücklicher Wert; mit Kante gilt die Vorgabe 375 nicht und `max` darf kleiner sein (Plan-Review)
-            "delay" if k.werte.contains_key("zeit") && !(1.0..=w("max")).contains(&w("zeit")) => return falsch("zeit", "1 ms ..= max"),
+            "delay" if !ganz(w("zeit_beats"), 0.0, 1.0) => return falsch("zeit_beats", "0 or 1"),
+            // with zeit_beats the value `zeit` is in beats; the Echo clamps every time to 1 ms ..= max
+            "delay" if w("zeit_beats") == 0.0 && k.werte.contains_key("zeit") && !(1.0..=w("max")).contains(&w("zeit")) => return falsch("zeit", "1 ms ..= max"),
             "delay" if !(0.0..=crate::echo::FB_MAX).contains(&w("fb")) => return falsch("fb", "0..0.98"),
             "delay" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
             "delay" if !(w("daempf") == 0.0 || (200.0..=20_000.0).contains(&w("daempf"))) => return falsch("daempf", "0 off or 200..20000 Hz"),
+            "delay" if !(0.0..=2000.0).contains(&w("tief")) => return falsch("tief", "0 off or 0..2000 Hz"),
+            "delay" if !(0.0..=1.0).contains(&w("breite")) => return falsch("breite", "0..1"),
             "delay" if !(0.0..=2000.0).contains(&w("glatt")) => return falsch("glatt", "0..2000 ms"),
             "delay" if !ganz(w("pingpong"), 0.0, 1.0) => return falsch("pingpong", "0 or 1"),
             "limiter" if !(-24.0..=0.0).contains(&w("decke")) => return falsch("decke", "-24..0 dBFS"),
@@ -478,6 +483,38 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "klemme" if !(w("knie") > 0.0) => return falsch("knie", "> 0"),
             "klemme" if !(w("gain") > 0.0) => return falsch("gain", "> 0"),
             "klemme" if !(-24.0..=0.0).contains(&w("anpass")) => return falsch("anpass", "-24..0 dB"),
+            // RAWLINE blocks (akzentkreis.rs, schwarm.rs, dreiband.rs, dichte.rs)
+            "akzentkreis" if !(0.0..=1.0).contains(&w("akzent")) => return falsch("akzent", "0..1"),
+            "akzentkreis" if !(w("decay") > 0.0 && w("decay") <= 60.0) => return falsch("decay", "> 0 and <= 60 seconds"),
+            "akzentkreis" if !(w("acc_decay") > 0.0 && w("acc_decay") <= 60.0) => return falsch("acc_decay", "> 0 and <= 60 seconds"),
+            "akzentkreis" if !(0.0..=1.0).contains(&w("sweep")) => return falsch("sweep", "0..1"),
+            "akzentkreis" if !(0.0..=10.0).contains(&w("attack")) => return falsch("attack", "0..10 seconds"),
+            "akzentkreis" if !(0.0..=64.0).contains(&w("torzeit")) => return falsch("torzeit", "0..64"),
+            "akzentkreis" if !(0.0..=1.0).contains(&w("slide")) => return falsch("slide", "0..1"),
+            "akzentkreis" if !ganz(w("takt"), 0.0, 1.0) => return falsch("takt", "0 seconds or 1 beats"),
+            "schwarm" if !ganz(w("stimmen"), 1.0, 7.0) => return falsch("stimmen", "integer 1..7"),
+            "schwarm" if !(0.0..=50.0).contains(&w("verstimmung")) => return falsch("verstimmung", "0..50 cent"),
+            "schwarm" if !(0.0..=1.0).contains(&w("breite")) => return falsch("breite", "0..1"),
+            "schwarm" if !(0.0..=1.0).contains(&w("pegel")) => return falsch("pegel", "0..1"),
+            "schwarm" if !ganz(w("retrig"), 0.0, 1.0) => return falsch("retrig", "0 or 1"),
+            "schwarm" if !ganz(w("saat"), 0.0, 65_535.0) => return falsch("saat", "integer 0..65535"),
+            "dreiband" if !(-12.0..=24.0).contains(&w("eingang")) => return falsch("eingang", "-12..24 dB"),
+            "dreiband" if !(0.0..=1.0).contains(&w("resonator")) => return falsch("resonator", "0..1"),
+            "dreiband" if !(0.0..=1.0).contains(&w("charakter")) => return falsch("charakter", "0..1"),
+            "dreiband" if !(20.0..=0.45 * sr).contains(&w("kante1")) => return falsch("kante1", "20 Hz..0.45 * sample rate"),
+            "dreiband" if !(20.0..=0.45 * sr).contains(&w("kante2")) => return falsch("kante2", "20 Hz..0.45 * sample rate"),
+            "dreiband" if !(0.0..=36.0).contains(&w("an1")) => return falsch("an1", "0..36 dB"),
+            "dreiband" if !(0.0..=36.0).contains(&w("an2")) => return falsch("an2", "0..36 dB"),
+            "dreiband" if !(0.0..=36.0).contains(&w("an3")) => return falsch("an3", "0..36 dB"),
+            "dreiband" if !(-15.0..=15.0).contains(&w("g1")) => return falsch("g1", "-15..15 dB"),
+            "dreiband" if !(-15.0..=15.0).contains(&w("g2")) => return falsch("g2", "-15..15 dB"),
+            "dreiband" if !(-15.0..=15.0).contains(&w("g3")) => return falsch("g3", "-15..15 dB"),
+            "dreiband" if !ganz(w("solo"), 0.0, 3.0) => return falsch("solo", "integer 0..3"),
+            "dreiband" if !(0.0..=1.0).contains(&w("mix")) => return falsch("mix", "0..1"),
+            "dreiband" if !ganz(w("angleich"), 0.0, 1.0) => return falsch("angleich", "0 or 1"),
+            "dreiband" if ![1.0, 2.0, 4.0].contains(&w("os")) => return falsch("os", "1, 2 or 4"),
+            "dreiband" if !(0.0..=1.0).contains(&w("rueck")) => return falsch("rueck", "0..1"),
+            "dichte" if !(0.0..=1.0).contains(&w("menge")) => return falsch("menge", "0..1"),
             "wavetable" if !ganz(w("tabelle"), 0.0, (TABELLEN.len() - 1) as f32) => return falsch("tabelle", "0 saege, 1 rechteck, 2 dreieck, 3 sinus, 4 analog, 5 vokale, 6 orgel"),
             "wavetable" if !ganz(w("kopien"), 1.0, crate::wavetable::MAX_KOPIEN as f32) => return falsch("kopien", "integer 1..7"),
             "wavetable" if !(0.0..=1.0).contains(&w("pos")) => return falsch("pos", "0..1"),
@@ -487,7 +524,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "wavetable" if !ganz(w("reserve"), 0.0, 3.0) => return falsch("reserve", "integer 0..3"),
             "wavetable" if !ganz(w("saat"), 0.0, 65_535.0) => return falsch("saat", "integer 0..65535"),
             "wavetable" if !(0.0..=1000.0).contains(&w("glatt")) => return falsch("glatt", "0..1000 ms"),
-            "resonator" if !ganz(w("satz"), 0.0, (SAETZE.len() - 1) as f32) => return falsch("satz", "0 stab, 1 marimba, 2 glocke, 3 glas, 4 holzblock, 5 membran, 6 platte"),
+            "resonator" if !ganz(w("satz"), 0.0, (SAETZE.len() - 1) as f32) => return falsch("satz", "0 stab, 1 marimba, 2 glocke, 3 glas, 4 holzblock, 5 membran, 6 platte, 7 glocke_rein"),
             "resonator" if !ganz(w("moden"), 1.0, crate::resonator::MAX_MODEN as f32) => return falsch("moden", "integer 1..32"),
             "resonator" if !ganz(w("anregung"), 0.0, 1.0) => return falsch("anregung", "0 impulse, 1 noise burst"),
             "resonator" if !(crate::resonator::BURST_MIN_MS..=crate::resonator::BURST_MAX_MS).contains(&w("burst")) => return falsch("burst", "0.5..50 ms"),
@@ -702,6 +739,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "faltung" => crate::faltung::LATENZ,
             "falter" if w("ueber") == 1.0 => crate::falter::LATENZ,
             "labor" => crate::labor::latenz(sr, w("ueber")),
+            "dreiband" => crate::dreiband::latenz_fuer(w("os") as usize),
             _ => 0,
         };
         let vor = def.ein.iter()
@@ -726,7 +764,7 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
             "sinus" => Schritt::Sinus { hz: q("hz"), fm: q("fm"), sync: q("sync"), aus: aus(k, "aus"), zyklus: aus(k, "zyklus"), osz: [Sinus::default(); N], hart_aus: aus(k, "hart") },
             "rauschen" => Schritt::Rauschen { aus: aus(k, "aus"), r: std::array::from_fn(Rauschen::neu) },
             "lfo" => Schritt::Lfo {
-                rate: q("rate"), trig: q("trig"), form: q("form"), takt: q("takt"), phase: q("phase"), aus: aus(k, "aus"),
+                rate: q("rate"), trig: q("trig"), form: q("form"), takt: q("takt"), phase: q("phase"), spiegel: q("spiegel"), aus: aus(k, "aus"),
                 neustart: w("neustart") == 1.0, taktneustart: w("taktneustart") == 1.0, bl: w("bl") == 1.0, versatz: w("versatz") as f64,
                 einmal: w("einmal") == 1.0, l: std::array::from_fn(Lfo::neu),
             },
@@ -844,6 +882,42 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
                     crate::klemme::Klemme::neu(sr, w("os") as usize, w("pegel_ein"), w("knie"), w("gain"), w("anpass"))
                 })),
             },
+            "akzentkreis" => Schritt::Akzentkreis {
+                gate: q("gate"),
+                trig: q("trig"),
+                p: ["akzent", "decay", "acc_decay", "sweep", "attack", "torzeit", "slide"].map(|n| q(n)),
+                slide_ext: eingang.contains_key(&(k.to_string(), "slide".to_string())) || knoten[k].werte.contains_key("slide") || mod_slot.contains_key(&(k.to_string(), "slide".to_string())),
+                takt: w("takt") == 1.0,
+                aus: ["meg", "sweep", "puls", "tor", "legato"].map(|n| aus(k, n)),
+                e: Box::new(std::array::from_fn(|_| crate::akzentkreis::Akzentkreis::neu(sr))),
+            },
+            "schwarm" => Schritt::Schwarm {
+                hz: q("hz"),
+                trig: q("trig"),
+                p: ["stimmen", "verstimmung", "breite", "pegel"].map(|n| q(n)),
+                l: aus(k, "l"),
+                r: aus(k, "r"),
+                s: Box::new(std::array::from_fn(|_| crate::schwarm::Schwarm::neu(sr, w("retrig") == 1.0, w("saat") as u32))),
+            },
+            "dreiband" => Schritt::Dreiband {
+                x: q("x"),
+                l: q("l"),
+                r: q("r"),
+                p: ["eingang", "resonator", "charakter", "kante1", "kante2", "an1", "an2", "an3", "g1", "g2", "g3", "solo", "mix"].map(|n| q(n)),
+                wl: aus(k, "l"),
+                wr: aus(k, "r"),
+                bp: ["p1", "p2", "p3"].map(|n| aus(k, n)),
+                d: Box::new(crate::dreiband::Dreiband::neu(sr, w("os") as usize, w("angleich") == 1.0).mit_rueck(w("rueck") as f64)),
+            },
+            "dichte" => Schritt::Dichte {
+                x: q("x"),
+                l: q("l"),
+                r: q("r"),
+                menge: q("menge"),
+                wl: aus(k, "l"),
+                wr: aus(k, "r"),
+                d: Box::new(crate::dichte::Dichte::neu(sr)),
+            },
             "mul" => Schritt::Mul { a: q("a"), b: q("b"), aus: aus(k, "aus") },
             "add" => Schritt::Add { a: q("a"), b: q("b"), c: q("c"), d: q("d"), aus: aus(k, "aus") },
             "wahl" => {
@@ -884,11 +958,15 @@ pub(crate) fn baue<const N: usize>(json: &str, sr: f32, wurzel: Option<&Path>) -
                 let zeit = q("zeit");
                 // ohne Kante und ohne takt liegt die Zeit fest: Thiran; sonst Lagrange hinter dem Glätter (D4, S3c D9)
                 let fest = match zeit {
-                    Quelle::Fest(ms) if w("takt") == 0.0 => Some(ms),
+                    Quelle::Fest(ms) if w("takt") == 0.0 && w("zeit_beats") == 0.0 => Some(ms),
                     _ => None,
                 };
-                let d = Echo::neu(sr, w("max"), fest, w("glatt"), w("daempf"), w("pingpong") == 1.0);
-                Schritt::Delay { x: q("x"), l: q("l"), r: q("r"), zeit, fb: q("fb"), mix: q("mix"), takt: w("takt"), wl: aus(k, "l"), wr: aus(k, "r"), d }
+                let mut d = Echo::neu(sr, w("max"), fest, w("glatt"), w("daempf"), w("pingpong") == 1.0);
+                // the fixed values; a wired input overrides its value per sample (schritt/delay.rs)
+                d.setze_tief(w("tief"));
+                d.setze_breite(w("breite"));
+                Schritt::Delay { x: q("x"), l: q("l"), r: q("r"), zeit, fb: q("fb"), mix: q("mix"), takt: w("takt"), zeit_beats: w("zeit_beats") == 1.0,
+                                 daempf: q("daempf"), tief: q("tief"), breite: q("breite"), wl: aus(k, "l"), wr: aus(k, "r"), d }
             }
             "limiter" => Schritt::Limiter { x: q("x"), l: q("l"), r: q("r"), wl: aus(k, "l"), wr: aus(k, "r"),
                                             b: Limiter::neu(w("decke"), vorlauf(w("vorlauf"), sr), w("release"), sr) },

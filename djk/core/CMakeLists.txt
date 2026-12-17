@@ -213,6 +213,9 @@ foreach(pfad ${KERN_TESTS})
     add_test(NAME ${t} COMMAND ${t})
   endif()
 endforeach()
+# Settings plan T4: this test also runs the built cypherdj-kern (--konfig-pruefen), so it needs the binary and its path
+target_compile_definitions(test_config_pruefen PRIVATE CYPHERDJ_KERN_EXE="$<TARGET_FILE:cypherdj-kern>")
+add_dependencies(test_config_pruefen cypherdj-kern)
 # Stellwerk tests: every signalbox/tests/test_*.cpp is a ctest target named stellwerk_<name> (they only build in the signalbox top project otherwise).
 # They need the Stellwerk library and its simulated clock. test_realtime replaces operator new, so it must never join a sanitizer or TSan list
 # (precedent: signalbox/CMakeLists.txt, STELLWERK_SANITIZE).
@@ -290,7 +293,7 @@ foreach(t test_graph_factory)
   endif()
 endforeach()
 function(test_bk_attrappe name schalter)
-  kern_mut_exe(${name} QUELLEN tests/test_generator_bk_factory_mock.cpp src/generator.cpp src/generator_cc.cpp src/kit.cpp src/clock.cpp src/graph_factory.cpp
+  kern_mut_exe(${name} QUELLEN tests/test_generator_bk_factory_mock.cpp src/generator.cpp src/generator_cc.cpp src/generator_kit.cpp src/kit.cpp src/clock.cpp src/graph_factory.cpp
                SCHALTER ${schalter}
                INCLUDES include tests ${DJK}/contract   # nur Köpfe (mixer.h), nichts gelinkt
                  $<TARGET_PROPERTY:cypherdj::dsp,INTERFACE_INCLUDE_DIRECTORIES> $<TARGET_PROPERTY:cypherdj_dsp_messer,INTERFACE_INCLUDE_DIRECTORIES>
@@ -406,6 +409,11 @@ add_executable(kern_kosten_scrub tests/cost/cost_scrub.cpp)
 target_link_libraries(kern_kosten_scrub PRIVATE cypherdj_kernbib)
 target_compile_definitions(kern_kosten_scrub PRIVATE CYPHERDJ_DJK="${DJK}")
 target_compile_definitions(kern_kosten31 PRIVATE CYPHERDJ_DJK="${DJK}")
+# Strudel machine plan W0-3: baseline of the stream kit player (time per 128-sample block with 0/8/16/32 voices at rate 1 and rate != 1; reload of techno+rec
+# through lade_kits). Not a test (no add_test, not in the quick gate, not matched by the tests/test_*.cpp glob); run by hand, the numbers go into ~/messungen.
+add_executable(bank_generator_voices tests/bank_generator_voices.cpp)
+target_include_directories(bank_generator_voices PRIVATE tests)
+target_link_libraries(bank_generator_voices PRIVATE cypherdj_kernbib)
 # Scheibe 31, ASan-Bau: Material in Decks bei Programmende ist kein Leck des Laufs (tests/lsan_decks.supp)
 if(CYPHERDJ_SANITIZE)
   foreach(t test_core_deck test_core_deck_restart test_core_midi test_core_deck_hand test_core_level)  # Scheibe 35: enden mit geladenem Deck
@@ -511,6 +519,8 @@ add_test(NAME test_arr_warp_lader_ohne_maschine COMMAND test_arr_warp_lader_ohne
 set_tests_properties(test_arr_warp_lader_ohne_maschine PROPERTIES WILL_FAIL FALSE)
 # wave 30 C2: no kernel receive stamp (SO_TIMESTAMPNS): skipped with a sentence, not failed
 set_tests_properties(test_net_arr_gap PROPERTIES SKIP_RETURN_CODE 77)
+# Strudel machine, stream sends (W0-4 spike, built by W2-G): from here on a missing piece of the send path is red, not skipped.
+target_compile_definitions(test_generator_rack_sends PRIVATE RACK_SENDS_ERWARTET)
 # D1 K1 (A10): cost of a cycle with a playing arrangement against the situation without (the numbers go into the report; only the hash cases below are ctest cases)
 add_executable(kern_kosten_arr tests/cost/cost_arr.cpp)
 target_link_libraries(kern_kosten_arr PRIVATE cypherdj_kernbib)

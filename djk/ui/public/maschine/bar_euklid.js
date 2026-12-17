@@ -1,5 +1,7 @@
 // TAKT euclid (spec 3.4): the single source of the generator; the server unroller (project/machine_ausrollen.ts) imports it too.
 // Pulses k over n steps, the standard Bjorklund pairing, first pulse on step 0 (E(3,8) = x..x..x., E(5,8) = x.xx.xx.).
+// n is the step count of the CELL at its own step (S-FEIN): a bar is 16 steps at 1/16 and 32 at 1/32 (euklidSchritte); the unroller counts the same.
+import { zellSchritte } from './schritt_grid.js';
 
 export const EUKLID_OPS = ['or', 'xor', 'and', 'sub'];
 export const EUKLID_VORGABE = { p1: 4, p2: 0, r1: 0, r2: 0, tro: 0, op: 'or' };
@@ -67,3 +69,6 @@ export function setzeEuklid(zelle, ton, e) {
   if (Object.keys(zeilen).length === 0) delete neu.zeilen;
   return neu;
 }
+
+/** The steps the generator of a cell spreads over: the cell length in its own steps (the unroller's `Lz / sb`), 2..128; 32 over a bar at 1/32. */
+export const euklidSchritte = (zelle) => zellSchritte(zelle, 128);

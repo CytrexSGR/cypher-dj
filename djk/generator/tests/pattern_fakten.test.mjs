@@ -51,8 +51,9 @@ test('muster_pruefen (the group check child) reports the facts per stream', () =
 });
 
 // Wave 26 V5: the fields of the pattern that do nothing on a stream, per kind of stream (the rule of status.taub), only when there are some
-test('taub: room and lpf (cutoff) are deaf on both kinds, clip is carried; a plain pattern has no taub', () => {
-  assert.deepEqual(musterFakten('note("c3*4").room(0.5).lpf(300)').taub, { midi: ['cutoff', 'room'], kit: ['cutoff', 'room'] });
+test('taub: room is deaf on an instrument stream only (a kit stream sends it since W2-G), roomsize on both, lpf (cutoff) on an instrument stream only (a kit sound has it since W2-D), clip is carried; a plain pattern has no taub', () => {
+  assert.deepEqual(musterFakten('note("c3*4").room(0.5).lpf(300)').taub, { midi: ['cutoff', 'room'] });
+  assert.deepEqual(musterFakten('note("c3*4").size(0.5)').taub, { midi: ['roomsize'], kit: ['roomsize'] });
   assert.equal(musterFakten('note("c3*4").clip(0.5).legato(1)').taub, undefined, 'clip and legato are carried on both kinds since wave 26');
   assert.equal(musterFakten('s("hh*16")').taub, undefined);
   assert.equal(Object.hasOwn(musterFakten('s("bd*2")'), 'taub'), false);

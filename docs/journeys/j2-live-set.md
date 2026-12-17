@@ -58,11 +58,25 @@ If a fader will not open: a channel that plays loops opens only by your own hand
 If a scene is refused, the message names the reason (for example "No loop deck on that place."): the place has no
 deck yet, put one there with **LOOPS**.
 
+To keep a state you like, click **SNAP** in the header. The tab **SNAPSHOTS** saves the live set as it is now (streams,
+graphs, controls, Beat FX, instrument patches, loops) inside the open live project; the tab **SETUPS** saves the tempo, the
+four container faders and the graphs outside any project. Type a name and press **SAVE**; **PREVIEW** shows what is
+inside, **REPLACE** overwrites with the studio as it is now, **DELETE** removes it (a deleted snapshot is gone, a deleted
+setup moves to a trash folder). **LOAD** changes what plays from the next bar. While anything plays, the window first lists
+what will change (streams that start, get replaced or go silent, graphs, controls, tempo, container faders) and asks
+before it loads. The studio before a load is kept as "before the last load" in the snapshot list. Parts that the studio
+rules refuse, for example a stream whose AUTO is off, are listed after the load as "Left out".
+
 ## 5. Stop and keep the recording
 
 Click the red **● REC** key (the same header key, now showing the running clock) again. For ten seconds it shows
 `Saved: <file name>`; hold the mouse over it to see the full path. A recording that was cut into several files reads
 `Saved: <file name> and N more files` (`and 1 more file` for two). Without a cut the file is a stereo WAV of the master from the first click to the second. [`j2.mitschnitt`]
+
+Next to the key a second key **TO PROJECT** appears. It turns the recorded set (the journal that is written beside the WAV) into a new
+project with tracks and sections, and the header line announces it: `Project "<name>": 64 bars, 128 BPM, 2 sections`
+(hold the mouse over it for the tracks and hints). The open project stays open. The key then reads **OPEN PROJECT** and opens the new one;
+if the live container is playing, it asks first. A recording without a journal answers "no journal" and changes nothing.
 
 The tour opens the file and checks: it decodes without errors, it is as long as the set, no sample reaches 0 dBFS,
 there is no silent stretch of two seconds or more. The quiet at the very start, while the tour opens the faders and starts the transport

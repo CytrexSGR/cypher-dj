@@ -1,7 +1,7 @@
 // FX3, the Remix as an insert on a group (fx3.js, 2026-11-14).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { geladen, fremd, altlasten, ladeSchritte, entladeSchritte, kanaele, zugewieseneText, kurzName, PLATZ, GERAET } from '../public/fx3.js';
+import { geladen, fremd, altlasten, ladeSchritte, entladeSchritte, kanaele, zugewieseneText, kartenText, kurzName, PLATZ, GERAET } from '../public/fx3.js';
 
 test('FX3 lives on fx/3 and carries fx-remix', () => {
   assert.equal(PLATZ, 'fx/3');
@@ -32,4 +32,14 @@ test('the FX3 unit names the channels on 3 in mixer order', () => {
   assert.equal(zugewieseneText({ 'deck/4': true, 'erz/1': true }), '–');   // a path that is no container strip does not count
   assert.equal(kurzName('pad/2'), 'D');
   assert.equal(kurzName('deck/1'), 'A');
+});
+
+test('the card reads NO REMIX only while fx/3 is empty; a loaded device shows the channels or a dash, also after the last channel left', () => {
+  const D = { 'pad/2': true };
+  assert.equal(kartenText({}, D), 'NO REMIX');                                   // keyed before the load
+  assert.equal(kartenText({ 'fx/3': 'fx-remix' }, D), 'D');
+  assert.equal(kartenText({ 'fx/3': 'fx-remix' }, { 'pad/2': false }), '–');     // deck 4 left, the device stays loaded: never NO REMIX
+  assert.equal(kartenText({ 'fx/3': 'fx-remix' }, {}), '–');
+  assert.equal(kartenText({ 'fx/3': 'fx-delay-sync' }, D), 'fx-delay-sync');     // another graph blocks fx/3
+  assert.equal(kartenText({ 'fx/4': 'fx-remix' }, D), 'NO REMIX');
 });

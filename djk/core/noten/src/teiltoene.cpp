@@ -1,4 +1,4 @@
-// Partial analysis and harmonic resynthesis of the engine `teilton-2`: a port of analysiere / harmonisch of m21_k_teilton.py as
+// Partial analysis and harmonic resynthesis of the engine `teilton-3`: a port of analysiere / harmonisch of m21_k_teilton.py as
 // BERICHT_teilton2.md section 8 states it (A: steps 1 to 5, 12). What differs from the numpy prototype, and why:
 //  - the window of a frame is sized from the REFINED pitch and a read outside the source gives zero (the prototype sizes it from the curve
 //    pitch, fits with the refined one and raises for a very low note at a file edge; the gold of the analysis is generated on the padded path);

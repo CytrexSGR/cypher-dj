@@ -9,7 +9,7 @@ import { reglerZeilen } from '../controls_lines.ts';
 export const PROTOKOLL = 1;
 export const KERN_VERSION = 'attrappe-13.1';
 
-const f = (typen, felder) => ({ typen, felder: felder.split(' ') });
+const f = (typen, felder, schwanz = null) => (schwanz ? { typen, felder: felder.split(' '), schwanz } : { typen, felder: felder.split(' ') });   // schwanz: the optional repeated tail (0 to n times), e.g. 'iii'
 const DECK_PLAN = 'id quelle plan gruppe hoerschein deck ab_beat';
 
 // Befehle an den Kern (§4, §19.0 /test/hand, ROADMAP Z1 /test/klick)
@@ -52,18 +52,21 @@ export const BEFEHLE = {
   '/k/mapping': f('hss', 'id quelle geraet'),
   '/k/lernen': f('hsi', 'id quelle an'),
   '/k/live/tasten': f('hsi', 'id quelle strom'),
+  '/k/live/klick': f('hsidi', 'id quelle an ab_beat takte'),   // live click and count-in apart from the production transport (§4.7, 2026-12-16)
+  '/k/live/pads': f('hsii', 'id quelle port kanal', 'iii'),   // pad map of one (port, channel): triples (ton, spur, ton_ziel) in the tail (§4.7, 2026-12-16)
   '/k/latenz': f('hssi', 'id quelle ziel samples'),
   '/erz/strom': f('hsis', 'id quelle strom ziel'),
   '/erz/fenster': f('iiiiddh', 'strom sendung modus kappe ab_beat bis_beat t_send_us'),
   '/erz/ev': f('iiiiddf', 'strom muster ev_id note beat dauer_beats velocity'),
   '/erz/cc': f('iiidf', 'strom ev_id cc beat wert'),
+  '/erz/pad': f('iif', 'strom note velocity'),
   '/k/fx': f('hsiidddddi', 'id quelle einheit art beats wet param1 param2 param3 an'),   // AUFTRAG 2026-09-28 (§4.10)
   '/k/fx/zuweisung': f('hsisi', 'id quelle einheit kanal an'),                          // AUFTRAG 2026-09-28 (§4.10)
   '/k/fx/routing': f('hsi', 'id quelle routing'),                                        // Ohr Task 15 (§4.10)
   '/k/container/quelle': f('hsii', 'id quelle container art'),   // container core (§4.10)
   '/k/kanal/graph': f('hsss', 'id quelle kanal name'),   // Baukasten S3c (§4.10)
   '/k/graph/frage': f('hs', 'id quelle'),   // Baukasten S16 (§4.10)
-  '/k/loop/rec': f('hsisi', 'id quelle beats name summe'),
+  '/k/loop/rec': f('hsiss', 'id quelle beats name abgriff'),
   '/k/arr/laden': f('hsi', 'id quelle nr'),                                       // D1 K1 (§4.11)
   '/k/arr/laden_ab': f('hsid', 'id quelle nr ab_beat'),                          // studio jam stage 1 (§4.11)
   '/k/arr/start': f('hsdi', 'id quelle start_beat quant'),
@@ -109,6 +112,7 @@ export const AUSGABEN = {
   '/e/taste': f('sihd', 'name wert sample beat'),
   '/e/gelernt': f('hiiiii', 'id quelle kanal nr wert belegt'),
   '/e/note': f('iiihd', 'quelle ton vel sample beat'),   // plan 2 task 5: reported by the real core only, the stand-in emits none
+  '/e/pad': f('iiiiiihd', 'quelle kanal ton vel spur ton_ziel sample beat'),   // pad hit on a mapped (port, channel, note); the stand-in emits it only for K.padTreffer (test hook), never from a MIDI port
   '/e/seitenziel': f('siihd', 'ziel wert quelle sample beat'),   // learn page targets task 1: reported by the real core only, the stand-in emits none
   '/e/geladen': f('isdiih', 'deck material_id basis_bpm fassung mit_stems sample'),
   '/e/halter': f('sshd', 'pfad halter sample beat'),

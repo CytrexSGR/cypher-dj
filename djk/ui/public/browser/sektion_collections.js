@@ -30,7 +30,7 @@ export function baueKollektionenAbschnitt(host, dienste = {}) {
       z.append(t);
       if (typeof s.anzahl === 'number') { const n = document.createElement('span'); n.className = 'b-zusatz'; n.textContent = String(s.anzahl); z.append(n); }
       z.addEventListener('click', () => dienste.setzeSuche?.({ text: s.text ?? '', tags: s.tags ?? [] }));
-      const weg = document.createElement('button'); weg.type = 'button'; weg.className = 'b-taste'; weg.textContent = 'DELETE'; weg.title = 'Forget this saved search';
+      const weg = document.createElement('button'); weg.type = 'button'; weg.className = 'b-taste tb tb-klein tb-gefahr'; weg.textContent = 'DELETE'; weg.title = 'Forget this saved search';
       weg.addEventListener('click', async (e) => { e.stopPropagation(); try { await vergiss(s.name); } catch (x) { host.melde(x.text ?? 'Not deleted', true); } await ladeSmart(); });
       z.append(weg);
       smart.append(z);

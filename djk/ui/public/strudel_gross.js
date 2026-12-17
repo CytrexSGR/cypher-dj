@@ -5,6 +5,7 @@
 import { $, $$, jsonPost } from './page_state.js';
 import { instanzen } from './instanzen.js';
 import { zeigeAuswahlJetzt } from './strudel_module.js';
+import { baueStreifenBereich } from './strudel_gross_streifen.js';
 import { uhrKopf } from './loop_rec_view.js';
 import { proTaktJetzt } from './bar_live.js';
 import { stromName } from './kanaele.js';
@@ -12,6 +13,7 @@ import { menueOffen } from './production/context_menu.js';
 import { beiGrossOffen, meldeGross } from './gross_einer.js';
 import { grossLesen, grossSchreiben, grossGilt, grossEscape, editorZustand, landung, gelandet, uhrText, jetztText, playTaste,
   gruppenAuswahl, gruppenText, gruppenFehler, KOPF_MS } from './strudel_gross_logic.js';
+import { taktSichtbar } from './sichtbar_bar.js';
 
 const ANDERE_ANSICHT = ['produktion', 'werkbank', 'tracker', 'graph', 'geraeteseite'];
 let offen = false;         // the stored choice
@@ -56,7 +58,8 @@ function wende() {
   const war = gross;
   gross = urteil();
   k.classList.toggle('gross', gross);
-  $('[data-strudel-gross]', k)?.setAttribute('aria-pressed', String(gross));
+  const vergroessern = $('[data-strudel-gross]', k);
+  vergroessern?.setAttribute('aria-pressed', String(gross)); vergroessern?.classList.toggle('an', gross);
   for (const e of $$('.sg-uhr, .sg-jetzt', k)) e.hidden = !gross;
   if (gross) messeRahmen(k);
   spielText();
@@ -83,7 +86,7 @@ export function bindeStrudelGross() {
   lies();
   baueGruppe();
   $('[data-strudel-gross]', knoten())?.addEventListener('click', () => setze(!gross));
-  setInterval(zeigeGrossKopf, KOPF_MS);
+  taktSichtbar(zeigeGrossKopf, KOPF_MS);
   window.addEventListener('keydown', taste, true);   // first on the window: the Escape of the page and of a later menu come after
   beiGrossOffen('strudel', () => { if (gross || offen) setze(false); });
 }
@@ -150,11 +153,12 @@ function baueGruppe() {
   if (!kopf || $('[data-sg-alle]', kopf)) return;
   const text = document.createElement('span'); text.className = 'sg-gruppe'; text.setAttribute('role', 'status');
   const knopf = document.createElement('button');
-  knopf.className = 'sq-chip sg-alle'; knopf.setAttribute('data-sg-alle', ''); knopf.textContent = 'PLAY ALL CHANGED';
+  knopf.className = 'tb tb-play sg-alle'; knopf.setAttribute('data-sg-alle', ''); knopf.textContent = 'PLAY ALL CHANGED';
   knopf.title = 'Play every changed stream together on the same bar'; knopf.hidden = true; knopf.disabled = true;
   knopf.addEventListener('click', sendeGruppe);
   const vergroessern = $('[data-strudel-gross]', kopf);
   kopf.insertBefore(text, vergroessern ?? null); kopf.insertBefore(knopf, vergroessern ?? null);
+  baueStreifenBereich(kopf, vergroessern);   // "bars 1 2 4 all" of the strips (shown when a pattern has more than one bar)
 }
 
 // The button: shown in the large view only, enabled while a column is CHANGED and no request is out.

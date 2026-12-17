@@ -1,6 +1,6 @@
 # CDJ stick: reason codes and details
 
-Read from the code; not run against a real stick. The tools return the whole refusal in `roh`.
+Read from the code. The tools return the whole refusal in `roh`.
 
 ## Reading a stick
 
@@ -43,6 +43,24 @@ HFS+. An unnamed stick's id is replaced by a new one when you name it.
 | `anfrage_ungueltig` (400) | a wrong field in your call |
 | `intern` (500) | internal error; `detail` names the cause |
 | `hand_frist` (504) | the tool stopped waiting (plan: after 32 min); look at `cdj_bericht` or plan again |
+
+## What a stick reads
+
+The reason `format_nicht_unterstuetzt` comes from this table (limits as published by the player maker, not all checked on a device):
+
+| File | Read | Not read |
+|---|---|---|
+| MP3 | 32, 44.1, 48 kHz, constant or variable rate | other rates |
+| AAC in M4A | up to 48 kHz, 16 bit | above |
+| WAV | plain PCM header, up to 48 kHz, up to 24 bit | `EXTENSIBLE` header (skipped), float samples |
+| AIFF | up to 48 kHz, up to 24 bit | above |
+| FLAC | 44.1 or 48 kHz, 16 or 24 bit | other rates or depths |
+| ALAC, OGG, WMA, DSD | none | all; also 88.2, 96, 192 kHz and 32 bit |
+
+The default master of `proj_export` is WAV 48 kHz, 32 bit float and fails on a stick. A delivery file for a stick is FLAC
+or WAV at 16 or 24 bit and 44.1 kHz (the `abgabe` argument of `proj_export`, see `djk-production`).
+
+`cdj_plan` has class read but is refused with `musik_laeuft` like the export: the plan costs computing power. Do not loop on it.
 
 ## Per track (`abgelehnt` in the plan and the report)
 

@@ -137,7 +137,7 @@ const optionen = (sel, liste) => sel.replaceChildren(...liste.map(([w, t]) => { 
  */
 export function baueModZeile(ctx) {
   const el = mk('span', 'p-modzeile');
-  const neu = mk('button', 'p-mod-neu', MOD_TEXT.neu); neu.title = MOD_TEXT.neu_titel;
+  const neu = mk('button', 'p-mod-neu tb', MOD_TEXT.neu); neu.title = MOD_TEXT.neu_titel;
   const box = mk('span', 'p-modsteuer'); box.hidden = true;
   const artWahl = mk('select', 'p-mod-art'); artWahl.title = MOD_TEXT.art; artWahl.setAttribute('aria-label', MOD_TEXT.art); optionen(artWahl, [['lfo', MOD_TEXT.lfo], ['folger', MOD_TEXT.folger]]);
   const quelle = mk('select', 'p-mod-quelle'); quelle.title = MOD_TEXT.quelle; quelle.setAttribute('aria-label', MOD_TEXT.quelle);
@@ -151,9 +151,9 @@ export function baueModZeile(ctx) {
   const tiefe = mk('input', 'p-mod-tiefe'); tiefe.type = 'number'; tiefe.title = MOD_TEXT.tiefe; tiefe.setAttribute('aria-label', MOD_TEXT.tiefe);
   const einheit = mk('span', 'p-mod-einheit');
   const live = mk('output', 'p-mod-live'); live.setAttribute('aria-live', 'off');   // task 2.2: "base → value", drawn by the frame loop of track_heads.js
-  const pol = mk('button', 'p-mod-pol'); pol.setAttribute('aria-pressed', 'false');
-  const an = mk('button', 'p-mod-an'); an.setAttribute('aria-pressed', 'true');
-  const weg = mk('button', 'p-mod-weg', '✕'); weg.title = MOD_TEXT.weg; weg.setAttribute('aria-label', MOD_TEXT.weg);
+  const pol = mk('button', 'p-mod-pol tb'); pol.setAttribute('aria-pressed', 'false');
+  const an = mk('button', 'p-mod-an tb'); an.setAttribute('aria-pressed', 'true');
+  const weg = mk('button', 'p-mod-weg tb', '✕'); weg.title = MOD_TEXT.weg; weg.setAttribute('aria-label', MOD_TEXT.weg);
   box.append(artWahl, ...folgerBox, form, rate, hz, tiefe, einheit, live, pol, an, weg);
   el.append(neu, box);
   let gestalt = null;   // the target and modulator the row shows right now

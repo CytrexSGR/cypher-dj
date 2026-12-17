@@ -44,3 +44,31 @@ pictures. The folder tree of a library is scrolled away or collapsed.
 ![The two Maschine MK2 displays as cypher-dj draws them: channel and instrument, eight knob names with their values](screens/maschine-mk2-displays.png)
 
 ![The two Maschine MK2 displays in groove mode: box type, place, mode and the track names on the left, the 16 step boxes of the selected track with the running step inverted on the right](screens/maschine-mk2-groove.png)
+
+![The drum rack of Strudel stream 1: kit picker, pad pages, sixteen pads with the selected sound's waveform, and the sound of the pad (source, filter, drive, amp)](screens/drum-rack.png)
+
+![RAWLINE groove machine: voice panel with filter, envelope, tone, echo and modulation knobs, the step face with accent and slide lanes, and the machine strip with the master](screens/machine-rawline.png)
+
+![LOWLINE bass machine: the 16-cell step grid with its six step lanes, the voice knobs, and the bass strip and master](screens/machine-lowline.png)
+
+![TAKT-16 housing with the play-in bar (REC, ODUB, REPL), 16 track strips, the pattern overview, the step boxes and the voice panel of the selected track](screens/machine-takt16.png)
+
+![RB-338 machine with two units, each with its knobs, step row and strip, and the master column](screens/machine-rb338.png)
+
+![WAVE tab of an audio clip in PRODUCTION: the waveform with a selection](screens/wave-editor-mini.png)
+
+![Wave Editor page: a recording with eight hand markers, eight named slices and the slice list](screens/wave-editor-extended.png)
+
+![Listening bench: one preset at a time with its tags and description, KEEP, REWORK and DISCARD, and the list of the other presets of the round](screens/listening-bench.png)
+
+![SNAP popover of the top bar: the tab SNAPSHOTS with the name field, SAVE and a saved snapshot with PREVIEW, LOAD, REPLACE and DELETE](screens/snap-popover.png)
+
+![Instrument picker: a search field, the TYPE and ROLE switch and the list of instruments and graphs in groups](screens/instrument-picker.png)
+
+![SETTINGS page: where the studio keeps its things and how it runs, in sections](screens/settings-page.png)
+
+![First-start guide on the SETTINGS page, step 1 of 3: choosing the music folder](screens/first-start-guide.png)
+
+![BROADCAST page: the stream settings and the state of the broadcast](screens/broadcast-page.png)
+
+![LIBRARY HEALTH report in the browser library panel: groups of duplicate files and the counts of versions, broken files, missing details and excluded items](screens/library-health.png)

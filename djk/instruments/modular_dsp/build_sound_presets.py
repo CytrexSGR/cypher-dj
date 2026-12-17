@@ -15,7 +15,11 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 VOKABULAR = json.load(open(os.path.join(HIER, '..', '..', 'ui', 'presets', 'vokabular.json')))['inhalt']
 GEGENSAETZE = VOKABULAR['gegensaetze']
 DATUM = '2026-11-30'
-MESSUNG = f'measured by render, not heard yet ({DATUM})'
+BEURTEILT = '2026-12-16'
+MESSUNG = f'measured by render ({DATUM}); auditioned and kept by the owner {BEURTEILT} (Hoerbank)'
+# presets the owner marked for rework in the Hoerbank
+UEBERARBEITEN = {('percussion-tom', 'Tom Soft Low')}
+MESSUNG_UEBERARBEITEN = f'measured by render ({DATUM}); auditioned by the owner {BEURTEILT} (Hoerbank: marked for rework)'
 
 
 def lade_graph(name):
@@ -76,7 +80,7 @@ def preset(graph, name, werte, art, unter, charakter, genre, einsatz, energie, t
     e = {'graph': graph, 'name': name, 'knobs': knobs_von(g, werte),
          'beschreibung': {'art': art, 'unterart': unter, 'charakter': charakter, 'genre': genre, 'einsatz': einsatz,
                           'energie': energie, 'text': text},
-         'notiz': f'{notiz}; {MESSUNG}.',
+         'notiz': f'{notiz}; {MESSUNG_UEBERARBEITEN if (graph, name) in UEBERARBEITEN else MESSUNG}.',
          'datum': DATUM}
     if stifte:
         e['stifte'] = stifte

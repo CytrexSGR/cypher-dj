@@ -8,7 +8,8 @@ import { bkSlot, type Spur } from '../../project/model.ts';
 import { alleInserts, alleRacks } from '../../project/model_ids.ts';
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
 import { KOPF, EQ_BAND_PARAMETER } from '../../public/production/inserts.js';
-import { blendName } from './targets.ts';
+import { rackName } from '../rack/lernziel.ts';
+import { aufnahmeName, blendName } from './targets.ts';
 
 type Kontext = Pick<BereichKontext, 'baukasten' | 'projekt'>;
 const RACK_MAKRO = /^rack\/([1-9][0-9]?)\/m([1-4])$/;
@@ -108,7 +109,7 @@ export function knopfName(ctx: Kontext, pfad: string): string | null {
 
 /** What a learned target is called on a controller display: "<channel> <knob name>" for a graph knob with a name ("<track name> <knob name>" for a track knob), else the path. */
 export function beschriftung(ctx: Kontext, pfad: string): string {
-  const b = blendName(pfad);
+  const b = blendName(pfad) ?? aufnahmeName(pfad) ?? rackName(pfad);
   if (b) return b;
   const sz = streifenZeileVon(ctx, pfad);
   if (sz) return `${sz.strang} ${sz.label}`;
@@ -129,7 +130,7 @@ export function beschriftung(ctx: Kontext, pfad: string): string {
  *  (`vorn`: the base of that card, "spur/<slot>/bk/"; null or absent: no card in front, so every track row carries its owner). null where the target has no
  *  such name (the path stays the text). */
 export function anzeigeName(ctx: Kontext, pfad: string, vorn: string | null = null): string | null {
-  if (blendName(pfad)) return null;
+  if (blendName(pfad) || aufnahmeName(pfad) || rackName(pfad)) return null;
   const sz = streifenZeileVon(ctx, pfad);
   if (sz) return mitBesitzer(sz.kurz, sz.label);
   const r = rackMakroVon(ctx, pfad);

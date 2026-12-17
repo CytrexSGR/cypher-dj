@@ -140,7 +140,7 @@ bool seitenfehler(int tid, long long& minflt, long long& majflt) {
 }
 
 void hilfe() {
-  std::fprintf(stderr, "Aufruf: cypherdj-kern [--konfig kern.toml] [--pruefmodus] [--start-bpm 60..200] [--udp-port N]"
+  std::fprintf(stderr, "Aufruf: cypherdj-kern [--konfig kern.toml] [--konfig-pruefen kern.toml] [--pruefmodus] [--start-bpm 60..200] [--udp-port N]"
                        " [--test-last-alle N --test-last-perioden F] [--master <präfix> [--cue <präfix>] [--ton-frei]]"
                        " [--pruef-cue] [--ohne-zustand] [--waechter-ms 0..1000] [--test-lader-ohne-sperre]\n");
 }
@@ -148,6 +148,7 @@ void hilfe() {
 bool lies_aufruf(int argc, char** argv, Aufruf& a) {
   for (int i = 1; i < argc; ++i) {
     if (!std::strcmp(argv[i], "--konfig") && i + 1 < argc) a.konfig_pfad = argv[++i];
+    else if (!std::strcmp(argv[i], "--konfig-pruefen") && i + 1 < argc) a.konfig_pruefen_pfad = argv[++i];
     else if (!std::strcmp(argv[i], "--pruefmodus")) a.pruefmodus_arg = true;
     else if (!std::strcmp(argv[i], "--start-bpm") && i + 1 < argc) a.start_bpm_arg = std::atof(argv[++i]);
     else if (!std::strcmp(argv[i], "--udp-port") && i + 1 < argc) a.udp_port_arg = std::atoi(argv[++i]);

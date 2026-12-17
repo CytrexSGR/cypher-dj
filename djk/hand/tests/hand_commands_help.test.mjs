@@ -19,18 +19,8 @@ const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'h
 const LIMIT = 2000;
 
 // Tools whose description is still longer than LIMIT, with the day they were put on this list. Shrinking one means deleting its line;
-// a tool that is on the list but fits is refused below, so the list can only get shorter. sampler and proj_analyse were shrunk first (langText).
-const ERLAUBT_LANG = {
-seq: '2026-12-11', regler: '2026-12-11', maschine: '2026-12-11', proj_export: '2026-12-11', strudel: '2026-12-11',
-  proj_noten: '2026-12-11', proj_lautheit: '2026-12-11', proj_aufnahme: '2026-12-11', klang_runde: '2026-12-11', proj_lage: '2026-12-11',
-  mischung: '2026-12-11', proj_auto: '2026-12-11', tracker: '2026-12-11', jam: '2026-12-11', modulation: '2026-12-11', spur: '2026-12-11',
-  lage: '2026-12-11', kits: '2026-12-11', mix_runde: '2026-12-11', graphen: '2026-12-11', proj_export_spuren: '2026-12-11', session: '2026-12-11',
-  proj_midi_import: '2026-12-11', sendung: '2026-12-11', bogen: '2026-12-11', gewissen: '2026-12-11', proj_bounce: '2026-12-11',
-  proj_export_midi: '2026-12-11', graph: '2026-12-11', analyse_live: '2026-12-11', proj_muster: '2026-12-11', vox: '2026-12-11',
-  proj_strom_aufnehmen: '2026-12-11', inhalt: '2026-12-11', loopdeck: '2026-12-11', analyse_referenz: '2026-12-11', proj_resample: '2026-12-11',
-  proj_transport: '2026-12-11', plugins: '2026-12-11', proj_warp: '2026-12-11', pegel: '2026-12-11', mix_aufnahme: '2026-12-11',
-  proj_stems: '2026-12-11', warte: '2026-12-11', ueberblick: '2026-12-11', klang: '2026-12-11',
-};
+// a tool that is on the list but fits is refused below, so the list can only get shorter. sampler and proj_analyse were shrunk first (langText), the other 46 on 2026-12-15, so the list is empty now.
+const ERLAUBT_LANG = {};
 
 async function verbinde(t) {
   const s = http.createServer((q, a) => { a.writeHead(404); a.end('{}'); });
@@ -125,8 +115,33 @@ test('proj_befehl werkzeug: the full text of sampler and proj_analyse; any other
   assert.ok(s.text.length > 10000 && s.text.includes('sfz_export'));
   const a = antwort(await c.callTool({ name: 'proj_befehl', arguments: { werkzeug: 'proj_analyse' } }));
   assert.ok(a.text.length > 10000 && a.text.includes('abgleich'));
-  assert.ok((await c.callTool({ name: 'proj_befehl', arguments: { werkzeug: 'pegel' } })).isError);
+  assert.ok((await c.callTool({ name: 'proj_befehl', arguments: { werkzeug: 'abbrechen' } })).isError);
   assert.deepEqual(befehlAntwort({ befehl: 'nix' }).code, 404);
+});
+
+test('proj_befehl: the werkzeug argument is no closed enum, so a client that validates the schema may ask for every tool with a long text', async (t) => {
+  const c = await verbinde(t);
+  const tools = (await c.listTools()).tools;
+  const schema = tools.find((x) => x.name === 'proj_befehl').inputSchema.properties.werkzeug;
+  assert.equal(schema.type, 'string');
+  assert.equal(schema.enum, undefined, 'no enum: the names with a long text are many and grow with langText');
+  for (const n of ['jam', 'pegel', 'graphen', 'maschine', 'proj_export', 'mix_aufnahme']) {
+    const voll = antwort(await c.callTool({ name: 'proj_befehl', arguments: { werkzeug: n } }));
+    assert.ok(voll.text.length > 1000, `${n} long text is there`);
+  }
+});
+
+test('every tool that was cut on 2026-12-15 keeps its long text behind proj_befehl werkzeug, and its description points there', async (t) => {
+  const c = await verbinde(t);
+  const tools = (await c.listTools()).tools;
+  for (const n of ['seq', 'regler', 'maschine', 'proj_export', 'strudel', 'proj_noten', 'lage', 'mix_aufnahme', 'ueberblick', 'warte', 'klang', 'pegel']) {
+    const d = tools.find((x) => x.name === n).description;
+    assert.ok(d.length <= LIMIT && d.includes(`proj_befehl {werkzeug: "${n}"}`), `${n} points to its long text`);
+    const voll = antwort(await c.callTool({ name: 'proj_befehl', arguments: { werkzeug: n } }));
+    assert.ok(voll.text.length > 1000, `${n} long text is there`);
+  }
+  const m = antwort(await c.callTool({ name: 'proj_befehl', arguments: { werkzeug: 'mix_aufnahme' } }));
+  assert.ok(m.text.includes('beat_start') && m.text.includes('segment_min'), 'mix_aufnahme: start answer with beat_start and the segment text are in the long text');
 });
 
 test('no tool description is longer than the limit, except the tools on the dated allowlist; the list only shrinks', async (t) => {

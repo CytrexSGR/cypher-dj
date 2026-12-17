@@ -1,14 +1,14 @@
 // The REC button and the loop list of the LOOPS tab.
 import { LOOPDECKS } from './curves.js';
 import { Kopf } from './wave.js';
-// the LOOPS tab loads into a loop deck cell; the Strudel row shares the export target of the track decks
-import { beiExportAenderung, exportZiel, ladeInDeck, ladeLoopInSpur, loopdeckAnzahl, sorgeFuerStand, wechsleExportDeck } from './loopdeck/view.js';
+// the LOOPS tab loads into a loop deck cell
+import { ladeInDeck, sorgeFuerStand } from './loopdeck/view.js';
 import { quelleZiehbar } from './loopdeck/drag.js';
 import { $, $$, melde, zustand } from './page_state.js';
 import { filtere, zeigeReiterInfo } from './seitenrahmen.js';
 import { datumText } from './format_text.js';
 import { loopRecBeats, proTaktJetzt, recLaengeText } from './bar_live.js';
-export let recBeats = 4, recLaeuft = false, recAktiv = '', recZiel = null;   // recZiel: { deck, spur } of a Strudel sum recording that goes into a loop deck  // MVP 2 Scheibe 2: REC-Knopf im Kopf von C; recAktiv = Name des eigenen REC
+export let recBeats = 4, recLaeuft = false, recAktiv = '';   // MVP 2 Scheibe 2: REC-Knopf im Kopf von C; recAktiv = Name des eigenen REC
 
 // The stored source names of the loop library (`quelle`) are contract values; the page shows words.
 export const QUELLE_TEXT = Object.freeze({ mitschnitt: 'recording', erzeugt: 'generated', oneshot: 'one-shot', loop: 'loop', impuls: 'impulse', stimme: 'voice' });
@@ -46,8 +46,6 @@ export function zeigeRec(beat) {
 
 export function recEnde(ok) {
   recLaeuft = false; recPlan = null;
-  const ziel = recZiel, name = recAktiv; recZiel = null;
-  if (ziel && ok === true) ladeLoopInSpur(ziel.deck, ziel.spur, name);   // the file is written before /e/mitschnitt: load the finished loop
   const k = $('#rec-knopf');
   k.classList.remove('an', 'wartet');
   clearTimeout(recFertigZeit);
@@ -66,6 +64,7 @@ export function baueRecLaengen(n = proTaktJetzt()) {
   if (!liste.includes(recBeats)) recBeats = liste.includes(n) ? n : 4;
   const knoepfe = liste.map((b) => {
     const k = document.createElement('button');
+    k.className = 'chip chip-klein';   // master chip (bedien/chip.css): one of the lengths is active
     k.dataset.recbeats = String(b);
     k.textContent = recLaengeText(b, n);
     k.classList.toggle('an', b === recBeats);
@@ -76,42 +75,25 @@ export function baueRecLaengen(n = proTaktJetzt()) {
 }
 
 export function baueRec() {
-  const kopf = $('#deck-c');
   baueRecLaengen(proTaktJetzt());
-  $('#rec-knopf').addEventListener('click', () => starteRec(false, null));
-  // → L1 1..4 / L2 1..4: record the Strudel sum (erz/1+2+3, before trim) for the length chosen above, then load it into track n of that loop deck
-  for (const b of $$('[data-recziel]', kopf)) b.addEventListener('click', () => {
-    const [deck, spur] = b.dataset.recziel.split(':').map(Number);   // the deck part was rewritten from the export target
-    starteRec(true, { deck, spur });
-  });
-  for (const b of $$('[data-nachdeck]', kopf)) b.addEventListener('click', wechsleExportDeck);
-  const zeigeZiel = () => {   // the deck part of each button follows the shared export target; the toggle shows with two loop decks
-    const deck = exportZiel().deck, zwei = loopdeckAnzahl() > 1;
-    for (const b of $$('[data-nachdeck]', kopf)) { b.hidden = !zwei; b.textContent = `LOOP ${deck}`; b.dataset.nachdeck = String(deck); }
-    for (const b of $$('[data-recziel]', kopf)) b.dataset.recziel = `${deck}:${b.dataset.recziel.split(':')[1]}`;
-  };
-  beiExportAenderung(zeigeZiel);
-  zeigeZiel();
+  $('#rec-knopf').addEventListener('click', starteRec);
   sorgeFuerStand();
 }
 
-// Whole bars for the loop deck route: the chosen length rounded up to a multiple of the bar (n beats), at least one bar.
-export const ganzeTakte = (beats, n) => Math.max(1, Math.ceil(beats / n)) * n;
-
-async function starteRec(summe, ziel) {
+async function starteRec() {
   if (recLaeuft) return;
   recLaeuft = true;
   clearTimeout(recFertigZeit);
   $('#rec-knopf').classList.remove('fertig');
-  const beats = summe ? ganzeTakte(recBeats, proTaktJetzt()) : recBeats;   // plain REC keeps the chosen length
+  const beats = recBeats;
   if (letzterBeat != null) {
     const raster = beats, start = Math.ceil(letzterBeat / raster) * raster;
     recPlan = { start, ende: start + raster };
     zeigeRec(letzterBeat);
   } else $('#rec-knopf').classList.add('wartet');
   const name = recName(beats);
-  recAktiv = name; recZiel = ziel;
-  const koerper = summe ? { aktion: 'rec', beats, name, summe: 1 } : { aktion: 'rec', beats, name };
+  recAktiv = name;
+  const koerper = { aktion: 'rec', beats, name };
   try {
     const r = await fetch('/loop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(koerper) });
     const j = await r.json();
@@ -168,7 +150,7 @@ export async function ladeLoops() {
     td.className = 'aktion';
     for (const n of LOOPDECKS) {
       const b = document.createElement('button');
-      b.className = `laden l${n}`;
+      b.className = `laden tb tb-klein tb-bereich l${n}`;
       b.textContent = `LOAD LOOP ${n}`;
       if (l.ladbar === false) { b.disabled = true; b.title = `Cannot be loaded: ${l.grund}`; }
       b.dataset.titel0 = b.title;

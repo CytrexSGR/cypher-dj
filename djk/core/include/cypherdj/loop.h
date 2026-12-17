@@ -59,10 +59,11 @@ struct Mitschnitt {
   int64_t roh_frames = 0;     // Plan Tempo-Folge: beim Tempo der Aufnahme zu kopierende Frames (bei 128 BPM = frames)
   double bpm = 0.0;           // Tempo der Aufnahme (fest; ändert es sich, bricht der Mitschnitt ab)
   double ab_beat = 0.0;       // nächstes Vielfaches von beats Beats ab dem Beat von /k/loop/rec
-  int64_t ab_sample = 0;      // llround(sample_at(ab_beat))
+  int64_t ab_sample = 0;      // llround(sample_at(ab_beat)) + versatz: first frame of the window in kern samples
   int64_t gefuellt = 0;       // Frames schon kopiert (0 bis frames)
   bool abgebrochen = false;   // MVP 2 Scheibe 3 (E4): Tempo änderte sich vor dem Einsatz; /e/mitschnitt Status 1
-  bool summe = false;         // /k/loop/rec summe=1: erz/1+2+3 vor Trim summiert (float, ohne Klemme; Pegel regelt gain_db der Zelle)
+  int8_t abgriff = 0;         // source of the recording: MITSCHNITT_STROM1 .. MITSCHNITT_MASTER (capture.h); MITSCHNITT_STROM_SUMME = erz/1+2+3 summed before trim (float, no clamp; level set by the cell's gain_db)
+  int32_t versatz = 0;        // samples the window starts after the beat map (the master is heard limiter_vorhalt + kanal_latenz late); set by the core before start(), not by the caller
   bool umgerechnet = false;   // Keylock Slice 4: daten sind schon auf frames Frames bei 128 BPM gebracht (R3, Tonhöhe erhalten)
   std::vector<float> daten;   // mindestens 2 · roh_frames Werte (das Netz legt 2 · mitschnitt_max_frames an), L R verschränkt
 };

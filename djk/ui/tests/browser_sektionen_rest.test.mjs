@@ -66,7 +66,7 @@ test('UNBLOCK posts the id; a running scan and an unknown plugin say so; no meld
 });
 
 // ---- task 11: PRESETS ----
-import { kitZeilen, ladeKits, kitAusOrdner, loescheKit, vorhoereKit, importiereKit, benenneKitUm, KITS_NICHT_DA } from '../public/browser/sektion_kits.js';
+import { kitZeilen, ladeKits, kitAusOrdner, haengeOrdnerAn, zaehlText, loescheKit, vorhoereKit, importiereKit, benenneKitUm, KITS_NICHT_DA } from '../public/browser/sektion_kits.js';
 import { zeigeKollektionsMenue } from '../public/browser/kollektion_menue.js';
 import { beiAchse, merkeAchse, leseAchse } from '../public/instrument_groups.js';
 import { presetZusatzHtml, vorschau, setzeStern, importiere, ladeExport, ladeFavoritenIds } from '../public/browser/sektion_presets.js';
@@ -224,12 +224,55 @@ test('NEW KIT FROM FOLDER: the name is asked with the folder name, files that di
   assert.equal(vorgabe, 'my-drums');
   assert.equal(r.status, 'ok');
   assert.deepEqual(h.posts, [['/kits/aus_ordner', { pfad: '/home/x/My Drums', name: 'my-drums' }]]);
-  assert.match(r.text, /2 files did not fit: a kit has at most 16 pads/);
+  assert.match(r.text, /2 files did not fit: a kit has at most 128 pads/);
   assert.match(r.text, /a\.wav, b\.wav/);
   h = aktHost();
   assert.equal((await kitAusOrdner(h, { waehleOrdner: async () => null }, async () => 'x')).status, 'abgebrochen');
   assert.equal((await kitAusOrdner(h, { waehleOrdner: async () => '/a' }, async () => null)).status, 'abgebrochen');
   assert.deepEqual(h.posts, []);
+});
+
+test('NEW KIT FROM FOLDER: the prompt gets the file count, "with subfolders" is sent only when chosen', async () => {
+  const dir = { status: 200, j: { pfad: '/home/x/Drums', ordner: [{ name: 'a' }, { name: 'b' }], dateien: [{ name: 'k.wav' }, { name: 'S.FLAC' }, { name: 'notes.txt' }] } };
+  let h = aktHost({ '/dateisystem/ordner?pfad=%2Fhome%2Fx%2FDrums&dateien=1': dir, '/kits/aus_ordner': { status: 200, j: { ok: true, name: 'drums', pads: 40, uebrig: [] } } });
+  let info = null;
+  const r = await kitAusOrdner(h, { waehleOrdner: async () => '/home/x/Drums' }, async (v, i) => { info = i; return { name: v, rekursiv: true }; });
+  assert.equal(info, '2 sound files here, 2 subfolders; a kit has at most 128 pads');
+  assert.deepEqual(h.posts, [['/kits/aus_ordner', { pfad: '/home/x/Drums', name: 'drums', rekursiv: true }]]);
+  assert.equal(r.text, 'Kit drums made with 40 pads');
+  h = aktHost({ '/kits/aus_ordner': { status: 200, j: { ok: true, name: 'd', pads: 1, uebrig: [] } } });
+  await kitAusOrdner(h, { waehleOrdner: async () => '/x/d' }, async () => ({ name: 'd', rekursiv: false }));
+  assert.deepEqual(h.posts[0][1], { pfad: '/x/d', name: 'd' });
+  assert.equal(zaehlText(null), '');
+  assert.equal(zaehlText({ dateien: 1, ordner: 0, mehr: false }), '1 sound file here; a kit has at most 128 pads');
+});
+
+test('ADD FOLDER on a kit: posts `an` without a name, tells what was added and what did not fit; cancelling and refusals', async () => {
+  const k = { name: 'techno', quelle: 'global' };
+  let h = aktHost({ '/kits/aus_ordner': { status: 200, j: { ok: true, name: 'techno', pads: 128, angehaengt: 2, noten: [1, 2], uebrig: ['x.wav', 'y.wav', 'z.wav'] } } });
+  const r = await haengeOrdnerAn(h, { waehleOrdner: async () => '/m/loops' }, k, async () => ({ rekursiv: true }));
+  assert.deepEqual(h.posts, [['/kits/aus_ordner', { pfad: '/m/loops', an: 'techno', rekursiv: true }]]);
+  assert.match(r.text, /^2 sounds added to the kit techno, now 128 pads\. 3 files did not fit: a kit has at most 128 pads: x\.wav, y\.wav, z\.wav$/);
+  assert.equal(r.status, 'ok');
+  h = aktHost();
+  assert.equal((await haengeOrdnerAn(h, { waehleOrdner: async () => null }, k, async () => ({}))).status, 'abgebrochen');
+  assert.equal((await haengeOrdnerAn(h, { waehleOrdner: async () => '/a' }, k, async () => null)).status, 'abgebrochen');
+  assert.deepEqual(h.posts, []);
+  h = aktHost({ '/kits/aus_ordner': { status: 409, j: { ok: false, grund: 'kit_voll', text: 'the kit has no free pad left' } } });
+  const f = await haengeOrdnerAn(h, { waehleOrdner: async () => '/a' }, k, async () => ({}));
+  assert.equal(f.status, 'fehler');
+  assert.deepEqual(h.meldungen, [['the kit has no free pad left', true]]);
+  assert.deepEqual(h.posts[0][1], { pfad: '/a', an: 'techno' });
+  h = aktHost({ '/kits/aus_ordner': { status: 404 } });
+  assert.equal((await haengeOrdnerAn(h, { waehleOrdner: async () => '/a' }, k, async () => ({}))).status, 'nicht_da');
+});
+
+test('IMPORT KIT takes a zip of sound files too and reports the pads, a taken name and files that did not fit', async () => {
+  const route = { url: '/kits/import?name=drums', art: 'kitzip', headers: {} };
+  const h = aktHost();
+  const r = await importiereKit(h, { name: 'drums.zip' }, { route, sende: async () => ({ status: 200, j: { ok: true, neu: true, name: 'drums-2', pads: 128, uebrig: ['a.wav'], umbenannt: { alt: 'drums', neu: 'drums-2' } } }) });
+  assert.equal(r.status, 'ok');
+  assert.match(r.text, /^Kit "drums-2" made with 128 pads \(named "drums-2", "drums" was taken\)\. 1 file did not fit: a kit has at most 128 pads$/);
 });
 
 test('KIT DELETE asks, a kit in use asks again and sends trotzdem; PREVIEW, RENAME and IMPORT KIT use the routes of plan 5', async () => {

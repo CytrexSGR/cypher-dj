@@ -1,0 +1,97 @@
+{
+ "schema": 1,
+ "name": "voxchop",
+ "klaenge": [
+  {
+   "note": 36,
+   "name": "sd:0",
+   "datei": "36.f32",
+   "frames": 31680,
+   "quelle": "dateien/1"
+  },
+  {
+   "note": 37,
+   "name": "sd:1",
+   "datei": "37.f32",
+   "frames": 9600,
+   "quelle": "dateien/2"
+  },
+  {
+   "note": 38,
+   "name": "sd:2",
+   "datei": "38.f32",
+   "frames": 37440,
+   "quelle": "dateien/3"
+  },
+  {
+   "note": 39,
+   "name": "sd:3",
+   "datei": "39.f32",
+   "frames": 18720,
+   "quelle": "dateien/4"
+  },
+  {
+   "note": 40,
+   "name": "sd:4",
+   "datei": "40.f32",
+   "frames": 30240,
+   "quelle": "dateien/5"
+  },
+  {
+   "note": 41,
+   "name": "perc:0",
+   "datei": "41.f32",
+   "frames": 23520,
+   "quelle": "dateien/6"
+  },
+  {
+   "note": 42,
+   "name": "perc:1",
+   "datei": "42.f32",
+   "frames": 20160,
+   "quelle": "dateien/7"
+  },
+  {
+   "note": 43,
+   "name": "perc:2",
+   "datei": "43.f32",
+   "frames": 25920,
+   "quelle": "dateien/8"
+  },
+  {
+   "note": 44,
+   "name": "sd:5",
+   "datei": "44.f32",
+   "frames": 37920,
+   "quelle": "dateien/9"
+  },
+  {
+   "note": 45,
+   "name": "sd:6",
+   "datei": "45.f32",
+   "frames": 33120,
+   "quelle": "dateien/10"
+  },
+  {
+   "note": 46,
+   "name": "sd:7",
+   "datei": "46.f32",
+   "frames": 20160,
+   "quelle": "dateien/11"
+  },
+  {
+   "note": 47,
+   "name": "sd:8",
+   "datei": "47.f32",
+   "frames": 115563,
+   "quelle": "dateien/12"
+  },
+  {
+   "note": 48,
+   "name": "sd:9",
+   "datei": "48.f32",
+   "frames": 28800,
+   "quelle": "dateien/13"
+  }
+ ]
+}

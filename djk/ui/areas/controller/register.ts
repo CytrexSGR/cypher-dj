@@ -13,7 +13,8 @@ import type { HostZiel } from '../hostlernen/store.ts';
 import { KATALOG, usbGeraete, usbPasst } from './catalog.ts';
 import { echteGeraeteErlaubt } from '../devices/lock.ts';
 import { knopfName } from '../learn/beschriftung.ts';
-import { AKTIONS_PFADE, BLEND_PFADE, blendName, zielArt } from '../learn/targets.ts';
+import { AKTIONS_PFADE, AUFNAHME_PFADE, BLEND_PFADE, aufnahmeText, blendName, zielArt } from '../learn/targets.ts';
+import { FOKUS_DATEI } from './fokus_store.ts';
 import { AUFGELOEST } from './pult_map.ts';   // <device>.aufgeloest.json is a generated copy of the desk map, not a device
 
 export interface RegisterOptionen {
@@ -67,7 +68,7 @@ export function registerBereich(ctx: BereichKontext, opt: RegisterOptionen): Ber
     const geraete: Geraet[] = [];
     const kanten = new Map<string, Kante[]>();
     const leds: Led[] = [];
-    for (const datei of namen.filter((n) => n.endsWith('.json') && !n.includes('.bak') && !n.endsWith(`${AUFGELOEST}.json`) && n !== 'host_ziele.json')) {
+    for (const datei of namen.filter((n) => n.endsWith('.json') && !n.includes('.bak') && !n.endsWith(`${AUFGELOEST}.json`) && n !== 'host_ziele.json' && n !== FOKUS_DATEI)) {
       const id = datei.slice(0, -5);
       const rolle: Rolle = id === aktiv ? 'basis' : /^lernen(-[2-8])?$/.test(id) ? 'lernen' : id === 'bruecke' ? 'bruecke' : 'inaktiv';   // lernen-<k>: the learn table of controller place k
       const g: Geraet = { id, datei, rolle, eintraege: 0, leds: 0, fehler: null };
@@ -108,7 +109,10 @@ export function registerBereich(ctx: BereichKontext, opt: RegisterOptionen): Ber
         const limit = Number.isFinite(n) ? Math.min(200, Math.max(1, Math.trunc(n))) : 50;
         const vorn = vor === null ? null : vor.trim().replace(/\/+$/, '');
         const passt = (pfad: string): boolean => pfad.toLowerCase().includes(q) && (vorn === null || vorn === '' || pfad === vorn || pfad.startsWith(`${vorn}/`));
-        const aktionen = vorn === null ? [] : AKTIONS_PFADE.filter(passt).map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const }));
+        const aktionen = vorn === null ? [] : [
+          ...AKTIONS_PFADE.filter(passt).map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const })),
+          ...AUFNAHME_PFADE.filter(passt).map((pfad) => ({ pfad, einheit: 'aktion', art: 'aktion' as const, name: aufnahmeText(pfad)! })),   // the live recorder of the machine in front
+        ];
         const regler = [...REGLER.values()].filter((r) => (vorn !== null || r.einheit !== 'schalter') && passt(r.pfad)).map((r) => {
           const name = knopfName(ctx, r.pfad);
           return { pfad: r.pfad, einheit: r.einheit, min: r.min, max: r.max, art: zielArt(r.pfad), ...(name ? { name } : {}) };

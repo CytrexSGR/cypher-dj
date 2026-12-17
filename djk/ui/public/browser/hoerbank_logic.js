@@ -1,0 +1,122 @@
+// Listening bench (Hoerbank), the pure part: keys to actions, the state of the server to the card text. No DOM here, so the node tests run it as it is.
+import { esc } from '../util.js';
+
+export const URTEIL_TASTEN = { 1: 'behalten', 2: 'ueberarbeiten', 3: 'verwerfen' };
+export const URTEIL_TEXT = { behalten: 'KEEP', ueberarbeiten: 'REWORK', verwerfen: 'DISCARD' };
+export const AUSGANG_TEXT = { kopfhoerer: 'HEADPHONES', lautsprecher: 'SPEAKERS' };
+export const GRUND_TEXT = {
+  master_belegt: 'The studio master carries a running set: use headphones or stop the set first.',
+  kein_ausgang: 'No output available: connect headphones, or start the studio through djk-start for the speakers.',
+  kein_kopfhoerer: 'No headphones are connected to the preview output.',
+  kein_lautsprecher: 'This studio has no speaker output known to the bench.',
+};
+
+/** Why a preset was skipped (the `grund` of an entry of `uebersprungen`, the refusals of the preview service); an unknown word is shown as it is. */
+export const SKIP_TEXT = {
+  preset_unbekannt: 'no such preset any more',
+  preset_unlesbar: 'the preset file is damaged',
+  vorhoeren_nicht_moeglich: 'this device has no preview (it cannot be heard on its own)',
+  graph_fehlt: 'its graph is not installed',
+  vorhoeren_stumm: 'the render is silent',
+  starter_fehlt: 'the starter material for previews is missing',
+  render_fehlt: 'the offline renderer is not installed',
+  render_fehlgeschlagen: 'the offline render failed',
+  ueberholt: 'replaced by a newer preview',
+};
+
+/** The skipped presets as a list: the name from the id, the reason in words. */
+export function uebersprungenHtml(liste) {
+  if (!liste?.length) return '';
+  const zeilen = liste.map((u) => `<li><b>${esc(String(u.id).replace(/^.*\//, ''))}</b>: ${esc(SKIP_TEXT[u.grund] ?? wort(u.grund))}</li>`).join('');
+  return `<div class="hb-hinweis">${liste.length} skipped (could not be rendered)<ul class="hb-skip">${zeilen}</ul></div>`;
+}
+
+/** What a key does while the bench is open and the note field is not focused. null: not ours (the page keeps it). */
+export function tasteAktion(ev) {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return null;
+  const k = ev.key;
+  if (k === ' ' || k === 'Spacebar') return { aktion: 'umschalten' };
+  if (k === 'ArrowRight' || k === 'ArrowDown') return { aktion: 'weiter' };
+  if (k === 'ArrowLeft' || k === 'ArrowUp') return { aktion: 'zurueck' };
+  if (k === '1' || k === '2' || k === '3') return { aktion: 'urteil', urteil: URTEIL_TASTEN[k], wiederholt: !!ev.repeat };
+  if (k === 'n' || k === 'N') return { aktion: 'notiz_oeffnen' };
+  if (k === 'u' || k === 'U') return { aktion: 'zuruecknehmen' };
+  if (k === 'Escape') return { aktion: 'schliessen' };
+  return null;
+}
+
+/** The verdict a note is saved with: the one picked in the field, else the one the preset already has, else REWORK (a note says "look at this again"). */
+export function notizUrteil(s, gewaehlt) {
+  return gewaehlt ?? s?.aktuell?.urteil?.urteil ?? 'ueberarbeiten';
+}
+
+/** What happens in the note field. Enter saves, Escape leaves the field; 1, 2, 3 pick the verdict while the field is still empty (Alt+1..3 always). */
+export function notizTaste(ev, text) {
+  if (ev.key === 'Enter') return { aktion: 'notiz_speichern' };
+  if (ev.key === 'Escape') return { aktion: 'notiz_schliessen' };
+  if ((ev.key === '1' || ev.key === '2' || ev.key === '3') && (ev.altKey || text === '') && !ev.ctrlKey && !ev.metaKey) return { aktion: 'urteil_waehlen', urteil: URTEIL_TASTEN[ev.key] };
+  return null;
+}
+
+/** The body of POST /presets/hoerbank/start for the list on the page. */
+export function startKoerper(ids, nurUngehoert) {
+  return { ids, ...(nurUngehoert ? { nur_ungehoert: true } : {}) };
+}
+
+const wort = (w) => String(w).replace(/_/g, ' ');
+
+/** One line about the verdict a preset already has; an old one (the sound changed since) counts as unheard. */
+export function urteilText(u) {
+  if (!u) return '';
+  const t = URTEIL_TEXT[u.urteil] ?? u.urteil;
+  return u.aktuell ? t : `${t} (before the sound changed: counts as unheard)`;
+}
+
+/** The places of the queue around the current one as chips (a click jumps there, the verdict of a place is shown). Empty without a window of the server. */
+export function schlangeHtml(s, ui = {}) {
+  const f = s?.warteschlange;
+  if (!f?.length) return '';
+  const aktuellIndex = s.fertig ? -1 : s.index;
+  const chips = f.map((e) => {
+    const v = e.urteil ? ` <i class="hb-v hb-v-${esc(e.urteil)}">${esc(URTEIL_TEXT[e.urteil] ?? e.urteil)}</i>` : '';
+    const hier = e.index === aktuellIndex;
+    return `<button type="button" class="chip chip-klein hb-platz${hier ? ' an' : ''}" data-hb-gehe="${Number(e.index)}" aria-pressed="${hier}"${hier ? ' aria-current="true"' : ''}${ui.busy ? ' disabled' : ''} title="Jump to place ${Number(e.index) + 1}"><b>${Number(e.index) + 1}</b> ${esc(e.name)}${v}</button>`;
+  }).join('');
+  return `<div class="hb-schlange chip-gruppe" role="group" aria-label="Queue">${chips}</div>`;
+}
+
+/** The inner HTML of the bench card for a state of the server. `ui` = {gewaehlt, notizOffen, fehler, busy}. */
+export function karteHtml(s, ui = {}) {
+  if (ui.fehler) return `<div class="hb-fehler" role="alert">${esc(ui.fehler)}</div>`;
+  if (!s) return '<div class="hb-leer">Starting…</div>';
+  if (!s.aktiv) return '<div class="hb-leer">The bench is not running.</div>';
+  const z = s.zaehlung ?? {};
+  const kopf = `<div class="hb-fortschritt" aria-live="polite"><b>${Math.min(s.index + 1, s.anzahl)}/${s.anzahl}</b> <span>${s.bewertet} rated: ${z.behalten ?? 0} keep, ${z.ueberarbeiten ?? 0} rework, ${z.verwerfen ?? 0} discard</span></div>`;
+  const skip = uebersprungenHtml(s.uebersprungen);
+  if (!s.aktuell) {
+    return `${kopf}<div class="hb-ende"><b>End of the queue.</b> ${s.anzahl} presets listened to; press <kbd>←</kbd> to go back, pick a place below or close the bench.</div>${schlangeHtml(s, ui)}${skip}`;
+  }
+  const a = s.aktuell;
+  if (a.fehler) return `${kopf}<div class="hb-name">${esc(a.name ?? a.id)}</div><div class="hb-fehler">${esc(SKIP_TEXT[a.fehler] ?? a.fehler)}</div>${skip}`;
+  const meta = [a.geraet, [a.art, a.unterart].filter(Boolean).map(wort).join(' / '), (a.genre ?? []).map(wort).join(', ')].filter((x) => x).map(esc).join(' · ');
+  const phrase = [a.bpm ? `${Math.round(a.bpm)} bpm` : '', a.takte ? `${a.takte} bars` : '', a.phrase_genre ? esc(wort(a.phrase_genre)) : '',
+    typeof a.lufs_i === 'number' ? `${a.lufs_i.toFixed(1)} LUFS` : ''].filter((x) => x).join(' · ');
+  const status = s.spielt ? `▶ playing on ${s.ausgang === 'lautsprecher' ? 'speakers' : 'headphones'}` : a.bereit ? '■ stopped (Space plays)' : 'Rendering…';
+  const grund = s.grund && GRUND_TEXT[s.grund] ? `<div class="hb-hinweis hb-warn" role="alert">${esc(GRUND_TEXT[s.grund])}</div>` : '';
+  const u = urteilText(a.urteil);
+  const tasten = ['behalten', 'ueberarbeiten', 'verwerfen'].map((v, i) => `<button type="button" class="hb-urteil hb-${v}${a.urteil?.aktuell && a.urteil.urteil === v ? ' hat' : ''}${ui.gewaehlt === v ? ' gewaehlt' : ''}" data-hb-urteil="${v}"${ui.busy ? ' disabled' : ''}><kbd>${i + 1}</kbd> ${URTEIL_TEXT[v]}</button>`).join('');
+  return `${kopf}${skip}${grund}<div class="hb-name">${esc(a.name)}</div><div class="hb-meta">${meta}</div>`
+    + `${(a.charakter ?? []).length ? `<div class="hb-meta">${esc(a.charakter.map(wort).join(', '))}</div>` : ''}`
+    + `${a.text ? `<p class="hb-text">${esc(a.text)}</p>` : ''}<div class="hb-status">${esc(status)}${phrase ? ` <span class="hb-phrase">${phrase}</span>` : ''}</div>`
+    + `<div class="hb-urteile">${tasten}</div>`
+    + `${u ? `<div class="hb-vorher">Rated: <b>${esc(u)}</b>${a.urteil.notiz ? ` · “${esc(a.urteil.notiz)}”` : ''} <button type="button" class="tb tb-klein hb-zuruecknehmen" data-hb-zuruecknehmen${ui.busy ? ' disabled' : ''} title="Take this verdict back (U)"><kbd>U</kbd> TAKE BACK</button></div>` : ''}`
+    + schlangeHtml(s, ui);
+}
+
+/** The two output keys as HTML: the one in use is pressed, one that cannot be used is disabled with the reason as its title. */
+export function ausgangHtml(s) {
+  if (!s?.aktiv) return '';
+  const aus = (name, da, grund) => `<button type="button" class="hb-ausgang" data-hb-ausgang="${name}" aria-pressed="${s.ausgang === name}"${da ? '' : ' disabled'}${grund ? ` title="${esc(grund)}"` : ''}>${AUSGANG_TEXT[name]}</button>`;
+  return aus('kopfhoerer', s.kopfhoerer_da, s.kopfhoerer_da ? '' : GRUND_TEXT.kein_kopfhoerer)
+    + aus('lautsprecher', s.lautsprecher_da && !s.master_belegt, !s.lautsprecher_da ? GRUND_TEXT.kein_lautsprecher : s.master_belegt ? GRUND_TEXT.master_belegt : '');
+}

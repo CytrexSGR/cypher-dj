@@ -136,3 +136,14 @@ test('modul/<A..D>/blend/<stem> is a continuous target: capturable and assignabl
   }
   assert.equal(beschriftung({ projekt: () => null }, 'modul/A/blend/drums'), 'Blend Drums, module A');
 });
+
+test('learn targets: the six live recorder actions are actions driven by a press (a pad or a key); other names under aufnahme/ are none', () => {
+  for (const a of ['rec', 'rec_alle', 'undo', 'quant_weiter', 'start_weiter', 'klick']) {
+    assert.equal(zielArt(`aufnahme/${a}`), 'aktion', a);
+    assert.equal(eintragsArt(zielArt(`aufnahme/${a}`), 'note'), 'taste', a);
+    assert.equal(eintragsArt(zielArt(`aufnahme/${a}`), 'cc'), 'taste', `${a}: a transport button that sends a CC`);
+  }
+  for (const p of ['aufnahme/', 'aufnahme', 'aufnahme/rec/1', 'aufnahme/stop', 'aufnahme/Rec', 'aufnahme/quant', 'aufnahmen/rec']) assert.equal(zielArt(p), null, p);
+  assert.equal(beschriftung({ projekt: () => null }, 'aufnahme/rec'), 'Live recorder: Record: arm or end the take');
+  assert.equal(beschriftung({ projekt: () => null }, 'aufnahme/start_weiter'), 'Live recorder: Start mode: next (now, loop, count-in)');
+});

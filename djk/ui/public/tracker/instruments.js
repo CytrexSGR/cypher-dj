@@ -67,10 +67,8 @@ const CSS = `
 #tracker .t-slots { margin: 2px 0 8px 14px; border-left: 2px solid var(--line); padding-left: 8px; }
 #tracker .t-slot { display: flex; gap: 8px; padding: 0 4px; cursor: pointer; font-family: ui-monospace, monospace; font-size: 11px; line-height: 15px; border-radius: 4px; }
 #tracker .t-slot-rate { color: var(--dim); font-size: 10px; white-space: nowrap; }
-#tracker .t-slot.an .t-slot-rate { color: inherit; }
 #tracker .t-slot.neu .t-slot-name { font-style: italic; }
 #tracker .t-slot:hover { background: var(--panel2); }
-#tracker .t-slot.an { background: var(--d3); color: #0b0d12; }
 #tracker .t-slot.leer .t-slot-name { opacity: .5; }
 #tracker .t-slot-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* the slot field layout lives in tracker.css only: this runtime style tag comes later in the cascade and must not compete with it */
@@ -164,9 +162,9 @@ export function bindeInstrumente(ctx) {
     const wert = (v) => esc(v ?? '');
     const felder = `<div class="t-slot-felder" data-spur="${esc(spur.id)}">`
       + `<button type="button" class="t-knopf" data-t="slot-laden" title="${esc(INSTR_TEXT.laden)}">LOAD</button>`
-      + `<button type="button" class="t-knopf" data-t="slot-leeren" title="${esc(INSTR_TEXT.leeren)}"${dis}>CLEAR</button>`
+      + `<button type="button" class="t-knopf tb tb-gefahr" data-t="slot-leeren" title="${esc(INSTR_TEXT.leeren)}"${dis}>CLEAR</button>`
       + `<label class="t-feld">NAME <input class="t-eingabe t-name-feld" data-t="slot-name" type="text" maxlength="22" value="${wert(p && !zeile.leer ? p.name : '')}"${dis}></label>`
-      + `<button type="button" class="t-knopf${p?.schleife ? ' an' : ''}" data-t="slot-schleife" title="${esc(INSTR_TEXT.schleife)}"${dis}>LOOP</button>`
+      + `<button type="button" class="t-knopf tb tb-loop${p?.schleife ? ' an' : ''}" data-t="slot-schleife" title="${esc(INSTR_TEXT.schleife)}"${dis}>LOOP</button>`
       + `<label class="t-feld">FROM <input class="t-eingabe" data-t="slot-s-von" type="text" value="${wert(p?.s_von)}"${dis}></label>`
       + `<label class="t-feld">LEN <input class="t-eingabe" data-t="slot-s-laenge" type="text" value="${wert(p?.s_laenge)}"${dis}></label>`
       + `<label class="t-feld">LEVEL <input class="t-eingabe" data-t="slot-pegel" type="text" value="${p ? Math.round((p.pegel ?? 1) * 100) : ''}"${dis}></label>`

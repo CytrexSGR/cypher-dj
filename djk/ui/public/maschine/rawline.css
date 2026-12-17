@@ -1,0 +1,153 @@
+/* RAWLINE housing (bass machine): head line, ALL knob groups of VOICE, STACK and BANDS at once (no tabs), the step grid with its editor and tools, strip and master (a column on the right).
+   Own look in the machine style of the studio: dark slate panel, teal for what is on, amber for the running light and the pass limit.
+   Narrow: every block wraps, the step grid scrolls sideways inside itself. */
+.rw-gehaeuse:focus { outline: none; }   /* tabindex -1: a click on a blank spot keeps the focus for Ctrl+Z */
+.rw-gehaeuse { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; font-size: 12px;
+  --rw-an: var(--farbe, var(--a)); --rw-licht: var(--ma-licht); --rw-sel: var(--ma-sel);
+  --rawline-akzent: var(--rw-an); }   /* the accent of the housing IS the colour of the place (--farbe: gross.js, bedien/bedien.css); teal only when no place sets one */
+/* the shell is a column that may grow: no block of it shrinks into its neighbour (the page height is its content) */
+.rw-gehaeuse > * { flex-shrink: 0; }
+.rw-kopf { display: flex; flex-direction: column; gap: 6px; }
+.rw-kopf-reihe { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rw-titel { font-weight: 700; letter-spacing: .14em; color: var(--rw-an); }
+.rw-titel.rw-spielt { text-shadow: 0 0 8px var(--rw-an); }
+.rw-tempo { font-family: monospace; letter-spacing: .06em; opacity: .85; margin-right: 8px; }
+.rw-echo, .rw-folge { font-variant-numeric: tabular-nums; }   /* the keys are master keys (.tb, bedien/key.css) in the colour of the place */
+
+/* VOICE page: knob sections */
+.rw-seite { display: contents; }   /* the pages share one wrapping field of knob groups (.rw-seiten-slot) */
+.rw-platz { margin: 0; padding: 16px; opacity: .6; border: 1px dashed var(--ma-sektion-rand); }
+.rw-klang { display: contents; }
+/* the body: knob groups and step face left, the strip and master as a column on the right (like TAKT-16) */
+.rw-koerper { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+.rw-haupt { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.rw-seiten-slot { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; min-width: 0; }
+.rw-raster-slot { min-width: 0; }
+/* one look for every box of knobs: FILTER, TONE, ENVELOPE, OUTPUT here, LAYER, UNISON, ... on STACK, RESONATOR on BANDS (rawline_pages.css) */
+.rw-sektion, .rw-gehaeuse .rl-sektion { display: flex; flex-direction: column; gap: 6px; padding: 7px 10px 6px; background: var(--ma-sektion-grund);
+  border: 1px solid var(--ma-sektion-rand); border-radius: var(--ma-sektion-radius); min-width: 0; }
+.rw-gehaeuse .rl-band { background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); border-radius: var(--ma-sektion-radius); }
+.rw-gehaeuse .rl-band-name { font-weight: 700; letter-spacing: .12em; }
+.rw-klang > .rw-sektion, .rw-gehaeuse .rl-seite:not(.rl-baender) > .rl-sektion { flex: var(--n, 1) 1 auto; }
+.rw-sektion-name, .rw-gehaeuse .rl-sektion-name { font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--rw-an); }
+.rw-sektion-reihe, .rw-reihe-knoepfe, .rw-gehaeuse .rl-sektion-reihe { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: flex-end;
+  justify-content: space-around; flex: 1 1 auto; }
+/* a knob box: arc knob, value with unit, name (like the strip of the instruments); two ranks: the main knobs and all others */
+.rw-knopf-box, .rw-gehaeuse .rl-regler {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; width: 56px; padding: 2px 0; border-radius: 4px;
+}
+.rw-knopf-box .knopf, .rw-gehaeuse .rl-regler .knopf { width: 44px; height: 44px; }
+.rw-knopf-box.rw-gross { width: 72px; }
+.rw-knopf-box.rw-gross .knopf { width: 60px; height: 60px; }
+/* two lines high: the values of all boxes of a row stay on one line */
+.rw-knopf-name, .rw-gehaeuse .rl-name {
+  font-size: 9px; letter-spacing: .08em; text-transform: uppercase; text-align: center; line-height: 1.15; opacity: .62; min-height: 2.3em;
+}
+.rw-wert, .rw-gehaeuse .rl-wert { font-family: monospace; font-size: 11px; opacity: 1; min-height: 1.2em; white-space: nowrap; color: var(--text, #e8e8ec); }
+.rw-gehaeuse .rl-ring { top: 2px; width: 50px; height: 50px; margin-left: -25px; }
+.rw-wahl, .rw-gehaeuse .rl-wahl { max-width: 100%; min-width: 56px; font-size: 11px; margin-bottom: 8px; }
+.rw-selector, .rw-gehaeuse .rl-regler:has(.rl-wahl) { justify-content: flex-end; }
+.rw-schalter { font-size: 11px; font-family: monospace; padding: 2px 6px; border: 1px solid var(--ma-sektion-rand); opacity: .6; }
+.rw-schalter.an { background: var(--rw-licht); color: #000; opacity: 1; }
+.rw-knopf-box.lock { box-shadow: inset 0 -3px 0 var(--rw-licht); }
+.rw-knopf-box.lock .knopf .ring { stroke: var(--rw-licht); }
+.rw-felder { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.rw-feld { display: inline-flex; align-items: center; gap: 4px; }
+.rw-feld-name { font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--rw-an); white-space: nowrap; }
+.rw-gehaeuse input[type="number"] { width: 4.2em; }
+.rw-len, .rw-swing { width: 4em; }
+select.rw-len { width: 5em; }
+
+/* step grid: the head line (step pages left, pattern fields right) sits in a box like the knob sections */
+.rw-gitter-kopf { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; padding: 3px 10px;
+  background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); border-radius: var(--ma-sektion-radius); }
+/* step grid */
+.rw-flaeche-slot { min-width: 0; }
+.rw-flaeche { display: flex; flex-direction: column; gap: 5px; outline: none; width: 100%; min-width: 0; }
+.rw-schritte { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.rw-seiten { display: flex; gap: 4px; }
+.rw-seite-taste { min-width: 30px; }
+.rw-seite-taste:disabled { opacity: .3; }
+.rw-gitter { display: flex; flex-direction: column; gap: 2px; overflow-x: auto; padding-bottom: 4px; --sz-hoehe: 15px; }   /* the cell height this grid always had (the master default is 18) */
+.rw-reihe { display: grid; grid-template-columns: 56px repeat(var(--rw-spalten, 16), minmax(var(--rw-zmin, 28px), 1fr)); gap: var(--sz-luecke); min-width: calc(56px + var(--rw-spalten, 16) * var(--rw-zmin, 28px)); align-items: stretch; }
+.rw-reihe-name { font-size: 10px; letter-spacing: .05em; align-self: center; opacity: .8; white-space: nowrap; }
+.rw-reihe[data-feld="acc"], .rw-reihe[data-feld="up"] { margin-top: 0; }
+.rw-reihe[data-feld="acc"] { margin-top: 6px; }
+/* the cells are master steps (bedien/schritt.css: .sz on every cell, .sz-vars on .rw-gitter): look, running light and the states an, viertel (black-key rows), takt, aus,
+   gewaehlt, lauf come from there; here only size, text and what is special to this grid */
+.rw-zelle { min-height: 15px; padding: 0; font-size: 9px; line-height: 1; font-family: monospace; overflow: hidden; }
+.rw-zelle.an { color: var(--sz-text); }
+.rw-reihe[data-feld="acc"] .rw-zelle.an, .rw-reihe[data-feld="slide"] .rw-zelle.an { --farbe: var(--rw-licht); }   /* a lit accent or slide step wears the light colour */
+.rw-reihe[data-feld="schleife"] .rw-zelle.deckt:not(.an) { background: color-mix(in srgb, var(--rw-an) 28%, var(--sz-leer)); opacity: 1; }
+.rw-zelle.rand-links { border-left: 2px solid var(--rw-an); }
+.rw-zelle.rand-rechts { border-right: 2px solid var(--rw-an); }
+.rw-bereich-reihe { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.rw-zelle:disabled:not(.aus) { opacity: .4; }
+.rw-hinweis, .rw-passgrenze { margin: 0; font-size: 12px; opacity: .85; }
+.rw-passgrenze { color: var(--rw-licht); }
+.rw-passgrenze[hidden], .rw-hinweis[hidden] { display: none; }
+
+/* editor of the selected step and tools */
+.rw-bearbeiten { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); border-radius: var(--ma-sektion-radius); }
+.rw-bearb-zeile { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rw-bearb-kopf { font-weight: 700; letter-spacing: .08em; min-width: 64px; }
+.rw-klavier { display: flex; gap: 2px; }
+.rw-taste { flex: 1 1 0; min-width: 0; overflow: hidden; padding: 4px 0; background: #e8ecee; color: #000; font-size: 10px; }
+.rw-taste.schwarz { background: #2b3338; color: #fff; }
+.rw-taste.an { background: var(--rw-an); color: #000; }
+.rw-werkzeuge { display: flex; flex-wrap: wrap; gap: 6px; }
+.rw-werkzeuge button:disabled { opacity: .35; }
+
+/* strip and master */
+.rw-unten { flex: 0 0 auto; display: flex; gap: 6px; align-items: stretch; }
+.rw-streifen, .rw-master { min-width: 0; }
+
+@media (max-width: 640px) {
+  .rw-klavier { gap: 1px; }
+  .rw-taste { font-size: 9px; }
+  .rw-knopf-box.rw-gross { width: 70px; }
+  .rw-knopf-box.rw-gross .knopf { width: 54px; height: 54px; }
+}
+
+.rw-midi-status { font-family: monospace; font-size: 11px; opacity: .85; }
+.rw-midi-status.fehler { color: var(--ma-licht); }
+.rw-gitter.dicht .rw-zelle { font-size: 8px; letter-spacing: -.04em; }
+
+/* ---------- all knob groups at once: compact boxes, order by live importance ---------- */
+.rw-seiten-slot .rw-knopf-box, .rw-seiten-slot .rl-regler { width: 48px; }
+.rw-seiten-slot .rw-knopf-box .knopf, .rw-seiten-slot .rl-regler .knopf { width: 34px; height: 34px; }
+.rw-seiten-slot .rw-knopf-box.rw-gross { width: 56px; }
+.rw-seiten-slot .rw-knopf-box.rw-gross .knopf { width: 42px; height: 42px; }
+.rw-seiten-slot .rw-knopf-name, .rw-seiten-slot .rl-name { font-size: 8px; letter-spacing: .05em; min-height: 2.3em; }
+.rw-seiten-slot .rw-wert, .rw-seiten-slot .rl-wert { font-size: 10px; }
+.rw-seiten-slot .rl-ring { top: 2px; width: 38px; height: 38px; margin-left: -19px; }
+.rw-seiten-slot .rw-sektion, .rw-seiten-slot .rl-sektion { gap: 3px; padding: 4px 7px 3px; }
+.rw-seiten-slot .rw-wahl, .rw-seiten-slot .rl-wahl { min-width: 48px; font-size: 10px; margin-bottom: 4px; }
+.rw-seiten-slot .rl-seite, .rw-seiten-slot .rl-reihe, .rw-seiten-slot .rl-baender-mitte { display: contents; }
+.rw-seiten-slot .rl-umbruch { display: none; }
+.rw-seiten-slot .rl-form { width: 56px; height: 20px; }
+.rw-seiten-slot .rl-mod-status { font-size: 10px; }
+/* BANDS: the graph is a small box among the groups, the three bands (drive, solo, glow) one group, the four keys one group */
+.rw-seiten-slot .rl-graph-box { flex: 0 0 300px; width: 300px; align-self: flex-start; border-radius: var(--ma-sektion-radius); background: var(--ma-tief); border-color: var(--ma-sektion-rand); order: 12; }
+.rw-seiten-slot .rl-baender-mitte .rl-baender-je { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 4px; order: 13; }
+.rw-seiten-slot .rl-baender-mitte .rl-band { flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 4px 6px; min-width: 56px; }
+.rw-seiten-slot .rl-glut { --meter-hoehe: 8px; min-width: 40px; }
+.rw-seiten-slot .rl-baender-tasten { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-content: center; padding: 4px 7px; order: 14;
+  background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); border-radius: var(--ma-sektion-radius); }
+.rw-seiten-slot .rl-solo { padding: 0 8px; }
+.rw-seiten-slot [data-sektion="filter"] { order: 1; }
+.rw-seiten-slot [data-sektion="huelle"] { order: 2; }
+.rw-seiten-slot [data-sektion="output"] { order: 3; }
+.rw-seiten-slot [data-sektion="ton"] { order: 4; }
+.rw-seiten-slot [data-sektion="echo"] { order: 5; }
+.rw-seiten-slot [data-sektion="amp"] { order: 6; }
+.rw-seiten-slot [data-sektion="mod1"] { order: 7; }
+.rw-seiten-slot [data-sektion="mod2"] { order: 8; }
+.rw-seiten-slot [data-sektion="layer"] { order: 9; }
+.rw-seiten-slot [data-sektion="unison"] { order: 10; }
+.rw-seiten-slot [data-sektion="resonator"] { order: 11; }
+
+@media (max-width: 1100px) {   /* narrow: the strip goes below the groups and the grid */
+  .rw-koerper { flex-direction: column; }
+  .rw-haupt { flex: none; width: 100%; }
+}

@@ -5,7 +5,7 @@
 // Schaltbar (Rev. 2, Review B3): Vorgabe AUS. Ausgeschaltet gibt vor_teilstart immer Grund::kein zurück, damit
 // bestehende Kern-Tests, die Kanäle mit Quelle `pruefstand` (core35.h) oder `cypher` (test_core_stop.cpp) ohne
 // Hörschein öffnen, weiter das prüfen, was sie prüfen sollen. Im Betrieb schaltet main.cpp ihn über den
-// Konfig-Schlüssel `hoerschein_pflicht` an (Vorgabe true).
+// Konfig-Schlüssel `hoerschein_pflicht` an (Vorgabe false since 2026-12-16).
 #pragma once
 #include <cstdint>
 

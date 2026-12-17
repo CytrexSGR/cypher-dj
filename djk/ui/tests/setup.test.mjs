@@ -31,7 +31,7 @@ test('aufbauZumLaden: the block faders leave the scene rows and become moves, th
   assert.deepEqual(kanaele, [{ kanal: 'deck/1', pfad: 'deck/1/fader', nach: -6 }, { kanal: 'pad/1', pfad: 'pad/1/fader', nach: -3 }]);
 });
 
-test('aufbau: sichern and zeige round-trip; after a core restart (faders at -200) laden ramps the faders open over 2 bars and sets the tempo; a track place keeps its hearing check; '
+test('aufbau: sichern and zeige round-trip; after a core restart (faders at -200) laden ramps the faders open over 2 bars and sets the tempo; a track place opens too, no hearing check; '
   + 'loeschen keeps the file in papierkorb', async (t) => {
   raeumen();
   t.after(raeumen);
@@ -58,7 +58,7 @@ test('aufbau: sichern and zeige round-trip; after a core restart (faders at -200
   assert.deepEqual((await s.post('/aufbau', { aktion: 'laden', name: 'fehlt' }, CYPHER)).j.fehler, 'aufbau_unbekannt');
 
   // the restart trap: the core forgot the faders (-200), the tempo is another one; laden opens them as 2-bar ramps from the stored values.
-  // The places are free containers (containerFrei: loops, stems, strudel, leer); a track place keeps its hearing check (below).
+  // Every place is a free container (containerFrei is always frei); a track place is restored too (below).
   const plaetze = s.projekt().plaetze;
   const altPlaetze = structuredClone(plaetze);
   plaetze[0] = { typ: 'loops', gruppe: 'g-test' }; plaetze[1] = { typ: 'stems', gruppe: 'g-test' }; plaetze[3] = { typ: 'leer' };
@@ -89,13 +89,13 @@ test('aufbau: sichern and zeige round-trip; after a core restart (faders at -200
   assert.ok(fs.existsSync(path.join(projOrdner, 'szenen', '_vor_laden.json')), 'the scene restore saved _vor_laden in the live project');
   assert.ok(!fs.existsSync(path.join(projOrdner, 'szenen', 'techno.json')), 'the setup is not a scene of the project');
 
-  // a track place: its strip still needs a valid hearing check (Ohr); the setup lists it as left out and restores the rest
+  // a track place: its strip needs no hearing check any more (2026-12-16); it is restored like the others
   plaetze[0] = altPlaetze[0].typ === 'track' ? altPlaetze[0] : { typ: 'track' };
   s.o.stand.regler['deck/1/fader'] = -200;
   r = await s.post('/aufbau', { aktion: 'laden', name: 'techno' }, CYPHER);
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.ok(r.j.ausgelassen.some((x) => x.ziel === 'deck/1/fader' && x.grund === 'kein_hoerschein'), JSON.stringify(r.j.ausgelassen));
-  assert.ok(!r.j.kanaele.some((k) => k.kanal === 'deck/1'));
+  assert.ok(!r.j.ausgelassen.some((x) => x.grund === 'kein_hoerschein'), JSON.stringify(r.j.ausgelassen));
+  assert.ok(r.j.kanaele.some((k) => k.kanal === 'deck/1'), JSON.stringify(r.j.kanaele));
 
   // Stop Cypher holds laden
   s.o.handBremse = true;

@@ -13,9 +13,13 @@ page; 4 = the FX page. The LPD8 gets the choice fields on its pads: pad n does w
 and a synth without choice fields gets a file without entries, so its place does not fall back to the default bank.
 `eintraege` is program 1; `seiten` holds the first program of every page for a place that knows a page but no program.
 
-Usage: build_pages.py [graph ...] | --alle   (default: every graph in GRAPHEN; --alle: every instrument panel in paneele/, 2026-11-18). Writes
-werk/lc3/<graph>.json next to this file, and werk/lpd8/<graph>.json (pads only) for the graphs in GRAPHEN only: any other instrument keeps the LPD8's
-default bank (its first knobs on the eight knobs).
+Usage: build_pages.py [graph ...] | --alle | --fehlende | --pruefe   (default: every graph in GRAPHEN; --alle: every instrument panel in paneele/, 2026-11-18;
+--fehlende: only the instrument panels that have no werk/lc3 file yet; --pruefe: compares every instrument panel with its file, writes nothing, exit 1 on a
+difference). Writes werk/lc3/<graph>.json next to this file, and werk/lpd8/<graph>.json (pads only) for the graphs in GRAPHEN only: any other instrument keeps
+the LPD8's default bank (its first knobs on the eight knobs).
+HAND_GESPERRT: knobs a panel shows but a hand does not drive (they follow something else); they get no encoder. HAND_GEPFLEGT: presets whose program order is
+a decision made by hand; no run overwrites them (a missing file is generated once), --pruefe checks only that entries and pages match their programs and leaves the
+comparison with the panel to the test (controller_factory_vollstaendig.test.mjs, which reads the panels and the files).
 """
 import json, os, sys
 
@@ -25,6 +29,9 @@ GRAPHEN = ['synth-mono', 'synth-poly', 'synth-neuro', 'wavetable-reese', 'waveta
 DREH_MAX, TASTEN_MAX, REIHE = 16, 8, 8   # encoders, buttons, encoders per row
 PAD_GERAETE = ['lpd8']   # devices with pads and no buttons: pad n takes the choice field of button n, the knobs stay free (for the graphs in GRAPHEN)
 GRAPH_ORDNER = os.path.expanduser('~/cypherdj/werke/geraete')   # installed graphs: an effect graph has a node with art 'eingang'
+DEMOS = os.path.join(PANEELE, '..', 'demos')   # the shipped graphs (also recipes/): the same test where the installed folder does not exist
+HAND_GESPERRT = {'lowline-stimme': {25}}   # LOWLINE k25 (accent switch) is led by the steps; lowline_gehaeuse.js marks it as not hand-operable
+HAND_GEPFLEGT = {'synth-kraken'}   # 10406f7d5: the Kraken programs follow the cabinet reading order (West/Gate/Route before Filter/Env); a knob missing there is added by hand
 
 
 def nr(c):
@@ -32,7 +39,7 @@ def nr(c):
     return int(p[1:]) if isinstance(p, str) and p[:1] == 'k' and p[1:].isdigit() else None
 
 
-def boxen_von(panel):
+def boxen_von(panel, sperr=()):
     """[(page id, box title, [knob numbers], [(selector knob number, positions)])] in reading order; boxes without controls are left out."""
     seiten = [s['id'] for s in panel.get('pages', [])] or ['main']
     reihen = (panel.get('layout') or {}).get('rows')
@@ -50,11 +57,11 @@ def boxen_von(panel):
                 if c['type'] == 'xy':   # a pad: its two axes are two knobs
                     for achse in ('x', 'y'):
                         k = nr({'bind': (c.get('bind') or {}).get(achse)})
-                        if k is not None and k not in gesehen:
+                        if k is not None and k not in gesehen and k not in sperr:
                             gesehen.add(k); dreh.append(k)
                     continue
                 k = nr(c)
-                if k is None or k in gesehen:
+                if k is None or k in gesehen or k in sperr:
                     continue
                 if c['type'] in ('knob', 'fader'):
                     gesehen.add(k); dreh.append(k)
@@ -65,7 +72,7 @@ def boxen_von(panel):
     return aus
 
 
-def programme_von(panel):
+def programme_von(panel, sperr=()):
     """[{name, seite, dreh: [knob], wahl: [(knob, positions)]}]: whole boxes per program, a new program at every page."""
     aus, lauf = [], None
     def schluss():
@@ -73,7 +80,7 @@ def programme_von(panel):
         if lauf and (lauf['dreh'] or lauf['wahl']):
             aus.append({'name': ' · '.join(lauf['titel'])[:60], 'seite': lauf['seite'], 'dreh': lauf['dreh'], 'wahl': lauf['wahl'][:TASTEN_MAX]})
         lauf = None
-    for seite, titel, dreh, wahl in boxen_von(panel):
+    for seite, titel, dreh, wahl in boxen_von(panel, sperr):
         stuecke = [dreh[i:i + DREH_MAX] for i in range(0, len(dreh), DREH_MAX)] or [[]]
         for n, stueck in enumerate(stuecke):
             w = wahl if n == 0 else []
@@ -94,16 +101,24 @@ def programme_von(panel):
 
 def pads_von(lc3, kopf):
     """The preset of a pad device from the Launch Control 3 preset: the same programs and pages, each choice field (`Btn n`) on `Pad n` as a note entry
-    with `stufen`; the encoders are left out. The note of a pad comes from the device catalogue (catalog.ts), not from the file."""
+    with `stufen`; the encoders are left out. The note of a pad comes from the device catalogue (catalog.ts), not from the file.
+    A pad device has no Page up/down, so what it shows without a program is the first program WITH choice fields: `eintraege` is that one, and a page
+    takes the first program of the page that has pads (an empty program only where the page has none), so a choice field in a later program stays reachable."""
     pads = lambda liste: [{**e, 'regler': 'Pad ' + e['regler'][4:]} for e in liste if e['regler'].startswith('Btn ')]
-    return {**kopf, 'eintraege': pads(lc3['eintraege']), 'seiten': {s: pads(l) for s, l in lc3['seiten'].items()},
-            'programme': [{**p, 'eintraege': pads(p['eintraege'])} for p in lc3['programme']]}
+    programme = [{**p, 'eintraege': pads(p['eintraege'])} for p in lc3['programme']]
+    erste = next((p['eintraege'] for p in programme if p['eintraege']), [])
+    seiten = {}
+    for p in programme:
+        if p['seite'] not in seiten or (p['eintraege'] and not seiten[p['seite']]):
+            seiten[p['seite']] = p['eintraege']
+    return {**kopf, 'eintraege': erste, 'seiten': seiten, 'programme': programme}
 
 
-def baue(graph):
+def dateien_von(graph):
+    """{model: preset dict} the generator makes for one graph."""
     panel = json.load(open(os.path.join(PANEELE, f'{graph}.json')))
     programme = []
-    for p in programme_von(panel):
+    for p in programme_von(panel, HAND_GESPERRT.get(graph, ())):
         eintraege = [{'regler': f'Enc {i + 1}', 'knopf': k} for i, k in enumerate(p['dreh']) if k is not None]
         eintraege += [{'regler': f'Btn {i + 1}', 'knopf': k, 'stufen': n} for i, (k, n) in enumerate(p['wahl'])]
         programme.append({'name': p['name'], 'seite': p['seite'], 'eintraege': eintraege})
@@ -114,8 +129,21 @@ def baue(graph):
     dateien = {'lc3': {**kopf('lc3'), 'eintraege': programme[0]['eintraege'] if programme else [], 'seiten': seiten, 'programme': programme}}
     for modell in (PAD_GERAETE if graph in GRAPHEN else []):
         dateien[modell] = pads_von(dateien['lc3'], kopf(modell))
+    return dateien
+
+
+def ziel_von(modell, graph):
+    return os.path.join(HIER, modell, f'{graph}.json')
+
+
+def baue(graph):
+    if graph in HAND_GEPFLEGT and os.path.exists(ziel_von('lc3', graph)):
+        print(graph, 'hand-kept, not written')
+        return
+    dateien = dateien_von(graph)
+    programme = dateien['lc3']['programme']
     for modell, preset in dateien.items():
-        ziel = os.path.join(HIER, modell, f'{graph}.json')
+        ziel = ziel_von(modell, graph)
         os.makedirs(os.path.dirname(ziel), exist_ok=True)
         text = json.dumps(preset, separators=(',', ':'))
         for feld in ('"eintraege":[{"regler":"Enc 1"', '"eintraege":[{"regler":"Pad 1"', '"seiten":', '"programme":', '{"name":'):
@@ -125,8 +153,47 @@ def baue(graph):
     print(graph, [(p['name'], p['seite'], sum(1 for e in p['eintraege'] if e['regler'].startswith('Enc')), sum(1 for e in p['eintraege'] if e['regler'].startswith('Btn'))) for p in programme])
 
 
+def pruefe(graphen):
+    """Compares the files with what the generator would write (parsed, so the line breaks do not count). A missing file is a difference too. Returns the number of differences."""
+    abweichungen = 0
+    for graph in graphen:
+        if graph in HAND_GEPFLEGT:
+            # the program order is a decision made by hand: only the file's own consistency is checked here (the test compares it with the panel)
+            try:
+                da = json.load(open(ziel_von('lc3', graph)))
+                ok = da['eintraege'] == da['programme'][0]['eintraege'] and all(
+                    l == next(p['eintraege'] for p in da['programme'] if p['seite'] == sk) for sk, l in da['seiten'].items())
+            except (OSError, ValueError, KeyError, IndexError, StopIteration):
+                da, ok = None, False
+            if not ok:
+                abweichungen += 1
+                print(f'Abweichung: lc3/{graph}.json', 'fehlt' if da is None else 'eintraege/seiten passen nicht zu den Programmen')
+            continue
+        for modell, preset in dateien_von(graph).items():
+            ziel = ziel_von(modell, graph)
+            try:
+                da = json.load(open(ziel))
+            except (OSError, ValueError):
+                da = None
+            if da != preset:
+                abweichungen += 1
+                print(f'Abweichung: {modell}/{graph}.json', 'fehlt' if da is None else 'weicht vom Panel ab')
+    return abweichungen
+
+
+def graph_von(name):
+    """The graph of an instrument as a dict: the installed folder first, then the shipped demos and recipes; None where none is found."""
+    for ordner, rel in ((GRAPH_ORDNER, name), (DEMOS, name), (DEMOS, 'recipes/' + name)):
+        try:
+            return json.load(open(os.path.join(ordner, rel + '.json')))
+        except (OSError, ValueError):
+            continue
+    return None
+
+
 def alle_instrumente():
-    """Every panel in paneele/ of a Baukasten instrument graph (not an effect: its installed graph has no 'eingang' node), sorted."""
+    """Every panel in paneele/ of a Baukasten instrument graph (not an effect: its graph has a node 'eingang'), sorted. A panel whose graph is nowhere
+    (the sample instruments) counts as an instrument."""
     aus = []
     for f in sorted(os.listdir(PANEELE)):
         if not f.endswith('.json'):
@@ -134,15 +201,26 @@ def alle_instrumente():
         g = f[:-5]
         try:
             panel = json.load(open(os.path.join(PANEELE, f)))
-            graph = json.load(open(os.path.join(GRAPH_ORDNER, f)))
         except (OSError, ValueError):
             continue
-        if (panel.get('geraet') or {}).get('art') != 'bk' or any(k.get('art') == 'eingang' for k in graph.get('knoten', [])):
+        graph = graph_von(g)
+        if (panel.get('geraet') or {}).get('art') != 'bk' or any(k.get('art') == 'eingang' for k in (graph or {}).get('knoten', [])):
             continue
         aus.append(g)
     return aus
 
 
 if __name__ == '__main__':
-    for g in (alle_instrumente() if sys.argv[1:] == ['--alle'] else sys.argv[1:] or GRAPHEN):
+    arg = sys.argv[1:]
+    if arg == ['--pruefe']:
+        n = pruefe(alle_instrumente())
+        print('ohne Abweichung' if n == 0 else f'{n} Abweichung(en)')
+        sys.exit(1 if n else 0)
+    if arg == ['--fehlende']:
+        todo = [g for g in alle_instrumente() if not os.path.exists(ziel_von('lc3', g))]
+    elif arg == ['--alle']:
+        todo = alle_instrumente()
+    else:
+        todo = arg or GRAPHEN
+    for g in todo:
         baue(g)

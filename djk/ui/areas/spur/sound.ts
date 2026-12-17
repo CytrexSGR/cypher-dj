@@ -26,6 +26,11 @@ export async function klang(this: Oberflaeche, d: Record<string, unknown>, a: ht
   if (typeof aktion !== 'string' || !KLANG_AKTIONEN.includes(aktion)) return this.json(a, 400, { fehler: 'aktion', text: `unknown aktion ${JSON.stringify(aktion ?? null)}; valid: ${KLANG_AKTIONEN.join(', ')}` });
   const gruppe = d.gruppe;
   if (aktion !== 'liste' && (typeof gruppe !== 'string' || !KLANG_GRUPPEN.includes(gruppe))) return this.json(a, 400, { fehler: 'gruppe', text: 'gruppe must be bass or melodie' });
+  // a host that plays a foreign plugin instrument has no Surge patch, no djk-klang state and no Cypher Modular knobs: refuse before anything is spawned or sent
+  // (the window button stays: the host answers `fenster` for any plugin)
+  if (aktion !== 'liste' && aktion !== 'fenster' && (this.leseWirtMeldungen()[gruppe as string] as { art?: unknown } | null)?.art === 'plugin') {
+    return this.json(a, 409, { fehler: 'kein_surge', gruppe, text: `the ${String(gruppe)} host plays a plugin instrument, not Surge: klang ${aktion} does not apply. Its parameters are plugins parameter/param with gruppe ${String(gruppe)}; instrumente ${gruppe === 'bass' ? 'bass' : 'melodie'} surge swaps Surge back.` });
+  }
   // Werte mit - vorne läsen djk-klang als Schalter (argparse): abweisen, bevor sie in argv landen
   const text = (x: unknown): string | null => (typeof x === 'string' && x.length > 0 && x.length <= 200 && !x.startsWith('-') && !x.includes('\0') ? x : null);
   const zahl = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null);

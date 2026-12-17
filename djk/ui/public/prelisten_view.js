@@ -44,7 +44,7 @@ export async function vorhoerenStopp() { vorhoerNr++; stz.wartet = null; clearIn
 export function vorhoerenSpringe(richtung) { return postJson('/vorhoeren', { aktion: 'springe', richtung }); }
 export function vorhoerKnoepfe(t) {
   const sp = el('span', 'st-vorhoer-knoepfe');
-  const mk = (text, titel, f, klasse = '') => { const b = el('button', `laden ${klasse}`.trim(), text); b.title = titel; b.addEventListener('click', (e) => { e.stopPropagation(); f(); }); sp.append(b); return b; };
+  const mk = (text, titel, f, klasse = '') => { const b = el('button', `laden tb tb-klein ${klasse}`.trim(), text); b.title = titel; b.addEventListener('click', (e) => { e.stopPropagation(); f(); }); sp.append(b); return b; };
   mk('◀◀', 'Jump back (←)', () => { if (stz.hoert) vorhoerenSpringe(-1); });
   mk('▶', 'Preview on headphones (Space)', () => (stz.hoert === hoerId(t) ? vorhoerenStopp() : vorhoeren(t)), 'st-vorhoeren');
   mk('▶▶', 'Jump forward (→)', () => { if (stz.hoert) vorhoerenSpringe(1); });

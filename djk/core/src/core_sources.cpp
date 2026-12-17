@@ -21,13 +21,24 @@ void Kern::quellen_block(int64_t s0, int m, int off, ErzAusloeser& ausl) noexcep
   quell_.leeren(m);
   decks_block(s0, m);   // Scheibe 31: the decks into player[0..3], starts and stops at the sample
   schuesse_block(s0, m);   // task 16: the pad shots add into player[2..3]
-  erz_->block(karte, s0, m, quell_.strom_l, quell_.strom_r, midi_aus_, zyklus_n0_, &ausl);   // Plan 2026-09-27 + Studio S5 (MIDI streams)
+  erz_->block(karte, s0, m, quell_.strom_l, quell_.strom_r, midi_aus_, zyklus_n0_, &ausl, &quell_.snd);   // W2-G: the stream sends; Plan 2026-09-27 + Studio S5 (MIDI streams)
   {   // Baukasten S3a: graphs that rang out go to the net thread for release
     CypherBk* frei[8];
     for (int nf; (nf = erz_->bk_frei(frei, 8)) > 0;)
       for (int i = 0; i < nf; ++i) {
         Ereignis x{};
         x.art = Ereignis::ERZ_BK_ALT;
+        x.sample = s0;
+        x.zeiger = frei[i];
+        melde(x);
+      }
+  }
+  {   // rack W1-A: kits that a soft swap parked while voices played from them, now unread, go to the net thread for release
+    const Kit* frei[8];
+    for (int nf; (nf = erz_->alt_frei(frei, 8)) > 0;)
+      for (int i = 0; i < nf; ++i) {
+        Ereignis x{};
+        x.art = Ereignis::ERZ_ALT;
         x.sample = s0;
         x.zeiger = frei[i];
         melde(x);

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { nimmSperre, SperreBelegt } from '../lock.ts';
 import { ablageOrdner, instanz, type AblageOptionen } from '../paths.ts';
 import { GERAET_IDS } from './devices.ts';
+import { klangHash } from './hoerbank_urteile.ts';
 import { ladeVokabular, kanonisch, sha256, type Vokabular } from './vocabulary.ts';
 import {
   DATEI_MAX, DATEINAME, ENDUNG, ISO, SCHEMA, SLUG, PresetFehler, pruefeDatei, pruefeEingabe, pruefeGeraet, pruefeHerkunft, pruefeName, pruefeSlug, slugVon, passt,
@@ -26,7 +27,8 @@ export function werkOrdner(geraet: string): string { return WERK_ORDNER[geraet] 
 export function nutzerVorgabe(i: string = instanz(), o: AblageOptionen = {}): string { return i ? path.join(os.homedir(), '.config', `cypherdj-${i}`, 'presets') : ablageOrdner('presets', o); }
 
 // vok: the vocabulary descriptions are checked against (default presets/vokabular.json, loaded once per store)
-export interface SpeicherOptionen { werk?: string; nutzer?: string; jetzt?: () => Date; vok?: Vokabular }
+// verborgen: lists leave out a preset for which this says true (Hoerbank: a discarded preset), unless the filter asks for verworfene
+export interface SpeicherOptionen { werk?: string; nutzer?: string; jetzt?: () => Date; vok?: Vokabular; verborgen?: (id: string, klang: string) => boolean }
 // hash: SHA-256 of the canonical JSON of the file as it is on disk (register.ts, DECISIONS.md P-R2)
 export type Gelesen = Preset & { herkunft: Herkunft; slug: string; verworfen: string[]; hash: string };
 export type Quelle = 'andreas' | 'cypher';
@@ -38,11 +40,14 @@ export const cypherDarfNicht = (quelle: Quelle, alt: Gelesen | null): boolean =>
 export class PresetSpeicher {
   readonly werk: string; readonly nutzer: string; readonly vok: Vokabular;
   private readonly jetzt: () => Date;
+  /** set by the owner of the ratings after construction as well (the store is built before the Hoerbank) */
+  verborgen: ((id: string, klang: string) => boolean) | undefined;
   constructor(opt: SpeicherOptionen = {}) {
     this.werk = opt.werk ?? WERK_VORGABE;
     this.nutzer = opt.nutzer ?? nutzerVorgabe();
     this.jetzt = opt.jetzt ?? (() => new Date());
     this.vok = opt.vok ?? ladeVokabular();
+    this.verborgen = opt.verborgen;
   }
 
   // The one place that turns request input into a path. Every part is checked against a whitelist or SLUG, so no "..", "/" or NUL
@@ -69,8 +74,11 @@ export class PresetSpeicher {
           const slug = m[1];
           try {
             const p = this.lies(herkunft, geraet, slug);
+            const weg = this.verborgen?.(`${herkunft}:${geraet}/${slug}`, klangHash(p)) ?? false;
+            if (weg && !f.verworfene) continue;
             aus.push({ herkunft, geraet, geraet_typ: p.geraet_typ, slug, name: p.name, tags: p.tags, geaendert: p.geaendert,
-              beschreibung: p.beschreibung, familie: this.vok.familieVon.get(p.beschreibung.art) ?? null, notiz: p.notiz, ...(p.autor ? { autor: p.autor } : {}) });
+              beschreibung: p.beschreibung, familie: this.vok.familieVon.get(p.beschreibung.art) ?? null, notiz: p.notiz, ...(p.autor ? { autor: p.autor } : {}),
+              ...(weg ? { verworfen_bank: true as const } : {}) });
           } catch (e) {
             // a damaged file is listed with its reason, never dropped and never repaired (like collection.ts json_kaputt)
             if (!(e instanceof PresetFehler)) throw e;

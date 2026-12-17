@@ -2,10 +2,10 @@
 #werkbank .w-jam { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; }
 #werkbank .w-jam .w-titel { margin: 0; }
 #werkbank .w-jamtext {
-  width: 100%; box-sizing: border-box; height: calc(5 * 1.4 * 12px + 14px); resize: none; overflow: auto; padding: 6px 8px;
-  background: var(--bg, #0b0d12); color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: 12px/1.4 ui-monospace, monospace;
+  width: 100%; box-sizing: border-box; height: calc(5 * 1.4 * 12px + 14px); resize: none; overflow: auto; --feld-pad-y: 6px;
+  font: 12px/1.4 ui-monospace, monospace;   /* a text field of the master (bedien/field.css) */
 }
-#werkbank .w-jam.grau .w-jamtext { color: var(--dim); font-style: italic; cursor: default; }
+#werkbank .w-jam.grau .w-jamtext { --feld-text: var(--dim); font-style: italic; cursor: default; }
 #werkbank .w-jamstatus { margin: 0; min-height: 1.3em; font-size: 11px; color: var(--dim); }
 #werkbank .w-jamstatus.spielt { color: var(--text); }
 #werkbank .w-jamstatus.wartet { color: var(--d3); }
@@ -37,10 +37,10 @@
 #werkbank .w-szene-bar { display: inline-block; min-width: 6ch; text-align: right; font-size: 10px; font-variant-numeric: tabular-nums; }
 #werkbank .w-szene-bar:empty { visibility: hidden; }
 #werkbank .w-szene-neu { padding: 2px 10px; }
-#werkbank .w-szene.an { color: #0b0d12; background: var(--d3); border-color: var(--d3); }
+#werkbank .w-szene.an { background: var(--farbe, var(--a)); color: var(--tb-text-an, #0e0f12); border-color: var(--farbe, var(--a)); }
 #werkbank .w-szene.wartet { color: var(--d3); border-color: var(--d3); animation: w-szene-blink 0.6s steps(2, start) infinite; }
 #werkbank .w-szene:disabled { opacity: .35; cursor: default; }
-#werkbank .w-szenenname { width: 12ch; font-size: 11px; padding: 2px 4px; color: var(--text); background: var(--bg, #0b0d12); border: 1px solid var(--d3); border-radius: 4px; }
+#werkbank .w-szenenname { width: 12ch; --feld-hoehe: 20px; --feld-schrift: 11px; --feld-pad-x: 4px; --feld-rand: var(--d3); }
 #werkbank .w-szenenmenue { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 110px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
 #werkbank .w-szenenmenue button { text-align: left; padding: 4px 10px; font-size: 12px; color: var(--text); background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
 #werkbank .w-szenenmenue button:hover, #werkbank .w-szenenmenue button:focus { background: color-mix(in srgb, var(--d3) 18%, transparent); }
@@ -54,8 +54,7 @@ body.werkbank #werkbank.ohne-jam .w-leer { grid-row: 3 / 5; }
 /* TO PRODUCTION: stays at the right edge while the scenes scroll under it; its list hangs below the bar (fixed: the bar clips what overflows). */
 #werkbank [hidden].w-jamproduktion { display: none !important; }
 #werkbank .w-jamproduktion {
-  flex: none; position: sticky; right: 0; margin-left: auto; font-size: 11px; font-weight: 700; letter-spacing: .1em; padding: 2px 10px; color: var(--d3);
-  background: var(--panel); border: 1px solid var(--d3); border-radius: 4px; cursor: pointer; white-space: nowrap;
+  flex: none; position: sticky; right: 0; margin-left: auto; --farbe: var(--d3);   /* the look is the key master (.tb .tb-bereich), here only the place and the colour */
 }
 #werkbank .w-jampop {
   position: fixed; z-index: 20; display: flex; flex-direction: column; gap: 2px; min-width: 300px; max-width: 480px; max-height: 60vh; overflow-y: auto;

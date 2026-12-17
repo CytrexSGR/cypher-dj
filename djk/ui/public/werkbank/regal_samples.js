@@ -135,7 +135,7 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
   const pfad = el('div', 'w-smp-pfad');
   const feld = markiere(el('input', 'w-smp-suche'), 'samples-suche');
   feld.setAttribute('placeholder', '🔍 Search in this folder: kick 909, bass, …'); feld.setAttribute('aria-label', 'Search samples'); feld.setAttribute('maxlength', '80');
-  const ordnerKnopf = markiere(el('button', 'w-smp-knopf w-smp-ordner', QUELLEN_TEXT.knopf), 'samples-quellen');   // A4: the source folder dialog
+  const ordnerKnopf = markiere(el('button', 'w-smp-knopf tb tb-klein w-smp-ordner', QUELLEN_TEXT.knopf), 'samples-quellen');   // A4: the source folder dialog
   ordnerKnopf.type = 'button'; ordnerKnopf.setAttribute('title', QUELLEN_TEXT.knopfTitel);
   kopf.append(chips, pfad, feld, ordnerKnopf);
   const liste = el('div', 'w-smp-liste');
@@ -144,7 +144,7 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
   const balkenText = el('span', 'w-smp-instrument-text');
   const balkenVarianten = el('span', 'w-smp-instrument-varianten');
   const balkenLauf = el('span', 'w-smp-instrument-lauf');
-  const balkenKnopf = el('button', 'w-smp-knopf', 'INSTRUMENT TO TRACK'); balkenKnopf.type = 'button'; markiere(balkenKnopf, 'samples-instrument-spur');
+  const balkenKnopf = el('button', 'w-smp-knopf tb tb-klein', 'INSTRUMENT TO TRACK'); balkenKnopf.type = 'button'; markiere(balkenKnopf, 'samples-instrument-spur');
   balken.append(el('div', 'w-smp-instrument-kopf'), balkenVarianten, balkenLauf);
   balken.firstChild.append(balkenText, balkenKnopf);
   balken.hidden = true;
@@ -310,7 +310,7 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
         r.append(el('span', 'w-smp-marke', '♪'), el('span', 'w-smp-name', z.name));
         if (z.ort) r.append(el('span', 'w-smp-ort', z.ort));
         r.append(el('span', 'w-smp-groesse', z.groesse));
-        const k = el('button', 'w-smp-knopf', SAMPLES_TEXT.sfzKnopf); k.type = 'button'; markiere(k, 'samples-sfz');
+        const k = el('button', 'w-smp-knopf tb tb-klein', SAMPLES_TEXT.sfzKnopf); k.type = 'button'; markiere(k, 'samples-sfz');
         k.setAttribute('title', SAMPLES_TEXT.sfzTitel); k.disabled = sfzMacht;
         k.addEventListener('click', (ev) => { ev.stopPropagation?.(); sfzInstrument(z); });
         r.append(k);
@@ -325,7 +325,7 @@ export function bindeSamples(ctx, { host, setzeHinweis = () => {}, refusalText =
       r.append(el('span', 'w-smp-marke', '▶'), el('span', 'w-smp-name', z.name));
       if (z.ort) r.append(el('span', 'w-smp-ort', z.ort));
       r.append(el('span', 'w-smp-groesse', z.groesse));
-      const b = el('button', 'w-smp-knopf', 'TO TRACK'); b.type = 'button'; markiere(b, 'samples-spur');
+      const b = el('button', 'w-smp-knopf tb tb-klein', 'TO TRACK'); b.type = 'button'; markiere(b, 'samples-spur');
       b.addEventListener('click', (ev) => { ev.stopPropagation?.(); zuSpur(z); });
       r.append(b);
       r.addEventListener('click', (ev) => {

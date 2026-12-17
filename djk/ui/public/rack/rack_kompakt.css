@@ -1,0 +1,12 @@
+/* The drum rack strip of the compact deck (rack/rack_kompakt.js), in the sound card of a kit stream where the kit hint used to be. Every rule sits under
+   `body:not(.studio) #deck-c:not(.gross)` like strudel_kompakt.css, so the large view is not touched. The strip is as high as the mixer strip beside it (about 60 px):
+   one row (page keys and the kit menu), then eight pads in two rows of four. The pad is bedien/pad.css, the keys key.css, the menu field.css. */
+body:not(.studio) #deck-c:not(.gross) .rack-kompakt[hidden] { display: none; }
+body:not(.studio) #deck-c:not(.gross) .sound-stimme > .rack-kompakt { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-rows: 18px auto; gap: 2px; min-width: 0; }
+/* while the strip shows, the old card content (the kit hint) is gone */
+body:not(.studio) #deck-c:not(.gross) .sound-stimme:has(> .rack-kompakt:not([hidden])) > :is(.sound-kopf, .sound-knoepfe) { display: none; }
+body:not(.studio) #deck-c:not(.gross) .rack-kkopf { display: grid; grid-template-columns: 18px minmax(0, 1fr) 18px; gap: 2px; align-items: center; min-width: 0; }
+body:not(.studio) #deck-c:not(.gross) .rack-kkopf .rack-kseite { --tb-hoehe: 18px; width: 18px; padding: 0; font-size: 12px; line-height: 1; }
+body:not(.studio) #deck-c:not(.gross) .rack-kmenue { --feld-hoehe: 18px; --feld-schrift: 10px; --feld-pad-x: 4px; min-width: 0; width: 100%; }
+body:not(.studio) #deck-c:not(.gross) .rack-kgitter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 18px; gap: 2px; min-width: 0; }
+body:not(.studio) #deck-c:not(.gross) .rack-kgitter .pad { width: 100%; }

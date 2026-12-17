@@ -20,20 +20,24 @@
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-knoepfe { display: flex; gap: 2px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-zeile { display: flex; align-items: stretch; gap: 8px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-zeile .meter.senkrecht { width: 6px; align-self: stretch; }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil, :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-knopf, :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-auf {
+/* The keys and chips of a card are the masters: stage chips and + INSERT are .chip (bedien/chip.css; a stage that is on is lit in the colour of the card), OPEN, WINDOW, CHANGE, ON, DELETE,
+   CLIP, GLUE, M and S are .tb .tb-klein (bedien/key.css). The size comes from the tokens below, so a theme sets it on the dock (or on one card) and a card never draws its own chip.
+   The old class names stay as hooks (data-w and tests), they carry no look any more. Only the SHELF cards (regal.js: copy, delete) still use .w-karte-knopf without .tb. */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock { --dock-taste-hoehe: 22px; --dock-taste-schrift: 11px; --dock-chip-hoehe: 22px; --dock-chip-schrift: 11px; --dock-aus-schrift: 9px; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock .tb { --tb-hoehe: var(--dock-taste-hoehe); font-size: var(--dock-taste-schrift); padding: 0 8px; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock .chip { --chip-hoehe: var(--dock-chip-hoehe); --chip-schrift: var(--dock-chip-schrift); }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-knopf:not(.tb) {
   font-size: 9px; font-weight: 800; letter-spacing: .06em; border: 1px solid var(--line); border-radius: 3px; padding: 1px 5px; color: var(--dim); background: transparent; white-space: nowrap; cursor: pointer;
 }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil:not(.aus):not(.w-chip-plus) { color: var(--text); background: var(--panel); }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil.aus { opacity: .6; }   /* off is dimmed and says so, not struck through */
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil.aus::after { content: 'off'; margin-left: 4px; font-size: 7px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil.aus::after { content: 'off'; margin-left: 4px; font-size: var(--dock-aus-schrift); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil[data-w="karte-von"] { cursor: default; }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-knopf.an { background: var(--d3); color: #0b0d12; border-color: var(--d3); }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-knopf[data-w="karte-weg"]:hover { color: var(--kill); border-color: var(--kill); }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-auf:disabled { opacity: .4; cursor: default; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-neu { align-items: center; justify-content: center; min-width: 150px; border-style: dashed; background: none; color: var(--dim); font-weight: 700; letter-spacing: .08em; font-size: 11px; cursor: pointer; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-neu:hover:not(:disabled) { color: var(--d3); border-color: var(--d3); }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-neu:disabled { opacity: .5; cursor: not-allowed; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-master { margin-left: auto; }
+/* the master card is master light (the mixer centre), also where the card sets no colour itself (the live dock) */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-master { --farbe: var(--farbe-master, #c9ccd6); }
 /* PRODUCTION (host.masterSpalte): the rows take the width that is left and fold on their own; the MASTER card keeps a column at the right edge */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock.w-dock-geteilt { flex-direction: row; gap: 8px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-reihen { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -43,7 +47,28 @@
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-geteilt .w-dock-karten { padding-right: 48px;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-geteilt .w-dock-master { border-left: 1px solid var(--line); padding-left: 8px; }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 56px; cursor: ns-resize; touch-action: none; user-select: none; --farbe: var(--d3); --k: 0; outline: none; }
+/* The knob (dock/drehknopf.js neuerDrehknopf) is the MASTER knob: bedien/bedien.css draws it from the tokens (--knopf-*, --farbe). Only size and place of its readout are set here.
+   The colour is --farbe of the card (inline when a card names one), the master card is master light. */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 56px; height: auto; user-select: none; --farbe: var(--d3); }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh > svg { flex: none; width: 36px; height: 36px; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh:focus-visible { outline: none; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh:focus-visible > svg { outline: 2px solid var(--farbe); outline-offset: 2px; border-radius: 50%; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh-wert { font-size: 10px; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.1; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh.aus .w-dreh-wert { color: var(--dim); }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh-name { font-size: 8px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); max-width: 56px; overflow: hidden; overflow-wrap: anywhere; white-space: normal; text-align: center; line-height: 1.1; }   /* two lines instead of a cut label; the full name is the title of the knob */
+/* a send knob: the master knob small, the number of the send inside the cap */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh.klein { position: relative; width: 26px; height: 26px; gap: 0; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh.klein > svg { width: 100%; height: 100%; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh.klein .zeiger { display: none; }   /* the number takes the place of the pointer; the arc shows the value */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh.klein > .w-dreh-rad { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 800; color: var(--text); pointer-events: none; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-master .w-dreh, :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-master .w-level { --farbe: var(--farbe-master, #c9ccd6); }
+/* LEVEL: the master fader (a range input with the master look, like the volume of the track heads), its readout and its name below */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-level { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 56px; --farbe: var(--d3); user-select: none; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-level-regler { width: 100%; height: 20px; margin: 0; }   /* the cap is 20 px high: the input is as high as the cap, so it does not cover the readout */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-level-wert { font-size: 10px; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.1; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-level-name { font-size: 8px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); max-width: 56px; overflow: hidden; text-align: center; line-height: 1.1; }
+/* the AUTO mark of a LEVEL fader whose fader lane plays (same look as the track head: production.css .p-kopf.auto .p-faderwert) */
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-level.auto .w-level-wert::before { content: "AUTO"; display: block; font-size: 8px; line-height: 1; color: var(--a); font-weight: 800; letter-spacing: .06em; }
 /* floating windows */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster-flaeche { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster {
@@ -61,29 +86,23 @@
 /* the parameter rows of a stage inside a window: the popover rule of the old INSERTS row (production.css) indents them by 126px, a window has no label column */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster-geraet > .p-ins-popover { margin: 0; width: 100%; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-regal-auf { margin-left: auto; font-weight: 700; }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-regal-auf.an { border-color: var(--d3); color: var(--d3); }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-regal-auf.an { background: var(--farbe, var(--a)); border-color: var(--farbe, var(--a)); color: var(--tb-text-an, #0e0f12); }
 /* the shelf cards use the same class names with their own placement (regal.css); inside a dock card they are plain flow */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock .w-karte-knoepfe { position: static; left: auto; bottom: auto; display: flex; gap: 2px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock .w-karte-name { display: inline; margin: 0; width: auto; }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock .w-dreh-name { max-width: 56px; }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock .w-dreh:not(.klein) .w-dreh-rad { width: 36px; height: 36px; }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock .w-dreh-wert { font-size: 10px; }
 /* a window leaves the dock visible below it, so the cards stay in reach while a device is open */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster { max-height: calc(100% - 230px); }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster-koerper, :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock { scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster { width: fit-content; min-width: 420px; max-width: min(980px, calc(100% - 40px)); }
 /* the FROM chip keeps its width, so a card does not change size while a send is turned */
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil[data-w="karte-von"] { min-width: 92px; text-align: center; box-sizing: border-box; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil[data-w="karte-von"] { min-width: 92px; text-align: center; justify-content: center; box-sizing: border-box; }
 /* PRODUCTION cards: the group card (indent bars before the colour field), the latency text right of the name */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-balken { align-self: stretch; width: 3px; border-radius: 2px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-latenz { font-size: 10px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* send knobs of a track or group card: one row, each small knob with its short return name below (like STUDIO's .w-spursends) */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-sends { display: flex; gap: 8px; align-items: flex-start; flex-wrap: nowrap; padding: 2px 0 0 8px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-sendspalte { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-sends .w-dreh.klein, :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-sends .w-dreh.klein .w-dreh-rad { width: 26px; height: 26px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-sendname { font-size: 8px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; max-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
-/* the AUTO mark of a LEVEL knob whose fader lane plays (same look as the track head: production.css .p-kopf.auto .p-faderwert) */
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dreh.auto .w-dreh-wert::before { content: "AUTO"; display: block; font-size: 8px; line-height: 1; color: var(--a); font-weight: 800; letter-spacing: .06em; }
 
 /* chip decorations: the status dot of a host plugin, the preset origin mark and the gain reduction bar (the look of .p-host-punkt and .p-ins-preset of the old lists).
    STUDIO renders the same spans (the dot and the mark empty) and shows neither. */

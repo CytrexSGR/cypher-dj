@@ -10,6 +10,7 @@
 //   f) ten CCs on one modul/ knob in one cycle give ONE event with the last value and its sample; two knobs give two events
 //   g) a note on a modul/ taste entry gives 1 then 0 (presses are never coalesced)
 //   h) 16 different knobs plus one more in a cycle give 16 events and seite_verworfen() == 1
+//   i) live capture K3 (aufnahme/<aktion>, art taste): the six record actions are reported like modul/ keys, press 1 then release 0, never coalesced
 #include <cmath>
 #include <string>
 
@@ -198,6 +199,30 @@ int main() {
     PRUEF(x.kern->seite_verworfen() == 1);
     if (v.size() == 16) PRUEF(!std::strcmp(v[0].pfad, "modul/A/k0") && v[0].status == 99 && !std::strcmp(v[15].pfad, "modul/A/k15"));
     std::printf("h: %zu events, seite_verworfen %llu\n", v.size(), (unsigned long long)x.kern->seite_verworfen());
+  }
+  {  // i) live capture K3: aufnahme/<aktion> taste entries report /e/seitenziel with the entry's target text, press 1 and release 0, in the order they came
+    Lauf x(ab.pfad, nullptr);
+    const char* aktionen[] = {"rec", "rec_alle", "undo", "quant_weiter", "start_weiter", "klick"};
+    std::string t;
+    for (int i = 0; i < 6; ++i) t += (i ? "," : "") + note(36 + i, (std::string("aufnahme/") + aktionen[i]).c_str());
+    PRUEF(tabelle(x, t));
+    x.kern->midi_ein_extern(true);
+    x.zyklen(2 * N);
+    const int64_t Z = (x.kern->sample() / N + 3) * N;
+    for (int i = 0; i < 6; ++i) {
+      x.midi_ein_bei(Z + 10 + 4 * i, 0x90, static_cast<uint8_t>(36 + i), 100);
+      x.midi_ein_bei(Z + 12 + 4 * i, 0x80, static_cast<uint8_t>(36 + i), 0);
+    }
+    x.zyklen(Z + 2 * N);
+    const auto v = seite(x);
+    PRUEF(v.size() == 12);
+    for (int i = 0; i < 6 && v.size() == 12; ++i) {
+      const std::string ziel = std::string("aufnahme/") + aktionen[i];
+      PRUEF(ziel == v[2 * i].pfad && v[2 * i].status == 1 && v[2 * i].sample == Z + 10 + 4 * i);
+      PRUEF(ziel == v[2 * i + 1].pfad && v[2 * i + 1].status == 0 && v[2 * i + 1].sample == Z + 12 + 4 * i);
+    }
+    PRUEF(x.kern->seite_verworfen() == 0);
+    std::printf("i: %zu events\n", v.size());
   }
   PRUEF_ENDE();
 }

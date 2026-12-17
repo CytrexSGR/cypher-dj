@@ -5,10 +5,10 @@
  "geraet": "baukasten",
  "graph": "space-raum",
  "werte": {
-  "knob1": 0.3,
-  "knob2": 0.15,
+  "knob1": 0.5333,
+  "knob2": 0.25,
   "knob3": 0.5526,
-  "knob4": 0.4732,
+  "knob4": 0.5,
   "knob5": 0.4,
   "knob6": 0
  },
@@ -30,12 +30,12 @@
    "build"
   ],
   "energie": 2,
-  "text": "15 % mix, 3 ms pre-delay, low cut 150 Hz, high cut 8 kHz, width 80 %: a short close room for drums."
+  "text": "30 % mix, 5 ms pre-delay, low cut 150 Hz, high cut 9 kHz, width 80 %: a short close room for drums that you can actually hear."
  },
  "tags": [
   "fx-space"
  ],
- "notiz": "Knobs 1..6 set by the knob ranges of the graph, not yet heard (2026-11-26). The room is the graph.",
+ "notiz": "Knobs 1..6 set by the knob ranges of the graph (2026-11-26). The room is the graph. Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Bei 15 % Mix war der Raum auf Drums kaum zu hören (Höhenanteil der Fahne 21 dB unter dem Original, der Kick-Bereich wird per Low Cut ohnehin entfernt), die 3 ms Pre-Delay verwischten den Anschlag -> Mix 0,3, Pre-Delay 5 ms, High Cut 9 kHz (Fahne 13 dB unter dem Original in 1,5 bis 12 kHz, hörbarer enger Raum, Spitze und Crest bleiben).",
  "angelegt": "2026-11-26T00:00:00.000Z",
- "geaendert": "2026-11-26T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

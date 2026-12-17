@@ -160,7 +160,7 @@ export function baueEqFace(host, quelle) {
   const wurzel = mk('div', 'fa-eq');
   const anzeigeHost = mk('div', 'fa-eq-anzeige'), reiter = mk('div', 'fa-eq-reiter'), platten = mk('div', 'fa-eq-platten'), bandHost = mk('div', 'fa-eq-band'), wahlHost = mk('div', 'fa-eq-wahl'), stufeHost = mk('div', 'fa-eq-stufe');
   reiter.setAttribute('role', 'tablist'); reiter.setAttribute('aria-label', 'EQ bands');
-  const linKnopf = mk('button', 'fa-eq-linear'), linZeile = mk('div', 'fa-eq-linear-zeile');
+  const linKnopf = mk('button', 'fa-eq-linear chip chip-schalter'), linZeile = mk('div', 'fa-eq-linear-zeile');
   linKnopf.type = 'button'; linKnopf.textContent = 'LINEAR'; linKnopf.title = EQ_LINEAR_TITEL; linKnopf.setAttribute('aria-pressed', 'false');
   linZeile.textContent = EQ_LINEAR_ZEILE; linZeile.hidden = true;
   linKnopf.hidden = !quelle.linear;
@@ -293,7 +293,7 @@ export function baueEqFace(host, quelle) {
   // ---- the band tabs and the plates
   const tabs = [];
   for (let m = 1; m <= EQ_BAENDER; m++) {
-    const b = mk('button', 'fa-eq-tab');
+    const b = mk('button', 'fa-eq-tab chip');
     b.type = 'button'; b.textContent = String(m); b.setAttribute('role', 'tab'); b.setAttribute('aria-label', `EQ band ${m}`);
     b.addEventListener('click', () => waehle(m));
     reiter.append(b); tabs.push(b);
@@ -379,7 +379,7 @@ export function baueEqFace(host, quelle) {
   const zeigeReiter = () => {
     const w = alleWerte();
     tabs.forEach((b, i) => {
-      b.classList.toggle('sel', i + 1 === gewaehlt); b.setAttribute('aria-selected', String(i + 1 === gewaehlt));
+      b.classList.toggle('sel', i + 1 === gewaehlt); b.classList.toggle('an', i + 1 === gewaehlt); b.setAttribute('aria-selected', String(i + 1 === gewaehlt));
       b.classList.toggle('aus', !eqBandWerte(w, i + 1).an);
     });
   };

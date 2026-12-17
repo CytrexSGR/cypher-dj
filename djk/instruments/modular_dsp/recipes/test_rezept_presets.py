@@ -64,7 +64,7 @@ def test_character_words_are_in_the_vocabulary_and_notiz_names_the_card():
         assert set(d["beschreibung"]["charakter"]) <= wort, d["name"]
         assert d["beschreibung"]["genre"] and set(d["beschreibung"]["genre"]) <= set(VOK["genre"]), d["name"]   # genres were added to the recipe presets
         assert d["notiz"].startswith(f"Source rule: recipe card `{p['karte']}`, {p['zitat']}."), d["name"]
-        assert "not yet heard" in d["notiz"]
+        assert "auditioned by the owner" in d["notiz"]
         assert d["name"] == p["titel"][0].upper() + p["titel"][1:]
 
 

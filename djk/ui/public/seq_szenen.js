@@ -45,7 +45,7 @@ function zeichne() {
   for (const { slot, klasse } of szenenZeile(stand)) {
     const b = w.querySelectorAll('button.szene')[slot];
     if (!b) continue;
-    b.className = klasse;
+    b.className = `tb ${klasse}${klasse.includes('aktiv') ? ' an' : ''}${klasse.includes('wartet') ? ' wartend' : ''}`;   // the master key states: aktiv = an, wartet = wartend
     const s = stand?.szenen?.[slot];
     b.title = s ? `Scene ${slot + 1}: ${s.an} patterns on, ${s.aus} muted. Click switches to it on the next bar` : `Scene ${slot + 1} is empty. SAVE, then ${slot + 1} stores the current M buttons here`;
     b.setAttribute('aria-pressed', String(klasse.includes('aktiv')));
@@ -99,13 +99,13 @@ export function baueSzenen() {
   w.append(el('span', 'szenen-titel', 'SCENES'));
   for (let i = 0; i < SLOTS; i++) {
     const platz = el('span', 'szeneplatz');
-    const b = el('button', 'szene leer', String(i + 1)); b.type = 'button'; b.dataset.slot = String(i);
+    const b = el('button', 'tb szene leer', String(i + 1)); b.type = 'button'; b.dataset.slot = String(i);
     b.addEventListener('click', (e) => klick(i, e));
-    const x = el('button', 'szene-x', '×'); x.type = 'button'; x.hidden = true; x.setAttribute('aria-label', 'clear scene');
+    const x = el('button', 'szene-x tb tb-gefahr tb-klein', '×'); x.type = 'button'; x.hidden = true; x.setAttribute('aria-label', 'clear scene');
     x.addEventListener('click', (e) => { e.stopPropagation?.(); sende(i, 'loeschen'); });
     platz.append(b, x); w.append(platz);
   }
-  const s = el('button', 'szene-sichern', 'SAVE'); s.setAttribute('id', 'szene-sichern'); s.type = 'button';
+  const s = el('button', 'szene-sichern tb', 'SAVE'); s.setAttribute('id', 'szene-sichern'); s.type = 'button';
   s.title = 'Then click a number: it stores which patterns are on and which are muted (the M buttons of all SEQ decks)';
   s.addEventListener('click', () => { sichern = !sichern; zeichne(); });
   w.append(s, el('span', 'szenen-hinweis', ''));

@@ -183,7 +183,7 @@ export class SessionBereich {
     return 0;
   }
   private nachArg(d: Record<string, unknown>, p: Projekt): number {
-    const nach = d.nach === undefined ? this.letzteZeile(p) : ganz(d, 'nach', 0, SZENEN_ZEILEN - 1);
+    const nach = d.nach === undefined ? this.letzteZeile(p) : ganz(d, 'nach', 0, SZENEN_ZEILEN);   // nach = 8 is "after the last row": nothing fits, zeilen_voll
     if (nach >= SZENEN_ZEILEN) throw new LoopFehler(409, 'zeilen_voll', TEXTE.zeilen_voll);
     return nach;
   }
@@ -417,7 +417,7 @@ export class SessionBereich {
       post('/session/vorhoeren', (d, q) => this.vorhoeren(d, q)),
       post('/session/zelle', (d, q) => this.zelleAendern(d, q)),
       post('/session/huelle', (d, q) => this.huelle(d, q)),
-      post('/session/raster', (d, q) => this.raster(d, q)),
+      { ...post('/session/raster', (d, q) => this.raster(d, q)), nurAgent: 'Altpfad: sets the one grid exactly like /loopdeck/raster (both end in setzeRaster); the pop-up head chips use /loopdeck/raster, kept for the agent' },
       post('/session/szene_aendern', (d, q) => this.szeneAendern(d, q)),
       post('/session/szene_neu', (d, q) => this.szeneNeu(d, q)),
       post('/session/szene_fangen', (d, q) => this.szeneFangen(d, q)),

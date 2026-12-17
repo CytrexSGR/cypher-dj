@@ -2,6 +2,7 @@
 // (Seiten-Server, Studio S6). Entwurf je Band im localStorage (nur Bequemlichkeit: ohne Speicher gilt die Vorgabe-Linie).
 import { baender, spurName, vorgabePunkte, setzePunkt, verschiebePunkt, loeschePunkt, kuerze, entwurfGueltig, griffBei, zugStart, zugBewegung, segmentFuerKlick, naechsteForm, setzeForm, pfad, fremdPfad, raster, LAENGEN, kopfTakt, schleifenSpur, schleifenAenderer } from './track_tape.js';
 import { proTaktJetzt } from './bar_live.js';
+import { taktSichtbar } from './sichtbar_bar.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 // viewBox = echte Pixelgröße des SVG (ResizeObserver), nichts wird gestreckt; Maße in Pixeln (Slice-1-Review F2)
@@ -282,8 +283,7 @@ export function bindeSpurbaender(post, beatVon = () => null) {
     }
   };
   const bild = () => { if (bandSichtbar()) { const beat = beatVon(); for (const x of alle) x.kopfNachBeat(beat); } requestAnimationFrame(bild); };
-  setInterval(hole, 250);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) hole(); });   // Final-Review F4: beim Zeigen sofort wieder aufnehmen
+  taktSichtbar(hole, 250);   // Final-Review F4: quiet while hidden, resumes at once when shown (taktSichtbar fires once on visibilitychange)
   hole();
   requestAnimationFrame(bild);
   return alle;

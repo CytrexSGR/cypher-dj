@@ -123,10 +123,14 @@ ArrAudio* ArrAudioCache::hole(const std::string& sha256, const std::string& date
   }
   const int64_t b = static_cast<int64_t>(bytes);
   if (gesperrt_ + b > budget_) {
-    close(fd);
-    grund = "zu_gross";
-    meldung = "arr_budget: " + std::to_string((gesperrt_ + b) >> 20) + " MiB > " + std::to_string(budget_ >> 20) + " MiB";
-    return nullptr;
+    const int64_t aus = ausgehend_bytes();   // t_7e48295c: the playback this one replaces at the swap does not count against it
+    if (gesperrt_ - aus + b > budget_) {
+      close(fd);
+      grund = "zu_gross";
+      meldung = "arr_budget: " + std::to_string((gesperrt_ - aus + b) >> 20) + " MiB > " + std::to_string(budget_ >> 20) + " MiB" +
+                (aus > 0 ? " (without " + std::to_string(aus >> 20) + " MiB of the outgoing playback)" : "");
+      return nullptr;
+    }
   }
   const int64_t kb = b + arr_audio_kopf();   // K1-Fix-2 Punkt 3: auf dem Konto Daten und Kopf (eigene Seiten)
   if (konto_ && !konto_->belaste(kb)) {
@@ -195,6 +199,44 @@ ArrAudio* ArrAudioCache::hole(const std::string& sha256, const std::string& date
   ArrAudio* roh = a.get();
   audio_.emplace(sha256, std::move(a));
   return roh;
+}
+
+void ArrAudioCache::ausgeliefert(const ArrSnapshot* s) {
+  if (!s) return;
+  std::vector<std::string> shas;
+  shas.reserve(s->audios.size());
+  for (const ArrAudio* a : s->audios) shas.emplace_back(a->sha256);
+  draussen_.emplace_back(s, std::move(shas));
+}
+
+void ArrAudioCache::zurueckgegeben(const ArrSnapshot* s) {
+  for (auto it = draussen_.begin(); it != draussen_.end(); ++it)
+    if (it->first == s) {
+      draussen_.erase(it);
+      return;
+    }
+}
+
+int64_t ArrAudioCache::ausgehend_bytes() const {
+  if (draussen_.empty()) return 0;
+  std::map<std::string, int32_t> zahl;   // out snapshots naming the audio (each names it once)
+  for (const auto& d : draussen_)
+    for (const std::string& sha : d.second) ++zahl[sha];
+  int64_t summe = 0;
+  for (const auto& [sha, n] : zahl) {
+    const auto it = audio_.find(sha);   // looked up by key: an entry freed meanwhile is simply not there (no pointer is kept)
+    if (it != audio_.end() && it->second->ref == n) summe += static_cast<int64_t>(it->second->bytes);
+  }
+  return summe;
+}
+
+bool ArrAudioCache::budget_pruefen(std::string& grund, std::string& meldung) const {
+  const int64_t aus = ausgehend_bytes();   // audio the new load also names has ref > 1 now and is no longer outgoing
+  if (gesperrt_ - aus <= budget_) return true;
+  grund = "zu_gross";
+  meldung = "arr_budget: " + std::to_string((gesperrt_ - aus) >> 20) + " MiB > " + std::to_string(budget_ >> 20) + " MiB" +
+            (aus > 0 ? " (without " + std::to_string(aus >> 20) + " MiB of the outgoing playback)" : "");
+  return false;
 }
 
 bool ArrAudioCache::audio_gehalten(const ArrAudio* a, const WarpWerk* w) const {

@@ -7,13 +7,13 @@
 //   front: {graphName: [{param, name, vorgabe}]}, hostNamen: {channel: name},
 //   hostFront: {channel: {name?, knoepfe: [{param, name, vorgabe}]}} (plate knobs of a host instrument; absent while loading or without controls), inhalt: {channel: text}, gewaehlt: channel,
 //   limiter: {gebaut, grund} }.
-import { GRAPH_KANAL_ART, KOMP_SCHLUESSEL, KOMP_PRESETS, graphWahlOptionen } from '../effects.js';
+import { GRAPH_KANAL_ART, KOMP_SCHLUESSEL, KOMP_PRESETS, graphWahlOptionen, instrumentQuellen } from '../effects.js';
 import { KOMP_SECHS } from '../comp_controls_table.js';
 import { SPEKTRUM_QUELLEN } from '../spectrum.js';
 import { CONTAINER, STROEME, fxIndex, stromKanal, stromName } from '../kanaele.js';
 
 /** [id, short label, name, colour] of the four container cards, in the order of the tabs. */
-export const LIVE_KANAELE = CONTAINER.map((c, i) => [c.pfad, c.id, c.id, ['var(--a)', 'var(--b)', 'var(--c)', 'var(--c3)'][i]]);
+export const LIVE_KANAELE = CONTAINER.map((c, i) => [c.pfad, c.id, c.id, ['var(--a)', 'var(--b)', 'var(--l1)', 'var(--l2)'][i]]);
 /** The channel cards of the dock: the four containers, then the aliases of the streams of the placed Strudel module (`strome`: the stream numbers of the
  *  module rows; none when no module is placed). A stream without an alias strip has no card. Card = [id, short label, name, colour]. */
 export const liveKanaele = (strome = []) => [...LIVE_KANAELE,
@@ -216,15 +216,10 @@ export function kartenPunkte(karte) {
   return punkte;
 }
 
-/** The entries `menuePunkte` (instrument_groups.js) takes for CHANGE of an instrument slot: the Baukasten instruments, then the empty choice (host or Off). */
-export function wechselWahl(kanal, stand) {
-  const o = graphWahlOptionen(kanal, stand?.graphen, stand?.geladen?.[kanal] ?? '', stand?.hostNamen?.[kanal]);
-  if (!o.length) return [];
-  const leer = o.find((x) => x.wert === '');
-  return [
-    ...o.filter((x) => x.wert !== '').map((x) => ({ gruppe: 'Cypher Modular', text: x.text, name: x.wert })),
-    { gruppe: 'No graph', text: leer?.text ?? 'Off', name: '' },
-  ];
+/** The sources of the instrument picker for CHANGE of an instrument slot: every instrument graph as its catalog row (the picker hides the hidden ones, except the loaded one),
+ *  and the empty choice (host or Off) as a section above them. A chosen entry has `name` (the graph, '' for the empty choice). */
+export function wechselQuellen(kanal, stand) {
+  return instrumentQuellen(kanal, stand?.graphen, stand?.geladen?.[kanal] ?? '', stand?.hostNamen?.[kanal]);
 }
 
 /** The effects offered on an effect slot; the loaded one is marked, Remove comes last while one is loaded, a device over the place's latency (`stand.latenzMax[kanal]`) is greyed. */

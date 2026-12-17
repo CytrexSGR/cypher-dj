@@ -214,7 +214,7 @@ affin() { grep '^CPUAffinity=' "$O/v/cypherdj-kern.service.d/betrieb.conf" 2>/de
 stems() { grep '^Environment=CYPHERDJ_STEMS_CPUS=' "$O/v/cypherdj-oberflaeche.service" 2>/dev/null; }
 inst_lauf env CYPHERDJ_STUDIO_CPUS="0-3 8-11" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
 AFF=$(affin); STE=$(stems)
-[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"4-7 12-15\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=0-3,8-11" ] && grep -q "^Cores: test instance, kern CPUs 4-7 12-15 (outside the studio CPUs 0-3 8-11), stems CPUs 0-3,8-11$" "$O/a7.txt"
+[ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"4-7 12-15\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=4-7,12-15" ] && grep -q "^Cores: test instance, kern CPUs 4-7 12-15 (outside the studio CPUs 0-3 8-11), stems CPUs 4-7,12-15$" "$O/a7.txt"
 pruef $? "A7 instance with the studio on 0-3 8-11 gets 4-7 12-15: $AFF, $STE (return $R)"
 inst_lauf env CYPHERDJ_STUDIO_CPUS="" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
 AFF=$(affin)
@@ -245,15 +245,15 @@ AFF=$(affin)
 [ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"4-5 12-13\"" ]; pruef $? "A7 explicit kern list outside the studio is accepted: $AFF (return $R)"
 inst_lauf env CYPHERDJ_STUDIO_CPUS="0-3;touch x" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
 [ "$R" = 2 ] && grep -q "malformed" "$O/a7.txt"; pruef $? "A7 negative control malformed studio list: return $R"
-# stems CPUs of an instance (plan 2026-12-06 follow-up): online minus the studio set minus its kern; empty -> the plain choice with a note
+# stems CPUs of an instance (plan 2026-12-06 follow-up): online minus the studio set minus its kern; empty -> the stems share the instance's own kern CPUs with a note (8abc93584)
 inst_lauf env CYPHERDJ_STUDIO_CPUS="0-1 8-9" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
 AFF=$(affin); STE=$(stems)
 [ "$R" = 0 ] && [ "$AFF" = "CPUAffinity=\"4-7 12-15\"" ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=2-3,10-11" ] && grep -q "stems CPUs 2-3,10-11$" "$O/a7.txt" && ! grep -q "for the stems" "$O/a7.txt"
 pruef $? "A7 instance stems CPUs exclude the studio set (0-1 8-9): $AFF, $STE (return $R)"
 inst_lauf env CYPHERDJ_STUDIO_CPUS="0-3 8-11" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
 STE=$(stems)
-[ "$R" = 0 ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=0-3,8-11" ] && grep -q "note: test instance: no CPU outside the studio CPUs (0-3,8-11) is left for the stems" "$O/a7.txt"
-pruef $? "A7 instance with no CPU left for the stems keeps the plain choice and prints a note: $STE (return $R)"
+[ "$R" = 0 ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=4-7,12-15" ] && grep -q "note: test instance: no CPU outside the studio CPUs (0-3,8-11) and the kern CPUs is left for the stems, they share the kern CPUs 4-7,12-15 of this instance" "$O/a7.txt"
+pruef $? "A7 instance with no CPU left for the stems shares its own kern CPUs and prints a note: $STE (return $R)"
 inst_lauf env CYPHERDJ_STUDIO_CPUS="0-1 8-9" CYPHERDJ_STEMS_CPUS="0-1" timeout 3 "$START/djk-start" "${VN[@]}" "$O/v"; R=$?
 STE=$(stems)
 [ "$R" = 0 ] && [ "$STE" = "Environment=CYPHERDJ_STEMS_CPUS=0-1" ]; pruef $? "A7 instance: an explicit CYPHERDJ_STEMS_CPUS still wins: $STE (return $R)"

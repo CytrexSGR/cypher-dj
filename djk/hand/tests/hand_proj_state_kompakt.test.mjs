@@ -10,6 +10,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { projLageForm } from '../hand_state_kompakt.ts';
 import { INSERT_ARTEN } from '../../ui/project/insert_key.ts';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const groesse = (x) => JSON.stringify(x).length;
@@ -180,7 +181,7 @@ test('table: proj_lage names both arguments, insert_info is a read tool with its
   const { WERKZEUGE_PROJ } = await import('../hand_proj.ts');
   const lage = WERKZEUGE_PROJ.find((w) => w.name === 'proj_lage');
   assert.deepEqual(Object.keys(lage.inputSchema.properties).sort(), ['kompakt', 'spuren']);
-  assert.match(lage.description, /spuren: \[ids\]/); assert.match(lage.description, /kompakt: true/); assert.match(lage.description, /insert_info/);
+  assert.match(voll(lage), /spuren: \[ids\]/); assert.match(voll(lage), /kompakt: true/); assert.match(voll(lage), /insert_info/);
   assert.equal(lage.aktion, undefined, 'a read tool carries no aktion');
   const info = WERKZEUGE_PROJ.find((w) => w.name === 'insert_info');
   assert.deepEqual(Object.keys(info.inputSchema.properties).sort(), ['art', 'voll']);

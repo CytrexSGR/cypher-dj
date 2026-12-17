@@ -1,0 +1,288 @@
+{
+ "schema": 1,
+ "name": "gm",
+ "klaenge": [
+  {
+   "note": 35,
+   "name": "bd:1",
+   "datei": "bd_1.f32",
+   "frames": 21142
+  },
+  {
+   "note": 36,
+   "name": "bd:0",
+   "datei": "bd_0.f32",
+   "frames": 68893
+  },
+  {
+   "note": 37,
+   "name": "rim:0",
+   "datei": "rim_0.f32",
+   "frames": 8799
+  },
+  {
+   "note": 38,
+   "name": "sd:0",
+   "datei": "sd_0.f32",
+   "frames": 9905
+  },
+  {
+   "note": 39,
+   "name": "cp:0",
+   "datei": "cp_0.f32",
+   "frames": 40041
+  },
+  {
+   "note": 40,
+   "name": "sd:1",
+   "datei": "sd_1.f32",
+   "frames": 9723
+  },
+  {
+   "note": 41,
+   "name": "lt:0",
+   "datei": "lt_0.f32",
+   "frames": 35962
+  },
+  {
+   "note": 42,
+   "name": "hh:0",
+   "datei": "hh_0.f32",
+   "frames": 8469
+  },
+  {
+   "note": 43,
+   "name": "lt:1",
+   "datei": "lt_1.f32",
+   "frames": 51729
+  },
+  {
+   "note": 44,
+   "name": "hh:1",
+   "datei": "hh_1.f32",
+   "frames": 9600
+  },
+  {
+   "note": 45,
+   "name": "mt:0",
+   "datei": "mt_0.f32",
+   "frames": 10628
+  },
+  {
+   "note": 46,
+   "name": "oh:0",
+   "datei": "oh_0.f32",
+   "frames": 28096
+  },
+  {
+   "note": 47,
+   "name": "mt:1",
+   "datei": "mt_1.f32",
+   "frames": 36605
+  },
+  {
+   "note": 48,
+   "name": "ht:0",
+   "datei": "ht_0.f32",
+   "frames": 34871
+  },
+  {
+   "note": 49,
+   "name": "cr:0",
+   "datei": "cr_0.f32",
+   "frames": 99492
+  },
+  {
+   "note": 50,
+   "name": "ht:1",
+   "datei": "ht_1.f32",
+   "frames": 10384
+  },
+  {
+   "note": 51,
+   "name": "rd:0",
+   "datei": "rd_0.f32",
+   "frames": 81618
+  },
+  {
+   "note": 52,
+   "name": "cr:1",
+   "datei": "cr_1.f32",
+   "frames": 192000
+  },
+  {
+   "note": 53,
+   "name": "rd:1",
+   "datei": "rd_1.f32",
+   "frames": 71664
+  },
+  {
+   "note": 54,
+   "name": "sh:0",
+   "datei": "sh_0.f32",
+   "frames": 16194
+  },
+  {
+   "note": 55,
+   "name": "cr:2",
+   "datei": "cr_2.f32",
+   "frames": 87186
+  },
+  {
+   "note": 56,
+   "name": "perc:0",
+   "datei": "perc_0.f32",
+   "frames": 48762
+  },
+  {
+   "note": 57,
+   "name": "cr:3",
+   "datei": "cr_3.f32",
+   "frames": 61779
+  },
+  {
+   "note": 58,
+   "name": "perc:1",
+   "datei": "perc_1.f32",
+   "frames": 32843
+  },
+  {
+   "note": 59,
+   "name": "rd:2",
+   "datei": "rd_2.f32",
+   "frames": 54025
+  },
+  {
+   "note": 60,
+   "name": "perc:2",
+   "datei": "perc_2.f32",
+   "frames": 7229
+  },
+  {
+   "note": 61,
+   "name": "perc:3",
+   "datei": "perc_3.f32",
+   "frames": 18504
+  },
+  {
+   "note": 62,
+   "name": "perc:4",
+   "datei": "perc_4.f32",
+   "frames": 7694
+  },
+  {
+   "note": 63,
+   "name": "perc:5",
+   "datei": "perc_5.f32",
+   "frames": 11970
+  },
+  {
+   "note": 64,
+   "name": "lt:2",
+   "datei": "lt_2.f32",
+   "frames": 40053
+  },
+  {
+   "note": 65,
+   "name": "ht:2",
+   "datei": "ht_2.f32",
+   "frames": 38106
+  },
+  {
+   "note": 66,
+   "name": "mt:2",
+   "datei": "mt_2.f32",
+   "frames": 3254
+  },
+  {
+   "note": 67,
+   "name": "perc:0",
+   "datei": "perc_0.f32",
+   "frames": 48762
+  },
+  {
+   "note": 68,
+   "name": "perc:1",
+   "datei": "perc_1.f32",
+   "frames": 32843
+  },
+  {
+   "note": 69,
+   "name": "sh:1",
+   "datei": "sh_1.f32",
+   "frames": 19912
+  },
+  {
+   "note": 70,
+   "name": "sh:2",
+   "datei": "sh_2.f32",
+   "frames": 30235
+  },
+  {
+   "note": 71,
+   "name": "hh:3",
+   "datei": "hh_3.f32",
+   "frames": 5483
+  },
+  {
+   "note": 72,
+   "name": "hh:4",
+   "datei": "hh_4.f32",
+   "frames": 5217
+  },
+  {
+   "note": 73,
+   "name": "rim:1",
+   "datei": "rim_1.f32",
+   "frames": 364
+  },
+  {
+   "note": 74,
+   "name": "rim:2",
+   "datei": "rim_2.f32",
+   "frames": 2392
+  },
+  {
+   "note": 75,
+   "name": "rim:3",
+   "datei": "rim_3.f32",
+   "frames": 12675
+  },
+  {
+   "note": 76,
+   "name": "rim:4",
+   "datei": "rim_4.f32",
+   "frames": 9013
+  },
+  {
+   "note": 77,
+   "name": "perc:2",
+   "datei": "perc_2.f32",
+   "frames": 7229
+  },
+  {
+   "note": 78,
+   "name": "perc:3",
+   "datei": "perc_3.f32",
+   "frames": 18504
+  },
+  {
+   "note": 79,
+   "name": "perc:4",
+   "datei": "perc_4.f32",
+   "frames": 7694
+  },
+  {
+   "note": 80,
+   "name": "sh:3",
+   "datei": "sh_3.f32",
+   "frames": 4979
+  },
+  {
+   "note": 81,
+   "name": "perc:5",
+   "datei": "perc_5.f32",
+   "frames": 11970
+  }
+ ]
+}

@@ -4,6 +4,7 @@
 //   and
 // returns at once; the next live write or ramp on the same knob cancels it.
 import { type Json, http, httpGrund, proTaktVon, type Werkzeug } from './hand_core.ts';
+import { langText } from './commands_help.ts';
 
 const RB_NAMEN = ['lautstaerke', 'wellenform', 'cutoff', 'resonanz', 'env_mod', 'decay', 'accent', 'tune'];
 const RASTER = ['1/4', '1/2', '1', 'takt', '4takte', 'ende'];
@@ -106,10 +107,22 @@ async function live(p: Json): Promise<{ code: number; j: Json }> {
   return { code: 200, j: { ok: true, rampe: { schritte, dauer_s: Math.round(dauerS * 1000) / 1000, von, nach: wert } } };
 }
 
+// the play-in setting of aufnahme and aufnahme_quant: quant_raster, quant_staerke, quant_swing and quant_vel become raster, staerke, swing and vel (the plain names
+// belong to other fields of this tool); null when none is given
+function quantVon(p: Record<string, unknown>): Json | null {
+  const q: Json = {};
+  for (const [von, nach] of [['quant_raster', 'raster'], ['quant_staerke', 'staerke'], ['quant_swing', 'swing'], ['quant_vel', 'vel']] as const) if (p[von] !== undefined) q[nach] = p[von];
+  return Object.keys(q).length > 0 ? q : null;
+}
+
 export const WERKZEUGE_MASCHINE: Werkzeug[] = [
-  { name: 'maschine', description: 'The groove machines: a machine is a drum or bass box on a DJ place (place 1..4), either an RB-338 (typ rb338, two tracks = '
+  { name: 'maschine', description: langText('maschine',
+      'The groove machines: a machine is a drum or bass box on a DJ place (place 1..4), either an RB-338 (typ rb338, two tracks = unit 1 and unit 2, each a bass synth with the knobs lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent, tune) or a TAKT-16 (typ takt16, 16 tracks, knobs k1..k64) or a LOWLINE (typ lowline, ONE track M<platz>.1 = a mono bass voice, knobs k1..k31) or a RAWLINE (typ rawline, ONE track M<platz>.1 = an acid bass voice with accent sweep, slide, layer oscillator with unison, echo, two LFOs, band drive and density; knobs k1..k64 except k31, the step lanes are acc = k25 and slide = k26). aktion: stand | neu | leeren | start | stopp | fill | raster | zelle | noten | muster | aufnahme | note | aufnahme_zurueck | aufnahme_quant | aufnahme_nachquant | befehle | live | text | modul | ins_studio | boxen | werkboxen | verlauf | arrangement | kanal | zufall | mutiere | midi_hinaus | midi_herein.',
+      'The groove machines: a machine is a drum or bass box on a DJ place (place 1..4), either an RB-338 (typ rb338, two tracks = '
     + 'unit 1 and unit 2, each a bass synth with the knobs lautstaerke, wellenform, cutoff, resonanz, env_mod, decay, accent, tune) '
-    + 'or a TAKT-16 (typ takt16, 16 tracks, knobs k1..k64) or a LOWLINE (typ lowline, ONE track M<platz>.1 = a mono bass voice, knobs k1..k31). '
+    + 'or a TAKT-16 (typ takt16, 16 tracks, knobs k1..k64) or a LOWLINE (typ lowline, ONE track M<platz>.1 = a mono bass voice, knobs k1..k31) '
+    + 'or a RAWLINE (typ rawline, ONE track M<platz>.1 = an acid bass voice with accent sweep, slide, layer oscillator with unison, echo, two LFOs, band drive '
+      + 'and density; knobs k1..k64 except k31, the step lanes are acc = k25 and slide = k26). '
       + 'Each track holds 16 cells (patterns 1..16); launching pattern r starts row r on every track at one '
       + 'grid point (an empty slot stops its track). '
     + 'A free box (typ frei) holds 1..16 tracks, each an RB-338 voice or a Cypher Modular graph: neu {platz, typ: "frei", spuren: ["rb338", '
@@ -128,14 +141,21 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
     + 'muster {platz, was: kopieren|leeren, muster, nach?, spur?, nach_spur?} (copy pattern muster to nach, or clear it; without spur on every track of the '
       + 'machine, with spur on that unit only, nach_spur = the target unit; a copy has fresh note ids, a clear keeps the cell with its length and kit so a '
       + 'playing pattern keeps playing silently; one undo step; launches nothing), '
-    + 'aufnahme {platz, spur, an 0|1, modus?: overdub|ersetzen} (arm or end the recording take of a unit: notes sent with note while the unit plays are '
-      + 'quantised into its playing cell and written once per pass, one undo step per pass; ersetzen clears the cell with the first pass), '
+    + 'aufnahme {platz, spur, an 0|1, modus?: overdub|ersetzen, quant_raster?, quant_staerke?, quant_swing?, quant_vel?, start_art?, alle?, klick?} (arm or end the '
+      + 'recording take of a unit: notes sent with note while the unit plays are quantised into its playing cell and written once per pass, one undo step per pass; '
+      + 'ersetzen replaces per pass only the range between the first and the last step that pass played, a pass without notes removes nothing; the quant_ fields set '
+      + 'the play-in setting first: quant_raster zelle|off|1/4|1/8|1/8T|1/16|1/16T|1/32 (a raster the playing cell cannot carry is refused raster_nicht_tragbar), '
+      + 'quant_staerke 0..100, quant_swing M or 50..80, quant_vel roh|weich|hart|100; start_art sofort (from the next note) | loop (from the next pass start) | vorz '
+      + '(a count-in of at least one bar over the click, then from the next pass start; loop and vorz need a playing pattern, kein_muster_laeuft); alle 1 arms every '
+      + 'unit of a TAKT-16 machine or a free box, all or nothing, with one shared start gate; klick 1|0 the continuous click), '
+      + 'aufnahme_quant {platz, spur, quant_raster?, quant_staerke?, quant_swing?, quant_vel?, start_art?, klick?} (the play-in setting alone), '
+      + 'aufnahme_nachquant {platz, spur} (QUANT LETZTE: the newest take quantised again from its raw notes with the setting now in force, one undo step for the whole take; aufnahme_ueberholt after hand work), '
       + 'note {platz, spur, ton 0..127, vel 0..127} (one played note through the unit, vel 0 = off; answers aufgenommen), '
       + 'aufnahme_zurueck {platz, spur} (undo the newest recorded pass of that unit), '
     + 'befehle {platz, befehle, label?} (one undo step; only maschine_aendern {raster, swing 50..80, perform, laenge_steps 2..128 or null} and '
       + 'maschine_zelle_setzen {spur_id, slot, zelle} and maschine_noten_setzen {spur_id, slot, weg, dazu}), '
     + 'live {platz, spur, param, wert 0..1, takte?, von?} (turn one knob at once: no project write, no undo step; param is an RB-338 knob name or k1..k64 on a '
-      + 'TAKT-16; with takte 1..64 the hand sends a stepped ramp over that many bars, '
+      + 'TAKT-16, a LOWLINE or a RAWLINE; with takte 1..64 the hand sends a stepped ramp over that many bars, '
     + 'at most 30 values per second, and answers at once; von is the start value, default the value that sounds now (read from the stand), '
       + 'else the last value this hand wrote; the next live write or '
       + 'ramp on the same knob cancels a running ramp). '
@@ -145,7 +165,18 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       + 'on the master the level of that return, delay_fb 0..0.9 (master only) its feedback. The stages and the DELAY return of an RB-338 exist from the '
       + 'creation of the machine (all off), so no write is a playback load; a takt16 machine and an old project create a missing stage with the first '
       + 'write that needs it. When DELAY needs a return and all 8 are in use, only DELAY is refused '
-      + '(routing_grenze, listed in abgelehnt) and the other fields are written), '
+      + '(routing_grenze, listed in abgelehnt) and the other fields are written; modul does the same: a box whose DELAY is not used makes no return and loads '
+      + 'even when all 8 are in use, a used DELAY without a free return is listed in bericht.abgelehnt and the rest of the box is loaded), '
+    + 'zufall {platz, spur, slot, seed, modus: noten|akzente|alles, label?} (RAWLINE or LOWLINE: a random pattern, one undo step; noten draws the notes, '
+      + 'akzente the accents and slides of the notes that are there, alles both; the same seed gives the same cell; pitches from the studio key, else minor '
+      + 'pentatonic on the first note of the cell; seed integer 0..4294967295), '
+    + 'mutiere {platz, spur, slot, seed, staerke 0..1 (default 0.2), label?} (changes about staerke of the steps of a filled cell by one small step; one undo '
+      + 'step; steps under a loop roll stay), '
+    + 'midi_hinaus {platz, spur, slot} (writes the cell as a .mid file into the folder maschine-midi of the open project: accent = velocity 127, else 100, '
+      + 'a slide note reaches the next start, loop rolls are not exported; answers {datei, noten}), '
+    + 'midi_herein {platz, spur, slot, datei | daten_b64, name?, label?} (reads a .mid file, a file name from maschine-midi or the project folder, or '
+      + 'an absolute path, into the slot: velocity 120 and up is an accent, a note that reaches over the next start is a slide, '
+      + 'starts are quantised to the step rate of the cell; one undo step; name only with daten_b64; the answer counts the notes dropped in hinweise), '
     + 'text {platz, text} writes patterns as text (one write, one undo step, all or nothing; a wrong line is named, nothing is written), text {platz, muster '
       + '1..16} reads pattern r back as text. '
     + 'Production (S6): modul {slug, platz} (TO DECK: copies the machine of a workbench module onto an empty or track place of the live project; one undo '
@@ -155,6 +186,10 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
     + 'boxen (lists the saved boxes: every workbench module that holds a machine, newest first, as '
       + '{slug, name, typ, einheiten, geaendert}; modul {slug, platz} loads one onto a place and carries the strips of every unit and of the master, '
       + 'the DELAY included), '
+    + 'werkboxen {typ: rawline} (the factory boxes: one workbench module per factory preset, named like "RAWLINE acid mid", each with a rawline machine at '
+      + 'place 1, the knob values of the preset and its patterns in the cells 1..n, so sound and patterns come together; idempotent: a box that is there '
+      + 'under its slug '
+      + 'is never written again, answers {angelegt: [{slug, name}], vorhanden: [{slug, name}]}; load one with modul), '
     + 'verlauf {platz} (the launch history of the place, newest run first: runs of {nr, start_beat, eintraege [{muster, ab_beat}], fill, stopp_beat?, offen}), '
     + 'arrangement {quelle: {art: "live", platz} | {art: "modul", slug}, kette | lauf, ab_beat?, gruppe_id?, rev?} (machine to arrangement into the OPEN '
       + 'project, which must not be the live project: kein_produktionsprojekt; kette = a chain of up to 64 pattern numbers 1..16, each played for its master '
@@ -174,10 +209,16 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       + '...` (rate 0..16, vfad), `euklid c2 3 8 [r1 n] [r2 n] [tro n] [op or|xor|and|sub]`; `;` starts a comment. '
     + 'A cell can have its own play direction: the line `richtung fwd|bwd|rnd|pp|pp2` under its spur line. '
     + 'The condition of a note also takes n/8 (n = 1..7: n hits spread over 8 passes, `bed bass 1/16 3/8 . 5/8`). '
-    + 'On a bass track (lowline machine, or `bk:lowline-stimme` in a free box) `^` is a slide into the next note of another pitch like on an RB-338, '
-      + 'and the step values of the voice are lanes with their own names, in the unit of the knob: '
+    + 'A bass note takes a loop roll token after its marks, `c1!L8` (L2 L3 L4 L8 L16: the note is hit that many times, evenly over the steps it covers (L2 2 '
+      + 'steps, L3 and L4 4, L8 and L16 2); the notes that start there stay silent; field schleife of the note), and a cell takes its step rate with '
+      + 'the line `schritt 1/8|1/32|1/16t` under its '
+      + 'spur line (1/16 is the default, field schritt of the cell: 0.5, 0.125 or 1/6 beat; richtung and the pass length follow it; '
+      + 'a pass over 256 beats is refused durchlauf_zu_lang with its text line). '
+    + 'On a bass track (lowline or rawline machine, or `bk:lowline-stimme` in a free box) `^` is a slide into the next note of another pitch '
+      + 'like on an RB-338 (on a RAWLINE `^` sets the slide lock on the TARGET note; '
+      + 'a text note without `werte len` has a 50 % gate), and the step values of the voice are lanes with their own names, in the unit of the knob: '
       + '`werte acc 1/16 1 . . 1` (accent 0..1), `slide` (0..1), `penv` (pitch envelope depth, step 0..9), `penvd` (its decay, step 1..9), '
-      + '`mod` (mod step -64..64), `tune` (fine tune -50..50 cent); the names are acc slide penv penvd mod tune. '
+      + '`mod` (mod step -64..64), `tune` (fine tune -50..50 cent); the names are acc slide penv penvd mod tune; a RAWLINE has the first two only (acc|slide). '
       + 'A value needs a note in its cell; every note gets a value in all six lanes, a `.` is the neutral one (0, decay 5), so one write never leaves '
       + 'an accent behind on the next note. The slide time (k31) is written by the machine from the note lengths and is refused in the text. '
     + 'A write onto a machine that plays takes effect at the next pass, never mid pass; launches and stops are quantised to the grid. '
@@ -186,12 +227,14 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
     + 'kette_abgelehnt (the core refused a queued chain launch), zu_viele_durchlaeufe (a row needs more than 64 passes), '
     + 'durchlauf_zu_lang (a pp or pp2 pass over 256 beats at its speed), '
     + 'zu_viele_ereignisse (a stream over the caps), rev_veraltet, keine_uhr (no core clock yet), '
-      + 'argument_ungueltig, argument_unbekannt.',
+      + 'argument_ungueltig, argument_unbekannt.'),
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: ['stand', 'neu', 'leeren', 'start', 'stopp', 'fill', 'raster', 'zelle', 'noten', 'muster', 'aufnahme', 'note',
-        'aufnahme_zurueck', 'befehle', 'live', 'text', 'modul', 'ins_studio', 'boxen', 'verlauf', 'arrangement', 'kanal'] },
+        'aufnahme_zurueck', 'aufnahme_quant', 'aufnahme_nachquant', 'befehle', 'live', 'text', 'modul', 'ins_studio', 'boxen', 'werkboxen', 'verlauf', 'arrangement', 'kanal', 'zufall', 'mutiere',
+        'midi_hinaus', 'midi_herein'] },
       platz: { type: 'integer', minimum: 1, maximum: 4, description: 'the DJ place of the machine' },
-      typ: { type: 'string', enum: ['rb338', 'takt16', 'lowline', 'frei'], description: 'neu: the machine type (frei = a free box, give spuren)' },
+      typ: { type: 'string', enum: ['rb338', 'takt16', 'lowline', 'rawline', 'frei'],
+        description: 'neu: the machine type (frei = a free box, give spuren); werkboxen: rawline' },
       spuren: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 16,
         description: 'neu with typ frei: one entry per track, "rb338" or "bk:<graph>"; refused for the other types' },
       muster: { type: 'integer', minimum: 1, maximum: 16,
@@ -202,19 +245,33 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       raster: { type: 'string', enum: RASTER,
         description: 'start, stopp: grid for this launch only; raster: the new machine grid (ende = the end of the running pass)' },
       an: { type: 'integer', enum: [0, 1], description: 'fill: 1 plays the fill variant, 0 ends it; aufnahme: 1 arms the take, 0 ends it' },
-      modus: { type: 'string', enum: ['overdub', 'ersetzen'], description: 'aufnahme: overdub (default) adds to the cell, ersetzen clears it first' },
+      modus: { type: 'string', enum: ['overdub', 'ersetzen', 'noten', 'akzente', 'alles'],
+        description: 'aufnahme: overdub (default) adds to the cell, ersetzen replaces per pass only the step range that pass played (a pass without notes removes nothing); zufall: noten, akzente or alles' },
+      quant_raster: { type: 'string', enum: ['zelle', 'off', '1/4', '1/8', '1/8T', '1/16', '1/16T', '1/32'],
+        description: 'aufnahme, aufnahme_quant: the raster a played note is pulled to (zelle = the step of the cell)' },
+      quant_staerke: { type: 'number', minimum: 0, maximum: 100, description: 'aufnahme, aufnahme_quant: how far a note is pulled to the raster, percent (100 = fully)' },
+      quant_swing: { type: ['number', 'string'], description: 'aufnahme, aufnahme_quant: "M" (the swing of the machine) or 50..80' },
+      quant_vel: { type: 'string', enum: ['roh', 'weich', 'hart', '100'], description: 'aufnahme, aufnahme_quant: the velocity curve of a played note' },
+      start_art: { type: 'string', enum: ['sofort', 'loop', 'vorz'], description: 'aufnahme, aufnahme_quant: when recording starts (sofort, at the next pass start, or after a count-in)' },
+      alle: { type: 'integer', enum: [0, 1], description: 'aufnahme: 1 arms or ends every unit of a TAKT-16 machine or a free box together (all or nothing, one shared start gate)' },
+      klick: { type: 'integer', enum: [0, 1], description: 'aufnahme, aufnahme_quant: the continuous click of the studio, 1 on, 0 off' },
+      seed: { type: 'integer', minimum: 0, maximum: 4294967295, description: 'zufall, mutiere: the seed, the same seed gives the same cell' },
+      staerke: { type: 'number', exclusiveMinimum: 0, maximum: 1, description: 'mutiere: the share of steps that change, above 0 and up to 1 (default 0.2)' },
+      datei: { type: 'string', description: 'midi_herein: a file name in maschine-midi (or the project folder) or an absolute path of a .mid file' },
+      daten_b64: { type: 'string', description: 'midi_herein: the .mid file as base64, instead of datei' },
       ton: { type: 'integer', minimum: 0, maximum: 127, description: 'note: the note number' },
       vel: { type: 'integer', minimum: 0, maximum: 127, description: 'note: the velocity, 0 = note off' },
       spur: { type: 'integer', minimum: 1, maximum: 16,
-        description: 'zelle, noten, muster, aufnahme, note, aufnahme_zurueck, live, start, stopp: the track of the machine '
-          + '(1 or 2 on an RB-338: the two units); '
+        description: 'zelle, noten, zufall, mutiere, midi_hinaus, midi_herein, muster, aufnahme, note, aufnahme_zurueck, live, start, stopp: the track of the '
+          + 'machine (1 or 2 on an RB-338: the two units); '
           + 'start and stopp with spur act on that unit only' },
-      slot: { type: 'integer', minimum: 1, maximum: 16, description: 'zelle, noten: the pattern slot' },
+      slot: { type: 'integer', minimum: 1, maximum: 16, description: 'zelle, noten, zufall, mutiere, midi_hinaus, midi_herein: the pattern slot' },
       weg: { type: 'array', items: { type: 'string' }, description: 'noten: ids of the notes to remove (an id that is gone is ignored)' },
       dazu: { type: 'array', items: { type: 'object' },
-        description: 'noten: notes to add, {beat, laenge, ton, vel, chance?} without id (the server gives the id)' },
+        description: 'noten: notes to add, {beat, laenge, ton, vel, chance?, schleife?: 2|3|4|8|16 (loop roll)} without id (the server gives the id)' },
       zelle: { type: ['object', 'null'],
-        description: 'zelle: {name, farbe 0..15, art: "midi", laenge_beats, noten: [{beat, laenge, ton, vel}]} or null to empty the slot. RB-338 example, 16 '
+        description: 'zelle: {name, farbe 0..15, art: "midi", laenge_beats, schritt?: 0.5|0.125|1/6 (step rate in beats, default 0.25), '
+          + 'richtung?, noten: [{beat, laenge, ton, vel, schleife?}]} or null to empty the slot. RB-338 example, 16 '
           + 'sixteenths in one bar: '
         + '{"name":"A01","farbe":3,"art":"midi","laenge_beats":4,"noten":[{"beat":0,"laenge":0.2,"ton":36,"vel":127},'
         + '{"beat":0.25,"laenge":0.2,"ton":36,"vel":90},{"beat":0.5,"laenge":0.3,"ton":43,"vel":90},'
@@ -222,10 +279,11 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
         + 'vel 127 is the accent; a note that is still on when the next one starts (laenge 0.3 at beat 0.5 above) is a slide into it.' },
       befehle: { type: 'array', items: { type: 'object' },
         description: 'befehle: [{befehl: "maschine_aendern", ...} | {befehl: "maschine_zelle_setzen", spur_id, slot, zelle}]' },
-      label: { type: 'string', description: 'befehle: the name of the undo step' },
+      label: { type: 'string', description: 'befehle, zufall, mutiere, midi_herein: the name of the undo step' },
       text: { type: 'string', description: 'text: the notation of one or more patterns to write (omit it and give muster to read a pattern as text)' },
       slug: { type: 'string', description: 'modul: the slug of the workbench module whose machine is copied to the place' },
-      name: { type: 'string', description: 'ins_studio: the name of the new module (default from the machine)' },
+      name: { type: 'string', description: 'ins_studio: the name of the new module (default from the machine); ' +
+        'midi_herein: the name of the file, only with daten_b64' },
       quelle: { type: 'object', description: 'arrangement: {art: "live", platz 1..4} or {art: "modul", slug}', additionalProperties: true },
       kette: { type: 'array', items: { type: 'integer', minimum: 1, maximum: 16 }, minItems: 1, maxItems: 64,
         description: 'arrangement: pattern numbers in play order (repeat a pattern by listing it again); start: a chain of 1..16 patterns instead of muster' },
@@ -246,7 +304,7 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
       delay: { type: 'number', minimum: -200, maximum: 0,
         description: 'kanal: DELAY send of a unit in dB (master: the level of the DELAY return); -200 = off' },
       delay_fb: { type: 'number', minimum: 0, maximum: 0.9, description: 'kanal, master only: the feedback of the DELAY' },
-      param: { type: 'string', description: 'live: an RB-338 knob (' + RB_NAMEN.join(', ') + ') or k1..k64 on a TAKT-16' },
+      param: { type: 'string', description: 'live: an RB-338 knob (' + RB_NAMEN.join(', ') + ') or k1..k64 on a TAKT-16, a LOWLINE or a RAWLINE' },
       wert: { type: 'number', minimum: 0, maximum: 1, description: 'live: the knob value, or the end value of a ramp' },
       takte: { type: 'integer', minimum: 1, maximum: RAMPE_TAKTE_MAX, description: 'live: ramp over this many bars (stepped, at most 30 values per second)' },
       von: { type: 'number', minimum: 0, maximum: 1, description: 'live with takte: the start value of the ramp' } } },
@@ -262,20 +320,33 @@ export const WERKZEUGE_MASCHINE: Werkzeug[] = [
         noten: ['/maschine/noten', ['platz', 'spur', 'slot', 'weg', 'dazu']],
         note: ['/maschine/note', ['platz', 'spur', 'ton', 'vel']],
         aufnahme_zurueck: ['/maschine/aufnahme_zurueck', ['platz', 'spur']],
+        aufnahme_nachquant: ['/maschine/aufnahme_nachquant', ['platz', 'spur']],
         befehle: ['/maschine/befehle', ['platz', 'label', 'befehle']],
         kanal: ['/maschine/kanal', ['platz', 'ziel', 'fader_db', 'pan', 'mute', 'dist', 'pcf', 'komp', 'delay', 'delay_fb']],
+        zufall: ['/maschine/zufall', ['platz', 'spur', 'slot', 'seed', 'modus', 'label']],
+        mutiere: ['/maschine/mutiere', ['platz', 'spur', 'slot', 'seed', 'staerke', 'label']],
+        midi_hinaus: ['/maschine/midi_hinaus', ['platz', 'spur', 'slot']],
+        midi_herein: ['/maschine/midi_herein', ['platz', 'spur', 'slot', 'datei', 'daten_b64', 'name', 'label']],
       };
       if (p.aktion === 'stand') return httpGrund('GET', '/maschine/stand');
       if (p.aktion === 'live') return live(p);
       if (p.aktion === 'aufnahme') {
         if (p.an !== 0 && p.an !== 1) return falsch('an: 0 or 1 expected');
-        return httpGrund('POST', '/maschine/aufnahme', { platz: p.platz, spur: p.spur, an: p.an === 1, ...(p.modus !== undefined ? { modus: p.modus } : {}) });
+        const quant = quantVon(p);
+        return httpGrund('POST', '/maschine/aufnahme', { platz: p.platz, spur: p.spur, an: p.an === 1, ...(p.modus !== undefined ? { modus: p.modus } : {}),
+          ...(quant ? { quant } : {}), ...(p.start_art !== undefined ? { start: p.start_art } : {}), ...(p.alle !== undefined ? { alle: p.alle === 1 } : {}),
+          ...(p.klick !== undefined ? { klick: p.klick === 1 } : {}) });
+      }
+      if (p.aktion === 'aufnahme_quant') {
+        return httpGrund('POST', '/maschine/aufnahme_quant', { platz: p.platz, spur: p.spur, ...(quantVon(p) ?? {}), ...(p.start_art !== undefined ? { start: p.start_art } : {}),
+          ...(p.klick !== undefined ? { klick: p.klick === 1 } : {}) });
       }
       if (p.aktion === 'modul') {
         if (typeof p.slug !== 'string' || p.slug === '') return falsch('slug: the slug of a workbench module expected');
         return httpGrund('POST', '/maschine/modul', { slug: p.slug, platz: p.platz });
       }
       if (p.aktion === 'boxen') return httpGrund('GET', '/maschine/boxen');
+      if (p.aktion === 'werkboxen') return httpGrund('POST', '/maschine/werkboxen', { typ: p.typ });
       if (p.aktion === 'ins_studio') return httpGrund('POST', '/maschine/ins_studio', { platz: p.platz, ...(p.name !== undefined ? { name: p.name } : {}) });
       if (p.aktion === 'verlauf') {
         if (!Number.isInteger(p.platz) || (p.platz as number) < 1 || (p.platz as number) > 4) return falsch('platz: integer 1..4 expected');

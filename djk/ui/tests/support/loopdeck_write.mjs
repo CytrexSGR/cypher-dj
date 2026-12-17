@@ -55,6 +55,7 @@ export async function ldAufbau(t, { deck = false, frames = {}, katalogLoop, cont
   const zugang = { ...z.zugang, offen: () => {
     if (!o.offen) return null;
     const r = z.zugang.offen();
+    if (o.slug && r) return { ...r, slug: o.slug };   // o.slug: the open project is another one now (same container, other slug)
     return o.fremd && r ? { ...r, projekt: { ...r.projekt, live: undefined } } : r;
   } };
   const bereich = loopdeckBereich(z.ctx, zugang, {
@@ -68,5 +69,5 @@ export async function ldAufbau(t, { deck = false, frames = {}, katalogLoop, cont
   const spuren = () => z.projekt().spuren.filter((s) => s.zellen);
   const zelle = (sp, zl) => spuren()[sp - 1]?.zellen[zl - 1] ?? null;
   const undo = () => z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas');
-  return { ...z, o, bereich, loops, module, ordner, wavs, spuren, zelle, undo };
+  return { ...z, o, bereich, bereichZugang: zugang, loops, module, ordner, wavs, spuren, zelle, undo };
 }

@@ -10,7 +10,7 @@
 //   Fix-Runde 1: stopp_dann_plan (F1/Q1), fruehansatz (F3), ziel_ohne_start und kern_abbruch (Q2/Q3), allokation (Q4);
 //   negativ mit Vorlauf 4096/4097 (F3) und Faktor 52/128 (F4), ereignis_in_vorlage mit Grenze 0,0408 (F2)
 //   Fix-Runde 2: band_scan (F3-R1), restzone (Q2-R1), knopf_vorlage (Doppel-1), rampe_bremst (Rampe-1), kern_hand_stopp und
-//   ziel_ohne_start_tempi (Q2-1, Test-1, Q3-N1); allokation mit frühem Ansatz und Selbstfall (Test-2); negativ 59,5 BPM (F4-N1)
+//   ziel_ohne_start_tempi (Q2-1, Test 1, Q3-N1); allokation mit frühem Ansatz und Selbstfall (Test 2); negativ 59,5 BPM (F4-N1)
 //   diag_ct BPM: Diagnose, nicht Teil der Suite
 #include <algorithm>
 #include <cmath>

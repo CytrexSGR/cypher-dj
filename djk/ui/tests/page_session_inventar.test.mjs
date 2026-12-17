@@ -25,7 +25,7 @@ const ZEILEN = [
   ['strudel-strip', 'the strip of every stream', () => enthaelt('strudel_module.js', "zug.className = 'zug'", 'zeigeSlotRegler', 'PAN')],
   ['strudel-device', 'device window button of a stream', () => enthaelt('strudel_module.js', 'data-strom-geraete')],
   ['strudel-plus', '+ STREAM picker', () => enthaelt('strudel_module.js', 'data-strom-plus', '+ STREAM')],
-  ['strudel-head', 'record length chips, REC and the target row into the loop decks (one row of four tracks plus the deck switch)', () => enthaelt('index.html', 'id="rec-knopf"', 'data-recbeats="1"', 'data-nachdeck', 'data-recziel="1:1"', 'data-recziel="1:4"')],
+  ['strudel-head', 'record length chips and REC', () => enthaelt('index.html', 'id="rec-knopf"', 'data-recbeats="1"')],
   ['bands', 'track bands (automation lanes) of a stream', () => {
     enthaelt('strudel_module.js', 'class="spurbaender"', 'bindeSpurbandZeile');
     enthaelt('track_tape_view.js', 'export function bindeSpurbandZeile', 'export function bindeSpurbaender');
@@ -35,7 +35,7 @@ const ZEILEN = [
   ['band-poll', 'the poll and playhead of the track bands', () => enthaelt('track_tape_view.js', 'export function setzeBandSichtbar')],
   ['master-db', 'the master level number', () => enthaelt('index.html', 'data-pegelzahl="master"')],
   ['master-strip', 'MASTER level, GLUE, PFL, FX assign 1 2 3', () => enthaelt('index.html', 'data-pfad="master/pegel"', 'data-pfad="master/kleber"', 'data-pfad="master/pfl"', 'data-fxzuweisung="1" data-kanal="master"', 'data-fx3-alle')],
-  ['seq-places', 'SEQ place nodes: PLAY, large view, widths, hide empty, open in PRODUCTION, + pattern, LOAD MODULE, CLEAR', () => enthaelt('seq_view.js', 'sq-spiel', 'sq-gross', 'sq-breite', 'sq-leer-aus', 'sq-produktion', 'sq-neu', 'sq-modul', 'sq-leeren', "'seqplatz deckflaeche'")],
+  ['seq-places', 'SEQ place nodes: PLAY, large view, widths, hide empty, open in PRODUCTION, + pattern, LOAD MODULE, CLEAR', () => enthaelt('seq_view.js', 'sq-spiel', 'sq-gross', 'baueBereichWahl', 'sq-leer-aus', 'sq-produktion', 'sq-neu', 'sq-modul', 'sq-leeren', "'seqplatz deckflaeche'")],
   ['seq-scenes', 'SEQ scene keys stay in the header', () => assert.match(lies('index.html'), /<header id="kopf">[\s\S]*id="seq-szenen"[\s\S]*<\/header>/)],
   ['header', 'view buttons, PAIR TABLET, PHONES, DJ FX toggle, Cypher keys, connection dots', () => enthaelt('index.html', 'id="kopplung-knopf"', 'class="kopfmix"', 'id="fx"', 'id="t-stopp"', 'id="v-kern"', 'class="uhr"')],
   ['bottom', 'library, effects dock, instruments, presets, controllers', () => enthaelt('index.html', 'id="bestand"', 'id="live-dock"', 'id="instrumente"', 'id="register"')],

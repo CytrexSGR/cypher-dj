@@ -105,7 +105,7 @@ function waehleFilter(f) {
 }
 // Der Typ-Knopf des gezeigten Typs ist markiert; in der Listenansicht keiner
 export function markiereTyp() {
-  for (const x of $$('[data-typ]')) x.classList.toggle('an', !stz.liste && x.dataset.typ === stz.typ);
+  for (const x of $$('[data-typ]')) { const an = !stz.liste && x.dataset.typ === stz.typ; x.classList.toggle('an', an); x.setAttribute('aria-selected', String(an)); }
   // Filterleiste je Typ (S3-Concern): nur die Felder des Typs, der Rest wird zurückgesetzt und verschwindet, nie unsichtbar wirksam.
   // In der Listenansicht gelten keine Filter: Leiste weg, Zustand bleibt für die Rückkehr.
   $('#lib-suche').closest('.lib-filter').hidden = !!stz.liste;
@@ -198,7 +198,7 @@ async function zeichneListen(nav, nr) {
       const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = e.name; k.firstChild.replaceWith(nm);   // lange Namen kürzen, ✎ und ✕ bleiben erreichbar
       k.title = e.name;
       for (const [zeichen, titel, tun] of [['✎', 'Rename', () => benenneListe(e, k)], ['✕', 'Move to the trash', () => loescheListe(e)]]) {
-        const b = document.createElement('button'); b.className = 'st-mini'; b.textContent = zeichen; b.title = titel; b.setAttribute('aria-label', `${titel} ${e.name}`);
+        const b = document.createElement('button'); b.className = 'st-mini tb tb-klein'; b.textContent = zeichen; b.title = titel; b.setAttribute('aria-label', `${titel} ${e.name}`);
         b.addEventListener('click', (ev) => { ev.stopPropagation(); tun(); });
         k.append(b);
       }
@@ -313,7 +313,7 @@ export async function ladeListe() {
       ['hoch', '↑', 'Move up', () => verschiebePosten(p.id, idx - 1), idx === 0],
       ['runter', '↓', 'Move down', () => verschiebePosten(p.id, idx + 1), idx === ids.length - 1],
       ['raus', '✕', 'Remove from the list', () => entfernePosten(p.id), false]]) {
-      const b = document.createElement('button'); b.className = `laden ${klasse}`; b.textContent = zeichen; b.title = titel; b.disabled = aus;
+      const b = document.createElement('button'); b.className = `laden tb tb-klein ${klasse}`; b.textContent = zeichen; b.title = titel; b.disabled = aus;
       b.addEventListener('click', tun); td.append(b);
     }
     tr.draggable = true;

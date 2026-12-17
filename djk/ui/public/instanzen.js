@@ -27,6 +27,22 @@ export function hinweisText(h) {
   const kurz = (x) => x.replace(/^Strudel: (\[\w+\]: )?/, '');
   return l.length === 0 ? '' : l.length === 1 ? kurz(l[0]) : `${kurz(l[0])} +${l.length - 1}`;
 }
+/** The sound names of the playing pattern that the kit of a stream does not know, as one line: "unknown sound: nope", "unknown sounds: a, b, c +2" (at most three
+ *  names, then "+n"). Empty for no names. */
+export function unbekanntText(namen) {
+  const l = Array.isArray(namen) ? namen : [];
+  if (l.length === 0) return '';
+  return `unknown sound${l.length === 1 ? '' : 's'}: ${l.slice(0, 3).join(', ')}${l.length > 3 ? ` +${l.length - 3}` : ''}`;
+}
+/** Pure: the unknown names of `status` (status.json of the stream process: `unbekannt` with the number `unbekannt_muster` of the pattern it was found in,
+ *  like `taub`). A report that names another pattern than the playing one (`status.nr`) is stale; a report without a number is taken as it stands.
+ *  Text only, no empty names, each name once. */
+export function unbekanntVon(status) {
+  const l = status?.unbekannt;
+  if (!Array.isArray(l)) return [];
+  if (Number.isFinite(status.unbekannt_muster) && status.unbekannt_muster !== status.nr) return [];
+  return [...new Set(l.filter((x) => typeof x === 'string' && x !== ''))];
+}
 export function musterEditorHtml(n) {
   return `<textarea class="muster-feld" spellcheck="false" autocomplete="off" placeholder='${PLATZHALTER[n] ?? 's("bd*4")'}' aria-label="${stromName(n)} pattern (Ctrl+Enter plays from the next bar)"></textarea>`
     + '<div class="musterzeile">'
@@ -44,11 +60,20 @@ export function neueInstanz(w) {
   const zeigeAuto = (an) => { const k = q('.muster-auto'); k.classList.toggle('an', an); k.setAttribute('aria-pressed', String(an)); };
   const zeigeFehler = (t) => { q('.muster-fehler').textContent = t; q('.muster-fehler').className = 'muster-fehler fehler'; i.fehler = true; i.satzPlay = false; };
   const zeigeOk = (t) => { q('.muster-fehler').textContent = t; q('.muster-fehler').className = 'muster-fehler ok'; i.fehler = false; i.satzPlay = false; };
-  // Strudel warnings: they belong to the pattern the last write set (the pattern plays, so this is no error); the next write replaces or clears them
-  const zeigeHinweise = (h) => {
-    const t = hinweisText(h), z = q('.muster-hinweis');
+  // Strudel warnings: they belong to the pattern the last write set (the pattern plays, so this is no error); the next write replaces or clears them.
+  // The same line also says which sound names of the playing pattern the kit does not know (status.unbekannt, from the stream process): that part follows the status.
+  let schreibHinweise = [], unbekannt = [];
+  const zeichneHinweis = () => {
+    const z = q('.muster-hinweis'), u = unbekanntText(unbekannt), w = hinweisText(schreibHinweise);
+    const t = [w, u].filter(Boolean).join(' · ');
     z.textContent = t; z.hidden = t === '';
-    if (t === '') z.removeAttribute('title'); else z.setAttribute('title', h.filter((x) => typeof x === 'string' && x !== '').join('\n'));
+    if (t === '') z.removeAttribute('title'); else z.setAttribute('title', [...schreibHinweise, ...(u ? [u] : [])].join('\n'));
+  };
+  const zeigeHinweise = (h) => { schreibHinweise = Array.isArray(h) ? h.filter((x) => typeof x === 'string' && x !== '') : []; zeichneHinweis(); };
+  const zeigeUnbekannt = (status) => {
+    const neu = unbekanntVon(status);
+    if (neu.join('\n') === unbekannt.join('\n')) return;
+    unbekannt = neu; zeichneHinweis();
   };
   // The hint is gone with the pattern it belonged to: a refused write, a foreign write, REVERT and take over (the server keeps no hint: a reloaded page starts clear)
   const loescheHinweise = () => zeigeHinweise([]);
@@ -63,6 +88,7 @@ export function neueInstanz(w) {
     const neu = !i.server || s.text !== i.server.text;
     if (neu && String(s.text ?? '').trim() !== i.eigenerText) loescheHinweise();   // another writer set this pattern
     i.server = s;
+    zeigeUnbekannt(s.status);
     meldeStrom(i.strom, s.bezeichnung ?? null, s.text);
     zeigeAuto(s.autonom !== false);
     q('.muster-stand').textContent = musterStandText(s);

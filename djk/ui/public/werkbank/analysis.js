@@ -57,7 +57,7 @@ export function bindeAnalyse(ctx, opt = {}) {
     maskierungLeer: 'No conflicts found.', maskierungAn: 'APPLY', maskierungAnTitel: 'Insert the proposed EQ stage (one undo step)', maskierungVoll: 'The chain has five stages',
     zaehme: 'TAME RESONANCES', zaehmeTitel: 'Put dynamic EQ bands (Bell, Q 8, above threshold, range -6 dB) on the resonances found (one undo step)' };
   const { st, $ } = ctx;
-  const o = { quellen: quellenListe, wahl: () => st.wahl, kopfBeat: () => ctx.kopfBeat(), bereich: () => null, sperre: null, klasse: 'w-export w-analyse-auf', ort: (k) => $('kopf').append(k), ...opt };
+  const o = { quellen: quellenListe, wahl: () => st.wahl, kopfBeat: () => ctx.kopfBeat(), bereich: () => null, sperre: null, klasse: 'w-export tb w-analyse-auf', ort: (k) => $('kopf').append(k), ...opt };
   const knopf = el('button', o.klasse, 'analyse-auf', TEXT.knopf);
   knopf.type = 'button'; knopf.title = TEXT.knopfTitel; knopf.disabled = true;
   if (o.attribut) knopf.setAttribute(o.attribut, 'analyse-auf');
@@ -164,7 +164,7 @@ export function bindeAnalyse(ctx, opt = {}) {
     const zeilen = (j.maskierung ?? []).map((m, i) => {
       const li = el('li', 'w-analyse-hinweis', `analyse-maskierung-${i}`, maskierungText(m));
       if (m.vorschlag) {
-        const an = el('button', 'w-effekt-knopf', `analyse-maskierung-an-${i}`, TEXT.maskierungAn); an.type = 'button'; an.title = TEXT.maskierungAnTitel;
+        const an = el('button', 'w-effekt-knopf tb', `analyse-maskierung-an-${i}`, TEXT.maskierungAn); an.type = 'button'; an.title = TEXT.maskierungAnTitel;
         an.addEventListener('click', async () => { an.disabled = true; await ctx.aendere(`Masking: cut ${streifenName(m.vorschlag.strang_id)} at ${zahlText(m.vorschlag.hz)} Hz`, m.vorschlag.befehle); });
         li.append(' ', an);
       }
@@ -371,7 +371,7 @@ export function bindeAnalyse(ctx, opt = {}) {
     const bis = r.baender.map((b) => zahlText(b.hz)).join(', ');
     const li = el('li', 'w-analyse-hinweis', 'analyse-zaehmen', `${a.quelle.name}: dynamic cut at ${bis} Hz (Bell, Q ${r.baender[0].q}, ${r.baender[0].bereich_db} dB)`);
     if (r.befehle) {
-      const an = el('button', 'w-effekt-knopf', 'analyse-zaehmen-an', TEXT.zaehme); an.type = 'button'; an.title = TEXT.zaehmeTitel;
+      const an = el('button', 'w-effekt-knopf tb', 'analyse-zaehmen-an', TEXT.zaehme); an.type = 'button'; an.title = TEXT.zaehmeTitel;
       an.addEventListener('click', async () => { an.disabled = true; await ctx.aendere(`Tame resonances of ${a.quelle.name} at ${bis} Hz`, r.befehle); });
       li.append(' ', an);
     } else li.append(` \u2192 ${TEXT.maskierungVoll}`);
@@ -560,9 +560,9 @@ export function bindeAnalyse(ctx, opt = {}) {
     offen = true; gen += 1; antwort = null; zeichnung.spektrum = ''; zeichnung.zeitbild = ''; zeichnung.hover = null; zeichnung.rollBild = null;
     listeSchluessel = ''; wahlQuelle = null; wahlVergleich = ''; gesehenRev = st.projekt?.rev ?? null;
     live = null; liveUhr = null; liveLaeuft = false; liveFehler = ''; liveRef = { schluessel: '', messung: null }; liveAbg = null; datei = null; wegUhr = null; antwortQuelle = null;
-    const neu = el('button', 'w-effekt-knopf', 'analyse-neu', TEXT.neu); neu.type = 'button'; neu.title = 'Measure again';
+    const neu = el('button', 'w-effekt-knopf tb', 'analyse-neu', TEXT.neu); neu.type = 'button'; neu.title = 'Measure again';
     neu.addEventListener('click', () => { if (istLive()) liveReset(); else messe(); });
-    const merkenKnopf = el('button', 'w-effekt-knopf', 'analyse-ref-speichern', TEXT.merken); merkenKnopf.type = 'button'; merkenKnopf.title = TEXT.merkenTitel; merkenKnopf.disabled = true;
+    const merkenKnopf = el('button', 'w-effekt-knopf tb', 'analyse-ref-speichern', TEXT.merken); merkenKnopf.type = 'button'; merkenKnopf.title = TEXT.merkenTitel; merkenKnopf.disabled = true;
     merkenKnopf.addEventListener('click', oeffneMerken);
     leiste.append(neu, merkenKnopf);
     const kopf = el('div', 'w-analyse-kopf');
@@ -579,7 +579,7 @@ export function bindeAnalyse(ctx, opt = {}) {
     const reihe = el('div', 'w-analyse-speichern', 'analyse-ref-reihe'); reihe.hidden = true;
     const name = el('input', 'w-analyse-name', 'analyse-ref-name'); name.type = 'text'; name.placeholder = TEXT.namePlatz; name.maxLength = 80;
     const rolle = el('select', 'w-analyse-wahl', 'analyse-ref-rolle');
-    const ok = el('button', 'w-effekt-knopf', 'analyse-ref-ok', TEXT.ok), abbruch = el('button', 'w-effekt-knopf', 'analyse-ref-abbruch', TEXT.abbruch);
+    const ok = el('button', 'w-effekt-knopf tb', 'analyse-ref-ok', TEXT.ok), abbruch = el('button', 'w-effekt-knopf tb', 'analyse-ref-abbruch', TEXT.abbruch);
     ok.type = 'button'; abbruch.type = 'button';
     reihe.append(name, rolle, ok, abbruch);
     const spektrum = el('canvas', 'w-analyse-spektrum', 'analyse-spektrum'), lesung = el('div', 'w-analyse-lesung', 'analyse-lesung', TEXT.hoverLeer);
@@ -599,7 +599,7 @@ export function bindeAnalyse(ctx, opt = {}) {
     const zahlen = el('table', 'w-analyse-zahlen', 'analyse-zahlen'), hinweise = el('ul', 'w-analyse-hinweise', 'analyse-hinweise');
     const bereich = el('div', 'w-analyse-bereich', 'analyse-bereich', ''); bereich.title = 'The bars of the project this measurement covers';
     const abschnitt = (t, ...k) => { const s = el('section', 'w-analyse-abschnitt'); s.append(el('h4', undefined, undefined, t), ...k); return s; };
-    const maskierung = el('ul', 'w-analyse-hinweise', 'analyse-maskierung'), maskierungKnopf = el('button', 'w-effekt-knopf', 'analyse-maskierung-suchen', TEXT.maskierungSuche);
+    const maskierung = el('ul', 'w-analyse-hinweise', 'analyse-maskierung'), maskierungKnopf = el('button', 'w-effekt-knopf tb', 'analyse-maskierung-suchen', TEXT.maskierungSuche);
     maskierungKnopf.type = 'button'; maskierungKnopf.title = TEXT.maskierungTitel;
     const abgleichInhalt = el('div', 'w-analyse-ref');
     const abgleich = abschnitt(TEXT.abgleich, abgleichInhalt); abgleich.setAttribute('data-w', 'analyse-abgleich'); abgleich.hidden = true;

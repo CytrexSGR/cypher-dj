@@ -53,6 +53,9 @@ export function vorhoeerKlientVorgabe(repo: string, i: string, log?: (z: Record<
     name: VORHOERER_NAME, instanz: i, port: vorhoererPort(i) + 5, log }) as unknown as Klient;
 }
 
+/** ohneKanten: the previewer feeds no kern input (the Hoerbank speaker previewer plays straight into the master sink): no edges file is read or written */
+export interface VorhoerOptionen { kopfhoererDa: () => Promise<boolean>; kernNurCue: () => boolean; klient: () => Klient; kantenDatei: string; instanz: string; ohneKanten?: boolean }
+
 export class Vorhoeren {
   private k: Klient | null = null;
   private start: Promise<void> | null = null;
@@ -63,8 +66,8 @@ export class Vorhoeren {
   private nr = 0;                 // Anfrage-Nummer: eine neuere Anfrage (oder stopp) überholt jede ältere (B1)
   private lade: Promise<void> = Promise.resolve();   // der Vorhörer lädt eine Datei zur Zeit: Anfragen stellen sich hinten an
   private laeuft = false;   // eigene Wahrheit über „spielt": der Klient meldet bei Loops kurz vor B fälschlich ended (m5)
-  private readonly o: { kopfhoererDa: () => Promise<boolean>; kernNurCue: () => boolean; klient: () => Klient; kantenDatei: string; instanz: string };
-  constructor(o: { kopfhoererDa: () => Promise<boolean>; kernNurCue: () => boolean; klient: () => Klient; kantenDatei: string; instanz: string }) { this.o = o; }
+  private readonly o: VorhoerOptionen;
+  constructor(o: VorhoerOptionen) { this.o = o; }
 
   // F3: Lesen-Ändern-Ersetzen der Kanten-Datei unter flock auf ihrem Ordner. djk-instrumente hängt Wirt-Zeilen unter derselben Sperre an
   // (`flock <ordner>`), damit keine Zeile zwischen Lesen und rename verloren geht. flock statt Lockdatei: der Kernel gibt die Sperre
@@ -74,7 +77,7 @@ export class Vorhoeren {
     await lauf('flock', ['-x', '-w', '5', path.dirname(this.o.kantenDatei), 'sh', '-c', skript, 'sh', ...args], { timeout: 8000 });
   }
   private async kantenWeg(): Promise<void> {   // Vorhörer-Kanten aus der Datei, damit kein Kern (auch kein alter) sie nachverbindet. Atomar: Temp + rename (M2)
-    if (!fs.existsSync(this.o.kantenDatei)) return;
+    if (this.o.ohneKanten || !fs.existsSync(this.o.kantenDatei)) return;
     const muster = kantenZeilen(this.o.instanz).flatMap((z) => ['-e', z]);
     await this.unterSperre('d=$1; shift; grep -vxF "$@" "$d" > "$d.tmp"; [ $? -le 1 ] || exit 1; mv "$d.tmp" "$d"', this.o.kantenDatei, ...muster);
   }
@@ -87,7 +90,8 @@ export class Vorhoeren {
     this.kopf = { wert: await this.o.kopfhoererDa(), bis: Date.now() + 1000 };
     return this.kopf.wert;
   }
-  private async kanten(): Promise<void> {   // Kern verbindet nach Neustarts nach (main.cpp lade_kanten_datei); jede Zeile nur einmal, unter derselben Sperre
+  private async kanten(): Promise<void> {
+    if (this.o.ohneKanten) return;   // Kern verbindet nach Neustarts nach (main.cpp lade_kanten_datei); jede Zeile nur einmal, unter derselben Sperre
     fs.mkdirSync(path.dirname(this.o.kantenDatei), { recursive: true });
     await this.unterSperre('d=$1; shift; for z in "$@"; do grep -qxF -- "$z" "$d" 2>/dev/null || printf \'%s\\n\' "$z" >> "$d"; done', this.o.kantenDatei, ...kantenZeilen(this.o.instanz));
   }

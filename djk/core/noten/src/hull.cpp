@@ -1,6 +1,6 @@
 // The envelope reading of the pitch edit (BERICHT_teilton2.md section 8, B step 9): the amplitudes of the partials of the moved pitch,
 // read from the old amplitudes across the harmonic index. ONE place, so that a later improvement of the envelope replaces only this
-// file. A port of the amplitude part of `_umrechnen` of m21_k_teilton.py (phase "index", energy kept, falling spectrum continued below the
+// file. A port of the amplitude part of `_umrechnen` of m21_k_teilton.py (ENV_LESEN "pchip"; phase "index", energy kept, falling spectrum continued below the
 // first partial).
 #include <algorithm>
 #include <cmath>
@@ -58,12 +58,15 @@ void leseHuelle(const Teiltoene& t, int kanal, int frame, double faktor, std::ve
   const double boden = std::max(amax * 1e-6, 1e-30);
   std::vector<double> lg(static_cast<size_t>(kk));
   for (int k = 0; k < kk; ++k) lg[static_cast<size_t>(k)] = std::log(std::max(a[static_cast<size_t>(k)], boden));
-  // slopes of ln A per index step at the valid partials: central differences inside, one sided at both ends, zero for a single partial
+  // slopes of ln A per index step at the valid partials (PCHIP, Fritsch and Carlson): inside, the harmonic mean of the two secant slopes
+  // when they have the same sign and zero at a local extremum, so that the read never leaves the range of its two neighbouring partials
+  // (the Catmull-Rom slope of teilton-2 overshot them by up to 3 dB); one sided secant at both ends, zero for a single partial
   auto steigung = [&](int i) -> double {
     if (nv < 2 || i < 0 || i >= nv) return 0.0;
     if (i == 0) return lg[1] - lg[0];
     if (i == nv - 1) return lg[static_cast<size_t>(i)] - lg[static_cast<size_t>(i - 1)];
-    return 0.5 * (lg[static_cast<size_t>(i + 1)] - lg[static_cast<size_t>(i - 1)]);
+    const double d0 = lg[static_cast<size_t>(i)] - lg[static_cast<size_t>(i - 1)], d1 = lg[static_cast<size_t>(i + 1)] - lg[static_cast<size_t>(i)];
+    return d0 * d1 > 0.0 ? 2.0 * d0 * d1 / (d0 + d1) : 0.0;
   };
   // the slope of a falling start (a1 > a2) continues below the first partial
   const double a1 = a[0], a2 = a[static_cast<size_t>(std::min(1, kk - 1))];

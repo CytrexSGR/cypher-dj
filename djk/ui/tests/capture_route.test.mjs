@@ -7,7 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { Router } from '../http/router.ts';
 import { json } from '../http/transport.ts';
-import { mitschnittBereich } from '../areas/mitschnitt/area.ts';
+import { mitschnittBereich, beatBeiSample } from '../areas/mitschnitt/area.ts';
 import { tmpOrdner } from './support/kit_build.mjs';
 
 const GUT = `#!/bin/sh
@@ -78,7 +78,7 @@ async function stapel(t, o = {}) {
   const log = [];
   const bau = () => mitschnittBereich({ log: (z) => log.push(z) }, {
     ordner: () => path.join(d, 'aufnahmen'), zustandsDatei: path.join(d, 'shm', 'mitschnitt.json'), programm: () => skript,
-    instanz: 'c', kernDa: () => kern, laeufer, ...(o.haken ?? {}), anlaufMs: 300, stoppWarteMs: 3000, jetzt: () => new Date(2026, 10, 23, 14, 5, 9),
+    instanz: 'c', kernDa: () => kern, laeufer, ...(o.haken ?? {}), anlaufMs: 300, stoppWarteMs: 3000, jetzt: () => new Date(2026, 10, 23, 14, 5, 9), startSidecarMs: 150, ...(o.extra ?? {}),
   });
   const server = (bereich) => {
     const router = new Router();
@@ -301,4 +301,62 @@ test('a throwing hook does not break start or stop, and without hooks the answer
   const z = await s.post('/mitschnitt/stopp');
   assert.deepEqual([z.code, z.j.sekunden], [200, 10]);
   assert.ok(s.log.some((l) => l.typ === 'mitschnitt_haken_fehler'));
+});
+
+// A recorder double that writes the start sidecar like cypherdj-setmitschnitt does (after `$SPAET` seconds), then runs until the stop file appears.
+const MIT_START = `#!/bin/sh
+while [ $# -gt 0 ]; do case $1 in --aus) A=$2; shift 2;; --stopp) S=$2; shift 2;; *) shift;; esac; done
+printf RIFF > "$A"
+sleep \${SPAET:-0.1}
+printf '{"s0":96000,"start_unix_ns":1,"rate":48000}' > "$A.start.json.teil"; mv "$A.start.json.teil" "$A.start.json"
+while [ ! -e "$S" ]; do sleep 0.05; done
+printf '{"datei":"x","frames":480000,"ok":true,"ereignisse":[]}' > "$A.json"
+`;
+
+test('beatBeiSample: segment formula before and after the stamp, with a ramp; unusable stamps give null', () => {
+  const uhr = { sample: 480000, beat: 20, bpm: 120 };
+  assert.ok(Math.abs(beatBeiSample(uhr, 480000) - 20) < 1e-12);
+  assert.ok(Math.abs(beatBeiSample(uhr, 480000 + 48000) - 22) < 1e-9, 'one second later at 120 BPM = two beats');
+  assert.ok(Math.abs(beatBeiSample(uhr, 480000 - 24000) - 19) < 1e-9, 'half a second before');
+  const rampe = { sample: 0, beat: 0, bpm: 120, bpm_pro_s: 6 };   // 120 + 6 t: beat(2 s) = (240 + 12) / 60
+  assert.ok(Math.abs(beatBeiSample(rampe, 96000) - 4.2) < 1e-9);
+  assert.ok(beatBeiSample(null, 1) === null);
+  assert.ok(beatBeiSample({ sample: NaN, beat: 1, bpm: 120 }, 1) === null);
+});
+
+test('start answers s0 and beat_start of the file\'s first sample, not of the moment of the answer', async (t) => {
+  // clock stamp 1 s (48000 samples) after s0 = 96000 at 120 BPM: the file starts 2 beats before the stamp's beat
+  const s = await stapel(t, { skript: MIT_START, extra: { uhr: () => ({ sample: 144000, beat: 50, bpm: 120 }) } });
+  const a = await s.post('/mitschnitt/start', { name: 'beat' });
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.equal(a.j.s0, 96000);
+  assert.ok(Math.abs(a.j.beat_start - 48) < 1e-9, `beat_start ${a.j.beat_start}`);
+  assert.equal(fs.existsSync(`${a.j.datei}.start.json`), true);
+  await s.post('/mitschnitt/stopp');
+});
+
+test('start without a core clock answers s0 only; a recorder that writes no sidecar in time answers neither, and still starts', async (t) => {
+  const ohneUhr = await stapel(t, { skript: MIT_START });
+  const a = await ohneUhr.post('/mitschnitt/start', { name: 'ohne-uhr' });
+  assert.deepEqual([a.code, a.j.s0, 'beat_start' in a.j], [200, 96000, false]);
+  await ohneUhr.post('/mitschnitt/stopp');
+  const spaet = await stapel(t, { skript: MIT_START, extra: { uhr: () => ({ sample: 144000, beat: 50, bpm: 120 }) } });
+  process.env.SPAET = '1';
+  try {
+    const b = await spaet.post('/mitschnitt/start', { name: 'spaet' });
+    assert.deepEqual([b.code, b.j.ok, 's0' in b.j, 'beat_start' in b.j], [200, true, false, false]);
+  } finally { delete process.env.SPAET; }
+  assert.equal((await spaet.stand()).j.laeuft, true);
+  await spaet.post('/mitschnitt/stopp');
+});
+
+test('a start sidecar left over from an earlier recording is removed before the start and blocks the name', async (t) => {
+  const s = await stapel(t, { skript: GUT });
+  const ordner = path.join(s.d, 'aufnahmen');
+  fs.mkdirSync(ordner, { recursive: true });
+  fs.writeFileSync(path.join(ordner, 'alt.wav.start.json'), '{"s0":1}');   // a crashed recording: no end file, no wav
+  const a = await s.post('/mitschnitt/start', { name: 'alt' });
+  assert.equal(a.j.datei, path.join(ordner, 'alt-2.wav'), 'the name is not reused');
+  assert.ok(!('s0' in a.j), 'the double writes no sidecar, so the old s0 must not leak into the answer');
+  await s.post('/mitschnitt/stopp');
 });

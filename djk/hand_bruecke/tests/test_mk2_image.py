@@ -89,3 +89,10 @@ def test_step_mode_leaves_steps_beyond_the_cell_blank_and_pages():
 def test_empty_stand_draws_without_error():
     links, rechts = G.bilder(sicht(None))
     assert hat_pixel(links, 0, 0, 256, 14) and not hat_pixel(rechts, 0, 0, 256, 64)
+
+
+def test_rawline_title_shows_the_type_name():
+    assert G.TYPEN["rawline"] == "RAWLINE"
+    links, _ = G.bilder(sicht(stand("rawline", 1)))
+    assert hat_pixel(links, 0, 0, 256, 14)
+    assert hat_pixel(links, 0, 16, 62, 28) and not hat_pixel(links, 64, 16, 126, 28)     # the one track only

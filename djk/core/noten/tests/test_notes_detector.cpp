@@ -66,7 +66,7 @@ int main() {
     PRUEF(static_cast<double>(konfNah) / static_cast<double>(nf) >= 0.99);
     ++geprueft;
   }
-  PRUEF(geprueft == index["items"].size() && geprueft == 11);
+  PRUEF(geprueft == index["items"].size() && geprueft == 12);
 
   // silence: every frame unvoiced; noise: at most 2 percent voiced
   {

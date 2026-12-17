@@ -55,7 +55,7 @@ export function baueSpaceKopf(host, kz, { strangId, insertId, panel, beiGetausch
   const taste = (e) => { if (e.key === 'Escape' && wahl) { e.stopPropagation(); zuMachen(); } };
   const zeichneWahl = (pk) => {
     if (wahl !== pk.el) return;
-    const kopf = `<div class="fp-ir-kopf"><span>Impulse response: a file of a sample folder (up to 2 s are used)</span><button type="button" class="fp-knopf-klein" data-ir="zu">CLOSE</button></div>`;
+    const kopf = `<div class="fp-ir-kopf"><span>Impulse response: a file of a sample folder (up to 2 s are used)</span><button type="button" class="fp-knopf-klein tb tb-klein" data-ir="zu">CLOSE</button></div>`;
     let inhalt;
     if (pk.wurzel === null) {
       inhalt = pk.wurzeln === null ? 'Reading...' : pk.wurzeln.length === 0 ? 'No sample folders yet: add one in the workbench shelf (SOURCES).'

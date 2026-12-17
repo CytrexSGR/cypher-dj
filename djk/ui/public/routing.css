@@ -15,7 +15,7 @@
 .p-arr-punkte { display: inline-flex; gap: 3px; flex: none; }
 .p-punkt { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
 .p-punkt[hidden] { display: none; }
-.p-punkt--arm { background: #e5484d; }
+.p-punkt--arm { background: var(--tb-rec, #ff4d4d); }
 .p-punkt--solo { background: #e0a33e; }
 .p-punkt--stumm { background: #6b7080; }
 .p-punkt--lane { background: var(--a, #2fd6c3); }

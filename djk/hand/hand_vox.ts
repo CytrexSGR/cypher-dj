@@ -1,5 +1,6 @@
 // The hand tool `vox` (plan P3-vox, task 2): word transcripts of a vocal file and loops made from its takes (routes /vox/*, areas/sampler/vox_routes.ts).
 import { type Json, http, zahl, isObj, type Werkzeug, fehlerAntwort } from './hand_core.ts';
+import { langText } from './commands_help.ts';
 
 const AKTIONEN = ['transkript', 'regionen', 'woerter', 'loop'] as const;
 const BEATS = [4, 8, 16, 32];
@@ -12,7 +13,9 @@ const query = (d: Record<string, string | number | undefined>): string => {
 const mitText = (r: { code: number; j: Json }): { code: number; j: Json; text?: string } => (r.code === 200 && typeof r.j.text === 'string' ? { ...r, text: r.j.text } : r);
 
 export const WERKZEUGE_VOX: Werkzeug[] = [
-  { name: 'vox', description: 'VOX: the words of a vocal file and loops made from its takes. Works on an absolute audio file path (a vocals stem, a recording) inside the folders the page may read. '
+  { name: 'vox', description: langText('vox',
+      'VOX: the words of a vocal file and loops made from its takes. Works on an absolute audio file path (a vocals stem, a recording) inside the folders the page may read. aktion transkript {pfad, sprache?, neu?} = transcribe the file with whisper (large-v3, local GPU, region by region; takes about 20 s for 6 minutes of vocals, at most 4 min) and store the transcript by the sha256 of the file; the second call for the same file answers from the cache (aus_cache true) unless neu is true. aktion: transkript | regionen | woerter | loop.',
+      'VOX: the words of a vocal file and loops made from its takes. Works on an absolute audio file path (a vocals stem, a recording) inside the folders the page may read. '
     + 'aktion transkript {pfad, sprache?, neu?} = transcribe the file with whisper (large-v3, local GPU, region by region; takes about 20 s for 6 minutes of vocals, at most 4 min) and store the transcript by the sha256 of the file; '
     + 'the second call for the same file answers from the cache (aus_cache true) unless neu is true; sprache auto (default) or a code such as en, de. Answers one line (file, seconds, language, words, doubtful words, regions, model, time, cache) and the first 10 regions. '
     + 'Words with a low confidence at a low level are marked "?" (doubtful: whisper invents text in breaths and noise; the word and loop cuts ignore them). '
@@ -24,7 +27,7 @@ export const WERKZEUGE_VOX: Werkzeug[] = [
     + 'name: a-z, 0-9, _ and -, 1 to 32 characters; an existing name is refused. schneiden (wort, pause or raster) cuts the new loop at once with the sampler and answers the cut id (schnitt) and the slice count; a refused cut leaves the loop and says why (schnitt_fehler). '
     + 'The loop is then in the library: sampler neu {quelle {art loop, ref name}} or a module slot can load it. '
     + 'Refused: pfad_ausserhalb (403), pfad_fehlt (404), transkript_fehlt (404: regionen, woerter and loop need transkript first), modell_fehlt and paket_fehlt (503, nothing is downloaded), keine_gpu and gpu_belegt (409, no waiting), '
-    + 'vox_laeuft (429, one transcript at a time), zeitlimit (504), loop_vorhanden (409), take_ungueltig (400), argument_ungueltig (400, also locally without a request), ki_gestoppt (Stop Cypher).',
+    + 'vox_laeuft (429, one transcript at a time), zeitlimit (504), loop_vorhanden (409), take_ungueltig (400), argument_ungueltig (400, also locally without a request), ki_gestoppt (Stop Cypher).'),
     inputSchema: { type: 'object', required: ['aktion'], properties: {
       aktion: { type: 'string', enum: [...AKTIONEN] },
       pfad: { type: 'string', description: 'absolute path of the audio file (home, /media/<user> or /mnt); regionen and woerter may name sha instead' },

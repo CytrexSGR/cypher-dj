@@ -52,6 +52,10 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   sendung: { ...S, aktionen: { ziele: L, stand: L, verlauf: L } },
   // OBS next to the studio: the state is a read; the stream, the recording and the scene are writes (the page's OBS switch gates an agent's stream start)
   obs: { ...S, aktionen: { stand: L } },
+  // the settings: lesen is a read; setzen writes a setting file line (the page refuses what only the person may change, with nur_mensch)
+  einstellungen: { ...S, aktionen: { lesen: L } },
+  // the listening bench: state is a read, start and control change the queue and play a preview (the guard keeps speakers off a live set); the verdicts are a read
+  hoerbank: { ...S, aktionen: { stand: L } }, hoerbank_urteile: L,
   // the live ear: lesen reads the timeline; start spends money and may start a recording (a new file, never overwrites), stopp ends it
   ohr: { ...S, aktionen: { lesen: L } },
   // the counter per voice: the read is a read, the four actions (rolle, gelobt, zu_viel, faktor) are writes of the class the stream write has
@@ -111,6 +115,7 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
     lesendePost: ['/klang'],
   },
   proj_dateien: { ...L, aktionen: { finden: L, relink: S, aufraeumen: loescht('removes unused files from the project folder') } },
+  rack: { ...S, aktionen: { zeige: L, aehnlich: L } },
   kits: { ...S, aktionen: { liste: L, loeschen: loescht('deletes a drum kit of the person\'s library') } },
   analyse_referenz: {
     ...S,

@@ -6,7 +6,9 @@
 // Sources: befehle_gesamt = keys of the command registry (ui/project/commands.ts); befehle_main = the historic NAMEN_MAIN list in
 // commands_table.test.mjs (a frozen list: its length changes only when someone edits that list); hand_werkzeuge = tool entries in hand/hand.ts
 // (read only, the same count hand_presets.test.mjs takes); routen = router table and probe size in ui/tests/support/routen_golden.json
-// (written by routes_golden.test.mjs from the real router, so run the route golden first).
+// (written by routes_golden.test.mjs from the real router, so run the route golden first); routen_nur_agent = registrations with a
+// `nurAgent: '...'` mark (ui/**/*.ts, not router.ts); ui_luecken = lines of djk/tools/ui_luecken.txt (the frozen list of routes without a UI caller,
+// ui/tests/ui_aufrufer_pflicht.test.mjs): both are meant to move, ui_luecken only down.
 // Doc numbers: a count in a document is wrapped as `<!-- zahl:KEY -->120<!-- /zahl -->` (KEY = a key of the json). --schreiben fills every marker
 // of ZAHL_DOKUMENTE from the json; the compare mode names a stale one. The public export strips the markers (docs/veroeffentlichung/export.py). A German source
 // with an English copy under docs/veroeffentlichung/englisch/ gets the same digits there and the new sha256 in the copy's first line (the text stays as it is).
@@ -17,6 +19,18 @@ import { fileURLToPath } from 'node:url';
 
 const DJK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const JSON_DATEI = path.join(DJK, 'tests', 'zaehlstaende.json');
+
+// every .ts file under djk/ui except tests, node_modules and the router's own definition
+function nurAgentMarken(ordner) {
+  let n = 0;
+  for (const e of fs.readdirSync(ordner, { withFileTypes: true })) {
+    const p = path.join(ordner, e.name);
+    if (e.isDirectory()) { if (e.name !== 'node_modules' && e.name !== 'tests' && e.name !== 'public') n += nurAgentMarken(p); }
+    else if (e.name.endsWith('.ts') && p !== path.join(DJK, 'ui', 'http', 'router.ts')) n += (fs.readFileSync(p, 'utf8').match(/\bnurAgent:\s*['"`]/g) ?? []).length;
+  }
+  return n;
+}
+const luecken = () => fs.readFileSync(path.join(DJK, 'tools', 'ui_luecken.txt'), 'utf8').split('\n').filter((z) => z.trim() && !z.startsWith('#')).length;
 
 export async function berechne() {
   const { PRO_BEFEHL } = await import(path.join(DJK, 'ui', 'project', 'commands.ts'));
@@ -34,6 +48,8 @@ export async function berechne() {
     hand_werkzeuge: hand,
     routen_tabelle: routen.tabelle.length,
     routen_probe: routen.n,
+    routen_nur_agent: nurAgentMarken(path.join(DJK, 'ui')),
+    ui_luecken: luecken(),
   };
 }
 

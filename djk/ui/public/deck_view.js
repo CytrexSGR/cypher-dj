@@ -9,6 +9,7 @@ import { filtere, zeigeReiterInfo } from './seitenrahmen.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { zeigeExport } from './live_view.js';
 import { proTaktJetzt, zeigeSchlagPunkte } from './bar_live.js';
+import { pegelAnteil, setzeBalken } from './bedien/meter.js';
 const STATUS_TEXT = ['LOADED', 'LOADED', 'PLAYING', 'LOOP', 'ROLL', 'FALLBACK'];
 
 // ---------- Aufbau ----------
@@ -75,7 +76,7 @@ export async function ladeBestand() {
     td.className = 'aktion';
     for (const n of LADE_DECKS) {
       const b = document.createElement('button');
-      b.className = `laden ${klasseLaden(n)}`;
+      b.className = `laden tb tb-klein tb-bereich ${klasseLaden(n)}`;
       b.textContent = `LOAD ${BUCHSTABE[n]}`;
       b.dataset.deck = n;
       b.addEventListener('click', () => laden(n, e));
@@ -196,9 +197,7 @@ export function zeigePegelJetzt() {
     const db = offen.get(zahl ?? el.parentElement?.dataset?.kanal);
     if (db === undefined) continue;
     if (zahl !== undefined) { el.textContent = pegelText(db); continue; }
-    const anteil = db <= -60 ? 0 : Math.min(1, (db + 60) / 60);
-    if (el.parentElement.classList.contains('senkrecht')) el.style.height = `${anteil * 100}%`;
-    else el.style.width = `${anteil * 100}%`;
+    setzeBalken(el, pegelAnteil(db));   // master meter (bedien/meter.js): -60..0 dB on the bar of a .meter
   }
 }
 const pegelHorcher = [];

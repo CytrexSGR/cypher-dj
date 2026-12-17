@@ -1,0 +1,48 @@
+{
+ "schema": 1,
+ "name": "th-kicks",
+ "klaenge": [
+  {
+   "note": 36,
+   "name": "ka",
+   "datei": "ka.f32",
+   "frames": 14743
+  },
+  {
+   "note": 37,
+   "name": "kb",
+   "datei": "kb.f32",
+   "frames": 11557
+  },
+  {
+   "note": 38,
+   "name": "kc",
+   "datei": "kc.f32",
+   "frames": 15621
+  },
+  {
+   "note": 39,
+   "name": "kd",
+   "datei": "kd.f32",
+   "frames": 15558
+  },
+  {
+   "note": 40,
+   "name": "ke",
+   "datei": "ke.f32",
+   "frames": 18805
+  },
+  {
+   "note": 41,
+   "name": "kf",
+   "datei": "kf.f32",
+   "frames": 14400
+  },
+  {
+   "note": 42,
+   "name": "kg",
+   "datei": "kg.f32",
+   "frames": 18240
+  }
+ ]
+}

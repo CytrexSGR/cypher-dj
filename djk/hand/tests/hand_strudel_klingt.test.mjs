@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const kanal = (db) => ({ n: 9, max_db: db, median_db: db });
@@ -167,7 +168,7 @@ test('the request body to the page server is unchanged', async (t) => {
 test('the tool text names klingt and ohne_messung', async (t) => {
   const { c } = await verbinde(t, {});
   const w = (await c.listTools()).tools.find((x) => x.name === 'strudel');
-  assert.match(w.description, /klingt/);
-  assert.match(w.description, /ohne_messung/);
+  assert.match(voll(w), /klingt/);
+  assert.match(voll(w), /ohne_messung/);
   assert.ok('ohne_messung' in w.inputSchema.properties);
 });

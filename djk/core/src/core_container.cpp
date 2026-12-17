@@ -57,6 +57,21 @@ void Kern::container_fuellen(int m) noexcept {
       }
       mixer_->arr_fx3_markiere(k);
     }
+    if (modul && k < MIX_QUELLEN) {   // Strudel machine W2-G: the stream send shares (room -> fx/3, delay -> fx/4), weighted like the FX 3 share, then through the strip's trim and fader
+      for (int q = 0; q < 2; ++q) {
+        if (!arr_->dj_rack_da(c + 1, q)) continue;
+        float* rl = mixer_->rack_send_eingang_l(k, q);
+        float* rr = mixer_->rack_send_eingang_r(k, q);
+        int g3 = gm0;
+        for (int i = 0; i < m; ++i) {
+          const float w = static_cast<float>(g3) * EINS;
+          rl[i] = dj_rack_->l[c][q][i] * w;
+          rr[i] = dj_rack_->r[c][q][i] * w;
+          if (g3 != zm) g3 += g3 < zm ? 1 : -1;
+        }
+        mixer_->rack_send_markiere(k, q);
+      }
+    }
   }
 }
 

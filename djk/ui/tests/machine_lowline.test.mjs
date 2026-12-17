@@ -59,7 +59,7 @@ test('a lowline machine takes no track list, and a typ outside the list is refus
   assert.equal(grund(() => lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'lowline', spuren: ['rb338'] })).grund, 'argument_ungueltig');
   const e = grund(() => lauf(live(), { befehl: 'maschine_neu', platz: 1, typ: 'bassgrid' }));
   assert.equal(e.grund, 'argument_ungueltig');
-  assert.match(e.detail, /'rb338', 'takt16', 'lowline' or 'frei' expected/);
+  assert.match(e.detail, /'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected/);
 });
 
 test('four lowline machines count four against MAX_BK_SPUREN (32), not sixteen each', () => {
@@ -88,7 +88,7 @@ test('kinds and predicates: bass has the knobs of a graph track and the overlap 
   assert.equal(artVonTyp({ typ: 'rb338' }), 'rb');
   assert.deepEqual(['rb', 'bk', 'bass'].map(hatKnoepfe), [false, true, true]);
   assert.deepEqual(['rb', 'bk', 'bass'].map(haeltUeberlappung), [true, false, true]);
-  assert.equal(SPUR_ART_WORT.bass, 'LOWLINE bass track');
+  assert.equal(SPUR_ART_WORT.bass, 'LOWLINE or RAWLINE bass track');
   // a track of a free box that plays the voice graph is bass as well; a track without a device follows the old rule of its machine type
   const spuren = [{ geraet: { art: 'intern', name: 'bk', graph: 'lowline-stimme' } }, { geraet: { art: 'intern', name: 'bk', graph: 'x' } }, {}];
   assert.deepEqual(artenVon(frei, spuren), ['bass', 'bk', 'bk']);
@@ -173,7 +173,7 @@ test('model check: a lowline machine has exactly one member track with the voice
   const mut = (f) => { const p = JSON.parse(JSON.stringify(p0)); f(p); return fehler(p); };
   assert.match(mut((p) => { p.spuren[0].geraet.graph = 'takt-stimme'; }), /lowline-stimme/);
   assert.match(mut((p) => { p.spuren[0].geraet = { art: 'intern', name: 'rb338', parameter: {} }; }), /lowline-stimme/);
-  assert.match(mut((p) => { p.gruppen[0].maschine.typ = 'x'; }), /'rb338', 'takt16', 'lowline' or 'frei' expected/);
+  assert.match(mut((p) => { p.gruppen[0].maschine.typ = 'x'; }), /'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected/);
   assert.match(mut((p) => {
     const s = JSON.parse(JSON.stringify(p.spuren[0])); s.id = 's9'; s.nr = 9; s.name = 'M1.2'; s.mzellen[0] = null; p.spuren.push(s);
   }), /exactly 1 member track/);
@@ -258,6 +258,6 @@ test('text: werte k<n> is still refused on an RB-338 unit, also in a free box, n
   const t = 'muster 1\nspur 1\nnoten a 1/16 c1\nwerte k3 1/16 .5\n';
   assert.match(leseMaschinenText(t, 'rb338', 1, ['rb']).text, /lock lanes exist on a takt16 only/);
   const f = leseMaschinenText(t, 'frei', 1, ['rb']);
-  assert.match(f.text, /lock lanes exist on a Cypher Modular track or a LOWLINE bass track only/);
+  assert.match(f.text, /lock lanes exist on a Cypher Modular track or a LOWLINE or RAWLINE bass track only/);
   assert.ok(Array.isArray(leseMaschinenText(t, 'frei', 1, ['bass'])));
 });

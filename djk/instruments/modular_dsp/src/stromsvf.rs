@@ -11,6 +11,7 @@
 //!
 //! The mode output (`aus` = `tp` or `bp`) is `StromSvf::mische`: a 10 ms linear blend, so that switching the mode never clicks.
 
+use crate::halbband::{halbband_taps, Hoch, Runter, PAARE};
 use std::f64::consts::PI;
 
 /// reference curve of the corner frequency: f_exp(pos) = F_REF_MIN * F_REF_SPANNE^pos (spec 2.2)
@@ -37,8 +38,11 @@ pub const STUETZEN: [(f64, f64); 12] = [
 /// the points. // default [D16], not measured at a device
 pub const DAEMPFUNG: [(f64, f64); 6] = [(0.0, 2.0), (0.25, 1.41), (0.5, 0.82), (0.75, 0.235), (0.85, 0.0), (1.0, -0.35)];
 
-/// Limiter of the resonance feedback `v_k * tanh(v / v_k)`; the self-oscillation settles at about this amplitude. // default [D16]
-pub const VK: f64 = 1.0;
+/// Limiter of the resonance feedback `v_k * tanh(v / v_k)`; the self-oscillation settles at about this amplitude. // default [D16], 0.4 since 2026-12-16
+/// (was 1.0): at 1.0 the resonance peak at full resonance reached 3 x the input level and drove the clamp drive and the saturator behind
+/// the filter so hard that the band below the cutoff lost about 3.5 dB against r = 0 (heard on `mono-current-full-reso`). At 0.4 the loss
+/// is 0.6 dB; below `bp` of about 0.2 (moderate resonance) the limiter is linear, the presets with r <= 0.35 differ by < -40 dB.
+pub const VK: f64 = 0.4;
 
 /// Fixed linear damping of the loop; the regenerative part is `K_FEST - d(r)` (a design constant of this block, not a [Dn] value).
 const K_FEST: f64 = 2.0;
@@ -74,92 +78,6 @@ fn tabelle_ln(p: f64) -> f64 {
     let i = STUETZEN.iter().position(|s| s.0 >= p).unwrap_or(STUETZEN.len() - 1).max(1);
     let ((x0, f0), (x1, f1)) = (STUETZEN[i - 1], STUETZEN[i]);
     f0.ln() + (f1.ln() - f0.ln()) * (p - x0) / (x1 - x0)
-}
-
-// ---------------------------------------------------------------- half-band stages
-
-/// Centre tap offset of the half-band FIR (odd). Length 2 * M + 1 = 55 taps, 28 of them non-zero besides the centre.
-const M: usize = 27;
-/// Non-zero taps h[2j - M], j = 0..=M (odd offsets only); symmetric, so only the first half is stored.
-const TAPS: usize = M + 1;
-const PAARE: usize = TAPS / 2;
-/// Length of the odd-phase history of the decimator (the centre tap reaches 14 pairs back).
-const UNGERADE: usize = (M + 1) / 2 + 1;
-
-fn bessel_i0(x: f64) -> f64 {
-    let (mut summe, mut term, mut k) = (1.0, 1.0, 1.0);
-    while term > 1e-14 * summe {
-        term *= (x / (2.0 * k)).powi(2);
-        summe += term;
-        k += 1.0;
-    }
-    summe
-}
-
-/// The half-band taps h[2j - M] for j = 0..PAARE (Kaiser window, about 70 dB stop band, DC gain of the whole filter exactly 1):
-/// the odd taps sum to 0.5, the centre tap is 0.5.
-fn halbband_taps() -> [f64; PAARE] {
-    let beta = 0.1102 * (70.0 - 8.7);
-    let mut h = [0.0; PAARE];
-    for (j, hj) in h.iter_mut().enumerate() {
-        let o = 2.0 * j as f64 - M as f64; // odd offset, negative half
-        let sinc = (PI * o / 2.0).sin() / (PI * o);
-        let r = o / (M as f64 + 1.0);
-        *hj = sinc * bessel_i0(beta * (1.0 - r * r).max(0.0).sqrt()) / bessel_i0(beta);
-    }
-    let summe: f64 = 2.0 * h.iter().sum::<f64>();
-    h.iter_mut().for_each(|v| *v *= 0.5 / summe);
-    h
-}
-
-/// Interpolator 2x: one input sample gives two output samples. The even output is the filter of the stuffed input, the odd
-/// output is the centre tap alone (all other odd-phase taps are zero).
-#[derive(Clone, Debug)]
-struct Hoch {
-    x: [f64; TAPS],
-}
-
-impl Hoch {
-    fn neu() -> Self {
-        Hoch { x: [0.0; TAPS] }
-    }
-
-    #[inline]
-    fn schritt(&mut self, v: f64, h: &[f64; PAARE]) -> (f64, f64) {
-        self.x.copy_within(0..TAPS - 1, 1);
-        self.x[0] = v;
-        let mut s = 0.0;
-        for j in 0..PAARE {
-            s += h[j] * (self.x[j] + self.x[TAPS - 1 - j]);
-        }
-        (2.0 * s, self.x[(M - 1) / 2])
-    }
-}
-
-/// Decimator 2x: two input samples give one output sample.
-#[derive(Clone, Debug)]
-struct Runter {
-    gerade: [f64; TAPS],
-    ungerade: [f64; UNGERADE],
-}
-
-impl Runter {
-    fn neu() -> Self {
-        Runter { gerade: [0.0; TAPS], ungerade: [0.0; UNGERADE] }
-    }
-
-    #[inline]
-    fn schritt(&mut self, a: f64, b: f64, h: &[f64; PAARE]) -> f64 {
-        self.gerade.copy_within(0..TAPS - 1, 1);
-        self.gerade[0] = a;
-        self.ungerade.copy_within(0..UNGERADE - 1, 1);
-        self.ungerade[0] = b;
-        let mut s = 0.5 * self.ungerade[(M + 1) / 2];
-        for j in 0..PAARE {
-            s += h[j] * (self.gerade[j] + self.gerade[TAPS - 1 - j]);
-        }
-        s
-    }
 }
 
 // ---------------------------------------------------------------- the filter

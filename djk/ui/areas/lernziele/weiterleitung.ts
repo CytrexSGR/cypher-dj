@@ -1,11 +1,12 @@
 // Learn page targets: the forwarding. A learn entry whose target the page server owns is not run by the core; the core reports the press as
 // `/e/seitenziel` (fields ziel, wert, quelle, sample, beat). Here a press of a hot cue, loop or jump target is carried out through the deck
 // functions of the DJ page (same checks, same answers), as Andreas' hand: the Traktor way of the desk (`deck_page.py`), so both meet one behaviour.
-// Releases are ignored. Calls of one deck run one after the other (a promise chain per deck); nothing throws out of the event hook.
+// Releases are ignored. A live recorder target (`aufnahme/<aktion>`, S6) goes to areas/lernziele/recording.ts, a drum rack knob (`strom/<n>/rack/<key>`, W1-F) to areas/rack/lernen.ts. Calls of one deck run one after the other (a promise chain per deck); nothing throws out of the event hook.
 import type { DeckBruecke } from '../../http/router.ts';
 import type { Slot } from '../../project/live.ts';
 import type { Stem } from '../../project/stems.ts';
 import { BLEND } from '../learn/targets.ts';
+import { AufnahmeAktionen, type AufnahmeZugang } from './recording.ts';
 
 export const LOOP_BEATS = 4;     // the desk's default loop size (pult_bridge.py)
 export const SPRUNG_BEATS = 4;   // jump +/- in beats
@@ -18,6 +19,10 @@ export interface LernzielOptionen {
   log: (zeile: Record<string, unknown>) => void;
   /** The blend of the live modules (areas/live/blend.ts); without it a blend target does nothing. */
   blend?: () => { greife(slot: Slot, stem: Stem, wert: number): boolean | void } | undefined;
+  /** The learn side of the drum rack (areas/rack/learn.ts); without it a `strom/<n>/rack/<key>` target does nothing. */
+  rack?: () => { greife(ziel: string, wert: number): boolean | void } | undefined;
+  /** The machine area (areas/live/machine.ts); without it an `aufnahme/<aktion>` target does nothing. */
+  aufnahme?: () => AufnahmeZugang | undefined;
 }
 
 type Aktion = { deck: number; lauf: (b: DeckBruecke) => Promise<{ code: number; j: unknown }> };
@@ -28,7 +33,8 @@ export class LernzielWeiterleitung {
   private readonly geloggt = new Map<string, number>();
   private readonly griffZeit = new Map<string, number>();   // target -> time of its last blend value
   private readonly zahlen = { ausgefuehrt: 0, abgelehnt: 0, ohne_wirkung: 0 };
-  constructor(o: LernzielOptionen) { this.o = o; }
+  private readonly rec: AufnahmeAktionen;
+  constructor(o: LernzielOptionen) { this.o = o; this.rec = new AufnahmeAktionen(() => o.aufnahme?.()); }
 
   /** Counts since start: carried out, refused (answer >= 400, a throw, or a blend gesture greife() refused; a blend gesture counts once), and targets the page does not act on. */
   zaehler(): { ausgefuehrt: number; abgelehnt: number; ohne_wirkung: number } { return { ...this.zahlen }; }
@@ -36,7 +42,9 @@ export class LernzielWeiterleitung {
   ereignis(adresse: string, f: Record<string, unknown>): void {
     if (adresse !== '/e/seitenziel' || typeof f.ziel !== 'string') return;
     if (f.ziel.startsWith('modul/')) { this.blendGriff(f.ziel, Number(f.wert)); return; }
+    if (f.ziel.startsWith('strom/')) { this.rackGriff(f.ziel, Number(f.wert)); return; }
     if (Number(f.wert) !== 1) return;
+    if (f.ziel.startsWith('aufnahme/')) { void this.aufnahmeLauf(f.ziel); return; }
     const bruecke = this.o.deck();
     if (!bruecke) return;
     const ziel = f.ziel;
@@ -63,6 +71,36 @@ export class LernzielWeiterleitung {
       if (neu) { if (ok) this.zahlen.ausgefuehrt++; else this.zahlen.abgelehnt++; }
     } catch (e) {
       if (neu) this.zahlen.abgelehnt++;
+      this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+    }
+  }
+
+  // A CC on strom/<n>/rack/<key> (art absolut, 0..127): every value is a step of one knob gesture of the selected pad; areas/rack/learn.ts throttles the writes.
+  private rackGriff(ziel: string, wert: number): void {
+    const r = this.o.rack?.();
+    if (!r) return;
+    const jetzt = Date.now(), zuletzt = this.griffZeit.get(ziel);
+    this.griffZeit.set(ziel, jetzt);
+    const neu = zuletzt === undefined || jetzt - zuletzt >= GRIFF_RUHE_MS;
+    try {
+      const ok = r.greife(ziel, wert) !== false;
+      if (neu) { if (ok) this.zahlen.ausgefuehrt++; else this.zahlen.abgelehnt++; }
+    } catch (e) {
+      if (neu) this.zahlen.abgelehnt++;
+      this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+    }
+  }
+
+  // `aufnahme/<aktion>`: the live recorder of the machine in front (recording.ts); the presses run in one chain there. Nothing leaves the hook as an exception.
+  private async aufnahmeLauf(ziel: string): Promise<void> {
+    try {
+      const r = await this.rec.fuehreAus(ziel.slice('aufnahme/'.length));
+      if (r === null) { if (this.o.aufnahme?.()) this.ohneWirkung(ziel); return; }   // an unknown name, or no machine area (a bare forwarder): nothing to count
+      if (r.stand === 'ausgefuehrt') this.zahlen.ausgefuehrt++;
+      else if (r.stand === 'ohne_wirkung') this.ohneWirkung(ziel);
+      else { this.zahlen.abgelehnt++; this.o.log({ typ: 'lernziel_abgelehnt', ziel, code: r.code, fehler: r.fehler }); }
+    } catch (e) {
+      this.zahlen.abgelehnt++;
       this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
     }
   }

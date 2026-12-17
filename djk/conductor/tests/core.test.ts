@@ -196,3 +196,20 @@ test('sende after stoppe() is a no-op: no throw, no datagram, one journal line',
     standIn.close();
   }
 });
+
+test('a send before starte() waits for the bind and goes out after it (no ERR_SOCKET_ALREADY_BOUND)', async () => {
+  const dgram = await import('node:dgram');
+  const empfang = dgram.createSocket('udp4');
+  const kernPort = await freierUdpPort();
+  const adressen: string[] = [];
+  empfang.on('message', (buf) => { const ende = buf.indexOf(0); adressen.push(buf.subarray(0, ende).toString()); });
+  await new Promise<void>((ok) => empfang.bind(kernPort, '127.0.0.1', ok));
+  const k = new KernAnbindung({ kernPort, aboPort: await freierUdpPort(), name: 'test' }, {
+    nachricht: () => {}, gesendet: () => {}, zustand: () => {}, unlesbar: (g) => assert.fail(g),
+  });
+  k.sende('/k/tschuess', { name: 'frueh' });   // before the bind, as the controller focus does during the page start
+  await k.starte();
+  await warteBis(() => adressen.includes('/k/tschuess'), 'the early send after the bind');
+  await k.stoppe();
+  empfang.close();
+});

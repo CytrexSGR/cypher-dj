@@ -40,6 +40,7 @@ ms20-bass.json	true	1
 ms20-goa-lead.json	true	1		
 mseg-neuro-bass.json	true	1		
 pad-jitter.json	true	512	chorus (chorus)	
+rawline-stimme.json	true	262144	delay (ec_d)	
 recipes/bass-acid.json	true	65536	delay (delay)	
 recipes/bass-analog.json	true	512	chorus (chorus)	
 recipes/bass-fm.json	true	1		
@@ -101,6 +102,7 @@ saite.json	true	4096	leitung (saite)
 sampler-fairlight.json	false	0		block kind `sampler` (node smp_ab): audio memory unknown
 sem-house-akkord.json	true	1		
 sem-pad.json	true	1		
+synth-golem.json	false	0		block kind `saite` (node o0): audio memory unknown
 synth-greif.json	false	0		block kind `chaos` (node chaos): its time-driven state cannot be caught up after a sleep
 synth-greif2.json	false	0		block kind `chaos` (node chaos): its time-driven state cannot be caught up after a sleep
 synth-hydra.json	true	512	chorus (chor)	

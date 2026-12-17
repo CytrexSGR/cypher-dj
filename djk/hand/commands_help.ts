@@ -186,12 +186,32 @@ export const BEFEHLE_HILFE: Readonly<Record<string, BefehlHilfe>> = Object.fromE
   jam_szene_loeschen: { gruppe: "session", felder: "name", text: "jam_szene_loeschen {name} (workbench module only: deletes a jam scene, szene_unbekannt when there is none)" },
   jam_szene_umbenennen: { gruppe: "session", felder: "name, neu", text: "jam_szene_umbenennen {name, neu} (workbench module only: renames a jam scene, szene_unbekannt, or argument_ungueltig when another scene has the name neu)" },
   blend_trim_setzen: { gruppe: "session", felder: "gruppe_id, db", text: "blend_trim_setzen {gruppe_id, db} (the level offset of the new path against the original, -60..24 dB, normally measured by the server after the MIDI render and shown as neu_trim_db on the group: the new fader at blend 1 sits at db, so the new path is as loud as the original at 0 dB; 0 removes it)" },
-  maschine_neu: { gruppe: "maschine", felder: "platz, typ, spuren?", text: "maschine_neu {platz, typ, spuren?} (groove machine: creates the group MACHINE <platz> with its fixed tracks on DJ place platz 1..4, typ rb338 = two units (tracks M<platz>.1 and M<platz>.2, with their strips) or takt16 = 16 Cypher Modular tracks, each with 16 empty pattern cells, or lowline = one LOWLINE bass track M<platz>.1 with 16 empty pattern cells, or frei = a free box whose track list you give in spuren (1..16 strings, 'rb338' or 'bk:<graph>' per track, one track each; only typ frei takes spuren, a kit track is refused) with 16 empty pattern cells per track; a full pool never stops an rb338 machine: a stage or the DELAY return that does not fit is left out and the answer of the machine route lists it as kanal_ausgelassen; place_belegt when the place holds something else, zu_viele_bk when the 32 Cypher Modular tracks do not leave room; a workbench module takes place 1 only)" },
+  maschine_neu: { gruppe: "maschine", felder: "platz, typ, spuren?", text: "maschine_neu {platz, typ, spuren?} (groove machine: creates the group MACHINE " +
+    "<platz> with its fixed tracks on DJ place platz 1..4, typ rb338 = two units (tracks M<platz>.1 and M<platz>.2, with their strips) or takt16 = 16 Cypher " +
+    "Modular tracks, each with 16 empty pattern cells, or lowline = one LOWLINE bass track M<platz>.1 with 16 empty pattern cells, or rawline = one RAWLINE " +
+    "bass track M<platz>.1 (the acid voice, step lanes acc and slide) with 16 empty pattern cells, or frei = a free box whose track list you give in spuren " +
+    "(1..16 strings, 'rb338' or 'bk:<graph>' per track, one track each; only typ frei takes spuren, a kit track is refused) with 16 empty pattern cells per " +
+    "track; a full pool never stops an rb338 machine: a stage or the DELAY return that does not fit is left out and the answer of the machine route lists it " +
+    "as kanal_ausgelassen; place_belegt when the place holds something else, zu_viele_bk when the 32 Cypher Modular tracks do not leave room; a workbench " +
+    "module takes place 1 only)" },
   maschine_einheit_neu: { gruppe: "maschine", felder: "platz", text: "maschine_einheit_neu {platz} (an old one-unit rb338 machine gets its second unit, 16 empty cells; maschine_voll when it has both, argument_ungueltig on a takt16; the page server does this itself when the live container is opened)" },
   maschine_leeren: { gruppe: "maschine", felder: "platz", text: "maschine_leeren {platz} (removes the machine of that place with its tracks and cells, the place becomes empty; maschine_fehlt when the place holds none)" },
   maschine_aendern: { gruppe: "maschine", felder: "platz, raster?, swing?, perform?, laenge_steps?", text: "maschine_aendern {platz, raster?, swing?, perform?, laenge_steps?} (changes the group fields of a machine: raster 1/4, 1/2, 1, takt, 4takte or ende = when a launched pattern starts; swing 50..80, perform true or false, laenge_steps 2..128, each null removes the field; at least one field)" },
   maschine_noten_setzen: { gruppe: "maschine", felder: "spur_id, slot, weg, dazu", text: "maschine_noten_setzen {spur_id, slot, weg, dazu} (changes single notes of one pattern cell on a machine track: weg = ids of notes to remove, dazu = notes to add, the others stay; used by the take and the note tool, the row check runs as for maschine_zelle_setzen)" },
   maschine_zelle_setzen: { gruppe: "maschine", felder: "spur_id, slot, zelle", text: "maschine_zelle_setzen {spur_id, slot, zelle} (replaces one pattern cell, slot 1..16 on a machine track, as a whole: zelle is an object with name?, farbe?, art?, laenge_beats?, tempo_faktor?, swing? (51..80), noten?, huellkurven?, zeilen?, regler?, or null to empty the slot; ids are numbered when missing; the row of that slot across the tracks is checked at the end of the list; the tool maschine writes patterns as text)." },
+  maschine_zufall: { gruppe: "maschine", felder: "spur_id, slot, seed, modus",
+    text: "maschine_zufall {spur_id, slot, seed, modus} (random pattern on a bass track of a machine: modus noten draws the notes, akzente the accents and " +
+    "slides of the notes that are there, alles both; the same seed gives the same cell; pitches from the studio key, else minor pentatonic on the first note " +
+    "of the cell; an empty slot becomes a new cell; seed integer 0..4294967295)" },
+  maschine_mutiere: { gruppe: "maschine", felder: "spur_id, slot, seed, staerke?",
+    text: "maschine_mutiere {spur_id, slot, seed, staerke?} (mutates a filled pattern cell of a bass track: about staerke (0..1, default 0.2) of the steps " +
+    "change by one small step, a neighbour pitch, an octave, the accent or slide, a note removed or added; steps covered by a loop roll stay; muster_leer on " +
+    "an empty slot)" },
+  maschine_midi_herein: { gruppe: "maschine", felder: "spur_id, slot, noten",
+    text: "maschine_midi_herein {spur_id, slot, noten} (writes the notes of a MIDI file into a pattern slot of a bass track: noten is a list of {beat, " +
+    "laenge, ton, vel} in beats, as POST /maschine/midi_herein reads them from a file; velocity 120 and up is an accent, a note that reaches over the " +
+    "start of the next one is a slide, starts are quantised to the step rate of the cell; an existing cell keeps its length and fields, an empty slot becomes a new cell " +
+    "of whole bars; the lanes of the profile are written anew, loop rolls of the old notes go; 1..2000 notes)" },
 }).map(([n, h]) => [n, BEISPIELE[n] ? { ...h, beispiel: BEISPIELE[n] } : h]));
 
 // ---- the index (the description of proj_aendern) ----

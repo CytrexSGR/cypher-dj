@@ -56,15 +56,15 @@ test('without a kick name the deepest file becomes the kick', async (t) => {
   assert.equal(bank(lies(path.join(kits, 'k')).klaenge[0]), 'bd');
 });
 
-test('at most 16 pads, the rest is listed; broken and silent files are listed', async (t) => {
+test('at most 128 pads, the rest is listed; broken and silent files are listed', async (t) => {   // W4-A: the cap was 16
   const { quelle, o } = aufbau(t);
-  for (let i = 0; i < 18; i++) klang(quelle, `s${String(i).padStart(2, '0')}.wav`);
+  for (let i = 0; i < 130; i++) klang(quelle, `s${String(i).padStart(3, '0')}.wav`);
   klang(quelle, 'a_silent.wav', { wert: 0 });
   fs.writeFileSync(path.join(quelle, 'b_broken.wav'), 'abc');
   const r = await legeKitAusOrdner({ pfad: quelle, name: 'viel' }, o);
-  assert.equal(r.pads, 16);
+  assert.equal(r.pads, 128);
   assert.ok(r.uebrig.includes('a_silent.wav') && r.uebrig.includes('b_broken.wav'));
-  assert.equal(r.uebrig.length, 4, '2 failed plus 2 beyond 16');
+  assert.equal(r.uebrig.length, 4, '2 failed plus 2 beyond 128');
 });
 
 test('sound limit is 60 s: a sound of 2 880 000 frames goes in, one frame more goes to uebrig', async (t) => {
@@ -140,13 +140,13 @@ test('aus_dateien keeps the order: pad 36 is the first file even when it is not 
   assert.equal((await pruefeKitOrdner(path.join(kits, 'ord'))).ok, true);
 });
 
-test('aus_dateien refusals: outside the roots, 17 files, duplicate, silent file, bad normieren_db', async (t) => {
+test('aus_dateien refusals: outside the roots, 129 files, duplicate, silent file, bad normieren_db', async (t) => {
   const { d, quelle, kits, o } = aufbau(t);
   klang(quelle, 'a.wav'); klang(quelle, 'stumm.wav', { wert: 0 });
   const a = path.join(quelle, 'a.wav');
   const grund = async (arg) => legeKitAusDateien({ name: 'x', ...arg }, o).then(() => 'ok', (e) => e.grund);
   assert.equal(await grund({ dateien: ['/etc/hostname'] }), 'pfad_verboten');
-  assert.equal(await grund({ dateien: Array.from({ length: 17 }, () => a) }), 'argument_ungueltig');
+  assert.equal(await grund({ dateien: Array.from({ length: 129 }, () => a) }), 'argument_ungueltig');
   assert.equal(await grund({ dateien: [a, a] }), 'argument_ungueltig');
   assert.equal(await grund({ dateien: [path.join(quelle, 'stumm.wav')] }), 'argument_ungueltig');
   assert.equal(await grund({ dateien: [a], normieren_db: 3 }), 'argument_ungueltig');
@@ -164,13 +164,13 @@ test('a near-silent file hits the +24 dB cap and is named in begrenzt', async (t
   assert.ok(Math.abs(spitze(f32(kits, 'cap', 36)) - 0.001 * 10 ** (24 / 20)) < 1e-4);
 });
 
-test('begrenzt names only pads that are written: a capped file beyond 16 pads is not reported', async (t) => {
+test('begrenzt names only pads that are written: a capped file beyond 128 pads is not reported', async (t) => {
   const { quelle, o } = aufbau(t);
-  for (let i = 0; i < 16; i++) klang(quelle, `s${String(i).padStart(2, '0')}.wav`, { wert: 0.5 });
+  for (let i = 0; i < 128; i++) klang(quelle, `s${String(i).padStart(3, '0')}.wav`, { wert: 0.5 });
   klang(quelle, 'z_leise.wav', { wert: 0.001 });
   const r = await legeKitAusOrdner({ pfad: quelle, name: 'ueber', normieren_db: -3 }, o);
-  assert.equal(r.pads, 16);
+  assert.equal(r.pads, 128);
   assert.ok(r.uebrig.includes('z_leise.wav'), 'the quiet file is not in the kit');
   assert.deepEqual(r.begrenzt, []);
-  assert.equal(r.gain_db.length, 16);
+  assert.equal(r.gain_db.length, 128);
 });

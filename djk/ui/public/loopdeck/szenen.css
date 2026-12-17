@@ -1,0 +1,27 @@
+/* Scene heads of the loop deck pop-up (szenen.js). Sizing and placement only: the keys are the masters (.tb), the fields are field.css, the swatches
+   carry the scene colour as data. The class prefix is sn-: .sz* belongs to the step master and .wartet is global. */
+.ldg-szenen { flex: 0 0 clamp(300px, 22vw, 400px); width: clamp(300px, 22vw, 400px); gap: 0; padding: 6px 6px 186px; overflow: visible; box-sizing: border-box; }
+.ldg-szenen .sn-kopf { flex: 0 0 76px; height: 76px; box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: 20px 20px 20px; gap: 3px; padding-bottom: 3px; }
+.sn-kopf .sn-titel, .sn-kopf .sn-raster { display: flex; align-items: center; font-size: 10px; letter-spacing: .08em; color: var(--dim); }
+.sn-kopf .sn-raster { justify-content: flex-end; }
+.sn-kopf .sn-aktion { width: 100%; min-width: 0; }
+.ldg-szenen .sn-liste { flex: 1 1 0; min-height: 0; display: grid; grid-template-rows: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.sn { position: relative; display: grid; grid-template-columns: 24px 24px 16px minmax(0, 1fr) 46px; align-items: stretch; gap: 3px; min-height: 0; border-radius: 4px; }
+.sn.sn-s5 { grid-template-columns: 24px 24px 16px minmax(0, 1fr) 46px 40px 64px; }   /* BARS and the follow action (slice S5, not built yet) */
+.sn.sn-gewaehlt { outline: 2px solid var(--akzent, #e0a33e); outline-offset: 1px; }
+.sn.sn-spielt .sn-start:not(.tb-stop) { --tb-farbe: var(--tb-play); }
+.sn .ld-szene, .sn .sn-start { --tb-hoehe: auto; flex: none; min-width: 0; min-height: 0; padding: 0; }   /* a key fills its row like the cells beside it */
+.sn .sn-start.sn-laedt { opacity: .5; }
+.sn .sn-farbe { padding: 0; min-height: 0; border: 1px solid var(--line, #2a2d36); border-radius: 3px; background: var(--cf, #888); cursor: pointer; }
+.sn .sn-farbe.sn-ohne { opacity: .35; }
+.sn .sn-name, .sn .sn-bpm, .sn .sn-takte, .sn .sn-folge { --feld-hoehe: auto; --feld-schrift: 10px; --feld-eingabe-pad-x: 3px; --feld-pad-x: 3px; --feld-pfeil-platz: 10px; min-width: 0; min-height: 0; width: 100%; box-sizing: border-box; }
+.sn .sn-bpm, .sn .sn-takte { -moz-appearance: textfield; appearance: textfield; }
+.sn .sn-bpm::-webkit-outer-spin-button, .sn .sn-bpm::-webkit-inner-spin-button, .sn .sn-takte::-webkit-outer-spin-button, .sn .sn-takte::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+/* the wait mark: a start is pending on the grid */
+.sn.sn-wartet .sn-start { animation: sn-blink .5s steps(2, jump-none) infinite; }
+@keyframes sn-blink { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .sn.sn-wartet .sn-start { animation: none; } }
+/* the colour palette opens over the row, on top of the fields */
+.sn-palette { position: absolute; left: 0; top: 100%; z-index: 20; display: grid; grid-template-columns: repeat(8, 22px); gap: 3px; padding: 6px; background: var(--panel, #1a1c22); border: 1px solid var(--line, #2a2d36); border-radius: 6px; box-shadow: 0 6px 18px #0009; }
+.sn-palette .sn-swatch { width: 22px; height: 22px; padding: 0; border: 1px solid var(--line, #2a2d36); border-radius: 4px; background: var(--cf, #888); cursor: pointer; }
+.sn-palette .sn-swatch:hover, .sn-palette .sn-swatch:focus-visible { outline: 2px solid var(--text, #e8e8ec); outline-offset: 1px; }

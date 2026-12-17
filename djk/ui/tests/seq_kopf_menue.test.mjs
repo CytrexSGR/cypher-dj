@@ -49,15 +49,15 @@ test('the head has a menu key; the menu holds exactly the five hooks, the primar
   assert.deepEqual(hakenVon(menue).sort(), [...haken].sort());
   assert.equal(menue.hidden, true, 'closed at the start');
   const primaer = k.querySelector('.sq-rechts').children.filter((c) => c !== menue).map((c) => c.dataset?.sqSpiel !== undefined ? 'spiel' : c.dataset?.sqNeu !== undefined ? 'neu' : c.dataset?.sqGross !== undefined ? 'gross' : c.dataset?.sqMehr !== undefined ? 'mehr' : c.className);
-  assert.deepEqual(primaer, ['spiel', 'neu', 'sq-breite-wort', 'sq-breite', 'gross', 'mehr']);
+  assert.deepEqual(primaer, ['spiel', 'neu', 'ma-bereich', 'gross', 'mehr']);
 });
 
 test('the width group has the visible label "bars" and the title "Visible width in bars"', () => {
   const k = platz();
   const wort = k.querySelector('.sq-breite-wort');
   assert.equal(wort.textContent, 'bars');
-  assert.equal(k.querySelector('.sq-breite').title, 'Visible width in bars');
-  assert.deepEqual(k.querySelectorAll('[data-sq-breite]').map((b) => b.textContent), ['1', '2', '4', 'all']);
+  assert.equal(k.querySelector('.ma-bereich').getAttribute('aria-label'), 'Visible width in bars');
+  assert.deepEqual(k.querySelectorAll('[data-ma-bereich]').map((b) => b.textContent), ['1', '2', '4', 'all']);
 });
 
 test('the menu key opens and closes the menu; aria-expanded follows', () => {

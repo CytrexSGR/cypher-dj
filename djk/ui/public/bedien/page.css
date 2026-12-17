@@ -1,0 +1,32 @@
+/* THE STANDALONE PAGES (settings, CDJ, broadcast): the shared frame and the keys, in one place.
+   These pages cannot load style.css (it locks the body to the studio grid), so what they share lives here, on the same tokens as the studio page:
+   the palette from theme.css, the key look from key.css (--tb-*), the field look from field.css (--feld-*).
+   Load order of such a page: theme.css, bedien.css, field.css, key.css, page.css, then its own sheet (layout only: no colour, no key, no field of its own).
+   Tokens of the frame:   --seite-breite (max width of the page, default 960px)   --abstand (gap between blocks)   --seite-radius (panels)   --karte-radius (cards in a panel)
+   A key here is the key master: the same type, rim and radius as a `.tb`. `.haupt` is the main action of a block (rim and text in the accent colour),
+   `.gefahr` a destructive one (function colour --tb-gefahr, as CLEAR / DELETE in the studio). Hover and focus follow the accent colour of the area (--farbe, else --a). */
+:root { --abstand: 12px; --seite-radius: 12px; --karte-radius: 10px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { padding: var(--abstand); max-width: var(--seite-breite, 960px); margin: 0 auto; --feld-hoehe: 32px; --feld-schrift: 14px; --feld-pad-x: 10px; --feld-eingabe-pad-x: 10px; --feld-box: 18px; }   /* touch-sized fields of the master */
+a { color: var(--a); }
+h1 { margin: 0; font-size: 20px; letter-spacing: .04em; }
+h2 { margin: 0 0 8px; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+h3 { margin: 14px 0 6px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+.kopf { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; padding: 8px 12px; margin-bottom: var(--abstand); background: var(--panel);
+  border: 1px solid var(--line); border-radius: var(--seite-radius); }
+.zurueck { font-weight: 800; font-size: 20px; text-decoration: none; color: var(--text); }
+.unterzeile { color: var(--dim); font-size: 13px; }
+.bereich { background: var(--panel); border: 1px solid var(--line); border-radius: var(--seite-radius); padding: 12px; margin-bottom: var(--abstand); min-width: 0; }
+.meldung { margin: 0 0 var(--abstand); padding: 0; min-height: 1.4em; color: var(--dim); overflow-wrap: anywhere; }
+.meldung.gut { color: var(--gut); }
+.meldung.fehler { color: var(--warn); }
+
+/* the key (key.css): a plain `button` of these pages looks like a `.tb`, with the roomier padding of a touch page */
+button { font-family: inherit; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tb-text); background: var(--tb-grund);
+  border: 1px solid var(--tb-rand); border-radius: var(--tb-radius); padding: 5px 12px; cursor: pointer; touch-action: manipulation; transition: border-color 60ms, color 60ms; }
+button:hover:not(:disabled) { border-color: var(--farbe, var(--a)); }
+button:disabled { opacity: .35; cursor: default; }
+button:focus-visible { outline: 2px solid var(--farbe, var(--a)); outline-offset: 2px; }
+button.haupt { border-color: var(--farbe, var(--a)); color: var(--farbe, var(--a)); }
+button.gefahr { border-color: var(--tb-gefahr); color: var(--tb-gefahr); }

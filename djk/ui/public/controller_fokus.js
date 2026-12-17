@@ -33,18 +33,55 @@ export function waehleQuelle(quellen, zuletzt) {
   return null;
 }
 
+/** Whether a live channel carries a synth that a controller can follow: the instrument streams erz/2, 3, 5, 6, 7, 9, 10 (erz/1 is the sample kit, erz/4 the production, erz/8 unused),
+ *  and a deck/N or pad/N strip while a graph is loaded on it (`geladen` = channel -> graph name, as the page holds it). The stream numbers are bound to contract/streams.ts by the test. */
+export const SYNTH_STROEME = [2, 3, 5, 6, 7, 9, 10];
+export function istSynthKanal(kanal, geladen = {}) {
+  const m = /^(erz|deck|pad)\/(\d+)$/.exec(typeof kanal === 'string' ? kanal.trim() : '');
+  if (!m) return false;
+  return m[1] === 'erz' ? SYNTH_STROEME.includes(Number(m[2])) : !!geladen?.[kanal.trim()];
+}
+
+/** The source 'strudel': the voice of the SOUND column touched last, as long as its element is shown (offsetParent !== null: a hidden place shows nothing).
+ *  `merke(kanal)` on a touch, `auswahl()` is the source function for fokus.registriere. */
+export function neueStimmenQuelle(dok = null) {
+  let zuletzt = null;
+  return {
+    merke(kanal) { zuletzt = kanal; },
+    auswahl() {
+      if (!zuletzt) return null;
+      const d = dok ?? globalThis.document;
+      const el = [...(d?.querySelectorAll?.('.sound-stimme') ?? [])].find((e) => e.dataset?.sound === zuletzt);
+      return el && el.offsetParent !== null ? { kanal: zuletzt } : null;
+    },
+  };
+}
+
+/** A source 'the channel reported last, as long as it is shown': `merke(kanal)` when a source reports, `auswahl()` is the source function for fokus.registriere.
+ *  `sichtbar(kanal)` tells whether the place of that channel is still there (a window closed or a picker hidden shows nothing). Without such a source, melde(.., id) sets
+ *  the source that spoke last, waehleQuelle finds nothing for it and an older source pulls the focus back at the next window focus. */
+export function neueKanalQuelle(sichtbar) {
+  let zuletzt = null;
+  return {
+    merke(kanal) { zuletzt = kanal; },
+    auswahl() { return zuletzt && sichtbar(zuletzt) ? { kanal: zuletzt } : null; },
+  };
+}
+
 const schluessel = (f) => JSON.stringify(f);
 /** `opt.senden(body) -> Promise<{status}>` (a fetch Response will do). */
 export function neuerFokusSender(opt = {}) {
   let senden = opt.senden ?? null;
   let letzte = null;        // key of the focus the server has (sent by this page, or reported by controller_fokus)
   let fehlt = false;        // the server answered 404: it does not know the route
+  let schritt = null;       // key of a focus the server took by a ring step (Track left/right on the controller): the window focus must not pull it back to what this page shows
   let wartet = null;        // a selection made before a send function was connected
   let zuletzt = null;       // id of the source that spoke last
   const quellen = [];
   function schick(f) {
     if (!senden) { wartet = f; return true; }
     letzte = schluessel(f);
+    schritt = null;
     Promise.resolve().then(() => senden(f)).then((r) => {
       fehlt = r?.status === 404;
       if (fehlt) letzte = null;
@@ -52,17 +89,18 @@ export function neuerFokusSender(opt = {}) {
     return true;
   }
   return {
-    /** A selection changed. Sends when it names a synth and differs from the last focus; returns whether something went out. */
-    melde(auswahl, quelle = null) {
+    /** A selection changed. Sends when it names a synth and differs from the last focus (opt.erzwingen: also when it does not); returns whether something went out. */
+    melde(auswahl, quelle = null, opt = {}) {
       const f = fokusVon(auswahl);
       if (!f) return false;
       if (quelle) zuletzt = quelle;
       if (fehlt) return false;                    // no spam against a server that does not know the route; erneut() asks again
-      if (schluessel(f) === letzte) return false;
+      if (!opt?.erzwingen && schluessel(f) === letzte) return false;   // erzwingen: a click on the tab that is chosen already (the focus may have moved elsewhere)
       return schick(f);
     },
     /** The window got the browser focus (or loaded): send what this page shows, whatever was sent last (another window may have moved the focus). */
     erneut() {
+      if (schritt !== null && schritt === letzte) return false;   // the controller stepped to another synth: that stays, whatever this page shows (a selection here sends again)
       const f = fokusVon(waehleQuelle(quellen, zuletzt));
       if (!f) return false;
       return schick(f);
@@ -72,8 +110,11 @@ export function neuerFokusSender(opt = {}) {
       const f = stand?.fokus;
       const k = f ? fokusVon({ kanal: f.kanal, spur_id: f.spur_id, ziel: f.ziel }) : null;
       letzte = k ? schluessel(k) : null;
+      schritt = k && f.schritt === true ? letzte : null;
     },
     registriere(id, auswahl) { quellen.push([id, auswahl]); },
+    /** The id of the source that spoke last (a source that acts only while it is the one in front asks this). */
+    zuletzt: () => zuletzt,
     verbinde(f) { senden = f; if (wartet) { const w = wartet; wartet = null; schick(w); } },
     fehlt: () => fehlt,
   };

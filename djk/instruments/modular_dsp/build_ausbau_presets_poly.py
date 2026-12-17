@@ -73,7 +73,7 @@ def schreibe(slug, name, knoepfe, beschreibung):
     assert all(0.0 <= v <= 1.0 for v in werte.values()), slug
     assert set(knoepfe) <= set(REGLER), set(knoepfe) - set(REGLER)
     p = {"schema": 1, "name": name, "geraet_typ": "instrument", "geraet": "baukasten", "graph": "synth-poly", "werte": werte,
-         "beschreibung": beschreibung, "tags": ["synth-poly"], "notiz": "Measured by level and pitch on render, not yet heard (2026-11-12).",
+         "beschreibung": beschreibung, "tags": ["synth-poly"], "notiz": "Measured by level and pitch on render (2026-11-12); auditioned by the owner 2026-12-16 (Hoerbank).",
          "angelegt": "2026-11-12T00:00:00.000Z", "geaendert": "2026-11-12T00:00:00.000Z"}
     (ZIEL / f"{slug}.preset.json").write_text(json.dumps(p, indent=1, ensure_ascii=False) + "\n")
     print(slug, len(werte), "knobs")

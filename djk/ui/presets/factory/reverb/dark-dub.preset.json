@@ -4,19 +4,19 @@
  "geraet_typ": "effekt",
  "geraet": "hall",
  "werte": {
-  "mix": 0.45,
+  "mix": 0.38,
   "early": 0.4,
-  "tail": -2,
+  "tail": -3,
   "pre": 40,
   "size": 90,
-  "decay": 3,
-  "lowx": 1.5,
-  "highx": 0.3,
-  "lowcut": 60,
-  "highcut": 3500,
+  "decay": 2.8,
+  "lowx": 1.15,
+  "highx": 0.35,
+  "lowcut": 110,
+  "highcut": 4000,
   "diff": 1,
   "width": 0.8,
-  "duck": 0.2,
+  "duck": 0.4,
   "freeze": false,
   "kill": false,
   "fft": "2048"
@@ -39,13 +39,13 @@
    "transition"
   ],
   "energie": 3,
-  "text": "Heavily damped highs over a long low tail: the reverb becomes a dark, wet space."
+  "text": "Heavily damped highs over a long low tail: the reverb becomes a dark, wet space that stays clear of the low end."
  },
  "tags": [
   "dub",
   "dark"
  ],
- "notiz": "HF damping purpose from Snoman p.233; the values are practice.",
+ "notiz": "HF damping purpose from Snoman p.233; the values are practice. Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Low-Decay x1,5 und Low Cut nur 60 Hz ließen den Bassbereich mit 3 s Fahne und 45 % Mix zu einem Brei werden (auf Drums 93 % der Fahnenenergie unter 200 Hz, Fahne mit 40 dB Abfall erst nach 2,65 s), kaum Ducking -> Low Cut 110 Hz, Low Decay x1,15, Decay 2,8 s, Duck 0,4, Mix 0,38, Tail -3 dB, High Cut 4 kHz (Fahne 40 dB in 2,05 s, Bassanteil der Fahne 85 % statt 93 %).",
  "angelegt": "2026-11-02T00:00:00.000Z",
- "geaendert": "2026-11-02T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

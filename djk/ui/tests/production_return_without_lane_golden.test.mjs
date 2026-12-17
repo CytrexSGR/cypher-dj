@@ -17,7 +17,9 @@ const fertig = (p) => { p.rev = 1; p.wiedergabe_rev = 1; return JSON.parse(JSON.
 // 1 track with a fader lane, 2 returns (EQ insert on r1, no lane on any return), the master
 const projekt = () => fertig(lauf(neuesProjekt('Golden'), [{ befehl: 'spur_neu', art: 'audio', name: 'Kick' }, { befehl: 'return_neu' }, { befehl: 'return_neu' },
   { befehl: 'insert_setzen', strang_id: 'r1', pos: 0, art: 'eq' }, { befehl: 'auto_neu', spur_id: 's1', ziel: 'fader' }]));
-const html = (s, sel) => s.w(`document.querySelector(${JSON.stringify(sel)}).innerHTML`);
+// bedien/fuellung.js writes --k / --k0 as inline style on every range input (the fill of the master fader): not part of what this golden pins, so it is cut out
+const ohneFuellung = (h) => h.replace(/ style="(?:--k0?: [^;"]*;? ?)+"/g, '');
+const html = async (s, sel) => ohneFuellung(await s.w(`document.querySelector(${JSON.stringify(sel)}).innerHTML`));
 const klick = (s, sel) => s.w(`document.querySelector(${JSON.stringify(sel)}).click()`);
 
 async function erfasse(t) {

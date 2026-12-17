@@ -1,0 +1,35 @@
+/* MASTER METER: the one level bar of the page (JS: bedien/meter.js). Structure: .meter.senkrecht|.waagrecht > i (bar) [+ u (hold marker)].
+   Everything that draws comes from tokens; THEMES: another style is another set of token values on :root or on one container, never a JS switch.
+   The tokens have their defaults as fallbacks at the place of use (not on :root), so an area that redefines --gut, --warn, --kill or --panel2
+   (the loop deck columns set --gut to their colour) is still followed. Tokens:
+     --meter-grund        track                                   (default --panel2)
+     --meter-radius       corner radius                           (4px)
+     --meter-breite       thickness of a vertical meter           (12px)
+     --meter-hoehe        thickness of a horizontal meter         (10px)
+     --meter-gut / --meter-warn / --meter-kill   the three zones  (default --gut, --warn, --kill)
+     --meter-gut-bis / --meter-warn-bis          zone borders     (70% / 90%)
+     --meter-halt, --meter-halt-dicke             hold marker      (default --text, 2px)
+   Default theme = the look of the DJ mixer: dark track, bar in green up to 70 %, yellow up to 90 %, then red (the gradient lies over the bar itself).
+   Colour by area: .einfarbig takes --farbe of the container (rule 3 of README.md) instead of green/yellow/red; .haengend lets the bar hang from the top
+   or the right end (gain reduction). A place that needs another size sets width/height on its own container selector (.mitte .meter ...).
+   Loaded BEFORE style.css (index.html): those place rules have the same weight as .meter.senkrecht and must stay later. */
+
+.meter { --meter-fuellung: linear-gradient(90deg, var(--meter-gut, var(--gut)) 0 var(--meter-gut-bis, 70%), var(--meter-warn, var(--warn)) var(--meter-gut-bis, 70%) var(--meter-warn-bis, 90%), var(--meter-kill, var(--kill)) var(--meter-warn-bis, 90%));
+  background: var(--meter-grund, var(--panel2)); border-radius: var(--meter-radius, 4px); position: relative; overflow: hidden; }
+.meter i { position: absolute; background: var(--meter-fuellung); }
+.meter.waagrecht { height: var(--meter-hoehe, 10px); }
+.meter.waagrecht i { left: 0; top: 0; bottom: 0; width: 0; background-size: 100% 100%; }
+.meter.senkrecht { width: var(--meter-breite, 12px);
+  --meter-fuellung: linear-gradient(0deg, var(--meter-gut, var(--gut)) 0 var(--meter-gut-bis, 70%), var(--meter-warn, var(--warn)) var(--meter-gut-bis, 70%) var(--meter-warn-bis, 90%), var(--meter-kill, var(--kill)) var(--meter-warn-bis, 90%)); }
+.meter.senkrecht i { left: 0; right: 0; bottom: 0; height: 0; }
+/* modifiers (after the base rules: same weight, later wins) */
+.meter.einfarbig { --meter-fuellung: var(--farbe, var(--a)); }
+.meter.haengend.waagrecht i { left: auto; right: 0; }
+.meter.haengend.senkrecht i { bottom: auto; top: 0; }
+/* the hold marker */
+.meter u { position: absolute; background: var(--meter-halt, var(--text)); text-decoration: none; }
+.meter u[hidden] { display: none; }
+.meter.waagrecht u { top: 0; bottom: 0; width: var(--meter-halt-dicke, 2px); left: calc(var(--halt, 0) * (100% - var(--meter-halt-dicke, 2px))); }
+.meter.senkrecht u { left: 0; right: 0; height: var(--meter-halt-dicke, 2px); bottom: calc(var(--halt, 0) * (100% - var(--meter-halt-dicke, 2px))); }
+.meter.haengend.waagrecht u { left: auto; right: calc(var(--halt, 0) * (100% - var(--meter-halt-dicke, 2px))); }
+.meter.haengend.senkrecht u { bottom: auto; top: calc(var(--halt, 0) * (100% - var(--meter-halt-dicke, 2px))); }

@@ -21,6 +21,7 @@
 #include "cypherdj/arr_export_run.h"
 #include "cypherdj/arr_inserts.h"
 #include "cypherdj/arr_pdc.h"
+#include "cypherdj/arr_rack_send.h"   // Strudel machine W2-G: the stream send share of the strom tracks
 #include "cypherdj/arr_returns.h"
 #include "cypherdj/arr_track_phase.h"
 #include "cypherdj/arr_sperr_sink.h"   // real-time headroom task 2.2: the gate of a silent track
@@ -55,18 +56,10 @@ class Arrangement {
   // ---- Senken (K2: RB-FFI für alle internen Spuren, je Wirt-Slot eine); nicht im Callback, vor dem Start
   // 1.10 T9 (AK24): render-only key mask. Strip index as in w_ (track, group, PM, return). ziel_aus: the strip adds nothing into its target; sends_aus: nothing into its sends.
   // The key capture points are not masked. Called by the render before block 0 only, never live: nur_schl_ stays false there and block() takes one predictable branch per strip.
-  void setze_nur_schluessel(int streifen, bool ziel_aus, bool sends_aus) {
-    if (streifen < 0 || streifen >= ARR_STREIFEN) return;
-    nur_ziel_aus_[streifen] = ziel_aus;
-    nur_sends_aus_[streifen] = sends_aus;
-    nur_schl_ = true;
-  }
+  void setze_nur_schluessel(int streifen, bool ziel_aus, bool sends_aus);
   // 1.10 T10 (AK24): render-only dry-out, the sibling of the mask above and the same branch: every track that targets the master and every group adds nothing into the master
   // (a track that targets a group keeps feeding it, the group's sends need the signal); the sends stay live. Called by the render before block 0 only, never live.
-  void setze_trocken_aus() {
-    trocken_aus_ = true;
-    nur_schl_ = true;
-  }
+  void setze_trocken_aus();
   // DJ view places (decision 8): offline, a group with a DJ output sums into the master like any top group (and so into the production master tap). Called by the render before block 0 and by
   // nothing else: live (the switch off) such a group adds into the DJ pair of its channel (dj_ausgang) and the master tap does not carry it.
   void setze_dj_als_master() { dj_master_ = true; }
@@ -74,26 +67,22 @@ class Arrangement {
   void setze_lin_synchron() { ins_.setze_lin_synchron(true); }
   void setze_bk_ruhe(bool ja) { ins_.setze_bk_ruhe(ja); }   // stage sleep of the Baukasten inserts (arr_inserts.h): the live core only (suspended during a freeze, tap or export run), off for the render and the tests
   void setze_senke_intern(ArrSenke* s) { senke_intern_ = s; spur_plan_gueltig_ = false; }
-  void setze_senke_wirt(int slot, ArrSenke* s) {
-    if (slot >= 1 && slot <= ARR_WIRT_SLOTS) senke_wirt_[slot - 1] = s;
-    spur_plan_gueltig_ = false;
-  }
+  void setze_senke_wirt(int slot, ArrSenke* s);
   void setze_senke_strom(ArrSenke* s) { senke_strom_ = s; spur_plan_gueltig_ = false; }   // container core K7: the sink of the strom tracks (ArrArt::strom)
   void setze_senke_rack(ArrSenke* s) { senke_rack_ = s; spur_plan_gueltig_ = false; }   // 1.9 U6: the sink of the instrument-rack tracks (ArrArt::rack)
   void setze_filter_guete(double q) { for (cypherdj::dsp::DjFilter& f : filt_) f.setze_guete(q); }   // K7b: the Q of the track filters (kern.toml filter_guete, as the channel filters); not in the callback
   // Loop lane strip K2: the SOUND COLOR FX of the track filter stage. The core hands every sub-block the same art (0 FILTER = the DjFilter, 1..5 = ColorFx), parameter and samples per beat that the mixer gives its Kanalzug
   // objects (Mixer::color_art_ganz and friends). Pointer-free stores, callback thread, no allocation.
-  void setze_color(int art, float param, double samples_pro_beat) noexcept {
-    col_art_ = art >= 1 && art <= cypherdj::dsp::kColorArtMax ? art : 0;
-    col_param_ = param;
-    col_spb_ = samples_pro_beat;
-  }
+  void setze_color(int art, float param, double samples_pro_beat) noexcept;
   // Loop lane strip K3: the unit settings of the beat FX (the core forwards Mixer::fx_einheit_setze and fx_takt here: the same art, beats, wet and parameter feed the instances of the tracks). Callback thread.
   void fx_einheit_setze(int einheit, int art, double beats, float wet, float param1, bool an) noexcept;
   void fx_slots_tauschen(const ArrSnapshot* neu) noexcept;
   void fx_takt(double beat0, double bps) noexcept { fx_beat0_ = beat0; fx_bps_ = bps; }
   // Loop lane strip K4: whether a graph sits on fx/3 (Mixer::fx3_graph_da), handed by the core before every block. Without a graph no track share is diverted.
   void setze_fx3_graph(bool da) noexcept { fx3_graph_ = da; }
+  // Strudel machine W2-G: the stream send pairs per DJ channel and send (0 = fx/3 room, 1 = fx/4 delay), handed by the core like dj_fx3_ausgang; a pair is written (and zeroed) only when dj_rack_da says so
+  void dj_rack_ausgang(float* const (&l)[ARR_RACK_DJ][2], float* const (&r)[ARR_RACK_DJ][2]) noexcept;
+  bool dj_rack_da(int nr, int s) const noexcept { return nr >= 1 && nr <= ARR_RACK_DJ && s >= 0 && s < 2 && rack_.da[nr - 1][s]; }
   bool dj_fx3_da(int nr) const noexcept { return nr >= 1 && nr <= DJ_KANAELE && dj_fx3_da_[nr - 1]; }   // the pair of channel nr received a share in the last block
   bool metronom_gesperrt() const noexcept { return metronom_gesperrt_; }
   void sperre_metronom(bool ja) { metronom_gesperrt_ = ja; }   // Prüfmodus und Render: das Metronom klingt nie
@@ -101,7 +90,7 @@ class Arrangement {
   // ---- Befehle, im Callback am Blockanfang s
   // Tauscht den Schnappschuss und gibt den alten zurück (Freigabe im Netz-/Lade-Faden, nie im Callback).
   const ArrSnapshot* tausche(const ArrSnapshot* neu, int64_t s, const Karte& k);
-  void vorschau(const ArrSnapshot* neu, int64_t s) noexcept { vor_ = neu; vor_s_ = s; }   // studio jam: the pending playback and its swap sample; sinks with a lead plan from it from s on
+  void vorschau(const ArrSnapshot* neu, int64_t s) noexcept { if (neu && neu != vor_letzt_) { ++vor_folge_; vor_letzt_ = neu; } vor_ = neu; vor_s_ = s; }   // studio jam: pending playback + swap sample; a newly named one (also at a reused address) gets a new number
   // Start nach der Start-Regel (Spec 2.2): Einsatz frühestens am ersten Quant-Punkt ≥ s + vorhalt + n. quant 0 sofort, 1 nächster Kern-Beat, 2 Takt mit (Kern-Beat − start_beat) ≡ 0 mod 4. Ein laufender Transport endet bei s mit Kurzblende. false: kein Schnappschuss geladen.
   // 1.8 S4a (D7): vorzaehl_beats > 0 is the count-in. The entry moves that many CORE beats behind the first quant point (ursprung_ = kb + vorzaehl_beats), the status is
   // wartet until then, and while it waits the metronome clicks on the core beats kb .. kb + vorzaehl_beats - 1 (accent on the first of each bar), also with the switch off.
@@ -114,6 +103,10 @@ class Arrangement {
   void ki_stopp(int64_t s, const Karte& k);                  // E-a: beendet bei s einen wartenden Start und den Freeze von cypher, keinen laufenden Transport
   void metronom(bool an, float pegel_db, int ziel);          // ziel 0 master (vor dem Limiter), 1 cue (PFL-Summe)
   void takt_beats(int n) noexcept { takt_beats_ = n; }       // time signature phase 2: beats per bar (2..12) of the metronome accent, the count-in and quant 2; callback thread
+  // live capture K1: a click that does not depend on the production transport. takte == 0: every whole core beat from ab_beat on (an = on/off);
+  // takte > 0: a count-in on the beats ab_beat - j, j = takte * n_beats .. 1 (an = 0 cancels only it). Callback thread, like the other setters.
+  void live_klick(bool an, double ab_beat, int takte, int n_beats) noexcept;
+  bool live_klick_aktiv() const noexcept { return lk_an_ || lk_ein_n_ > 0; }
 
   // ---- 1.12 slice 3, lane override (D1, D2, D5, D6, D7). All in the callback thread; spur is the 0-based track index, feld the field 0..3.
   // auto_uebersteuern(an = true): from `sample` on the hand (the Stellwerk course) plays instead of the lane, fader and pan through the 480 source blend, mute and solo
@@ -182,30 +175,13 @@ class Arrangement {
   // pair (nullptr), or the offline switch, sends such a group to the master: nothing is lost and a caller without the pairs hears it on the master. No allocation, no lock: pointer stores.
   static constexpr int DJ_KANAELE = PULT_CONTAINER;   // K5: the DJ outputs a group may lead into: nr 1..4 = containers A..D (DJ output n is container n - 1; was nr 1..6 = pad/1, pad/2, deck/1..deck/4, ADR 038)
   // The caller passes exactly DJ_KANAELE entries per side (an array of that size; an entry may be nullptr for a channel without a pair): the parameter types say so, so a later widening cannot read past the end.
-  void dj_ausgang(float* const (&l)[DJ_KANAELE], float* const (&r)[DJ_KANAELE]) noexcept {
-    for (int i = 0; i < DJ_KANAELE; ++i) {
-      dj_aus_l_[i] = l[i];
-      dj_aus_r_[i] = r[i];
-    }
-  }
+  void dj_ausgang(float* const (&l)[DJ_KANAELE], float* const (&r)[DJ_KANAELE]) noexcept;
   // Loop lane strip K4: the pairs that the diverted FX 3 share of the tracks of DJ channel nr is added into (index i = container i + 1), zeroed by the kernel and valid for this one block like dj_ausgang. A channel
   // without a pair (or the offline render) diverts nothing.
-  void dj_fx3_ausgang(float* const (&l)[DJ_KANAELE], float* const (&r)[DJ_KANAELE]) noexcept {
-    for (int i = 0; i < DJ_KANAELE; ++i) {
-      dj_fx3_l_[i] = l[i];
-      dj_fx3_r_[i] = r[i];
-    }
-  }
+  void dj_fx3_ausgang(float* const (&l)[DJ_KANAELE], float* const (&r)[DJ_KANAELE]) noexcept;
   // true when the snapshot has a group on DJ channel nr (1..DJ_KANAELE) that the live path routes to a pair: the kernel zeroes and hands the pair only then (the other channels stay untouched, bit for bit)
   // (also while the tail of a group that just lost its DJ output is held, see dj_rest_)
-  bool dj_kanal_aktiv(int nr) const noexcept {
-    if (!snap_ || dj_master_ || nr < 1 || nr > DJ_KANAELE) return false;
-    for (int g = 0; g < ARR_GRUPPEN; ++g)
-      if (snap_->gruppe_dj[g] == nr || (dj_rest_n_ > 0 && dj_rest_[g] == nr)) return true;
-    for (int r = 0; r < ARR_RETURNS; ++r)   // KZ3: a return on this channel (or its held tail) as well
-      if (snap_->ret_dj[r] == nr || (dj_rest_n_ > 0 && ret_dj_rest_[r] == nr)) return true;
-    return false;
-  }
+  bool dj_kanal_aktiv(int nr) const noexcept;
 
   // ---- Zustand (nur im Callback-Faden lesen)
   ArrZustand zustand(const Karte& k, int64_t s) const;
@@ -235,17 +211,9 @@ class Arrangement {
   int pdc_latenz() const { return snap_ ? snap_->pdc.gesamt : 0; }           // 1.10 slice 4b T13: the largest path latency of the playback in force, samples
   int pdc_historie(int key) const { return pdc_.historie(key); }             // test seam: samples a delay place holds (0: no ring in use)
   // mehrkern task 4: the pool the return Halls compute on (reverb_pool.h); nullptr = serial. Not owned. Before the first block.
-  void setze_hall_pool(HallPool* p) {
-    spur_abkopplung_aufloesen(0);   // task 2.2: a worker the track phase left behind still uses this arrangement: it ends and is collected before the pool goes (main at exit)
-    ret_.setze_pool(p);
-    spur_pool_ = p;
-    spur_plan_gueltig_ = false;   // the lane count follows the pool: the plan is rebuilt at the start of the next block
-  }
+  void setze_hall_pool(HallPool* p);
   // mehrkern slice 3.1: the lane count of the track plan: 0 = from the pool (workers + 1, one lane without a pool), 1..4 = fixed (tests, mode). Callback thread or before the first block.
-  void setze_spur_bahnen(int n) {
-    spur_bahnen_soll_ = n < 0 ? 0 : (n > ARR_ARBEIT_BAHNEN ? ARR_ARBEIT_BAHNEN : n);
-    spur_plan_gueltig_ = false;
-  }
+  void setze_spur_bahnen(int n);
   // mehrkern slice 3.2: phase Q on the pool. mode 0 = aus (serial), 1 = an, 2 = auto (a synonym of an: both retry after an automatic switch-off, with a doubling back-off). Any thread (an atomic); the callback reads it once per block and a change drops the plan flag.
   void setze_spur_pool(int mode) { spur_modus_.store(mode, std::memory_order_release); }
   int spur_pool_modus() const { return spur_modus_.load(std::memory_order_acquire); }
@@ -308,10 +276,7 @@ class Arrangement {
   WarpWerk* warp_werk() const { return werk_; }
   float mod_ausgang(int nr) const { return nr >= 1 && nr <= ARR_MODS ? mod_aus_[nr - 1] : 0.0f; }   // strand 6 task 1.5: output -1..1 of modulator nr at the last sample of the last block (0 outside 1..16)
   // Karten-Generation des Kerns (Tempoplan::generation_zeiger): wächst sie, setzt das Arrangement die Stimmen des Werks mit der neuen Karte neu an
-  void setze_karten_generation(const uint32_t* g) {
-    karte_gen_ = g;
-    karte_gen_gesehen_ = g ? *g : 0;
-  }
+  void setze_karten_generation(const uint32_t* g);
   uint64_t warp_unterlauf() const { return warp_unterlauf_; }     // Ausfälle des Rings während einer Stimme (Stille mit Blende)
   uint64_t warp_kein_platz() const { return warp_kein_platz_; }   // Stimmen, die kein Werk-Platz bekam und als RE-PITCH spielen
   uint64_t warp_spaet() const { return warp_spaet_; }             // Stimmen, deren Ring zum Einsatz noch leer war
@@ -333,6 +298,12 @@ class Arrangement {
   // drops a pending pin whose stamp is older than the generation of the snapshot it plays (a swap in between: the newer snapshot was built from a project that already held the pin or undid it). Nothing when there is no sink.
   void live_stift(int spur0, int satz, int zeile, int spalte, float wert) noexcept;
   int live_offene_noten() const noexcept { return n_live_; }
+  int live_offene_noten(int spur0) const noexcept {   // live capture K2: the held live keys of one track
+    int n = 0;
+    if (spur0 >= 0 && spur0 < ARR_SPUREN)
+      for (int t = 0; t < 128; ++t) n += live_[spur0][t] != nullptr;
+    return n;
+  }
   // strand 7 task 1.3: the MIDI stage of track spur0 (0-based). Every note of a track whose snapshot entry has midi.an goes through it (note_raus); read only
   // (counters, ruhig) for tests and the read-out of task 3.3.
   const MidiStufe& midi_stufe(int spur0) const noexcept { return stufen_->st[spur0]; }
@@ -393,27 +364,17 @@ class Arrangement {
   void export_abbrechen(int64_t s, const Karte& k);   // /k/set/neu: like freeze_abbrechen
   int64_t hole_export_gestartet() { const int64_t v = exp_gestartet_bei_; exp_gestartet_bei_ = -1; return v; }
   // the end of a run, once: status 0 done, 1 aborted; ende_s the core sample (value copies, the job may be gone)
-  bool hole_export_fertig(int32_t& status, int64_t& ende_s) {
-    if (!exp_fertig_da_) return false;
-    exp_fertig_da_ = false;
-    status = exp_fertig_status_;
-    ende_s = exp_fertig_ende_;
-    return true;
-  }
+  bool hole_export_fertig(int32_t& status, int64_t& ende_s);
 
  private:
   friend struct ArrPruefZugang;
   double projekt_beat(const Karte& k, double s) const { return k.beat_at(s) - ursprung_ + start_beat_; }
-  int64_t sample_von_p(const Karte& k, double p, double urs) const {
-    return std::llround(k.sample_at(p + urs - start_beat_));
-  }
+  int64_t sample_von_p(const Karte& k, double p, double urs) const;
   // Spec 2.2: die Klammer greift nur, wenn der Kopf bis von unten erreicht. Liegt der Kopf beim Start (start_beat) auf
   // oder hinter bis, oder beim Setzen der Klammer (loop) hinter bis (Naht-Sample < s; genau auf der Naht greift sie,
   // K1 Fix-2), läuft der Transport linear, bis ein neuer Start oder eine neue
   // Klammer vor dem Kopf kommt (Audio, Noten, Metronom und Naht fragen alle hier). So liegt die Naht nie hinter dem Kopf.
-  bool klammer() const {
-    return loop_an_ && klammer_vorn_;
-  }
+  bool klammer() const;
   int64_t naht_sample(const Karte& k) const;     // Sample der Naht (p = bis) des laufenden Durchlaufs, −1 ohne
   void beginne(const Karte& k, int64_t s);
   void beende(int64_t s);
@@ -529,7 +490,8 @@ class Arrangement {
   // free arp step (the project beat of the sample while playing, start_beat_ otherwise; from the block noten_block works on); stufe_raster fills each grid point's.
   void note_raus(int spur, ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske = 0) noexcept;
   void stufen_lauf(const Karte& k, int64_t s0, int m) noexcept;
-  void stufe_raster(const Karte& k, double rate, int64_t von, int64_t bis, MidiRaster& r, bool lane = false) const noexcept;
+  // d = the role offset of the track (versatz, samples): the grid is walked on the logical axis [von - d, bis - d) and every point leaves d later, like the notes (noten_fenster) and the groove pairs
+  void stufe_raster(const Karte& k, double rate, int64_t von, int64_t bis, MidiRaster& r, bool lane = false, int64_t d = 0) const noexcept;
   // groove task 2: the groove pairs of one stage run (arr_notes.cpp)
   void groove_paare(const Karte& k, double raster, int64_t von, int64_t bis, MidiGroove& g, int64_t swing) const noexcept;
   uint16_t lane_maske_bei(int64_t s) const noexcept;  void lane_frei(MidiRaster& r, int64_t von, int64_t bis) const noexcept;  double lane_beat_bei(int64_t s) const noexcept;   // free arp steps: the mask at the run start and the changes inside it
@@ -658,12 +620,7 @@ class Arrangement {
   void zell_ueber_loslassen();   // the quiet path (nothing loaded, nothing sounds): every envelope override ends at once
   uint64_t stimmen_verloren_ = 0;
   static constexpr int ZELL_SLOTS = 1 + ARR_RETURNS;   // S1b K5: slot 0 the filter, slot 1 + r the send to return r
-  static int zell_slot(int feld) {
-    if (feld == ARR_F_FILTER) return 0;
-    for (int r = 0; r < ARR_RETURNS; ++r)
-      if (feld == arr_f_send(r)) return 1 + r;
-    return -1;
-  }
+  static int zell_slot(int feld);
   using ZellUeber = ArrZellUeber;   // arr_intern.h
   static constexpr int ZELL_ZEILEN = 80;   // 8 launcher tracks * (filter + ARR_RETURNS sends) = 72 fields at most, one row each (a release block reuses the row of its field)
   ZellUeber zell_ueber_[ARR_SPUREN][ARR_FELDER];
@@ -787,6 +744,8 @@ class Arrangement {
   float* dj_fx3_l_[DJ_KANAELE] = {};
   float* dj_fx3_r_[DJ_KANAELE] = {};
   bool dj_fx3_da_[DJ_KANAELE] = {};
+  ArrRackSend rack_;   // Strudel machine W2-G (arr_rack_send.h)
+  void rack_teilen(int zg, const float* gbl, int dj_k, int m, unsigned welche) noexcept;   // arr_rack_send.cpp
   double filt_k_[ARR_BLOCK];               // the per-sample filter value of the track in work (scratch, mischen())
   // Loop deck channel strip KZ2: one 3-band isolator per track (fields ARR_F_EQ0 + 0..2), run in mischen() right behind the DJ filter. Heap, allocated once in the constructor (about 24 KB each: not on the stack).
   std::unique_ptr<cypherdj::dsp::Isolator[]> iso_;   // ARR_SPUREN isolators
@@ -858,6 +817,7 @@ class Arrangement {
   int8_t bk_slot_[ARR_SPUREN];
   void bk_ueber_nehmen(int m);    // a pointer course of the block becomes the written value (also on the quiet path: the pointer is good for one block)
   void bk_ueber_melden(int m);    // before auto_geraet(): every written value goes to the bk sink of its track, every block
+  void bk_ueber_frei(int spur, int param);   // a base value of a machine track (live value, kit) ends the written override spur/<slot>/bk/<k> of that knob: the hand holds until the next base value
   void bk_ueber_loeschen();       // tausche(): the new snapshot is the project value again; also computes bk_slot_ for the snapshot installed
   int32_t regler_ins_[cypherdj::stellwerk::MAX_REGLER];   // 1.10 slice 4a: controller -> global slot * INS_PARAM_MAX + parameter of ins/<art>/<n>/*, -1: none (int16_t until strand 5 slice 3: 456 x 85 does not fit)
   static_assert(static_cast<int64_t>(ARR_INS_ALLE) * INS_PARAM_MAX - 1 <= INT32_MAX, "regler_ins_ packs slot * INS_PARAM_MAX + parameter into int32_t");
@@ -865,7 +825,6 @@ class Arrangement {
   float ziel_w_[ARR_SPUREN];                    // Anteil des neuen Ziels 0..1, 1 = Blende fertig (regler_binden setzt 1)
   bool grp_belegt_[ARR_GRUPPEN] = {};
   void ziele_pruefen();                         // am Blockanfang: Ziel-Wechsel aus dem Schnappschuss einleiten
-
   ArrSenke* senke_intern_ = nullptr;
   ArrSpurPlan spur_plan_;
   bool spur_plan_gueltig_ = false;              // false: rebuilt at the start of the next block (pool, lane count, sink set, a transition ended)
@@ -931,6 +890,10 @@ class Arrangement {
   const ArrSnapshot* regler_snap_ = nullptr;  // the snapshot regler_bis_ belongs to (a swap may bring other lane values)
   int64_t gesendet_bis_[ARR_SPUREN] = {};   // je Spur: Noten mit Ziel-Sample < gesendet_bis sind hinaus
   const ArrSnapshot* vor_ = nullptr; int64_t vor_s_ = 0;   // vorschau()
+  // t_3a80f636: a track whose role offset changes at a swap would send the notes of the logical stretch between the two offsets twice (a later offset). The frontier gesendet_bis_ (and
+  // stufe_bis_) is an OUTPUT sample, so the swap moves it by the difference of the offsets (tausche); the planned swap of a sink with a lead (noten_block, `vor`) has moved it already
+  // in the block before the swap: vor_gesch_[i] holds the number of the pending playback it did that for.
+  uint64_t vor_gesch_[ARR_SPUREN] = {}, vor_folge_ = 0; const ArrSnapshot* vor_letzt_ = nullptr;   // shift done for number (0 none); pending count; last pending named
   uint64_t noten_verloren_ = 0;
   uint64_t noten_stumm_ = 0;     // note-ons not sent because their track was muted at their sample (note_stumm)
   bool stumm_ruhe_ = true;
@@ -957,6 +920,11 @@ class Arrangement {
   bool lane_laeuft_ = false;
 
   bool metro_an_ = false;
+  bool lk_an_ = false;          // live capture K1: the continuous live click
+  double lk_ab_ = 0.0;          //   its first beat
+  int lk_ein_n_ = 0;            //   the live count-in: beats left to count (0 = none)
+  double lk_ein_ende_ = 0.0;    //   the count-in ends before this core beat
+  int lk_ein_takt_ = 4;         //   beats per bar latched when the count-in was asked (accent at j % n == 0)
   bool metronom_gesperrt_ = false;
   float metro_g_ = 0.25f;
   int metro_ziel_ = 0;
@@ -993,3 +961,5 @@ class Arrangement {
 };
 
 }  // namespace cdj
+
+#include "cypherdj/arr_koerper.h"   // out-of-class bodies of the small members declared above (pure move, keeps this header under the size ceiling)

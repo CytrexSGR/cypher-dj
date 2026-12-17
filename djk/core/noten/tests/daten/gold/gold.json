@@ -15,8 +15,8 @@
   "analyse",
   "render"
  ],
- "skript_sha256": "858a3731fdd47e2d7c3c1ed9801ea4beda46a2ba5fec293ff909a10a470fc553",
- "prototyp_sha256": "31943ee2b12fcad4c67441cc286786c97003785ef5e788fe55789854a17af76b",
+ "skript_sha256": "f8789e2297d9e342c5570b19845f6a9a37f6ed6a05436ac8f9b80f1b09d73641",
+ "prototyp_sha256": "08f1080dc5dda86af3565c2465843bf3a29f45a7fcec373fd3e61fe9b0d0dbdb",
  "items": [
   {
    "name": "stimme_vibrato",
@@ -107,6 +107,15 @@
    "start_sample": 5632,
    "start_s": 0.117333,
    "s16_sha256": "6778da6602a713f3559d6468f3c284dc25313a7013ad31e694584ca669831631"
+  },
+  {
+   "name": "bass_gezupft",
+   "bench_name": "own generator: m21_gold.0.5 * gezupft(midi=29.3, a=0.1, dauer=0.7, tau=0.07, rausch=3.0, ttau=0.05, seed=11), 0.8 s",
+   "frames": 38400,
+   "start_sample": 0,
+   "start_s": 0.0,
+   "s16_sha256": "ebaf38b8597c5bf0db5731817c7f5c562b9569926d5014f0d8584f0ad8fcb625",
+   "hinweis": "a plucked 44 Hz string (level 0.25, no clipping in the s16) whose partials die within 0.1 s: the detector leaves most of the note unvoiced, so the render of this item runs the note fit of teilton-3 (the other render items are voiced and never reach it)"
   }
  ],
  "mono": {
@@ -182,7 +191,8 @@
    "saege_legato",
    "kurz",
    "akkord_terz",
-   "akkord_dreiklang"
+   "akkord_dreiklang",
+   "bass_gezupft"
   ],
   "pfad": "padded: the prototype `analysiere` ran on the item and its curve with m21_einstimmig.PAD = 4096 zero samples on both sides (it raises IndexError in _fenster on bass_ende otherwise); the port reads zeros outside the buffer and sizes the window from the refined pitch",
   "hrr": "per voiced frame the HRR in dB of the 20 ms block [c - 480, c + 480), see teil_analyse",
@@ -192,7 +202,8 @@
   "items": [
    "stimme_vibrato",
    "bass_gehalten",
-   "saege_legato"
+   "saege_legato",
+   "bass_gezupft"
   ],
   "faelle": [
    "plus2",
@@ -201,6 +212,12 @@
    "minus12",
    "beruehrend"
   ],
+  "faelle_item": {
+   "bass_gezupft": [
+    "plus5",
+    "minus3"
+   ]
+  },
   "pfad": "padded: the prototype `teilton` ran on the item and its curve with m21_einstimmig.PAD = 4096 zero samples on both sides; the region and the s16 are shifted back by the padding",
   "mischung": "the envelope mixing `_index_mischung` estimated on the padded item (the port estimates it as well)",
   "s16": "prototype output over the region only, mono, round(y * 32768) clipped"

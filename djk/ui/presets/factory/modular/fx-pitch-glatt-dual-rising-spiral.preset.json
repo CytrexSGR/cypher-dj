@@ -6,9 +6,9 @@
  "graph": "fx-pitch-glatt-dual",
  "werte": {
   "knob1": 0.69,
-  "knob10": 0.5,
+  "knob10": 0.2917,
   "knob11": 0.0,
-  "knob12": 0.6,
+  "knob12": 0.5,
   "knob13": 0.75,
   "knob14": 0.5,
   "knob15": 0.0,
@@ -19,12 +19,12 @@
   "knob2": 0.5,
   "knob20": 0.0,
   "knob21": 0.0,
-  "knob22": 0.7692,
+  "knob22": 0.6538,
   "knob23": 0.0,
   "knob24": 0.5,
-  "knob25": 0.5,
+  "knob25": 0.2917,
   "knob26": 0.0,
-  "knob27": 0.6,
+  "knob27": 0.5,
   "knob28": 0.75,
   "knob29": 0.5,
   "knob3": 1.0,
@@ -35,7 +35,7 @@
   "knob4": 0.5351,
   "knob5": 0.0,
   "knob6": 0.0,
-  "knob7": 0.7692,
+  "knob7": 0.6538,
   "knob8": 0.0,
   "knob9": 0.5
  },
@@ -57,12 +57,12 @@
    "breakdown"
   ],
   "energie": 4,
-  "text": "Both units a little above ratio 1.05, feedback 70 % shared by both, delays 62.5 and 50 ms, mix 60 %; every round trip climbs and the sound screws up."
+  "text": "Both units just above ratio 1.05, feedback 55 %, highs 5 dB down in the loop, delays 62.5 and 50 ms, mix 50 %; every round trip climbs and screws up."
  },
  "tags": [
   "fx-pitch-glatt-dual"
  ],
- "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "notiz": "Set by the knob ranges of the graph (2026-12-05); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Zwei Einheiten mit je 70 % Rückkopplung, 60 % Mix und ungedämpftem Feedback-Pfad stiegen gemeinsam in die Höhe und machten die Wiederholungen so laut wie das Original (-0,3 dB), die Pause blieb gefüllt, die Höhen schrillten -> Rückkopplung 55 %, FB High -5 dB, Mix 0,5 (Wiederholungen 4 dB unter dem Original, Pause 7,7 dB tief).",
  "angelegt": "2026-12-05T00:00:00.000Z",
- "geaendert": "2026-12-05T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

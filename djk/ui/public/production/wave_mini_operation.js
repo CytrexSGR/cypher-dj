@@ -17,9 +17,9 @@ const KIT_MAX_PAD = 60 * SR;                         // as KLANG_MAX_FRAMES: a p
 
 /** The markup of the tab body: the buttons come from the action table. All names are `data-w`. */
 export function waveGeruest() {
-  const knoepfe = AKTIONEN.map((a) => `<button data-a="${a.id}" title="${a.titel} [${a.taste}]">${a.text}</button>`).join('');
+  const knoepfe = AKTIONEN.map((a) => `<button data-a="${a.id}" class="tb${a.id === 'vorhoeren' ? ' tb-play' : ''}" title="${a.titel} [${a.taste}]">${a.text}</button>`).join('');
   return `<div class="p-wave-leiste" data-w="leiste">${knoepfe}</div>
-<div class="p-wave-kit" data-w="kitzeile" hidden><label>PAD NAME <input data-w="kitname" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Pad name"></label><output data-w="kitvorschau"></output><button data-w="kitok" title="Cut the selection into the kit (Enter)">TO KIT</button><button data-w="kitzu" title="Cancel (Esc)">CANCEL</button></div>
+<div class="p-wave-kit" data-w="kitzeile" hidden><label>PAD NAME <input data-w="kitname" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Pad name"></label><output data-w="kitvorschau"></output><button data-w="kitok" class="tb" title="Cut the selection into the kit (Enter)">TO KIT</button><button data-w="kitzu" class="tb" title="Cancel (Esc)">CANCEL</button></div>
 <canvas class="p-wave-canvas" data-w="canvas" tabindex="0" aria-label="Waveform editor"></canvas>
 <canvas class="p-wave-uebersicht" data-w="uebersicht" aria-label="Overview"></canvas>
 <div class="p-wave-info"><span data-w="info"></span><span class="p-wave-ops" data-w="ops"></span><span class="p-roll-hilfe" data-w="hilfe">${WAVE_TEXT.hilfe}</span></div>`;
@@ -116,7 +116,7 @@ export function bindeWaveMini(ctx, wurzel, opt = {}) {
     const ops = c.bearbeitung?.ops ?? [], feld = w('ops');
     const chips = ops.map((op, i) => {
       const b = document.createElement('button');
-      b.className = 'p-wave-chip'; b.textContent = opText(op); b.title = 'Take this step out of the edit list'; b.dataset.i = String(i);
+      b.className = 'chip chip-klein p-wave-chip'; b.textContent = opText(op); b.title = 'Take this step out of the edit list'; b.dataset.i = String(i);
       b.addEventListener('click', () => nimmOpRaus(i));
       return b;
     });

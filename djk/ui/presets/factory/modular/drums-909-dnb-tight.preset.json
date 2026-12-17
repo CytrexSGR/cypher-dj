@@ -8,15 +8,15 @@
   "knob1": 0.72,
   "knob2": 0.22,
   "knob3": 0.5,
-  "knob4": 0.72,
-  "knob5": 0.72,
+  "knob4": 0.6,
+  "knob5": 0.58,
   "knob6": 0.25,
   "knob7": 0.5,
   "knob8": 0.5,
   "knob9": 0.3,
   "knob10": 0.55,
-  "knob11": 0.3,
-  "knob12": 0.72,
+  "knob11": 0.36,
+  "knob12": 0.6,
   "knob13": 0.35,
   "knob14": 0.5,
   "knob15": 0.5,
@@ -24,9 +24,9 @@
   "knob17": 0.5,
   "knob18": 0.5,
   "knob19": 0.5,
-  "knob20": 0.7,
+  "knob20": 0.6,
   "knob21": 0.5,
-  "knob22": 0.22,
+  "knob22": 0.37866,
   "knob23": 0.5,
   "knob24": 0.5,
   "knob25": 0.5,
@@ -36,7 +36,9 @@
   "knob29": 0.5,
   "knob30": 0.5,
   "knob31": 0.75678,
-  "knob32": 0.5
+  "knob32": 0.5,
+  "knob34": 0.58,
+  "knob37": 0.42
  },
  "beschreibung": {
   "art": "drums",
@@ -59,7 +61,7 @@
  "tags": [
   "drums-909"
  ],
- "notiz": "Measured by level and pitch on render, not yet heard (2026-11-11).",
+ "notiz": "Measured by level and pitch on render (2026-11-11); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Snare zu dünn und rauschig (Schwerpunkt 3,3 kHz, Körper 33 %, tone 0,72, snappy 0,72) und Closed Hat mit 8 ms nur ein Klick, dabei sehr hell (9,3 kHz) -> Snare tone 0,72 -> 0,60, snappy 0,72 -> 0,60, Snare decay 131 -> 160 ms, Tune 232 -> 198 Hz, Snare level +1 dB; Closed decay 26 -> 40 ms, Hat tone 0,70 -> 0,60, Hat level -1,5 dB.",
  "angelegt": "2026-11-11T00:00:00.000Z",
- "geaendert": "2026-11-11T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

@@ -2,7 +2,8 @@
 // IMPORT PRESET, and the save form folded behind SAVE AS PRESET. Routes of the sibling plan answer 404 in older builds: that disables only the key.
 import { baueAbschnitt } from './abschnitt.js';
 import { bestaetige } from '../dock/bestaetigen.js';
-import { PresetPanel, registerId } from '../presets.js';
+import { PresetPanel, registerId, presetId, filtere } from '../presets.js';
+import { oeffneHoerbank } from './hoerbank.js';
 import { FAVORITEN_SLUG } from '../usage.js';
 import { postenVonPreset } from '../collections.js';
 import { zeigeKollektionsMenue } from './kollektion_menue.js';
@@ -19,10 +20,11 @@ export function presetZusatzHtml(e, id, stern, nicht = {}, rendert = false) {
   const vorTitel = nicht.vorschau ? NICHT_DA : 'Play a short preview on the cue output';
   const expAus = kaputt || nicht.export;
   const exp = expAus
-    ? `<a class="preset-export" data-preset-aktion="export" data-preset-id="${i}" aria-disabled="true" disabled title="${esc(nicht.export ? NICHT_DA : 'This file is damaged')}">EXPORT</a>`
-    : `<a class="preset-export" data-preset-aktion="export" data-preset-id="${i}" href="/presets/export?id=${encodeURIComponent(id)}" download title="Download this preset as a file">EXPORT</a>`;
+    ? `<a class="preset-export tb tb-klein" data-preset-aktion="export" data-preset-id="${i}" aria-disabled="true" disabled title="${esc(nicht.export ? NICHT_DA : 'This file is damaged')}">EXPORT</a>`
+    : `<a class="preset-export tb tb-klein" data-preset-aktion="export" data-preset-id="${i}" href="/presets/export?id=${encodeURIComponent(id)}" download title="Download this preset as a file">EXPORT</a>`;
   const st = `<button type="button" class="geraete-stern${stern ? ' an' : ''}" data-preset-aktion="stern" data-preset-id="${i}" aria-pressed="${!!stern}"${nicht.stern ? ' disabled' : ''} title="${nicht.stern ? NICHT_DA : stern ? 'Remove from favourites' : 'Mark as favourite'}">${stern ? '★' : '☆'}</button>`;
-  return `<button type="button" data-preset-aktion="vorschau" data-preset-id="${i}"${vor} title="${esc(vorTitel)}">${rendert ? 'Rendering…' : 'PREVIEW'}</button>${exp}${st}`;
+  const weg = e?.verworfen_bank ? '<span class="preset-verworfen" title="Discarded on the listening bench: hidden from the normal lists, still on disk">DISCARDED</span>' : '';
+  return `${weg}<button type="button" class="tb tb-klein" data-preset-aktion="vorschau" data-preset-id="${i}"${vor} title="${esc(vorTitel)}">${rendert ? 'Rendering…' : 'PREVIEW'}</button>${exp}${st}`;
 }
 
 const FEHLER = (r) => r.j?.text || `The request failed (${r.status || 'no connection'})`;
@@ -84,14 +86,15 @@ export function bauePresetsAbschnitt(host) {
   const nicht = {}, rendert = new Set(), sterne = new Set();
   const prod = host.presetHost ?? {};
   const wurzel = el('div', 'presets b-presets');
-  const holen = async (pfad) => { const r = await host.holeGet(pfad); return { code: r.status, j: r.j ?? {} }; };
+  let zeigeVerworfene = false;   // the list asks for the presets discarded on the listening bench too
+  const holen = async (pfad) => { const r = await host.holeGet(pfad === '/presets' && zeigeVerworfene ? '/presets?verworfen=1' : pfad); return { code: r.status, j: r.j ?? {} }; };
   const senden = async (pfad, daten) => { const r = await host.holeJson(pfad, daten); return { code: r.status, j: r.j ?? {} }; };
   const panel = new PresetPanel(wurzel, {
     ...prod, holen, senden, speichernFalten: true,
     bestaetige: (t) => bestaetige(t, { ok: 'OK' }), frage: (t, v) => globalThis.prompt?.(t, v) ?? null,
     zeilenZusatz: (e, id) => { const rid = registerId(id) ?? id; return presetZusatzHtml(e, rid, sterne.has(rid), nicht, rendert.has(rid)); },
   });
-  const kopf = el('div', 'b-aktionen'), datei = el('input'), importKnopf = el('button', 'b-taste', 'IMPORT PRESET');
+  const kopf = el('div', 'b-aktionen'), datei = el('input'), importKnopf = el('button', 'b-taste tb tb-klein', 'IMPORT PRESET');
   datei.type = 'file'; datei.accept = '.json,application/json'; datei.hidden = true;
   importKnopf.type = 'button'; importKnopf.title = 'Add a preset file (.json) from this computer';
   importKnopf.addEventListener('click', (e) => { e.stopPropagation(); datei.value = ''; datei.click(); });
@@ -105,6 +108,22 @@ export function bauePresetsAbschnitt(host) {
     } finally { if (!nicht.import) importKnopf.disabled = false; }
   });
   kopf.append(importKnopf, datei);
+
+  // LISTENING BENCH: the list as it is filtered on the page, one preset after the other (hoerbank.js). UNHEARD leaves out what has a current verdict.
+  const bankKnopf = el('button', 'b-taste tb tb-klein', 'LISTENING BENCH'), ungehoert = el('input'), ungehoertText = el('label', 'b-wahl'), verworfene = el('input'), verworfeneText = el('label', 'b-wahl');
+  bankKnopf.type = 'button'; bankKnopf.title = 'Listen to the presets in the list below one after the other: 1 keep, 2 rework, 3 discard';
+  ungehoert.type = 'checkbox'; ungehoert.title = 'Only presets without a verdict';
+  ungehoertText.append(ungehoert, ' unheard only'); ungehoertText.title = ungehoert.title;
+  verworfene.type = 'checkbox'; verworfene.title = 'Show the presets discarded on the bench (hidden from the lists otherwise)';
+  verworfeneText.append(verworfene, ' show discarded'); verworfeneText.title = verworfene.title;
+  bankKnopf.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const ids = filtere(panel.z.liste ?? [], panel.z.filter, panel.z.geraete ?? []).filter((x) => !x.fehler).map((x) => registerId(presetId(x))).filter(Boolean);
+    if (!ids.length) { host.melde('No presets in the list to listen to', true); return; }
+    oeffneHoerbank({ holen, senden }, { ids, nurUngehoert: ungehoert.checked, beiZu: () => { void panel.lade(); } });
+  });
+  verworfene.addEventListener('change', async () => { zeigeVerworfene = verworfene.checked; await panel.lade(); });
+  kopf.append(bankKnopf, ungehoertText, verworfeneText);
 
   async function ladeSterne() {
     const ids = await ladeFavoritenIds(host);

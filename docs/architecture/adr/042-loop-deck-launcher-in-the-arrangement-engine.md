@@ -30,7 +30,7 @@ The master plan asks for one launcher (`docs/masterplan/MASTERPLAN.md`). Two eng
 - A cell's audio is at most 60 s; the page server refuses a load that would push the distinct decoded audio of the live project over 512 MiB (`audio_budget`), so the old and the new snapshot of a full set replacement fit into the core's 1024 MiB arrangement budget during the swap.
 - Bar lines of the launch grid and bar lines of the transport coincide only under the conditions of the stand document; a transport started with quant 0 or 1, a start beat that is not a multiple of 4, loop regions whose length is not a multiple of 4, and meters other than 4/4 are recorded and not fixed.
 - Another core command family and another state event enter the contract; the filter row enters seven name lists that `contract/check_name_lists.py` compares.
-- The track decks export their running loop into a loop deck track with `LOOP → 1 2 3 4` (`POST /loopdeck/laden`, source `von_deck`, plan task P5, requested by Andreas on 2026-11-20: "die anderen decks brauchen dann eine export L1-L4 in das neue loop deck"). SEQ and Strudel decks need a render for that and are not part of this build.
+- The track decks export their running loop into a loop deck track (`POST /loopdeck/laden`, source `von_deck`, plan task P5, requested by Andreas on 2026-11-20: "die anderen decks brauchen dann eine export L1-L4 in das neue loop deck"). Originally this was a row `LOOP → 1 2 3 4` on the track deck; since 2026-12 the rows `→L 1 2 3 4` on every mixer strip and the master replace it (the deck keeps its EXPORT button). SEQ and Strudel decks need a render for that and were not part of this build.
 
 ## Addendum 2026-11-20: channel strip per track
 

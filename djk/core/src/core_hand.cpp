@@ -89,7 +89,10 @@ void Kern::midi_ein_stempeln(int n) noexcept {
       erz_->tasten_alle_aus();   // Task N2: the keys held on the stream of /k/live/tasten close as well
       pedal_.leeren();           // everything is closed: the pedal and the offs it held back go with it
       for (int p = 0; p < MIDI_EIN_PORTS; ++p)
-        if (((ein_verb_gesehen_ & ~vb) >> (8 + p)) & 1u) note_port_weg(p);   // /e/note: the page server learns that the held keys ended
+        if (((ein_verb_gesehen_ & ~vb) >> (8 + p)) & 1u) {
+          note_port_weg(p);   // /e/note: the page server learns that the held keys ended
+          pad_port_weg(p);    // live capture K2: the held pad hits of the port end with /e/pad vel 0 (live_alle_aus above closed their notes)
+        }
     }
     ein_verb_gesehen_ = vb;
   }
@@ -101,25 +104,37 @@ void Kern::midi_ein_stempeln(int n) noexcept {
   for (int i = 0; i < n_midi_ein_; ++i) {
     const MidiRoh& m = midi_ein_roh_[i];
     midi_ein_.schiebe(sample_, m.versatz, m.d, m.groesse);
-    aufnahme_.midi(sample_ + static_cast<int64_t>(m.versatz), m.d, m.groesse);   // 1.8 T7a: the same stamp as the ring above (cycle start + JACK offset)
+    // Live capture K2: a note of a pad map (/k/live/pads) is a pad hit. It plays only its target track, is reported as /e/pad and is consumed here: the recorder of the armed track, the
+    // armed tracks, the stream of /k/live/tasten, /e/note and the pedal never see it. A note that the learn table of its place maps stays a button and is never a hit.
+    bool pad = false;
+    if (m.groesse == 3 && ((m.d[0] & 0xF0) == 0x80 || (m.d[0] & 0xF0) == 0x90)) {
+      const int kanal = (m.d[0] & 0x0F) + 1;
+      const hand::Mapping* pm = m.port < MIDI_EIN_PORTS ? lern_mapping_[m.port] : nullptr;
+      const bool gelernt = pm && hand::suche(*pm, hand::NachrichtTyp::note, kanal, m.d[1]) >= 0;
+      pad = pad_treffer(m.port, kanal, m.d[1], (m.d[0] & 0xF0) == 0x90 ? m.d[2] : 0, Arrangement::live_ziel(sample_, m.versatz, n), m.versatz, gelernt);
+    }
+    if (!pad) aufnahme_.midi(sample_ + static_cast<int64_t>(m.versatz), m.d, m.groesse);   // 1.8 T7a: the same stamp as the ring above (cycle start + JACK offset)
     if (m.groesse == 3) {   // 1.8 T7b: live notes on every MIDI-armed instrument track, also when nothing records; the stamp is clamped into the first sub-block
       const uint8_t t = m.d[0] & 0xF0;
       const int64_t z = Arrangement::live_ziel(sample_, m.versatz, n);
       const hand::Mapping* lm = m.port < MIDI_EIN_PORTS ? lern_mapping_[m.port] : nullptr;
       // One key to both consumers: the armed tracks (ascending track order) and the stream of /k/live/tasten. Task N2: a note that the learn table of its place maps is a button,
-      // not a key: it only triggers its action. (The armed-track path does not make this distinction and is left as it was.)
+      // not a key: it only triggers its action. Live capture K2: the armed tracks respect the learn table the same way the stream does (a learned pad no longer plays the armed track).
       auto taste = [&](uint8_t ton, uint8_t vel, bool an) {
+        if (lm && hand::suche(*lm, hand::NachrichtTyp::note, (m.d[0] & 0x0F) + 1, ton) >= 0) return;
         aufnahme_.midi_maske().je_bit([&](int b) { arr_->live_note(b, z, ton, vel, an); });
-        if (!(lm && hand::suche(*lm, hand::NachrichtTyp::note, (m.d[0] & 0x0F) + 1, ton) >= 0)) erz_->taste(ton, vel, an, z);
+        erz_->taste(ton, vel, an, z);
       };
       if (t == 0xE0) {
         bend14 = bend_wert(m.d[1], m.d[2]);
         bend_z = z;
       } else if (t == 0x80 || t == 0x90) {
         const bool an = t == 0x90 && m.d[2] != 0;
-        // the PLAYED key (before the pedal filters); offs the pedal lets go later are not reported again
-        note_melden(m.port, m.d[1], an ? m.d[2] : 0, m.versatz);
-        if (pedal_.taste(m.d[1], an)) taste(m.d[1], m.d[2], an);   // an off held back by the sustain pedal waits for the pedal
+        // the PLAYED key (before the pedal filters); offs the pedal lets go later are not reported again. A pad hit was consumed above.
+        if (!pad) {
+          note_melden(m.port, m.d[1], an ? m.d[2] : 0, m.versatz);
+          if (pedal_.taste(m.d[1], an)) taste(m.d[1], m.d[2], an);   // an off held back by the sustain pedal waits for the pedal
+        }
       } else if (t == 0xB0 && m.d[1] == 1 && !(lm && hand::suche(*lm, hand::NachrichtTyp::cc, (m.d[0] & 0x0F) + 1, 1) >= 0)) {
         // mod wheel (a CC1 that the learn table of its place maps is a knob of that table, not the wheel)
         mod7 = m.d[2] & 0x7f;
@@ -214,6 +229,62 @@ void Kern::note_melden(int port, uint8_t ton, uint8_t vel, uint32_t versatz) noe
   x.teil = ton;
   x.status = vel;
   melde(x);
+}
+
+// Live capture K2 (§4.7 /k/live/pads): see the note book in core.h. A pad hit goes only to its track (the call of /k/arr/note), and the page server learns it as /e/pad.
+// Rack W3-C: a spur above PAD_SPUR_STROM is a stream target: the hit plays pad ton_ziel of the kit of stream spur - PAD_SPUR_STROM (Erzeuger::pad at the stamp of the hit,
+// velocity / 127); its off plays nothing (a pad is a one-shot) but is reported like any other.
+bool Kern::pad_treffer(int port, int kanal, uint8_t ton, uint8_t vel, int64_t z, uint32_t versatz, bool gelernt) noexcept {
+  if (port < 0 || port >= MIDI_EIN_PORTS || kanal < 1 || kanal > 16 || ton > 127) return false;
+  PadBuch& b = pad_buch_[port][kanal - 1][ton];
+  if (vel == 0) {   // an off follows the book, not the map: a map change while the pad is held leaves no hanging note
+    if (b.spur == 0) return false;   // no entry: not a pad hit, the note behaves as before
+    if (b.spur <= PAD_SPUR_STROM) arr_->live_note(b.spur - 1, z, b.ton_ziel, 0, false);
+    pad_melden(port, kanal, ton, 0, b.spur, b.ton_ziel, versatz);
+    b = PadBuch{};
+    return true;
+  }
+  if (gelernt) return false;   // a learned note stays a button
+  const PadKarte& k = pad_karte_[port][kanal - 1];
+  for (int i = 0; i < k.n; ++i) {
+    if (k.ton[i] != ton) continue;
+    if (b.spur != 0 && b.spur <= PAD_SPUR_STROM) arr_->live_note(b.spur - 1, z, b.ton_ziel, 0, false);   // the same pad again before its off (or after a map change): the earlier note ends first
+    if (k.spur[i] > PAD_SPUR_STROM)
+      erz_->pad(k.spur[i] - PAD_SPUR_STROM, k.ton_ziel[i], static_cast<float>(vel) / 127.0f, z);
+    else
+      arr_->live_note(k.spur[i] - 1, z, k.ton_ziel[i], vel, true);
+    b.spur = k.spur[i];
+    b.ton_ziel = k.ton_ziel[i];
+    pad_melden(port, kanal, ton, vel, b.spur, b.ton_ziel, versatz);
+    return true;
+  }
+  return false;
+}
+
+void Kern::pad_melden(int port, int kanal, uint8_t ton, uint8_t vel, int spur, uint8_t ton_ziel, uint32_t versatz) noexcept {
+  Ereignis x{};
+  x.art = Ereignis::PAD;
+  x.sample = sample_ + versatz;
+  x.beat = plan_.karte().beat_at(static_cast<double>(x.sample));
+  x.deck = port + 1;
+  x.fassung = kanal;
+  x.teil = ton;
+  x.status = vel;
+  x.alt = spur;
+  x.neu = ton_ziel;
+  melde(x);
+}
+
+// The port went away: its notes were closed by live_alle_aus; the book is emptied and every held pad hit is reported off (at the cycle start).
+void Kern::pad_port_weg(int port) noexcept {
+  if (port < 0 || port >= MIDI_EIN_PORTS) return;
+  for (int kanal = 0; kanal < 16; ++kanal)
+    for (int ton = 0; ton < 128; ++ton) {
+      PadBuch& b = pad_buch_[port][kanal][ton];
+      if (b.spur == 0) continue;
+      pad_melden(port, kanal + 1, static_cast<uint8_t>(ton), 0, b.spur, b.ton_ziel, 0);
+      b = PadBuch{};
+    }
 }
 
 // The port went away: the core closes its held keys itself, so every key still reported on gets its /e/note off (at the cycle start).

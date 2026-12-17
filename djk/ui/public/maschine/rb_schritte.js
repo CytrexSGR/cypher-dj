@@ -1,25 +1,31 @@
-// RB-338 face: pure conversion between a machine cell (spec 3.3, midi notes) and 16 step keys.
-// One step = 0.25 beat. No DOM. Slide = overlap of a note with the next one (the unroller emits a late off, art 2);
-// tie (`halten`) = the note continues over the following steps.
+// RB-338 face: pure conversion between a machine cell (spec 3.3, midi notes) and its step keys.
+// One step = `schritt` beats of the cell (S-FEIN: absent = 1/16 = 0.25 beat, 1/32 = 0.125); every function reads it from the cell (schrittBeats) and gives the exact
+// result of the old fixed-1/16 code for 0.25. No DOM. Slide = overlap of a note with the next one (the unroller emits a late off, art 2);
+// tie (`halten`) = the note continues over the following steps. Gate and overlap are parts of the step: gateBeats(sb) = sb / 2, ueberlappBeats(sb) = sb / 4.
 import { klemme } from '../util.js';
+import { schrittBeats, SCHRITT_VORGABE } from './schritt_grid.js';
 
 export const RB_BASIS = 36;          // pitch of key C at octave 0 (c1 in the page's note names)
 export const RB_VEL = 100;
 export const RB_AKZENT_VEL = 127;
-export const RB_GATE = 0.125;        // half a step
-export const RB_UEBERLAPP = 0.0625;
+export const RB_GATE = 0.125;        // half a step at 1/16 (gateBeats(0.25))
+export const RB_UEBERLAPP = 0.0625;  // a quarter step at 1/16 (ueberlappBeats(0.25))
 export const AKZENT_AB = 111;               // accent band of the text notation
 const EPS = 1e-6;
 
-const schrittVon = (beat) => Math.floor(beat * 4 + EPS);
+/** The gate of a note written by the face (beats) at a step of `sb` beats: half a step. */
+export const gateBeats = (sb = SCHRITT_VORGABE) => sb / 2;
+/** How far a slide note reaches over the next start (beats) at a step of `sb` beats: a quarter step. */
+export const ueberlappBeats = (sb = SCHRITT_VORGABE) => sb / 4;
+const schrittVon = (beat, sb = SCHRITT_VORGABE) => Math.floor(beat / sb + EPS);
 const pause = () => ({ gate: 'pause', taste: 0, oktave: 0, akzent: false, slide: false });
 
 // Notes of the cell placed on a step: { i -> notes[] } plus the primary (lowest pitch) of each step.
-function nachSchritt(noten, L) {
+function nachSchritt(noten, L, sb) {
   const karte = new Map();
   for (const n of noten || []) {
     if (!(n.beat >= 0)) continue;
-    const i = schrittVon(n.beat);
+    const i = schrittVon(n.beat, sb);
     if (i >= L) continue;
     if (!karte.has(i)) karte.set(i, []);
     karte.get(i).push(n);
@@ -30,12 +36,13 @@ function nachSchritt(noten, L) {
 }
 
 export function schritteAusZelle(zelle, L) {
-  const len = L ?? (zelle ? Math.round(zelle.laenge_beats * 4) : 16);
+  const sb = schrittBeats(zelle);
+  const len = L ?? (zelle ? Math.round(zelle.laenge_beats / sb) : 16);
   const schritte = Array.from({ length: len }, pause);
   if (!zelle) return schritte;
   const noten = zelle.noten || [];
-  const { haupt } = nachSchritt(noten, len);
-  const zellEnde = len / 4;
+  const { haupt } = nachSchritt(noten, len, sb);
+  const zellEnde = len * sb;
   const idx = [...haupt.keys()].sort((a, b) => a - b);
   idx.forEach((i, k) => {
     const n = haupt.get(i);
@@ -55,7 +62,7 @@ export function schritteAusZelle(zelle, L) {
     const s = { gate: 'note', taste, oktave, akzent: n.vel >= AKZENT_AB, slide };
     if (ausserhalb) s.ausserhalb = true;
     schritte[i] = s;
-    const t = Math.max(0, Math.floor((n.laenge - EPS) / 0.25) - (slide ? 1 : 0));
+    const t = Math.max(0, Math.floor((n.laenge - EPS) / sb) - (slide ? 1 : 0));
     const grenze = k + 1 < idx.length ? idx[k + 1] : len;
     for (let j = i + 1; j <= i + t && j < grenze; j++) schritte[j] = { gate: 'halten', taste: 0, oktave: 0, akzent: false, slide: false };
   });
@@ -66,17 +73,18 @@ const gleicherSchritt = (a, b) => a.gate === b.gate && a.taste === b.taste && a.
 const haltenNach = (schritte, i) => { let t = 0; while (i + 1 + t < schritte.length && schritte[i + 1 + t].gate === 'halten') t++; return t; };
 
 // Writes only the steps the user changed (compared with what the reader shows for `alt`). Notes of an unchanged step, notes the reader cannot
-// place (off the 16-step window, negative beat) and the cell length stay as they are: a step edit never shortens the cell (only LEN does).
+// place (off the step window, negative beat) and the cell length stay as they are: a step edit never shortens the cell (only LEN does).
+// A new cell (no `alt`) is at the step `vorgabe.schritt` (default 1/16; a 1/32 cell carries `schritt: 0.125`).
 export function zelleAusSchritten(schritte, alt, vorgabe = {}) {
-  const L = schritte.length;
+  const L = schritte.length, sb = alt ? schrittBeats(alt) : schrittBeats(vorgabe);
   const basis = alt
     ? { ...alt }
-    : { name: vorgabe.name, farbe: vorgabe.farbe, art: 'midi', laenge_beats: L / 4, noten: [] };
-  const { karte, haupt } = nachSchritt(alt?.noten, L);
+    : { name: vorgabe.name, farbe: vorgabe.farbe, art: 'midi', laenge_beats: L * sb, noten: [], ...(sb !== SCHRITT_VORGABE ? { schritt: sb } : {}) };
+  const { karte, haupt } = nachSchritt(alt?.noten, L, sb);
   const vorher = alt ? schritteAusZelle(alt, L) : Array.from({ length: L }, pause);
   const neu = [];
   for (const n of alt?.noten || []) {
-    if (!(n.beat >= 0) || schrittVon(n.beat) >= L) neu.push(n);
+    if (!(n.beat >= 0) || schrittVon(n.beat, sb) >= L) neu.push(n);
   }
   for (let i = 0; i < L; i++) {
     const s = schritte[i];
@@ -87,8 +95,8 @@ export function zelleAusSchritten(schritte, alt, vorgabe = {}) {
     const alte = haupt.get(i);
     const ton = alte && s.ausserhalb ? alte.ton : klemme(RB_BASIS + 12 * s.oktave + s.taste, 0, 127);
     const vel = s.akzent ? RB_AKZENT_VEL : (alte && alte.vel < AKZENT_AB ? alte.vel : RB_VEL);
-    const laenge = s.slide ? 0.25 * (t + 1) + RB_UEBERLAPP : RB_GATE + 0.25 * t;
-    neu.push({ ...(alte || {}), ton, vel, beat: i / 4, laenge });
+    const laenge = s.slide ? sb * (t + 1) + ueberlappBeats(sb) : gateBeats(sb) + sb * t;
+    neu.push({ ...(alte || {}), ton, vel, beat: i * sb, laenge });
     for (const extra of karte.get(i) || []) if (extra !== alte) neu.push(extra);
   }
   neu.sort((a, b) => a.beat - b.beat);

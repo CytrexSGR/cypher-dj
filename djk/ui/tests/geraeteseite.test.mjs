@@ -29,7 +29,7 @@ test('geraeteseiteKlasse: closed sets no class; open sets geraeteseite, in PRODU
 test('the header button: marker attribute, title and pressed state follow the page state, no em dash', () => {
   const zu = geraeteknopfHtml(false);
   const auf = geraeteknopfHtml(true);
-  assert.match(zu, /<button[^>]*class="fp-gross"[^>]*data-fp-gross[^>]*>/);
+  assert.match(zu, /<button[^>]*class="fp-gross[^"]*"[^>]*data-fp-gross[^>]*>/);
   assert.match(zu, /title="Open device page"/);
   assert.match(zu, /aria-pressed="false"/);
   assert.match(auf, /title="Close device page \(Esc\)"/);
@@ -74,7 +74,7 @@ test('the tab strip carries the closer while open, so the page has an exit witho
   const zu = instrumentReiterHtml(['erz/5'], 'erz/5', {}, {}, false);
   const auf = instrumentReiterHtml(['erz/5'], 'erz/5', {}, {}, true);
   assert.ok(!zu.includes('data-fp-gross'));
-  assert.match(auf, /<button[^>]*class="fp-gross"[^>]*data-fp-gross[^>]*aria-pressed="true"/);
+  assert.match(auf, /<button[^>]*class="fp-gross[^"]*"[^>]*data-fp-gross[^>]*aria-pressed="true"/);
   assert.match(auf, /Close device page/);
   assert.match(app, /geraeteseite: istGeraeteseite/);   // bindeInstrumente is told the state
 });
@@ -142,7 +142,7 @@ test('PRODUCTION shows the area tabs LIBRARY and INSTRUMENTS only, and INSTRUMEN
 });
 
 test('narrow plates wrap instead of clipping; wide modules may grow to 200 px per column', () => {
-  assert.match(css, /\.frontplatte:not\(\.fp-breit\) \.fp-modul \.fp-gitter\s*\{[^}]*repeat\(auto-fill, minmax\(64px, 1fr\)\)/);
+  assert.match(css, /\.frontplatte:not\(\.fp-breit\) \.fp-modul \.fp-gitter\s*\{[^}]*repeat\(auto-fill, minmax\(76px, 1fr\)\)/);
   assert.match(css, /\.frontplatte:not\(\.fp-breit\) \.fp-modul \.fp-zelle\[style\*="span 3"\][^{]*\{[^}]*grid-column:\s*1 \/ -1 !important/);
   assert.match(css, /\.fp-breit \.fp-modul \{[^}]*max-width: calc\(var\(--spalten, 4\) \* 200px \+ 20px\)/);
 });
@@ -326,4 +326,14 @@ test('web app manifest: linked with credentials (the tablet listener needs the c
   assert.ok(m.icons.some((i) => i.sizes === '512x512' && i.type === 'image/png') && m.icons.some((i) => i.sizes === '192x192'));
   const server = serverQuelle();
   assert.match(server, /'\.webmanifest': 'application\/manifest\+json'/);
+});
+
+test('B-instruments: the pressed device page and Surge window keys are .tb.an (key master), only their colour is the light one; no hand-made pressed look', async () => {
+  const { surgeFensterKnopf } = await import('../public/surge_adapter.js');
+  assert.match(geraeteknopfHtml(true), /class="fp-gross tb tb-klein an"/);
+  assert.doesNotMatch(geraeteknopfHtml(false), /class="[^"]*\ban\b/);
+  assert.match(surgeFensterKnopf(true), /class="fp-fenster tb tb-klein an"/);
+  assert.doesNotMatch(surgeFensterKnopf(false), /class="[^"]*\ban\b/);
+  assert.match(css, /\.fp-gross\.an, \.fp-fenster\.an \{ --tb-farbe: var\(--text/);
+  assert.doesNotMatch(css, /\.(fp-gross|fp-fenster)\[aria-pressed="true"\]/);
 });

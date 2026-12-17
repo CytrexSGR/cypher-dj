@@ -77,7 +77,12 @@ pub mod phoenix_rauschen;
 pub mod stromsvf;
 pub mod rchuelle;
 pub mod subpumpe;
+pub mod halbband;
 pub mod klemme;
+pub mod akzentkreis;
+pub mod schwarm;
+pub mod dreiband;
+pub mod dichte;
 pub mod jitter;
 
 pub use format::{Graph, Kante, Knoten, FORMAT, FORMATE};

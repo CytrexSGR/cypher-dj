@@ -1,0 +1,104 @@
+/* Master design of the element type "sequencer step": the ONE look every step grid of the page uses (DJ place sequence window, machine large views,
+   later the SEQ deck and the tracker). Components only set classes and the variables below; they never style a step themselves.
+   Another front-end style = another set of these variables on a container (e.g. `.theme-hardware .sz-raster { --sz-radius: 1px; ... }`).
+
+   Structure:  .sz-raster            a grid of steps (rows x columns); set --sz-spalten on it
+                 .sz-zeile           one row (a track, a unit, a pitch); optional
+                   .sz-kopf          the row label (optional)
+                   .sz               one step
+   Step state classes:  .an (has a trig/note)  .akzent  .slide (glides into the next step)  .halten (tie: continues the previous note)
+                        .lauf (playhead column)  .takt (first step of a bar)  .viertel (first step of a beat)  .aus (outside the pattern length)
+                        .gewaehlt (the step being edited)  .stumm (muted row; set on .sz-zeile)
+                        .geist (ghost: a note of the open recording take, not yet in the pattern; a dashed outline, --sz-geist-rand / --sz-geist-an)
+   Step variables:      --sz-vel (0..1, brightness of a trig, default 1)
+                        --sz-halten-grund (fill of a tied step, default 35 % of --farbe; a long-note grid sets it stronger)
+   A row label with .an is lit (the row plays something).
+   Text inside a step (note name) is optional: <span class="sz-text">D#</span>.
+   Value step: .sz.wert (a lane of values, e.g. the SEQ deck): a bar rises from the bottom, --wert (0..1) sets its height (--sz-wert-hoehe the cell height).
+                .an = the step holds a value of its own (bar in full colour), without .an the bar is the value held from before (pale). */
+
+.sz-raster, .sz-vars {   /* .sz-vars: only the variables, for a grid with its own structure (the RAWLINE piano roll) */
+  --sz-hoehe: 18px;
+  --sz-luecke: 2px;
+  --sz-radius: 3px;
+  --sz-leer: #1b1d23;
+  --sz-leer-viertel: #22252d;
+  --sz-rand: #2c303a;
+  --sz-takt-rand: #4a5060;
+  --sz-lauf: color-mix(in srgb, var(--farbe, #4fd1c5) 30%, transparent);
+  --sz-text: #0e0f12;
+  --sz-geist-rand: color-mix(in srgb, var(--farbe, #4fd1c5) 85%, #ffffff);   /* ghost step (open note of a take): the dashed outline of an empty cell */
+  --sz-geist-an: #ffffff;   /* ... of a lit cell (a ghost on a trig) */
+}
+.sz-raster {
+  display: grid;
+  gap: var(--sz-luecke);
+  min-width: 0;
+}
+.sz-zeile {
+  display: grid;
+  grid-template-columns: auto repeat(var(--sz-spalten, 16), minmax(0, 1fr));
+  gap: var(--sz-luecke);
+  align-items: stretch;
+  min-width: 0;
+}
+.sz-zeile:not(:has(.sz-kopf)) { grid-template-columns: repeat(var(--sz-spalten, 16), minmax(0, 1fr)); }
+.sz-kopf {
+  font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--dim, #8a90a0);
+  padding: 0 6px; display: flex; align-items: center; min-width: 28px; cursor: default; user-select: none;
+}
+button.sz-kopf { background: none; border: 0; cursor: pointer; }
+.sz-kopf.an { color: var(--farbe, #4fd1c5); }   /* the row has something playing */
+.sz-zeile.stumm .sz-kopf { text-decoration: line-through; opacity: .5; }
+.sz-zeile.stumm .sz { opacity: .35; }
+
+.sz {
+  position: relative;
+  height: var(--sz-hoehe);
+  min-width: 0;
+  background: var(--sz-leer);
+  border: 1px solid var(--sz-rand);
+  border-radius: var(--sz-radius);
+  display: flex; align-items: center; justify-content: center;
+  overflow: visible;
+}
+.sz.viertel { background: var(--sz-leer-viertel); }
+.sz.takt { border-left: 2px solid var(--sz-takt-rand); }
+.sz.aus { opacity: .25; }
+.sz.an {
+  background: color-mix(in srgb, var(--farbe, #4fd1c5) calc(35% + 65% * var(--sz-vel, 1)), #1b1d23);
+  border-color: color-mix(in srgb, var(--farbe, #4fd1c5) 80%, #ffffff);
+}
+.sz.halten {
+  background: var(--sz-halten-grund, color-mix(in srgb, var(--farbe, #4fd1c5) 35%, #1b1d23));
+  border-color: color-mix(in srgb, var(--farbe, #4fd1c5) 45%, #1b1d23);
+}
+.sz.akzent::before {   /* accent: a bright bar on top */
+  content: ''; position: absolute; left: 2px; right: 2px; top: 1px; height: 3px; border-radius: 2px; background: #fff;
+}
+.sz.slide::after {     /* slide: a bridge into the next step */
+  content: ''; position: absolute; right: calc(-1 * var(--sz-luecke) - 3px); top: 50%; width: calc(var(--sz-luecke) + 6px); height: 3px;
+  transform: translateY(-50%); background: color-mix(in srgb, var(--farbe, #4fd1c5) 80%, #ffffff); border-radius: 2px; z-index: 1;
+}
+.sz.lauf { box-shadow: inset 0 0 0 100px var(--sz-lauf), 0 0 0 1px var(--farbe, #4fd1c5); }
+.sz.an.lauf { box-shadow: 0 0 8px 1px var(--farbe, #4fd1c5); filter: brightness(1.35); }
+.sz.gewaehlt { outline: 2px solid #fff; outline-offset: 0; }
+.sz.geist:not(.an) { outline: 2px dashed var(--sz-geist-rand, var(--farbe, #4fd1c5)); outline-offset: -2px; background: color-mix(in srgb, var(--farbe, #4fd1c5) 32%, var(--sz-leer)); }
+.sz.geist.an { outline: 2px dashed var(--sz-geist-an, #fff); outline-offset: -2px; }
+.sz-raster.dicht .sz.geist:not(.an), .sz-raster.dicht .sz.geist.an { outline-width: 1px; outline-offset: -1px; }
+.sz-text { font-size: 10px; font-weight: 700; color: var(--sz-text); white-space: nowrap; overflow: hidden; pointer-events: none; }
+.sz:not(.an) .sz-text { color: var(--dim, #8a90a0); }
+button.sz { padding: 0; cursor: pointer; }
+button.sz:hover { border-color: var(--farbe, #4fd1c5); }
+
+/* dense grids (many steps or small places): thinner cells, no text */
+.sz-raster.dicht { --sz-hoehe: 10px; --sz-luecke: 1px; --sz-radius: 2px; }
+.sz-raster.dicht .sz-text { display: none; }
+.sz-raster.dicht .sz-kopf { font-size: 9px; }
+
+/* value step: a bar from the bottom instead of a filled cell */
+.sz.wert { height: var(--sz-wert-hoehe, 40px); align-items: flex-end; justify-content: flex-start; overflow: hidden; }
+.sz.wert::before { content: ''; display: block; width: 100%; height: calc(var(--wert, 0) * 100%); background: color-mix(in srgb, var(--farbe, #4fd1c5) 45%, var(--sz-leer)); }
+.sz.wert.an { background: var(--sz-leer); border-color: var(--sz-rand); }
+.sz.wert.an.viertel { background: var(--sz-leer-viertel); }
+.sz.wert.an::before { background: var(--farbe, #4fd1c5); }

@@ -25,6 +25,11 @@ export function hinweisText(adapter) {
   return '';
 }
 
+/** Which keys the note shows: ANALYSE when nothing is analysed and nothing runs, CANCEL as long as an analysis runs. */
+export function hinweisKnoepfe(z) {
+  return { analyse: z.zustand === 'keiner' && !z.laeuft, abbrechen: !!z.laeuft };
+}
+
 /**
  * One clip's lane: a canvas the host places, an optional note element for the states without a lane, and the adapter behind both.
  * `zeichne(ans)`: ans = { breite, von_beat, bis_beat, px_je_beat, hoehe } of the canvas now, or null to hide it; draws only when something changed.
@@ -34,13 +39,16 @@ export function neueClipLane(ctx, clipId, canvas, hinweis) {
   const adapter = neuerInhaltAdapter(ctx, clipId, { ansicht: () => ans });
   const bindung = bindeInhaltLane(canvas, adapter);
   const aus = adapter.abonniere(() => { schmutzig = true; });
-  let knopf = null, textEl = null;
+  let knopf = null, abbruch = null, textEl = null;
   if (hinweis) {
     textEl = hinweis.ownerDocument.createElement('span');
     knopf = hinweis.ownerDocument.createElement('button');
     knopf.type = 'button'; knopf.textContent = INHALT_TEXT.analyse; knopf.title = INHALT_TEXT.analyse_titel;
     knopf.addEventListener('click', () => { knopf.disabled = true; adapter.analysiere().then(() => { knopf.disabled = false; }); });
-    hinweis.replaceChildren(textEl, knopf);
+    abbruch = hinweis.ownerDocument.createElement('button');
+    abbruch.type = 'button'; abbruch.className = 'tb tb-klein'; abbruch.textContent = INHALT_TEXT.abbrechen; abbruch.title = INHALT_TEXT.abbrechen_titel;
+    abbruch.addEventListener('click', () => { abbruch.disabled = true; adapter.abbrechen().then(() => { abbruch.disabled = false; }); });
+    hinweis.replaceChildren(textEl, knopf, abbruch);
   }
   adapter.projektNeu();
   return {
@@ -57,7 +65,8 @@ export function neueClipLane(ctx, clipId, canvas, hinweis) {
         hinweis.hidden = !t;
         textEl.textContent = t;
         hinweis.classList.toggle('fehler', z.zustand === 'fehler');
-        knopf.hidden = !(z.zustand === 'keiner' && !z.laeuft);
+        const k = hinweisKnoepfe(z);
+        knopf.hidden = !k.analyse; abbruch.hidden = !k.abbrechen;
       }
       if (!sichtbar) return;
       const dpr = globalThis.devicePixelRatio || 1, w = Math.max(1, Math.round(neu.breite)), h = neu.hoehe;

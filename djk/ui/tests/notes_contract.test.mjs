@@ -194,7 +194,7 @@ test('the module, the schemas and the constants say the same', () => {
   assert.equal(V.KURVE_FORMAT, 'cdj-noten-kurve/1'); assert.equal(V.ROH_FORMAT, 'cdj-noten-kurve-roh/1');
   assert.equal(V.AUFTRAG_FORMAT, 'cdj-noten-auftrag/1'); assert.equal(V.SCHLUESSEL_FORMAT, 'cdj-noten-render/1');
   assert.equal(V.DETEKTOR_VERSION, 'pyin-1'); assert.equal(V.NETZ_VERSION, 'netz-1'); assert.equal(V.SEGMENTIERER_VERSION, 'noten_hmm-1');
-  assert.equal(V.MASCHINE_VERSION, 'teilton-2');
+  assert.equal(V.MASCHINE_VERSION, 'teilton-3');
   // the version pattern of the curve id accepts the current ids
   const muster = new RegExp(schema('audio_noten').$defs.kurve_id.pattern);
   assert.match(`${V.DETEKTOR_VERSION}.${V.SEGMENTIERER_VERSION}`, muster);
@@ -239,7 +239,7 @@ test('the key ignores id and p and changes with any target, the curve id and the
   assert.equal(schluessel(mit((l) => { l[2].vib = 2.00001; })), schluessel(mitZiel), 'targets round to 1e-4');
   assert.notEqual(schluessel(liste, 'netz-1.noten_hmm-1'), basis, 'the curve id');
   assert.notEqual(schluessel(liste, 'pyin-1.noten_hmm-2'), basis);
-  assert.notEqual(schluessel(liste, kurve, 'teilton-3'), basis, 'the engine version');
+  assert.notEqual(schluessel(liste, kurve, 'teilton-4'), basis, 'the engine version');
   assert.notEqual(schluessel(liste, kurve, V.MASCHINE_VERSION, 'cd'.repeat(32)), basis, 'the source');
   assert.notEqual(schluessel([liste[1], liste[0], liste[2]]), basis, 'the order of the list');
   assert.equal(schluessel(liste), basis, 'deterministic');

@@ -6,7 +6,7 @@ const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 // Sources of a module for a loop deck cell (loop deck P4): the main loop and each stem the module really has (`stem_namen` of GET /module).
 const quellenHtml = (m) => {
   const eine = (text, quelle) => `<span class="modul-quelle"><span class="modul-ziehen" draggable="true" data-modul-quelle="${esc(JSON.stringify(quelle))}" title="Drag onto a loop deck cell">${esc(text)}</span>`
-    + [1, 2].map((n) => `<button type="button" data-modul-laden="${n}" data-modul-quelle="${esc(JSON.stringify(quelle))}" title="Load into the selected cell of loop deck ${n}">→ L${n}</button>`).join('') + '</span>';
+    + [1, 2].map((n) => `<button type="button" class="tb tb-klein tb-bereich" data-modul-laden="${n}" data-modul-quelle="${esc(JSON.stringify(quelle))}" title="Load into the selected cell of loop deck ${n}">→ L${n}</button>`).join('') + '</span>';
   return eine('Main loop', { modul: m.id }) + (m.stems ? (m.stem_namen ?? []).map((s) => eine(s, { modul: m.id, stem: s })).join('') : '');
 };
 
@@ -15,7 +15,7 @@ export function modulZeilen(liste) {
   if (!liste.length) return '<tr><td colspan="6" class="leer">No modules saved yet</td></tr>';
   return liste.map((m) => `<tr data-modul="${esc(m.id)}"><td>${esc(m.titel)}${m.stems ? '' : ' <span class="klein">(loop only)</span>'}<div class="modul-quellen">${quellenHtml(m)}</div></td><td>${esc(m.kuenstler)}</td>`
     + `<td>${esc(m.tonart)}</td><td>${esc(m.datum)}</td><td>${esc(m.set)}</td>`
-    + `<td><button type="button" data-modul-setzen="${esc(m.id)}" title="Place this module into the open project">PLACE</button></td></tr>`).join('');
+    + `<td><button type="button" class="tb tb-klein" data-modul-setzen="${esc(m.id)}" title="Place this module into the open project">PLACE</button></td></tr>`).join('');
 }
 
 /** Binds the tab. ruf(methode, pfad, body?) -> {code, j}, melde(text) shows a message; both default to fetch and nothing. */

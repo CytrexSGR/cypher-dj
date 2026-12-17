@@ -402,7 +402,7 @@ export function gewissenBereich(ctx: BereichKontext, o: GewissenRoutenOptionen):
   const routen = (): Route[] => [
     { methode: 'GET', pfad: '/gewissen', schutz: 'offen', handler: (_q, a) => json(a, 200, antwort()) },
     // W31 G2: the line of a far overdue voice for the hand's `warte`; it marks the voice as called (once per RUF_TAKTE bars), so it is not a plain read
-    { methode: 'GET', pfad: '/gewissen/ruf', schutz: 'offen', handler: (_q, a) => {
+    { methode: 'GET', pfad: '/gewissen/ruf', schutz: 'offen', nurAgent: 'Absicht: the line of a far overdue voice for the hands warte; it marks the voice as called, the page has no use for it', handler: (_q, a) => {
       if (o.gestoppt?.() === true) return json(a, 200, { zeile: null });
       o.sehen();
       const r = o.buch.ruf(o.vorschlag, null);

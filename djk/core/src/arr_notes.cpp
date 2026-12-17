@@ -215,6 +215,9 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
 void Arrangement::fx_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von, int64_t bis) {
   const ArrSpur& sp = snap_->spur[spur];
   if (sp.n_bend == 0 && sp.n_pegel == 0) return;
+  // Role offset of the track (versatz, samples, early < 0 < late), the same structure as noten_fenster: the window of OUTPUT samples [von, bis) holds the events whose logical
+  // sample lies in [von - d, bis - d); each leaves at its logical sample + d. The beat map, the loop seam and the pass count work on the logical axis.
+  const int64_t d = sp.versatz;
   const struct Liste {
     const ArrFxPunkt* e;
     int n;
@@ -222,42 +225,66 @@ void Arrangement::fx_fenster(const Karte& k, int spur, ArrSenke* se, int64_t von
     float neutral;
   } listen[2] = {{sp.bend, sp.n_bend, false, 0.0f}, {sp.pegel, sp.n_pegel, true, 1.0f}};
   auto frei = [&](int64_t an) { return an >= von && an < bis && an >= start_s_ && !(stopp_s_ >= 0 && an >= stopp_s_); };
-  // the state of both lists at project beat p, as events at sample `ziel` of the pass with origin `urs`; immer: also when the value is neutral and nothing glides
+  // the state of both lists at project beat p, as events at OUTPUT sample `ziel` of the pass with origin `urs`; immer: also when the value is neutral and nothing glides.
+  // A glide ends at its logical sample + d, so its length is the difference of the output samples.
   auto stand = [&](double p, int64_t ziel, double urs, bool immer) {
     for (const Liste& li : listen) {
       if (li.n == 0) continue;
       const FxStand st = fx_stand(li.e, li.n, p, li.neutral);
       int64_t gl = 0;
-      if (st.rest > 0.0) gl = std::llround(k.sample_at(p + st.rest + urs - start_beat_)) - ziel;
+      if (st.rest > 0.0) gl = std::llround(k.sample_at(p + st.rest + urs - start_beat_)) + d - ziel;
       if (immer || st.wert != li.neutral || gl > 0) se->fx(spur, ziel, li.pegel, gl > 0 ? st.wert : st.ziel, 0);
       if (gl > 0) se->fx(spur, ziel, li.pegel, st.ziel, gl);
     }
   };
-  if (start_s_ >= von && start_s_ < bis && frei(start_s_)) stand(start_beat_, start_s_, ursprung_, false);
-  double kb_lo = k.beat_at(static_cast<double>(von) - 0.5);
-  const double kb_hi = k.beat_at(static_cast<double>(bis) - 0.5);
+  // The transport entry: the value in force at start_beat_ goes in where the first logical sample leaves (a late offset: d behind the entry; an early one: clamped to the entry).
+  const int64_t eintritt_s = start_s_ + std::max<int64_t>(d, 0);
+  if (eintritt_s >= von && eintritt_s < bis && frei(eintritt_s)) stand(start_beat_, eintritt_s, ursprung_, false);
+  // An early offset pulls events of the first logical |d| samples before the entry; the window that holds the entry takes them from the entry sample on and clamps them to it
+  // (as noten_fenster does for notes), so the value in force after the shifted entry is the right one.
+  const bool eintritt = d < 0 && von <= start_s_ && start_s_ < bis;
+  const int64_t lo_l = eintritt ? std::min(von - d, start_s_) : von - d;
+  double kb_lo = k.beat_at(static_cast<double>(lo_l) - 0.5);
+  const double kb_hi = k.beat_at(static_cast<double>(bis - d) - 0.5);
   double urs = ursprung_;
-  for (int n = 0; n < 4 && klammer() && kb_lo - urs + start_beat_ >= bis_ + EPS; ++n) urs += bis_ - von_;
+  uint64_t dl = durchlauf_;
+  for (int n = 0; n < 4 && klammer() && kb_lo - urs + start_beat_ >= bis_ + EPS; ++n) {
+    urs += bis_ - von_;
+    ++dl;
+  }
+  // A late offset: the logical start of the window can still lie before the seam although wrap() has run: that part belongs to the old pass (see noten_fenster)
+  if (d > 0 && klammer() && dl > 0) {
+    const int64_t naht_l = std::llround(k.sample_at(von_ + urs - start_beat_));
+    if (lo_l < naht_l) {
+      urs -= bis_ - von_;
+      --dl;
+    } else if (lo_l == naht_l && frei(naht_l + d)) {
+      stand(von_, naht_l + d, urs, true);   // the window starts ON the seam sample of the pass wrap() already moved to: no window crosses it, so the seam value goes here
+    }
+  }
   for (int durchlauf = 0; durchlauf < 2; ++durchlauf) {
     const double p_a = kb_lo - urs + start_beat_;
     const double p_b = kb_hi - urs + start_beat_;
     const bool klammer = this->klammer() && p_a < bis_ + EPS;
     const double p_ende = klammer ? std::min(p_b + EPS, bis_) : p_b + EPS;
-    if (durchlauf == 1) {   // the seam: the new pass begins at von_ on the sample of the seam
-      const int64_t naht = std::llround(k.sample_at(kb_lo));
+    if (durchlauf == 1) {   // the seam: the new pass begins at von_ on the (logical) sample of the seam
+      const int64_t naht = std::llround(k.sample_at(kb_lo)) + d;
       if (frei(naht)) stand(von_, naht, urs, true);
     }
     for (const Liste& li : listen)
       for (int i = erster_fx_ab(li.e, li.n, p_a - EPS); i < li.n && li.e[i].beat < p_ende; ++i) {
         const ArrFxPunkt& x = li.e[i];
-        const int64_t an = std::llround(k.sample_at(x.beat + urs - start_beat_));
+        const int64_t an_l = std::llround(k.sample_at(x.beat + urs - start_beat_));
+        if (an_l < lo_l || an_l >= bis - d) continue;
+        const int64_t an = eintritt ? std::max(an_l + d, start_s_) : an_l + d;
         if (!frei(an)) continue;
-        const int64_t gl = x.gleit > 0.0f ? std::llround(k.sample_at(x.beat + static_cast<double>(x.gleit) + urs - start_beat_)) - an : 0;
+        const int64_t gl = x.gleit > 0.0f ? std::llround(k.sample_at(x.beat + static_cast<double>(x.gleit) + urs - start_beat_)) + d - an : 0;
         se->fx(spur, an, li.pegel, x.wert, gl > 0 ? gl : 0);
       }
     if (!klammer || p_b <= bis_) break;
     kb_lo = bis_ + urs - start_beat_;
     urs += bis_ - von_;
+    ++dl;
   }
 }
 
@@ -309,15 +336,24 @@ void Arrangement::noten_block(const Karte& k, int64_t s0, int m) {
     // snapshot (same sink, no MIDI stage on the track), so the first beat after the swap is the new one and the old one is never sent. The sinks without a lead swap at vor_s_ itself.
     const bool vor = vor_ && v > 0 && bis > vor_s_ && senke_fuer(vor_, i) == se && !snap_->spur[i].midi.an && !vor_->spur[i].midi.an;
     const int64_t mitte = vor ? std::clamp(vor_s_, von, bis) : bis;
+    // t_3a80f636: the pending snapshot has a later role offset of this track: the part from it starts where the logical stretch the old offset sent last ends, d_new - d_old later
+    // (done once per swap, vor_gesch_; the block that holds the swap sample then finds the frontier moved). Without it the notes in between went out under both offsets.
+    int64_t mitte2 = mitte;
+    if (vor && vor_gesch_[i] != vor_folge_) {
+      vor_gesch_[i] = vor_folge_;
+      const ArrSpur& o = snap_->spur[i];
+      const ArrSpur& n = vor_->spur[i];
+      if (o.kennung == n.kennung && o.art == n.art) mitte2 = mitte + std::max<int64_t>(n.versatz - o.versatz, 0);   // the same track, as in tausche
+    }
     if (mitte > von) {
       noten_fenster(k, i, se, von, mitte);
       fx_fenster(k, i, se, von, mitte);   // tracker task 16: the bend and pegel events of the same window
     }
-    if (vor && bis > mitte) {
+    if (vor && bis > mitte2) {
       const ArrSnapshot* jetzt = snap_;
       snap_ = vor_;
-      noten_fenster(k, i, se, mitte, bis);
-      fx_fenster(k, i, se, mitte, bis);
+      noten_fenster(k, i, se, mitte2, bis);
+      fx_fenster(k, i, se, mitte2, bis);
       snap_ = jetzt;
     }
     if (const int64_t lv = se->regler_vorlauf(); lv > 0 && !vor && snap_->spur[i].bk_rastet != 0) {   // strand F: the per-note device values of the NEXT window, now
@@ -327,7 +363,7 @@ void Arrangement::noten_block(const Karte& k, int64_t s0, int m) {
         regler_bis_[i] = bis + lv;
       }
     }
-    gesendet_bis_[i] = std::max(gesendet_bis_[i], bis);
+    gesendet_bis_[i] = std::max(gesendet_bis_[i], std::max(bis, mitte2));
   }
   offen_aus_bis(s0 + m);   // Offs kurzer Noten, die in diesem Block an- und ausgehen
   stufen_lauf(k, s0, m);   // strand 7 task 1.3: the MIDI stages send what this window holds
@@ -353,8 +389,19 @@ void Arrangement::note_raus(int spur, ArrSenke* se, int64_t ziel, uint8_t ton, u
 // count since the transport start: j - j_start in the first pass, then n0 + (pass - 1) * nL + j. Outside that span (stopped, before the entry, after the stop) the
 // points are multiples of `rate` on the clock beat axis of the map, numbered by the multiple.
 // Task 5.2 (lane): every point carries the harmony lane's mask, at its project beat g, or at start_beat_ for a clock point.
-void Arrangement::stufe_raster(const Karte& k, double rate, int64_t von, int64_t bis, MidiRaster& r, bool lane) const noexcept {
+void Arrangement::stufe_raster(const Karte& k, double rate, int64_t von, int64_t bis, MidiRaster& r, bool lane, int64_t d) const noexcept {
   r.n = 0;
+  // Role offset: everything below works on the logical window [von - d, bis - d) (the transport entry, the stop and the loop seam are logical samples, as in groove_paare); the
+  // points it finds leave d later, on whichever way out of the function.
+  struct Schieben {
+    MidiRaster& r;
+    int64_t d;
+    ~Schieben() {
+      for (int i = 0; i < r.n; ++i) r.s[i] += d;
+    }
+  } schieben{r, d};
+  von -= d;
+  bis -= d;
   if (!(rate > 0.0) || bis <= von) return;
   auto rein = [&](int64_t s, uint64_t nr, uint16_t maske) {
     if (r.n < MIDI_RASTER_MAX && (r.n == 0 || s > r.s[r.n - 1])) {
@@ -526,7 +573,7 @@ void Arrangement::stufen_lauf(const Karte& k, int64_t s0, int m) noexcept {
     MidiRaster r;
     r.n = 0;
     const bool lane = folgt_lane(snap_, i);   // task 5.2
-    if (p.arp && p.sync) stufe_raster(k, p.rate_beats, von, bis, r, lane);
+    if (p.arp && p.sync) stufe_raster(k, p.rate_beats, von, bis, r, lane, snap_->spur[i].versatz);
     if (lane && p.arp && !p.sync) lane_frei(r, von, bis);
     if (p.groove) {
       MidiGroove g;   // on the stack, filled per run (a fixed array: no allocation)

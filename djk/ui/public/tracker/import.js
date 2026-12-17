@@ -61,7 +61,7 @@ export function bindeImport(ctx) {
 
   function baue(wo, mitBericht) {
     const huelle = el('span', 't-gruppe t-import');
-    const knopf = el('button', 't-knopf', 'import');
+    const knopf = el('button', 't-knopf tb', 'import');
     knopf.setAttribute('type', 'button'); knopf.textContent = IMPORT_TEXT.knopf; knopf.setAttribute('title', IMPORT_TEXT.knopfTitel);
     const datei = el('input', 't-datei', mitBericht ? 'import-datei' : 'import-datei-leer');
     datei.setAttribute('type', 'file'); datei.setAttribute('accept', '.mod,.MOD'); datei.hidden = true; datei.setAttribute('aria-label', IMPORT_TEXT.knopf);

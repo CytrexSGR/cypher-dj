@@ -1,6 +1,6 @@
 /* Live dock: the MASTER card surfaces (master.js): the GLUE and LIMITER popovers, the bus window, the spectrum inside a window. */
 .live-glue .w-live-popover-koerper { display: flex; justify-content: center; padding: 4px 12px; }
-.live-glue .w-dreh { width: 80px; }
+.live-glue .w-dreh, #live-fenster .live-glue .w-dreh { width: 80px; }   /* the id form outweighs the width 56px of dock.css (1,1,0) when the popover hangs under the live window */
 .live-limiter .live-limiter-text { margin: 0 0 4px; color: var(--dim); font-size: 11px; max-width: 220px; }
 .live-limiter .live-limiter-wert { font-size: 18px; font-variant-numeric: tabular-nums; }
 #live-fenster .live-bus { width: min(320px, 86vw); }

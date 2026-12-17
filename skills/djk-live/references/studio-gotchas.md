@@ -105,10 +105,7 @@ in the studio. When a call surprises you, write it into `own-notes.md` (an updat
   `master` and `pm` while a `grp/<k>` still has level is therefore a closed container strip, not a dead studio. `ueberblick`
   names the closed strip per place with the call that opens it as a ramp (`regler pad/1/fader -8 4`), and the `klingt` of a
   stream write says so too. Raise the container fader as a ramp. Container strip faders end at 0 dB (`ausserhalb_bereich` above).
-- **When it is not clear which strip holds the Strudel module, try the four container faders.** The ones that accept open
-  silently; a place that holds a track or a project without places refuses with `kein_hoerschein`, and that
-  refusal is the tell that this strip is NOT a bare module (a machine place opens like a module, so it does not tell
-  them apart: read `ueberblick` for the place types).
+- **Which strip holds the Strudel module is in `ueberblick`:** `plaetze` gives the type of each place (`strudel`, `track`, `maschine`, ...) and, for a closed strip, the call that opens it as a ramp. Every place type opens, so a refusal tells nothing about the type: read it, do not probe.
 - **A container strip can carry a large `trim` of its own, and the master pays for it.** In one session a container sat at
   trim +15.1 dB: with the streams at ordinary faders the strip measured -2.1 dBFS and the master peaked at -1.4, and nothing
   looked wrong on any stream. The tell is `pegel`: the container strip reads far hotter than its own group (`pad/1` -2.1
@@ -351,7 +348,7 @@ places, the stream places, the returns and the project tracks), `bestand_karte`,
   through the strip of its place.
 - **A SEQ deck is a second sequencer with its own instruments.** `seq stand {platz}` shows its patterns (one session had
   11 in place 2, each an instrument track with note lanes, value lanes and knob curves). They sound on the strip of the
-  place. A pattern the agent writes into a SEQ deck (`seq folge {platz, text}`) starts muted (`stumm`) and the human brings it in;
+  place. A pattern the agent writes into a SEQ deck (`seq folge {platz, text}`) starts muted (`stumm`) and the human brings it in (the tools are in `hand-tools.md`);
   `seq szene_starten` applies a mute picture that was saved with `szene_speichern` on the next bar, and a scene saved while the
   pattern was muted keeps it muted. This holds for the SEQ deck only: a `strudel` stream write sounds from the next bar, and a
   `jam` write plays unless the track rests (`ruht`). Read the mute state in `seq stand` before you count on a deck pattern.

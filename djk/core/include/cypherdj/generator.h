@@ -10,6 +10,9 @@
 #include "cypherdj/cypher_bk_ffi.h"
 #include "cypherdj/graph_factory.h"
 #include "cypherdj/kit.h"
+#include "cypherdj/kit_group.h"
+#include "cypherdj/kit_klangweg.h"
+#include "cypherdj/kit_param_ev.h"
 #include "cypherdj/kit_voice.h"
 #include "cypherdj/mixer.h"
 #include "cypherdj/clock.h"
@@ -20,7 +23,8 @@ constexpr int ERZ_STROEME = 16;     // §4.8 strom 1 bis 16
 constexpr int ERZ_FENSTER_EV = 64;  // /erz/ev je Bundle (der Erzeuger schickt höchstens 20, §2)
 constexpr int ERZ_FENSTER_CC = 64;  // /erz/cc per bundle (a 1400 byte packet holds fewer than 32; the net thread refuses a 65th)
 constexpr int ERZ_SCHLANGE = 1024;  // offene Ereignisse je Strom (zwei Takte Vorlauf mit großer Reserve)
-constexpr int ERZ_STIMMEN = 32;     // gleichzeitig klingende Einsätze aller Ströme
+constexpr int ERZ_STIMMEN = 64;     // gleichzeitig klingende Einsätze aller Ströme (Rack W2-C: 32 -> 64, ADR 024: 64 full sound-path voices cost about a tenth of a block)
+constexpr int ERZ_PAD_EV = 128;     // Rack W2-C: pad hits (/erz/pad, keys on a kit stream) waiting for the next block; a hit beyond it is counted, not played
 constexpr int ERZ_MIDI_PORTS = 4;   // Studio S5: §7.1 midi_aus_1 bis _4
 constexpr int ERZ_MIDI_EV = 256;    // MIDI-Ereignisse je Port und Zyklus
 constexpr int ERZ_OFFEN = 64;       // klingende MIDI-Noten je Strom (Note-Off ausstehend)
@@ -32,6 +36,10 @@ constexpr int ERZ_AUSKLANG = 240;   // F16/F11: Ausklang einer abgelösten Stimm
 // Plätze für Ausklänge. Ein Ausklang (240 Frames) endet im Block nach seiner Entstehung, aber ein Raub im Block B und ein
 // Kit-Tausch vor Block B+1 belegen zusammen bis zu 2 · ERZ_STIMMEN Plätze (Prüfung 06.10.: bei nur ERZ_STIMMEN harter Abbruch).
 constexpr int ERZ_AUSKLAENGE = 2 * ERZ_STIMMEN;
+// Rack plan W1-A (soft kit swap): a kit that a swap replaced stays readable while voices still play from it. Retire slots per stream, and the longest
+// time such a kit is kept (4 s of output); after that the voices that still read it get the 5 ms fade copy and the kit goes back.
+constexpr int ERZ_RETIRE = 2;
+constexpr int64_t ERZ_RETIRE_MAX = 4 * 48000;
 constexpr float ERZ_KANTE = 0.001f; // -60 dBFS: leiser ist keine Kante, keine Rampe, Ausgabe bitgleich
 // Baukasten S3a: Graphen, die nach einem Wechsel ausklingen oder auf Freigabe warten (je Strom einer im Ausklang, einer
 // sofort frei, wenn er während eines Ausklangs abgelöst wird).
@@ -86,6 +94,11 @@ struct ErzEv {
   uint8_t n_ctl = 0;           // 16..255: instrument controls, at most ERZ_CTL_MAX (a fifth is ignored), reset per event
   ErzCtl ctl[ERZ_CTL_MAX];
   bool ctl_vorab = false;      // core only: the CC of this event already went out in the look-ahead one quantum ahead (never set by the net thread)
+  // Rack W2-C (tail codes 80..107): the per-hit values of the kit sound path. `kp.gesetzt` has a bit for every key the hap carried (already clamped to
+  // the table of kit_param.h); a clear bit means "the pad value applies". An event without a tail has gesetzt 0.
+  KitKlangParam kp;
+  bool variante = false;       // 107: the pattern named the variant (`n`) itself, the group pick (W3-A) is off for this hit
+  bool pad = false;            // core only: a pad hit (/erz/pad, key): a one-shot with the pad defaults of the sound (never set by the net thread)
 };
 
 // One CC event of a stream window (/erz/cc, §4.8): MIDI controller `cc` (0..127) with `wert` (0..1, sent as round(wert * 127)) at `beat`.
@@ -114,13 +127,30 @@ struct ErzAusloeser {
   int n = 0;
 };
 
+// Strudel machine W2-G (ADR 024, Sends): the stream send buses. Per stream and send (0 = room = fx/3, 1 = delay = fx/4) one fixed buffer
+// pair next to the stream buffer; block() ADDS the share of each voice there (the voice output after the sound path times the pad/hit send
+// level) and sets da[s][k]. The owner zeroes a pair lazily, only when its flag was set in the previous block (Quellpuffer::leeren).
+constexpr int ERZ_SENDS = 2;
+struct ErzSend {
+  float* l[ERZ_SENDS][ERZ_STROEME] = {};
+  float* r[ERZ_SENDS][ERZ_STROEME] = {};
+  bool da[ERZ_SENDS][ERZ_STROEME] = {};
+};
+
 class Erzeuger {
  public:
   // Strom (1..16) auf ein Kit legen (container core K1: a stream has no mixer channel any more; block() writes into the buffer of
-  // its own index). Gibt das vorige Kit zurück (nullptr, wenn keins oder
-  // dasselbe), bei ungültigem Strom das übergebene: der Aufrufer gibt es außerhalb des Callbacks frei. Stimmen des
-  // abgelösten Kits klingen ERZ_AUSKLANG Frames aus einer Kopie aus (F11); das alte Kit liest der Callback danach nicht mehr.
+  // its own index). Rack plan W1-A, soft swap (ADR 024, replaces rule F11): voices of this stream whose sound buffer is also in the new kit move to the
+  // new KitKlang and sound on unchanged; the others play on from the old kit. Returns the kit the caller may free OUTSIDE the callback right now (nullptr:
+  // none, the same kit, or the old kit is parked while voices read it; then alt_frei() hands it back later). Invalid stream: the kit passed in.
+  // With ERZ_RETIRE kits already parked for the stream the old kit goes back at once and its voices fade out over ERZ_AUSKLANG frames (F11).
   const Kit* setze_strom(int strom, const Kit* kit);
+  // Kits parked by setze_strom that no voice reads any more (or that passed ERZ_RETIRE_MAX), at most max, after block(): the Kern sends them as ERZ_ALT.
+  int alt_frei(const Kit** aus, int max);
+  int retire_belegt() const;   // kits parked right now (tests, state)
+  // Parking slots per stream in use, 0..ERZ_RETIRE (default ERZ_RETIRE). 0 restores rule F11 (every sounding voice of the old kit fades out over ERZ_AUSKLANG frames
+  // from a copy, the old kit is free at once): the tests of that path (the steal-and-swap capacity of the fade places) run with it; the full-slot case runs for real.
+  void setze_retire(int n) { retire_plaetze_ = n < 0 ? 0 : (n > ERZ_RETIRE ? ERZ_RETIRE : n); }
   // True once setze_strom gave this stream a kit, a MIDI sink or a graph (setze_bk with a graph). Events of a stream that was never
   // set are dropped, as before the stream had a channel.
   bool strom_gesetzt(int strom) const noexcept { return strom >= 1 && strom <= ERZ_STROEME && st_[strom - 1].gesetzt; }
@@ -161,13 +191,14 @@ class Erzeuger {
   // Samples [n0, n0 + n), n <= MIX_BLOCK. ein_l[i], ein_r[i]: output buffer of the stream with index i = strom - 1 (added; a null entry: the stream is not mixed). midi (ERZ_MIDI_PORTS
   // Puffer oder nullptr): Note-On/Off der MIDI-Ströme mit t = Sample − zyklus_n0. ausl (oder nullptr): K2, meldet die
   // Einsatz-Samples der gespielten Klänge mit duck (höchstens ErzAusloeser::MAX, der Rest verfällt still).
+  // snd (or nullptr): W2-G, the send buffers of the streams (see ErzSend); nullptr: the sends of the voices stay silent.
   void block(const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r, MidiAus* midi = nullptr,
-             int64_t zyklus_n0 = 0, ErzAusloeser* ausl = nullptr);
+             int64_t zyklus_n0 = 0, ErzAusloeser* ausl = nullptr, ErzSend* snd = nullptr);
   void leeren();  // neue Zeitachse (§4.2): offene Ereignisse fallen weg, Kits und Stimmen bleiben
   // Task N2 (live keys, /k/live/tasten): the stream that plays the keys of all midi_ein places, 0 = none (the state after start). Callback thread only,
   // no allocation. A key is played through the SAME sink a pattern note of that stream uses: a `bk:` stream through its graph instance (cypher_bk_note_an/aus,
   // velocity vel/127, at the key's sample, no lead, like the graph events of the stream), a `midi:<port>:<ch>` stream as note on/off on its port and channel
-  // (at the key's sample, no lead: a key cannot be played ahead). A kit stream (or a stream without a sink) takes no keys. Held keys are closed with a per-note off
+  // (at the key's sample, no lead: a key cannot be played ahead). A kit stream plays a key as a pad hit (velocity/127, the release is ignored); a stream without a sink takes no keys. Held keys are closed with a per-note off
   // (never an all-off: the notes of the patterns keep sounding) when the target changes, when the stream changes graph or MIDI target, and on tasten_alle_aus().
   // A key and a pattern note of the same pitch: the sink has one voice per pitch, so the key's On first ends a sounding one (the retrigger the patterns already use),
   // the off of a pattern note is held back while a key holds the pitch, and the off of a key is held back while a pattern note of that pitch is still scheduled.
@@ -175,6 +206,16 @@ class Erzeuger {
   int tasten_ziel() const { return tz_; }
   // One key event of this cycle. sample = its stamp (first sub-block of the cycle, Arrangement::live_ziel); an false = off. vel 1..127 for an On.
   void taste(int note, int vel, bool an, int64_t sample);
+  // Rack W2-C (/erz/pad): a hit of pad `note` (0..255) of the kit on stream `strom` (1..16) with velocity 0..1. The voice starts at the first sample of the next block with the
+  // pad defaults of the sound (no tail), a one-shot: the whole window plays once, a held sound is released at the window end, a loop is ignored. A stream without a kit (a MIDI or
+  // graph stream), a note without a sound and an invalid stream take it without effect. A key on a kit stream is the same hit (velocity vel / 127, at the key's sample);
+  // its key-off is ignored. More than ERZ_PAD_EV hits waiting for one block: the later ones are counted (pad_verloren), never played. Callback thread only, no allocation.
+  void pad(int strom, int note, float velocity);
+  // Rack W3-C: the same hit at a sample stamp (a pad of a controller, /k/live/pads with a stream target); the voice starts at max(sample, start of its block).
+  void pad(int strom, int note, float velocity, int64_t sample);
+  uint32_t pad_verloren() const { return pad_verloren_; }
+  // Voices ended early because all ERZ_STIMMEN were busy (the oldest fades out over ERZ_AUSKLANG frames), counted since the start.
+  uint32_t gestohlen() const { return gestohlen_; }
   // The pitch wheel of the keyboard (0xE0, 14 bit, 8192 = centre) for the stream of the keys: the LAST value of a cycle counts (one event per cycle, stamped like a key; the Kern
   // coalesces, a second call overwrites). A graph stream gets a glided bend of +-BEND_BEREICH_ST semitones (cypher_bk_bend_bei, BEND_GLEIT samples), a MIDI stream the raw 0xE0 on its
   // port and channel; a kit stream or a stream without a sink takes none. A value equal to the one in force sends nothing (a wheel that never moved leaves the stream bit-identical). When
@@ -194,6 +235,7 @@ class Erzeuger {
  private:
   struct Strom {
     const Kit* kit = nullptr;
+    KitGruppenZaehler gz;   // Rack W3-A: the round robin counters of the groups of `kit` (kit_group.h), cleared by setze_strom when the kit changes
     bool gesetzt = false;   // setze_strom / setze_bk gave the stream a place; replaces the old "kanal >= 0"
     int n = 0;
     int midi_port = 0, midi_kanal = 1;  // Studio S5: 0 = Kit-Strom
@@ -248,6 +290,10 @@ class Erzeuger {
     int64_t start = 0;  // F46: erster Frame des Ausschnitts
     int ein = 0, aus = 0;  // F46/F50: Rampenlängen dieser Stimme, 0 = keine (bitgleich)
     uint64_t nr = 0;  // F16: Einsatzfolge, die kleinste wird geraubt
+    // Rack W2-C: the sound path (filters, shaping, gain, pan), applied to the output of the reader after the click ramps. Neutral (f == 0) touches nothing.
+    KitKlangweg kw;
+    int64_t wart = 0;       // output samples this voice still waits before it sounds (a positive nudge past the end of its block)
+    bool duck_aus = false;  // the duck trigger of a waiting voice is still to be reported (the sample it starts at)
   };
   // Baukasten S3b (D8): welche fälligen Offs noten_aus hinausgibt. ALLE ohne Werk; mit Werk NUR_GRAPH (nur bei freiem Platz)
   // und OHNE_GRAPH (Kit/MIDI-Weg). MIDI-Offs (port != 0) bleiben stehen, solange kein midi-Puffer da ist (B1).
@@ -255,20 +301,35 @@ class Erzeuger {
   void noten_aus(Strom& s, int64_t bis, MidiAus* midi, int64_t n0, int64_t zyklus_n0, OffsWahl wahl);
   // Bug t_bffc3708: die offenen Noten enden spätestens am Kappe-Beat (ihr Off nie vor ihrem On); Graph-Noten am Sample, MIDI-Noten um den Vorhalt früher
   void kappe_anwenden(Strom& s, const Karte& k, int64_t vor);
-  static void spiele(Stimme& v, int von, int bis, float* const* ein_l, float* const* ein_r);
+  // Rack W1-A (generator_kit.cpp): the onset of a kit voice for event e at output sample smp (the start moved out of block()); false: nothing started
+  bool kit_start(Strom& s, int si, const ErzEv& e, const Karte& k, int64_t smp, int64_t n0, int n, float* const* ein_l, float* const* ein_r,
+                 ErzAusloeser* ausl);
+  // Rack W2-C: the pad hits of stream si that are due in this block (stamp < n0 + n) start now, before the pattern events of the stream
+  void pad_spielen(Strom& s, int si, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r, ErzAusloeser* ausl);
+  void retire_pruefen(int n);
+  void spiele(Stimme& v, int von, int bis, float* const* ein_l, float* const* ein_r);
+  ErzSend* snd_ = nullptr;   // W2-G: the send buffers of the running block() (nullptr outside it and when the caller gave none)
+  static constexpr int64_t PAD_SOFORT = INT64_MIN;   // stamp of a pad hit that plays at the start of the next block
   static float huelle(const Stimme& v, int64_t p);
   static float klick(const Stimme& v, int64_t t);                // 8E-4d: the F46/F50 ramps of the general path, by output sample t
   static bool schritt(Stimme& v, float& l, float& r);            // 8E-4d: one output sample of the general path (gain included)
   void ausklingen(Stimme& v);
   Strom st_[ERZ_STROEME];
   Stimme sti_[ERZ_STIMMEN];
+  struct Retire { const Kit* kit = nullptr; int64_t seit = 0; };   // seit: lauf_ at the swap
+  Retire ret_[ERZ_STROEME][ERZ_RETIRE];
+  const Kit* alt_frei_[ERZ_STROEME * ERZ_RETIRE] = {};
+  int n_alt_frei_ = 0;
+  int retire_plaetze_ = ERZ_RETIRE;
+  int64_t lauf_ = 0;   // output samples rendered by block() (own clock: the Kern's sample counter restarts with a new time axis)
   // F16/F11 (Glanz 2.5.2): Kopie der nächsten ERZ_AUSKLANG Frames einer abgelösten Stimme, Hüllkurve und Ausblende
   // eingerechnet. Liest nach dem Kopieren kein Kit mehr: das alte Kit darf sofort zur Freigabe (ERZ_ALT).
   struct Ausklang {
     int strom = 0, n = 0, pos = 0;
+    float room = 0.0f, delay = 0.0f;   // W2-G: the send levels of the voice that left (the tail feeds the sends like the voice did)
     float d[2 * ERZ_AUSKLANG];
   };
-  Ausklang ak_[ERZ_AUSKLAENGE];  // 64 · 240 · 2 · 4 B = 123 KB (Erhebung nannte 32 Slots, die Prüfung 06.10. zeigte: 64), im Kern-Konstruktor angelegt
+  Ausklang ak_[ERZ_AUSKLAENGE];  // 128 · 240 · 2 · 4 B = 245 KB (Erhebung nannte 32 Slots, die Prüfung 06.10. zeigte: 2 · ERZ_STIMMEN), im Kern-Konstruktor angelegt
   struct BkAus { CypherBk* bk = nullptr; int strom = 0, pos = 0; };  // Baukasten S3a: Ausklang eines abgelösten Graphen
   BkAus bk_aus_[ERZ_STROEME];
   CypherBk* bk_frei_[ERZ_BK_FREI] = {};
@@ -295,6 +356,12 @@ class Erzeuger {
   void bk_ausklang_werk(int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r);
   void bk_vorlauf(Strom& s, int a, const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r);
   uint64_t gezaehlt_ = 0;
+  uint32_t gestohlen_ = 0;
+  struct PadEv { int64_t smp; int16_t note; uint8_t strom; float vel; };   // strom: 0-based index
+  PadEv pad_ev_[ERZ_PAD_EV];
+  int n_pad_ = 0;
+  uint32_t pad_verloren_ = 0;
+  void pad_einreihen(int si, int note, float vel, int64_t smp);
   int64_t midi_vorhalt_ = 0;  // Glanz 2.7 (F19), im Callback gesetzt
   // The lead of the events of a stream: the round trip plus the declared latency for a MIDI stream, none for kit and graph streams.
   int64_t vorhalt(const Strom& s) const { return s.midi_port > 0 ? midi_vorhalt_ + s.latenz_extra : 0; }

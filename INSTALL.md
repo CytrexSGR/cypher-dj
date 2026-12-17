@@ -210,7 +210,9 @@ mkdir -p ~/.config/cypherdj
 cp djk/config/umgebung.env.beispiel ~/.config/cypherdj/umgebung.env
 ```
 
-Edit it: where your music is, an optional Traktor `collection.nml`, sample folders for the kits.
+Edit it: where your music is, an optional Traktor `collection.nml`, sample folders for the kits. [SETTINGS.md](SETTINGS.md) lists every setting with its default and when it takes effect.
+
+You do not have to edit the file by hand. Once the studio runs, the **SETTINGS** button in the header of the studio page opens the settings page: it shows every setting with its source (default, file or environment), writes your changes into the same files, and says which of them wait for a restart. A fresh install opens a short guide there on the first start (your music folder, where the studio plays, your home folder). Editing `umgebung.env` by hand stays a fully supported way, and the page reads what you wrote there.
 
 **Where your work lives.** A fresh install keeps everything you make in one visible folder, `~/cypherdj/`. The variable
 `CYPHERDJ_HEIM` moves it (an absolute path; a trailing `/` is ignored). `djk-start` creates the folders that are missing
@@ -404,6 +406,13 @@ is valid. A kit you name yourself with `--strudel-kit` and that is missing stops
 
 `djk/start/djk-start --strudel --bk-stroeme` adds five more pattern streams for Cypher Modular graphs (erz/5 to erz/7,
 erz/9 and erz/10).
+
+`cypher-dj start` does not pass these flags any more. It passes `--autostart-vorgaben`, and the autostart settings decide which
+blocks start with the studio: `CYPHERDJ_AUTOSTART_STRUDEL`, `CYPHERDJ_AUTOSTART_BK_STROEME`, `CYPHERDJ_AUTOSTART_INSTRUMENTE`,
+`CYPHERDJ_AUTOSTART_ARR1` and `CYPHERDJ_AUTOSTART_ARR2`. A setting you have not set counts as its default: the Strudel streams, the
+Baukasten streams and the instruments start, the two arrangement hosts do not. Switch them on the settings page (the building blocks
+section shows each switch next to its block and what the block costs) or in `umgebung.env`; see [SETTINGS.md](SETTINGS.md). Called by
+hand, `djk-start` still starts only what its flags name, unless you also pass `--autostart-vorgaben`.
 
 **Cores.** `djk-start` gives the core four physical cores (with their SMT siblings) by default and every other CPU to
 stem separation; `CYPHERDJ_KERN_KERNE=<n>` changes the number (a value outside 1 to cores minus 1 is clamped, with a

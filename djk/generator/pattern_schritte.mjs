@@ -38,7 +38,7 @@ for (const e of eingabe.eintraege) {
         const beginn = Number(h.whole.begin);
         if (beginn < z - 1e-9 || beginn >= z + 1 - 1e-9) continue;
         const wert = h.value;
-        ereignisse.push({ pos: Math.round((beginn - z) * proTakt * 1e6) / 1e6, s: typeof wert?.s === 'string' ? wert.s : null, ton: e.midi ? midiNote(wert) : null });
+        ereignisse.push({ pos: Math.round((beginn - z) * proTakt * 1e6) / 1e6, s: typeof wert?.s === 'string' ? wert.s : null, ton: e.midi ? midiNote(wert, true) : null });
         if (ereignisse.length > MAX_EREIGNISSE_JE_TAKT) throw new Error(`more than ${MAX_EREIGNISSE_JE_TAKT} events in one bar`);
       }
       ereignisse.sort((a, b) => a.pos - b.pos);

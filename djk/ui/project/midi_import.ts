@@ -59,6 +59,10 @@ export interface ImportBericht {
 }
 export interface ImportPlan { befehle: unknown[]; bericht: ImportBericht }
 
+/** The notes of one part in beats of the file (the mapping the machine cells use, project/machine_midi_zelle.ts): start, length, pitch, velocity. */
+export const teilZuBeats = (d: SmfDatei, t: SmfTeil): { beat: number; laenge: number; ton: number; vel: number }[] =>
+  t.noten.map((n) => ({ beat: n.tick / d.ticksProViertel, laenge: n.dauer / d.ticksProViertel, ton: n.ton, vel: n.vel }));
+
 export const teilSchluessel = (t: SmfTeil): string => `${t.spur}.${t.kanal + 1}`;
 const runde = (x: number, stellen: number): number => Math.round(x * 10 ** stellen) / 10 ** stellen;
 

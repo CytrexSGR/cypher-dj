@@ -173,6 +173,15 @@ const ArrSnapshot* Arrangement::tausche(const ArrSnapshot* neu, int64_t s, const
       dj_rest_n_ = DJ_REST;
     }
   }
+  for (int i = 0; i < ARR_SPUREN; ++i) {   // t_3a80f636: the same track with a later role offset: its sent-up-to samples move with it, or the notes between the two offsets go out twice
+    const ArrSpur* o = alt ? &alt->spur[i] : nullptr;
+    const ArrSpur* n = neu ? &neu->spur[i] : nullptr;
+    if (o && n && o->kennung == n->kennung && o->art == n->art && n->versatz > o->versatz && !(vor_gesch_[i] == vor_folge_ && vor_letzt_ == neu)) {
+      gesendet_bis_[i] += n->versatz - o->versatz;
+      stufe_bis_[i] += n->versatz - o->versatz;
+    }
+    vor_gesch_[i] = 0;
+  }
   snap_ = neu;
   mlaunch_nach_tausch();   // groove machines K2: the machine tracks take their index in the new snapshot
   ++snap_gen_;
@@ -757,9 +766,15 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
   if (!snap_ && n_offen_ == 0 && klick_rest_ == 0 && stimmen() == 0 && !weg && !ret_blendet && launch_ruhig() && stufen_ruhig()) {   // nichts geladen (strand 7: no MIDI stage sounds), nichts klingt:
     if (zell_an_) zell_ueber_loslassen();   // S1b K6: launch_huellen no longer runs here; the envelope lets go (nothing sounds), the kern reports the knob once
     monitor_loeschen();   // 1.8 S3: the sources are valid for one block only
+    if (live_klick_aktiv()) {   // live capture K1: the live click sounds without a project or transport
+      metro_l_ = metro_ziel_ == 1 ? metro_cue_l : metro_master_l;
+      metro_r_ = metro_ziel_ == 1 ? metro_cue_r : metro_master_r;
+      metronom_segment(k, s0, s0 + m, s0);
+    }
     ruhe(m);                                                                      // DJ-Betrieb ohne Kosten (Slice 11)
     for (int i = 0; i < ARR_SCHLUESSEL; ++i) dj_l_[i] = dj_r_[i] = nullptr;         // slice 5 U2b: the pointers of dj_schluessel() are good for one block
     for (int i = 0; i < DJ_KANAELE; ++i) dj_aus_l_[i] = dj_aus_r_[i] = dj_fx3_l_[i] = dj_fx3_r_[i] = nullptr;           // DJ view places: the pairs of dj_ausgang() likewise
+    rack_.zeiger_loeschen();
     return;
   }
   if (spur_pool_) {   // mehrkern slice 3.1: once per block with work, after the quiet path (the lateness window counts blocks that did pool work); phases Q and H share this block clock
@@ -850,6 +865,7 @@ void Arrangement::block(const Karte& k, int64_t s0, int m, float* aus_l, float* 
   monitor_loeschen();   // 1.8 S3: the sources are valid for one block only
   for (int i = 0; i < ARR_SCHLUESSEL; ++i) dj_l_[i] = dj_r_[i] = nullptr;   // slice 5 U2b: the pointers of dj_schluessel() are good for one block; the next block without a call has a silent DJ key
   for (int i = 0; i < DJ_KANAELE; ++i) dj_aus_l_[i] = dj_aus_r_[i] = dj_fx3_l_[i] = dj_fx3_r_[i] = nullptr;     // DJ view places: the pairs of dj_ausgang() are good for one block; a block without a call sends a DJ group to the master
+  rack_.zeiger_loeschen();   // W2-G: likewise the stream send pairs
   verlaeufe_nachfuehren(m);
   auto_ueber_abschluss(s0 + m);   // 1.12 S3: an override change inside this block has passed
   if (werk_) werk_->takt(s0 + m);   // Slice 2: Stand des Callbacks an das Warp-Werk (synchron: es füllt die Ringe jetzt)

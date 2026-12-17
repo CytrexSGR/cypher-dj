@@ -1,6 +1,6 @@
 // ANALYZE window slice 1, lane D: the hand tool `proj_analyse` posts the strip to /proj/analyse and answers the reduced analysis.
 // A stub page records every request.
-import { werkzeugVoll } from './support/proj_change_full.mjs';
+import { werkzeugVoll, voll } from './support/proj_change_full.mjs';
 import { WERKZEUGE_IM_CODE } from './support/werkzeugzahl.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -83,7 +83,7 @@ test('the schema and the description', async (t) => {
   assert.deepEqual(Object.keys(x.inputSchema.properties).sort(), ['abbrechen', 'alle_paare', 'auftrag_id', 'bis_beat', 'fein', 'ohne_master', 'quelle', 'stand', 'takte_je_block', 'urteil', 'vergleich', 'von_beat', 'warte_s']);
   assert.equal(x.inputSchema.required, undefined, 'quelle is checked in the tool: alle_paare and urteil need none');
   assert.equal(x.inputSchema.properties.alle_paare.type, 'boolean');
-  for (const wort of ['alle_paare', 'maskierung', 'vorschlag', 'befehle', 'proj_aendern', 'begrenzt']) assert.ok(werkzeugVoll('proj_analyse', x.description).includes(wort), `the description names ${wort}`);
+  for (const wort of ['alle_paare', 'maskierung', 'vorschlag', 'befehle', 'proj_aendern', 'begrenzt']) assert.ok(werkzeugVoll('proj_analyse', voll(x)).includes(wort), `the description names ${wort}`);
   for (const k of ['quelle', 'vergleich']) {
     const q = x.inputSchema.properties[k];
     assert.equal(q.type, 'object');
@@ -93,13 +93,13 @@ test('the schema and the description', async (t) => {
   }
   for (const f of ['pfad', 'sha', 'von_s', 'bis_s']) assert.ok(x.inputSchema.properties.vergleich.properties[f], `vergleich takes ${f}`);
   for (const wort of ['versatz_db', 'diff_db', 'abweichungen', '3 dB', 'median', 'tonal balance', 'no masking', 'bereich', 'referenz_unbekannt', 'quelle_unbekannt', 'format_falsch', '0.68 s', '55 Hz -0.2 dB']) {
-    assert.ok(werkzeugVoll('proj_analyse', x.description).includes(wort), `the description names ${wort}`);
+    assert.ok(werkzeugVoll('proj_analyse', voll(x)).includes(wort), `the description names ${wort}`);
   }
-  assert.ok(!werkzeugVoll('proj_analyse', x.description).includes('55 Hz about -5.5 dB in its 1/12 band'), 'the old low note sentence is gone');
+  assert.ok(!werkzeugVoll('proj_analyse', voll(x)).includes('55 Hz about -5.5 dB in its 1/12 band'), 'the old low note sentence is gone');
   assert.equal(x.inputSchema.properties.fein.type, 'boolean');
   for (const wort of ['korrelation', 'breite_db', 'lufs_s_max', 'lufs_m_max', 'crest_db', 'true_peak_dbtp', 'korrelation_min', '1/3 octave', 'fein', 'bass_nicht_mono', '0.5',
     '-1 dBTP', 'resonanz', '9 dB', 'ueberdeckung_tief', '250 Hz', 'transport_laeuft', 'proj_lautheit', 'stumm', 'DJK_HAND_FRIST_PROJ_ANALYSE_MS', 'measuring floor', 'argument_ungueltig', 'ueberdeckung', 'spur_unbekannt', 'export_bereich']) {
-    assert.ok(werkzeugVoll('proj_analyse', x.description).includes(wort), `the description names ${wort}`);
+    assert.ok(werkzeugVoll('proj_analyse', voll(x)).includes(wort), `the description names ${wort}`);
   }
 });
 
@@ -153,7 +153,7 @@ test('analyse_live: schema and description', async (t) => {
   assert.deepEqual(Object.keys(x.inputSchema.properties), ['fein', 'reset']);
   assert.equal(x.inputSchema.properties.fein.type, 'boolean');
   for (const wort of ['0.34 s', 'leer', 'steht', 'stumm', 'lufs_m', 'true_peak_dbtp', 'spitze_db', 'rms_db', 'korrelation_min', 'pegel_db', 'erz/4', 'solo', '400 ms', 'changes nothing', 'lufs_i', 'luecke_s', 'reset', 'fein']) {
-    assert.ok(x.description.includes(wort), `the description names ${wort}`);
+    assert.ok(voll(x).includes(wort), `the description names ${wort}`);
   }
 });
 
@@ -245,7 +245,7 @@ test('analyse_referenz: schema and description', async (t) => {
   assert.deepEqual(x.inputSchema.properties.aktion.enum, ['liste', 'messen', 'merken', 'loeschen', 'groove', 'kicks']);
   assert.deepEqual(x.inputSchema.properties.rolle.enum, ['kick', 'bass', 'drums', 'perc', 'lead', 'pad', 'chord', 'vocal', 'fx', 'master', 'other']);
   for (const wort of ['vergleich {art: referenz', 'dauer_s', 'loudest window', 'whole file', '900', 'fest', 'laut', 'ganz', 'kick', 'bin folder', '1/3 octave', 'fein', 'proj_analyse']) {
-    assert.ok(x.description.includes(wort), `the description names ${wort}`);
+    assert.ok(voll(x).includes(wort), `the description names ${wort}`);
   }
 });
 
@@ -278,7 +278,7 @@ test('analyse_referenz groove and kicks: described, with the long wait and the k
   const { c } = await verbinde(t);
   const x = (await c.listTools()).tools.find((y) => y.name === 'analyse_referenz');
   for (const wort of ['groove (', 'kicks (', 'gruppe_id', 'takt1_beat', 'aus_dateien', 'normieren_db', 'DJK_HAND_FRIST_ANALYSE_KICKS_MS', 'stems_fehlen']) {
-    assert.ok(x.description.includes(wort), `the description names ${wort}`);
+    assert.ok(voll(x).includes(wort), `the description names ${wort}`);
   }
   for (const f of ['gruppe_id', 'bass_takte', 'fenster_takt', 'neu', 'ordner', 'dateien', 'anzahl']) assert.ok(f in x.inputSchema.properties, f);
 });
@@ -322,7 +322,7 @@ test('proj_analyse urteil posts the range and the block length only and passes t
   assert.equal(x.inputSchema.properties.urteil.type, 'boolean');
   assert.equal(x.inputSchema.properties.takte_je_block.type, 'integer');
   for (const wort of ['urteil', 'bass_maskierung', 'schaerfe', 'tonart_clash', 'pegel_zu_leise', 'mono_tief', 'groove_lose', 'bogen_flach', 'gehoert', 'ungeprueft', 'takte_je_block']) {
-    assert.ok(werkzeugVoll('proj_analyse', x.description).includes(wort), `the description names ${wort}`);
+    assert.ok(werkzeugVoll('proj_analyse', voll(x)).includes(wort), `the description names ${wort}`);
   }
   const r = await analyse(c, { urteil: true, quelle: { art: 'master' }, fein: true, von_beat: 0, bis_beat: 32, takte_je_block: 4 });
   assert.ok(!r.isError, r.content[0].text.slice(0, 300));
@@ -334,7 +334,7 @@ test('proj_analyse urteil: warte_s is always sent, auftrag_id waits again, stand
   const LAEUFT = { zustand: 'laeuft', auftrag_id: 3, gesamt: 18, fertig: 4, text: 'still rendering' };
   const { c, gesehen } = await verbinde(t, () => [200, LAEUFT]);
   const x = (await c.listTools()).tools.find((y) => y.name === 'proj_analyse');
-  for (const wort of ['warte_s', 'auftrag_id', 'abbrechen', 'laeuft', 'output lock']) assert.ok(werkzeugVoll('proj_analyse', x.description).includes(wort), `the description names ${wort}`);
+  for (const wort of ['warte_s', 'auftrag_id', 'abbrechen', 'laeuft', 'output lock']) assert.ok(werkzeugVoll('proj_analyse', voll(x)).includes(wort), `the description names ${wort}`);
   assert.deepEqual(antwort(await analyse(c, { urteil: true, warte_s: 60 })), LAEUFT);
   assert.deepEqual(antwort(await analyse(c, { urteil: true, auftrag_id: 3 })), LAEUFT);
   await analyse(c, { stand: true });

@@ -16,7 +16,7 @@ export const VORGABE_CFG = {
   limiter_dbtp: -1.0, pruefmodus: false, hand_osc: false, filter_guete: 0.707, // §2.1 wie konfig.schema.json (35 B-O, A27)
   // Paket K3 (S3-Befund 16.10.): jeder Schlüssel des Schemas, sonst startet die Attrappe mit einer echten kern.toml nicht
   // (tests/config.test.mjs). arr_ordner "" heißt wie im Kern ~/.cache/cypherdj[-<i>]/arr (mock_core.mjs).
-  hoerschein_pflicht: true, keylock: true, keylock_maschine: 'r3', arr_ordner: '', arr_budget_mib: 1024,
+  hoerschein_pflicht: false, keylock: true, keylock_maschine: 'r3', arr_ordner: '', arr_budget_mib: 1024,
   // 1.15 mix tools (A1b, D8): 0 = the four channel limiters are not built; warp_faeden and graph_faeden were missing since 1.13 / Baukasten S3b
   kanal_limiter_vorhalt_ms: 0.0, kanal_limiter_echtspitze: false, warp_faeden: 4, graph_faeden: 2,
   hall_faeden: 7, hall_cpus: '',   // mehrkern Task 5
@@ -107,11 +107,15 @@ export class Kern {
   nachricht(m, von) {
     const def = BEFEHLE[m.adresse];
     if (!def) return this.protokollfehler(m.adresse, 'unbekannte_adresse', von);
-    if (def.typen !== m.typen) return this.protokollfehler(m.adresse, 'falsche_typen', von);
+    // an optional tail (def.schwanz, 0 to n repeats of those types) follows the fixed types; anything else is falsche_typen
+    const schwanzOk = def.schwanz && m.typen.startsWith(def.typen) && m.typen.slice(def.typen.length).length % def.schwanz.length === 0
+      && m.typen.slice(def.typen.length) === def.schwanz.repeat(m.typen.slice(def.typen.length).length / def.schwanz.length);
+    if (def.typen !== m.typen && !schwanzOk) return this.protokollfehler(m.adresse, 'falsche_typen', von);
     const h = this.handler[m.adresse];
     if (!h) return this.protokollfehler(m.adresse, 'unbekannte_adresse', von);
     const a = {};
     def.felder.forEach((f, i) => { a[f] = m.werte[i]; });
+    if (def.schwanz) a.schwanz = m.werte.slice(def.felder.length);   // the tail values in order, a flat array
     let b = null;
     if (def.felder[0] === 'id' && def.felder[1] === 'quelle') {
       b = { key: `${a.quelle}:${a.id}`, id: a.id, quelle: a.quelle, adresse: m.adresse, status: 0 };

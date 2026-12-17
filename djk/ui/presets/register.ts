@@ -65,7 +65,7 @@ function pruefeHerkuenfte(herkuenfte: readonly Herkunft[]): void {
 function lese(speicher: PresetSpeicher, herkuenfte: readonly Herkunft[]): { eintraege: Eintrag[]; ungueltig: Ungueltig[] } {
   pruefeHerkuenfte(herkuenfte);
   const eintraege: Eintrag[] = [], ungueltig: Ungueltig[] = [];
-  for (const e of speicher.liste()) {
+  for (const e of speicher.liste({ verworfene: true })) {   // the register stays complete: a discarded preset is still a preset (pruefe compares it with the committed factory register)
     if (!herkuenfte.includes(e.herkunft)) continue;
     const id = idVon(e.herkunft, e.geraet, e.slug), pfad = `${e.geraet}/${e.slug}${ENDUNG}`;
     try {

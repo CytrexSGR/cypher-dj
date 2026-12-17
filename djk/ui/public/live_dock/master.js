@@ -4,6 +4,7 @@
 import { $, zustand } from '../page_state.js';
 import { busStreifenHtml, werkzeugKlickNach } from '../effects.js';
 import { bindeWerkzeug, bindeBus, zeigeWerkzeugIn, zeigeLimiter, limiterJetzt, busGrJetzt, masterLimiterJetzt, sendeWerkzeug } from '../effects_view.js';
+import { setzeBalken } from '../bedien/meter.js';
 import { neuerDrehknopf } from '../dock/drehknopf.js';
 import { spektrumWert } from './model.js';
 
@@ -64,7 +65,7 @@ export function busFlaeche(ctx, bus) {
         for (const i of body.querySelectorAll('[data-messer]')) {
           const [k, feld] = i.getAttribute('data-messer').split('|');
           const db = busGrJetzt(k, feld);
-          i.style.width = `${Math.min(100, ((db ?? 0) / 24) * 100)}%`;
+          setzeBalken(i, (db ?? 0) / 24);
           const z = body.querySelector(`[data-messer-zahl="${k}|${feld}"]`);
           if (z) z.textContent = db === null ? '–' : `${db.toFixed(1)} dB`;
         }

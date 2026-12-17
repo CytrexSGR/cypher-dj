@@ -21,7 +21,7 @@ import {
   MAX_INS, MAX_INSERTS_PRO_STRANG, MAX_LANES_PRO_SPUR, MAX_LANE_PUNKTE, MAX_LATENZ_EXTRA, MAX_MAKROS, MAX_MARKER, MAX_RACK, MAX_RETURNS,
   MAX_SPUREN, MAX_VARIATIONEN, MAX_ZEILEN, type Marker, type MidiClip, type Note, type PluginZiel, RB_PARAMETER, type Rack,
   type RackGeraet, type Return, EUKLID_OPS, LOOP_FARBEN, MASCHINEN_ZELLEN, type MaschinenZelle, MZ_TEMPO_FAKTOREN,
-  RICHTUNGEN_GESPEICHERT, SAMPLERATE, SCHLUESSEL_QUELLEN, SHA,
+  RICHTUNGEN_GESPEICHERT, SAMPLERATE, SCHLEIFE_WERTE, SCHRITT_GESPEICHERT, SCHLUESSEL_QUELLEN, SHA,
     SURGE_NAME, SURGE_PARAMETER_MAX, type SchluesselQuelle, type Send,
   type SendZiel, type Spur, TAKE_ID, TAKE_NAME_MAX, TEMPO_MAX, TEMPO_MIN, TRANSPOSE_MAX, TRANSPOSE_MIN, type Take, VARIATION_NAME_MAX,
   VERBUND_ID, WARP_MODI, WARP_QUELLEN, WARP_ZIELE, WIRT_SLOTS, type Warp, ZIEL_BEREICH, type Ziel, type ZielBereich, fxPruefung, ganz, glieder,
@@ -292,7 +292,7 @@ export function punktePruefung(pk: unknown, ziel: string, bereich: ZielBereich =
 // never an empty object. Euclid (groove machines): p1, p2 integers 0..L (L = the row length in steps: its `schritte`, else the clip length in 16ths),
 // r1, r2, tro integers -127..127, op or|xor|and|sub. In a machine cell (laenge_beats given) row swing, schritte and richtung are refused: the pattern
 // swing is the cell field `swing` and the track length is the cell's laenge_beats.
-function pruefeZeilen(x: unknown, wo: string, zelle: { laenge_beats: number } | null = null, clipBeats = 0): void {
+function pruefeZeilen(x: unknown, wo: string, zelle: { laenge_beats: number; schritt?: number } | null = null, clipBeats = 0): void {
   if (!istObjekt(x) || Array.isArray(x)) werfe(wo, 'object expected');
   const ks = Object.keys(x as object);
   if (ks.length < 1 || ks.length > MAX_ZEILEN) werfe(wo, `1..${MAX_ZEILEN} entries expected (absent when there are none)`);
@@ -307,7 +307,7 @@ function pruefeZeilen(x: unknown, wo: string, zelle: { laenge_beats: number } | 
     if ('richtung' in o && o.richtung !== 'pendel') werfe(`${wo}.${k}.richtung`, '"pendel" expected');
     if ('euklid' in o) {
       const e = felder(o.euklid, `${wo}.${k}.euklid`, ['p1', 'p2', 'r1', 'r2', 'tro', 'op']);
-      const L = typeof o.schritte === 'number' ? o.schritte : Math.max(1, Math.round((zelle ? zelle.laenge_beats : clipBeats) * 4));
+      const L = typeof o.schritte === 'number' ? o.schritte : Math.max(1, Math.round((zelle ? zelle.laenge_beats / (zelle.schritt ?? 0.25) : clipBeats * 4)));
       zahlIn(e.p1, `${wo}.${k}.euklid.p1`, 0, L, true); zahlIn(e.p2, `${wo}.${k}.euklid.p2`, 0, L, true);
       for (const f of ['r1', 'r2', 'tro']) zahlIn(e[f], `${wo}.${k}.euklid.${f}`, -127, 127, true);
       if (!(EUKLID_OPS as readonly unknown[]).includes(e.op)) werfe(`${wo}.${k}.euklid.op`, `one of ${EUKLID_OPS.join(' | ')} expected`);
@@ -316,7 +316,7 @@ function pruefeZeilen(x: unknown, wo: string, zelle: { laenge_beats: number } | 
 }
 
 function pruefeNote(n: unknown, wo: string): Note {
-  const o = felder(n, wo, ['id', 'beat', 'laenge', 'ton', 'vel'], ['chance', 'wdh', 'versatz', 'spalte', 'platz', 'bed', 'retrig']);
+  const o = felder(n, wo, ['id', 'beat', 'laenge', 'ton', 'vel'], ['chance', 'wdh', 'versatz', 'spalte', 'platz', 'bed', 'retrig', 'schleife']);
   if ('bed' in o) {
     const b = o.bed;
     const m = typeof b === 'string' ? /^!?([1-8]):([1-8])$/.exec(b) : null;
@@ -327,6 +327,11 @@ function pruefeNote(n: unknown, wo: string): Note {
     const r = felder(o.retrig, `${wo}.retrig`, ['rate', 'vfad']);
     zahlIn(r.rate, `${wo}.retrig.rate`, 0, 16, true); zahlIn(r.vfad, `${wo}.retrig.vfad`, -64, 64, true);
     if ('wdh' in o) werfe(`${wo}.retrig`, 'argument_ungueltig: retrig and wdh exclude each other on one note');
+  }
+  if ('schleife' in o) {
+    if (!(SCHLEIFE_WERTE as readonly unknown[]).includes(o.schleife)) werfe(`${wo}.schleife`,
+      `one of ${SCHLEIFE_WERTE.join(' | ')} expected (a note without a roll has no field)`);
+    if ('wdh' in o || 'retrig' in o) werfe(`${wo}.schleife`, 'argument_ungueltig: schleife excludes wdh and retrig on the same note');
   }
   if ('spalte' in o) zahlIn(o.spalte, `${wo}.spalte`, 2, 8, true);
   if ('platz' in o) zahlIn(o.platz, `${wo}.platz`, 1, 32, true);
@@ -833,7 +838,8 @@ function pruefeZellSwing(o: Record<string, unknown>, wo: string): void {
 
 // One machine cell (spec 3.3) of the track `spur` (its device decides the keys of `regler`). Ids are unique over the project (pruefeProjekt).
 export function pruefeMaschinenZelle(x: unknown, wo: string, spur: { art: string; geraet?: unknown }): MaschinenZelle {
-  const o = felder(x, wo, ['id', 'name', 'farbe', 'art', 'laenge_beats', 'noten'], ['tempo_faktor', 'swing', 'huellkurven', 'zeilen', 'regler', 'richtung']);
+  const o = felder(x, wo, ['id', 'name', 'farbe', 'art', 'laenge_beats', 'noten'],
+    ['tempo_faktor', 'swing', 'huellkurven', 'zeilen', 'regler', 'richtung', 'schritt']);
   if (typeof o.id !== 'string' || !ID.test(o.id)) werfe(`${wo}.id`, 'ID erwartet');
   text(o.name, `${wo}.name`, 64);
   zahlIn(o.farbe, `${wo}.farbe`, 0, LOOP_FARBEN - 1, true);
@@ -845,6 +851,12 @@ export function pruefeMaschinenZelle(x: unknown, wo: string, spur: { art: string
   pruefeZellSwing(o, wo);
   if ('richtung' in o && !(RICHTUNGEN_GESPEICHERT as readonly unknown[]).includes(o.richtung)) werfe(`${wo}.richtung`,
     `one of ${RICHTUNGEN_GESPEICHERT.join(', ')} expected (fwd is the default and never written)`);
+  if ('schritt' in o) {
+    if (!SCHRITT_GESPEICHERT.includes(o.schritt as number)) werfe(`${wo}.schritt`,
+      'one of 0.5 (1/8), 0.125 (1/32), 1/6 (1/16t) expected (1/16 is the default and never written)');
+    const r = len / (o.schritt as number);
+    if (Math.abs(r - Math.round(r)) > 1e-9) werfe(`${wo}.laenge_beats`, `schritt: the length ${len} is not a whole number of steps of ${o.schritt}`);
+  }
   if (!Array.isArray(o.noten)) werfe(`${wo}.noten`, 'Liste erwartet');
   const ids = new Set<string>();
   (o.noten as unknown[]).forEach((n, i) => {
@@ -859,7 +871,7 @@ export function pruefeMaschinenZelle(x: unknown, wo: string, spur: { art: string
     const m = mzBahnenPruefung(o.huellkurven);   // lock lanes are absolute and linked; the refusal keeps its reason code for the command
     if (m) { const e = new Fehl(`${wo}.huellkurven: ${m.text}`); e.grund = m.grund; throw e; }
   }
-  if ('zeilen' in o) pruefeZeilen(o.zeilen, `${wo}.zeilen`, { laenge_beats: len });
+  if ('zeilen' in o) pruefeZeilen(o.zeilen, `${wo}.zeilen`, { laenge_beats: len, schritt: typeof o.schritt === 'number' ? o.schritt : undefined });
   if ('regler' in o) {
     const r = istObjekt(o.regler) && !Array.isArray(o.regler) ? o.regler : werfe(`${wo}.regler`, 'object expected');
     for (const k of Object.keys(r)) {

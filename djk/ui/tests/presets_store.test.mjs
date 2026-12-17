@@ -134,7 +134,9 @@ test('read one preset; factory presets shipped in the repository are valid', (t)
   assert.ok(werk.every((e) => e.herkunft === 'werk' && !e.fehler && e.beschreibung));
   assert.ok(werk.filter((e) => e.geraet === 'komp').every((e) => e.beschreibung.art === 'compressor'));
   for (const g of fs.readdirSync(WERK_VORGABE)) {
-    assert.deepEqual(fs.readdirSync(path.join(WERK_VORGABE, g)).filter((f) => !/^[a-z0-9-]+\.preset\.json$/.test(f)), [], `one naming scheme (${g})`);
+    // the pattern sets of the RAWLINE factory presets are the one data file beside the presets (rawline_werkmuster.test.mjs)
+    const fremd = fs.readdirSync(path.join(WERK_VORGABE, g)).filter((f) => !/^[a-z0-9-]+\.preset\.json$/.test(f) && f !== 'rawline-stimme-muster.txt');
+    assert.deepEqual(fremd, [], `one naming scheme (${g})`);
   }
 });
 

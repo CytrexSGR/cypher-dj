@@ -1,16 +1,18 @@
 # Library, search and preparation: details
 
-Read from the code of the MCP tools and the page routes; not run live. Codes are the `fehler` field of a refusal.
+Read from the code of the MCP tools and the page routes. Codes are the `fehler` field of a refusal.
 
 ## The two source registries
 
-- `bibliothek_ordner` works on the **media library** (music folders that are scanned into the track catalogue; the scan
-  produces `material_id`s). Its tool actions: `dazu`, `einlesen`, `stand`, `quellen`.
-- `bibliothek_bauen` works on the **sample catalogue** (`aktion`: `bauen` (default), `stand`, `quellen`, `dazu {pfad, typ}`
+They are separate: a track folder goes to `bibliothek_ordner`, a sample folder to `bibliothek_bauen`.
+
+- `bibliothek_ordner` (page route `/quellen/*`) works on the **media library**: music folders that are scanned into the
+  track catalogue; the scan produces `material_id`s. Its tool actions: `dazu`, `einlesen`, `stand`, `quellen`.
+- `bibliothek_bauen` (page route `/bibliothek/*`) builds the **sample catalogue** (`aktion`: `bauen` (default), `stand`, `quellen`, `dazu {pfad, typ}`
   with `typ` `auto`, `track`, `loop`, `oneshot`). Its folder must lie below the home folder, `/media/<user>` or `/mnt`;
   refusals `quelle_ungueltig` (400), `pfad_ausserhalb` (403), `pfad_fehlt` (404), `pfad_nicht_lesbar` (403).
-- How exactly the two registries relate was not verified. If a folder you added with one tool does not show up where you
-  expect it, try `bibliothek` (search) first, then ask the human.
+- A folder added to the wrong one does not show up where you expect it: add it to the other. `bibliothek` (search) shows
+  what the track catalogue holds.
 - The tablet port of the page refuses `/quellen`. Reading never changes the human's files; the library is written only by
   its own scanner.
 
@@ -44,7 +46,8 @@ preparation), `ausgeschlossen`, `ohne_datei`, and `grund` on `fehler`.
   no library row. A catalogue row disappears from the lists only when all its files are hidden.
 - Refusals: `argument_ungueltig`, `mid_ungueltig` (400), `vorbereitung_pflege_fehler` (503 or 500),
   `vorbereitung_ausblenden_fehler` (500).
-- There is no tool to move, delete or tag a file. A broken file or a missing source is the human's job; report it with the
+- `bibliothek_pflege` does not move, delete or tag a file (the separate tool `tags` writes tags on `datei:<sha256>` items in the
+  studio's own store, never into the file). A broken file or a missing source is the human's job; report it with the
   count and a few names.
 
 ## Search
@@ -58,19 +61,25 @@ preparation), `ausgeschlossen`, `ohne_datei`, and `grund` on `fehler`.
   `enthaelt`. An empty list means unknown, not nonexistent.
 - `tags`: `lesen`, `setzen` (up to 500 items with up to 20 tags each, all or nothing), `suchen`, `vokabular`,
   `gespeichert`, `merken`, `vergessen`. A refusal has the form `{ok: false, grund, text}`.
-- `laden {deck, material_id}`: a deck that plays with an open fader is refused; `kanal_offen` (409) while a SEQ ramp acts;
-  `nicht_im_index` (400) for a track that is not in working stock: prepare it first.
+- `laden {deck, material_id}` puts a prepared track on a deck. It is a deck action with its own refusals (`kanal_offen`,
+  `nicht_im_index`): see `djk-live`. For a set, only this holds: a track that is not `ready` must be prepared first.
 
 ## Preparation, the runner
 
 Stages of the night run: `pruefen` (is the file decodable), `analyse`, `inhalt` (seven layers: tempo, beats, bars, keys,
-mood, loudness, chords), `welle_cue` and `welle_seite` (waveform caches). `eins` (re-checking bar one) and `abschnitte`
-(structure) do not run at night. `render` never runs from the runner.
+mood, loudness, chords), `welle_cue` and `welle_seite` (waveform caches), and `abschnitte` (section suggestions; part of the
+night run since 2026-12-16). `eins` (re-checking bar one) does not run at night. `render` never runs from the runner.
 
-- Quiet gate: the run starts only after 10 minutes without music. `pause_grund` in the answer of `start`:
-  `musik` or `pause` (answer 200, nothing started). A running CDJ export also holds it back.
+- Quiet gate: the run works only after 10 minutes without music. `start` answers 200 in every case. With `pause_grund: musik`
+  the runner is started (`gestartet: true`) and waits at its own gate; with the pause file set nothing starts
+  (`gestartet: false`, `pause_grund: pause`); a run already active is joined (`beigetreten: true`). The reasons the gate itself
+  gives (`stand.ruhe.grund`): `pause`, `cdj` (a stick export runs and wins the machine), `kern` (the core runs but its silence
+  flag is missing, older than 15 s or dated in the future: counts as music), `musik` (less than 600 s of silence). A core that is
+  off counts as silent.
 - Night window by default 01:00 to 08:00 with 3 jobs (a timer, shown in `stand.timer`).
-- `start` while a run is active joins it. `pause {an: true}` also stops the run.
+- `pause {an: true}` also stops the run.
+- Queue states: `offen`, `laeuft`, `fertig`, `fehler`, `ohne_datei`, `ausgeschlossen`, `ohne_takt` (no beat found: no error, counted
+  apart). `auftrag {neu: true}` queues `fehler` and `ohne_takt` again.
 - Excluded without error: shorter than 90 s, longer than 20 min, an unknown format, a folder on the `ohne` list.
 - Refusals: `argument_ungueltig`, `mid_ungueltig`, `aktion_unbekannt` (400), `vorbereitung_unbekannt` (404),
   `vorbereitung_fehler` (500). A field that does not belong to the action is refused.

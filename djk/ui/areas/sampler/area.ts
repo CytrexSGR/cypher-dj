@@ -436,7 +436,7 @@ export function samplerBereich(ctx: BereichKontext, opt: SamplerOptionen): Berei
     { methode: 'GET', pfad: '/sampler/quellen', schutz: 'offen', handler: async (_q, r) => antworte(r, quellen) },
     { methode: 'GET', pfad: '/sampler/liste', schutz: 'offen', handler: async (_q, r) => antworte(r, liste) },
     { methode: 'GET', pfad: '/sampler/schnitt', schutz: 'offen', handler: async (_q, r, url) => antworte(r, () => lies(url)) },
-    post('/sampler/schnitt', schnittNeu),
+    { ...post('/sampler/schnitt', schnittNeu), nurAgent: 'Absicht: the agent cuts a source into a new cut (optionally by words); the page edits existing cuts in the cut strip' },
     post('/sampler/spur', spur),
     post('/sampler/fit', fit),
     post('/sampler/loeschen', loeschen),

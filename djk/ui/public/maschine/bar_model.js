@@ -1,13 +1,18 @@
 // TAKT face: pure model. Trigs, panel pages, kit and parameter locks of a machine cell (spec 3.3, 3.4, 4). No DOM.
-// One step = 0.25 beat. Cells are never mutated: every writer returns a new cell.
+// One step = the `schritt` of the cell in beats (S-FEIN: 0.25 = 1/16 by default, 0.125 = 1/32, see schritt_grid.js): every reader and writer takes the step from the cell
+// it is given, a cell without `schritt` computes exactly as it did at a fixed 1/16. Cells are never mutated: every writer returns a new cell.
 import { klemme } from '../util.js';
+import { schrittBeats } from './schritt_grid.js';
 
 const EPS = 1e-6;
 const LOCK_EPS = 1e-4;
 export const LAENGEN = [0.0625, 0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 8, 16];
 export const RETRIG_RATEN = ['1/1', '1/2', '1/3', '1/4', '1/5', '1/6', '1/8', '1/10', '1/12', '1/16', '1/20', '1/24', '1/32', '1/40', '1/48', '1/64', '1/80'];
 const BED_FEST = new Set(['pre', '!pre', 'nei', '!nei', '1st', '!1st', 'lst', '!lst', 'fill', '!fill']);
-export const TRIG_VORGABE = { ton: 60, vel: 100, laenge: 0.25 };
+export const TRIG_VORGABE = { ton: 60, vel: 100, laenge: 0.25 };   // laenge: the default note length of a 1/16 cell; a cell of another step defaults to its step (trigVorgabe)
+
+/** The TRIG defaults of a cell: the note length is one step of the cell (a trig lasts until the next step). */
+export const trigVorgabe = (zelle) => ({ ...TRIG_VORGABE, laenge: schrittBeats(zelle) });
 
 export function bedingungOk(b) {
   if (b === '') return true;
@@ -17,9 +22,9 @@ export function bedingungOk(b) {
   return !!m && +m[1] >= 1 && +m[1] <= +m[2] && +m[2] <= 8;
 }
 
-const schrittVon = (beat) => Math.floor(beat * 4 + EPS);
+const schrittVon = (beat, sb) => Math.floor(beat / sb + EPS);
 const naechsteLaenge = (x) => LAENGEN.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
-const laengeSchritte = (zelle, L) => L ?? Math.round((zelle?.laenge_beats ?? 4) * 4);
+const laengeSchritte = (zelle, L) => L ?? Math.round((zelle?.laenge_beats ?? 4) / schrittBeats(zelle));
 
 export const seitenZahl = (L) => Math.min(8, Math.ceil(L / 16));
 
@@ -27,10 +32,10 @@ export const seitenZahl = (L) => Math.min(8, Math.ceil(L / 16));
 
 // The first note on a step (earliest beat, then array order) is the trig.
 function trigNoten(zelle, L) {
-  const karte = new Map();
+  const karte = new Map(), sb = schrittBeats(zelle);
   for (const n of zelle?.noten || []) {
     if (!(n.beat >= 0)) continue;
-    const i = schrittVon(n.beat);
+    const i = schrittVon(n.beat, sb);
     if (i >= L) continue;
     const alt = karte.get(i);
     if (!alt || n.beat < alt.beat - EPS) karte.set(i, n);
@@ -75,15 +80,15 @@ function wendeFelder(note, felder) {
   return n;
 }
 
-// felder null removes every note of step i; otherwise the trig is updated (id and unknown fields kept) or added at beat i/4.
+// felder null removes every note of step i; otherwise the trig is updated (id and unknown fields kept) or added at beat i * step of the cell.
 // An invalid `bed` is ignored (field left as it was).
 export function setzeTrig(zelle, i, felder, vorgabe) {
-  const noten = zelle?.noten || [];
-  const aufSchritt = (n) => n.beat >= 0 && schrittVon(n.beat) === i;
+  const noten = zelle?.noten || [], sb = schrittBeats(zelle);
+  const aufSchritt = (n) => n.beat >= 0 && schrittVon(n.beat, sb) === i;
   if (felder === null) return { ...zelle, noten: noten.filter((n) => !aufSchritt(n)) };
   const trig = trigNoten(zelle, Infinity).get(i);
   if (trig) return { ...zelle, noten: noten.map((n) => (n === trig ? wendeFelder(n, felder) : n)) };
-  const basis = { beat: i / 4, ...TRIG_VORGABE, ...(vorgabe || {}) };
+  const basis = { beat: i * sb, ...trigVorgabe(zelle), ...(vorgabe || {}) };
   return { ...zelle, noten: [...noten, wendeFelder(basis, felder)] };
 }
 
@@ -105,7 +110,7 @@ export function seitenAusPanel(panel, regler, namen) {
     const r = reg[nr] ?? reg['k' + nr];
     return {
       nr,
-      name: c.label ?? namen?.['k' + nr] ?? namen?.[nr] ?? 'K' + nr,
+      name: c.label ?? namen?.['k' + nr] ?? namen?.[nr] ?? 'Param ' + nr,
       rastet: r?.rastet === 1,
       vorgabe: r?.vorgabe ?? 0.5,
     };
@@ -120,7 +125,7 @@ export function seitenAusPanel(panel, regler, namen) {
       for (const c of s.controls || []) {
         if (c.type !== 'knob' && c.type !== 'fader') continue;
         const nr = reglerNr(c);
-        if (nr === null || aus[key].length >= 8) continue;
+        if (nr === null) continue;   // every knob of a named page (rule 4: no live knob is left out; takt-stimme FLTR has ten)
         aus[key].push(eintrag(c, nr));
       }
     }
@@ -193,10 +198,10 @@ export const kitWert = (zelle, nr, vorgabe) => zelle?.regler?.['k' + nr] ?? vorg
 const grundWert = (zelle, nr, vorgabe) => kitWert(zelle, nr, vorgabe);
 const zielVon = (nr) => 'geraet.k' + nr;
 const laneVon = (zelle, nr) => (zelle?.huellkurven || []).find((h) => h.ziel === zielVon(nr));
-const punktBei = (lane, i) => lane?.punkte?.find((q) => Math.abs(q.beat - i / 4) < EPS);
+const punktBei = (lane, i, sb) => lane?.punkte?.find((q) => Math.abs(q.beat - i * sb) < EPS);
 
 export function lockWert(zelle, i, nr, vorgabe) {
-  const q = punktBei(laneVon(zelle, nr), i);
+  const q = punktBei(laneVon(zelle, nr), i, schrittBeats(zelle));
   if (!q) return null;
   const grund = grundWert(zelle, nr, vorgabe);
   return grund === undefined || Math.abs(q.wert - grund) > LOCK_EPS ? q.wert : null;
@@ -219,10 +224,10 @@ function mitLane(zelle, nr, punkte, grund) {
 // schritte: step indices; wert null removes the lock there. A step without a trig carries no lock.
 export function setzeLock(zelle, schritte, nr, wert, vorgabe) {
   const grund = grundWert(zelle, nr, vorgabe);
-  const gesetzt = new Set(schritte);
+  const gesetzt = new Set(schritte), sb = schrittBeats(zelle);
   const punkte = trigSchritte(zelle).map((i) => {
     const w = gesetzt.has(i) ? (wert ?? grund) : (lockWert(zelle, i, nr, vorgabe) ?? grund);
-    return { beat: i / 4, wert: w, form: 'sprung' };
+    return { beat: i * sb, wert: w, form: 'sprung' };
   });
   return mitLane(zelle, nr, punkte, grund);
 }
@@ -230,14 +235,14 @@ export function setzeLock(zelle, schritte, nr, wert, vorgabe) {
 // vorgaben: { [nr]: vorgabe } (default of the knob); lanes of other targets are left alone.
 export function normalisiereLocks(zelle, vorgaben) {
   let neu = zelle;
-  const trigs = trigSchritte(zelle);
+  const trigs = trigSchritte(zelle), sb = schrittBeats(zelle);
   for (const h of zelle?.huellkurven || []) {
     const m = /^geraet\.k(\d+)$/.exec(h.ziel);
     if (!m) continue;
     const nr = +m[1];
     const grund = grundWert(zelle, nr, vorgaben?.[nr]);
     if (grund === undefined) continue;
-    const punkte = trigs.map((i) => ({ beat: i / 4, wert: lockWert(zelle, i, nr, vorgaben?.[nr]) ?? grund, form: 'sprung' }));
+    const punkte = trigs.map((i) => ({ beat: i * sb, wert: lockWert(zelle, i, nr, vorgaben?.[nr]) ?? grund, form: 'sprung' }));
     neu = mitLane(neu, nr, punkte, grund);
   }
   return neu;

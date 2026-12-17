@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const SATZ = "Sections are a reading of loudness and bass share by bar against the track's own full level, not a listening model (names: intro, break, drop, outro, and voll for the full stretches between); a correction by hand in the content store wins.";
@@ -56,9 +57,9 @@ test('pad setzen without nr still reaches the server', async (t) => {
 test('pad and lage descriptions carry the sections sentence and the abschnitt field', async (t) => {
   const { c } = await aufbau(t, () => null);
   const w = Object.fromEntries((await c.listTools()).tools.map((x) => [x.name, x]));
-  assert.ok(w.pad.description.includes(SATZ));
-  assert.ok(w.lage.description.includes(SATZ));
-  assert.match(w.lage.description, /abschnitt \{name, takt, von_takten, bis_wechsel_takte, danach\}/);
+  assert.ok(voll(w.pad).includes(SATZ));
+  assert.ok(voll(w.lage).includes(SATZ));
+  assert.match(voll(w.lage), /abschnitt \{name, takt, von_takten, bis_wechsel_takte, danach\}/);
   assert.deepEqual(w.pad.inputSchema.required, ['aktion']);   // deck is checked per action (the shot action `schuss` has no deck): hand_deck.test.mjs
   assert.ok(w.pad.inputSchema.properties.aktion.enum.includes('vorschlaege') && w.pad.inputSchema.properties.aktion.enum.includes('uebernehmen'));
 });

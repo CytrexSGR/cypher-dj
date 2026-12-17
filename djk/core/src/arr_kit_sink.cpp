@@ -7,9 +7,19 @@
 #include <cmath>
 #include <cstring>
 
+#include <cypherdj/dsp/denormal.h>
+
 #include "cypherdj/spielhilfe.h"
 
 namespace cdj {
+
+namespace {
+
+constexpr double ARR_KIT_SR = 48000.0;   // the arrangement runs at 48 kHz (KitEinsatz counts attack and release in samples at 48 kHz too)
+// The pad keys that are no stage of the voice chain: sends (stream only, see arr_kit_sink.h) and nudge (the onset sample is exact here).
+constexpr uint32_t KEIN_KETTENGLIED = (1u << KP_ROOM) | (1u << KP_DELAY) | (1u << KP_NUDGE);
+
+}  // namespace
 
 int ArrKitSenke::stimmen(int spur) const {
   int n = 0;
@@ -27,13 +37,14 @@ int ArrKitSenke::ausklingend(int spur) const {
 
 int ArrKitSenke::spielend() const {
   int n = 0;
-  for (const Spur& p : sp_) n += p.kit ? 1 : 0;
+  for (int i = 0; i < ARR_SENKEN_PLAETZE; ++i) n += sp_[i].kit ? 1 : 0;
   return n;
 }
 
 bool ArrKitSenke::nutzt(const Kit* k) const noexcept {
   if (!k) return false;
-  for (const Spur& p : sp_) {   // aktiv first, blende second: the sink publishes blende before it overwrites aktiv and clears it last
+  for (int i = 0; i < ARR_SENKEN_PLAETZE; ++i) {   // aktiv first, blende second: the sink publishes blende before it overwrites aktiv and clears it last
+    const Spur& p = sp_[i];
     if (p.aktiv.load(std::memory_order_acquire) == k) return true;
     if (p.blende.load(std::memory_order_acquire) == k) return true;
   }
@@ -141,13 +152,26 @@ void ArrKitSenke::einsatz(Spur& p, const Ev& e) noexcept {
     Stimme* o = nullptr;
     for (Stimme& v : p.sti)
       if (v.klang && v.ton == e.ton && v.les.offen() && (!o || v.nr < o->nr)) o = &v;
-    if (o) o->les.loslassen();
+    if (o) {
+      o->les.loslassen();
+      if (o->kw_an) o->kw.loslassen();
+    }
     return;
   }
   KitEinsatz ez;
   if (!kit_einsatz(*p.kit, e.ton, KitEvParam{}, &ez)) return;   // note without a sound in the Kit (or an alias of none)
   KitLeser les;
   if (!les.starte(ez)) return;
+  // Schema 3 pad values: a pad with a chain parameter starts KitKlangweg and the reader extensions (decay, sustain, accelerate, loop) as the stream
+  // does; velocity then goes into the chain input (gain x velocity), so the voice factor g is 1. A pad without one keeps the old path bit for bit.
+  const KitKlangParam& kp = ez.klang->param;
+  const bool kw_an = (kp.gesetzt & ~KEIN_KETTENGLIED) != 0;
+  KitKlangweg kw;
+  if (kw_an) {
+    kit_leser_erweitern(les, kp, ez.att > 0, static_cast<double>(ez.att) / ARR_KIT_SR, ez.rel > 0, static_cast<double>(ez.rel) / ARR_KIT_SR, ARR_KIT_SR);
+    les.schnell = false;   // the fast loop would bypass the chain
+    kw.starte(kp, ARR_KIT_SR, -1, static_cast<float>(e.vel) / 127.0f);
+  }
   if (p.bend != 1.0) les.setze_bend(p.bend, 0);   // the wheel is off-centre: the new voice starts at the bent pitch
   if (ez.gruppe > 0)   // choke: every voice of this track in the same group ends with the 5 ms fade
     for (Stimme& v : p.sti)
@@ -166,9 +190,11 @@ void ArrKitSenke::einsatz(Spur& p, const Ev& e) noexcept {
   }
   z->klang = ez.klang;
   z->les = les;
+  z->kw = kw;
+  z->kw_an = kw_an;
   z->ton = e.ton;
   z->gruppe = ez.gruppe;
-  z->g = static_cast<float>(e.vel) / 127.0f;
+  z->g = kw_an ? 1.0f : static_cast<float>(e.vel) / 127.0f;
   z->nr = ++p.zaehler;
   einsaetze_.erhoehe();
   z->aus = 0;
@@ -197,6 +223,7 @@ void ArrKitSenke::mische(Spur& p, int von, int bis, float* puf_l, float* puf_r) 
         v.klang = nullptr;
         break;
       }
+      if (v.kw_an) v.kw.schritt(sl, sr);
       puf_l[i] += sl * v.g;
       puf_r[i] += sr * v.g;
     }
@@ -222,6 +249,7 @@ void ArrKitSenke::mische(Spur& p, int von, int bis, float* puf_l, float* puf_r) 
         v.klang = nullptr;
         break;
       }
+      if (v.kw_an) v.kw.schritt(sl, sr);
       const float g = v.g * static_cast<float>(ARR_KIT_AUSKLANG - v.aus) / static_cast<float>(ARR_KIT_AUSKLANG + 1);
       puf_l[i] += sl * g;
       puf_r[i] += sr * g;
@@ -247,6 +275,7 @@ bool ArrKitSenke::parallel_faehig(int spur) const noexcept {
 
 void ArrKitSenke::block_(int spur, int64_t s0, int m, float* l, float* r, float* puf_l, float* puf_r) noexcept {
   if (spur < 0 || spur >= ARR_SENKEN_PLAETZE || m <= 0 || m > ARR_BLOCK) return;
+  cypherdj::dsp::DenormalSchutz schutz;   // the filter tails of schema 3 voices decay into denormals otherwise (the stream voices run under it too)
   Spur& p = sp_[spur];
   const ArrSnapshot* snap = arr_.snapshot();
   const ArrSpur* q = nullptr;   // the track of the current snapshot when it is a kit track with a Kit

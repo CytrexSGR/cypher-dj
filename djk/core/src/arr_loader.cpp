@@ -148,6 +148,7 @@ bool ArrLader::einmal(ArrLaderRinge& r) {
     }
     usleep(1000);
   }
+  if (e.snap) cache_.ausgeliefert(e.snap);   // t_7e48295c: out in the kern until it comes back through the ring; the next load does not count it
   return true;
 }
 

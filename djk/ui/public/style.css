@@ -1,7 +1,5 @@
 /* djk MVP-Oberfläche (Scheibe 60m). Colours from the earlier root-level pult.html and deck/index.html (tag archiv/vor-aufraeumen-2026-12-07:pult.html and :deck/index.html). */
-:root {
-  --bg: #0e0f12; --panel: #16181e; --panel2: #1c1f27; --line: #2a2d36; --text: #e8e8ec; --dim: #8a8d98;
-  --d3: #7fb6ff; --a: #2fd6c3; --b: #e0a33e; --c: #b48cff; --c2: #8c9bff; --c3: #e08cff; --kill: #ff5a1f; --gut: #58d66b; --warn: #ffb020;
+:root {   /* the palette (--bg ... --warn) is bedien/theme.css, loaded before this sheet */
   color-scheme: dark; --kopf: 64px; --lib: 40px; --lib-auf: 60vh; --abstand: 12px;
 }
 * { box-sizing: border-box; }
@@ -11,9 +9,21 @@ body { display: grid; grid-template-rows: var(--kopf) 1fr var(--lib); gap: var(-
   grid-template-columns: minmax(0, 1fr); }   /* der Kopf darf die Spalte nicht über die Fensterbreite drücken (Deck B ragte 77 px raus) */
 label { color: var(--dim); font-size: 11px; letter-spacing: .16em; font-weight: 600; }
 output, b, td.zahl { font-variant-numeric: tabular-nums; }
-button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 10px;
+/* a key nobody styled looks like the key master (bedien/key.css, variables --tb-*): same height, type, rim and radius as a `.tb`, so every page
+   (STUDIO, TRACKER, PRODUCTION, browser) shows one key. `.tb` and every component rule that names a class still win (they are more specific). */
+button { font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--tb-text, var(--text)); background: var(--tb-grund, var(--panel2)); border: 1px solid var(--tb-rand, var(--line)); border-radius: var(--tb-radius, 5px);
   cursor: pointer; touch-action: manipulation; }
-button:hover { border-color: #3c404c; }
+/* the working views take the key height of the master through padding, not through min-height: a min-height beats every `height: 15px` of a component
+   (marker flags, tempo points, chord blocks, the track head grid) and grows them out of their bars. The line box stays 1.3 x the font, so the key is
+   --tb-hoehe high (11 px type: 14.3 + 2 x 3.85 padding + 2 rim = 24); a component that sets `height` or `padding` itself keeps its own size. */
+:where(#werkbank, #tracker, #produktion, #graph, #browser, #bestand, #geraet-fenster) button { padding: calc((var(--tb-hoehe, 24px) - 16.3px) / 2) 10px; }
+:where(.w-dock) button { padding: 1px 6px; }   /* buttons of the dock that are not yet a master (the SHELF cards); the chips and keys of a dock card are .chip / .tb (dock.css) */
+/* a key that shows a name taken from data (preset, folder, file, scene, marker, chord, tag, pattern, module card) or a menu entry keeps its own case:
+   'Am' and 'AM' are different chords */
+:is(.preset-name, .b-dialog-zeile, .b-krume, .b-verwandt-zeile, .w-smp-krume, .w-szenenmenue button, .p-menue button,
+    .p-marker, .p-harmonie-block, .b-chip, .b-name, .w-smp-chip, .t-lied-muster, .w-karte) { text-transform: none; letter-spacing: normal; }
+button:hover { border-color: var(--farbe, var(--a)); }
 button:disabled { opacity: .35; cursor: default; }   /* a locked button looks locked (the finer :disabled rules below keep their own values) */
 button:focus-visible, .regler:focus-visible { outline: 2px solid var(--farbe, var(--a)); outline-offset: 2px; }
 
@@ -95,18 +105,8 @@ button:focus-visible, .regler:focus-visible { outline: 2px solid var(--farbe, va
 .verlauf .phrase { position: absolute; top: 0; bottom: 0; width: 1px; background: #343845; }
 .verlauf i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: color-mix(in srgb, var(--farbe) 35%, transparent);
   border-right: 2px solid var(--farbe); }
-.meter { background: var(--panel2); border-radius: 4px; position: relative; overflow: hidden; }
-.meter i { position: absolute; background: linear-gradient(90deg, var(--gut) 0 70%, var(--warn) 70% 90%, var(--kill) 90%); }
-.meter.waagrecht { height: 10px; }
-.meter.waagrecht i { left: 0; top: 0; bottom: 0; width: 0; background-size: 100% 100%; }
-.meter.senkrecht { width: 12px; }
-.meter.senkrecht i { left: 0; right: 0; bottom: 0; height: 0;
-  background: linear-gradient(0deg, var(--gut) 0 70%, var(--warn) 70% 90%, var(--kill) 90%); }
+/* .meter (the level bar of the mixer and everywhere): master in bedien/meter.css, loaded before this file; the place rules for it follow below. */
 .tasten { margin-top: auto; display: grid; grid-template-columns: 1fr 1.4fr; gap: 12px; }
-.taste { height: 72px; font-size: 22px; font-weight: 800; letter-spacing: .12em; border-radius: 14px; }
-.taste.play.an { background: var(--farbe); color: #0e0f12; border-color: var(--farbe); }
-.taste.cue.gedrueckt, .taste.play.gedrueckt { transform: translateY(1px); border-color: var(--text); }
-.taste:disabled { opacity: .35; cursor: default; }
 
 /* Mischer */
 #mischer { display: grid; grid-template-columns: 1fr 1fr 1fr 150px; grid-template-rows: minmax(0, 1fr) auto minmax(160px, .5fr); gap: 10px 8px; padding: 14px; }
@@ -114,30 +114,18 @@ button:focus-visible, .regler:focus-visible { outline: 2px solid var(--farbe, va
 .zug { display: grid; grid-template-columns: 1fr 72px; grid-template-rows: auto minmax(0, 1fr); gap: 10px; border-top: 3px solid var(--farbe); padding-top: 10px; min-height: 0; }
 .knoepfe { display: flex; flex-direction: column; justify-content: space-between; }
 .knopfzeile { display: grid; grid-template-columns: 46px 1fr 44px; align-items: center; gap: 8px; height: 52px; }
-.knopf { width: 46px; height: 46px; cursor: ns-resize; touch-action: none; }
-.knopf svg { width: 100%; height: 100%; display: block; }
-.knopf .ring { fill: var(--panel2); stroke: var(--line); stroke-width: 4; }
-.knopf .bogen { fill: none; stroke: var(--farbe); stroke-width: 4; stroke-linecap: round; }
-.knopf .zeiger { stroke: var(--text); stroke-width: 3.5; stroke-linecap: round; }
-.knopf.gegriffen .ring { stroke: var(--farbe); }
 .beschrift { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .beschrift output { font-size: 15px; font-weight: 650; white-space: nowrap; }
 output.vorgabe { color: var(--dim); font-weight: 500; }
-.kill { height: 40px; font-size: 11px; font-weight: 800; letter-spacing: .1em; border-radius: 8px; color: var(--dim); }
-.kill.an { background: var(--kill); color: #0e0f12; border-color: var(--kill); }
+.kill { --tb-text: var(--dim); }   /* look: the key master (.tb .tb-mute, bedien/key.css); size is set by .zug .kill below; only the idle text is muted by the master token, like the labels beside it */
 .faderspalte { display: grid; grid-template-columns: 1fr 12px; grid-template-rows: 1fr auto auto; gap: 6px 8px; min-height: 0; }
 .faderwert { grid-column: 1 / span 2; text-align: center; font-size: 14px; font-weight: 600; }
-.pfl { grid-column: 1 / span 2; height: 34px; font-size: 12px; font-weight: 800; letter-spacing: .12em; border-radius: 8px; color: var(--dim); }
-.pfl.an { background: var(--warn); color: #0e0f12; border-color: var(--warn); }
+.pfl { grid-column: 1 / span 2; height: 34px; }   /* look: the key master (.tb-pfl) */
 .regler.senkrecht { cursor: ns-resize; touch-action: none; display: flex; justify-content: center; min-height: 0; }
-.regler.senkrecht .bahn { position: relative; width: 10px; height: calc(100% - 36px); margin: 18px 0; background: var(--panel2); border-radius: 5px;
-  border: 1px solid var(--line); }
-.regler.senkrecht .kappe { position: absolute; left: 50%; width: 62px; height: 34px; margin-left: -31px; margin-bottom: -17px;
-  bottom: 0; border-radius: 6px; background: #2b2f3a; border: 1px solid #454a58;
-  box-shadow: inset 0 -2px 0 rgba(0,0,0,.35); }
-.regler.senkrecht .kappe::after { content: ""; position: absolute; left: 8px; right: 8px; top: 50%; height: 2px; margin-top: -1px; background: var(--farbe); }
+.regler.senkrecht .bahn { position: relative; height: calc(100% - 36px); margin: 18px 0; }   /* the paint of groove and cap: bedien/bedien.css */
+.regler.senkrecht .kappe { position: absolute; left: 50%; height: 34px; margin-bottom: -17px; bottom: 0; }
 .regler.gegriffen .kappe { border-color: var(--farbe); }
-.mitte { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 10px; min-height: 0; --farbe: #c9ccd6; }
+.mitte { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 10px; min-height: 0; --farbe: var(--farbe-master, #c9ccd6); }
 .summe { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .summe output { font-size: 13px; font-weight: 650; white-space: nowrap; }
 .summe span { color: var(--dim); font-size: 10px; letter-spacing: .14em; font-weight: 600; }
@@ -184,57 +172,40 @@ tr:hover td { background: #1a1d24; }
 td.titelzelle { font-weight: 650; }
 td.zahl { color: #c8cad2; }
 td.aktion { text-align: right; white-space: nowrap; width: 1%; }
-.laden { padding: 3px 14px; font-size: 12px; font-weight: 800; letter-spacing: .1em; margin-left: 8px; border-radius: 7px; }
-.laden.a { border-color: color-mix(in srgb, var(--a) 60%, var(--line)); color: var(--a); }
-.laden.b { border-color: color-mix(in srgb, var(--b) 60%, var(--line)); color: var(--b); }
-.laden.d3 { border-color: color-mix(in srgb, var(--d3) 60%, var(--line)); color: var(--d3); }
-.laden.d3:hover { background: var(--d3); color: #0e0f12; }
-.laden.a:hover { background: var(--a); color: #0e0f12; } .laden.b:hover { background: var(--b); color: #0e0f12; }
+/* the keys of the library rows are keys of the master (`.laden.tb.tb-klein`, bedien/key.css); a LOAD key takes the colour of its deck place (.tb-bereich), a loop key that of its loop deck */
+.laden { margin-left: 8px; }
+.laden.a { --farbe: var(--a); } .laden.b { --farbe: var(--b); } .laden.c { --farbe: var(--l1); } .laden.d { --farbe: var(--l2); } .laden.l1 { --farbe: var(--l1); } .laden.l2 { --farbe: var(--l2); }
+[data-modul-laden="1"] { --farbe: var(--l1); } [data-modul-laden="2"] { --farbe: var(--l2); }   /* MODULES list: the keys to loop deck 1 and 2 */
 tr.auf-1 td.titelzelle { color: var(--a); } tr.auf-2 td.titelzelle { color: var(--b); }
 .tor-ok { color: var(--gut); } .tor-nein { color: var(--dim); }
 
 .cypher { display: flex; align-items: center; gap: 8px; }
 .cypher [hidden] { display: none; }
 .vorschlag { max-width: 340px; color: var(--text, #e8e8e8); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.taste-c { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--dim); background: transparent; color: inherit; cursor: pointer; }
-.taste-c.ja { border-color: var(--ok, #4caf50); color: var(--ok, #4caf50); font-weight: 600; }
-.taste-c.stopp { border-color: var(--warn); color: var(--warn); }
-.taste-c:disabled { opacity: .4; cursor: default; }
+/* the Cypher keys of the header (Accept, Reject, Stop Cypher, Release, AGENT LOG) are master keys (.tb): Accept = .tb-play, Stop Cypher = .tb-gefahr .tb-bereich */
 .hand-gestoppt { color: var(--warn); font-weight: 700; letter-spacing: .05em; }
 .cypher.gebremst { outline: 2px solid var(--warn); border-radius: 6px; padding: 2px 6px; }
 
 /* Crossfader-Zuweisung je Deck (2026-09-27): A / THRU / B, die geltende Seite leuchtet in der Deckfarbe */
 .xzuweisung { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; grid-column: 1 / -1; }
-.xzuweisung button { font-family: inherit; font-weight: 600; font-size: 10px; line-height: 1; letter-spacing: .06em; padding: 6px 0; border: 1px solid var(--line);
-  background: transparent; color: var(--dim, #8a93a3); border-radius: 4px; cursor: pointer; }
-.xzuweisung button.an { background: var(--farbe); color: #111; border-color: var(--farbe); }
+.xzuweisung button { padding: 0; }   /* look: the key master (.tb) */
 .xzuweisung button.an.vorgabe { opacity: .55; }
 .zugname { grid-column: 1 / -1; font: 600 12px/1 var(--mono, monospace); letter-spacing: .12em; color: var(--farbe); }
 /* MVP 2 Scheibe 2: REC-Knopf mit Längenwahl im Kopf von C (ADR 025 Folgeplan, §4.9 /k/loop/rec) */
 .zugkopf { display: flex; align-items: center; gap: 8px; }  /* REC sitzt in der Kopfzeile, der Kanalzug bleibt auf der Höhe von A und B */
 .recreihe { margin-left: auto; display: flex; align-items: center; gap: 6px; letter-spacing: 0; }
-.reclaenge { display: flex; gap: 2px; }
-.reclaenge button { font-family: inherit; font-weight: 600; font-size: 10px; line-height: 1; padding: 2px 6px; border: 1px solid var(--line); background: transparent;
-  color: var(--dim); border-radius: 4px; cursor: pointer; }
-.reclaenge button.an { background: var(--farbe); color: #111; border-color: var(--farbe); }
-.recziel { display: flex; align-items: center; gap: 8px; font-size: 10px; font-weight: 600; color: var(--dim); }
+.reclaenge { display: flex; gap: 2px; }   /* the lengths are master chips (.chip .chip-klein in a .chip-gruppe, bedien/chip.css), the place colour is --farbe */
 .recdeck { display: flex; align-items: center; gap: 2px; }
 .recdeck button { font-family: inherit; font-weight: 600; font-size: 10px; line-height: 1; padding: 2px 6px; border: 1px solid var(--line); background: transparent;
   color: var(--dim); border-radius: 4px; cursor: pointer; }
-.recknopf { font-family: inherit; font-weight: 800; font-size: 10px; line-height: 1; letter-spacing: .1em; padding: 2px 10px; border: 1px solid var(--kill);
-  background: transparent; color: var(--kill); border-radius: 4px; cursor: pointer; }
-.recknopf { min-width: 76px; }
+.recknopf { min-width: 76px; }   /* look: the key master (.tb .tb-rec); .an = recording */
 .recknopf.wartet { animation: blinken .5s steps(2) infinite; }  /* scharf, wartet auf die Taktgrenze */
-.recknopf.an { background: var(--kill); color: #111; }            /* nimmt auf */
-.recknopf.fertig { background: #5ad17a; border-color: #5ad17a; color: #111; }
-.recknopf.gescheitert { background: transparent; border-color: var(--kill); color: var(--kill); }
+.recknopf.tb.fertig { background: var(--tb-play); border-color: var(--tb-play); color: var(--tb-text-an); }
+.recknopf.tb.gescheitert { background: transparent; border-color: var(--tb-rec); color: var(--tb-rec); }
 /* MVP 2: unten die Bibliothek und rechts zwei Loop-Boxen (ADR 025) */
 :root { --l1: #ff6fa8; --l2: #7ad0ff; }
-.reiter { display: flex; gap: 4px; }
-.reiter button { font-size: 11px; letter-spacing: .14em; padding: 4px 10px; border-radius: 6px; }
-.reiter button.an { border-color: var(--text); }
-#loopliste button.laden.l1 { color: var(--l1); border-color: var(--l1); }
-#loopliste button.laden.l2 { color: var(--l2); border-color: var(--l2); }
+/* TRACKS / LOOPS / BROWSE / SETS / MODULES: tabs of the master (chip.css, .chip-tab). The search field above them filters only the TRACKS and LOOPS lists: the other views have their own */
+#bestand:has(.reiter .an:not([data-reiter="tracks"]):not([data-reiter="loops"])) #suche { display: none; }
 #loopliste tr.defekt td { opacity: .55; }
 #loopliste tr.defekt .titelzelle .name { text-decoration: line-through; text-decoration-thickness: 1px; }
 #loopliste tr.defekt .titelzelle .grund { margin-left: 10px; font-weight: 400; }
@@ -245,7 +216,7 @@ tr.auf-1 td.titelzelle { color: var(--a); } tr.auf-2 td.titelzelle { color: var(
 /* MVP 2 Scheibe 3: → STRUDEL in der Loop-Liste; die Antwort steht am Knopf */
 .zustrudel { font-family: inherit; font-weight: 600; font-size: 10px; line-height: 1; padding: 3px 8px; margin-left: 6px; border: 1px solid var(--line);
   background: transparent; color: var(--text); border-radius: 4px; cursor: pointer; white-space: nowrap; }
-.zustrudel.fertig { background: #5ad17a; border-color: #5ad17a; color: #111; font-family: var(--mono, monospace); }
+.zustrudel.fertig { background: var(--tb-play, #58d66b); border-color: var(--tb-play, #58d66b); color: var(--tb-text-an, #0e0f12); font-family: var(--mono, monospace); }
 .zustrudel.fehler { border-color: var(--kill); color: var(--kill); }
 /* ===== Raster nach Traktor Pro 4 (Andreas 2026-09-27 ~21:00, Screenshot_20260927_203207: „so adaptieren wir es“) =====
    Schmaler Mixer in der Mitte, je Deck-Reihe eigene Züge (oben A · Master · B, unten C · L1 · L2); Decks bekommen die
@@ -290,20 +261,17 @@ body.lib-zu { grid-template-rows: var(--kopf) minmax(0, 1fr) var(--lib-zu); }
 .zug .beschrift output { display: none; }
 .zug .beschrift output.auto-trim { display: block; font-size: 8px; font-weight: 700; letter-spacing: .05em; color: var(--dim); }
 .zug .beschrift output.auto-trim.vorgabe, .zug .beschrift output.auto-trim:empty { display: none; }   /* unreported, or 0 dB (unloaded deck, track at the target loudness) */
-.zug .kill { grid-area: x; height: 22px; padding: 0; font-size: 8px; border-radius: 5px; }
+.zug .kill { grid-area: x; height: 22px; padding: 0; font-size: 8px; }
 .zug .faderspalte { flex: 1; display: grid; grid-template-columns: 1fr 8px; grid-template-rows: auto auto minmax(60px, 1fr) auto auto; gap: 3px 3px; min-height: 0; }
-.zug .pfl { grid-row: 1; height: 22px; font-size: 9px; border-radius: 5px; }
+.zug .pfl { grid-row: 1; height: 22px; }
 .zug .fxzuweisung { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.zug .fxzuweisung button { font-family: inherit; font-weight: 800; font-size: 8px; padding: 3px 0; border-radius: 5px; border: 1px solid var(--line); color: var(--dim); }
-.zug .fxzuweisung button[data-fxzuweisung="1"].an { background: var(--text); border-color: var(--text); color: #0e0f12; }
-.zug .fxzuweisung button[data-fxzuweisung="2"].an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }
-.zug .fxzuweisung button[data-fxzuweisung="3"].an, .mitte .fxzuweisung button[data-fx3-alle].an { background: var(--l2); border-color: var(--l2); color: #0e0f12; }   /* FX3 = Remix, its colour */
+.zug .fxzuweisung button, .mitte .fxzuweisung button { font-size: 8px; padding: 0; }   /* look: the key master (.tb) */
 .zug .regler.senkrecht { grid-row: 3; min-height: 0; }
 .zug .regler.senkrecht .bahn { width: 6px; height: calc(100% - 20px); margin: 10px 0; }
 .zug .regler.senkrecht .kappe { width: 36px; height: 20px; margin-left: -18px; margin-bottom: -10px; }
 .zug .meter.senkrecht { grid-row: 3; grid-column: 2; width: 6px; }
 .zug .faderwert { grid-row: 4; font-size: 10px; }
-.zug .xzuweisung { grid-row: 5; } .zug .xzuweisung button { font-size: 8px; padding: 3px 0; }
+.zug .xzuweisung { grid-row: 5; } .zug .xzuweisung button { font-size: 8px; padding: 0; }
 .mitte { gap: 4px; padding-top: 4px; }
 .mitte .knopf { width: 36px; height: 36px; } .mitte .summe output { font-size: 10px; }
 .mitte .meter { width: 10px; }
@@ -311,9 +279,6 @@ body.lib-zu { grid-template-rows: var(--kopf) minmax(0, 1fr) var(--lib-zu); }
 .mitte .summe.glue .knopf { width: 30px; height: 30px; }
 .glutext { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .mitte .fxzuweisung { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; width: 84px; }
-.mitte .fxzuweisung button { font-family: inherit; font-weight: 800; font-size: 8px; padding: 3px 0; border-radius: 5px; border: 1px solid var(--line); color: var(--dim); }
-.mitte .fxzuweisung button[data-fxzuweisung="1"].an { background: var(--text); border-color: var(--text); color: #0e0f12; }
-.mitte .fxzuweisung button[data-fxzuweisung="2"].an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }
 
 /* Deck nach Traktor: eine Kopfzeile, breite Welle, dünne Übersicht, flache Transportzeile */
 .deck { padding: 8px 10px; gap: 6px; border-top-width: 2px; border-radius: 8px; }
@@ -327,8 +292,8 @@ body.lib-zu { grid-template-rows: var(--kopf) minmax(0, 1fr) var(--lib-zu); }
 .deck .ueber { display: block; width: 100%; flex: 0 0 26px; height: 26px; background: #0b0d11; border-radius: 4px; }
 .deck .meter.waagrecht { height: 4px; }
 .tasten { margin-top: 0; display: flex; gap: 6px; }
-.taste { height: 30px; font-size: 12px; padding: 0 18px; border-radius: 6px; flex: none; }
-.taste.play { order: -1; min-width: 70px; }
+.taste { flex: none; }   /* look: the key master (bedien/key.css) */
+.taste.play { order: -1; }
 
 /* C Strudel und D Loops */
 .deckflaeche { background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--farbe);
@@ -351,17 +316,15 @@ td { height: 24px; font-size: 13px; }
 .zug .knopfzeile:nth-child(4) { grid-column: 2; grid-row: 3; }   /* LO */
 .zug .beschrift { text-align: center; }
 .zug .kill { position: absolute; right: -4px; bottom: 0; width: 14px; height: 14px; font-size: 8px; line-height: 12px;
-  border-radius: 3px; padding: 0; }
+  border-radius: calc(var(--tb-radius, 5px) - 2px); padding: 0; }
 /* Plan Oberfläche T7: Library klappbar (body.lib-zu), Suche in der Kopfzeile */
 body.lib-zu #bestand .tabelle { display: none; }
 #schublade { width: 26px; padding: 0; font-size: 12px; border-radius: 5px; }
-#suche { background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; color: var(--text); padding: 3px 8px; width: 240px; font: inherit; font-size: 12px; user-select: text; }
+#suche { width: 240px; }
 #mischer.mix-oben, #mischer-unten { grid-template-rows: minmax(0, 1fr); align-content: stretch; }   /* alte #mischer-Zeilen (3 Reihen) aufheben */
 
 /* Plan 2: Strudel-Feld in Deck C */
-.muster-feld { flex: 1; min-height: 80px; resize: none; background: #0b0d11; color: var(--text); border: 1px solid var(--line);
-  border-radius: 6px; padding: 8px 10px; font: 14px/1.45 ui-monospace, "JetBrains Mono", monospace; user-select: text; tab-size: 2; }
-.muster-feld:focus { outline: 1px solid var(--farbe); }
+.muster-feld { flex: 1; min-height: 80px; resize: none; padding: 8px 10px; font: 14px/1.45 ui-monospace, "JetBrains Mono", monospace; tab-size: 2; }   /* look: master field */
 .musterzeile { display: flex; align-items: center; gap: 8px; font-size: 12px; min-width: 0; }
 .muster-stand { color: var(--dim); white-space: nowrap; }
 .muster-fehler { flex: 1; min-width: 0; font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -378,16 +341,18 @@ body.lib-zu #bestand .tabelle { display: none; }
 
 /* Plan E9: Deck-Bedienung (Raster, Cue-Pads, Loop) */
 .bedienreihe { display: flex; align-items: center; gap: 10px; font-size: 11px; min-width: 0; flex-wrap: wrap; row-gap: 4px;   /* loop lengths 32 and 64 widen the row: wrap instead of cutting the grid buttons */ }
-.bedienreihe button { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; min-width: 22px; }
+.bedienreihe button { min-width: 22px; }
+.bedienreihe button:not(.tb) { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
 .bedienreihe button:disabled { opacity: 0.35; }
 .raster, .pads, .loopreihe, .rollreihe, .gridreihe { display: flex; gap: 3px; }
 .gridreihe output { min-width: 58px; text-align: center; font: 12px/24px var(--mono, monospace); white-space: nowrap; }
 .gridreihe [data-gridfix].offen { background: var(--farbe); border-color: var(--farbe); color: #0e0f12; }
-.raster button.an, .loopreihe button.an, .rollreihe button.an { background: var(--farbe); border-color: var(--farbe); color: #0e0f12; }
+:is(.raster, .loopreihe, .rollreihe) button.an:not(.tb) { background: var(--farbe); border-color: var(--farbe); color: var(--tb-text-an, #0e0f12); }
 .pad { width: 24px; }
 .pad.leer { border-style: dashed; color: var(--dim); }
-.pad.shot { background: #58d66b; border-color: #58d66b; color: #0e0f12; }
-.pad.loop { background: #2fd6c3; border-color: #2fd6c3; color: #0e0f12; }
+/* a set pad is lit in the colour of its cue type (SHOT = PLAY green, LOOP = teal, the same as the marks in the wave); a pad with its own colour from the data sets it inline */
+.pad.shot { --farbe: var(--tb-play); } .pad.loop { --farbe: var(--a); }
+.pad.shot, .pad.loop { background: var(--tb-farbe); border-color: var(--tb-farbe); color: var(--tb-text-an); }
 [data-cuesvorschlag] { min-width: 24px; white-space: nowrap; }
 [data-cuesvorschlag]:disabled { opacity: 0.35; }
 .loopreihe [data-loopan] { margin-left: 4px; }
@@ -402,7 +367,11 @@ body.lib-zu #bestand .tabelle { display: none; }
 /* Plan 3: Beat-FX-Einheit im Kopf */
 .fxeinheit { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .fxeinheit > label { color: var(--dim); font-weight: 700; letter-spacing: 0.1em; }
-.fxeinheit button { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+/* the keys of a beat FX unit are master keys; they light in the colour of their unit (FX1 light, FX2 amber, FX3 = remix, ROUTING amber), as the FX assignment keys do */
+#fx-1 :is(.tb, .fxbeat button) { --farbe: var(--text); }
+#fx-2 :is(.tb, .fxbeat button) { --farbe: var(--warn); }
+#remix-einheit .tb { --farbe: var(--l2); }
+.fxrouting .tb { --farbe: var(--warn); }
 .fxwege { display: flex; gap: 14px; flex-wrap: wrap; }
 .fxeinheit [data-fx-art] { min-width: 64px; }
 .fxbeat { display: flex; align-items: center; gap: 3px; }
@@ -418,38 +387,25 @@ body.bereich-effekte #bestand .reiter, body.bereich-effekte #bestand #suche, bod
 .effekte { flex: 1; min-height: 0; overflow: auto; padding-top: 8px; }
 .effekte { display: block; }   /* the EFFECTS tab holds the live dock alone (live_dock/) */
 .effekte[hidden] { display: none; }   /* LIBRARY und EFFECTS schalten um: ohne die Zeile schlug display:flex das hidden (17.10., Andreas) */
-.colorfx [data-colorart].an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }   /* SOUND COLOR FX: die gewählte Art */
+.fxeinheit.colorfx { --farbe: var(--warn); }   /* two classes: bedien.css sets --farbe on .fxeinheit (master light) and loads after this file; area colour of COLOR: the chosen type is a master chip filled with it (.chip.an) */
 .colorfx .colorparam { display: flex; align-items: center; gap: 4px; font-size: 9px; color: var(--dim); }
 .colorfx .colorparam input { width: 80px; }
-.fxeinheit [data-fx-an].an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }
 .fxrouting { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .fxrouting > label { color: var(--dim); font-weight: 700; letter-spacing: 0.1em; }
-.fxrouting button { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; min-width: 76px; }
-.fxrouting [data-fx-routing].an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }
+.fxrouting button { min-width: 76px; }   /* look: the key master (.tb), in the colour of the routing */
 .fxeinheit .summe.klein .knopf { width: 30px; height: 30px; }   /* wie MIX/LEVEL daneben */
-.cypher .taste-c { white-space: nowrap; }
 
 /* Traktor-Weg der Cues: Art wählen, Mülleimer */
 .cuewahl { display: flex; align-items: center; gap: 3px; margin-left: auto; }
 .cuewahl label { margin-right: 4px; }
 .cuewahl button, .nachzeile button { padding: 0 10px; min-height: 34px; font-size: 15px; }
-/* P3/P6: the export rows of the SEQ head (.sq-nach) and the Strudel head (.recziel) share the row and key size of the track deck row */
+/* P3/P6: the export row of the SEQ head (.sq-nach) */
 .nachzeile { display: flex; align-items: center; gap: 3px; }
 .nachzeile .nachbox { margin: 0 0 0 6px; white-space: nowrap; }
 .nachzeile [data-nachdeck] { padding: 0 6px; font-weight: 700; color: var(--l1); }
 .nachzeile [data-nachdeck="2"] { color: var(--l2); }
 .nachzeile [data-nachdeck][hidden] { display: none; }
-/* the Strudel head row (.recziel) otherwise sets weight 600 for its keys: they take the weight of the deck row, only the label stays bold */
-.nachzeile.recziel { font-weight: 400; }
-.nachzeile.recziel label { font-weight: 600; }
-.cuewahl [data-cueart="shot"].an { background: #58d66b; border-color: #58d66b; color: #0e0f12; }
-.cuewahl [data-cueart="loop"].an { background: #2fd6c3; border-color: #2fd6c3; color: #0e0f12; }
 .cuewahl [data-muell] { margin-left: 8px; }
-.cuewahl [data-muell].an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }
-.cuewahl .nachbox { margin-left: 14px; }
-.cuewahl [data-nachdeck] { padding: 0 6px; font-weight: 700; color: var(--l1); }
-.cuewahl [data-nachdeck="2"] { color: var(--l2); }
-.cuewahl [data-nachdeck][hidden] { display: none; }
 
 /* Crossfader in der Mitte: unter den Kanalzügen A | Master | B, über die volle Breite des oberen Mischers (Andreas 2026-09-29) */
 #mischer.mix-oben { grid-template-rows: minmax(0, 1fr) auto; }
@@ -469,7 +425,7 @@ body.bereich-effekte #bestand .reiter, body.bereich-effekte #bestand #suche, bod
 .strom-geraete[hidden] { display: none; }
 .instanz-koerper { display: grid; grid-template-columns: minmax(0, 1fr) 190px auto; column-gap: 10px; align-items: start; }
 .instanz-editor { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.strom-plus { align-self: flex-start; margin-top: 6px; font-size: 10px; font-weight: 800; letter-spacing: .08em; background: #0e0f12; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; }
+.strom-plus { align-self: flex-start; margin-top: 6px; font-weight: 800; letter-spacing: .08em; --feld-hoehe: 22px; --feld-schrift: 10px; }   /* a menu of the master (bedien/field.css) */
 .slotzeile { display: flex; flex-wrap: wrap; gap: 4px; grid-column: 1 / -1; }
 .instanzname { font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--farbe); }
 
@@ -490,7 +446,9 @@ body.bereich-effekte #bestand .reiter, body.bereich-effekte #bestand #suche, bod
 .spurband-kopf .spurreiter button { flex: 1 1 auto; min-width: 0; font-size: 9px; letter-spacing: 0; padding: 1px 1px; position: relative; }
 .spurband-kopf .spurreiter button.gewaehlt { background: var(--farbe); color: #000; }
 .spurband-kopf .spurreiter button.laeuft::after { content: ''; position: absolute; top: 1px; right: 1px; width: 5px; height: 5px; border-radius: 50%; background: var(--gut); border: 1px solid #000; }
-.spurband-kopf button, .spurband-kopf select { font-size: 11px; padding: 1px 2px; min-width: 0; }
+.spurband-kopf button, .spurband-kopf select { font-size: 11px; min-width: 0; }
+.spurband-kopf button { padding: 1px 2px; }
+.spurband-kopf select { --feld-hoehe: 20px; --feld-schrift: 11px; --feld-pad-x: 4px; --feld-pfeil-platz: 14px; }   /* a menu of the master (bedien/field.css) */
 .spurband-kopf button.an { background: var(--farbe); color: #000; }
 .spurband > svg { grid-column: 2; grid-row: 1; }
 .spurband .meldung { grid-column: 1 / -1; grid-row: 2; height: 14px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -510,20 +468,19 @@ body.bereich-effekte #bestand .reiter, body.bereich-effekte #bestand #suche, bod
 #fx { flex-wrap: nowrap; }
 .deck.tempo-fremd [data-meta] { color: #e0a040; }
 
-.lib-filter { display: flex; gap: 6px; margin: 4px 0; } .lib-filter input { min-width: 0; }
-/* Filterleiste wie das Suchfeld oben (#suche): dunkel statt Browser-Weiß; das Textfeld nimmt den freien Platz (S4) */
-.lib-filter input:not([type="checkbox"]), .lib-filter select { background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; color: var(--text); padding: 3px 8px; font: inherit; font-size: 12px; user-select: text; }
+.lib-filter { display: flex; gap: 6px; margin: 4px 0; align-items: center; } .lib-filter input { min-width: 0; }
+.lib-filter label.klein { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; letter-spacing: .04em; }   /* the box and "±1" on one line */
+/* Filterleiste: Felder aus dem Master (bedien/field.css); das Textfeld nimmt den freien Platz (S4) */
 .lib-filter #lib-suche { flex: 1 1 24em; min-width: 12em; }
 
 .set-kopf { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; } .st-ready { color: #6c6; } .st-missing, .st-fehler { color: #e66; } .st-laeuft, .st-wartet { color: #e0a040; }
 
 /* Browser über die Mediathek (Plan 2026-10-10-mediathek-browser) */
 .stoebern { display: grid; grid-template-columns: minmax(140px, 220px) minmax(0, 1fr) minmax(220px, 340px); gap: 10px; height: 100%; min-height: 0; }
-.st-baum, .st-detail { overflow: auto; min-height: 0; font-size: 13px; border-right: 1px solid var(--line); padding-right: 6px; }
+.st-baum, .st-detail { overflow: auto; min-height: 0; font-size: 12px; border-right: 1px solid var(--line); padding-right: 6px; }
 .st-detail { border-right: 0; border-left: 1px solid var(--line); padding: 0 0 0 8px; }
 .st-mitte { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }   /* UI check M6: scrolls (visible bar) in a low dock instead of squeezing the list to 0 */
 .st-kopf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.st-typen button { font-weight: 600; } .st-typen button.an { background: var(--line); }
 .st-liste { flex: 1 0 146px; overflow: auto; min-height: 0; }   /* 146 px = head row and 5 rows of 24 px (UI check M6) */
 /* Review (M6): in a low window the default dock leaves the middle column 87 px. The type tabs and the search field stay on ONE row (primary navigation, the focus after LIBRARY lands
    there); key, BPM and energy collapse behind the FILTER key (`offen` unfolds them as a second row); the list keeps the table head and 2 compact rows (19 + 2 x 21 px). */
@@ -565,9 +522,9 @@ body.bereich-effekte #bestand .reiter, body.bereich-effekte #bestand #suche, bod
 .st-knoten { cursor: pointer; padding: 1px 4px; border-radius: 4px; white-space: nowrap; display: flex; gap: 4px; align-items: baseline; min-width: 0; }
 .st-knoten .st-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .st-knoten .st-name.vorn { direction: rtl; text-align: left; }           /* Ellipse vorn: das Ende des Pfads unterscheidet */
-.st-knoten.an { background: var(--line); box-shadow: inset 3px 0 0 var(--text); font-weight: 600; }
+.st-knoten.an { background: color-mix(in srgb, var(--farbe, var(--a)) 16%, var(--panel)); box-shadow: inset 2px 0 0 var(--farbe, var(--a)); font-weight: 600; }   /* the chosen node: tinted, bar in the colour of the area (not a light block) */
 .st-knoten .zahl { flex: none; color: var(--dim); font-size: 11px; font-weight: 400; }
-.st-baum h4 { margin: 8px 0 2px; font-size: 11px; color: var(--dim); letter-spacing: .05em; }
+.st-baum h4 { margin: 10px 0 2px; padding: 0 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--dim); letter-spacing: .1em; }
 
 /* Großer Modus (Plan S2, Task 2.4): Browser fast bildschirmhoch, Decks als schmale Leiste oben (Köpfe bleiben sichtbar).
    Keine Regel für .tabelle: display:block hob das hidden der Reiter auf (Plan-Review 2, 7 → 4 statt 7 → 26 Zeilen). */
@@ -577,11 +534,11 @@ body.lib-gross #pult > *, body.lib-gross #pult > .seitenspalte > * { overflow: h
 
 /* Listen (S2b): Lists-Ast im Baum, Menü „+ LIST ▾“, Zeilen der gezeigten Liste, SAVE am Strudel-Deck */
 .st-seiten[hidden], .listen-menue[hidden], .muster-name[hidden] { display: none; }
-.st-listenart { font-weight: 600; }
+.st-listenart { font-weight: 500; }
 .st-listenknoten { padding-left: 14px; display: flex; align-items: center; gap: 4px; }
 .st-listenknoten .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .st-listenknoten .zahl, .st-mini { flex: none; }
-.st-mini { font-size: 10px; padding: 0 4px; line-height: 16px; border-radius: 3px; opacity: .6; }
+.st-mini { opacity: .6; }   /* look and size: the key master (.tb .tb-klein) */
 .st-mini:hover { opacity: 1; }
 .st-eingabe { width: 100%; box-sizing: border-box; font-size: 12px; }
 .st-import { width: 100%; margin-top: 4px; font-size: 12px; }
@@ -594,7 +551,6 @@ body.lib-gross #pult > *, body.lib-gross #pult > .seitenspalte > * { overflow: h
 .listen-menue .st-eingabe { margin-top: 6px; }
 #libliste tr.zieht { opacity: .4; }
 #libliste tr[draggable="true"] { cursor: grab; }
-#libliste td.aktion button.hoch, #libliste td.aktion button.runter, #libliste td.aktion button.raus { padding: 1px 6px; }
 .muster-sichern { border-color: var(--dim); color: var(--text); }
 .muster-name { width: 11ch; font-size: 11px; }
 
@@ -603,8 +559,6 @@ body.lib-gross #pult > *, body.lib-gross #pult > .seitenspalte > * { overflow: h
 /* Loop aus der Mediathek → L1/L2 (S6) */
 .loopbox-aktion { display: inline-flex; align-items: center; }
 .loopbox-grund { color: var(--dim); font-size: 11px; margin-left: 8px; }
-#libliste button.laden.in-box.l1, #st-detail button.laden.in-box.l1 { color: var(--l1); border-color: var(--l1); }
-#libliste button.laden.in-box.l2, #st-detail button.laden.in-box.l2 { color: var(--l2); border-color: var(--l2); }
 button.laden.in-box:disabled { opacity: .4; }
 
 /* Tor eins (2026-10-11): „downbeat?“ am Deck (neben BAR) und in der Bestandszeile, bernstein wie VARI */
@@ -618,28 +572,15 @@ button.laden.in-box:disabled { opacity: .4; }
 
 /* Baukasten S12: graph pickers on the strips, in the detail view and in the SEND RETURNS block */
 .graphplatz select.graphwahl { width: 100%; min-width: 0; font-size: 11px; }
-.graphplatz .graphachsen { display: flex; gap: 2px; margin-top: 2px; }   /* TYPE / ROLE: the page-wide grouping of the instrument pickers */
-.graphplatz button.graphachse { flex: 1; font-size: 9px; letter-spacing: .08em; padding: 1px 4px; background: var(--panel2); color: var(--dim); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
-.graphplatz button.graphachse[aria-pressed="true"] { color: var(--text); border-color: var(--dim); font-weight: 700; }
-#instrumente .graphplatz .graphachsen { margin-top: 0; margin-left: 6px; display: inline-flex; }
-#instrumente .graphplatz button.graphachse { flex: none; font-size: 11px; padding: 3px 8px; }
-.graphplatz .bkmerken { font-size: 10px; padding: 1px 6px; margin-top: 2px; }   /* S17 */
+/* The picker button of an instrument channel (INSTRUMENTS area, Strudel sound column, live dock window): its look is the master field look (`.graphwahl-knopf` in bedien/field.css), here only the width */
+.graphplatz button.graphwahl-knopf { width: 100%; }
+.graphplatz .bkmerken, .graphplatz .bkladen { margin-top: 2px; }   /* S17: .tb keys */
+.graphplatz .bkladen { margin-left: 3px; }
 .graphplatz .bkmarke { font-size: 10px; margin-left: 6px; }
 .graphplatz .bkmarke.gespeichert { color: #6fbf73; }
 .graphplatz .bkmarke.abweichend { color: #e0a43b; }
 
-/* S19 (MIDI learn): learn button, waiting state and badge next to a graph knob */
-.bkzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.bkzeile > label { flex: 1 1 260px; min-width: 260px; }   /* the learn controls wrap below the knob when the column is narrow (phone) */
-.bkzeile > span[data-lern-platz] { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }   /* one unit: button, badge, remove */
-.lern-zeile { display: contents; }
-.bkzeile .lern-badge, .bkzeile .lern-weg, .bkzeile .lern { white-space: nowrap; }
-.lern { font-size: 10px; line-height: 1; padding: 4px 7px; min-width: 24px; border-radius: 6px; cursor: pointer; }
-.lern:disabled { opacity: .4; cursor: not-allowed; }
-.lern.wartet { border-color: var(--warn, #e6a23c); color: var(--warn, #e6a23c); animation: blinken .8s steps(2) infinite; }
-.lern-badge { font-size: 10px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 10px; color: var(--dim); font-variant-numeric: tabular-nums; }
-.lern-weg { font-size: 12px; line-height: 1; padding: 1px 6px; border-radius: 6px; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .lern.wartet { animation: none; } }
+/* S19 (MIDI learn): the learn keys wear the masters (.tb, .chip-fest); their place under a knob is in button_list.css */
 
 .busstreifen { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 4px; font-size: 11px; }
 .busstreifen .fxname { font-weight: 800; letter-spacing: 0.08em; color: var(--dim); }
@@ -654,8 +595,7 @@ button.laden.in-box:disabled { opacity: .4; }
 .busstreifen input[type=range] { width: 100%; min-width: 0; }
 .busstreifen output { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .busstreifen .busgr { display: grid; grid-template-columns: 34px 1fr 56px; align-items: center; gap: 4px; color: var(--dim); }
-.busstreifen .gr { position: relative; height: 8px; background: rgba(255,255,255,0.06); border-radius: 3px; overflow: hidden; }
-.busstreifen .gr i { position: absolute; right: 0; top: 0; bottom: 0; width: 0; background: var(--warn); transition: width 80ms linear; }
+.busstreifen .gr { --farbe: var(--warn); }   /* gain-reduction bar: the master meter (div.meter.waagrecht.haengend.einfarbig, bedien/meter.css), only its colour is set here */
 .busstreifen .grzahl { text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 .busstreifen .bus-baender-knopf { align-self: flex-start; }
 .busstreifen .mb-baender { display: flex; flex-direction: column; gap: 6px; }
@@ -668,7 +608,6 @@ button.laden.in-box:disabled { opacity: .4; }
 /* 1.15 A7b: spectrum view in the EFFECTS panel */
 .spektrum { flex: 0 0 360px; display: flex; flex-direction: column; gap: 6px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; min-width: 0; align-self: flex-start; }
 .spektrum-kopf { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.spektrum-kopf select { font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 #spektrum-info { color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #spektrum-leinwand { width: 100%; height: auto; aspect-ratio: 600 / 160; background: var(--panel); border-radius: 6px; }
 
@@ -686,7 +625,6 @@ button.laden.in-box:disabled { opacity: .4; }
 /* Deck 3 (plan live modules, task 0): compact strip under both deck rows, across the whole desk. */
 #pult { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "a mo b" "c mu d" "s s s"; }
 /* Live modules (plan live-module task 4): EXPORT in the deck loop rows; .live-regler is also the class of the loop deck fader. */
-.exportknopf:disabled { opacity: .35; color: var(--dim); border-color: var(--line); }
 .live-regler { height: 34px; margin: 0; accent-color: var(--farbe); cursor: pointer; touch-action: none; }
 
 /* DJ view places (plan 2026-11-13, task 14): four grid cells over the existing nodes. A place head sits over each cell; the nodes get their cell from
@@ -702,10 +640,11 @@ body:not(.studio) .platz-aus { display: none !important; }
 .platzkopf { display: flex; align-items: center; gap: 10px; padding: 0 4px; min-height: 26px; min-width: 0; }
 .platztext { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 650; letter-spacing: .06em; color: var(--text); }
 .platzhinweis { color: var(--warn, #e0a040); font-size: 11px; white-space: nowrap; }
-.platzwahl { display: flex; gap: 2px; }
-.platzwahl button { font-size: 10px; font-weight: 800; letter-spacing: .08em; padding: 3px 9px; border-radius: 5px; color: var(--dim); border: 1px solid var(--line); }
-.platzwahl button.an { background: var(--text); border-color: var(--text); color: #0e0f12; }
-.platzwahl button:disabled:not(.an) { opacity: .3; cursor: not-allowed; }
+.platzwahl { display: flex; gap: 2px; }   /* the type of a place is a choice: master chips (.chip in a .chip-gruppe), filled with the colour of the place (A teal, B orange, C pink, D blue) */
+.platzkopf[data-platz-kopf="1"] { --farbe: var(--a); } .platzkopf[data-platz-kopf="2"] { --farbe: var(--b); }
+.platzkopf[data-platz-kopf="3"] { --farbe: var(--l1); } .platzkopf[data-platz-kopf="4"] { --farbe: var(--l2); }
+.platzwahl .chip { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.platzwahl .chip:disabled:not(.an) { opacity: .6; cursor: not-allowed; }   /* a locked type stays legible (it was .3) and says why in its title */
 #platz-loops, #platz-loops2 { overflow: hidden; }
 
 /* DJ view places, task 15: the mixer follows the places. In the DJ view the two mixer panels dissolve (display: contents) and their strips become
@@ -737,7 +676,7 @@ body:not(.studio) #pult [data-mix-spalte="6"] { grid-column: 6; }
 body:not(.studio) #pult .zug, body:not(.studio) #pult .mitte { align-self: start; height: 100%; max-height: var(--zug-hoehe-max); }
 /* The master strip (2026-11-14, back in the middle column): level and glue, a tall meter, PFL, FX 1/2, then the headphones (moved here by ordneMitte). */
 body:not(.studio) #pult .mitte { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto minmax(40px, 1fr) auto auto auto;
-  align-items: center; justify-items: center; gap: 4px 6px; padding: 4px 8px 8px; border-top: 2px solid #c9ccd6; min-height: 0; }
+  align-items: center; justify-items: center; gap: 4px 6px; padding: 4px 8px 8px; border-top: 2px solid var(--farbe-master, #c9ccd6); min-height: 0; }
 body:not(.studio) #pult .mitte > label { grid-column: 1 / -1; font-size: 10px; letter-spacing: .14em; font-weight: 700; color: var(--text); }
 body:not(.studio) #pult .mitte .summe { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 body:not(.studio) #pult .mitte > .summe:not(.glue) { grid-column: 1; grid-row: 2; }
@@ -751,7 +690,7 @@ body:not(.studio) #pult .mitte .summe output { font-size: 10px; }
 body:not(.studio) #pult .mitte .meterzeile { grid-column: 1 / -1; grid-row: 4; align-self: stretch; height: auto; min-height: 0; display: flex; justify-content: center; }
 body:not(.studio) #pult .mitte .meterzeile .meter { width: 14px; height: auto; align-self: stretch; }
 body:not(.studio) #pult .mitte .pegelzahl { display: block; grid-column: 1 / -1; grid-row: 5; font-size: 11px; font-weight: 600; }
-body:not(.studio) #pult .mitte .pfl { grid-column: 1; grid-row: 6; height: 22px; width: 100%; padding: 0; font-size: 10px; }
+body:not(.studio) #pult .mitte .pfl { grid-column: 1; grid-row: 6; height: 22px; width: 100%; padding: 0; }
 body:not(.studio) #pult .mitte .fxzuweisung { grid-column: 2; grid-row: 6; width: 100%; }
 body:not(.studio) #pult .mitte .kopfmix { grid-column: 1 / -1; grid-row: 7; width: 100%; border-top: 1px solid var(--line); padding-top: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 body:not(.studio) #pult .mitte .kopfmix .phones { font-size: 9px; letter-spacing: .14em; font-weight: 700; color: var(--dim); }
@@ -764,16 +703,17 @@ body:not(.studio) #pult .fxmitte { display: flex; flex-direction: column; gap: 4
 body:not(.studio) #pult .fxmitte > .fxeinheit { display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center; gap: 4px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px 6px; row-gap: 3px; }
 body:not(.studio) #pult .fxmitte > .fxeinheit > label { grid-column: 1; justify-self: start; font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--text); }
-body:not(.studio) #pult .fxmitte > .fxeinheit > [data-fx-art] { grid-column: 2; width: 100%; font-size: 10px; padding: 3px 0; }
+body:not(.studio) #pult .fxmitte > .fxeinheit > [data-fx-art] { grid-column: 2; width: 100%; }
 body:not(.studio) #pult .fxmitte .fxbeat { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; width: 100%; }
 body:not(.studio) #pult .fxmitte .fxbeat button { padding: 2px 10px; }
 body:not(.studio) #pult .fxmitte .fxeinheit .summe.klein:not(:has([data-fx="param2"], [data-fx="param3"])) { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 body:not(.studio) #pult .fxmitte .fxeinheit .summe.klein > span { font-size: 9px; letter-spacing: .08em; color: var(--dim); max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body:not(.studio) #pult .fxmitte .fxeinheit .summe.klein .knopf { width: 36px; height: 36px; }
-body:not(.studio) #pult .fxmitte .fxeinheit > [data-fx-an], body:not(.studio) #pult .fxmitte .fxeinheit > [data-fx-reset] { width: 100%; font-size: 10px; padding: 3px 0; }
+body:not(.studio) #pult .fxmitte .fxeinheit > [data-fx-an], body:not(.studio) #pult .fxmitte .fxeinheit > [data-fx-reset] { width: 100%; }
 body:not(.studio) #pult .fxmitte .colorfx { grid-template-columns: 1fr 1fr; }
 body:not(.studio) #pult .fxmitte .colorfx > label { grid-column: 1 / -1; }
-body:not(.studio) #pult .fxmitte .colorfx button { width: 100%; font-size: 9px; padding: 3px 0; }
+body:not(.studio) #pult .fxmitte .colorfx button { width: 100%; padding: 0; }
+body:not(.studio) #pult .fxmitte .colorfx .chip { --chip-schrift: 9px; }   /* the six types share a 2-column cell: the chip type size is the only thing that shrinks */
 body:not(.studio) #pult .fxmitte .colorfx .colorhinweis { display: block; grid-column: 1 / -1; justify-self: start; font-size: 9px; line-height: 1.25; color: var(--dim); }
 body:not(.studio) #pult .fxmitte .colorfx .colorparam { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; width: 100%; gap: 2px; }
 body:not(.studio) #pult .fxmitte .colorfx .colorparam > span { justify-self: start; }
@@ -803,7 +743,6 @@ body:not(.studio) #pult .deck:not(.mini) > .lauf-leer { grid-row: 3; grid-column
   .deck > .deckkopf, .deck > .position, .deck > .bedienreihe, .deck > .tasten { margin-top: -2px; }
   .deck > .ueber { height: 16px; }   /* the overview gives its height to the waveform */
 }
-.deck .taste.sync { letter-spacing: .12em; }
 
 /* DJ view, final review: the fader gets the free room of the strip. The strip becomes one grid (.knoepfe and .faderspalte dissolve): the empty cell
    left of LO takes PFL and the FX 1/2 buttons, so they no longer cost two rows above the fader; the knobs are 28 px, the fader cap 18 px. The Studio view keeps its strip. */
@@ -832,15 +771,6 @@ body:not(.studio) #pult .zug .meter.senkrecht { max-height: 260px; align-self: e
 
 /* 2026-11-14, the look of the device panels (panel.css .fp-knopf, .fp-rille, .fp-griff) for the mixer: a knob is a dark cap with a short pointer over
    a dark track and the value arc (veredleKnopf in app.js adds the track); a fader is a thin groove that fills up to a slim grip. */
-.knopf .spur { fill: none; stroke: var(--line); stroke-width: 4; stroke-linecap: round; }
-.knopf .bogen { stroke-width: 4; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--farbe) 45%, transparent)); }
-.knopf .ring { fill: #0e0f12; stroke: #3c404c; stroke-width: 1.5; }
-.knopf:hover .ring { stroke: #5a6070; }
-.knopf .zeiger { stroke-width: 3; }
-.knopf.gegriffen .ring { stroke: var(--farbe); }
-.regler.senkrecht .bahn { width: 6px !important; border: 0; border-radius: 3px; background: linear-gradient(to top, var(--farbe) calc(var(--k, 0) * 100%), #0e0f12 calc(var(--k, 0) * 100%)); box-shadow: inset 0 0 0 1px var(--line); }
-.regler.senkrecht .kappe { width: 30px !important; margin-left: -15px !important; border-radius: 3px; border: 1px solid #5a6070; background: linear-gradient(180deg, #3a3f4c, #262a33); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
-.regler.senkrecht .kappe::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; margin-top: -1px; background: var(--farbe); }
 
 /* Header, 2026-11-13 (Andreas: "die obere box ist undurchsichtig"): two rows of framed groups instead of one wrapping flow.
    Row 1: brand, view, clock and tempo, messages, tablet, Stop Cypher, connections. Row 2: beat FX routing, FX1, FX2, COLOR, headphones.
@@ -849,7 +779,7 @@ body:not(.studio) #pult .zug .meter.senkrecht { max-height: 260px; align-self: e
 #kopf { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 6px; padding: 6px 10px; }
 #kopf::before { content: ''; order: 9; flex: 0 0 100%; height: 0; }
 #kopf > .marke { order: 1; } #kopf > .ansicht { order: 2; } #kopf > .uhr { order: 3; } #kopf > .ansage { order: 4; flex: 1 1 0; text-align: center; }
-#kopf > #kopplung-knopf { order: 5; } #kopf > .cypher { order: 6; } #kopf > .verbindungen { order: 7; }
+#kopf > #kopplung-knopf { order: 5; } #kopf > .snap { order: 5; } #kopf > .cypher { order: 6; } #kopf > .verbindungen { order: 7; }
 #kopf > #fx { order: 10; } #kopf > .kopfmix { order: 11; margin-left: auto; }
 body:not(.studio):not(.produktion) #kopf > #fx { order: 4; }   /* DJ view: only ROUTING stays in the header (FX1, FX2, COLOR sit under the master), it joins row 1 */
 #kopf > .uhr, #kopf > .kopfmix, #fx > .fxrouting, #fx > .fxeinheit { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
@@ -909,9 +839,7 @@ body:not(.studio) #deck-c .instanz .zug { display: grid; grid-template-columns: 
 
 /* 2026-11-14: mini view of a Track place (platz_mini.js): the running waveform, low, with bar and time left beside it. Everything else (title, cue pads,
    snap, loop and grid rows, transport keys) is folded away; the title is in the place head. The fold key sits first in the head, in the deck colour. */
-.platzmini { flex: 0 0 auto; font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 3px 10px; border-radius: 5px; color: var(--text); background: #262a33; border: 1px solid #5a6170; }
-.platzmini:hover { border-color: var(--text); }
-.platzmini.an { background: var(--text); color: #0e0f12; border-color: var(--text); }
+.platzmini { flex: 0 0 auto; }   /* look: the key master (.tb .tb-klein) */
 .platzmini[hidden] { display: none; }
 .platzkopf [data-platz-text] { cursor: default; user-select: none; }
 body:not(.studio) #pult .deck.mini { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 46px; gap: 0 14px; align-items: stretch; padding: 6px 10px; }
@@ -940,8 +868,9 @@ body:not(.studio) #pult .deck:not(.mini) > .lauf { grid-row: 3; height: 100%; }
 .sound-stimme { border: 1px solid var(--line); border-top: 2px solid var(--farbe); border-radius: 8px; background: var(--panel); padding: 5px 6px 6px; display: flex; flex-direction: column; gap: 4px; }
 .sound-kopf { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 800; letter-spacing: .12em; color: var(--farbe); }
 .sound-kopf [data-synth-oeffnen] { font-size: 9px; font-weight: 800; letter-spacing: .06em; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--line); color: var(--text); }
-.sound-stimme .graphplatz select.graphwahl { width: 100%; font-size: 11px; background: #0e0f12; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; }
-.sound-stimme [data-bkmerken] { display: none; }
+.sound-stimme .graphplatz select.graphwahl { width: 100%; --feld-hoehe: 20px; --feld-schrift: 11px; --feld-pad-x: 4px; --feld-pfeil-platz: 14px; }
+.sound-stimme .graphplatz button.graphwahl-knopf { width: 100%; --feld-hoehe: 20px; --feld-schrift: 11px; --feld-pad-x: 4px; --feld-pfeil-platz: 14px; }   /* the same compact size as the menu next to it */
+.sound-stimme [data-bkmerken], .sound-stimme [data-bkladen] { display: none; }
 .sound-knoepfe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; }
 .sound-knopf { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
 .sound-knopf .knopf { width: 32px; height: 32px; }
@@ -958,24 +887,23 @@ body:not(.studio) #pult .deck:not(.mini) > .lauf { grid-row: 3; height: 100%; }
    above the mixer and the library (#bestand is 2) and below the menus and the device page (20 to 30 and up). seq_view.js measures --sq-oben (bottom edge of #kopf plus the
    gap below it) and --sq-rand (the page padding); the field fills the height and scrolls. In the Studio view it covers the FX row below the header. */
 .seqplatz.gross { position: fixed; top: var(--sq-oben, 72px); left: var(--sq-rand, 8px); right: var(--sq-rand, 8px); bottom: 0; z-index: 24; background: var(--panel); border-radius: 8px 8px 0 0; box-shadow: 0 0 0 1px var(--line), 0 8px 40px rgba(0, 0, 0, .6); }
-.sq-gross { font-size: 15px; line-height: 1; padding: 0 9px; }
-.sq-gross[aria-pressed="true"] { border-color: var(--text); }
+.chip.sq-gross { font-size: 15px; line-height: 1; padding: 0 9px; }
+.chip.sq-gross[aria-pressed="true"] { border-color: var(--text); }
 .seqplatz .sq-stand, .seqplatz .sq-zahl, .seqplatz .sq-baukasten { color: var(--dim); font-size: 12px; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
 body:not(.studio) .seqplatz .sq-zahl { display: none; }   /* the DJ view has the pattern count in the place head */
 .sq-rechts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
-.sq-breite { display: flex; gap: 2px; }
 .sq-breite-wort { color: var(--dim); font-size: 10px; letter-spacing: .1em; margin-right: -4px; white-space: nowrap; }
 .sq-menue { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, .55); }
 .sq-menue[hidden] { display: none; }
-.sq-menue .sq-chip { height: 24px; text-align: left; }
+.sq-menue .chip { height: 24px; text-align: left; }
 .sq-mehr { font-size: 15px; line-height: 1; padding: 0 9px; }
-.sq-chip { height: 22px; padding: 0 8px; border-radius: 5px; font-size: 11px; font-weight: 600; letter-spacing: .04em; white-space: nowrap; color: var(--text); }
-span.sq-chip { display: inline-flex; align-items: center; background: var(--panel2); border: 1px solid var(--line); color: var(--dim); }
-.sq-chip.an { border-color: var(--text); }
-.seqplatz .sq-spiel { font-weight: 700; color: var(--gut); border: 1px solid var(--gut); }
-.seqplatz .sq-spiel.an { color: var(--kill); border-color: var(--kill); }
-.seqplatz .sq-leeren { font-weight: 700; letter-spacing: .12em; color: var(--dim); }
-.seqplatz .sq-spiel[hidden], .seqplatz .sq-leer-aus[hidden], .seqplatz .sq-leeren[hidden], .seqplatz .sq-neu[hidden], .seqplatz .sq-produktion[hidden], .seqplatz .sq-breite[hidden], .seqplatz .sq-leer[hidden], .seqplatz .sq-feld[hidden] { display: none; }
+/* .chip (look: the chip master, bedien/chip.css; colour of the place: --farbe) */
+/* PLAY, CLEAR, M and the lane x are master keys (bedien/key.css: .tb + role); only their place in the layout is set here */
+.seqplatz .sq-spiel, .seqplatz .sq-leeren { --tb-hoehe: 22px; }
+.sq-menue .tb { text-align: left; --tb-hoehe: 24px; }
+.sq-folgenkopf .tb, .sq-zeilenmeta .tb { --tb-hoehe: 20px; }
+.sq-zeilenmeta .tb { --tb-hoehe: 18px; padding: 0 6px; }
+.seqplatz .ma-bereich[hidden], .seqplatz .sq-spiel[hidden], .seqplatz .sq-leer-aus[hidden], .seqplatz .sq-leeren[hidden], .seqplatz .sq-neu[hidden], .seqplatz .sq-produktion[hidden], .seqplatz .sq-leer[hidden], .seqplatz .sq-feld[hidden] { display: none; }
 .sq-leer { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; color: var(--dim); padding: 0 24px; }
 .sq-leer b { color: var(--text); font-size: 15px; }
 .sq-leerhinweis { color: var(--warn); font-size: 13px; min-height: 1.3em; }
@@ -993,14 +921,14 @@ span.sq-chip { display: inline-flex; align-items: center; background: var(--pane
 .sq-folgenkopf .sq-grow { flex: 1; min-width: 12px; }
 .sq-folgenname { width: 130px; height: 24px; padding: 0 6px; background: transparent; border: 1px solid transparent; border-radius: 4px; color: var(--col); font: inherit; font-weight: 700; letter-spacing: .04em; user-select: text; }
 .sq-folgenname:hover, .sq-folgenname:focus { border-color: var(--line); outline: none; }
-.sq-geraet { border-color: var(--col); color: var(--col); }
+.chip.sq-geraet { border-color: var(--col); color: var(--col); }   /* two classes: chip.css loads later and would win with one */
 .sq-hinter { color: var(--warn); font-size: 11px; }
 .sq-zeile, .sq-lineal { display: flex; align-items: stretch; width: max-content; border-bottom: 1px solid #23272f; }
 .sq-zeilenkopf { position: sticky; left: 0; z-index: 2; flex: 0 0 var(--sq-kopf); width: var(--sq-kopf); min-width: 0; padding: 3px 8px; background: var(--panel); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .sq-zeilenname { font-size: 12px; font-weight: 700; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sq-zeilenmeta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.sq-zeilenmeta .sq-chip { height: 18px; padding: 0 6px; font-size: 10px; }
+.sq-zeilenmeta .chip { height: 18px; padding: 0 6px; font-size: 10px; }
 .sq-zeilenmeta .sq-weg { margin-left: auto; }
 .sq-zellen { display: flex; align-items: center; padding: 3px 0; flex: none; }
 .sq-lineal .sq-zellen { padding: 0; }
@@ -1008,27 +936,18 @@ span.sq-chip { display: inline-flex; align-items: center; background: var(--pane
 .sq-nr { flex: none; box-sizing: border-box; width: calc(var(--sq-beat, 96) * var(--w, 1) * 1px); height: 16px; padding-left: 3px; font-size: 10px; line-height: 16px; color: var(--dim);
   border-left: 1px solid var(--line); overflow: hidden; }
 .sq-nr.takt { color: var(--text); font-weight: 700; border-left-color: var(--dim); }
-.sq-zelle { position: relative; box-sizing: border-box; flex: none; width: calc(var(--sq-beat, 96) * var(--w, .25) * 1px); height: 26px; padding: 0; border: 1px solid var(--panel);
-  border-radius: 4px; background: var(--panel2); background-clip: padding-box; color: #0e0f12; font-size: 10px; font-weight: 800; line-height: 1; touch-action: none; overflow: hidden; }
-.sq-zelle.q:not(.an) { background-color: color-mix(in srgb, var(--panel2) 88%, var(--text)); }   /* every second beat a little lighter: the bar reads in beats */
-.sq-zelle.takt { border-left-color: var(--dim); }
-button.sq-zelle:hover { border-color: var(--text); }
-.sq-zelle.an { background-color: color-mix(in srgb, var(--col) calc(30% + var(--vel, 100) * .5%), var(--panel2)); }
-.sq-zelle.akzent { background-color: var(--col); box-shadow: inset 0 0 0 2px var(--text); }
-.sq-zelle.gebunden { background-color: color-mix(in srgb, var(--col) 38%, var(--panel2)); border-radius: 0; }   /* a cell the note before it still sounds in */
+/* The cells are the master step (bedien/schritt.css: .sz with the colour of the place --farbe, playhead .lauf, tie .halten, accent .akzent, pale repeat .aus,
+   value step .sz.wert). Set here: the height, the width on the time axis, and what the cell DOES (pointer, held, clamped). The tokens come from .sz-vars. */
+.sq-zellen.sz-vars { --sz-hoehe: 26px; --sz-luecke: 0px; --sz-wert-hoehe: 40px; }
+.sq-zelle { box-sizing: border-box; flex: none; width: calc(var(--sq-beat, 96) * var(--w, .25) * 1px); touch-action: none; }
 .sq-zelle.versatz::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--text); }   /* a start off the cell start */
 .sq-zelle.wartet { opacity: .6; }
-.sq-zelle.kopf { outline: 2px solid var(--text); outline-offset: -1px; z-index: 1; }
-.sq-zelle.kopf:not(.an) { background-color: color-mix(in srgb, var(--panel2) 76%, var(--text)); }
-/* value cells: a bar from the bottom, the pointer sets it (dragged: drawn, sent on release) */
-.sq-zelle.wert { height: 40px; display: flex; align-items: flex-end; cursor: ns-resize; touch-action: none; background-color: #1b1f26; }
-.sq-zelle.wert::before { content: ''; display: block; width: 100%; height: calc(var(--wert, 0) * 100%); background: color-mix(in srgb, var(--col) 45%, var(--panel2)); }
-.sq-zelle.wert.an::before { background: var(--col); }
+/* value cells: the pointer sets the bar (dragged: drawn, sent on release) */
+.sq-zelle.wert { cursor: ns-resize; }
 .sq-zelle.wert.gesperrt { opacity: .35; cursor: default; filter: grayscale(1); }   /* a velocity or length cell without a note: no pointer */
-.sq-zelle.wert.wiederholt { opacity: .3; cursor: default; pointer-events: none; }   /* the pale repeat of a lane shorter than its pattern */
-.sq-zelle.wiederholung { opacity: .3; cursor: default; pointer-events: none; }   /* the pale repeat of a note lane up to the visible width: no control */
+.sq-zelle.wert.wiederholt { cursor: default; pointer-events: none; }   /* the pale repeat of a lane shorter than its pattern */
+.sq-zelle.wiederholung { cursor: default; pointer-events: none; }   /* the pale repeat of a note lane up to the visible width: no control */
 .sq-nr.wiederholung { opacity: .4; }
-.sq-zelle.wert.wartet::before { background: color-mix(in srgb, var(--col) 80%, var(--text)); }
 .sq-zelle.wert.geklemmt::after { content: '!'; position: absolute; top: 0; right: 2px; color: var(--warn); font-size: 10px; }
 .sq-kurve { padding: 3px 0; }
 .sq-svg { display: block; background: #1b1f26; border-radius: 3px; cursor: crosshair; touch-action: none; }
@@ -1060,9 +979,9 @@ body.lib-zu #bestand .register { display: none; }
 .register .reg-punkt { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--dim); }
 .register .reg-punkt.an { background: #2ecc71; border-color: #2ecc71; }
 .register .reg-leiste { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.register .reg-filter { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; min-width: 26ch; }
+.register .reg-filter { min-width: 26ch; }
 .register .reg-lernen { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.register .reg-ziel { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; min-width: 30ch; }
+.register .reg-ziel { min-width: 30ch; }   /* a menu of the master (bedien/field.css) */
 .register .reg-spur, .register .reg-status, .register .reg-leer { color: var(--dim); }
 .register, .register * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .register .reg-wahlen { display: flex; flex-direction: column; gap: 4px; max-height: 104px; overflow-y: auto; flex: none; }
@@ -1110,7 +1029,6 @@ body.lib-zu #bestand .register { display: none; }
 .register .reg-waehler { grid-column: 1 / -1; margin: 0 0 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--text); border-radius: 8px; background: var(--panel); min-width: 0; }
 .register .reg-waehler-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .register .reg-waehler-titel { font-weight: 700; }
-.register .reg-waehler-suche { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
 .register .reg-waehler .reg-wahl { max-height: 78px; overflow-y: auto; align-content: flex-start; }
 .register .reg-waehler-liste { display: flex; flex-wrap: wrap; gap: 4px; max-height: 190px; overflow-y: auto; align-content: flex-start; }
 .register .reg-wahlziel { display: flex; flex-direction: column; align-items: flex-start; padding: 3px 8px; border-radius: 8px; text-align: left; line-height: 1.2; }
@@ -1121,10 +1039,9 @@ body.lib-zu #bestand .register { display: none; }
 .register .reg-makro { padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
 .register .reg-makro.offen { border-color: var(--text); background: var(--panel); }
 .register .reg-makro-kopf, .register .reg-makro-ziel, .register .reg-makro-aktionen { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.register .reg-makro-name, .register .reg-makro-knopf, .register .reg-makro-zahl { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; min-width: 0; }
 .register .reg-makro-name { flex: 1 1 14ch; font-weight: 700; }
 .register .reg-makro-knopf { flex: 0 1 auto; max-width: 22ch; }
-.register .reg-makro-ziel .reg-ziel { flex: 1 1 24ch; min-width: 16ch; background: var(--panel); }
+.register .reg-makro-ziel .reg-ziel { flex: 1 1 24ch; min-width: 16ch; }
 .register .reg-makro-zahl { width: 8ch; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
 .register .reg-makro-name:focus, .register .reg-makro-knopf:focus, .register .reg-makro-zahl:focus, .register .reg-makro-ziel .reg-ziel:focus { outline: none; border-color: var(--text); }
 .register .reg-makro-ziel.ungueltig .reg-makro-zahl, .register .reg-makro-ziel.ungueltig .reg-ziel { border-color: #e74c3c; }
@@ -1149,7 +1066,7 @@ body.controller-fenster #bestand { display: flex !important; min-height: 0; grid
 body.controller-fenster #bestand > :not(#register) { display: none !important; }
 body.controller-fenster #bestand .register { display: flex !important; font-size: 13px; }
 .register .reg-lernen { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.register .reg-ziel { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; min-width: 24ch; }
+.register .reg-ziel { min-width: 24ch; }
 .register .reg-gelernt { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .register .reg-gelernt-zeile { display: flex; gap: 6px; align-items: center; }
 
@@ -1172,19 +1089,15 @@ body.produktion:not(.djfx-auf) #kopf::before, body.werkbank:not(.djfx-auf) #kopf
 body.produktion:not(.djfx-auf) #kopf, body.werkbank:not(.djfx-auf) #kopf, body.tracker:not(.djfx-auf) #kopf, body.graph:not(.djfx-auf) #kopf { row-gap: 2px; padding-top: 4px; padding-bottom: 4px; }
 #seq-szenen .szenen-titel { font-size: 11px; letter-spacing: .1em; font-weight: 700; color: var(--dim); margin-right: 2px; }
 #seq-szenen .szeneplatz { position: relative; display: inline-flex; }
-#seq-szenen .szene, #seq-szenen .szene-sichern { min-width: 32px; height: 28px; font-size: 11px; font-weight: 700; border: 1px solid var(--line); border-radius: 5px;
-  background: transparent; color: var(--dim); cursor: pointer; }
-#seq-szenen .szene.voll { color: var(--text); border-color: var(--dim); }
-#seq-szenen .szene.aktiv { background: var(--gut); color: #000; border-color: var(--gut); }
-#seq-szenen .szene.wartet { animation: szene-blink .5s steps(2, jump-none) infinite; border-color: var(--warn); color: var(--warn); }
-#seq-szenen .szene-sichern { padding: 0 8px; letter-spacing: .1em; margin-left: 4px; }
-#seq-szenen .szene-sichern.an { background: var(--kill); color: #000; border-color: var(--kill); }
-#seq-szenen.sichern .szene { border-color: var(--kill); border-style: dashed; color: var(--text); }   /* SAVE is armed: every number is a save target */
+/* the scene numbers and SAVE are master keys (.tb, bedien/key.css: colour, states); here only the size */
+#seq-szenen .szene, #seq-szenen .szene-sichern { min-width: 32px; --tb-hoehe: 28px; }
+#seq-szenen .szene.leer { color: var(--dim); }
+#seq-szenen .szene-sichern { margin-left: 4px; }
+#seq-szenen.sichern .szene { border-color: var(--tb-rec); border-style: dashed; }   /* SAVE is armed: every number is a save target */
 #seq-szenen .szenen-hinweis { font-size: 11px; color: var(--dim); margin-left: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #seq-szenen .szene-x { position: absolute; top: -6px; right: -4px; width: 14px; height: 14px; padding: 0; font-size: 10px; line-height: 12px; border-radius: 7px;
-  border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; }
+  --tb-hoehe: 14px; }
 #seq-szenen .szene-x[hidden] { display: none; }
-@keyframes szene-blink { 50% { opacity: .35; } }
 
 /* The device window (#geraet=<track id>): only a slim title line and the front panel of that track's instrument, filling the window. */
 body.geraet-fenster { display: block; padding: 0; overflow: auto; }
@@ -1207,24 +1120,18 @@ body.geraet-fenster #geraet-fenster { display: block; padding: 8px 12px 14px; }
 .gf-ctl-geraet { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 520px; }
 .gf-ctl-name { color: var(--dim); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .gf-ctl-kopf { display: flex; align-items: center; gap: 10px; }
-.gf-ctl-sichern { font-size: 10px; letter-spacing: .08em; padding: 2px 8px; }
-.gf-ctl-lernen { font-size: 10px; letter-spacing: .08em; padding: 2px 8px; }
-.gf-ctl-lernen.an { color: var(--bg); background: var(--warn); border-color: var(--warn); }
 .gf-ctl .gf-sp { flex: 1; }
-.gf-kopf .gf-folgen { font-size: 10px; letter-spacing: .08em; padding: 2px 8px; align-self: center; opacity: .55; }
-.gf-kopf .gf-folgen.an { opacity: 1; background: #ffd60a; color: #000; border-color: #ffd60a; }
-.gf-ctl-prog { font-size: 10px; padding: 1px 6px; }
-.gf-ctl-prog:disabled { opacity: .3; }
+/* the keys of the device window (FOLLOW, LEARN, SAVE MAPPING, SHOW/HIDE, program steps) are the key master `.tb` (bedien/key.css); only the place is here */
+.gf-kopf .gf-folgen { align-self: center; }
 .gf-ctl-prognr { font-size: 12px; }
 .gf-ctl-progname { font-size: 11px; letter-spacing: .06em; color: var(--dim); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gf-ctl-reihe { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
-.gf-ctl-z { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 4px 6px; border: 1px solid var(--linie, #2c3140); border-bottom: 2px solid var(--ctl, var(--linie, #2c3140)); border-radius: 4px; background: var(--feld, #1b1f2a); font-size: 12px; }
+.gf-ctl-z { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-bottom: 2px solid var(--ctl, var(--line)); border-radius: 4px; background: var(--panel2); font-size: 12px; }
 .gf-ctl-z b { flex: none; min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--ctl, #e8943a); color: var(--ctl-ledtext, #111); font-size: 11px; text-align: center; }
 .gf-ctl-z span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gf-ctl-z.frei { opacity: .4; }
 .gf-ctl-z.frei b { background: none; color: inherit; border: 1px solid currentColor; }
 #geraet-fenster.gf-weg .gf-ctl { display: none; }
-.gf-ctl-klappe { font-size: 10px; letter-spacing: .08em; padding: 2px 8px; }
 #geraet-fenster.gf-ctl-zu .gf-ctl { padding-bottom: 6px; }
 #geraet-fenster.gf-ctl-zu .gf-ctl-reihe { display: none; }   /* folded: the head line stays, the rows go */
 #geraet-fenster.gf-ctl-zu .fp-knopf[data-ctl]::after, #geraet-fenster.gf-ctl-zu .fp-zelle[data-ctl]::after { content: none; }   /* and the numbers on the knobs */
@@ -1241,9 +1148,9 @@ body.geraet-fenster #geraet-fenster { display: block; padding: 8px 12px 14px; }
 /* Play and stop look the same everywhere (Andreas 2026-11-18: "die play und stop tasten könnte überall farbig gleich aussehen mit anderer farbe als jetzt"):
    PLAY green, STOP red; a running play is filled. Transport of PRODUCTION and the workbench, deck PLAY, LIVE pattern PLAY/STOP, automation lanes. */
 :root { --play: #3ddc84; --stopp: #ff5f56; }
-body :is([data-p="play"], [data-w="play"], .taste.play, .muster-senden, .spielen) { border-color: var(--play); color: var(--play); }
-body :is([data-p="stopp"], [data-w="stopp"], .taste-c.stopp, .muster-stopp, #muster-stopp, .halten) { border-color: var(--stopp); color: var(--stopp); }
-body :is([data-p="play"], [data-w="play"], .taste.play, .spielen):is(.an, [aria-pressed="true"]) { background: var(--play); border-color: var(--play); color: #04150b; }
+body :is([data-p="play"], [data-w="play"], .muster-senden, .spielen) { border-color: var(--play); color: var(--play); }
+body :is([data-p="stopp"], [data-w="stopp"], .muster-stopp, #muster-stopp, .halten:not(.sz)) { border-color: var(--stopp); color: var(--stopp); }
+body :is([data-p="play"], [data-w="play"], .spielen):is(.an, [aria-pressed="true"]) { background: var(--play); border-color: var(--play); color: #04150b; }
 body :is([data-p="play"], [data-w="play"], [data-p="stopp"], [data-w="stopp"]):disabled { opacity: .45; }
 
 /* Container core U4: the stems place, one row per track of the group (stems_view.js). Shown by the places like any body, absent from the Studio view. */
@@ -1253,14 +1160,12 @@ body :is([data-p="play"], [data-w="play"], [data-p="stopp"], [data-w="stopp"]):d
 .st-zeile { display: grid; grid-template-columns: minmax(60px, 1fr) minmax(80px, 2fr) 46px 26px; align-items: center; gap: 8px; font-size: 11px; }
 .st-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-wert { font-size: 10px; color: var(--dim); text-align: right; }
-.st-mute { font-size: 10px; font-weight: 800; padding: 2px 0; border-radius: 5px; color: var(--dim); border: 1px solid var(--line); }
-.st-mute.an { background: var(--warn); border-color: var(--warn); color: #0e0f12; }
+.st-mute { padding: 0; }   /* a master key (.tb .tb-mute, bedien/key.css) */
 .st-leer { color: var(--dim); font-size: 11px; }
 
 /* Strudel place: one tab per stream (strudel_module.js). Only the selected row is shown, and it takes the height of the place: no scrollbar by default. */
-.strom-reiter { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
-.strom-reiter-tab { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .08em; padding: 3px 12px; border-radius: 5px 5px 0 0; background: #0e0f12; color: var(--dim); border: 1px solid var(--line); border-bottom: 2px solid transparent; }
-.strom-reiter-tab.an { color: var(--farbe); border-bottom-color: var(--farbe); background: var(--panel2); }
+.strom-reiter { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding-bottom: 4px; }   /* .chip-reiter (chip.css) draws the underline of the row */
+.strom-reiter-tab { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; letter-spacing: .08em; }   /* the look is the tab master (bedien/chip.css .chip-tab); only the dot beside the name is laid out here */
 .strom-aktiv { width: 7px; height: 7px; border-radius: 50%; background: var(--gut, #4ade80); }
 .strom-aktiv[hidden] { display: none; }
 .strom-reiter .strom-plus { margin: 0 0 0 4px; align-self: center; }
@@ -1271,11 +1176,9 @@ body:not(.studio) #deck-c .instanz-editor > .muster-feld { flex: 1 1 auto; min-h
 /* The key row (AUTO, PLAY, STOP, REVERT, SAVE) of a live tool never hides below the fold: the body grows to its content (min-content row) and the row sticks to the bottom of the scrolling stream area. */
 body:not(.studio) #deck-c .instanz-editor > .musterzeile { position: sticky; bottom: 0; z-index: 2; background: var(--panel); padding: 3px 0 2px; }
 
-.sq-zu { min-width: 22px; padding: 0 6px; }
-.sq-unbenutzt.an { border-color: var(--text); }
+.chip.sq-zu { min-width: 22px; padding: 0 6px; }
 
-/* dark form controls: low specificity, so every rule of its own wins; the native selects, inputs and scrollbars no longer render white */
-input, select, textarea { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
+/* form fields: the master field (bedien/field.css) draws every select, input, textarea, checkbox and radio. */
 
 /* Closed live set (UI polish task 4): one banner row above the DJ desk, its own grid row (row 1), full width; the rows of the desk start at row 2.
    While it is hidden its row has no height; the row gap it would still add is taken back by the negative top margin of the desk. */
@@ -1295,20 +1198,14 @@ body:not(.studio) #pult > #live-zu { grid-column: 1; grid-row: 3; align-self: ce
 .platzhinweis { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1500px) {
   .platzkopf { gap: 6px; }
-  .platzwahl button { padding: 3px 6px; letter-spacing: .04em; }
+  .platzwahl .chip { padding: 0 4px; letter-spacing: .02em; font-weight: 700; }   /* the 1366 head holds title + seven chips: the chips stay inside their column */
 }
-/* Nr. 3: the STRUDEL head and the LOOP -> group wrap inside their place; the length keys, REC and every target group stay whole. */
+/* Nr. 3: the STRUDEL head wraps inside its place; the length keys and REC stay whole. */
 body:not(.studio) #pult .deckkopf { flex-wrap: wrap; row-gap: 4px; }
-.recreihe, .recziel { flex-wrap: wrap; row-gap: 4px; }
+.recreihe { flex-wrap: wrap; row-gap: 4px; }
 .recdeck, .reclaenge, .recknopf { white-space: nowrap; flex: 0 0 auto; }
 body:not(.studio) #pult .cuewahl { flex-wrap: wrap; row-gap: 4px; }
-body:not(.studio) #pult .cuewahl .nachbox { margin-left: 6px; white-space: nowrap; }
 body:not(.studio) #pult .cuewahl button { white-space: nowrap; }
-/* Review (M7): with two loop decks the row LOOP -> LOOP 1, 1 2 3 4 needs 268 px in a 234 px place and 3 / 4 wrapped out of the deck: narrower keys (21 px wide) and a smaller indent bring it to 224 px */
-@media (max-width: 1500px) {
-  body:not(.studio) #pult .cuewahl .nachbox { margin-left: 2px; }
-  body:not(.studio) #pult .cuewahl .nachbox ~ button { padding: 0 5px; }
-}
 /* Nr. 23: small keys get a 20 x 20 px hit area by a transparent ::before; the look does not change. */
 body:not(.studio) #pult :is(.fxzuweisung, .xzuweisung) button { justify-self: stretch; }
 /* zero specificity: a key that is already positioned (the K keys are absolute in the strip) keeps its own rule, a static one becomes the anchor of the ::before */
@@ -1323,7 +1220,7 @@ body:not(.studio) #pult .kill.schalter::before { content: ''; position: absolute
 body.lib-gross:not(.studio) #pult :is(.zug, .mitte, .fxmitte, #live-zu, .seitenspalte > [data-platz]:not(.mini), #platz-loops, #platz-loops2, #platz-remix) { display: none; }
 
 /* UI polish task 6: a placeholder is read, not guessed: --dim on --panel2 is 4.98:1 in the dark theme (the browser default was 3.58:1). */
-input::placeholder, textarea::placeholder { color: var(--dim); opacity: 1; }
+/* (the placeholder colour moved to bedien/field.css) */
 
 /* UI polish fix: header of at most 70 px in a narrow window (1366 x 768 gives 66). The PHONES mix collapses into one PHONES key whose pop-over holds the same two knobs (STUDIO,
    PRODUCTION and TRACKER share the header; in the DJ view the mix sits in the mixer and `#kopf >` does not match). The clock box and the connection dots lose height. */
@@ -1334,8 +1231,8 @@ input::placeholder, textarea::placeholder { color: var(--dim); opacity: 1; }
   #kopf .punkt { padding: 3px 10px 3px 24px; }
   #kopf > .kopfmix { position: relative; min-height: 0; padding: 0; border: 0; background: none; }
   #kopf > .kopfmix > .phones { display: none; }
-  #kopf > .kopfmix > #phones-knopf { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .1em; padding: 3px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--dim); }
-  #kopf > .kopfmix.offen > #phones-knopf { color: var(--text); border-color: var(--text); }
+  #kopf > .kopfmix > #phones-knopf { display: inline-block; }   /* look: the key master (.tb); open = lit */
+  #kopf > .kopfmix.offen > #phones-knopf { background: var(--tb-farbe); border-color: var(--tb-farbe); color: var(--tb-text-an); }
   #kopf > .kopfmix > .kopfhoerer { display: none; position: absolute; top: calc(100% + 4px); right: 0; z-index: 60; gap: 10px; padding: 8px 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); }
   #kopf > .kopfmix.offen > .kopfhoerer { display: flex; }
   #kopf:has(> .kopfmix.offen) { position: relative; z-index: 50; overflow: visible; }   /* only while the pop-over is open: above the view below the header */
@@ -1378,25 +1275,10 @@ input::placeholder, textarea::placeholder { color: var(--dim); opacity: 1; }
 .hand-log-tab tr.refused { color: var(--warn); }
 .hand-log-leer { margin: 4px 0; opacity: .7; }
 
-/* Channel strip row (strand 11, task 8.2): big cells above the stream tabs, readable from two metres. */
-.kanalband { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; }
-.kanalbogen { font-size: 22px; font-weight: 700; line-height: 1.2; padding: 6px 12px; border-radius: 8px; background: var(--panel2); border: 2px solid var(--c, var(--text)); color: var(--text); letter-spacing: .02em; }
-.kanalzellen { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
-.kanalzelle { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; row-gap: 6px; align-items: center;
-  padding: 6px 12px; background: var(--panel); border: 2px solid var(--line); border-radius: 10px; min-width: 0; transition: border-color .12s, background .12s; }
-.kanalzelle.blinkt { border-color: var(--text); background: var(--panel2); }
-.kanalnr { font-size: 40px; font-weight: 800; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
-.kanalname { font-size: 22px; font-weight: 700; line-height: 1.15; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.kanalname.ohne-bezeichnung { font-weight: 400; font-size: 20px; color: var(--dim); }
-.kanalzelle .meter.waagrecht { grid-column: 1 / -1; height: 14px; }
-/* Tablet width: the Strudel place is about 390 px wide, so the strip shrinks to the minimum that still reads from two metres (number 30, label 20) */
-@media (max-width: 1300px) {
-  .kanalbogen { font-size: 20px; padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kanalzellen { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
-  .kanalzelle { grid-template-columns: 1fr; column-gap: 0; row-gap: 2px; padding: 4px 8px; }
-  .kanalnr { font-size: 30px; }
-  .kanalname, .kanalname.ohne-bezeichnung { font-size: 20px; }
-}
+/* Arc line of the Strudel place (strand 11, task 8.2): the running Cypher arc above the stream chips. The chips are the stream tabs (strudel_kompakt.css). */
+.kanalband { display: flex; flex-direction: column; gap: 4px; margin: 0 0 4px; }
+.kanalbogen { font-size: 12px; font-weight: 700; line-height: 1.2; padding: 3px 8px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--c, var(--text)); color: var(--text);
+  letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Strudel field of STUDIO, PRODUCTION and TRACKER (stream_field.js): a key in the bar of the view, the field folds out as a second line of the bar. The editor inside is the
    one of the DJ view (.instanz, .muster-feld, .musterzeile above). */
@@ -1414,3 +1296,65 @@ input::placeholder, textarea::placeholder { color: var(--dim); opacity: 1; }
 .strom-feld .musterzeile { flex-wrap: wrap; row-gap: 2px; }
 .strom-feld .muster-hinweis { flex: 1 0 100%; order: 9; min-width: 0; }
 .strom-feld .muster-hinweis:not([hidden]) + .muster-stand { display: block; }
+
+/* Channel export row →L 1 2 3 4 (mixer strips A..D and the master). The keys are the master key (.tb .tb-klein, bedien/key.css); only the layout is set here.
+   Strips without a container (Strudel streams) carry the row from the template but it is not wired: hidden. */
+.kanalexport { display: flex; align-items: center; gap: 3px; grid-column: 1 / -1; }
+.kanalexport:not([data-kx-quelle]) { display: none; }
+.kanalexport label { font-size: 12px; font-weight: 800; letter-spacing: .06em; color: var(--text); margin-right: 3px; white-space: nowrap; }
+.kanalexport button.tb { flex: 1 1 0; min-width: 0; padding: 0; font-size: 12px; font-weight: 800; letter-spacing: 0; }
+.kanalexport button.tb.wartet, .kanalexport button.tb.an { --tb-farbe: var(--tb-rec); }
+.kanalexport button.tb.wartet { animation: blinken .5s steps(2) infinite; border-color: var(--tb-rec); color: var(--tb-rec); }   /* queued or counting down to the start */
+.kanalexport button.tb.an { color: var(--tb-text-an); }                                                                      /* recording: the master .an fill in the record colour */
+.kanalexport button.tb.belegt { opacity: .5; }                                                                               /* recorder busy: the press still queues */
+.kanalexport button.tb.fertig { background: var(--tb-play); border-color: var(--tb-play); color: var(--tb-text-an); }
+.kanalexport button.tb.gescheitert { background: transparent; border-color: var(--tb-rec); color: var(--tb-rec); }
+.zug .kanalexport { grid-row: 6; }
+.kxgemeinsam { display: flex; flex-wrap: wrap; gap: 2px; width: 100%; }
+.kxgemeinsam [data-kx-deck] { font-weight: 800; color: var(--l1); }
+.kxgemeinsam [data-kx-deck][hidden] { display: none; }
+.kxlaengen { display: flex; gap: 2px; flex: 1 1 100%; }
+.kxlaengen button.an { background: var(--text); border-color: var(--text); color: #0e0f12; }
+.masterexport { flex-wrap: wrap; }
+.masterexport label { flex: 0 0 auto; }
+/* DJ view: the strip is one grid; the export gets its own row 9 under A THRU B: the label "→L" on top, the four keys (about 20 x 22 px) in one row of the 88 px of the strip.
+   (Until 2026-12-16 it was a 2 x 2 block of 20 x 11 px under PFL without the label: the owner did not find it.) The fader gives the room, it has a minimum of 60 px. */
+body:not(.studio) #pult .zug { grid-template-rows: auto repeat(3, auto) minmax(60px, 1fr) auto auto auto auto; }
+body:not(.studio) #pult .zug .kanalexport { grid-row: 9; grid-column: 1 / -1; align-self: end; margin-top: 3px; display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 2px; row-gap: 1px; width: 100%; }   /* fixed tracks: a counting pill must not widen the strip */
+body:not(.studio) #pult .zug .kanalexport:not([data-kx-quelle]) { display: none; }
+body:not(.studio) #pult .zug .kanalexport label { grid-column: 1 / -1; margin: 0; font-size: 11px; line-height: 12px; }
+body:not(.studio) #pult .zug .kanalexport button.tb { --tb-hoehe: 22px; height: 22px; min-height: 0; font-size: 12px; }
+body:not(.studio) #pult .mitte .kanalexport { grid-column: 1 / -1; grid-row: 8; width: 100%; }
+/* the LAB pill of the strip row would cover PFL; the same mark sits on the master row */
+body:not(.studio) #pult .zug .kanalexport .lab-marke { display: none; }
+/* A strip key is 20 px wide: while it counts (WAIT 4, REC 2, FAILED) it grows over its neighbours as a pill, to the right in the left half and to the left in the right one */
+body:not(.studio) #pult .zug .kanalexport button.tb:is(.wartet, .an, .gescheitert) { width: max-content; min-width: 100%; padding: 0 3px; z-index: 3; background: var(--bg, #111); }
+body:not(.studio) #pult .zug .kanalexport button.tb.an { background: var(--tb-rec); }
+body:not(.studio) #pult .zug .kanalexport button.tb:nth-of-type(-n+2):is(.wartet, .an, .gescheitert) { justify-self: start; }
+body:not(.studio) #pult .zug .kanalexport button.tb:nth-of-type(n+3):is(.wartet, .an, .gescheitert) { justify-self: end; }
+.masterexport .lab-marke { right: auto; left: 0; }
+
+/* FX column of the DJ mixer fits without a scrollbar (Andreas 2026-12-15: "bei fx1 fx2 color im master haben wir rechts immer einen scrollbalken").
+   A beat FX unit is three rows: name, type and beat length; WET and the first parameter beside ON and RESET. COLOR: target and the six types in two rows,
+   the parameter knob beside its label. Every control stays visible; the column scrolls only on screens lower than 1080 px (thin bar). */
+body:not(.studio) #pult .fxmitte { gap: 3px; scrollbar-width: thin; }
+body:not(.studio) #pult .fxmitte > .fxeinheit:not(.colorfx):not(.remixeinheit) {
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "lab typ beat" "wet fb an" "wet fb reset";
+  row-gap: 2px; column-gap: 4px; padding-top: 4px; padding-bottom: 4px; }
+body:not(.studio) #pult .fxmitte > .fxeinheit:not(.colorfx):not(.remixeinheit) > label { grid-area: lab; grid-column: auto; }
+body:not(.studio) #pult .fxmitte > .fxeinheit > [data-fx-art] { grid-area: typ; grid-column: auto; min-width: 0; }
+body:not(.studio) #pult .fxmitte > .fxeinheit .fxbeat { grid-area: beat; grid-column: auto; width: auto; gap: 1px; }
+body:not(.studio) #pult .fxmitte > .fxeinheit .fxbeat button { padding: 0 4px; }
+body:not(.studio) #pult .fxmitte > .fxeinheit .fxbeat b { min-width: 12px; font-size: 11px; }
+body:not(.studio) #pult .fxmitte > .fxeinheit > .summe.klein:has([data-fx="wet"]) { grid-area: wet; }
+body:not(.studio) #pult .fxmitte > .fxeinheit > .summe.klein:has([data-fx="param1"]) { grid-area: fb; }
+body:not(.studio) #pult .fxmitte > .fxeinheit .summe.klein .knopf { width: 32px; height: 32px; }
+body:not(.studio) #pult .fxmitte > .fxeinheit > [data-fx-an] { grid-area: an; }
+body:not(.studio) #pult .fxmitte > .fxeinheit > [data-fx-reset] { grid-area: reset; }
+body:not(.studio) #pult .fxmitte .colorfx { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 2px; column-gap: 3px; padding-top: 4px; padding-bottom: 4px; }
+body:not(.studio) #pult .fxmitte .colorfx > label { grid-column: 1; grid-row: 1; justify-self: start; }
+body:not(.studio) #pult .fxmitte .colorfx > select { grid-column: 2 / -1; grid-row: 1; width: 100%; }
+body:not(.studio) #pult .fxmitte .colorfx .colorhinweis { display: none; }
+body:not(.studio) #pult .fxmitte .colorfx .colorparam { display: flex; align-items: center; justify-content: flex-start; gap: 6px; }
+body:not(.studio) #pult .fxmitte .colorfx .colorknopf { width: 30px; height: 30px; }
+body:not(.studio) #pult .fxmitte .colorfx.filter-art .colorparam::after { content: 'off on FILTER'; font-size: 8px; line-height: 1; }

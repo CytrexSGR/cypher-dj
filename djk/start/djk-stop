@@ -61,6 +61,7 @@ if [ -n "$MODID" ]; then
   fi
 fi
 rm -f "$STATE" "$RUN/digitalout.json"
+rm -rf "$RUN/bei_start"   # files the start used (the settings page compares against them); gone with start.env
 # Kern-Zustand (Scheibe 18) gilt für einen Neustart NACH ABSTURZ (systemd startet den Kern neu, er setzt fort). Nach
 # einem bewussten Stopp soll der nächste Start frisch sein: sonst stellt der Kern Reglerstände und Decks des vorigen
 # Laufs wieder her, die Seite zeigt aber die Vorgaben (Befund 2026-09-27: Seite −∞, Kern 0 dB). Nur löschen, was kein

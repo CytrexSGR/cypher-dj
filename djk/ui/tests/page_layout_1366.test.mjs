@@ -67,7 +67,13 @@ test('M8: Studio at every window size: the open shelf gets its height as room at
 test('contrast: tracker empty cells, the song-list cells of the selected row and the COLOR PARAMETER label keep 4.5:1 (no opacity on text)', () => {
   const t = lies('tracker', 'tracker.css');
   assert.match(t, /#tracker \.t-c\.leer \{ color: #9a9da8; \}/);
-  assert.match(t, /#tracker \.t-lied-zeile\.an \.t-lied-zelle \{ color: #0b0d12; \}/);
+  // the selected section is a tint of the area colour on a dark surface (no solid fill): its cells keep the light text of the list, no dark-on-solid rule is needed
+  assert.match(t, /#tracker \.t-lied-zeile\.an \{ background: var\(--sz-lauf\);/);
+  assert.match(t, /#tracker \.t-lied-zelle \{[^}]*color: var\(--text\);/);
+  assert.doesNotMatch(t, /#tracker \.t-lied-zeile\.an \.t-lied-zelle \{ color/);
+  // the 4.5:1 itself is MEASURED (empty cell on the play row, under a selection, on the bar and beat row) in tracker_schritt_master.test.mjs; here the inputs it relies on are pinned
+  assert.match(t, /#tracker \{ --sz-lauf: color-mix\(in srgb, var\(--farbe\) 16%, transparent\); \}/);
+  assert.match(t, /#tracker \.t-c\.gewaehlt\.leer:not\(\.cursor\) \{ color: var\(--text\); \}/);
   assert.match(style, /\.colorfx\.filter-art \.colorknopf \{ opacity: \.4; \}/);
   assert.doesNotMatch(style, /\.colorfx\.filter-art \.colorparam > (span|output)[^{]*\{ opacity/);
 });
@@ -101,7 +107,7 @@ test('Review 2 (M6): in a low window type tabs and search stay on one row, the o
   assert.match(style, /\.st-liste table \{ border-spacing: 0; \}/);
   assert.match(style, /\.st-liste tbody td \{ height: 21px; padding-top: 0; padding-bottom: 0; \}/);
   assert.match(style, /\.st-liste tbody button \{ padding-top: 1px; padding-bottom: 1px; min-height: 20px; line-height: 16px; vertical-align: middle; \}/);
-  assert.match(lies('index.html'), /id="lib-mehr" class="lib-mehr" aria-expanded="false"/);
+  assert.match(lies('index.html'), /id="lib-mehr" class="lib-mehr tb" aria-expanded="false"/);
   assert.match(lies('library_view.js'), /\$\('#lib-mehr'\)\.addEventListener\('click'/);
 });
 
@@ -109,10 +115,8 @@ test('Review 2 (M6): opening LIBRARY focuses the search field without scrolling 
   assert.match(lies('seitenrahmen.js'), /\$\('#lib-suche'\)\.focus\(\{ preventScroll: true \}\)/);
 });
 
-test('Review 4 (M7): below 1500 px the LOOP -> LOOP 1, 1 2 3 4 row has narrow keys so it stays on one line with two loop decks', () => {
-  assert.match(style, /@media \(max-width: 1500px\) \{\n  body:not\(\.studio\) #pult \.cuewahl \.nachbox \{ margin-left: 2px; \}\n  body:not\(\.studio\) #pult \.cuewahl \.nachbox ~ button \{ padding: 0 5px; \}/);
-  // after the rule that sets the 6 px indent, or that rule wins
-  assert.ok(style.lastIndexOf('.nachbox { margin-left: 2px; }') > style.indexOf('.nachbox { margin-left: 6px; white-space: nowrap; }'));
+test('Review 4 (M7): the track deck row LOOP -> 1 2 3 4 is gone, so are its narrow-key rules (the mixer strips export now)', () => {
+  assert.doesNotMatch(style, /#pult \.cuewahl \.nachbox/);
 });
 
 test('Review 2: the preset name key is at least 20 px high (it was 19.6 px and shows in the low dock now)', () => {

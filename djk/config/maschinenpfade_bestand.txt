@@ -1,0 +1,1 @@
+# Machine-path baseline: files that may still contain a machine path. Empty on purpose; rule 4 finds none today.

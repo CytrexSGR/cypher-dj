@@ -6,6 +6,8 @@
 // div[data-w="kit-klang"][data-scheibe=<0-based>] per slice (span kit-nr = slice number, input kit-bank with a datalist, span kit-voll = "bd:1 · note 37",
 // button kit-hoeren "▶", span kit-lang for a slice longer than 60 s), p[data-w="kit-text"] and the buttons kit-schreiben "WRITE KIT", kit-spur
 // "KIT TO TRACK", kit-zu "CLOSE". The user edits the bank only; the number follows from the slice order (the numbers of a bank run 0, 1, 2 ...).
+// TO RACK PAD (Strudel machine W4-B): input[data-w="kit-padnote"] (first pad note, 0 to 255) and button[data-w="kit-pad"] "TO RACK PAD" put the slices on
+// consecutive pads of the running kit (POST /rack/pad_aus_schnitt, the banks as pad names); the kit folder stays untouched.
 // The dialog closes when the selected track or its cut changes (also the same cut with other bounds, ctx.beiSchnittGeaendert), or the module changes, and sends nothing more after that. UI texts English.
 import { neueSpurBefehl, NEU_TEXT } from './tracks.js';
 
@@ -26,6 +28,10 @@ export const KIT_TEXT = {
   geaendert: 'The cut changed. Select the slices again.',
   geschrieben: (kit, namen) => `Kit ${kit}: ${namen.join(' · ')}`,
   voll: (name, note) => `${name} · note ${note}`,
+  padKnopf: 'TO RACK PAD', padKnopfTitel: 'Put the slices on consecutive pads of the running kit, starting at this note',
+  padNote: 'First pad note', padNoteTitel: 'The first slice goes on this pad note, the next ones on the notes after it (0 to 255)',
+  padNoteFalsch: 'A pad note is a whole number from 0 to 255; the slices fill the notes from there on',
+  padGelegt: (noten, namen) => `Rack pads ${noten.join(', ')}: ${namen.join(' · ')}`,
   laenger: (takte) => `The module is now ${takte} bars long, so every hit of the kit plays.`,
 };
 const MODUL_BEATS = [4, 8, 16, 32, 64];   // the module lengths of the top bar, as areas/sampler/area.ts grows them for SLICE TO TRACK
@@ -43,6 +49,19 @@ export const KIT_BANK = /^[a-z][a-z0-9_]{0,15}$/;
 export const KIT_NAME = /^[a-z0-9_-]{1,32}$/;
 export const KIT_BANK_LISTE = ['bd', 'sd', 'hh', 'cp', 'perc'];
 export const KIT_ERSTE_NOTE = 36;
+// The first pad note of TO RACK PAD: a whole number 0..255 (text of the field), else null; the slices take it and the notes after it.
+export function padNote(text) {
+  const t = String(text ?? '').trim();
+  if (!/^\d{1,3}$/.test(t)) return null;
+  const n = Number(t);
+  return n <= 255 ? n : null;
+}
+// The request of TO RACK PAD for the selection of the dialog; null when the first note is bad or the slices run past note 255.
+export function padSchnittKoerper(wahl, text, banken) {
+  const note = padNote(text);
+  if (note === null || note + wahl.scheiben.length - 1 > 255) return null;
+  return { id: wahl.schnitt_id, scheiben: [...wahl.scheiben], note, banken: [...banken] };
+}
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
 const markiere = (e, name) => { e.setAttribute('data-w', name); return e; };
@@ -69,15 +88,19 @@ export function bindeSchnittKit(ctx) {
   for (const b of KIT_BANK_LISTE) { const o = el('option'); o.setAttribute('value', b); datenliste.append(o); }
   const text = markiere(el('p', 'w-kit-text'), 'kit-text');
   const knopf = (n, t, titelText, klickt) => {
-    const b = markiere(el('button', 'w-effekt-knopf', t), n);
+    const b = markiere(el('button', 'w-effekt-knopf tb', t), n);
     b.type = 'button'; b.setAttribute('title', titelText); b.addEventListener('click', klickt);
     return b;
   };
   const schreibenKnopf = knopf('kit-schreiben', KIT_TEXT.schreiben, KIT_TEXT.schreibenTitel, () => schreibe());
   const spurKnopf = knopf('kit-spur', KIT_TEXT.spur, KIT_TEXT.spurTitel, () => zuSpur());
   const zuKnopf = knopf('kit-zu', KIT_TEXT.zu, KIT_TEXT.zuTitel, () => schliesse());
+  const padFeld = markiere(el('input', 'w-kit-padnote'), 'kit-padnote');
+  padFeld.type = 'number'; padFeld.value = '36'; padFeld.setAttribute('min', '0'); padFeld.setAttribute('max', '255'); padFeld.setAttribute('step', '1');
+  padFeld.setAttribute('aria-label', KIT_TEXT.padNote); padFeld.setAttribute('title', KIT_TEXT.padNoteTitel);
+  const padKnopf = knopf('kit-pad', KIT_TEXT.padKnopf, KIT_TEXT.padKnopfTitel, () => zuPad());
   const knoepfe = el('div', 'w-kit-knoepfe');
-  knoepfe.append(schreibenKnopf, spurKnopf, zuKnopf);
+  knoepfe.append(padFeld, padKnopf, schreibenKnopf, spurKnopf, zuKnopf);
   dialog.append(kopf, liste, datenliste, text, knoepfe);
   host.append(dialog);
 
@@ -110,6 +133,10 @@ export function bindeSchnittKit(ctx) {
     schreibenKnopf.disabled = dlg.laeuft || geschrieben || dlg.zeilen.length === 0 || zuLang || !bankenOk || !nameOk;
     schreibenKnopf.setAttribute('title', grund !== '' && !geschrieben ? grund : KIT_TEXT.schreibenTitel);
     spurKnopf.disabled = dlg.laeuft || !geschrieben;
+    const padOk = padSchnittKoerper(dlg.wahl, padFeld.value, banken) !== null;
+    padFeld.classList.toggle('falsch', !padOk);
+    padKnopf.disabled = dlg.laeuft || dlg.zeilen.length === 0 || zuLang || !bankenOk || !padOk;
+    padKnopf.setAttribute('title', !padOk ? KIT_TEXT.padNoteFalsch : grund !== '' ? grund : KIT_TEXT.padKnopfTitel);
     text.textContent = dlg.meldung ?? (dlg.vorschlag === null ? KIT_TEXT.laedt : grund !== '' ? grund : KIT_TEXT.hinweis);
     text.classList.toggle('fehler', dlg.fehler === true);
   };
@@ -125,7 +152,7 @@ export function bindeSchnittKit(ctx) {
       bank.value = k.bank;
       bank.addEventListener('input', () => { if (dlg && dlg.geschrieben === null) { dlg.meldung = null; zeigeZustand(); } });
       const voll = markiere(el('span', 'w-kit-voll'), 'kit-voll');
-      const hoeren = markiere(el('button', 'w-effekt-knopf w-kit-hoeren', KIT_TEXT.hoeren), 'kit-hoeren');
+      const hoeren = markiere(el('button', 'w-effekt-knopf tb w-kit-hoeren', KIT_TEXT.hoeren), 'kit-hoeren');
       hoeren.type = 'button'; hoeren.setAttribute('title', KIT_TEXT.hoerenTitel);
       hoeren.addEventListener('click', () => hoere(k.scheibe));
       zeile.append(markiere(el('span', 'w-kit-nr', String(k.scheibe + 1)), 'kit-nr'), bank, voll, hoeren);
@@ -135,6 +162,7 @@ export function bindeSchnittKit(ctx) {
     liste.replaceChildren(...zeilen.map((z) => z.zeile));
     return zeilen;
   }
+  padFeld.addEventListener('input', () => { if (dlg) { dlg.meldung = null; zeigeZustand(); } });
   name.addEventListener('input', () => { if (dlg && dlg.geschrieben === null) { dlg.meldung = null; zeigeZustand(); } });
 
   // The strip action: opens the dialog for the selection and reads the proposal.
@@ -179,6 +207,20 @@ export function bindeSchnittKit(ctx) {
     name.setAttribute('readonly', '');
     name.value = r.j.kit;
     sage(KIT_TEXT.geschrieben(r.j.kit, r.j.klaenge.map((k) => k.name)));
+  }
+
+  // TO RACK PAD: the slices of the dialog onto the pads of the running kit; nothing is written to the kit folder.
+  async function zuPad() {
+    const d = dlg;
+    if (!d || d.laeuft || padKnopf.disabled) return;
+    const koerper = padSchnittKoerper(d.wahl, padFeld.value, bankenJetzt());
+    if (!koerper) return;
+    d.laeuft = true; d.meldung = null; zeigeZustand();
+    const r = await ctx.holeJson('/rack/pad_aus_schnitt', koerper);
+    if (dlg !== d) return;
+    d.laeuft = false;
+    if (r.status !== 200 || !Array.isArray(r.j?.pads)) { sage(refusalText(ctx, r), true); return; }
+    sage(KIT_TEXT.padGelegt(r.j.pads.map((p) => p.note), r.j.pads.map((p) => p.name)));
   }
 
   // KIT TO TRACK: the command of + INSTRUMENT TRACK with the kit as its device; the kit stays on disk when the module refuses.

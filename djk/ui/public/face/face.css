@@ -1,10 +1,21 @@
 /* Device faces: the floating overlay of a device (curve display plus knob plate), in the look of the front plates (panel.css). All face styles live here.
    Colours come from style.css (:root) and the accent tokens of panel.css. */
 
+:root {   /* the look of the device faces as a theme: another style = other values here, or on one .p-face */
+  --fa-grund: var(--bg, #0e0f12);        /* the display background, the dark of a lit key's text, the rim round a point */
+  --fa-platte: #181b22;                  /* a handle, the buttons of a selector: the face plate, darker */
+  --fa-platte-oben: #1f232c;             /* the upper end of the plate gradient */
+  --fa-aus: #6b6f7c;                  /* a stage that is off: curve, handles, texts */
+  --fa-hilfslinie: #566;                  /* diagonal, zero line, dial arc: a guide line */
+  --fa-gitter: #242730;                  /* display grid */
+  --fa-anker: #3a3e4a;                  /* anchor lines of the Hall face */
+  --fa-punkt: #fff;                      /* the operating point NOW */
+}
+
 /* ---- the frame (face/frame.js) */
-.p-face { --fa: var(--a); position: fixed; z-index: 1001; right: 16px; bottom: 16px; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+.p-face { --fa: var(--a); --farbe: var(--fa); --meter-grund: var(--fa-grund); --meter-breite: 16px; position: fixed; z-index: 1001; right: 16px; bottom: 16px; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
   overflow: auto; box-sizing: border-box; color: var(--text); font-size: 12px; user-select: none;
-  background: linear-gradient(180deg, #1f232c 0%, #181b22 100%); border: 1px solid var(--line); border-top: 3px solid var(--fa); border-radius: 10px;
+  background: linear-gradient(180deg, var(--fa-platte-oben) 0%, var(--fa-platte) 100%); border: 1px solid var(--line); border-top: 3px solid var(--fa); border-radius: 10px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 14px 44px rgba(0, 0, 0, .6); }
 /* Embedded (stage window, target_window.js): the face is a block of the window page, not the floating overlay; the window is the frame. */
 .p-face.p-face-eingebettet { position: static; width: auto; max-width: 720px; max-height: none; margin: 0 auto; box-shadow: none; }
@@ -37,17 +48,13 @@
 
 /* ---- the display (face/display.js) */
 .fa-anzeige { display: block; width: 100%; height: auto; }
-.fa-flaeche { fill: #0e0f12; stroke: var(--line); stroke-width: 1; }
-.fa-gitter { stroke: #242730; stroke-width: 1; }
+.fa-flaeche { fill: var(--fa-grund); stroke: var(--line); stroke-width: 1; }
+.fa-gitter { stroke: var(--fa-gitter); stroke-width: 1; }
 .fa-skala { fill: var(--dim); font-size: 8.5px; font-variant-numeric: tabular-nums; }
 .fa-titel { fill: var(--dim); font-size: 8.5px; font-weight: 600; letter-spacing: .18em; }
-.fa-meter { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 52px; min-height: 0; }
-.fa-meter-bahn { position: relative; flex: 1 1 auto; width: 16px; min-height: 60px; background: #0e0f12; border: 1px solid var(--line); border-radius: 3px; }
-.fa-meter-balken { position: absolute; left: 0; right: 0; top: 0; height: 0; background: var(--fa); border-radius: 2px; }
-.fa-meter-unten .fa-meter-balken { top: auto; bottom: 0; }
-.fa-meter-halt { position: absolute; left: -3px; right: -3px; height: 2px; top: calc(var(--b, 0) * 100%); background: var(--text); }
-.fa-meter-halt[hidden] { display: none; }
-.fa-meter-unten .fa-meter-halt { top: auto; bottom: calc(var(--b, 0) * 100%); }
+.fa-meter { --farbe: var(--fa); display: flex; flex-direction: column; align-items: center; gap: 6px; width: 52px; min-height: 0; }   /* --farbe: the bar of the master meter takes the colour of the face (also of a bar that sets its own --fa) */
+/* the bar is the master meter (bedien/meter.css: div.meter.senkrecht.einfarbig, hanging from the top or standing on the bottom, hold marker u); only its place is here */
+.fa-meter-bahn { flex: 1 1 auto; min-height: 60px; }
 .fa-meter-text { font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
 .fa-meter-an .fa-meter-text { color: var(--text); }
 
@@ -56,18 +63,17 @@
 .fa-komp-oben { display: flex; align-items: stretch; justify-content: center; gap: 10px; }
 .fa-komp-kurve { position: relative; flex: 0 1 400px; min-width: 0; }
 .fa-komp-fest { position: absolute; right: 18px; bottom: 36px; font-size: 9px; letter-spacing: .1em; color: var(--dim); }
-.fa-diagonale { fill: none; stroke: #566; stroke-width: 1; stroke-dasharray: 4 4; }
-.fa-kurve { fill: none; stroke: var(--fa); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(255, 154, 60, .35)); }
+.fa-diagonale { fill: none; stroke: var(--fa-hilfslinie); stroke-width: 1; stroke-dasharray: 4 4; }
+.fa-kurve { fill: none; stroke: var(--fa); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--fa) 35%, transparent)); }
 .fa-knie { fill: var(--fa); fill-opacity: .13; stroke: none; }
 .fa-schwelle { stroke: var(--fa); stroke-opacity: .55; stroke-width: 1; stroke-dasharray: 2 3; }
-.fa-knick { fill: var(--fa); stroke: #0e0f12; stroke-width: 1.5; }
+.fa-knick { fill: var(--fa); stroke: var(--fa-grund); stroke-width: 1.5; }
 .fa-marke { fill: var(--fa); fill-opacity: .8; font-size: 8px; font-weight: 700; letter-spacing: .14em; }
 
 /* the key chip above the display, the gain-reduction meter beside it, the dimmed state of a bypassed stage */
 .fa-komp-schluessel { display: flex; justify-content: flex-end; min-height: 0; }
 .fa-komp-schluessel[hidden] { display: none; }
-.fa-komp-schluessel-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 10px; border: 1px solid var(--line); border-radius: 12px; background: #0e0f12;
-  font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.fa-komp-schluessel-chip { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; line-height: calc(var(--chip-hoehe) - 2px); }   /* the master chip-fest (bedien/chip.css); only the room is here */
 .fa-komp-schluessel-wahl { max-width: 100%; font-size: 11px; }
 .fa-komp-meter { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0 0; }
 .fa-komp-meter-titel { font-size: 8.5px; font-weight: 600; letter-spacing: .18em; color: var(--dim); }
@@ -78,27 +84,26 @@
 .fa-komp-titel { flex: 1 0 100%; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--fa); }
 .fa-glue-feld { display: flex; flex-direction: column; gap: 2px; font-size: 8.5px; font-weight: 600; letter-spacing: .14em; color: var(--dim); text-transform: uppercase; }
 .fa-glue-wahl, .fa-glue-stil { font-size: 11px; }
-.fa-glue-auto { font-size: 10px; font-weight: 700; letter-spacing: .1em; padding: 3px 9px; border: 1px solid var(--line); border-radius: 4px; background: #0e0f12; color: var(--dim); cursor: pointer; }
-.fa-glue-auto.an { color: #0e0f12; background: var(--fa); border-color: var(--fa); }
 .fa-komp-nadel { display: flex; align-items: center; }
 .fa-glue-nadel { display: flex; flex-direction: column; align-items: center; }
-.fa-glue-bogen { stroke: #566; stroke-width: 1.5; }
-.fa-glue-strich { stroke: #566; stroke-width: 1; }
+.fa-glue-bogen { stroke: var(--fa-hilfslinie); stroke-width: 1.5; }
+.fa-glue-strich { stroke: var(--fa-hilfslinie); stroke-width: 1; }
 .fa-glue-zahl { fill: var(--dim); font-size: 7px; }
 .fa-glue-zeiger { stroke: var(--fa); stroke-width: 2; stroke-linecap: round; transition: transform .08s linear; }
 .fa-glue-nabe { fill: var(--fa); }
 .fa-glue-text { font-size: 10px; color: var(--dim); }
-.fa-meter-bahn { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(25% - 1px), #2a2d36 calc(25% - 1px), #2a2d36 25%); }
+/* the quarter marks of the scale on the track of a face meter */
+.fa-meter-bahn { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(25% - 1px), var(--line) calc(25% - 1px), var(--line) 25%); }
 .fa-komp .fa-kurve, .fa-komp .fa-knie, .fa-komp .fa-schwelle, .fa-komp .fa-knick, .fa-komp .fa-marke { transition: opacity .15s; }
-.fa-komp.fa-aus .fa-kurve { stroke: #6b6f7c; filter: none; opacity: .7; }
+.fa-komp.fa-aus .fa-kurve { stroke: var(--fa-aus); filter: none; opacity: .7; }
 .fa-komp.fa-aus .fa-knie { fill-opacity: .05; }
 .fa-komp.fa-aus .fa-schwelle, .fa-komp.fa-aus .fa-marke { opacity: .35; }
-.fa-komp.fa-aus .fa-knick { fill: #6b6f7c; }
+.fa-komp.fa-aus .fa-knick { fill: var(--fa-aus); }
 
 /* ---- the openers */
 /* the free column 8 of the track head (18 px) is too narrow for the word: a head that carries the button gets 30 px there */
 .p-kopf:has(> .p-face-auf) { grid-template-columns: 10px minmax(0, 1fr) minmax(0, 1fr) 18px 18px 22px 22px 30px 36px; }
-.p-face-auf { grid-column: 8; grid-row: 1; font-size: 8px; font-weight: 800; letter-spacing: .04em; padding: 0; border-radius: 4px; color: var(--dim); }
+.p-face-auf { grid-column: 8; grid-row: 1; font-size: 8px; letter-spacing: .04em; padding: 0; }
 .p-face-auf:hover { color: var(--text); }
 /* FACE and the ↗ of the device window share column 8: side by side, the column grows by the arrow */
 .p-kopf:has(> .p-face-auf):has(> .p-fenster-auf) { grid-template-columns: 10px minmax(0, 1fr) minmax(0, 1fr) 18px 18px 22px 22px 50px 36px; }
@@ -132,13 +137,13 @@
 .fa-hall-text { fill: var(--dim); font-size: 8px; font-weight: 700; letter-spacing: .1em; }
 .fa-hall-text-er { fill: var(--fa); }
 text.fa-hall-t0 { fill: var(--ak-blau); } text.fa-hall-t1 { fill: var(--fa); } text.fa-hall-t2 { fill: var(--ak-orange); }
-.fa-hall-t60 { fill: none; stroke: var(--fa); stroke-width: 2.4; stroke-linejoin: round; filter: drop-shadow(0 0 3px rgba(47, 214, 195, .35)); }
+.fa-hall-t60 { fill: none; stroke: var(--fa); stroke-width: 2.4; stroke-linejoin: round; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--fa) 35%, transparent)); }
 .fa-hall-ton { fill: none; stroke: var(--ak-gelb); stroke-width: 1.8; stroke-dasharray: 5 3; }
-.fa-hall-ankerlinie { stroke: #3a3e4a; stroke-width: 1; stroke-dasharray: 2 3; }
-circle.fa-hall-anker { stroke: #0e0f12; stroke-width: 1.5; }
+.fa-hall-ankerlinie { stroke: var(--fa-anker); stroke-width: 1; stroke-dasharray: 2 3; }
+circle.fa-hall-anker { stroke: var(--fa-grund); stroke-width: 1.5; }
 circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa); } circle.fa-hall-t2 { fill: var(--ak-orange); }
 .fa-hall-skala-r { fill: var(--ak-gelb); fill-opacity: .8; }
-.fa-hall.fa-aus .fa-hall-t60, .fa-hall.fa-aus .fa-hall-l0, .fa-hall.fa-aus .fa-hall-l1, .fa-hall.fa-aus .fa-hall-l2 { stroke: #6b6f7c; filter: none; opacity: .6; }
+.fa-hall.fa-aus .fa-hall-t60, .fa-hall.fa-aus .fa-hall-l0, .fa-hall.fa-aus .fa-hall-l1, .fa-hall.fa-aus .fa-hall-l2 { stroke: var(--fa-aus); filter: none; opacity: .6; }
 /* ---- the saturator face (face/sat.js) and the limiter face (face/limiter.js) */
 .fa-saett, .fa-lim { display: flex; flex-direction: column; gap: 12px; }
 .fa-saett-kurve, .fa-lim-kurve { align-self: center; width: min(100%, 340px); min-width: 0; }
@@ -147,7 +152,7 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .fa-decke { stroke: var(--fa); stroke-opacity: .8; stroke-width: 1.2; }
 .fa-unterschrift { fill: var(--dim); font-size: 8px; font-weight: 600; letter-spacing: .14em; }
 .fa-saett .fa-marke, .fa-lim .fa-marke { transition: opacity .15s; }
-.fa-saett.fa-aus .fa-kurve, .fa-lim.fa-aus .fa-kurve { stroke: #6b6f7c; filter: none; opacity: .7; }
+.fa-saett.fa-aus .fa-kurve, .fa-lim.fa-aus .fa-kurve { stroke: var(--fa-aus); filter: none; opacity: .7; }
 .fa-saett.fa-aus .fa-vollaussteuerung, .fa-saett.fa-aus .fa-marke, .fa-lim.fa-aus .fa-decke, .fa-lim.fa-aus .fa-marke { opacity: .35; }
 .fa-lim-oben { display: flex; align-items: stretch; justify-content: center; gap: 10px; }
 .fa-lim-gr-platz[hidden] { display: none; }   /* the place of the gain-reduction meter (T8) */
@@ -165,26 +170,24 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .fa-eq-dyn-kopf { font-size: 10px; letter-spacing: .08em; color: var(--dim); writing-mode: vertical-rl; transform: rotate(180deg); }
 .fa-eq-dyn-platte { flex: none; }
 .fa-eq-dyn-notiz { font-size: 10px; color: var(--dim); }
-.fa-eq-null { stroke: #566; stroke-width: 1; stroke-dasharray: 4 4; }
-.fa-eq-kurve { fill: none; stroke: var(--fa); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(255, 154, 60, .35)); }
+.fa-eq-null { stroke: var(--fa-hilfslinie); stroke-width: 1; stroke-dasharray: 4 4; }
+.fa-eq-kurve { fill: none; stroke: var(--fa); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--fa) 35%, transparent)); }
 .fa-eq-seite { fill: none; stroke: var(--text); stroke-opacity: .55; stroke-width: 1; stroke-dasharray: 3 3; }
 .fa-eq-seite.fa-eq-leer { display: none; }
 .fa-eq-hinweis { pointer-events: none; }
-.fa-griff { fill: #181b22; stroke: var(--fa); stroke-width: 2; cursor: grab; touch-action: none; pointer-events: all; }   /* all: the hollow ring of a band that is off is hit in its middle too */
+.fa-griff { fill: var(--fa-platte); stroke: var(--fa); stroke-width: 2; cursor: grab; touch-action: none; pointer-events: all; }   /* all: the hollow ring of a band that is off is hit in its middle too */
 .fa-griff:active { cursor: grabbing; }
-.fa-griff.aus { fill: none; stroke: #6b6f7c; stroke-dasharray: 3 2; }
+.fa-griff.aus { fill: none; stroke: var(--fa-aus); stroke-dasharray: 3 2; }
 .fa-griff.sel { fill: var(--fa); stroke: var(--text); }
 .fa-griff-nr { fill: var(--text); font-size: 9px; font-weight: 700; pointer-events: none; }
-.fa-griff-nr.sel { fill: #0e0f12; }
+.fa-griff-nr.sel { fill: var(--fa-grund); }
 .fa-griff-nr.aus { fill: var(--dim); }
 .fa-eq-reiter { display: flex; gap: 6px; justify-content: center; }
-.fa-eq-tab { min-width: 40px; padding: 3px 0; font-size: 11px; font-weight: 700; border-radius: 6px; color: var(--dim); }
-.fa-eq-tab.sel { color: #0e0f12; background: var(--fa); border-color: var(--fa); }
-.fa-eq-tab.aus:not(.sel) { opacity: .55; }
+.fa-eq-tab { min-width: 40px; justify-content: center; }   /* the master chip (bedien/chip.css), active = filled in the face colour */
+.fa-eq-tab.aus:not(.an) { opacity: .55; }
 .fa-eq-reiter { flex-wrap: wrap; }   /* narrow face: the LINEAR switch drops under the tabs instead of sitting on them */
-.fa-eq-linear { min-width: 40px; padding: 3px 8px; font-size: 10px; font-weight: 700; letter-spacing: .08em; border-radius: 6px; color: var(--dim); }
+.fa-eq-linear { min-width: 40px; letter-spacing: .08em; }   /* the master switch chip */
 .fa-eq-linear[hidden], .fa-eq-linear-zeile[hidden] { display: none; }
-.fa-eq-linear.an { color: #0e0f12; background: var(--fa); border-color: var(--fa); }
 .fa-eq-linear-zeile { font-size: 10px; letter-spacing: .04em; color: var(--dim); text-align: center; }
 .fa-eq-dyn-gesperrt { opacity: .4; pointer-events: none; }   /* LINEAR: a static EQ, the dynamic bands are off */
 .fa-eq-platten { display: flex; gap: 14px; align-items: flex-start; justify-content: center; }
@@ -193,14 +196,14 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .fa-eq-stufe { flex: none; padding-left: 14px; border-left: 1px solid var(--line); }
 /* the option buttons of a selector wrap into a grid of four columns (the type has seven) */
 .fa-eq .fp-wahl { display: grid; grid-template-columns: repeat(4, auto); gap: 1px; background: var(--line); }
-.fa-eq .fp-option { background: #181b22; padding: 4px 8px; white-space: nowrap; }
+.fa-eq .fp-option { background: var(--fa-platte); padding: 4px 8px; white-space: nowrap; }
 .fa-eq .fp-option + .fp-option { border-left: 0; }
 .fa-eq .fp-option.an { background: var(--a); }
 .fa-eq .fp-wahl { max-width: none; }
 .fa-eq-wahl .fp-sektion { width: 100%; }
 .fa-eq-wahl .fp-gitter { display: flex; gap: 14px; justify-content: center; align-items: flex-start; }
 .fa-eq-wahl .fp-zelle { width: auto; flex: none; }
-.fa-eq.fa-eq-aus .fa-eq-kurve, .fa-eq.fa-aus .fa-eq-kurve { stroke: #6b6f7c; filter: none; opacity: .7; }
+.fa-eq.fa-eq-aus .fa-eq-kurve, .fa-eq.fa-aus .fa-eq-kurve { stroke: var(--fa-aus); filter: none; opacity: .7; }
 .fa-eq.fa-aus .fa-eq-seite { opacity: .4; }
 
 /* T8: the gain-reduction meter of the limiter face, the look of the compressor meter */
@@ -212,8 +215,8 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .fa-komp-pegel, .fa-lim-pegel { display: flex; gap: 2px; padding: 10px 0 0; }
 .fa-pegel-spalte { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .fa-pegel-spalte .fa-meter { flex: 1 1 auto; min-height: 0; width: 46px; }
-.fa-jetzt { fill: #fff; stroke: var(--fa); stroke-width: 2; filter: drop-shadow(0 0 3px var(--fa)); }
-.fa-jetzt-text { fill: var(--text); font-size: 8px; font-weight: 700; letter-spacing: .14em; paint-order: stroke; stroke: #0e0f12; stroke-width: 3px; }
+.fa-jetzt { fill: var(--fa-punkt); stroke: var(--fa); stroke-width: 2; filter: drop-shadow(0 0 3px var(--fa)); }
+.fa-jetzt-text { fill: var(--text); font-size: 8px; font-weight: 700; letter-spacing: .14em; paint-order: stroke; stroke: var(--fa-grund); stroke-width: 3px; }
 .fa-komp.fa-aus .fa-jetzt, .fa-komp.fa-aus .fa-jetzt-text { opacity: .35; }
 .fa-komp.fa-aus .fa-pegel-spalte .fa-meter, .fa-lim.fa-aus .fa-pegel-spalte .fa-meter { opacity: .5; }
 /* with the peak bars the compressor and limiter faces are a little wider than the 520 px of the frame */
@@ -221,7 +224,6 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 
 /* the title bar buttons of a device face (production/insert_face.js) */
 .p-face-knopf.fa-gesperrt { opacity: .45; }   /* the KEY button of a LINEAR EQ */
-.p-face-knopf { font-size: 10px; font-weight: 700; letter-spacing: .08em; padding: 3px 8px; border-radius: 6px; cursor: pointer; }
 .fa-saett-kopf { display: flex; align-items: center; gap: 10px; }
 .fa-saett-titel { flex: 1 1 auto; }
 .fa-saett-klipp { font-variant-numeric: tabular-nums; opacity: .85; }
@@ -231,14 +233,14 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .fa-trans-platte .fp-sektion:first-child { transform: scale(1.25); transform-origin: top center; margin-bottom: 18px; }   /* Attack and Sustain are the big pair */
 .fa-trans-gr { display: flex; align-items: baseline; justify-content: center; gap: 10px; }
 .fa-trans-gr-text { font-size: 22px; font-variant-numeric: tabular-nums; color: var(--fa); }
-.fa-trans.fa-aus .fa-trans-gr-text, .fa-bild.fa-aus .fa-bild-baender { color: #6b6f7c; fill: #6b6f7c; stroke: #6b6f7c; }
+.fa-trans.fa-aus .fa-trans-gr-text, .fa-bild.fa-aus .fa-bild-baender { color: var(--fa-aus); fill: var(--fa-aus); stroke: var(--fa-aus); }
 .fa-bild-streifen { align-self: center; width: min(100%, 340px); min-width: 0; }
 .fa-bild .fa-bild-baender { fill: color-mix(in srgb, var(--fa) 28%, transparent); stroke: var(--fa); }
 .fa-bild-grenze { stroke: var(--fa); stroke-dasharray: 3 3; opacity: .8; }
 .fa-bild-griff { fill: var(--fa); cursor: ew-resize; touch-action: none; }
 .fa-bild-fader { display: flex; flex-direction: column; gap: 6px; }
 .fa-bild-zeile { display: grid; grid-template-columns: 52px 1fr 56px; align-items: center; gap: 8px; }
-.fa-bild-schieber { width: 100%; accent-color: var(--fa); }
+.fa-bild-schieber { width: 100%; }   /* the master fader (bedien.css + fuellung.js): groove and cap take --farbe = the face colour */
 .fa-bild-wert { font-variant-numeric: tabular-nums; text-align: right; }
 
 /* strand 13 slice 3: the multiband (band strip with two crossover handles, one column per band with its GR bar and knobs) */
@@ -254,7 +256,7 @@ circle.fa-hall-t0 { fill: var(--ak-blau); } circle.fa-hall-t1 { fill: var(--fa);
 .fa-mb-gr-zwei { gap: 4px; }
 .fa-mb-gr-zwei .fa-meter:last-child { --fa: var(--ak-tuerkis); }   /* the lift bar of an upward band */
 .fa-mb-band.fa-aus-band .fa-mb-platte, .fa-mb-band.fa-aus-band .fa-mb-gr { opacity: .4; }
-.fa-mb.fa-aus .fa-mb-schwellen { stroke: #6b6f7c; }
-.fa-mb.fa-aus .fa-mb-griff { fill: #6b6f7c; }
+.fa-mb.fa-aus .fa-mb-schwellen { stroke: var(--fa-aus); }
+.fa-mb.fa-aus .fa-mb-griff { fill: var(--fa-aus); }
 .fa-mb.fa-aus .fa-mb-baender, .fa-mb.fa-aus .fa-mb-grenzen { opacity: .5; }
 .p-face:has(.fa-mb) { width: min(760px, calc(100vw - 32px)); }

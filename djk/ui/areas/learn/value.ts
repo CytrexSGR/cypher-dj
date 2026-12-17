@@ -6,6 +6,8 @@
 // rack/<slot>/m<n>: the stored macro value of the rack on that slot (the project, as for a track knob; the write-back is zurueck.ts).
 // grp/<n>/fader, grp/<n>/send/<r>, ret/<n>/fader, pm/fader (dB rows): the project value mapped back through the core fader curve;
 // ret/<n>/hall/<f>: the project value.
+// spur/<slot>/bk/<k> on a machine track (S4): the value that sounds (BereichKontext.maschine.klingenderWert: live value, else the kit of the running cell, else the device value), since
+// the knob of a machine is turned live and the project does not know it.
 // <channel>/bk/<n> (a live channel): the last value the kern reported for the row (/e/regler), undefined before the first report.
 import type { BereichKontext } from '../../http/router.ts';
 import { BK_KNOPF_VORGABE } from '../../project/model.ts';
@@ -19,7 +21,7 @@ const KANAL_KNOPF = /^.+\/bk\/\d+$/;
 const FADER_MAX_DB = 6, STUMM_GRENZE_DB = -120;
 export const dbZuX = (db: number): number => (db <= STUMM_GRENZE_DB ? 0 : Math.min(1, Math.max(0, 10 ** ((db - FADER_MAX_DB) / 20))));
 
-export function wertVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: string, gemeldet: ReadonlyMap<string, number>): number | undefined {
+export function wertVon(ctx: Pick<BereichKontext, 'projekt' | 'maschine'>, pfad: string, gemeldet: ReadonlyMap<string, number>): number | undefined {
   const rm = rackMakroVon(ctx, pfad);
   if (rm) return Number.isFinite(rm.wert) ? Math.min(1, Math.max(0, rm.wert)) : undefined;
   const iz = insertZeileVon(ctx, pfad);   // an insert row is linear in the core table: the stored value scaled onto its range
@@ -30,6 +32,9 @@ export function wertVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: string, geme
   if (m) {
     const g = spurVonSlot(ctx, Number(m[1]))?.geraet as { art?: string; name?: string; parameter?: Record<string, unknown> } | undefined;
     if (!g || g.art !== 'intern' || g.name !== 'bk') return undefined;
+    const spur = spurVonSlot(ctx, Number(m[1]));
+    const mw = spur ? ctx.maschine?.klingenderWert(spur.id, `k${Number(m[2])}`) : undefined;
+    if (mw !== undefined) return Number.isFinite(mw) ? Math.min(1, Math.max(0, mw)) : BK_KNOPF_VORGABE;
     const w = g.parameter?.[`k${Number(m[2])}`];
     return typeof w === 'number' && Number.isFinite(w) ? Math.min(1, Math.max(0, w)) : BK_KNOPF_VORGABE;
   }

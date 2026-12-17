@@ -1,7 +1,8 @@
 // MIDI learn state and the knob bindings of the effect graphs.
 import { hostLernStand, hostLernAnfrage } from './host_adapter.js';
 import { lernPfadVon } from './instruments_view.js';
-import { lernKnopfHtml, lernStand, bkKnobListe, bkKnobHtml, htmlText } from './effects.js';
+import { lernKnopfHtml, lernStand, bkKnobListe } from './effects.js';
+import { baueKnopfGitter, drosselProKnopf } from './button_list.js';
 import { SURGE_GRUPPE, baueHostBereich, baueKnobsNeu, feldModus, graphMitBereich, graphVon, hostZeile, kanalAdapter, kopfHandles, panelKopf, panelVon } from './graphs_view.js';
 import { $, $$, melde, postJson, zustand } from './page_state.js';
 import { platteBauen } from './effects_gemeinsam.js';
@@ -22,7 +23,7 @@ export function hostLernOpt(k) {
       if (!info?.lernen) return;
       const zeichne = () => {
         const an = lernModus.has(k);
-        kopfEl.innerHTML = `<div class="fp-presetzeile"><button type="button" class="fp-knopf-klein${an ? ' an' : ''}" data-fp-lernen aria-pressed="${an}" title="MIDI learn: click a control, then move a knob on your controller (right click forgets)">LEARN</button></div>`;
+        kopfEl.innerHTML = `<div class="fp-presetzeile"><button type="button" class="fp-knopf-klein tb tb-klein${an ? ' an' : ''}" data-fp-lernen aria-pressed="${an}" title="MIDI learn: click a control, then move a knob on your controller (right click forgets)">LEARN</button></div>`;
       };
       kopfEl.addEventListener('click', (e) => { if (e.target?.closest?.('[data-fp-lernen]')) lernModusUmschalten(k); });
       kopfHandles.set(k, { neu: zeichne });
@@ -96,10 +97,11 @@ export function bindeBkKnobs(d, k) {
   const info = panelVon(graphVon(k)?.name);
   liste._fp = null;
   liste._fpHostKanal = null;
+  liste._knopfZellen = null;
   liste.classList.remove('mit-platte');
   if (!graphVon(k) && SURGE_GRUPPE[k]) { baueHostBereich(liste, k).catch((e) => { if (liste.isConnected) hostZeile(liste, `The instrument area failed: ${e.message}`, () => baueKnobsNeu()); }); return; }   // no graph here: the host on the channel decides what is shown
   const umbauen = (aus) => { if (aus) feldModus.add(k); else feldModus.delete(k); baueKnobsNeu(); };
-  if (info && !feldModus.has(k)) {   // a front panel instead of the eight sliders
+  if (info && !feldModus.has(k)) {   // a front panel instead of the plain knob grid
     liste.classList.add('mit-platte');
     const adapter = kanalAdapter(k);
     liste._fpKanal = k;
@@ -107,27 +109,36 @@ export function bindeBkKnobs(d, k) {
       beiLernen: (pfad) => lernSchicken('/lernen', { pfad: lernen.wartet?.pfad === pfad ? null : pfad }),   // a second click on the armed control cancels
       beiVergessen: (pfad) => lernSchicken('/lernen/loeschen', { pfad }),
       kopf: panelKopf(k, graphVon(k).name, info.panel.title ?? graphVon(k).name, adapter),
-      umschalter: { text: 'Sliders', beiKlick: (e) => { e.currentTarget.blur(); umbauen(true); } } });
+      umschalter: { text: 'Knobs', beiKlick: (e) => { e.currentTarget.blur(); umbauen(true); } } });
     return;
   }
-  liste.innerHTML = (info ? '<div class="bkzeile"><button type="button" class="fp-umschalter" data-fp-panel>Panel</button></div>' : '')
-    + bkKnobListe(k, zustand.regler, { graph: graphMitBereich(k) })
-    .map((x) => `<div class="bkzeile">${bkKnobHtml(x, k)}<span data-lern-platz="${htmlText(x.pfad)}"></span></div>`).join('');   // names from a graph file: escaped in bkKnobHtml
-  liste.querySelector('[data-fp-panel]')?.addEventListener('click', (e) => { e.currentTarget.blur(); umbauen(false); });
-  zeigeLernen();
-  for (const inp of liste.querySelectorAll('input[data-bk]')) {
-    let warte = null;
-    inp.addEventListener('input', () => {
-      inp.nextElementSibling.textContent = Number(inp.value).toFixed(2);
-      if (warte) return;
-      warte = setTimeout(async () => {
-        warte = null;
-        let a;
-        try { a = await postJson('/regler', { pfad: inp.dataset.bk, nach: Number(inp.value), ab: 'jetzt' }); } catch (e) { melde(`Knob not sent: ${e.message}`, true); return; }
-        if (!a.ok) melde(`Knob refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true);
-      }, 40);
-    });
+  const knobs = bkKnobListe(k, zustand.regler, { graph: graphMitBereich(k), zuordnungen: lernen.zuordnungen });
+  const feld = document.createElement('div');
+  feld.className = 'kl-feld';
+  if (info) {   // the plate exists: the key goes back to it
+    const kopf = document.createElement('div');
+    kopf.className = 'kl-kopf';
+    kopf.innerHTML = '<span class="kl-titel"></span><button type="button" class="fp-umschalter tb tb-klein" data-fp-panel>Panel</button>';
+    kopf.querySelector('.kl-titel').textContent = graphVon(k)?.name ?? '';
+    feld.append(kopf);
+    kopf.querySelector('[data-fp-panel]').addEventListener('click', (e) => { e.currentTarget.blur(); umbauen(false); });
   }
+  liste.replaceChildren(feld);
+  if (!knobs.length) {
+    const leer = document.createElement('p');
+    leer.className = 'kl-leer';
+    leer.textContent = graphVon(k) ? 'This instrument has no knobs.' : 'Nothing is loaded on this channel.';
+    feld.append(leer);
+    return;
+  }
+  const sende = drosselProKnopf(async (x, wert) => {   // POST /regler, at most one per 40 ms and knob; the last value wins
+    let a;
+    try { a = await postJson('/regler', { pfad: x.pfad, nach: wert, ab: 'jetzt' }); } catch (e) { melde(`Knob not sent: ${e.message}`, true); return; }
+    if (!a.ok) melde(`Knob refused: ${a.j?.text ?? a.j?.fehler ?? a.code}`, true);
+  });
+  baueKnopfGitter(feld, knobs, { beiWert: sende, lern: true });
+  liste._knopfZellen = feld._knopfZellen;
+  zeigeLernen();
 }
 // S14: knobs of the send returns; rebuilt when the graph (and so the knob names) changes, values refreshed from /e/regler
 export function baueSendKnobs() {
@@ -138,10 +149,10 @@ export function zeigeSendKnobs() { for (const z of $$('.sendzeile[data-kanal]'))
 function zeigeBkKnobs(d, k) {
   const fp = d.querySelector('.bkliste')?._fp;
   if (fp) { fp.aktualisiere(); return; }   // the panel skips controls that are dragged or were just moved
-  for (const x of bkKnobListe(k, zustand.regler, { graph: graphMitBereich(k) })) {
-    const inp = d.querySelector(`input[data-bk="${x.pfad}"]`);
-    if (!inp || document.activeElement === inp) continue;
-    inp.value = String(x.wert);
-    inp.nextElementSibling.textContent = x.wert.toFixed(2);
+  const zellen = d.querySelector('.bkliste')?._knopfZellen;
+  if (!zellen) return;
+  for (const x of bkKnobListe(k, zustand.regler, { graph: graphMitBereich(k), zuordnungen: lernen.zuordnungen })) {
+    const z = zellen.get(x.pfad);
+    if (z && !z.belegt()) z.setze(x.wert);   // not under the hand, not just moved: the control state may still be older than the knob
   }
 }

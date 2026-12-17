@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  quantisiere, laengeSchritte, aufVel, flushBefehl, flushFaellig, FLUSH_REST_BEATS, RB_VEL, RB_AKZENT_VEL, AKZENT_AB,
+  quantisiere, laengeSchritte, aufVel, flushBefehl, flushFaellig, FLUSH_REST_BEATS, RB_VEL, RB_AKZENT_VEL, AKZENT_AB, spieleTakeNach, inhaltsUnterschied,
 } from '../project/machine_recording.ts';
 import * as flaeche from '../public/maschine/rb_schritte.js';
 
@@ -37,27 +37,54 @@ test('velocity rules', () => {
 });
 test('overdub on rb replaces the step', () => {
   const zelle = Z({ noten: [N('x', 1.0), N('y', 1.5)] });
-  const b = flushBefehl({ spur_id: 's', slot: 1, zelle, rb: true, leeren: false, noten: [{ schritt: 4, durchlauf: 0, ton: 40, vel: 90, schritte: 1 }] });
+  const b = flushBefehl({ spur_id: 's', slot: 1, zelle, rb: true, ersetzen: false, noten: [{ schritt: 4, durchlauf: 0, ton: 40, vel: 90, schritte: 1 }] });
   assert.deepEqual(b.weg, ['x']);
   assert.deepEqual(b.dazu, [{ beat: 1.0, laenge: 0.125, ton: 40, vel: 100 }]);
 });
-test('replace clears the cell once', () => {
-  const zelle = Z({ noten: [N('x', 1.0), N('y', 1.5)] });
-  const b = flushBefehl({ spur_id: 's', slot: 2, zelle, rb: true, leeren: true, noten: [{ schritt: 0, durchlauf: 0, ton: 36, vel: 127, schritte: 2 }] });
-  assert.deepEqual([...b.weg].sort(), ['x', 'y']);
-  assert.deepEqual(b.dazu, [{ beat: 0, laenge: 0.375, ton: 36, vel: 127 }]);
+test('replace removes only the played range of the pass, whatever the pitch', () => {
+  const zelle = Z({ noten: [N('x', 1.0), N('y', 1.5), N('z', 0.25, 40)] });   // steps 4, 6 and 1
+  const b = flushBefehl({ spur_id: 's', slot: 2, zelle, rb: true, ersetzen: true, noten: [
+    { schritt: 4, durchlauf: 0, ton: 36, vel: 127, schritte: 2 }, { schritt: 5, durchlauf: 0, ton: 36, vel: 127, schritte: 1 }] });
+  assert.deepEqual([...b.weg], ['x']);                        // the range is steps 4..5: y (6) and z (1) stay
+  assert.equal(b.dazu.length, 2);
   assert.equal(b.spur_id, 's');
   assert.equal(b.slot, 2);
 });
+test('replace: a pass that played nothing removes nothing', () => {
+  const zelle = Z({ noten: [N('x', 1.0)] });
+  assert.equal(flushBefehl({ spur_id: 's', slot: 1, zelle, rb: true, ersetzen: true, noten: [] }), null);
+});
+test('replace: every pass of the flush has its own range', () => {
+  const zelle = Z({ noten: [N('a', 0.25, 40), N('b', 0.5, 40), N('c', 1.0, 40), N('d', 1.5, 40)] });   // steps 1, 2, 4, 6
+  const b = flushBefehl({ spur_id: 's', slot: 1, zelle, rb: false, ersetzen: true, noten: [
+    { schritt: 1, durchlauf: 0, ton: 41, vel: 90, schritte: 1 }, { schritt: 6, durchlauf: 1, ton: 41, vel: 90, schritte: 1 }] });
+  assert.deepEqual([...b.weg].sort(), ['a', 'd']);            // two ranges of one step each; b and c lie between them and stay
+});
+test('a note with a versatz carries it into the cell; no versatz writes no field', () => {
+  const b = flushBefehl({ spur_id: 's', slot: 1, zelle: Z(), rb: false, ersetzen: false, noten: [
+    { schritt: 2, durchlauf: 0, ton: 40, vel: 90, schritte: 1, versatz: -30 }, { schritt: 3, durchlauf: 0, ton: 40, vel: 90, schritte: 1 }] });
+  assert.equal(b.dazu[0].versatz, -30);
+  assert.ok(!('versatz' in b.dazu[1]));
+});
+test('spieleTakeNach replays the groups over the base in order; inhaltsUnterschied matches by content, not by id', () => {
+  const zelle = Z({ noten: [N('x', 1.0, 40)] });
+  const gruppen = [{ ersetzen: false, noten: [{ schritt: 1, durchlauf: 0, ton: 41, vel: 90, schritte: 1 }] },
+    { ersetzen: true, noten: [{ schritt: 4, durchlauf: 0, ton: 42, vel: 90, schritte: 1 }] }];   // the second one replaces step 4
+  const r = spieleTakeNach({ spur_id: 's', slot: 1, zelle, rb: false, gruppen });
+  assert.deepEqual(r.map((n) => n.ton).sort(), [41, 42]);
+  const d = inhaltsUnterschied([{ id: 'p', ...r[0] }, { id: 'q', ...r[1] }], r.slice(0, 1));
+  assert.equal(d.nurA.length, 1);
+  assert.equal(d.nurB.length, 0);
+});
 test('rb keeps the later of two notes on one step', () => {
-  const b = flushBefehl({ spur_id: 's', slot: 1, zelle: Z(), rb: true, leeren: false, noten: [
+  const b = flushBefehl({ spur_id: 's', slot: 1, zelle: Z(), rb: true, ersetzen: false, noten: [
     { schritt: 3, durchlauf: 0, ton: 36, vel: 100, schritte: 1 }, { schritt: 3, durchlauf: 0, ton: 38, vel: 100, schritte: 1 }] });
   assert.equal(b.dazu.length, 1);
   assert.equal(b.dazu[0].ton, 38);
 });
 test('bk keeps other pitches on the step', () => {
   const zelle = Z({ noten: [N('x', 1.0, 36), N('y', 1.0, 40)] });
-  const b = flushBefehl({ spur_id: 's', slot: 1, zelle, rb: false, leeren: false, noten: [
+  const b = flushBefehl({ spur_id: 's', slot: 1, zelle, rb: false, ersetzen: false, noten: [
     { schritt: 4, durchlauf: 0, ton: 36, vel: 64, schritte: 1 }, { schritt: 4, durchlauf: 0, ton: 43, vel: 64, schritte: 1 },
     { schritt: 4, durchlauf: 0, ton: 43, vel: 70, schritte: 1 }] });
   assert.deepEqual(b.weg, ['x']);
@@ -65,7 +92,7 @@ test('bk keeps other pitches on the step', () => {
   assert.equal(b.dazu.find((n) => n.ton === 43).vel, 70);
 });
 test('nothing to write gives null', () => {
-  assert.equal(flushBefehl({ spur_id: 's', slot: 1, zelle: Z(), rb: true, leeren: false, noten: [] }), null);
+  assert.equal(flushBefehl({ spur_id: 's', slot: 1, zelle: Z(), rb: true, ersetzen: false, noten: [] }), null);
 });
 test('flush is due one beat before the seam', () => {
   assert.equal(FLUSH_REST_BEATS, 1);

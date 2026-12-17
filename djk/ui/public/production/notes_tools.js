@@ -19,10 +19,10 @@ const ENDE_ABSTAND = 1 / 64;
 const innen = (n, grenze) => n.beat >= 0 && n.beat < grenze;
 
 // Grid position k (0, 1, 2 ...) with swing in percent: the positions are taken in pairs, the second of a pair lies at pair start + 2 * raster * swing / 100.
-const stelle = (k, raster, swing) => (k % 2 === 0 ? k * raster : (k - 1) * raster + (2 * raster * swing) / 100);
+export const stelle = (k, raster, swing) => (k % 2 === 0 ? k * raster : (k - 1) * raster + (2 * raster * swing) / 100);
 
 // The nearest grid position of a beat below `grenze` (a tie goes to the earlier one; a position at or behind the end is not a candidate: the note takes the last one before it).
-function naechste(beat, raster, swing, grenze) {
+export function naechste(beat, raster, swing, grenze) {
   const basis = Math.floor(beat / raster + EPS);
   let best = null;
   for (let k = Math.max(0, basis - 2); k <= basis + 2; k++) {

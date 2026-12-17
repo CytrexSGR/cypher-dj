@@ -43,6 +43,7 @@
   },
   "werte": {
     "quelle": {"abschnitt": "1.4", "liste": ["andreas", "cypher", "leitstand", "erzeuger", "werkstatt", "pruefstand"]},
+    "mitschnitt_abgriff": {"abschnitt": "4.9", "liste": ["strom1", "strom_summe", "container/1", "container/2", "container/3", "container/4", "master"]},
     "politik": {"abschnitt": "4", "codes": {"0": "musik", "1": "zustand", "2": "raster", "3": "takt"}},
     "politik_teil": {"abschnitt": "4.3", "codes": {"0": "musik", "1": "zustand"}},
     "form": {"abschnitt": "4.3", "codes": {"0": "linear", "1": "s_kurve"}},
@@ -57,7 +58,7 @@
     "auto_ziel": {"abschnitt": "4.11", "liste": ["fader", "pan", "mute", "solo"]},
     "urteil": {"abschnitt": "4.5", "liste": ["ok"]},
     "led_zustand": {"abschnitt": "4.7", "codes": {"0": "aus", "1": "an", "2": "blinkt", "3": "blinkt_schnell"}},
-    "erz_parameter": {"abschnitt": "4.8", "codes": {"0": "begin", "1": "end", "2": "speed", "3": "halbton", "4": "cut", "5": "attack", "6": "release", "7": "halten", "8": "laenge_beats", "16": "regler", "128": "cc"}, "notiz": "regler and cc are the first code of a range: 16 + (n - 1) for knob n (1..64, wert 0..1) of a graph stream, 128 + c for MIDI CC c (0..127, wert 0..1 sent as round(wert * 127)) of a MIDI stream; the core applies at most 4 of them per event, at the sample of the event before its note"},
+    "erz_parameter": {"abschnitt": "4.8", "codes": {"0": "begin", "1": "end", "2": "speed", "3": "halbton", "4": "cut", "5": "attack", "6": "release", "7": "halten", "8": "laenge_beats", "16": "regler", "80": "pan", "81": "cutoff", "82": "resonance", "83": "hcutoff", "84": "hresonance", "85": "bandf", "86": "bandq", "87": "lpenv", "88": "lpattack", "89": "lpdecay", "90": "lpsustain", "91": "lprelease", "92": "ftype", "93": "shape", "94": "distort", "95": "crush", "96": "coarse", "97": "decay", "98": "sustain", "99": "room", "100": "delay", "101": "gain", "102": "accelerate", "103": "loop", "104": "loop_begin", "105": "loop_end", "106": "nudge", "107": "variante", "128": "cc"}, "notiz": "regler and cc are the first code of a range: 16 + (n - 1) for knob n (1..64, wert 0..1) of a graph stream, 128 + c for MIDI CC c (0..127, wert 0..1 sent as round(wert * 127)) of a MIDI stream; the core applies at most 4 of them per event, at the sample of the event before its note. 80..107 are the kit sound codes of a Strudel stream (drum rack, ADR 024 amendment 2026-12): the names are the Strudel hap keys after alias resolution (loop_begin = loopBegin, loop_end = loopEnd), 107 (variante) is a wire flag; 108..111 are reserved, 16..79 and 128..255 stay the instrument ranges. A core that does not know a code skips the pair"},
     "erz_modus": {"abschnitt": "4.8", "codes": {"66": "B"}},
     "status": {"abschnitt": "5.1", "codes": {"1": "angenommen", "2": "gestartet", "3": "fertig", "4": "verspaetet_verworfen", "5": "verspaetet_ausgefuehrt", "6": "abgelehnt", "7": "abgebrochen", "8": "storniert"}},
     "status_stand": {"abschnitt": "5.1", "codes": {"1": "wartet", "2": "laeuft"}},
@@ -314,6 +315,17 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [0, 10], "notiz": "the instrument stream that plays the keys of all midi_ein places: 0 = none, 2, 3, 5, 6, 7, 9, 10 (contract/streams.ts); 1, 4 and 8 are refused with ausserhalb_bereich"}]},
+    {"adresse": "/k/live/klick", "typen": ",hsidi", "abschnitt": "4.7", "richtung": "an_kern", "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "an", "typ": "i", "einheit": "schalter", "bereich": [0, 1], "notiz": "1 on, 0 off"},
+      {"name": "ab_beat", "typ": "d", "einheit": "beat", "bereich": [0, null], "notiz": "core beat; takte 0: the first click is on the first whole core beat at or after it; takte > 0: the beat the count-in ends on (no click on it)"},
+      {"name": "takte", "typ": "i", "einheit": "anzahl", "bereich": [0, 16], "notiz": "0 = the continuous click; 1..16 = a count-in of that many bars (n beats each, /k/taktart) that ends exactly before ab_beat"}]},
+    {"adresse": "/k/live/pads", "typen": ",hsii", "abschnitt": "4.7", "richtung": "an_kern", "schwanz": {"typen": "iii", "notiz": "0 to 16 triples (ton, spur, ton_ziel): input note 0..127; spur 1..128 = a project track with note 0..127 played on it, spur 129..144 = the kit of stream 1..16 (spur - 128) with the pad note 0..255 of its kit played as a pad hit (rack W3-C; the off plays nothing); an empty tail clears the map of (port, kanal)"}, "felder": [
+      {"name": "id", "typ": "h", "einheit": "kennung"},
+      {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
+      {"name": "port", "typ": "i", "einheit": "code", "bereich": [1, 8], "notiz": "1..8 midi_ein_1..8 (port + 1, like /e/note quelle)"},
+      {"name": "kanal", "typ": "i", "einheit": "nummer", "bereich": [1, 16]}]},
     {"adresse": "/k/latenz", "typen": ",hssi", "abschnitt": "4.7", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
@@ -346,12 +358,16 @@
       {"name": "cc", "typ": "i", "einheit": "nummer"},
       {"name": "beat", "typ": "d", "einheit": "beat"},
       {"name": "wert", "typ": "f", "einheit": "anteil", "bereich": [0, 1]}]},
-    {"adresse": "/k/loop/rec", "typen": ",hsisi", "abschnitt": "4.9", "richtung": "an_kern", "felder": [
+    {"adresse": "/erz/pad", "typen": ",iif", "abschnitt": "4.8", "richtung": "an_kern", "felder": [
+      {"name": "strom", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
+      {"name": "note", "typ": "i", "einheit": "note", "bereich": [0, 255], "notiz": "the pad of the kit of the stream; from 128 on the additional kit <b> of kit:<a>+<b>, as in /erz/ev"},
+      {"name": "velocity", "typ": "f", "einheit": "anteil", "bereich": [0, 1]}]},
+    {"adresse": "/k/loop/rec", "typen": ",hsiss", "abschnitt": "4.9", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "beats", "typ": "i", "einheit": "beats", "notiz": "1 to 12, 14, 16, 18, 20, 22, 24, 28 or 32 (time signature phase 2; until then 1, 2, 4, 8, 16 or 32); the list does not depend on the meter, the page offers the useful ones"},
       {"name": "name", "typ": "s", "einheit": "text"},
-      {"name": "summe", "typ": "i", "einheit": "code", "bereich": [0, 1], "notiz": "0: stream buffer 1 before trim; 1: sum of stream buffers 1+2+3 before trim"}]},
+      {"name": "abgriff", "typ": "s", "einheit": "text", "werte": "mitschnitt_abgriff", "notiz": "strom1: stream buffer 1 before trim; strom_summe: sum of stream buffers 1+2+3 before trim; container/1..4: the strip of container n before the crossfader (A..D); master: the master after the limiter, with the playback delay compensation"}]},
     {"adresse": "/k/fx", "typen": ",hsiidddddi", "abschnitt": "4.10", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
@@ -493,7 +509,7 @@
       {"name": "id", "typ": "h", "einheit": "kennung"},
       {"name": "quelle", "typ": "s", "einheit": "text", "werte": "quelle"},
       {"name": "spur", "typ": "s", "einheit": "text", "notiz": "project track id of a machine track, max 32 chars"},
-      {"name": "param", "typ": "i", "einheit": "nummer", "bereich": [0, 63], "notiz": "device parameter index on that track: the RB_PARAMETER index on an rb338 track, k<n> minus 1 on a takt16 or lowline track"},
+      {"name": "param", "typ": "i", "einheit": "nummer", "bereich": [0, 63], "notiz": "device parameter index on that track: the RB_PARAMETER index on an rb338 track, k<n> minus 1 on a takt16, lowline or rawline track"},
       {"name": "wert", "typ": "f", "einheit": "faktor", "bereich": [0, 1], "notiz": "live value, applied at once; no project write, no undo step, no event"}]},
     {"adresse": "/k/rec/spur", "typen": ",hsiiiii", "abschnitt": "4.12", "richtung": "an_kern", "felder": [
       {"name": "id", "typ": "h", "einheit": "kennung"},
@@ -625,6 +641,15 @@
       {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [1, 8], "notiz": "1..8 midi_ein_1..8 (port + 1)"},
       {"name": "ton", "typ": "i", "einheit": "zahl", "bereich": [0, 127]},
       {"name": "vel", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "0 = note off (a 0x80 is sent as 0)"},
+      {"name": "sample", "typ": "h", "einheit": "sample"},
+      {"name": "beat", "typ": "d", "einheit": "beat"}]},
+    {"adresse": "/e/pad", "typen": ",iiiiiihd", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [
+      {"name": "quelle", "typ": "i", "einheit": "code", "bereich": [1, 8], "notiz": "1..8 midi_ein_1..8 (port + 1)"},
+      {"name": "kanal", "typ": "i", "einheit": "nummer", "bereich": [1, 16]},
+      {"name": "ton", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "the note of the pad as played"},
+      {"name": "vel", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "0 = note off"},
+      {"name": "spur", "typ": "i", "einheit": "nummer", "bereich": [1, 128], "notiz": "the project track the hit went to"},
+      {"name": "ton_ziel", "typ": "i", "einheit": "zahl", "bereich": [0, 127], "notiz": "the note played on that track; for an off the one its on used"},
       {"name": "sample", "typ": "h", "einheit": "sample"},
       {"name": "beat", "typ": "d", "einheit": "beat"}]},
     {"adresse": "/e/seitenziel", "typen": ",siihd", "abschnitt": "5.8", "richtung": "vom_kern", "felder": [

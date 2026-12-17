@@ -3,7 +3,6 @@
 #werkbank .w-leer[hidden] { display: none; }
 #werkbank .w-leer-text { margin: 0; color: var(--dim); max-width: 60ch; }
 #werkbank .w-vorlagen, #werkbank .w-leer-zeile { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-#werkbank .w-vorlage { font-weight: 700; }
 
 /* Shelf strip (task 10): header row and a row of cards, like the mockup (.shelf, .cards, .card). Tabs MODULES and LOOPS (sampler A1 task 5). */
 #werkbank .w-regal-kopf { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -29,7 +28,7 @@
 #werkbank .w-regal .w-lbl-klein { margin-left: auto; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--dim); }
 #werkbank .w-regal .w-lbl-klein[hidden], #werkbank .w-regal .w-scheiben[hidden] { display: none; }
 #werkbank .w-karte.schnitt { cursor: default; }
-#werkbank .w-schnitt-knopf { display: block; margin-top: 6px; font-size: 11px; font-weight: 700; }
+#werkbank .w-schnitt-knopf { display: block; margin-top: 6px; }   /* only place; the key is the master (bedien/key.css) */
 #werkbank .w-schnitt-knopf:disabled { cursor: not-allowed; }
 #werkbank .w-karten-leer { color: var(--dim); font-size: 11px; }
 #werkbank .w-karte.schnitt.stumm b, #werkbank .w-karte.schnitt.stumm span { opacity: .55; }
@@ -41,8 +40,6 @@
 #werkbank .w-karte-knoepfe { position: absolute; left: 8px; bottom: 6px; display: flex; gap: 4px; }
 #werkbank .w-karte-knoepfe.name { right: 8px; }
 #werkbank .w-karte-knoepfe .w-karte-name { margin-top: 0; font-size: 11px; }
-#werkbank .w-karte-knopf { font-size: 10px; font-weight: 700; padding: 1px 6px; color: var(--dim); }
-#werkbank .w-karte-knopf:hover { color: inherit; }
 #werkbank .w-karte.offen:disabled { opacity: 1; }
 
 /* Tab SAMPLES (sample player stage 1): a folder browser inside the shelf. Everything here is prefixed w-smp- (w-karte* is styled by regal.css AND dock.css). */
@@ -58,8 +55,7 @@
 #werkbank .w-smp-krume { font-size: 11px; background: none; border: 0; padding: 0 2px; color: inherit; cursor: pointer; text-decoration: underline dotted; }
 #werkbank .w-smp-trenner { color: var(--dim); font-size: 11px; }
 /* the search field leads the header: a folder can hold thousands of files */
-#werkbank .w-smp-suche { order: -1; width: 340px; height: 26px; padding: 0 10px; font-size: 13px; box-sizing: border-box; color: inherit; background: var(--panel2); border: 1px solid var(--dim); border-radius: 4px; outline: none; }
-#werkbank .w-smp-suche::placeholder { color: var(--dim); opacity: 1; }
+#werkbank .w-smp-suche { order: -1; width: 340px; --feld-hoehe: 26px; --feld-schrift: 13px; --feld-pad-x: 10px; --feld-eingabe-pad-x: 10px; }
 #werkbank .w-smp-suche:focus { border-color: var(--accent, currentColor); }
 #werkbank .w-smp-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-color: var(--line) transparent; scrollbar-width: thin; outline: none; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); }
 #werkbank .w-smp-liste:focus-visible { border-color: var(--accent, currentColor); }
@@ -72,7 +68,7 @@
 #werkbank .w-smp-ordner .w-smp-name { font-weight: 700; }
 #werkbank .w-smp-ort { flex: 0 1 30%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 11px; }
 #werkbank .w-smp-groesse { flex: none; min-width: 56px; text-align: right; white-space: nowrap; color: var(--dim); font-size: 11px; }
-#werkbank .w-smp-knopf { flex: none; font-size: 10px; font-weight: 700; padding: 1px 8px; }
+#werkbank .w-smp-knopf { flex: none; }
 #werkbank .w-smp-knopf:disabled { cursor: not-allowed; }
 #werkbank .w-smp-leer, #werkbank .w-smp-mehr { padding: 8px; color: var(--dim); font-size: 11px; }
 
@@ -88,7 +84,7 @@
 #werkbank .w-ins-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 #werkbank .w-ins-info, #werkbank .w-ins-groesse { flex: none; color: var(--dim); font-size: 11px; white-space: nowrap; }
 #werkbank .w-ins-groesse { min-width: 56px; text-align: right; }
-#werkbank .w-ins-knopf { flex: none; font-size: 10px; font-weight: 700; padding: 1px 8px; }
+#werkbank .w-ins-knopf { flex: none; }
 #werkbank .w-ins-knopf:disabled { cursor: not-allowed; }
 #werkbank .w-ins-blenden { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 0 0 4px; font-size: 10px; color: var(--dim); }
 #werkbank .w-ins-blende { display: inline-flex; align-items: center; gap: 4px; }
@@ -106,8 +102,7 @@
 #werkbank .w-kat-modus > .w-smp { flex: 1 1 auto; }
 #werkbank .w-kat { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 6px; }
 #werkbank .w-kat-kopf { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-#werkbank .w-kat-suche { width: 340px; height: 26px; padding: 0 10px; font-size: 13px; box-sizing: border-box; color: inherit; background: var(--panel2); border: 1px solid var(--dim); border-radius: 4px; outline: none; }
-#werkbank .w-kat-suche::placeholder { color: var(--dim); opacity: 1; }
+#werkbank .w-kat-suche { width: 340px; --feld-hoehe: 26px; --feld-schrift: 13px; --feld-pad-x: 10px; --feld-eingabe-pad-x: 10px; }
 #werkbank .w-kat-suche:focus { border-color: var(--accent, currentColor); }
 #werkbank .w-kat-knoepfe { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 #werkbank .w-kat-knopf { font-size: 11px; font-weight: 700; padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--dim); cursor: pointer; }
@@ -163,12 +158,10 @@
 
 /* One search over everything (media browser B4): the field above the tabs, the grouped hits in place of the tab content. Prefix w-such-. */
 #werkbank .w-such-kopf { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex: none; }
-#werkbank .w-such-feld { width: 340px; max-width: 100%; height: 26px; padding: 0 10px; font-size: 13px; box-sizing: border-box; color: inherit; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; }
-#werkbank .w-such-feld::placeholder { color: var(--dim); opacity: 1; }
+#werkbank .w-such-feld { width: 340px; max-width: 100%; --feld-hoehe: 26px; --feld-schrift: 13px; --feld-pad-x: 10px; --feld-eingabe-pad-x: 10px; }
 #werkbank .w-such-feld:focus { border-color: var(--accent, currentColor); }
-#werkbank .w-such-passt { font-size: 11px; font-weight: 700; padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--dim); cursor: pointer; }
-#werkbank .w-such-passt.an { color: inherit; border-color: var(--accent, currentColor); }
-#werkbank .w-such-passt:disabled { opacity: .5; cursor: not-allowed; border-style: dashed; }
+#werkbank .w-such-passt { --farbe: var(--accent, #2fd6c3); }   /* the look is the key master (.tb); only its area colour is set */
+#werkbank .w-such-passt:disabled { cursor: not-allowed; border-style: dashed; }
 #werkbank .w-karten[hidden], #werkbank .w-such-host[hidden] { display: none; }
 #werkbank .w-such-host { max-height: 260px; overflow-y: auto; overflow-x: hidden; scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
 #werkbank .w-such-host.w-such-innen { flex: 1 1 auto; min-height: 0; max-height: none; }

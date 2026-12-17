@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -37,7 +38,7 @@ test('vox schema: aktion enum of four, takes with region/von_s/bis_s/takt/dehnen
   assert.deepEqual(p.schneiden.enum, ['wort', 'pause', 'raster']);
   assert.deepEqual(Object.keys(p.takes.items.properties).sort(), ['bis_s', 'dehnen', 'region', 'takt', 'von_s']);
   assert.deepEqual(x.inputSchema.required, ['aktion']);
-  assert.match(x.description, /transkript_fehlt/);
+  assert.match(voll(x), /transkript_fehlt/);
 });
 
 test('vox transkript: POST /vox/transkript, the answer is the compact text of the route', async (t) => {

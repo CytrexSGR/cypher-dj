@@ -61,7 +61,7 @@ test('fields_bekannt.mjs: the rule of the deaf fields has no imports (the page s
   const { taubeFelder, BEKANNT_MIDI, BEKANNT_KIT } = await import('../src/fields_bekannt.mjs');
   assert.ok(BEKANNT_MIDI.has('clip') && BEKANNT_MIDI.has('legato') && BEKANNT_KIT.has('clip'));
   assert.deepEqual(taubeFelder(['room', 'clip', 'lpf', 'room', '_slices', 's'], true), ['lpf', 'room']);
-  assert.deepEqual(taubeFelder(['unit', 'speed', 'delay'], false), ['delay'], 'unit belongs to a kit sound; speed is a kit field');
+  assert.deepEqual(taubeFelder(['unit', 'speed', 'delay', 'roomsize'], false), ['roomsize'], 'unit belongs to a kit sound; speed is a kit field; delay is a send since W2-G');
   assert.deepEqual(taubeFelder(['speed', 'unit'], true), ['speed', 'unit'], 'on an instrument stream speed and unit are deaf');
 });
 

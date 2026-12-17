@@ -1,5 +1,6 @@
 // Which kits a project names (browser plan 5). Pure, no I/O: a kit is named by a device { art: 'intern', name: 'kit', kit: <name> } on an instrument
-// track or on a rack member (project/model.ts KitGeraet). The walk looks at every object of the project, so a device in a place added later is found too.
+// track or on a rack member (project/model.ts KitGeraet), or by an entry of `strom_kits` (kit_stream.ts, the kit a stream played). The walk looks at
+// every object of the project, so a device in a place added later is found too.
 
 const istKitGeraet = (x: unknown): x is { art: 'intern'; name: 'kit'; kit: string } =>
   typeof x === 'object' && x !== null && (x as { art?: unknown }).art === 'intern' && (x as { name?: unknown }).name === 'kit' &&
@@ -9,7 +10,16 @@ function geh(x: unknown, f: (g: { kit: string }) => void): void {
   if (Array.isArray(x)) { for (const e of x) geh(e, f); return; }
   if (typeof x !== 'object' || x === null) return;
   if (istKitGeraet(x)) f(x);
-  for (const v of Object.values(x)) geh(v, f);
+  for (const [k, v] of Object.entries(x)) {
+    if (k === 'strom_kits' && typeof v === 'object' && v !== null && !Array.isArray(v)) {   // each entry is a reference; the accessor writes back into the map
+      const karte = v as Record<string, unknown>;
+      for (const s of Object.keys(karte)) {
+        if (typeof karte[s] === 'string') f({ get kit() { return karte[s] as string; }, set kit(n: string) { karte[s] = n; } });
+      }
+      continue;
+    }
+    geh(v, f);
+  }
 }
 
 /** Unique kit names the project uses, in order of first appearance. */

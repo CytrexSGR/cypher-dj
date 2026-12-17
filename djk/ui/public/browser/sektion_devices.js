@@ -3,8 +3,8 @@
 // host (aendere, fuegePluginEin); other views list the rows and say where to place them.
 import { baueAbschnitt } from './abschnitt.js';
 import { GERAET_TYP, geraetNutzlast, instrumentBefehl, effektBefehl } from '../production/drag.js';
-import { eintraege, geraeteHtml, filterHtml, geraetKey, pluginZeilenHtml, pluginNutzlast, pluginGrund, pluginSpurBefehl, nachlesenNach } from '../production/devices_browser.js';
-import { leseAchse, beiAchse } from '../instrument_groups.js';
+import { eintraege, geraeteHtml, filterHtml, geraetKey, markiereAchse, pluginZeilenHtml, pluginNutzlast, pluginGrund, pluginSpurBefehl, nachlesenNach } from '../production/devices_browser.js';
+import { leseAchse, merkeAchse, beiAchse, offenLesen, merkeOffen, istOffen, zuletztLesen, merkeZuletzt } from '../instrument_groups.js';
 import { FAVORITEN_SLUG as FAVORITEN, ZULETZT_SLUG } from '../usage.js';
 import { postenVonGeraet } from '../collections.js';
 import { zeigeKollektionsMenue } from './kollektion_menue.js';
@@ -54,8 +54,9 @@ export async function entsperre(host, id) {
 }
 
 const el = (tag, klasse, text) => { const e = document.createElement(tag); if (klasse) e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
+const gefahr = (b) => { b.classList.add('tb-gefahr'); return b; };   // REMOVE, CLEAR, DELETE: one function, one colour (key.css)
 const taste = (text, titel, fn) => {
-  const b = el('button', 'b-taste', text);
+  const b = el('button', 'b-taste tb tb-klein', text);
   b.type = 'button'; b.title = titel;
   b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
   return b;
@@ -64,10 +65,10 @@ const taste = (text, titel, fn) => {
 export function baueGeraeteAbschnitt(host, dienste = {}) {
   const a = baueAbschnitt({ id: 'geraete', titel: 'INSTRUMENTS AND EFFECTS', offen: false });
   const kannPlatzieren = typeof host.aendere === 'function';
-  let katalog = null, achse = leseAchse(), koll = [], filter = 'alle', plugins = [], pfade = null, pluginsDa = true;
+  let katalog = null, achse = leseAchse(), suchText = '', zeigeAlle = false, koll = [], filter = 'alle', plugins = [], pfade = null, pluginsDa = true;
   try { filter = globalThis.localStorage?.getItem(FILTER_SPEICHER) || 'alle'; } catch { /* no storage: All */ }
 
-  const teilG = el('div', 'b-geraete'), kopf = el('div', 'b-plugin-kopf'), stand = el('div', 'b-bib-stand'), plListe = el('ul', 'geraete-liste plugin-liste');
+  const teilG = el('div', 'b-geraete'), geraeteKopf = el('div', 'geraete-kopf'), geraeteSuche = el('input', 'geraete-suche'), achsKnoepfe = el('span', 'geraete-achse'), kopf = el('div', 'b-plugin-kopf'), stand = el('div', 'b-bib-stand'), plListe = el('ul', 'geraete-liste plugin-liste');
   const pfadKopf = el('div', 'b-untertitel', 'PLUGIN PATHS'), pfadListe = el('div', 'b-pfade'), pfadAdd = taste('ADD PLUGIN FOLDER', 'Search a folder for plugins as well', (b) => aus(b, hinzu));
   const suche = el('input', 'b-name'), format = el('select', 'plugin-format'), rescan = taste('RESCAN', 'Scan the plugin folders again', (b) => aus(b, scanne));
   suche.type = 'search'; suche.placeholder = 'Search plugins'; suche.setAttribute('aria-label', 'Search plugins');
@@ -75,6 +76,19 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
   format.setAttribute('aria-label', 'Plugin format');
   for (const [v, t] of [['', 'All'], ['vst3', 'VST3'], ['lv2', 'LV2']]) { const o = el('option', '', t); o.value = v; format.append(o); }
   kopf.append(suche, format, rescan);
+  // the search field and the Type / Role switch of the instruments live outside the redrawn list, so the field keeps the focus
+  geraeteSuche.type = 'search'; geraeteSuche.placeholder = 'Search instruments'; geraeteSuche.setAttribute('aria-label', 'Search instruments'); geraeteSuche.autocomplete = 'off';
+  geraeteSuche.addEventListener('click', (e) => e.stopPropagation());
+  geraeteSuche.addEventListener('input', () => { suchText = geraeteSuche.value; zeichneGeraete(); });
+  geraeteSuche.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && geraeteSuche.value !== '') { e.preventDefault(); geraeteSuche.value = ''; suchText = ''; zeichneGeraete(); } });
+  achsKnoepfe.setAttribute('role', 'group'); achsKnoepfe.setAttribute('aria-label', 'Group by');
+  for (const [v, t] of [['prinzip', 'Type'], ['rolle', 'Role']]) {
+    const b = el('button', 'geraete-achse-knopf', t); b.type = 'button'; b.dataset.achse = v;
+    b.addEventListener('click', (e) => { e.stopPropagation(); merkeAchse(v); });   // the page-wide listener below redraws
+    achsKnoepfe.append(b);
+  }
+  geraeteKopf.append(geraeteSuche, achsKnoepfe);
+  markiereAchse(achsKnoepfe, achse);
 
   async function aus(b, fn) {
     b.disabled = true;
@@ -87,7 +101,9 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
     if (!katalog) return;
     if (filter !== 'alle' && !koll.some((c) => c.slug === filter)) filter = 'alle';
     const keys = filter === 'alle' ? null : koll.find((c) => c.slug === filter)?.keys ?? new Set();
-    teilG.innerHTML = filterHtml(koll, filter) + geraeteHtml(katalog, achse, { zeigen: keys ? (e) => keys.has(geraetKey(e)) : undefined, favoriten: favoriten(), stern: true });
+    teilG.innerHTML = filterHtml(koll, filter) + geraeteHtml(katalog, achse, { zeigen: keys ? (e) => keys.has(geraetKey(e)) : undefined, favoriten: favoriten(), stern: true,
+      suche: suchText, zeigeAlle, offen: offenLesen(achse), zuletzt: zuletztLesen() });
+    markiereAchse(achsKnoepfe, achse);
     if (!kannPlatzieren) for (const li of teilG.querySelectorAll?.('[data-geraet-i]') ?? []) { li.draggable = false; li.title = 'Open PRODUCTION to place devices'; }
   }
   async function ladeKoll() {
@@ -111,6 +127,12 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
   teilG.addEventListener('click', async (e) => {
     const chip = e.target.closest?.('[data-filter]');
     if (chip) { filter = chip.dataset.filter; try { globalThis.localStorage?.setItem(FILTER_SPEICHER, filter); } catch { /* only now */ } zeichneGeraete(); return; }
+    const gruppe = e.target.closest?.('[data-gruppe]');
+    if (gruppe && !e.target.closest?.('[data-stern]')) {   // fold a group (while searching every group with a hit is open)
+      if (suchText.trim() === '') { const id = gruppe.dataset.gruppe; merkeOffen(achse, id, !istOffen(offenLesen(achse), id)); zeichneGeraete(); }
+      return;
+    }
+    if (e.target.closest?.('[data-alle]')) { zeigeAlle = !zeigeAlle; zeichneGeraete(); return; }
     const stern = e.target.closest?.('[data-stern]');
     if (!stern) return;
     e.stopPropagation();
@@ -126,9 +148,9 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
     const li = e.target.closest?.('[data-geraet-i]');
     if (!li || !katalog || e.target.closest?.('[data-stern]')) return;
     if (!kannPlatzieren) { host.melde('Open PRODUCTION to place devices', true); return; }
-    const n = geraetNutzlast(eintraege(katalog, achse)[Number(li.dataset.geraetI)]);
+    const eintrag = eintraege(katalog, achse)[Number(li.dataset.geraetI)], n = geraetNutzlast(eintrag);
     if (!n) return;
-    if (n.ziel === 'spur_neu') { const r = instrumentBefehl(n); host.aendere(r.label, [r.befehl]); return; }
+    if (n.ziel === 'spur_neu') { if (eintrag.graph) merkeZuletzt(eintrag.graph); const r = instrumentBefehl(n); host.aendere(r.label, [r.befehl]); return; }
     const strang = [...(host.spurWahl?.() ?? [])][0];
     if (!strang) { host.melde('Select a track first (click its head), then double click the effect', true); return; }
     const r = effektBefehl(host.projekt?.()?.projekt, strang, n);
@@ -137,8 +159,9 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
   });
   teilG.addEventListener('dragstart', (e) => {
     const li = e.target.closest?.('[data-geraet-i]');
-    const n = kannPlatzieren && katalog ? geraetNutzlast(eintraege(katalog, achse)[Number(li?.dataset.geraetI)]) : null;
+    const eintrag = kannPlatzieren && katalog ? eintraege(katalog, achse)[Number(li?.dataset.geraetI)] : null, n = eintrag ? geraetNutzlast(eintrag) : null;
     if (!n) { e.preventDefault(); return; }
+    if (n.ziel === 'spur_neu' && eintrag.graph) merkeZuletzt(eintrag.graph);
     e.dataTransfer.setData(GERAET_TYP, JSON.stringify(n)); e.dataTransfer.effectAllowed = 'copy';
   });
   // right click: "Add to <collection>" (the same menu as the old list; in PRODUCTION this section is the only device list)
@@ -150,7 +173,11 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
     zeigeKollektionsMenue(host, posten, e.clientX, e.clientY);
   });
   // the page-wide grouping changed: redraw. The listener is removed again when the section is built anew (browser.js calls `ab`)
-  const abAchse = beiAchse((neu) => { if (katalog && a.wurzel.isConnected) { achse = neu; zeichneGeraete(); } });
+  const abAchse = beiAchse((neu) => { markiereAchse(achsKnoepfe, neu); if (katalog && a.wurzel.isConnected) { achse = neu; zeichneGeraete(); } });
+  teilG.addEventListener('keydown', (e) => {   // Enter or Space on a group head folds it
+    const gruppe = e.target.closest?.('[data-gruppe]');
+    if (gruppe && (e.key === 'Enter' || e.key === ' ') && suchText.trim() === '') { e.preventDefault(); const id = gruppe.dataset.gruppe; merkeOffen(achse, id, !istOffen(offenLesen(achse), id)); zeichneGeraete(); }
+  });
 
   // plugins: the old rows plus vendor, version and UNBLOCK
   function zeichnePlugins() {
@@ -211,7 +238,7 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
       const r = el('div', 'b-zeile b-pfad');
       const t = el('span', 'b-text', z.pfad); t.title = z.pfad;
       r.append(t, el('span', 'b-zusatz', z.text));
-      if (z.entfernbar) r.append(taste('REMOVE', 'Stop searching this folder (the files stay)', (b) => aus(b, async () => { const x = await entfernePluginOrdner(host, z.pfad); if (x.status === 'ok') { await ladePfade2(); await ladePlugins(); } return x; })));
+      if (z.entfernbar) r.append(gefahr(taste('REMOVE', 'Stop searching this folder (the files stay)', (b) => aus(b, async () => { const x = await entfernePluginOrdner(host, z.pfad); if (x.status === 'ok') { await ladePfade2(); await ladePlugins(); } return x; }))));
       pfadListe.append(r);
     }
   }
@@ -228,7 +255,7 @@ export function baueGeraeteAbschnitt(host, dienste = {}) {
     a.setze('inhalt');
     a.rumpf.textContent = '';
     teilG.textContent = 'Loading…';
-    a.rumpf.append(teilG, el('div', 'b-untertitel', 'PLUGINS'), kopf, stand, plListe, pfadKopf, pfadListe, pfadAdd);
+    a.rumpf.append(geraeteKopf, teilG, el('div', 'b-untertitel', 'PLUGINS'), kopf, stand, plListe, pfadKopf, pfadListe, pfadAdd);
     pfadKopf.hidden = pfadListe.hidden = pfadAdd.hidden = true;   // shown once the route answers
     await Promise.all([ladeKatalog(), ladePlugins(), ladePfade2()]);
   }

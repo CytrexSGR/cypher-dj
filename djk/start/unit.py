@@ -32,6 +32,16 @@ def setze(wert):
     return wert if EINFACH.fullmatch(wert) else '"' + wert + '"'
 
 
+def env_zeile(w):
+    """systemd Environment= value: NAME=value, the whole assignment in double quotes when the value is more than one plain word."""
+    if w.startswith('"') or "=" not in w:
+        return w
+    k, _, v = w.partition("=")
+    if EINFACH.fullmatch(v) or not v:
+        return w
+    return '"' + (k + "=" + v).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def exec_args(text, var, djk, home):
     """Zerlegt die ExecStart-Zeile zuerst (mit Platzhaltern), setzt danach ein: so zerfällt kein Wert."""
     aus = []
@@ -104,9 +114,12 @@ def baue(unit, dropin, var, djk, home, umgebungsdatei=None):
     if beschreibung:
         aus.append(f"--description={beschreibung}")
     for k, w in unit_eig + service:
+        w = fuelle(w, var, djk, home)   # filled first: the template names the file as @UMGEBUNG@
         if umgebungsdatei and k == "EnvironmentFile" and w.endswith("umgebung.env"):
-            w = "-" + umgebungsdatei   # a test instance: its own copy without the store variables (djk-start), not the owner's file
-        aus += ["-p", f"{k}={fuelle(w, var, djk, home)}"]
+            w = "-" + umgebungsdatei   # a test instance: its own umgebung.env (djk-start), not the owner's file
+        if k == "Environment":
+            w = env_zeile(w)
+        aus += ["-p", f"{k}={w}"]
     aus.append("--")
     aus += exec_args(exec_start, var, djk, home)
     return aus
@@ -129,6 +142,11 @@ def rendern(ziel, quelle, var):
             z = re.sub(r"^(ExecStart=)/usr/bin/node(?= )", lambda m: m.group(1) + setze(var["NODE"]), z)
         z = re.sub(r" ?@([A-Z_]+)@", lambda m: "" if not var[m.group(1)] else m.group(0), z)
         z = re.sub(r"  +", " ", z).rstrip()
+        if z.startswith("EnvironmentFile=") or z.startswith("Environment="):
+            # unit-file rules: EnvironmentFile= is the plain path; Environment= quotes the whole assignment
+            z = re.sub(r"@([A-Z_]+)@", lambda m: var[m.group(1)], z)
+            zeilen.append("Environment=" + env_zeile(z[len("Environment="):]) if z.startswith("Environment=") else z)
+            continue
         z = re.sub(r"@([A-Z_]+)@", lambda m: var[m.group(1)] if m.group(1) in ARG_VARS else setze(var[m.group(1)]), z)
         zeilen.append(z)
     os.makedirs(os.path.dirname(ziel) or ".", exist_ok=True)

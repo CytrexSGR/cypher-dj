@@ -46,6 +46,9 @@ const FRIST = zeitLimitMs(4 * 2 ** 30);
 export const entpacke = (zip: string, ziel: string, o?: Opt): Promise<ZipBericht> =>
   lauf(['entpacke', zip, ziel, ...grenzen(o)], FRIST, o?.signal) as Promise<ZipBericht>;
 
+/** What a zip holds at its top (kit.json, project.json) and how many files, nothing unpacked; the same limits as `entpacke`. */
+export const pruefeZip = (zip: string, o?: Opt): Promise<ZipBericht> => lauf(['pruefe', zip, ...grenzen(o)], FRIST, o?.signal) as Promise<ZipBericht>;
+
 /** Zips the tree under `ordner` into the new file `zip`; `ohne` are fnmatch patterns (a trailing "/" = a folder at any depth). */
 export const packe = (ordner: string, zip: string, o?: Opt & { ohne?: string[]; nur?: string[]; dazu?: [string, string][]; ersetze?: Record<string,
   string> }): Promise<ZipBericht> =>

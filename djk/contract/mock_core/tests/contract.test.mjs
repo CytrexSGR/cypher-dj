@@ -24,6 +24,8 @@ export function abweichungen(o, befehle, ausgaben) {
     if (`,${def.typen}` !== a.typen) fehler.push(`${a.adresse}: Typen ${def.typen} statt ${a.typen}`);
     const soll = a.felder.map((f) => f.name).join(' ');
     if (def.felder.join(' ') !== soll) fehler.push(`${a.adresse}: Felder "${def.felder.join(' ')}" statt "${soll}"`);
+    // a tail the stand-in table carries (def.schwanz) is the one of osc.json; /erz/ev keeps its bundle handling and has none in the table
+    if (def.schwanz && def.schwanz !== a.schwanz?.typen) fehler.push(`${a.adresse}: Schwanz ${def.schwanz} statt ${a.schwanz?.typen}`);
   }
   for (const [name, tab] of [['BEFEHLE', befehle], ['AUSGABEN', ausgaben]]) {
     for (const adresse of Object.keys(tab)) if (!gesehen.has(`${name}:${adresse}`)) fehler.push(`${adresse} in ${name}, fehlt in osc.json`);
@@ -34,6 +36,13 @@ export function abweichungen(o, befehle, ausgaben) {
 test('contract.mjs stimmt mit osc.json überein (Adressen, Typen, Feldnamen)', () => {
   assert.equal(osc.vertrag, 1);
   assert.deepEqual(abweichungen(osc, BEFEHLE, AUSGABEN), []);
+});
+
+test('/k/live/pads: the tail of the table is the triple of osc.json, and a wrong tail is reported', () => {
+  assert.equal(BEFEHLE['/k/live/pads'].schwanz, 'iii');
+  assert.equal(osc.adressen.find((a) => a.adresse === '/k/live/pads').schwanz.typen, 'iii');
+  const f = abweichungen(osc, { ...BEFEHLE, '/k/live/pads': { ...BEFEHLE['/k/live/pads'], schwanz: 'ii' } }, AUSGABEN);
+  assert.ok(f.includes('/k/live/pads: Schwanz ii statt iii'), f.join('\n'));
 });
 
 test('Fehlerfall: eine vertauschte Typ-Zeichenkette und ein fehlender Eintrag werden gemeldet', () => {

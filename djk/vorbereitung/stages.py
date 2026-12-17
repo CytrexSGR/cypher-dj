@@ -31,7 +31,7 @@ WELLE_CUE_VERSION = 1       # djk/cues/wave.ts VERSION of the .welle header
 WELLE_SEITE_VERSION = 1     # djk/ui/waveform.py header "DJKW" version
 EINS_MARKE = "erste_eins_stimmen"   # field of `raster` that the bar one rule of 2026-12-02 writes; there is no version field
 EINS_NACHTS = False         # task 7a (`--nur` of lauf_eins_ablage) is the precondition for True
-ABSCHNITTE_NACHTS = False   # a config value, not code: the quality of the sections is open (decision 3)
+ABSCHNITTE_NACHTS = True    # a config value, not code: the owner accepted the section detection on 2026-12-16
 FAEDEN = 4                  # torch threads of the analysis child: the measurements (store, 3 jobs) were made with 4
 
 KOSTEN = {"pruefen": 0.2, "analyse": 4.6, "eins": 0.5, "inhalt": 2.0, "welle_cue": 0.3, "welle_seite": 0.25, "abschnitte": 0.7, "render": 12.9}

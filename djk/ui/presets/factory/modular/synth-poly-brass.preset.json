@@ -5,9 +5,9 @@
  "geraet": "baukasten",
  "graph": "synth-poly",
  "werte": {
-  "knob1": 0.4696,
+  "knob1": 0.52573,
   "knob2": 0.1136,
-  "knob3": 0.5,
+  "knob3": 0.83333,
   "knob4": 0.3742,
   "knob5": 0.4753,
   "knob6": 0.3581,
@@ -18,7 +18,7 @@
   "knob11": 0.5,
   "knob12": 0.2857,
   "knob13": 0.5,
-  "knob14": 0.3,
+  "knob14": 0.16,
   "knob15": 0.0,
   "knob16": 0.4991,
   "knob17": 0.5,
@@ -55,7 +55,7 @@
  "tags": [
   "synth-poly"
  ],
- "notiz": "Measured by level and pitch on render, not yet heard (2026-11-11).",
+ "notiz": "Measured by level and pitch on render (2026-11-11); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Klang bleibt in den Tiefmitten stecken (62 % bei 200-500 Hz, Höhen nur 3 %): Filter zu geschlossen, die Sub-Oktave drückt zusätzlich; es fehlt der helle Bläserbiss, Töne wirken dumpf und verwaschen -> Cutoff 500 -> 700 Hz, Filter-Env-Tiefe 30 -> 50 st, Sub 0,15 -> 0,08.",
  "angelegt": "2026-11-11T00:00:00.000Z",
- "geaendert": "2026-11-11T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

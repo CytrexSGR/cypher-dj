@@ -19,8 +19,8 @@ from presets_basis import slug
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "ui" / "presets" / "factory" / "modular"
 NAMEN = {k[2]: k for k in K}
 GRAPH = "synth-greif2" if "--greif2" in sys.argv else "synth-greif"
-NOTIZ = ("Greif's knob values on the tables of Greif 2, for an A/B with Greif; measured by render, not heard yet (2026-11-16)."
-         if GRAPH == "synth-greif2" else "Measured by render, not heard yet (2026-11-16).")
+NOTIZ = ("Greif's knob values on the tables of Greif 2, for an A/B with Greif; measured by render (2026-11-16); auditioned by the owner 2026-12-16 (Hoerbank)."
+         if GRAPH == "synth-greif2" else "Measured by render (2026-11-16); auditioned by the owner 2026-12-16 (Hoerbank).")
 OFF, BEND, ASYM, SYNC = 0, 1, 2, 3
 
 # per-preset note that replaces NOTIZ on synth-greif (Pluck Stab: volume raised by hand on 2026-11-16, 70eb2b278; the script carries it since 2026-11-19)

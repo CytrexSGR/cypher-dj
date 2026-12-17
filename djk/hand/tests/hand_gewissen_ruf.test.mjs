@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 const LAGE = { uhr: { beat: 40, takt: 11, schlag: 1, bpm: 128 }, decks: [] };
@@ -58,6 +59,6 @@ test('G2 warte: a refused wait is the error as before and does not ask for the l
 
 test('G2 the tool text of warte names the line, its limit and its silences', async (t) => {
   const { c } = await aufbau(t, () => [200, { zeile: null }]);
-  const d = (await c.listTools()).tools.find((x) => x.name === 'warte').description;
+  const d = voll((await c.listTools()).tools.find((x) => x.name === 'warte'));
   for (const wort of ['more than twice the bars at which its role is overdue', 'once per 16 bars', 'gewissen lassen', 'closed fader', 'Stop Cypher']) assert.ok(d.includes(wort), wort);
 });

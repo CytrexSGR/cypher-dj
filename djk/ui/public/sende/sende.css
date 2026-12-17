@@ -1,0 +1,22 @@
+/* Broadcast page: 1920x1080 stage for OBS. Scenes use only these tokens. */
+:root {
+  --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  --sans: system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; }
+#rahmen { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; background: var(--bg); overflow: hidden; }
+#buehne { position: absolute; left: 0; top: 0; width: 1920px; height: 880px; overflow: hidden; background: var(--bg); }
+.schicht { position: absolute; inset: 0; opacity: 0; transition: opacity 250ms ease-in-out; }
+.schicht.an { opacity: 1; }
+#marke { position: absolute; left: 28px; top: 893px; z-index: 5; font: 600 22px var(--sans); letter-spacing: .04em; color: var(--dim);
+  padding: 4px 14px; background: color-mix(in srgb, var(--panel) 80%, transparent); border: 1px solid var(--line); border-radius: 999px; }
+#marke::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--kill); margin-right: 10px; vertical-align: -1px; }
+#zeile { position: absolute; left: 300px; right: 0; top: 880px; height: 64px; z-index: 5; display: flex; align-items: center; justify-content: center;
+  padding: 0 80px; font: 500 34px var(--sans); text-align: center; color: var(--text); opacity: 0; transition: opacity 300ms ease;
+  background: transparent; }
+#zeile.an { opacity: 1; }
+#baender { position: absolute; left: 0; top: 944px; width: 1920px; height: 136px; background: var(--panel); border-top: 1px solid var(--line); display: block; }
+
+/* bottom strip behind mark and caption */
+#rahmen::after { content: ""; position: absolute; left: 0; top: 880px; width: 1920px; height: 64px; background: var(--panel); border-top: 1px solid var(--line); z-index: 4; }

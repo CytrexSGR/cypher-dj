@@ -146,7 +146,7 @@ def graph_text():
 
 # ---- panel -------------------------------------------------------------------------------------------------------------------------
 FORMAT = {"amp_decay": ("raw", "s"), "filter_env": ("percent", None), "cutoff": ("percent", None), "resonance": ("percent", None),
-          "filter_decay": ("raw", "s"), "volume": ("raw", "x"), "pan": ("percent", None), "drive": ("percent", None),
+          "filter_decay": ("raw", "s"), "volume": ("percent", None), "pan": ("percent", None), "drive": ("percent", None),
           "detune": ("percent", None), "fm_depth": ("percent", None), "sub_level": ("percent", None), "noise_level": ("percent", None),
           "mod_rate": ("hz", None), "mod_depth": ("percent", None), "mod_shape": ("raw", None), "mod_division": ("raw", "beats")}
 

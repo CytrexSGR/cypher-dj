@@ -6,8 +6,8 @@ import { alsAntwort } from '../proj/area.ts';
 import { GRUND_TEXT } from '../../http/reasons.ts';
 import { PFAD, containerFrei } from '../../hand_operation.ts';
 import { istStromZeile } from '../../stream_alias.ts';
-import { plane, oeffnetKanal, beatZuMono, wirtRuf, stromVonZiel, MAX_TEILE, type Fahrt } from '../../track.ts';
-import { SZENE_NAME, SZENE_MAX_TAKTE, AUTO_ROTIERT, istAutomatisch, reglerFuerSzene, schreibeSzene, schreibeAutomatisch, allesStill, leseSzene, szeneDa, loescheSzene, listeSzenen, planeLaden, planeGraphen, type Szene, type SzeneKlang, type SzeneSpur } from '../../szene.ts';
+import { beatZuMono, wirtRuf, stromVonZiel, MAX_TEILE, type Fahrt } from '../../track.ts';
+import { SZENE_NAME, SZENE_MAX_TAKTE, AUTO_ROTIERT, istAutomatisch, reglerFuerSzene, schreibeSzene, schreibeAutomatisch, allesStill, leseSzene, szeneDa, loescheSzene, listeSzenen, planeLaden, planeGraphen, klingt, type Szene, type SzeneKlang, type SzeneSpur } from '../../szene.ts';
 import { AUFBAU_NAME, aufbauBlock, aufbauWarnung, aufbauDa, schreibeAufbau, leseAufbau, listeAufbauten, loescheAufbau, aufbauZumLaden, type Aufbau } from '../../setup.ts';
 import { aufbauOrdnerVorgabe } from '../../paths.ts';
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
@@ -48,8 +48,8 @@ export async function szeneSammeln(this: Oberflaeche): Promise<Szene> {
 }
 export async function szene(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   const aktion = d.aktion;
-  if (typeof aktion !== 'string' || !['sichern', 'ersetzen', 'laden', 'liste', 'zeige', 'loeschen'].includes(aktion)) {
-    return this.json(a, 400, { fehler: 'aktion', text: 'aktion: sichern, ersetzen, laden, liste, zeige or loeschen' });
+  if (typeof aktion !== 'string' || !['sichern', 'ersetzen', 'laden', 'liste', 'zeige', 'plan', 'loeschen'].includes(aktion)) {
+    return this.json(a, 400, { fehler: 'aktion', text: 'aktion: sichern, ersetzen, laden, liste, zeige, plan or loeschen' });
   }
   const offen = this.proj.zugang.offen();
   if (!offen || offen.projekt.live !== true) return this.json(a, 409, { fehler: 'kein_liveprojekt', text: 'live scenes belong to the open live project' });
@@ -75,6 +75,10 @@ export async function szene(this: Oberflaeche, d: Record<string, unknown>, a: ht
       return [g, { ...rest, ...(typeof patch_b64 === 'string' ? { patch_bytes: Buffer.from(patch_b64, 'base64').length } : {}) }];
     }));
     return this.json(a, 200, { ok: true, name, szene: { ...s, klang } });
+  }
+  if (aktion === 'plan') {   // read only: the streams a load would send again, and why
+    if (!this.kern.uhr) return this.json(a, 409, { fehler: 'keine_uhr' });
+    return this.json(a, 200, { ok: true, name, ...this.szenePlan(s, 0) });
   }
   if (aktion === 'loeschen') {
     loescheSzene(ordner, name);
@@ -136,6 +140,43 @@ export function szeneAnkerTakt(this: Oberflaeche): number {
   if (proTakt * (takt - 1) - beat < 1) takt++;
   return Math.max(takt, Math.floor(this.abVon('takt') / proTakt) + 1);
 }
+// The streams as the load plan reads them: pattern text, phase offset (versatz) and label of every stream.
+function stromStand(this: Oberflaeche): { muster: Record<string, string>; versatz: Record<string, number>; bezeichnung: Record<string, string | null> } {
+  const muster: Record<string, string> = {}, versatz: Record<string, number> = {}, bezeichnung: Record<string, string | null> = {};
+  for (const st of ALLE_STROEME) {
+    const stand = leseMusterStand(this.musterOrdner(st)), t = stand.text;
+    if (typeof t === 'string') muster[String(st)] = t;
+    bezeichnung[String(st)] = stand.bezeichnung;
+    const v = leseVersatz(this.musterOrdner(st));
+    if (v !== 0) versatz[String(st)] = v;
+  }
+  return { muster, versatz, bezeichnung };
+}
+export type StromGrund = 'start' | 'text' | 'blende' | 'phase' | 'bezeichnung' | 'still';
+// POST /szene and /aufbau aktion plan (read only): the streams a load would send again, with the reason, from the same plan and the same rules as
+// szeneLaden (planeLaden against the streams as they are now, anchored at the bar a load would take now; AUTO off and a missing erzeuger leave a
+// stream out as there). Nothing is written, nothing is saved. The page lists these rows before it asks; a load a moment later may anchor one bar later.
+// Reasons: start (the stream is silent now), text (another pattern), blende (the same pattern, its fades move on), phase (the same pattern, another
+// phase offset), bezeichnung (only the label), still (the stream plays now, the snapshot has none).
+export function szenePlan(this: Oberflaeche, s: Szene, takte: number): { anker_takt: number; muster: { strom: number; art: StromGrund }[]; ausgelassen: { ziel: string; grund: string }[] } {
+  const ankerTakt = this.szeneAnkerTakt();
+  const jetzt = stromStand.call(this);
+  const plan = planeLaden(s, { ...jetzt, regler: this.stand.regler, graphen: this.stand.graphen_geladen }, takte, () => false, ankerTakt);
+  const muster: { strom: number; art: StromGrund }[] = [], ausgelassen: { ziel: string; grund: string }[] = [];
+  for (const m of plan.muster) {
+    if (istBkStrom(m.strom) && !this.erzeugerLebt(m.strom)) { if (m.text !== 'silence') ausgelassen.push({ ziel: `strom:${m.strom}`, grund: 'strom_ohne_erzeuger' }); continue; }
+    if (!leseMusterStand(this.musterOrdner(m.strom)).autonom) { ausgelassen.push({ ziel: `strom:${m.strom}`, grund: 'auto_aus' }); continue; }
+    const st = String(m.strom), ist = jetzt.muster[st], gespeichert = s.muster?.[st];
+    let art: StromGrund;
+    if (!klingt(gespeichert)) art = 'still';
+    else if (!klingt(ist)) art = 'start';
+    else if (ist !== m.text) art = ist === gespeichert ? 'blende' : 'text';
+    else if ((jetzt.versatz[st] ?? 0) !== m.versatz) art = 'phase';
+    else art = 'bezeichnung';
+    muster.push({ strom: m.strom, art });
+  }
+  return { anker_takt: ankerTakt, muster, ausgelassen };
+}
 // A4 order: save _vor_laden; load differing graphs (vorgaben false: the knob values come from the scene); stop a running szene-<name>; THEN read the
 // state fresh, choose the anchor and plan patterns and controls from that state; start the track (one retry on anker_vorbei); Surge setze and FX at the
 // same anchor, each after a fresh Stop Cypher check.
@@ -157,14 +198,7 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
   const proTakt = this.proTakt();
   // the plan from the state as it is now (the graph loads may have taken seconds)
   const planen = (ankerTakt: number) => {
-    const jetztMuster: Record<string, string> = {}, jetztVersatz: Record<string, number> = {}, jetztBez: Record<string, string | null> = {};
-    for (const st of ALLE_STROEME) {
-      const stand = leseMusterStand(this.musterOrdner(st)), t = stand.text;
-      if (typeof t === 'string') jetztMuster[String(st)] = t;
-      jetztBez[String(st)] = stand.bezeichnung;
-      const v = leseVersatz(this.musterOrdner(st));
-      if (v !== 0) jetztVersatz[String(st)] = v;
-    }
+    const { muster: jetztMuster, versatz: jetztVersatz, bezeichnung: jetztBez } = stromStand.call(this);
     const plan = planeLaden(s, { muster: jetztMuster, regler: this.stand.regler, graphen: this.stand.graphen_geladen, versatz: jetztVersatz, bezeichnung: jetztBez }, takte,
       (p) => { const e = reglerInfo(p)?.einheit; return e === 'schalter' || e === 'stufe'; }, ankerTakt);
     const anker = proTakt * (ankerTakt - 1), weg: { ziel: string; grund: string }[] = [];
@@ -186,7 +220,6 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
         : (this.spurAliasFehler([f])?.fehler as string | undefined)
           ?? (((st) => (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom ? 'auto_aus' : null))(this.stromVonZielOffen(f.ziel)))
           ?? (this.rampePflicht(f.ziel, nach, f.takte ?? 0) ? 'nur_rampe' : null)
-          ?? (oeffnetKanal(this.stand.regler, plane({ name: 'x', fahrten: [f] }, anker, proTakt).teile) ? 'kein_hoerschein' : null)
           ?? (teile >= MAX_TEILE ? 'zu_viele' : null);
       if (grund) { weg.push({ ziel: f.ziel, grund }); continue; }
       teile++;
@@ -276,8 +309,8 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
 // and asks a track place for its hearing check. That opens the strips that sit at -200 dB after a core restart. loeschen moves the file to papierkorb/.
 export async function aufbau(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   const aktion = d.aktion;
-  if (typeof aktion !== 'string' || !['sichern', 'ersetzen', 'laden', 'liste', 'zeige', 'loeschen'].includes(aktion)) {
-    return this.json(a, 400, { fehler: 'aktion', text: 'aktion: sichern, ersetzen, laden, liste, zeige or loeschen' });
+  if (typeof aktion !== 'string' || !['sichern', 'ersetzen', 'laden', 'liste', 'zeige', 'plan', 'loeschen'].includes(aktion)) {
+    return this.json(a, 400, { fehler: 'aktion', text: 'aktion: sichern, ersetzen, laden, liste, zeige, plan or loeschen' });
   }
   const ordner = aufbauOrdnerVorgabe();
   if (aktion === 'liste') return this.json(a, 200, { ok: true, aufbauten: listeAufbauten(ordner) });
@@ -302,21 +335,28 @@ export async function aufbau(this: Oberflaeche, d: Record<string, unknown>, a: h
     }));
     return this.json(a, 200, { ok: true, name, aufbau: { ...auf, szene: { ...auf.szene, klang } } });
   }
+  if (aktion === 'plan') {   // read only: the streams a load would send again (the scene part of the setup, as aufbauLaden runs it), and why
+    if (!this.kern.uhr) return this.json(a, 409, { fehler: 'keine_uhr' });
+    return this.json(a, 200, { ok: true, name, ...this.szenePlan(aufbauZumLaden(auf).szene, 2) });
+  }
   if (aktion === 'loeschen') {
     const ziel = loescheAufbau(ordner, name);
     this.opt.log?.({ typ: 'aufbau_loeschen', name, quelle: this.quelle() });
     return this.json(a, 200, { ok: true, name, papierkorb: ziel });
   }
-  await this.qs.run('cypher', () => this.aufbauLaden(name, auf, a));
+  // The page is Andreas (no agent key, no x-djk-quelle cypher): his load opens the live container as himself, with the confirm flag the page sends after its
+  // own question (as /live/oeffnen and /proj/oeffnen do). The restore itself always runs under Cypher's rules (AUTO, Stop Cypher, ramps).
+  const vonSeite = this.quelle() !== 'cypher';
+  await this.qs.run('cypher', () => this.aufbauLaden(name, auf, a, vonSeite ? { bestaetigt: d.bestaetigt === true } : undefined));
 }
-export async function aufbauLaden(this: Oberflaeche, name: string, auf: Aufbau, a: http.ServerResponse): Promise<void> {
+export async function aufbauLaden(this: Oberflaeche, name: string, auf: Aufbau, a: http.ServerResponse, seite?: { bestaetigt: boolean }): Promise<void> {
   if (this.kiGestoppt) return this.json(a, 409, { fehler: 'ki_gestoppt', text: GRUND_TEXT.ki_gestoppt });
   if (!this.kern.uhr) return this.json(a, 409, { fehler: 'keine_uhr' });
-  // 1. the live container (the live_oeffnen path, as Cypher: never over a running set of another project)
+  // 1. the live container (the live_oeffnen path: as Cypher, never over a running set of another project; from the page as Andreas, who confirmed it)
   let live_geoeffnet = false;
   if (this.proj.zugang.offen()?.projekt.live !== true) {
     let r: { code: number; j: unknown };
-    try { r = await this.proj.sitzung.liveOeffnen('cypher'); } catch (e) { r = alsAntwort(e, this.bereichKontext()); }
+    try { r = await this.proj.sitzung.liveOeffnen(seite ? 'andreas' : 'cypher', seite?.bestaetigt === true); } catch (e) { r = alsAntwort(e, this.bereichKontext()); }
     if (r.code !== 200) return this.json(a, r.code, { ...(r.j as object), schritt: 'live_oeffnen' });
     live_geoeffnet = true;
   }

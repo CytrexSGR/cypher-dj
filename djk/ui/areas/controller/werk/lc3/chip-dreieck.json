@@ -1,0 +1,6 @@
+{"schema":1,"name":"chip-dreieck","modell":"lc3","art":"instrument","graph":"chip-dreieck",
+"eintraege":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":3},{"regler":"Enc 3","knopf":4},{"regler":"Enc 4","knopf":5},{"regler":"Btn 1","knopf":2,"stufen":3}],
+"seiten":{"main":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":3},{"regler":"Enc 3","knopf":4},{"regler":"Enc 4","knopf":5},{"regler":"Btn 1","knopf":2,"stufen":3}]},
+"programme":[
+{"name":"WAVE \u00b7 GATE \u00b7 OUT","seite":"main",
+"eintraege":[{"regler":"Enc 1","knopf":1},{"regler":"Enc 2","knopf":3},{"regler":"Enc 3","knopf":4},{"regler":"Enc 4","knopf":5},{"regler":"Btn 1","knopf":2,"stufen":3}]}]}

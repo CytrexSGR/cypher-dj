@@ -82,7 +82,7 @@ test('Cypher Modular in the host: the automatic panel has one knob per reported 
   assert.equal(p.sections.length, 2);
   assert.deepEqual(steuerungen(p).flatMap(parameterVon), Array.from({ length: 10 }, (_, i) => `k${i + 1}`));
   assert.equal(steuerungen(p).find((c) => c.id === 'k2').label, 'Cutoff');
-  assert.equal(steuerungen(p).find((c) => c.id === 'k1').label, 'Knob 1');
+  assert.equal(steuerungen(p).find((c) => c.id === 'k1').label, 'Param 1');
   assert.deepEqual(pruefePanel(p, 'host', Object.fromEntries(Array.from({ length: 10 }, (_, i) => [String(i + 1), { min: 0, max: 1, log: false }])), Array.from({ length: 10 }, (_, i) => `k${i + 1}`)), []);
   assert.equal(baukastenAutoPanel({ Volume: 1 }), null);
 });

@@ -10,7 +10,7 @@ import { liesApp } from './helpers/app_source.mjs';
 import { installiere, attrappe, sendeStrom } from './helpers/pages_mock.mjs';
 import {
   seqAnsicht, deckAnsicht, folgeEditierbar, geraetText, kopfZelle, kopfPos, ANLEGEN_HINWEIS, anlegenZustand, zellKlassen, zellText, zellTitel, velNeu, tonNeu,
-  griffArt, laengeNeu, loslassFelder, imRechteck, radFelder, sende, legeAn, leereDeck, neueFolge, geraetWahl, ladeInfos, infosAusCache, fehlendeInfos,
+  griffArt, laengeNeu, loslassFelder, imRechteck, radFelder, sende, legeAn, leereDeck, neueFolge, geraetWahl, behalteVon, ladeInfos, infosAusCache, fehlendeInfos,
   leereInfoCache, wechselBefehle, tonVonText, kurvePfad, laengeText, laengeAusSchritten, pxProBeat, zeileTitel, LAENGEN_TAKTE, SICHT_BREITEN,
 } from '../public/seq_field.js';
 import { zeileBenutzt, leereZeilen, deckSpielSchritt, deckSpielt, msBisTakt } from '../public/seq_field.js';
@@ -140,18 +140,18 @@ test('kopfZelle: the cell under the playhead; a 1-bar lane at beat 5.26 on 1/16 
 test('a cell is drawn on, accented above velocity 110, tied, offset, with a count; a pitched cell shows its note name', () => {
   const [kit, bk] = deckAnsicht(projekt(), 2, INFOS).folgen;
   const trig = kit.sicht.zeilen[0], pitch = bk.sicht.zeilen[0], wert = bk.sicht.zeilen[2];
-  assert.deepEqual(zellKlassen(trig.zellen[0], trig), ['sq-zelle', 'an']);
-  assert.deepEqual(zellKlassen(trig.zellen[1], trig), ['sq-zelle']);
+  assert.deepEqual(zellKlassen(trig.zellen[0], trig), ['sz', 'sq-zelle', 'an']);
+  assert.deepEqual(zellKlassen(trig.zellen[1], trig), ['sz', 'sq-zelle']);
   assert.ok(zellKlassen(kit.sicht.zeilen[1].zellen[4], kit.sicht.zeilen[1]).includes('akzent'), 'velocity 120');
-  assert.deepEqual(zellKlassen(pitch.zellen[0], pitch), ['sq-zelle', 'ton', 'an']);
-  assert.ok(zellKlassen(pitch.zellen[1], pitch).includes('gebunden'), 'the note of one beat covers the next cells of the 1/32 grid');
+  assert.deepEqual(zellKlassen(pitch.zellen[0], pitch), ['sz', 'sq-zelle', 'ton', 'an']);
+  assert.ok(zellKlassen(pitch.zellen[1], pitch).includes('halten'), 'the note of one beat covers the next cells of the 1/32 grid');
   const mehr = { an: true, vel: 100, zahl: 3, ton: 48, versatz: 0.05 };
-  assert.deepEqual(zellKlassen(mehr, pitch), ['sq-zelle', 'ton', 'an', 'versatz', 'mehrere']);
+  assert.deepEqual(zellKlassen(mehr, pitch), ['sz', 'sq-zelle', 'ton', 'an', 'versatz', 'mehrere']);
   assert.equal(zellText(pitch.zellen[0], pitch), 'C2', '48 is C2 in the notation of the piano roll');
   assert.equal(zellText(mehr, pitch), 'C2+2', 'a chord shows the lowest note and a count');
   assert.equal(zellText(trig.zellen[0], trig), '');
   assert.equal(zellText({ an: true, zahl: 2 }, trig), '×2');
-  assert.deepEqual(zellKlassen(wert.zellen[0], wert), ['sq-zelle', 'wert', 'an'], 'a value cell takes the pointer');
+  assert.deepEqual(zellKlassen(wert.zellen[0], wert), ['sz', 'sq-zelle', 'wert', 'an'], 'a value cell takes the pointer');
   assert.equal(zellTitel(pitch, 0, pitch.zellen[0]), 'notes, cell 1, velocity 100, C2');
 });
 
@@ -339,6 +339,16 @@ test('the instrument picker leaves out graphs with latency; a pattern that has o
   assert.deepEqual(geraetWahl(g, [], 'limited').map((e) => e.text), ['bass', 'limited', 'old', 'RB-338'], 'the graph the pattern already plays stays');
   assert.deepEqual(geraetWahl(g, [], 'bass').map((e) => e.text), ['bass', 'old', 'RB-338']);
   assert.deepEqual(geraetWahl(g, [], 'limited').find((e) => e.text === 'limited').geraet, { art: 'intern', name: 'bk', graph: 'limited' });
+});
+
+test('behalteVon: the graph of a Baukasten track, the kit of a kit track (test kits stay in their own exchange menu), nothing for the RB-338 or a host device', async () => {
+  assert.equal(behalteVon({ art: 'intern', name: 'bk', graph: 'smp-kick-1111' }), 'smp-kick-1111');
+  assert.equal(behalteVon({ art: 'intern', name: 'kit', kit: 'th-vox' }), 'th-vox');
+  assert.equal(behalteVon({ art: 'intern', name: 'rb338', parameter: {} }), undefined);
+  assert.equal(behalteVon({ art: 'wirt', name: 'surge' }), undefined);
+  assert.equal(behalteVon(undefined), undefined);
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['../public/seq_view.js', '../public/werkbank/sound.js']) assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /behalteVon\(/, `${f} takes behalte from behalteVon`);
 });
 
 // ---------- instrument exchange (review focus 4) ----------
@@ -572,12 +582,15 @@ test('a place switch away from SEQ posts /plaetze and the server parks the deck;
 
 test('the SEQ button sits in each of the four place type rows', () => {
   assert.equal((html.match(/data-platz-typ="seq"/g) ?? []).length, 4);
-  assert.match(html, /data-platz-typ="seq" title="SEQ: patterns of notes, values and curves, plays on the strip of this place"/);
+  assert.match(html, /data-platz-typ="seq" class="chip" title="SEQ: patterns of notes, values and curves, plays on the strip of this place"/);
 });
 
 test('the CSS: the node scrolls, cells take their width from the grid, accent, tie and playhead have their own look, both views place it', () => {
-  assert.match(css, /\.seqplatz \{/); assert.match(css, /\.sq-feld \{[^}]*overflow: auto;/); assert.match(css, /\.sq-zelle\.an/); assert.match(css, /\.sq-zelle\.akzent/);
-  assert.match(css, /\.sq-zelle\.gebunden/); assert.match(css, /\.sq-zelle\.kopf/); assert.match(css, /var\(--sq-beat/);
+  assert.match(css, /\.seqplatz \{/); assert.match(css, /\.sq-feld \{[^}]*overflow: auto;/); assert.match(css, /var\(--sq-beat/);
+  // the look of a step (on, accent, tie, playhead) is the master (bedien/schritt.css): the place rules draw none of it
+  assert.doesNotMatch(css, /\.sq-zelle\.(an|akzent|gebunden|kopf)\b/); assert.doesNotMatch(css, /\.sq-zelle[^{]*\{[^}]*background-color/);
+  const schritt = fs.readFileSync(path.join(PUBLIC, 'bedien', 'schritt.css'), 'utf8');
+  assert.match(schritt, /\.sz\.an \{/); assert.match(schritt, /\.sz\.akzent::before/); assert.match(schritt, /\.sz\.halten \{/); assert.match(schritt, /\.sz\.lauf \{/);
   assert.match(css, /body:not\(\.studio\) \.platz-aus \{ display: none !important; \}/);
   assert.doesNotMatch(css, /body\.studio #pult|body\.studio \.seqplatz/);
 });
@@ -629,8 +642,8 @@ test('a value cell is drawn from the saved state: held values pale, a point full
   assert.ok(zellKlassen(cut.zellen[0], cut).includes('geklemmt'));
   assert.equal(cut.zellen[0].wert, 1, 'drawn clamped');
   assert.ok(!zellKlassen(cut.zellen[1], cut).includes('an') && cut.zellen[1].wert === 1, 'a cell without a point holds the value before it');
-  assert.deepEqual(zellKlassen(vel.zellen[4], vel), ['sq-zelle', 'wert', 'gesperrt', 'nurlesen'], 'no note in cell 4: grey, no pointer');
-  assert.deepEqual(zellKlassen(vel.zellen[0], vel), ['sq-zelle', 'wert', 'an']);
+  assert.deepEqual(zellKlassen(vel.zellen[4], vel), ['sz', 'sq-zelle', 'wert', 'gesperrt', 'nurlesen'], 'no note in cell 4: grey, no pointer');
+  assert.deepEqual(zellKlassen(vel.zellen[0], vel), ['sz', 'sq-zelle', 'wert', 'an']);
   assert.match(zellTitel(cut, 0, cut.zellen[0]), /clamped/); assert.match(zellTitel(vel, 4, vel.zellen[4]), /no note here/);
 });
 
@@ -1203,7 +1216,7 @@ test('the DOM: the button at the deck head makes the place large and small again
   k.hidden = false; seqAnsichtModul.ordneSeqStudio(['track', 'seq', 'track', 'track']);   // as slots.js wendeAn and the layout leave a SEQ place that shows
   assert.ok(knopfGross, 'the button'); assert.equal(knopfGross.textContent, '⤢'); assert.equal(knopfGross.title, 'Large view');
   const rechts = k.querySelector('.sq-rechts').elemente;
-  assert.ok(rechts.indexOf(knopfGross) > rechts.indexOf(k.querySelector('.sq-breite')), 'right of the width selector (the head row was rebuilt for 1366 px, 620bfa211)');
+  assert.ok(rechts.indexOf(knopfGross) > rechts.indexOf(k.querySelector('.ma-bereich')), 'right of the width selector (the head row was rebuilt for 1366 px, 620bfa211)');
   assert.equal(k.classList.contains('gross'), false);
   knopfGross.dispatch('click', {});
   assert.equal(k.classList.contains('gross'), true); assert.equal(knopfGross.getAttribute('aria-pressed'), 'true');
@@ -1351,6 +1364,29 @@ test('the DOM: giving the focus back after a redraw does not scroll the page', a
   const aufrufe = attrappe.fokusAufrufe.filter((a) => a.ziel === attrappe.aktiv);
   assert.equal(aufrufe.length, 1, 'the new button got the focus once');
   assert.equal(aufrufe[0].opt?.preventScroll, true, 'focus({ preventScroll: true })');
+});
+
+test('+ pattern and the instrument of a pattern open the shared picker with the instruments, the kits and the RB-338; a pick closes it', async () => {
+  const { instrumentWahlOffen, schliesseInstrumentWahl } = await import('../public/instrument_choice.js');
+  await zeige(projekt());
+  const waehle = async (knopf, name) => {
+    knopf.dispatch('click', {}); await warte(); await warte();
+    const w = attrappe.body.children.find((c) => /\biw\b/.test(c.className ?? ''));
+    assert.ok(w, 'the picker is open');
+    const namen = w.querySelectorAll('.iw-zeile').map((e) => e.querySelector('.iw-name').textContent);
+    assert.ok(namen.includes('bassmusik') && namen.includes('909 (12)') && namen.includes('RB-338'), namen.join('|'));
+    const feld = w.querySelector('.iw-suche'); feld.value = name; feld.dispatch('input');
+    feld.dispatch('keydown', { key: 'Enter' }); await warte(); await warte();
+    assert.ok(!instrumentWahlOffen(), 'a pick closes the picker');
+  };
+  attrappe.anrufe.length = 0;
+  await waehle(platz(2).querySelector('[data-sq-neu]'), 'bassmusik');
+  assert.ok(attrappe.anrufe.some((a) => a.url.startsWith('/seq/')), 'the pick went to the deck');
+  schliesseInstrumentWahl();
+  await warte(200); attrappe.anrufe.length = 0; await zeige(projekt());
+  await waehle(platz(2).querySelector('[data-sq-geraet]'), 'bassmusik');
+  await warte(100);
+  assert.ok(attrappe.anrufe.some((a) => a.url.startsWith('/seq/')) || posts.length > 0, 'the exchange went to the deck ' + JSON.stringify(attrappe.anrufe.map((a) => a.url)));
 });
 
 test('the instrument picker names a new pattern after the instrument and numbers a second one with the same instrument', () => {
@@ -1545,9 +1581,9 @@ test('the row is not a .seqplatz node and not moved by the place layout; it has 
   assert.doesNotMatch(css, /\n#seq-szenen \{|#kopf > #seq-szenen \{[^}]*position: (fixed|absolute);/, 'no fixed row on top of the panels');
   assert.match(css, /#kopf > #seq-szenen \{[^}]*flex-wrap: wrap;[^}]*max-width: 100%;/, 'header box, wraps inside itself, never wider than the window');
   assert.match(css, /body\.werkbank:not\(\.djfx-auf\) #kopf > #seq-szenen(, [^{]+)? \{ display: none; \}/, 'folded away with ROUTING in the STUDIO view');
-  assert.match(css, /#seq-szenen \.szene, #seq-szenen \.szene-sichern \{[^}]*height: 28px;/, 'buttons at least 28 px high');
-  assert.match(css, /#seq-szenen \.szene\.wartet \{[^}]*animation:/); assert.match(css, /#seq-szenen \.szene\.aktiv \{/);
-  assert.match(css, /@keyframes szene-blink/);
+  assert.match(css, /#seq-szenen \.szene, #seq-szenen \.szene-sichern \{[^}]*--tb-hoehe: 28px;/, 'buttons at least 28 px high (master key height)');
+  assert.doesNotMatch(css, /#seq-szenen \.szene\.(wartet|aktiv) \{/, 'the colours and the blink come from the master key (bedien/key.css), not from here');
+  assert.match(lies('seq_szenen.js'), /tb \$\{klasse\}.*' an'.*' wartend'/, 'aktiv = an, wartet = wartend on the master key');
   const h = lies('index.html');
   assert.match(h, /<section id="seq-szenen"[^>]*hidden/);
   const kopf = h.slice(h.indexOf('<header id="kopf">'), h.indexOf('</header>'));
@@ -1836,4 +1872,65 @@ test('the deck chip "hide empty" stays a deck-wide snapshot of its own and works
   assert.deepEqual(zeilenIds(0), ['t36', 't38'], 'the per-pattern toggle is not touched by the deck chip');
   unbenutztKnopf().dispatch('click', {});
   assert.deepEqual(zeilenIds(0).length, 4);
+});
+
+// ---------- the master design (bedien/schritt.css, bedien/chip.css): rules 1, 3 and 5 of bedien/README.md ----------
+test('the cells are master steps: .sz in the lane, tokens from .sz-vars, velocity as --sz-vel, the text is .sz-text, a pale repeat is .aus', async () => {
+  const kurz = kitSpur(); kurz.clips[0].loop_beats = 4;
+  const lang = bkSpur(); lang.clips[0].loop_beats = 8;
+  await zeige(projekt([kurz, lang]));
+  const zeilen = platz(2).querySelectorAll('.sq-zeile');
+  assert.ok(zeilen.length > 0);
+  for (const z of zeilen) {
+    const zellen = z.querySelector('.sq-zellen');
+    if (z.dataset.art === 'kurve') continue;
+    assert.ok(zellen.classList.contains('sz-vars'), 'the lane carries the step tokens of the master');
+    for (const c of z.querySelectorAll('.sq-zelle')) assert.ok(c.classList.contains('sz'), 'every cell is a master step');
+  }
+  const kick = platz(2).querySelectorAll('.sq-folge')[0].querySelectorAll('.sq-zeile')[0].querySelectorAll('.sq-zelle');
+  const an = kick.find((c) => c.classList.contains('an'));
+  assert.ok(an, 'a cell with a note');
+  assert.match(lies('seq_view.js'), /setProperty\('--sz-vel', String\(Math\.min\(1, Math\.max\(0, \(zelle\.vel \?\? 100\) \/ 127\)\)\)\)/, 'velocity is 0..1 for the master (the stand-in keeps no style)');
+  assert.doesNotMatch(lies('seq_view.js'), /setProperty\('--vel'/, 'no private velocity variable');
+  assert.ok(kick.some((c) => c.classList.contains('viertel')), 'every second beat is a lighter step (master: viertel)');
+  assert.ok(kick.some((c) => c.classList.contains('takt')), 'a bar start is a master takt step');
+  const rep = platz(2).querySelectorAll('.sq-zelle.wiederholung');
+  assert.ok(rep.length > 0 && rep.every((c) => c.classList.contains('aus')), 'the pale repeat is the master look "outside the pattern"');
+  const wert = lane(1, 'cutoff').querySelectorAll('.sq-zelle');
+  assert.ok(wert.every((c) => c.classList.contains('wert') && c.classList.contains('sz')), 'a value cell is the master value step');
+});
+
+test('the playhead is the master class .lauf, not a private one', async () => {
+  await zeige(projekt());
+  const k = platz(2);
+  assert.equal(k.querySelectorAll('.sq-zelle.kopf').length, 0, 'no private playhead class');
+  // the frame loop sets the class from the arrangement beat (a real browser); here the class name is what is pinned
+  assert.doesNotMatch(lies('seq_view.js'), /classList\.(add|remove)\('kopf'\)/);
+  assert.match(lies('seq_view.js'), /classList\.add\('lauf'\)/);
+});
+
+test('the bars chips are the shared chips of the machines: master chips in the colour of the place, one active, the choice redraws the field', async () => {
+  await zeige(projekt());
+  const k = platz(2);
+  const chips = k.querySelectorAll('.ma-bereich button.chip');
+  assert.deepEqual(chips.map((b) => b.dataset.maBereich), ['1', '2', '4', 'all']);
+  assert.equal(k.querySelectorAll('[data-sq-breite]').length, 0, 'no own width chips any more');
+  assert.deepEqual(chips.map((b) => b.classList.contains('an')), [false, false, false, true], 'all is the default');
+  assert.ok(chips.every((b) => !b.classList.contains('sq-chip')), 'no old chip class');
+  const zellen = () => k.querySelectorAll('.sq-folge')[0].querySelectorAll('.sq-zeile')[0].querySelectorAll('.sq-zelle').length;
+  const alle = zellen();
+  chips[0].click();
+  assert.deepEqual(chips.map((b) => b.classList.contains('an')), [true, false, false, false]);
+  assert.ok(zellen() <= alle, 'one bar shows no more cells than all');
+  assert.equal(k.querySelector('.ma-bereich button.chip.an').dataset.maBereich, '1');
+  chips[3].click();
+  assert.equal(zellen(), alle);
+});
+
+test('the SEQ deck draws no step or range chip of its own: no background on a cell, no .sq-breite', () => {
+  const css = lies('style.css');
+  assert.doesNotMatch(css, /\.sq-breite \{/);
+  assert.doesNotMatch(css, /\.sq-zelle[^{]*\{[^}]*(background-color|border-color|box-shadow|outline)/, 'the look of a step is the master');
+  assert.match(lies('index.html'), /bedien\/schritt\.css/);
+  assert.match(css, /\.halten:not\(\.sz\)\)/, 'the stop-key rule `.halten` must not paint a master tie step red');
 });

@@ -5,7 +5,7 @@
 // DOM:
 //   section.seqplatz[data-seq=N]
 //   (section.seqplatz.gross = the large view: the place fixed under the page header to the bottom edge, one place at a time, style.css)
-//     .deckkopf: .sq-zahl .sq-baukasten .sq-stand | .sq-rechts: [data-sq-spiel] · [data-sq-gross] · .sq-breite [data-sq-breite] · [data-sq-alle-zu] · [data-sq-leer-aus] · [data-sq-produktion] · [data-sq-neu] · [data-sq-modul] · [data-seq-leeren]
+//     .deckkopf: .sq-zahl .sq-baukasten .sq-stand | .sq-rechts: [data-sq-spiel] · [data-sq-gross] · .ma-bereich (the master range chips, maschine/area_choice.js) · [data-sq-alle-zu] · [data-sq-leer-aus] · [data-sq-produktion] · [data-sq-neu] · [data-sq-modul] · [data-seq-leeren]
 //     .sq-leer (no deck: [data-seq-anlegen])
 //     .sq-feld (scrolls both ways; --sq-beat = pixels per beat)
 //       .sq-folge[data-folge=<spur_id>][data-clip=<clip_id>] (.stumm, .fremd = arranged in PRODUCTION)
@@ -14,7 +14,7 @@
 //         .sq-lineal: .sq-nr (one per beat; .wiederholung after the pattern end up to the visible width)
 //         .sq-zeile[data-folge][data-zeile=<lane id>][data-art=noten|werte|kurve]
 //           .sq-zeilenkopf: .sq-zeilenname, .sq-zeilenmeta ([data-sq-ziel] target, [data-sq-gitter] grid, [data-sq-eigen] own length, [data-sq-form] shape), [data-sq-weg]
-//           .sq-zellen: .sq-zelle[data-z=<cell>] (.an .akzent .gebunden .versatz .mehrere | .wert .gesperrt .nurlesen .geklemmt, .wiederholt = pale repeat of a shorter value lane,
+//           .sq-zellen: .sq-zelle[data-z=<cell>] (.sz master step: .an .akzent .halten .versatz .mehrere .lauf (playhead) | .wert .gesperrt .nurlesen .geklemmt, .wiederholt = pale repeat of a shorter value lane,
 //                       .wiederholung = pale repeat of a note lane up to the visible width: a div, aria-hidden, no pointer)
 //                       | svg.sq-svg (.sq-pfad, .sq-pfad.spaeter, .sq-marke dashed mark at every repeat, .sq-punkt[data-i] circles, .sq-kopflinie)
 import { $, $$, el, melde, BUCHSTABE } from './page_state.js';
@@ -27,15 +27,16 @@ import { meldeGross, beiGrossOffen } from './gross_einer.js';
 import { SeqFehler, zelleBefehle, zeileNeuBefehle, zeileWegBefehle, zeileAendernBefehle, laengeBefehle, TEILER } from './seq_logic.js';
 import { setzeAnsicht, produktion } from './seitenrahmen.js';
 import { zeigeSzenen } from './seq_szenen.js';
-import { menuePunkte, oeffneAchsenMenue } from './instrument_groups.js';
+import { oeffneInstrumentWahl } from './instrument_choice.js';
 import { proTaktJetzt } from './bar_live.js';
+import { baueBereichWahl } from './maschine/area_choice.js';
 import { fokus } from './controller_fokus.js';
 import { baueSeqExport } from './seq_export.js';
 import { kannGeraetFenster, oeffneGeraetFenster, GERAET_FENSTER_TEXT } from './device_open.js';
 import {
-  seqAnsicht, deckAnsicht, infosAusCache, fehlendeInfos, ladeInfos, geraetWahl, wechselBefehle, anlegenZustand, zellKlassen, zellText, zellTitel, zeileTitel, kopfZelle, kopfPos,
+  seqAnsicht, deckAnsicht, infosAusCache, fehlendeInfos, ladeInfos, wahlQuellen, behalteVon, wechselBefehle, anlegenZustand, zellKlassen, zellText, zellTitel, zeileTitel, kopfZelle, kopfPos,
   griffArt, velNeu, laengeNeu, tonNeu, loslassFelder, imRechteck, radFelder, tonVonText, kurvePfad, laengeText, laengeAusSchritten, pxProBeat,
-  sende, legeAn, leereDeck, ladeModul, neueFolge, laengenWahl, SICHT_BREITEN, sichtbarBeats, linealZellen, freierName, holeMitFrist, pruefeReglerInfo, vergissLeereInfos, grossLesen, grossSchreiben, grossUmschalten, grossGilt, grossEscape,
+  sende, legeAn, leereDeck, ladeModul, neueFolge, laengenWahl, sichtbarBeats, linealZellen, freierName, holeMitFrist, pruefeReglerInfo, vergissLeereInfos, grossLesen, grossSchreiben, grossUmschalten, grossGilt, grossEscape,
   ueberlagere, wertAusPos, wertBruch, wertText, wertSchreibe, wiederholZellen, kurveBeatAusX, kurveWertAusY, kurveY, kurvePunkte, kurveMarken, kurveNeu, kurveVerschiebe, kurveWeg, kurvePunktBei,
   kurveSchreibe, FORM_ARTEN, formAus, formSchreibe, eigenLaengen, eigenLaengeText, eigenAusSchritten, laengeZeileBefehle, zielWahl, zielUmhaengen, sprungZiel, leereZeilen, zeileBenutzt,
   deckSpielt, deckSpielSchritt, msBisTakt,
@@ -174,7 +175,7 @@ async function deckSpiel(n, b) {
     if (schritt.befehle.length && laeuft) {   // joins or leaves a running transport: on the next bar
       const ms = msBisTakt(arrBeat(performance.now()), proTaktJetzt(), live.projekt?.tempo_bpm);
       if (ms !== null) {
-        b.dataset.wartet = '1'; b.textContent = an ? '▶ next bar…' : '■ next bar…';
+        b.dataset.wartet = '1'; b.classList.add('wartend'); b.textContent = an ? '▶ next bar…' : '■ next bar…';
         await new Promise((r) => setTimeout(r, ms));
       }
     }
@@ -190,7 +191,7 @@ async function deckSpiel(n, b) {
       else if (q === null) melde(`${label}: the core did not answer`, true);
       else if (q && [4, 6, 7, 8].includes(q.status)) melde(`${label} refused: ${q.grund}`, true);
     }
-  } finally { delete b.dataset.wartet; b.disabled = false; const k = knoten.get(n); if (k) k._laeuft = undefined; }
+  } finally { delete b.dataset.wartet; b.classList.remove('wartend'); b.disabled = false; const k = knoten.get(n); if (k) k._laeuft = undefined; }
 }
 
 // The menu key of the SEQ deck head: the five secondary keys keep their data hooks and their handlers, the menu only holds them. It closes on Escape
@@ -237,36 +238,34 @@ function bauePlatz(n) {
   k._wahl = 'all';
   const kopf = el('div', 'deckkopf');
   const rechts = el('div', 'sq-rechts');
-  const breite = el('div', 'sq-breite');
-  breite.title = 'Visible width in bars';
-  for (const w of SICHT_BREITEN) { const b = knopf('sq-chip', String(w)); b.dataset.sqBreite = String(w); breite.append(b); }
-  const sprung = knopf('sq-chip sq-produktion', 'open in PRODUCTION ↗', 'sqProduktion');
+  // "bars 1 2 4 all": the shared range chips of the machines (the choice lives in k._wahl, which the field below reads)
+  const bereich = baueBereichWahl(null, { seite: { get bereich() { return k._wahl; }, set bereich(w) { k._wahl = w; } }, beiAenderung: () => zeichnePlatz(n) });
+  k._bereichWahl = bereich;
+  const sprung = knopf('chip sq-produktion', 'open in PRODUCTION ↗', 'sqProduktion');
   sprung.title = 'Open the clip of the pattern you touched last in PRODUCTION';
-  const neu = knopf('sq-chip sq-neu', '+ pattern', 'sqNeu');
+  const neu = knopf('chip sq-neu', '+ pattern', 'sqNeu');
   neu.title = 'Add a pattern: it plays one instrument';
-  const modul = knopf('sq-chip sq-modul', 'LOAD MODULE', 'sqModul');
+  const modul = knopf('chip sq-modul', 'LOAD MODULE', 'sqModul');
   modul.title = 'Load a Workbench module into this place: one pattern per instrument track';
-  const leeren = knopf('sq-chip sq-leeren', 'CLEAR', 'seqLeeren');
+  const leeren = knopf('sq-leeren tb tb-gefahr', 'CLEAR', 'seqLeeren');
   leeren.title = 'Remove the sequencer of this place with its patterns';
-  const gross = knopf('sq-chip sq-gross', '⤢', 'sqGross');
+  const gross = knopf('chip sq-gross', '⤢', 'sqGross');
   gross.title = 'Large view'; gross.setAttribute('aria-pressed', 'false');
   // PLAY/STOP: the transport of the live container (POST /proj/transport); every SEQ deck and loop deck track of the container starts and stops with it
-  const spiel = knopf('sq-chip sq-spiel', '▶ PLAY', 'sqSpiel');
+  const spiel = knopf('sq-spiel tb tb-play', '▶ PLAY', 'sqSpiel');
   spiel.title = 'Play or stop this deck: it joins a running transport on the next bar; on a stopped one it starts alone';
-  const leerAus = knopf('sq-chip sq-leer-aus', 'hide empty', 'sqLeerAus');
+  const leerAus = knopf('chip sq-leer-aus', 'hide empty', 'sqLeerAus');
   leerAus.title = 'Hide the lanes that are empty now; press again to show them'; leerAus.setAttribute('aria-pressed', 'false');
-  const alleZu = knopf('sq-chip sq-alle-zu', 'collapse all', 'sqAlleZu');
+  const alleZu = knopf('chip sq-alle-zu', 'collapse all', 'sqAlleZu');
   alleZu.title = 'Collapse or expand all patterns of this deck';
   // The primary row keeps PLAY, + pattern, the width chips (with their label) and the large view; everything else sits behind the menu key
-  const breiteWort = el('span', 'sq-breite-wort', 'bars');
-  breiteWort.title = 'Visible width in bars';
-  const mehr = knopf('sq-chip sq-mehr', '⋯', 'sqMehr');
+  const mehr = knopf('chip sq-mehr', '⋯', 'sqMehr');
   mehr.title = 'More: load module, clear, hide empty, collapse all, open in PRODUCTION';
   mehr.setAttribute('aria-haspopup', 'true'); mehr.setAttribute('aria-expanded', 'false');
   const menue = el('div', 'sq-menue');
   menue.hidden = true; menue.setAttribute('role', 'menu');
   menue.append(modul, leeren, leerAus, alleZu, sprung);
-  rechts.append(spiel, neu, breiteWort, breite, gross, mehr, menue);
+  rechts.append(spiel, neu, bereich.knoten, gross, mehr, menue);
   kopf.append(el('span', 'buchstabe', BUCHSTABE[n]), el('span', 'decktitel', `SEQ ${n}`), el('span', 'sq-zahl'), el('span', 'sq-baukasten'), el('span', 'sq-stand'), rechts);
   const leer = el('div', 'sq-leer');
   const anlegen = el('button', 'sq-anlegen', 'CREATE');
@@ -279,7 +278,7 @@ function bauePlatz(n) {
   $('#pult').append(k);
   knoten.set(n, k);
   seqKopfMenue(k);
-  bindePlatz(k, n, feld, anlegen, leeren, neu, breite, sprung, modul);
+  bindePlatz(k, n, feld, anlegen, leeren, neu, sprung, modul);
   gross.addEventListener('click', () => { grossWahl = grossUmschalten(grossWahl, n); wendeGross(); if (grossJetzt().platz !== null) meldeGross('seq'); });
   spiel.addEventListener('click', () => deckSpiel(n, spiel));
   alleZu.addEventListener('click', () => {
@@ -344,23 +343,23 @@ function baueFolge(k, f, i, px, sichtbar) {
   const kopf = el('div', 'sq-folgenkopf');
   const name = el('input', 'sq-folgenname');
   name.type = 'text'; name.value = f.name; name.maxLength = 80; name.dataset.sqName = ''; name.setAttribute('aria-label', 'Pattern name');
-  const geraet = knopf('sq-chip sq-geraet', `${f.geraet_text} ▾`, 'sqGeraet'); geraet.title = 'Instrument of this pattern';
-  const laenge = knopf('sq-chip', `${laengeText(sicht.laenge_beats, proTaktJetzt())} ▾`, 'sqLaenge'); laenge.title = 'Pattern length';
-  const stumm = knopf(f.stumm ? 'sq-chip an' : 'sq-chip', 'M', 'sqStumm'); stumm.title = 'Mute this pattern'; stumm.setAttribute('aria-pressed', String(f.stumm));
-  const zuKnopf = knopf('sq-chip sq-zu', zu ? '▸' : '▾', 'sqZu'); zuKnopf.title = 'Collapse or expand this pattern'; zuKnopf.setAttribute('aria-expanded', String(!zu));
+  const geraet = knopf('chip sq-geraet', `${f.geraet_text} ▾`, 'sqGeraet'); geraet.title = 'Instrument of this pattern';
+  const laenge = knopf('chip', `${laengeText(sicht.laenge_beats, proTaktJetzt())} ▾`, 'sqLaenge'); laenge.title = 'Pattern length';
+  const stumm = knopf(f.stumm ? 'sq-stumm tb tb-mute tb-klein an' : 'sq-stumm tb tb-mute tb-klein', 'M', 'sqStumm'); stumm.title = 'Mute this pattern'; stumm.setAttribute('aria-pressed', String(f.stumm));
+  const zuKnopf = knopf('chip sq-zu', zu ? '▸' : '▾', 'sqZu'); zuKnopf.title = 'Collapse or expand this pattern'; zuKnopf.setAttribute('aria-expanded', String(!zu));
   kopf.append(zuKnopf, name, geraet);
-  if (kannGeraetFenster(f.spur)) { const fenster = knopf('sq-chip sq-fenster', GERAET_FENSTER_TEXT.knopf, 'sqFenster'); fenster.title = GERAET_FENSTER_TEXT.titel; kopf.append(fenster); }   // the instrument in its own browser window
+  if (kannGeraetFenster(f.spur)) { const fenster = knopf('chip sq-fenster', GERAET_FENSTER_TEXT.knopf, 'sqFenster'); fenster.title = GERAET_FENSTER_TEXT.titel; kopf.append(fenster); }   // the instrument in its own browser window
   kopf.append(laenge, stumm);
   if (sicht.hinter_loop > 0) kopf.append(el('span', 'sq-hinter', `${sicht.hinter_loop} note${sicht.hinter_loop === 1 ? '' : 's'} behind the loop`));
   const weg = sicht.zeilen.filter((z) => k._versteckt?.has(`${f.spur_id}/${z.id}`));   // hidden by "hide empty"
   if (weg.length) kopf.append(el('span', 'sq-hinter', `${weg.length} empty lane${weg.length === 1 ? '' : 's'} hidden`));
   const unbenutzt = k._unbenutzt?.get(f.spur_id);   // set only on a kit pattern with the toggle on
   if (istKit(f)) {
-    const u = knopf(unbenutzt ? 'sq-chip sq-unbenutzt an' : 'sq-chip sq-unbenutzt', unbenutzt ? `show unused (${unbenutzt.size})` : 'hide unused', 'sqUnbenutzt');
+    const u = knopf(unbenutzt ? 'chip chip-schalter sq-unbenutzt an' : 'chip chip-schalter sq-unbenutzt', unbenutzt ? `show unused (${unbenutzt.size})` : 'hide unused', 'sqUnbenutzt');
     u.title = 'Hide the sample lanes of this kit pattern that hold no note; press again to show them'; u.setAttribute('aria-pressed', String(!!unbenutzt));
     kopf.append(u);
   }
-  const neueZeile = knopf('sq-chip sq-neuezeile', '+ lane ▾', 'sqNeueZeile');
+  const neueZeile = knopf('chip sq-neuezeile', '+ lane ▾', 'sqNeueZeile');
   kopf.append(el('span', 'sq-grow'), neueZeile);
   b.append(kopf);
   if (zu) return b;   // collapsed: the head only (name, instrument, length and mute stay usable)
@@ -387,21 +386,21 @@ function baueZeile(k, f, z, sicht, px, sichtbar) {
   titel.title = z.abgeleitet ? `${zeileTitel(z)} (shown from the data of the pattern)` : zeileTitel(z);
   const meta = el('div', 'sq-zeilenmeta');
   const feldZiel = z.art === 'werte' && (z.ziel === 'vel' || z.ziel === 'laenge');   // these use the grid of their note lane and the length of the pattern
-  if (z.art !== 'noten') { const t = knopf('sq-chip', '→ ▾', 'sqZiel'); t.title = 'Target of this lane'; meta.append(t); }
+  if (z.art !== 'noten') { const t = knopf('chip', '→ ▾', 'sqZiel'); t.title = 'Target of this lane'; meta.append(t); }
   if (z.art !== 'kurve') {
-    if (feldZiel) meta.append(el('span', 'sq-chip fest', GITTER_TEXT[z.teiler] ?? String(z.teiler)));
-    else { const g = knopf('sq-chip', `${GITTER_TEXT[z.teiler] ?? z.teiler} ▾`, 'sqGitter'); g.title = 'Grid of this lane'; meta.append(g); }
+    if (feldZiel) meta.append(el('span', 'chip-fest', GITTER_TEXT[z.teiler] ?? String(z.teiler)));
+    else { const g = knopf('chip', `${GITTER_TEXT[z.teiler] ?? z.teiler} ▾`, 'sqGitter'); g.title = 'Grid of this lane'; meta.append(g); }
   }
   if (z.art !== 'noten' && !feldZiel) {
-    const e = knopf(z.eigen_laenge ? 'sq-chip an' : 'sq-chip', `${z.eigen_laenge ? eigenLaengeText(z.laenge_beats, proTaktJetzt()) : 'with pattern'} ▾`, 'sqEigen');
+    const e = knopf(z.eigen_laenge ? 'chip chip-schalter an' : 'chip chip-schalter', `${z.eigen_laenge ? eigenLaengeText(z.laenge_beats, proTaktJetzt()) : 'with pattern'} ▾`, 'sqEigen');
     e.title = 'Length of this lane: it repeats inside the pattern'; meta.append(e);
   }
-  if (z.art === 'kurve') { const fo = knopf(z.form ? 'sq-chip an' : 'sq-chip', 'shape ▾', 'sqForm'); fo.title = z.form ? `Shape: ${z.form.art}` : 'Write a shape (sine, ramp, …) into this curve'; meta.append(fo); }
-  if (z.kein_regler) meta.append(el('span', 'sq-chip fest', 'no such knob'));
-  const weg = knopf('sq-chip sq-weg', '×', 'sqWeg'); weg.title = 'Remove this lane';
+  if (z.art === 'kurve') { const fo = knopf(z.form ? 'chip chip-schalter an' : 'chip chip-schalter', 'shape ▾', 'sqForm'); fo.title = z.form ? `Shape: ${z.form.art}` : 'Write a shape (sine, ramp, …) into this curve'; meta.append(fo); }
+  if (z.kein_regler) meta.append(el('span', 'chip-fest', 'no such knob'));
+  const weg = knopf('sq-weg tb tb-gefahr tb-klein', '×', 'sqWeg'); weg.title = 'Remove this lane';
   meta.append(weg);
   kopf.append(titel, meta);
-  const zellen = el('div', z.art === 'kurve' ? 'sq-zellen sq-kurve' : 'sq-zellen');
+  const zellen = el('div', z.art === 'kurve' ? 'sq-zellen sq-kurve' : 'sq-zellen sz-vars');   // sz-vars: the step tokens of the master (schritt.css)
   const rec = { zeile: z, zellen: [], kopf: -1, linie: null, px };
   if (z.art === 'kurve') {
     const ns = 'http://www.w3.org/2000/svg';
@@ -440,16 +439,16 @@ function baueZeile(k, f, z, sicht, px, sichtbar) {
       const c = noten && !wiederholt ? knopf(klassen.join(' ')) : el('div', klassen.join(' '));   // a repeat is no control: no button, no tab stop
       c.dataset.z = String(i);
       c.style.setProperty('--w', String(breite));
-      if (Math.floor(vonBeat + EPS) % 2 === 1) c.classList.add('q');
+      if (Math.floor(vonBeat + EPS) % 2 === 1) c.classList.add('viertel');
       if (vonBeat > EPS && Math.abs(vonBeat / proTaktJetzt() - Math.round(vonBeat / proTaktJetzt())) < EPS) c.classList.add('takt');
-      if (wiederholt) c.setAttribute('aria-hidden', 'true');
+      if (wiederholt) { c.classList.add('aus'); c.setAttribute('aria-hidden', 'true'); }   // the pale repeat: the master's "outside the pattern" look
       if (noten) {
-        c.style.setProperty('--vel', String(zelle.vel ?? 100));
+        c.style.setProperty('--sz-vel', String(Math.min(1, Math.max(0, (zelle.vel ?? 100) / 127))));
         if (!wiederholt) { c.setAttribute('aria-pressed', String(zelle.an)); c.setAttribute('aria-label', `${z.name} cell ${i + 1}`); }
       } else if (zelle.wert !== null) c.style.setProperty('--wert', String(wertBruch(z, zelle.wert)));
       const wartet = wiederholt ? undefined : k._wartet?.get(`${f.spur_id}/${z.id}/${i}`);
       const text = zellText(zelle, z, wartet);
-      if (text) c.textContent = text;
+      if (text) c.append(el('span', 'sz-text', text));
       if (wartet !== undefined && zelle.an) c.classList.add('wartet');
       c.title = zellTitel(z, i, zelle);
       zellen.append(c);
@@ -471,8 +470,8 @@ function zeichnePlatz(n) {
   if (!k) return;
   if (k._griff) { k._nachzeichnen = true; return; }   // a gesture holds a cell: the field is not replaced under the hand
   const a = ansicht(n, live.projekt);
-  const leer = $('.sq-leer', k), feld = $('.sq-feld', k), leeren = $('[data-seq-leeren]', k), neu = $('[data-sq-neu]', k), breite = $('.sq-breite', k);
-  leer.hidden = a.vorhanden; feld.hidden = !a.vorhanden; leeren.hidden = !a.vorhanden; neu.hidden = !a.vorhanden; breite.hidden = !a.vorhanden; $('[data-sq-produktion]', k).hidden = !a.vorhanden;
+  const leer = $('.sq-leer', k), feld = $('.sq-feld', k), leeren = $('[data-seq-leeren]', k), neu = $('[data-sq-neu]', k);
+  leer.hidden = a.vorhanden; feld.hidden = !a.vorhanden; leeren.hidden = !a.vorhanden; neu.hidden = !a.vorhanden; k._bereichWahl.knoten.hidden = !a.vorhanden; $('[data-sq-produktion]', k).hidden = !a.vorhanden;
   $('[data-sq-spiel]', k).hidden = !a.vorhanden; $('[data-sq-leer-aus]', k).hidden = !a.vorhanden;
   const la = $('[data-sq-leer-aus]', k);
   pflegeUnbenutzt(k, a);
@@ -492,7 +491,7 @@ function zeichnePlatz(n) {
     feld._sig = '';
     return;
   }
-  for (const b of $$('[data-sq-breite]', k)) b.classList.toggle('an', b.dataset.sqBreite === String(k._wahl));
+  k._bereichWahl.zeichne();
   const px = pxProBeat(k._wahl, a.laenge_beats, Number(feld.clientWidth) - KOPF_BREITE, proTaktJetzt()), sichtbar = sichtbarBeats(k._wahl, a.laenge_beats, proTaktJetzt());
   const sig = JSON.stringify([px, sichtbar, proTaktJetzt(), [...(k._versteckt ?? [])], a.folgen.map((f) => [f.spur_id, f.clip_id, f.name, f.geraet_text, f.stumm, f.editierbar, f.sicht, zuMenge.has(f.spur_id), istKit(f), k._unbenutzt.has(f.spur_id) ? [...k._unbenutzt.get(f.spur_id)] : null])]);
   if (feld._sig !== sig) { baueFeld(k, feld, a, px, sichtbar); feld._sig = sig; k._px = px; }
@@ -513,8 +512,8 @@ function setzeKopf(k, beat) {
     }
     const i = kopfZelle(beat, rec.zeile);
     if (i === rec.kopf) continue;
-    rec.zellen[rec.kopf]?.classList.remove('kopf');
-    rec.zellen[i]?.classList.add('kopf');
+    rec.zellen[rec.kopf]?.classList.remove('lauf');
+    rec.zellen[i]?.classList.add('lauf');
     rec.kopf = i;
   }
 }
@@ -538,7 +537,7 @@ const muster = (n, p, folgeId, zeileId) => {
 };
 const verschwunden = (was) => { throw new SeqFehler('argument_ungueltig', `${was} is gone: the page shows the saved state`); };
 
-function bindePlatz(k, n, feld, anlegen, leeren, neu, breite, sprung, modul) {
+function bindePlatz(k, n, feld, anlegen, leeren, neu, sprung, modul) {
   const stand = $('.sq-stand', k);
   k._wartet = new Map();
   k._eigen = new Map();   // "spur_id/lane id" -> beats: the length of a lane that has no envelope yet (seq_field.js ueberlagere)
@@ -555,12 +554,6 @@ function bindePlatz(k, n, feld, anlegen, leeren, neu, breite, sprung, modul) {
     if (!(await bestaetige(`Remove the sequencer of place ${n}? Its patterns are removed${namen.length ? `: ${namen.join(', ')}` : ''}.`, { ok: 'REMOVE' }))) return;
     schreibe((p) => leereDeck(n, p, holeJsonFrist));
   });
-  breite.addEventListener('click', (e) => {
-    const b = e.target.closest?.('[data-sq-breite]');
-    if (!b) return;
-    k._wahl = b.dataset.sqBreite === 'all' ? 'all' : Number(b.dataset.sqBreite);
-    zeichnePlatz(n);
-  });
   // LOAD MODULE: the Workbench modules (GET /proj/liste, entries with werkbank: true) in a menu; the pick loads it into this place (POST /seq/modul)
   modul.addEventListener('click', async () => {
     if (live.projekt?.live !== true) { melde('Open the live container first (LIVE)', true); return; }
@@ -576,9 +569,8 @@ function bindePlatz(k, n, feld, anlegen, leeren, neu, breite, sprung, modul) {
   neu.addEventListener('click', async () => {
     const r = neu.getBoundingClientRect();
     const [g, kits] = await Promise.all([holeGet('/graphen'), holeGet('/proj/kits')]);
-    const wahl = geraetWahl(g.j?.graphen, kits.j?.kits);
-    oeffneAchsenMenue((achse, umschalten) => menuePunkte(wahl, g.j?.graphen, achse, (e) => schreibe((p) => neueFolge(n, freierName(e.name, seqAnsicht(p, n).folgen.map((f) => f.name)), e.geraet, undefined, p, holeJsonFrist)), umschalten),
-      (punkte) => oeffneMenue(punkte, r.left, r.bottom));
+    oeffneInstrumentWahl({ ...wahlQuellen(g.j?.graphen, kits.j?.kits), x: r.left, y: r.bottom,
+      beiWahl: (e) => schreibe((p) => neueFolge(n, freierName(e.name, seqAnsicht(p, n).folgen.map((f) => f.name)), e.geraet, undefined, p, holeJsonFrist)) });
   });
 
   // The jump: the clip of the pattern touched last, in PRODUCTION (the view switches, the group unfolds, the clip is selected once the project is loaded).
@@ -753,7 +745,7 @@ function bindePlatz(k, n, feld, anlegen, leeren, neu, breite, sprung, modul) {
     e.preventDefault();
     const ton = tonNeu(k._wartet.get(schl) ?? zelle.ton, e.deltaY || e.deltaX, e.shiftKey);
     k._wartet.set(schl, ton);
-    c.textContent = zellText(zelle, z, ton); c.classList.add('wartet');
+    c.replaceChildren(el('span', 'sz-text', zellText(zelle, z, ton))); c.classList.add('wartet');
     clearTimeout(frist.get(schl));
     frist.set(schl, setTimeout(async () => {
       frist.delete(schl);
@@ -806,15 +798,14 @@ async function knopfGedrueckt(n, b) {
     holeGet('/graphen').then(async (g) => {
       const kits = await holeGet('/proj/kits');
       const aktuell = ansicht(n, live.projekt).folgen.find((x) => x.spur_id === folgeId)?.spur?.geraet;
-      const behalte = aktuell?.art === 'intern' && aktuell.name === 'bk' ? aktuell.graph : undefined;   // the graph this pattern plays: listed even when hidden
-      const wahl = geraetWahl(g.j?.graphen, kits.j?.kits, behalte);
-      // the instrument menu: Baukasten entries under the groups of the page-wide axis (instrument_groups.js), the first entry switches the axis and reopens it here
-      oeffneAchsenMenue((achse, umschalten) => menuePunkte(wahl, g.j?.graphen, achse, (e) => schreibe(async (p) => {
+      const behalte = behalteVon(aktuell);   // the graph or kit this pattern plays: listed even when hidden
+      // the instrument picker (instrument_choice.js): search, Recent, Favourites, groups by type or role; kits and the RB-338 as sections of their own
+      oeffneInstrumentWahl({ ...wahlQuellen(g.j?.graphen, kits.j?.kits, behalte), behalte, x: r.left, y: r.bottom, beiWahl: (e) => schreibe(async (p) => {
         const f = seqFolge(n, p, folgeId), w = wechselBefehle(f.spur, f.clip, e.geraet, infosAusCache(p, n)[folgeId]);
         if (w.meldung) { melde(w.meldung, true); return { ok: false, projekt: p, neuLesen: false, text: '' }; }
         if (w.frage && !(await bestaetige(w.frage, { ok: 'OK' }))) return { ok: true, projekt: p, neuLesen: false, text: '' };
         return sende(n, 'Instrument', w.befehle, p, holeJsonFrist);
-      }), umschalten, behalte), (punkte) => oeffneMenue(punkte, r.left, r.bottom));
+      }) });
     });
   } else if ('sqNeueZeile' in d) {
     const f = ansicht(n, live.projekt).folgen.find((x) => x.spur_id === folgeId);

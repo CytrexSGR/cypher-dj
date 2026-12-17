@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cypher-dj settings registry",
+  "type": "array",
+  "items": { "$ref": "#/$defs/eintrag" },
+  "$defs": {
+    "eintrag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "gruppe", "titel", "hilfe", "typ", "vorgabe", "speicher", "leser", "wirkung", "sicht"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
+        "gruppe": { "enum": ["orte", "bibliothek", "audio", "leistung", "programme", "controller", "sendung", "zugriff", "bausteine", "entwicklung"] },
+        "titel": { "type": "string", "minLength": 1 },
+        "hilfe": { "type": "string", "minLength": 1 },
+        "typ": { "enum": ["ordner", "datei", "programm", "ganzzahl", "zahl", "schalter", "auswahl", "text", "geheim", "senke"] },
+        "vorgabe": { "type": ["string", "number", "boolean", "null"] },
+        "speicher": { "$ref": "#/$defs/speicher" },
+        "leser": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["seite", "start", "kern", "werkzeug"] }
+        },
+        "wirkung": { "enum": ["sofort", "neustart_seite", "neustart_studio"] },
+        "wirkung_grund": { "type": "string", "minLength": 1 },
+        "sicht": { "enum": ["nutzer", "experte", "intern"] },
+        "grenzen": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "werte": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "muss_existieren": { "type": "boolean" },
+            "beschreibbar": { "type": "boolean" }
+          }
+        },
+        "neu": { "type": "boolean" }
+      }
+    },
+    "speicher": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["art", "name"],
+          "properties": { "art": { "const": "env" }, "name": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" } } },
+        { "type": "object", "additionalProperties": false, "required": ["art", "muster"],
+          "properties": { "art": { "const": "env_muster" }, "muster": { "type": "string", "minLength": 1 } } },
+        { "type": "object", "additionalProperties": false, "required": ["art", "datei", "schluessel"],
+          "properties": { "art": { "const": "toml" }, "datei": { "enum": ["kern.toml", "leitstand.toml", "werkstatt.toml"] }, "schluessel": { "type": "string", "minLength": 1 } } },
+        { "type": "object", "additionalProperties": false, "required": ["art", "route"],
+          "properties": { "art": { "const": "editor" }, "route": { "type": "string", "pattern": "^/" } } },
+        { "type": "object", "additionalProperties": false, "required": ["art", "von"],
+          "properties": { "art": { "const": "abgeleitet" }, "von": { "type": "string", "minLength": 1 } } },
+        { "type": "object", "additionalProperties": false, "required": ["art", "name"],
+          "properties": { "art": { "const": "bau" }, "name": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" } } },
+        { "type": "object", "additionalProperties": false, "required": ["art", "unit"],
+          "properties": { "art": { "const": "systemd_enable" }, "unit": { "type": "string", "minLength": 1 } } }
+      ]
+    }
+  }
+}

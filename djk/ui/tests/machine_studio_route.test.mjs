@@ -11,7 +11,7 @@ import { fuehreListeAus } from '../project/commands.ts';
 
 const Z = (extra = {}) => ({ name: 'A01', farbe: 3, art: 'midi', laenge_beats: 4, noten: [{ beat: 0, laenge: 0.5, ton: 36, vel: 100 }], ...extra });
 
-async function aufbau(t) {
+async function aufbau(t, gate = true) {
   maschinenGraphen(t);
   const z = await liveAufbau(t);
   const kern = { gesendet: [], id: 1000 };
@@ -20,8 +20,8 @@ async function aufbau(t) {
     async warteQuittung() { return { status: 1, grund: '' }; },
     kiGestoppt: () => false, quelle: () => 'andreas' };
   ctx.verteile = () => {};
-  const bereich = maschinenBereich(ctx, z.zugang, { jetzt: () => 5000, deckLaeuft: () => true, kanalOffen: () => true });
-  for (const n of ['neu', 'leeren', 'zelle', 'start', 'stopp', 'fuelle']) {
+  const bereich = maschinenBereich(ctx, z.zugang, { jetzt: () => 5000, deckLaeuft: () => gate, kanalOffen: () => gate });
+  for (const n of ['neu', 'leeren', 'zelle', 'start', 'stopp', 'fuelle', 'live', 'insStudio']) {
     const orig = bereich[n].bind(bereich);
     bereich[n] = async (d, q) => { try { return await orig(d, q); } catch (e) { return alsAntwort(e, ctx); } };
   }
@@ -136,4 +136,29 @@ test('the text functions answer maschine_fehlt (not a plain Error) for a module 
   assert.equal(maschinenTextBefehle(m, 1, 'muster 1  1bar\n').grund, 'maschine_fehlt');
   const l = neuesProjekt('live'); l.live = true; l.plaetze = [{ typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }, { typ: 'leer' }];
   assert.throws(() => schreibeMusterText(l, 2, 1), (e) => e instanceof BefehlFehler && e.grund === 'maschine_fehlt');
+});
+
+// T29b: the live knob values are kept per open project: the live container and a workbench module both name their tracks s1, s2, ...
+const werteVon = (z, platz, spur) => z.bereich.stand().j[platz].spuren[spur - 1].werte;
+const live = async (z, spur, wert) => assert.equal((await z.bereich.live({ platz: 1, spur, param: 'cutoff', wert }, 'andreas')).code, 200);
+
+test('same track ids in the live container and a module keep separate knob values (both ways), and SAVE BOX writes those of the live machine', async (t) => {
+  const z = await aufbau(t, false);
+  assert.equal((await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas')).code, 200);
+  const idsLive = z.projekt().spuren.map((s) => s.id);
+  await live(z, 2, 0.8);
+  await modulOffen(z);
+  assert.equal((await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas')).code, 200);
+  assert.deepEqual(z.projekt().spuren.map((s) => s.id), idsLive, 'precondition: both machines name their tracks alike');
+  assert.notEqual(werteVon(z, 1, 2).cutoff, 0.8, 'the module does not show the knob of the machine at the DJ place');
+  await live(z, 2, 0.3);
+  assert.equal(werteVon(z, 1, 2).cutoff, 0.3);
+  assert.equal((await z.s.liveOeffnen('andreas')).code, 200);
+  assert.equal(werteVon(z, 1, 2).cutoff, 0.8, 'the live machine still shows its own knob, not the one of the module');
+  const a = await z.bereich.insStudio({ platz: 1, name: 'Box' }, 'andreas');
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  const modul = z.zugang.liesProjekt(a.j.slug);
+  const g = modul.gruppen.find((x) => x.maschine);
+  assert.equal(modul.spuren.filter((s) => s.ausgang?.id === g.id)[1].geraet.parameter.cutoff, 0.8, 'SAVE BOX takes the value of the live machine');
+  assert.equal(z.zugang.liveWerte({ ...z.projekt().spuren.find((s) => s.id === idsLive[1]) }).cutoff, 0.8, 'the arrangement source reads the live scope');
 });

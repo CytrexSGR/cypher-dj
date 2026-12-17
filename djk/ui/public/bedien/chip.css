@@ -1,0 +1,59 @@
+/* Master design of the element types "chip" and "tab": the ONE look of every small choice or switch label of the page ("bars 1 2 4 all",
+   range, kit and page choosers, view tabs). Components set the classes below and, for the colour, `--farbe` of their area; they never draw a chip.
+   Another front-end style = another set of these variables on a container.
+
+   Variants (the class on a <button>; the group on its container):
+     .chip                  a choice or a plain chip. In a .chip-gruppe exactly one is active: it is filled with the colour of the area.
+     .chip.chip-schalter    a switch: on/off on its own (hide empty, collapse all). Lit = tinted fill, colour rim and text, not a full fill,
+                            so a switch is not mistaken for the one chosen item of a group.
+     .chip.chip-tab         a tab: switches the view of DATA (patterns, pages, streams). Flat, underline in the colour of the area when active.
+                            A tab never hides live controls (rule 4 of README.md).
+     .chip-fest             a static label in chip form (not pressable), e.g. a fixed grid or "no such knob"
+   Group:   .chip-gruppe (+ role="group", a label before it) for a row of chips; a tab row is .chip-gruppe.chip-reiter
+   States:  .an (active)   [aria-selected="true"] (same as .an on a tab)   [disabled]
+   Sizes:   default 22 px   .chip-klein 18 px (row meta chips)
+   Behaviour (optional): chip.js builds a group and keeps .an and aria-pressed in step.
+   Load order: chip.css loads after style.css, so a rule of a component that changes a chip (colour, width) needs two classes (.chip.sq-geraet) or an id. */
+
+:root {
+  --chip-grund: #1c1f27;
+  --chip-rand: #2a2d36;
+  --chip-text: #c9ccd4;
+  --chip-text-an: #0e0f12;
+  --chip-radius: 5px;
+  --chip-hoehe: 22px;
+  --chip-schrift: 11px;
+  --chip-fest-grund: #14161b;
+  --chip-fest-text: #8a8f9c;
+  --chip-tab-hoehe: 26px;
+  --chip-tab-linie: 2px;
+  --chip-tab-text-an: #fff;
+}
+
+.chip, .chip-fest {
+  --chip-farbe: var(--farbe, #2fd6c3);
+  box-sizing: border-box;
+  height: var(--chip-hoehe); padding: 0 8px; border-radius: var(--chip-radius);
+  background: var(--chip-grund); border: 1px solid var(--chip-rand); color: var(--chip-text);
+  font-size: var(--chip-schrift); font-weight: 600; letter-spacing: .04em; white-space: nowrap; line-height: 1;
+  cursor: pointer; transition: background-color 60ms, border-color 60ms, color 60ms;
+}
+.chip:hover:not([disabled]) { border-color: var(--chip-farbe); }
+.chip.an { background: var(--chip-farbe); border-color: var(--chip-farbe); color: var(--chip-text-an); }
+.chip[disabled] { opacity: .35; cursor: default; }
+.chip[hidden] { display: none; }
+.chip-klein { --chip-hoehe: 18px; padding: 0 6px; --chip-schrift: 10px; }
+
+.chip-schalter.an { background: color-mix(in srgb, var(--chip-farbe) 22%, var(--chip-grund)); border-color: var(--chip-farbe); color: var(--chip-farbe); }
+
+.chip-fest { display: inline-flex; align-items: center; background: var(--chip-fest-grund); color: var(--chip-fest-text); cursor: default; }
+.chip-fest:hover:not([disabled]) { border-color: var(--chip-rand); }   /* as specific as the hover of a chip: a label never lights up */
+
+.chip-gruppe { display: inline-flex; align-items: center; gap: 3px; }
+.chip-gruppe[hidden] { display: none; }
+
+.chip-tab { --chip-hoehe: var(--chip-tab-hoehe); background: transparent; border-color: transparent; border-radius: 0; padding: 0 10px;
+  border-bottom: var(--chip-tab-linie) solid transparent; color: var(--chip-fest-text); }
+.chip-tab:hover:not([disabled]) { border-color: transparent; border-bottom-color: color-mix(in srgb, var(--chip-farbe) 45%, transparent); color: var(--chip-text); }
+.chip-tab.an, .chip-tab[aria-selected="true"] { background: transparent; border-color: transparent; border-bottom-color: var(--chip-farbe); color: var(--chip-tab-text-an); }
+.chip-reiter { gap: 0; border-bottom: 1px solid var(--chip-rand); }

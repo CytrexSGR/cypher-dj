@@ -7,12 +7,11 @@ import { formatZiel } from './target.js';
 import { returnQuelleHall } from '../production/return_face.js';
 import { baueInsertAdapter } from '../production/inserts.js';
 import { hallText } from '../production/routing.js';
-import { posVonDb } from '../production/fader_curve.js';
 import { HALL_NORM_VORGABE } from '../face/reverb.js';
 import { wertText, vorgabeK } from '../panel.js';
 import { geraetText } from '../seq_field.js';
 import { kannGeraetFenster, oeffneGeraetFenster, GERAET_FENSTER_TEXT } from '../device_open.js';
-import { neuerDrehknopf, sendDb, faderText } from './drehknopf.js';
+import { neuerDrehknopf, neuerLevelFader } from './drehknopf.js';
 import { rackTeile, masterTeile, effektKachel } from './stages.js';
 import { mk, knopfEl, frontKnoepfe, MAX_FRONT, farbFeld, meterEl, aufKnopf } from './blocks.js';
 import { teilChip } from './parts.js';
@@ -26,8 +25,7 @@ import { neueGruppeBefehl } from '../production/routing.js';
 import { MAX_GRUPPEN } from '../production/limits.js';
 
 const HALL_FRONT = [['groesse', 'Size'], ['decay', 'Decay'], ['highcut', 'High cut'], ['pre', 'Pre-delay']];
-const MASTER_FARBE = '#cfd5e3';
-const pegelPos = (db) => posVonDb(db);
+const MASTER_FARBE = 'var(--farbe-master, #c9ccd6)';
 
 // front knobs of a panel on a card; `adapter` reads and writes like the full panel
 export function panelKnoepfe(werk, ziel, info, adapter, farbe, max, meine) {
@@ -65,12 +63,9 @@ export function stufenKnoepfe(werk, ziel, strangId, insert, farbe, meine) {
     panelKnoepfe(werk, ziel, info, baueInsertAdapter(werk.host.adapterCtx, { id: s.id, name: s.name }, insert.id), farbe, MAX_STUFE, meine);
   });
 }
-// the LEVEL knob: a fader on the taper of the fader, written like the fader of the strip
+// the LEVEL fader: the master fader look on the taper of the fader, written like the fader of the strip (werkbank/tracks.js)
 export function levelKnopf(werk, titel, lies, schreibe, farbe) {
-  const k = neuerDrehknopf({
-    w: 'karte-level', name: werk.T.level, titel, farbe, lies: () => { const db = lies(); return db === null ? null : pegelPos(db); },
-    setze: (pos) => schreibe(sendDb(pos)), text: (pos) => faderText(sendDb(pos)), vorgabe: pegelPos(0),
-  });
+  const k = neuerLevelFader({ w: 'karte-level', name: werk.T.level, titel, farbe, lies, schreibe });
   werk.frisch.push(k.frisch);
   return k;
 }
@@ -87,7 +82,7 @@ function latenzSpan(werk, holeKarte) {
 export function vornKlick(werk, e, id, art) {
   if (!werk.host.schalter.mischer) return;
   e.addEventListener('click', (ev) => {
-    if (ev.target?.closest?.('button, input, select, .w-dreh')) return;
+    if (ev.target?.closest?.('button, input, select, .w-dreh, .w-level')) return;
     werk.vorn = id; werk.setzeVorn?.();
     const ziel = werk.host.schalter.stufenFokus ? formatZiel(art, id) : null;
     if (ziel) { letzterStreifen = { werk, ziel, reihe: REIHE_VON_ART[art], id }; fokus.melde({ ziel }, 'dock-streifen'); }
@@ -112,10 +107,10 @@ export function synthKarte(werk, z, spur, meine) {
   const kopf = mk('div', 'w-karte-kopf');
   const b = farbFeld(z.kurz, z.farbe);
   // CHANGE only where the host can change an instrument; an audio track has neither device nor OPEN
-  const wechsel = host.instrumentWechsel && !audio ? knopfEl('w-karte-knopf', 'karte-wechsel', T.wechsel, T.wechselTitel) : null;
+  const wechsel = host.instrumentWechsel && !audio ? knopfEl('w-karte-knopf tb tb-klein', 'karte-wechsel', T.wechsel, T.wechselTitel) : null;
   wechsel?.addEventListener('click', (ev) => { ev.stopPropagation?.(); host.instrumentWechsel?.(z.id, wechsel); });
   // the other OPEN ↗ opens the big view inside the page; this one the device in its own browser window (device_window.js), so it reads WINDOW ↗ here
-  const fenster = !audio && kannGeraetFenster(spur) ? knopfEl('w-karte-auf', 'karte-fenster', T.fenster, GERAET_FENSTER_TEXT.titel) : null;
+  const fenster = !audio && kannGeraetFenster(spur) ? knopfEl('w-karte-auf tb tb-klein', 'karte-fenster', T.fenster, GERAET_FENSTER_TEXT.titel) : null;
   fenster?.addEventListener('click', () => oeffneGeraetFenster(z.id, host.melde));
   const untertitel = untertitelEl(host, karte() ?? { art: 'spur', untertitel: geraetText(spur) }) ?? mk('span', 'w-karte-geraet', null, karte()?.untertitel ?? geraetText(spur));
   kopf.append(b, mk('b', 'w-karte-name', null, z.name), ...latenzSpan(werk, karte), untertitel, mk('span', 'w-sp'),
@@ -144,7 +139,7 @@ export function synthKarte(werk, z, spur, meine) {
 const zielKnopf = (werk, ziel) => {
   const { host, T } = werk;
   if (!host.schalter?.stufenFenster || host.einzel) return [];
-  const b = knopfEl('w-karte-auf', 'karte-zielfenster', T.fenster, GERAET_FENSTER_TEXT.titelZiel);
+  const b = knopfEl('w-karte-auf tb tb-klein', 'karte-zielfenster', T.fenster, GERAET_FENSTER_TEXT.titelZiel);
   b.addEventListener('click', (ev) => { ev.stopPropagation?.(); oeffneGeraetFenster(ziel, host.melde); });
   return [b];
 };
@@ -180,8 +175,8 @@ export function fxKarte(werk, r, meine) {
   const e = mk('div', 'w-karte-dock', 'karte-fx');
   e.setAttribute('data-return-id', r.id); e.setAttribute('data-strang', r.id); e.style.setProperty('--farbe', r.farbe);
   const teile = rackTeile(r), haupt = teile[0], hauptInsert = haupt && haupt.teil !== 'hall' ? (r.inserts ?? []).find((i) => i.id === haupt.teil) : null;
-  const von = mk('span', 'w-chip-teil', 'karte-von'); von.title = T.vonTitel;
-  const an = knopfEl('w-karte-knopf', 'karte-an', T.an, mischer ? T.anTitelMischer : T.anTitel);
+  const von = mk('span', 'w-chip-teil chip chip-fest', 'karte-von'); von.title = T.vonTitel;
+  const an = knopfEl('w-karte-knopf tb tb-klein', 'karte-an', T.an, mischer ? T.anTitelMischer : T.anTitel);
   // STUDIO: ON mutes the return. PRODUCTION (mixer on): ON switches the main effect, the Hall, or the first stage when the Hall is off.
   an.addEventListener('click', (ev) => {
     ev.stopPropagation?.();
@@ -194,7 +189,7 @@ export function fxKarte(werk, r, meine) {
     if (pos >= 0) { const L = insertLabels(x.name, pos + 1, x.inserts[pos].art); host.aendere(h.an ? L.an : L.ein, [anBefehl(h.teil, !h.an)]); }
   });
   // STUDIO and PRODUCTION show the delete control (it asks first); the live session (mixer on, no production) keeps deleting to the right click menu
-  const weg = mischer && host.ansicht !== 'production' ? null : knopfEl('w-karte-knopf', 'karte-weg', T.weg, mischer ? T.wegTitelMischer : T.wegTitel);
+  const weg = mischer && host.ansicht !== 'production' ? null : knopfEl('w-karte-knopf tb tb-klein tb-gefahr', 'karte-weg', T.weg, mischer ? T.wegTitelMischer : T.wegTitel);
   weg?.addEventListener('click', async (ev) => {
     ev.stopPropagation?.();
     const x = ret(); if (!x) return;
@@ -231,7 +226,7 @@ export function fxKarte(werk, r, meine) {
 export function clipKnopf(werk) {
   const { host } = werk;
   const z = masterClipZustand(host.projekt());
-  const b = knopfEl('w-karte-knopf w-karte-clip', 'karte-clip', 'CLIP', z.insert ? 'Cypher Clipper on the master: open its face' : 'Put a Cypher Clipper on the master, before the limiter');
+  const b = knopfEl('w-karte-knopf tb tb-klein w-karte-clip', 'karte-clip', 'CLIP', z.insert ? 'Cypher Clipper on the master: open its face' : 'Put a Cypher Clipper on the master, before the limiter');
   b.setAttribute('aria-pressed', String(!!z.insert)); b.classList.toggle('an', !!z.insert);
   if (!z.insert && !z.befehl) { b.disabled = true; b.title = z.grund; return b; }
   b.addEventListener('click', async (e) => {
@@ -252,7 +247,7 @@ export function clipKnopf(werk) {
 export function glueKnopf(werk) {
   const { host } = werk;
   const z = masterGlueZustand(host.projekt());
-  const b = knopfEl('w-karte-knopf w-karte-glue', 'karte-glue', 'GLUE', z.insert ? 'Cypher Glue on the master: open its face' : 'Put a Cypher Glue compressor on the master, before the clipper and limiter');
+  const b = knopfEl('w-karte-knopf tb tb-klein w-karte-glue', 'karte-glue', 'GLUE', z.insert ? 'Cypher Glue on the master: open its face' : 'Put a Cypher Glue compressor on the master, before the clipper and limiter');
   b.setAttribute('aria-pressed', String(!!z.insert)); b.classList.toggle('an', !!z.insert);
   if (!z.insert && !z.befehl) { b.disabled = true; b.title = z.grund; return b; }
   b.addEventListener('click', async (e) => {

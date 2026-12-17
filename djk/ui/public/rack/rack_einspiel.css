@@ -1,0 +1,9 @@
+/* The play-in bar of the drum rack (rack/rack_einspiel.js): REC, ODUB/REPL, UNDO PASS, QUANT LAST, raster / bars / velocity chips, START chips, CLICK, status line.
+   Only place and size here: keys are .tb (key.css), chips .chip (chip.css). The bar wraps inside the 260 to 700 px of the kit column and never covers its neighbours. */
+.re-leiste { display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 100%; box-sizing: border-box; padding-top: 3px; border-top: 1px solid var(--line); }
+.re-reihe { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-width: 0; }
+.re-name { font-size: 10px; letter-spacing: .06em; opacity: .7; white-space: nowrap; }
+.re-reihe .chip-gruppe { flex-wrap: wrap; }
+.re-status { flex: 1 1 8em; min-width: 0; font-size: 11px; letter-spacing: .03em; opacity: .85; overflow-wrap: anywhere; }
+.re-status:empty { display: none; }
+.re-status.re-fehler { color: var(--warn, var(--dim)); opacity: 1; }

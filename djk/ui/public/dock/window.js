@@ -52,6 +52,8 @@ const el = (tag, klasse, w, text) => {
   if (text !== undefined) e.textContent = text;
   return e;
 };
+// a toggle key: aria-pressed says it to assistive tech, .an lights it (the key master, bedien/key.css); off stays the plain key
+const druck = (b, ist) => { b.setAttribute('aria-pressed', String(ist)); b.classList.toggle('an', ist); };
 const knopf = (klasse, w, text, titel, klick) => {
   const b = el('button', klasse, w, text); b.type = 'button'; b.title = titel; b.addEventListener('click', klick);
   return b;
@@ -158,7 +160,7 @@ export function montiereFenster(hostRoh) {
       return pos < 0 ? null : { s, insert: s.inserts[pos], pos, ids: s.inserts.map((i) => i.id) };
     };
     const L = () => { const x = jetzt(); return x?.insert ? insertLabels(x.s.name, x.pos + 1, x.insert.art) : null; };
-    const an = knopf('w-effekt-knopf', 'fenster-an', 'ON', FENSTER_TEXT.an, () => {
+    const an = knopf('w-effekt-knopf tb', 'fenster-an', 'ON', FENSTER_TEXT.an, () => {
       const x = jetzt(); if (!x) return;
       if (x.hall) { const aus = x.r.hall?.an !== false; host.aendere(`Hall ${aus ? 'off' : 'on'} return ${x.r.name}`, [{ befehl: 'return_aendern', return_id: x.r.id, hall: { an: !aus } }]); return; }
       const ist = x.insert.an !== false;
@@ -172,16 +174,16 @@ export function montiereFenster(hostRoh) {
         const neu = verschoben(x.ids, x.pos, schritt);
         if (neu) host.aendere(L()[text], [ordnungBefehl(x.s.id, neu)]);
       };
-      links = knopf('w-effekt-knopf', 'fenster-links', '◀', FENSTER_TEXT.links, bewege(-1, 'links'));
-      rechts = knopf('w-effekt-knopf', 'fenster-rechts', '▶', FENSTER_TEXT.rechts, bewege(1, 'rechts'));
-      const weg = knopf('w-effekt-knopf', 'fenster-weg', '✕', FENSTER_TEXT.weg, () => { const x = jetzt(); if (x) host.aendere(L().weg, [entfernenBefehl(x.insert.id)]); });
+      links = knopf('w-effekt-knopf tb', 'fenster-links', '◀', FENSTER_TEXT.links, bewege(-1, 'links'));
+      rechts = knopf('w-effekt-knopf tb', 'fenster-rechts', '▶', FENSTER_TEXT.rechts, bewege(1, 'rechts'));
+      const weg = knopf('w-effekt-knopf tb', 'fenster-weg', '✕', FENSTER_TEXT.weg, () => { const x = jetzt(); if (x) host.aendere(L().weg, [entfernenBefehl(x.insert.id)]); });
       leiste.append(links, rechts, weg);
     }
-    if (!voll && teil !== 'hall' && host.schalter?.stufenFenster && !host.einzel) leiste.append(knopf('w-effekt-knopf', 'fenster-zielfenster', 'WINDOW ↗', 'Open this stage in its own window', () => oeffneGeraetFenster(`ins:${teil}`, host.melde)));
+    if (!voll && teil !== 'hall' && host.schalter?.stufenFenster && !host.einzel) leiste.append(knopf('w-effekt-knopf tb', 'fenster-zielfenster', 'WINDOW ↗', 'Open this stage in its own window', () => oeffneGeraetFenster(`ins:${teil}`, host.melde)));
     return () => {
       const x = jetzt(); if (!x) return;
       const ist = x.hall ? x.r.hall?.an !== false : x.insert.an !== false;
-      an.textContent = ist ? 'ON' : 'OFF'; an.setAttribute('aria-pressed', String(ist));
+      an.textContent = ist ? 'ON' : 'OFF'; druck(an, ist);
       if (links) { links.disabled = !verschoben(x.ids, x.pos, -1); rechts.disabled = !verschoben(x.ids, x.pos, 1); }
     };
   }
@@ -200,7 +202,7 @@ export function montiereFenster(hostRoh) {
       pruefe: () => jetztSpur() !== null,
       beschrifte: () => { const s = jetztSpur(); return s ? { titel: `${host.kurz(host.projekt(), spurId) ?? ''} · ${s.name}`.trim(), untertitel: geraetText(s) } : null; },
       bauen: (koerper, leiste) => {
-        if (kannGeraetFenster(spur)) leiste.append(knopf('w-effekt-knopf', 'fenster-fenster', GERAET_FENSTER_TEXT.knopf, GERAET_FENSTER_TEXT.titel, () => oeffneGeraetFenster(spurId, host.melde)));   // OPEN ↗: its own browser window
+        if (kannGeraetFenster(spur)) leiste.append(knopf('w-effekt-knopf tb', 'fenster-fenster', GERAET_FENSTER_TEXT.knopf, GERAET_FENSTER_TEXT.titel, () => oeffneGeraetFenster(spurId, host.melde)));   // OPEN ↗: its own browser window
         const panelHost = el('div', 'w-fenster-geraet', 'fenster-geraet');
         koerper.append(panelHost);
         const ansicht = bindeGeraetAnsicht(host.adapterCtx, panelHost, { breit: true });
@@ -247,13 +249,13 @@ export function montiereFenster(hostRoh) {
     let zeigeStatus = () => {};
     if (insert.art === 'host' && typeof host.pluginFenster === 'function') {
       const punkt = el('span', 'w-fenster-status', 'fenster-status', '');
-      const nativ = knopf('w-effekt-knopf', 'fenster-nativ', FENSTER_TEXT.nativ, FENSTER_TEXT.nativTitel, () => host.pluginFenster(insert.id));
+      const nativ = knopf('w-effekt-knopf tb', 'fenster-nativ', FENSTER_TEXT.nativ, FENSTER_TEXT.nativTitel, () => host.pluginFenster(insert.id));
       leiste.prepend(punkt, nativ);
       zeigeStatus = () => {
         const l = host.hostLage?.(insert.id) ?? null;
         punkt.textContent = l ? (HOST_STATUS_TEXT[l.status] ?? l.status) : '';
         punkt.setAttribute('data-status', l?.status ?? '');
-        nativ.setAttribute('aria-pressed', String(!!l?.fenster));
+        druck(nativ, !!l?.fenster);
       };
       zeigeStatus();
     }
@@ -294,18 +296,18 @@ export function montiereFenster(hostRoh) {
         const schalterText = () => {
           schalter.textContent = zeigtListe ? 'Panel' : 'List';
           schalter.title = zeigtListe ? FENSTER_TEXT.panel : FENSTER_TEXT.liste;
-          schalter.setAttribute('aria-pressed', String(zeigtListe));
+          druck(schalter, zeigtListe);
         };
         // the choice is remembered per graph: a window opened again (or after the stage's chain was rebuilt) shows what was shown last
         const listeKey = `${KEY}liste:${insert.graph}`;
         const gemerkt = () => mitListe && host.lies(listeKey, '') === '1';
         if (mitListe) {
-          schalter = knopf('w-effekt-knopf', 'fenster-liste', 'List', FENSTER_TEXT.liste, () => {
+          schalter = knopf('w-effekt-knopf tb', 'fenster-liste', 'List', FENSTER_TEXT.liste, () => {
             if (!info) return;
             if (zeigtListe) baueTafel(info); else baueListe();
             schalterText(); host.merke(listeKey, zeigtListe ? '1' : '0');
           });
-          schalter.setAttribute('aria-pressed', 'false'); schalter.hidden = true;
+          druck(schalter, false); schalter.hidden = true;
           leiste.append(schalter);
         }
         quelle.panelVon(insert.graph).then((i) => {

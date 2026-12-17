@@ -3,10 +3,15 @@
 # Leitstand, Seite oder Drums (erzeuger1) anzuhalten. Andreas 2026-10-03: „in einer live session muss man auch andere
 # dinge laden können". djk-start --instrumente ruft denselben Weg mit --nur-wirte.
 #
-# Aufruf: djk-instrumente [--instanz a..i] [--nur-wirte] [--melodie surge|fluegel|baukasten] [--bass surge|rb338]
+# Aufruf: djk-instrumente [--instanz a..i] [--nur-wirte] [--melodie surge|fluegel|baukasten|plugin:<format>:<pfad>#<uid>]
+#         [--bass surge|rb338|plugin:<format>:<pfad>#<uid>]
 #         djk-instrumente [--instanz a..i] --arr1 [--arr2]
 #         djk-instrumente [--instanz a..i] --arr2
 #         djk-instrumente [--instanz a..i] start arr1|arr2 surge|plugin:<format>:<pfad>#<uid>
+#         djk-instrumente [--instanz a..i] stopp [arr1|arr2]
+#   stopp (plan 2026-12-14 task 13): stop the DJ instrument hosts (bass and melody) or, named, one production slot; reset a failed unit and remove the lines of
+#   that host's client from the kanten file (under the same flock as the start). After the DJ hosts, erzeuger2/erzeuger3 are restarted without their
+#   --ziel midi:..., so the kit sounds again (pattern kept). A host that is not there is fine. Needs no running kern. Rückgabe 0, 2 Aufruf, 5 a step failed.
 #   --bass rb338 (RB-338 W1): der Bass-Wirt spielt die eigene 303 (VST3 aus djk/instruments, install.sh) statt Surge.
 #   Ohne --bass bleibt der Bass-Wirt, wie er läuft (läuft er nicht: Surge). klang/fahre gibt es nur mit Surge; rb338 kennt param.
 #   --melodie fluegel (Glanz Welle 4): der Melodie-Wirt spielt den Flügel (Carla-SFZ, hosts/carla/instrument_build.py,
@@ -42,6 +47,15 @@
 #   instrument: the host exits 2 with "kein_instrument" and this script exits 2 with that reason (no restart loop, no edges).
 #   Running the slot with the same plugin again does nothing; with another plugin or `surge` only its host is swapped. A plain
 #   --arrN leaves a running plugin host as it is (like --bass without a value keeps the RB-338).
+#   --bass plugin:<format>:<path>#<uid> / --melodie plugin:<format>:<path>#<uid> (live plugin instrument, 2026-12-13): the bass
+#   (midi_aus_1 -> erz/2) or melody (midi_aus_2 -> erz/3) host runs a foreign VST3/LV2 instrument, exactly like a production slot
+#   with `start arr1 plugin:...`: `instrument_host.py --instrument <format>:<path>#<uid>`, real HOME, DISPLAY and XAUTHORITY, latency measured,
+#   status file (wirt-bass.json / wirt-melodie.json) with art "plugin" plus kennung "<format>:<path>#<uid>". The plugin must exist
+#   (exit 2 "not loadable"); one without a MIDI input is no instrument (exit 2 "kein_instrument", nothing left running, no edges).
+#   Only that host is swapped: unit, client name (cypherdj-wirt-bass/-melodie) and edges stay, so the pattern keeps playing and
+#   the next bar sounds through the plugin. The same plugin again does nothing; `--bass surge` (or rb338) swaps back. Without a
+#   value a running plugin host stays as it is. klang/fahre exist for Surge only (the hand refuses them for a plugin host); the
+#   plugin's parameters go through the host socket (tool plugins, gruppe bass|melodie).
 # Rückgabe: 0 Instrumente hängen, 2 Aufruf/Aufbau (kein Kern, kein Surge), 5 ein Schritt scheiterte (Bericht auf stderr;
 # Gestartetes bleibt stehen, djk-stop räumt ab).
 set -uo pipefail
@@ -52,36 +66,16 @@ export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTI
 HIER=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 DJK=${DJK:-$(cd "$HIER/.." && pwd)}
 . "$HIER/orte.sh"   # VST3 folders from the code's own place (package 1.0)
-I=${CYPHERDJ_INSTANZ:-}; NUR_WIRTE=0; MELODIE=; BASS=; ARR1=0; ARR2=0
-START=0; POS=(); ARRSPEC_1=; ARRSPEC_2=
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --instanz) [ $# -ge 2 ] || { echo "djk-instrumente: --instanz needs a value" >&2; exit 2; }; I=$2; shift 2;;
-    --nur-wirte) NUR_WIRTE=1; shift;;
-    --arr1) ARR1=1; shift;;
-    --arr2) ARR2=1; shift;;
-    start) if [ "$START" = 0 ] && [ ${#POS[@]} = 0 ]; then START=1; shift; else echo "djk-instrumente: unknown option start (see --help)" >&2; exit 2; fi;;
-    --melodie) [ $# -ge 2 ] || { echo "djk-instrumente: --melodie needs surge, fluegel or baukasten" >&2; exit 2; }; MELODIE=$2; shift 2;;
-    --bass) [ $# -ge 2 ] || { echo "djk-instrumente: --bass needs surge or rb338" >&2; exit 2; }; BASS=$2; shift 2;;
-    -h|--help) sed -n '2,/^set -uo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0;;
-    *) if [ "$START" = 1 ]; then POS+=("$1"); shift; else echo "djk-instrumente: unknown option $1 (see --help)" >&2; exit 2; fi;;
-  esac
-done
-if [ "$START" = 1 ]; then
-  [ ${#POS[@]} -ge 2 ] || { echo "djk-instrumente: start needs <arr1|arr2> <surge|plugin:<format>:<path>#<uid>>" >&2; exit 2; }
-  [ ${#POS[@]} -le 2 ] || { echo "djk-instrumente: start: unexpected argument '${POS[2]}'" >&2; exit 2; }
-  case "${POS[0]}" in arr1) ARR1=1;; arr2) ARR2=1;; *) echo "djk-instrumente: start: group '${POS[0]}' must be arr1 or arr2" >&2; exit 2;; esac
-  case "${POS[1]}" in
-    surge) ;;
-    plugin:*)
-      PSPEC=${POS[1]#plugin:}; PFMT=${PSPEC%%:*}; PREST=${PSPEC#*:}
-      { [ -n "$PSPEC" ] && [ "$PREST" != "$PSPEC" ] && [ -n "$PREST" ]; } || { echo "djk-instrumente: start: plugin '${POS[1]}' is not plugin:<format>:<path>#<uid>" >&2; exit 2; }
-      case "$PFMT" in
-        vst3) PPFAD=${PREST%#*}; [ -e "$PPFAD" ] || { echo "djk-instrumente: plugin not loadable: VST3 '$PPFAD' does not exist" >&2; exit 2; };;
-        lv2)
-          PPFAD=${PREST%#*}
-          # a manifest names a plugin as <uri> or, as the LSP and Dragonfly bundles do, as prefix:name with an @prefix line
-          python3 - "$PPFAD" /usr/lib/lv2 /usr/local/lib/lv2 "$HOME/.lv2" "$HOME/.local/lib/cypherdj/lv2" <<'PY' || { echo "djk-instrumente: plugin not loadable: LV2 URI '$PPFAD' not found on the LV2 path" >&2; exit 2; }
+# validates a plugin:<format>:<path>#<uid> spec ($1); $2 names the option in messages; exits 2 when it is not loadable
+pruefe_plugin() {
+  PSPEC=${1#plugin:}; PFMT=${PSPEC%%:*}; PREST=${PSPEC#*:}
+  { [ -n "$PSPEC" ] && [ "$PREST" != "$PSPEC" ] && [ -n "$PREST" ]; } || { echo "djk-instrumente: $2: plugin '$1' is not plugin:<format>:<path>#<uid>" >&2; exit 2; }
+  case "$PFMT" in
+    vst3) PPFAD=${PREST%#*}; [ -e "$PPFAD" ] || { echo "djk-instrumente: plugin not loadable: VST3 '$PPFAD' does not exist" >&2; exit 2; };;
+    lv2)
+      PPFAD=${PREST%#*}
+      # a manifest names a plugin as <uri> or, as the LSP and Dragonfly bundles do, as prefix:name with an @prefix line
+      python3 - "$PPFAD" /usr/lib/lv2 /usr/local/lib/lv2 "$HOME/.lv2" "$HOME/.local/lib/cypherdj/lv2" <<'PY' || { echo "djk-instrumente: plugin not loadable: LV2 URI '$PPFAD' not found on the LV2 path" >&2; exit 2; }
 import glob, os, re, sys
 uri = sys.argv[1]
 for d in sys.argv[2:]:
@@ -97,16 +91,40 @@ for d in sys.argv[2:]:
                 sys.exit(0)
 sys.exit(1)
 PY
-          ;;
-        *) echo "djk-instrumente: start: plugin format '$PFMT' unknown, use vst3 or lv2" >&2; exit 2;;
-      esac;;
+      ;;
+    *) echo "djk-instrumente: $2: plugin format '$PFMT' unknown, use vst3 or lv2" >&2; exit 2;;
+  esac
+}
+I=${CYPHERDJ_INSTANZ:-}; NUR_WIRTE=0; MELODIE=; BASS=; ARR1=0; ARR2=0
+START=0; STOPP=0; POS=(); ARRSPEC_1=; ARRSPEC_2=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --instanz) [ $# -ge 2 ] || { echo "djk-instrumente: --instanz needs a value" >&2; exit 2; }; I=$2; shift 2;;
+    --nur-wirte) NUR_WIRTE=1; shift;;
+    --arr1) ARR1=1; shift;;
+    --arr2) ARR2=1; shift;;
+    start) if [ "$START" = 0 ] && [ ${#POS[@]} = 0 ]; then START=1; shift; else echo "djk-instrumente: unknown option start (see --help)" >&2; exit 2; fi;;
+    stopp) if [ "$STOPP" = 0 ] && [ "$START" = 0 ] && [ ${#POS[@]} = 0 ]; then STOPP=1; shift; else echo "djk-instrumente: unknown option stopp (see --help)" >&2; exit 2; fi;;
+    --melodie) [ $# -ge 2 ] || { echo "djk-instrumente: --melodie needs surge, fluegel, baukasten or plugin:<format>:<path>#<uid>" >&2; exit 2; }; MELODIE=$2; shift 2;;
+    --bass) [ $# -ge 2 ] || { echo "djk-instrumente: --bass needs surge, rb338 or plugin:<format>:<path>#<uid>" >&2; exit 2; }; BASS=$2; shift 2;;
+    -h|--help) sed -n '2,/^set -uo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0;;
+    *) if [ "$START" = 1 ] || [ "$STOPP" = 1 ]; then POS+=("$1"); shift; else echo "djk-instrumente: unknown option $1 (see --help)" >&2; exit 2; fi;;
+  esac
+done
+if [ "$START" = 1 ]; then
+  [ ${#POS[@]} -ge 2 ] || { echo "djk-instrumente: start needs <arr1|arr2> <surge|plugin:<format>:<path>#<uid>>" >&2; exit 2; }
+  [ ${#POS[@]} -le 2 ] || { echo "djk-instrumente: start: unexpected argument '${POS[2]}'" >&2; exit 2; }
+  case "${POS[0]}" in arr1) ARR1=1;; arr2) ARR2=1;; *) echo "djk-instrumente: start: group '${POS[0]}' must be arr1 or arr2" >&2; exit 2;; esac
+  case "${POS[1]}" in
+    surge) ;;
+    plugin:*) pruefe_plugin "${POS[1]}" start;;
     *) echo "djk-instrumente: start: '${POS[1]}' must be surge or plugin:<format>:<path>#<uid>" >&2; exit 2;;
   esac
   [ "${POS[0]}" = arr1 ] && ARRSPEC_1=${POS[1]}
   [ "${POS[0]}" = arr2 ] && ARRSPEC_2=${POS[1]}
 fi
-case "$MELODIE" in ""|surge|fluegel|baukasten) ;; *) echo "djk-instrumente: --melodie '$MELODIE' invalid, use surge, fluegel or baukasten" >&2; exit 2;; esac
-case "$BASS" in ""|surge|rb338) ;; *) echo "djk-instrumente: --bass '$BASS' invalid, use surge or rb338" >&2; exit 2;; esac
+case "$MELODIE" in ""|surge|fluegel|baukasten) ;; plugin:*) pruefe_plugin "$MELODIE" --melodie;; *) echo "djk-instrumente: --melodie '$MELODIE' invalid, use surge, fluegel, baukasten or plugin:<format>:<path>#<uid>" >&2; exit 2;; esac
+case "$BASS" in ""|surge|rb338) ;; plugin:*) pruefe_plugin "$BASS" --bass;; *) echo "djk-instrumente: --bass '$BASS' invalid, use surge, rb338 or plugin:<format>:<path>#<uid>" >&2; exit 2;; esac
 if [ "$ARR1$ARR2" != 00 ] && [ -n "$MELODIE$BASS" ]; then
   echo "djk-instrumente: --arr1/--arr2 are production slots only; --bass and --melodie belong to the DJ instruments (separate call)" >&2; exit 2
 fi
@@ -121,10 +139,47 @@ case "$I" in "") SFX="";; [a-i]) SFX="-$I";; *) echo "djk-instrumente: instance 
 # stays in app.slice with them.
 SLICE=(); [ -z "$I" ] && SLICE=(--slice=cypherdj.slice)
 KERN_CLIENT=cypherdj-kern$SFX
-KANTEN_DATEI="/dev/shm/cypherdj$SFX/kanten"
+KANTEN_DATEI="${DJK_SHM_BASIS:-/dev/shm}/cypherdj$SFX/kanten"   # DJK_SHM_BASIS: tests point it at a temp folder (as djk-stop does)
 aktiv() { [ "$(systemctl --user is-active "$1.service" 2>/dev/null)" = active ]; }
 fehler() { echo "djk-instrumente: $1" >&2; [ -n "${2:-}" ] && journalctl --user -u "$2.service" -n 12 --no-pager -o cat 2>/dev/null | sed 's/^/    | /' >&2; exit 5; }
 
+if [ "$STOPP" = 1 ]; then
+  [ ${#POS[@]} -le 1 ] || { echo "djk-instrumente: stopp: unexpected argument '${POS[1]}'" >&2; exit 2; }
+  [ -z "$MELODIE$BASS" ] && [ "$ARR1$ARR2$NUR_WIRTE" = 000 ] || { echo "djk-instrumente: stopp takes no other option" >&2; exit 2; }
+  case "${POS[0]:-}" in "") GR="bass melodie";; arr1|arr2) GR=${POS[0]};; *) echo "djk-instrumente: stopp: '${POS[0]}' must be arr1 or arr2 (or nothing for bass and melodie)" >&2; exit 2;; esac
+  for g in $GR; do
+    U="cypherdj-wirt-$g$SFX"
+    systemctl --user stop "$U.service" 2>/dev/null; systemctl --user reset-failed "$U.service" 2>/dev/null
+    if [ -f "$KANTEN_DATEI" ]; then   # same flock on the folder as the start and the page; temp file + rename in that folder
+      flock -x -w 5 "$(dirname "$KANTEN_DATEI")" sh -c 'awk -F"\t" -v c="$3:" "index(\$1, c) != 1 && index(\$2, c) != 1" "$1" > "$1.neu.$$" && mv -f "$1.neu.$$" "$1"' sh "$KANTEN_DATEI" x "$U" \
+        || fehler "wirt $g: kanten lock failed" ""
+    fi
+    echo "  wirt $g    stopped"
+  done
+  if [ -z "${POS[0]:-}" ]; then   # the generators play into the kit again: their command line from the running unit, without --ziel
+    for N in 2 3; do
+      U="cypherdj-erzeuger$N$SFX"
+      aktiv "$U" || continue
+      ARGV=$(systemctl --user show -p ExecStart --value "$U.service" | sed -n 's/.*argv\[\]=\([^;]*\) ;.*/\1/p' | head -1)
+      [ -n "$ARGV" ] || fehler "erzeuger$N: cannot read its command line" "$U"
+      [[ " $ARGV " == *" --ziel "* ]] || { echo "  erzeuger$N  already on the kit"; continue; }
+      read -r -a A <<< "$ARGV"
+      B=(); for ((j = 0; j < ${#A[@]}; j++)); do if [ "${A[j]}" = --ziel ]; then j=$((j + 1)); else B+=("${A[j]}"); fi; done
+      ABO=""; for ((j = 0; j < ${#B[@]}; j++)); do [ "${B[j]}" = --abo-port ] && ABO=${B[j+1]}; done
+      systemctl --user stop "$U.service" || fehler "erzeuger$N: stop failed" "$U"
+      for _ in $(seq 50); do systemctl --user list-units --all --no-legend --plain "$U.service" | grep -q . || break; sleep 0.1; done
+      systemd-run --user --quiet --collect "${SLICE[@]}" --unit="$U" ${I:+--setenv=CYPHERDJ_INSTANZ=$I} \
+        -p Restart=always -p RestartSec=1 -p RestartPreventExitStatus=2 -p PartOf=cypherdj.target \
+        "${B[@]}" || fehler "erzeuger$N: restart failed" "$U"
+      if [ -n "$ABO" ]; then
+        for _ in $(seq 100); do [ -n "$(ss -Hlnu "sport = :$ABO" 2>/dev/null)" ] && break; sleep 0.1; done
+        [ -n "$(ss -Hlnu "sport = :$ABO" 2>/dev/null)" ] || fehler "erzeuger$N does not listen on udp $ABO after restart" "$U"
+      fi
+      echo "  erzeuger$N  plays through the kit again (pattern kept)"
+    done
+  fi
+  exit 0
+fi
 aktiv "cypherdj-kern$SFX" || { echo "djk-instrumente: kern cypherdj-kern$SFX is not running (start the studio with djk-start${I:+ --instanz $I} --strudel)" >&2; exit 2; }
 # Die DJ-Instrumente hängen an den MIDI-Strömen des Kerns; die Produktions-Slots nicht (ihre Ports prüft die Kanten-Schleife)
 if [ "$ARR1$ARR2" = 00 ]; then
@@ -164,18 +219,25 @@ for g in $GRUPPEN; do
   # auch nicht nach einem toten Wirt oder einem Studio-Neustart: die Status-Datei entscheidet)
   [ "$G" = bass ] && [ -z "$BASS" ] && ART=$IST
   [ "$G" = melodie ] && [ -z "$MELODIE" ] && ART=$IST  # dasselbe für die Melodie (Review X2: Flügel kippte auf Surge)
-  # production slots with a plugin instrument (task 16): `start <slot> plugin:...` names it, `start <slot> surge` names Surge, a plain
-  # --arrN keeps a RUNNING plugin host (taking the plugin from its status file) and otherwise means Surge
-  PS=""; KENN=""
+  # plugin instruments (production slots, task 16; bass/melody host of the live streams): `start <slot> plugin:...`, `--bass plugin:...`
+  # or `--melodie plugin:...` names the plugin, `surge` (or another kind) names that kind; WITHOUT a value a RUNNING plugin host keeps
+  # its plugin (taken from its status file), otherwise the slot means Surge and bass/melody keep what the status file says
+  PS=""; SPEC=""
+  KENN=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("kennung",""))' "$ST" 2>/dev/null || echo "")
   if ist_arr "$G"; then
     eval "SPEC=\$ARRSPEC_${G#arr}"
-    KENN=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("kennung",""))' "$ST" 2>/dev/null || echo "")
     case "$SPEC" in
       plugin:*) PS=${SPEC#plugin:};;
       "") if aktiv "$U" && [ "$IST" = plugin ] && [ -n "$KENN" ]; then PS=$KENN; fi;;
     esac
-    [ -n "$PS" ] && ART=plugin
+  else
+    [ "$G" = bass ] && SPEC=$BASS; [ "$G" = melodie ] && SPEC=$MELODIE
+    case "$SPEC" in
+      plugin:*) PS=${SPEC#plugin:};;
+      "") if [ "$IST" = plugin ] && [ -n "$KENN" ]; then PS=$KENN; fi;;
+    esac
   fi
+  if [ -n "$PS" ]; then ART=plugin; elif [ "$ART" = plugin ]; then ART=lv2; fi   # a plugin status without identity cannot be restarted: Surge
   if aktiv "$U"; then  # läuft er in der anderen Art, nur ihn tauschen
     if [ "$IST" != "$ART" ] || { [ "$ART" = plugin ] && [ "$KENN" != "$PS" ]; }; then
       systemctl --user stop "$U.service" || fehler "wirt $G: stop failed" "$U"

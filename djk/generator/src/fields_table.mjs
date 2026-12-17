@@ -18,6 +18,13 @@ export const ALIASSE = ROLLEN_DATEN.aliasse;
 export const EXTRA_ROLLEN = new Set(ROLLEN_DATEN.extra);
 /** Fields that only a kit sound knows (fields_bekannt.mjs PARAMETER_KIT without attack/release, which are roles on an instrument). */
 const NUR_KIT = new Set(['speed', 'cut']);
+// Rack W2-D/W2-G: room and delay of a kit sound are sends into fx/3 and fx/4. Since W2-G the core carries the stream share through the track strip into those
+// buses (ADR 024 "Sends"), so they are no longer reported deaf. They still stay silent while no graph is loaded on fx/3 or fx/4 (the UI shows kein_graph).
+// The other FX fields (reverb size, delay time and feedback, orbit) need the stream FX path on every kind of stream.
+export const SENDS_AKTIV = true;
+export const SENDS = ['room', 'delay'];
+export const NUR_STROM_FX = new Set(['roomsize', 'size', 'roomfade', 'roomlp', 'roomdim', 'iresponse', 'delaytime', 'delayfeedback', 'orbit']);
+export const istStromFx = (feld, kit) => NUR_STROM_FX.has(feld) || (kit && !SENDS_AKTIV && SENDS.includes(feld));
 const ERZ_CTL_MAX = 4;   // controls per event the core takes (core/include/cypherdj/generator.h)
 const KNOEPFE = 64;
 const SURGE_CUTOFF_HZ = { min: 13.75, max: 25087.7 };   // a_filter1_cutoff: semitones relative to 440 Hz over -60..70 (hosts/carla/surge_bereiche.json)
@@ -44,8 +51,10 @@ export function editierDistanz(a, b) {
 const nrSortiert = (o) => Object.keys(o).sort((a, b) => Number(a) - Number(b));
 
 function umrechnungGraph(rolle, b) {
-  if (rolle === 'cutoff') return b.log && b.min > 0 ? { art: 'log', min: b.min, max: b.max } : null;   // today: a Cutoff knob that is no log Hz range gives no target
-  if (rolle === 'resonance') return { ...RESONANZ, von: [...RESONANZ.von], nach: [...RESONANZ.nach] };
+  if (rolle === 'cutoff' || rolle === 'hcutoff') return b.log && b.min > 0 ? { art: 'log', min: b.min, max: b.max } : null;   // today: a Cutoff knob that is no log Hz range gives no target
+  if (rolle === 'resonance' || rolle === 'hresonance') return { ...RESONANZ, von: [...RESONANZ.von], nach: [...RESONANZ.nach] };
+  // crush: Strudel counts bits (fewer = rougher), the knob has its own range (often 24..4 or 16..1, the low end rougher): the bits of the text map linearly onto it
+  if (rolle === 'crush' && Number.isFinite(b.min) && Number.isFinite(b.max) && b.min !== b.max) return { art: 'linear', von: [b.min, b.max], nach: [0, 1] };
   return POSITION();
 }
 
@@ -62,9 +71,10 @@ function graphTabelle(i) {
   }
   const nrn = nrSortiert(namen);
   const felder = {};
-  for (const [rolle, { labels }] of Object.entries(ROLLEN)) {
+  for (const [rolle, { labels, nicht_gerastet: nichtGerastet }] of Object.entries(ROLLEN)) {
     // the lowest knob number of the first tier that has a knob (knopfMit of pattern_targets.ts, with the tiers of regler_rollen.json)
-    const alle = nrn.filter((nr) => labels.flat().includes(namen[nr].trim().toLowerCase()));
+    // nicht_gerastet: a latched knob is a switch or a filter shape, not this role (a TAKT "Shape" is no waveshaper)
+    const alle = nrn.filter((nr) => labels.flat().includes(namen[nr].trim().toLowerCase()) && !(nichtGerastet && bereiche[nr]?.rastet === 1));
     const stufe = labels.find((s) => alle.some((nr) => s.includes(namen[nr].trim().toLowerCase())));
     if (!stufe) continue;
     const nr = alle.find((n) => stufe.includes(namen[n].trim().toLowerCase()));
@@ -141,12 +151,17 @@ function keinKnopf(feld, t, was, hinweis) {
  *  - ueberzaehlig: the fifth and later control of one event (the core takes 4). Judged ONLY with `opt.ereignis` = the names of ONE event in text order; a whole-pattern
  *    list (alphabetical, all events) cannot be counted, so by default nothing is reported (the runtime says status.ueberzaehlig). Names that fall on the same target
  *    (aliases, `k<n>` on a role's knob) count once. A wirkt_nicht hint is never lost to the count.
+ *  - nur_strom_fx: a field that needs the stream FX path (roomsize, delaytime, delayfeedback, orbit; only while SENDS_AKTIV is false: room and delay on a kit stream)
  *  - nur_kit: a kit-only field (speed, cut) on an instrument stream; nur_instrument: an extra role control (reso, pos, level, tune, wobble) on a kit stream
  */
 export function pruefeFelder(namen, tabelle, art, opt = {}) {
   const aus = [];
   const ziele = new Set();   // distinct knobs/CCs of the event so far (opt.ereignis only)
   for (const feld of [...new Set(namen)]) {
+    if (istStromFx(feld, art === 'kit')) {
+      aus.push({ feld, grund: 'nur_strom_fx', text: `${feld}: needs the stream FX path (reverb size, delay time and feedback, orbit; the room/delay sends too while they are not wired); it does not sound yet`, naechste: [], hat: [] });
+      continue;
+    }
     if (art === 'kit') {
       if (EXTRA_ROLLEN.has(feld)) aus.push({ feld, grund: 'nur_instrument', text: `${feld}: only instrument streams (graph, Surge) have this control; a kit sound does not`, naechste: [], hat: [] });
       continue;

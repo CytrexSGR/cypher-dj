@@ -10,20 +10,6 @@
 
 namespace cdj {
 
-const Kit* Erzeuger::setze_strom(int strom, const Kit* kit) {
-  if (strom < 1 || strom > ERZ_STROEME) return kit;
-  Strom& s = st_[strom - 1];
-  const Kit* alt = s.kit;
-  if (alt && alt != kit)
-    for (Stimme& v : sti_)
-      if (v.klang >= &alt->klang[0] && v.klang < &alt->klang[0] + KIT_KLAENGE) {
-        ausklingen(v);  // F11 (Glanz 2.4.1): Kopie, das alte Kit darf sofort zur Freigabe
-      }
-  s.kit = kit;
-  s.gesetzt = true;
-  return alt == kit ? nullptr : alt;
-}
-
 void Erzeuger::setze_midi(int strom, int port, int midi_kanal) {
   if (strom < 1 || strom > ERZ_STROEME) return;
   Strom& s = st_[strom - 1];
@@ -264,6 +250,7 @@ bool Erzeuger::schritt(Stimme& v, float& l, float& r) {
   const float g = klick(v, t);
   l = sl * g;
   r = sr * g;
+  v.kw.schritt(l, r);   // Rack W2-C: the sound path of the pad/hit (neutral: untouched)
   return true;
 }
 
@@ -272,21 +259,46 @@ void Erzeuger::spiele(Stimme& v, int von, int bis, float* const* ein_l, float* c
   float* l = ein_l[v.strom];
   float* r = ein_r[v.strom];
   if (!l || !r) { v.pos = v.ende; v.klang = nullptr; return; }   // no output buffer: the voice ends silently
+  if (v.wart > 0) {   // Rack W2-C: a positive nudge moved the onset behind this block (or part of it): the voice is silent until then
+    const int64_t w = std::min<int64_t>(v.wart, bis - von);
+    v.wart -= w;
+    von += static_cast<int>(w);
+    if (von >= bis) return;
+  }
+  // W2-G: the send share of the voice (the output after the sound path times the pad/hit send level), added next to the stream output
+  float* sl_[ERZ_SENDS] = {}; float* sr_[ERZ_SENDS] = {};
+  const float pegel[ERZ_SENDS] = {v.kw.send_room, v.kw.send_delay};
+  bool sendet = false;
+  if (snd_)
+    for (int q = 0; q < ERZ_SENDS; ++q)
+      if (pegel[q] > 0.0f && snd_->l[q][v.strom] && snd_->r[q][v.strom]) {
+        sl_[q] = snd_->l[q][v.strom];
+        sr_[q] = snd_->r[q][v.strom];
+        snd_->da[q][v.strom] = true;
+        sendet = true;
+      }
   if (!v.les.schnell) {   // 8E-4d: pitch, envelope or hold
     for (int t = von; t < bis; ++t) {
       float sl, sr;
       if (!schritt(v, sl, sr)) { v.klang = nullptr; return; }
       l[t] += sl;
       r[t] += sr;
+      if (sendet)
+        for (int q = 0; q < ERZ_SENDS; ++q)
+          if (sl_[q]) { sl_[q][t] += sl * pegel[q]; sr_[q][t] += sr * pegel[q]; }
     }
     return;
   }
-  const float* d = v.klang->daten.data();
+  const float* d = v.klang->ptr();
   const int64_t ende = v.ende;
   for (int t = von; t < bis && v.pos < ende; ++t, ++v.pos) {
     const float g = huelle(v, v.pos);
-    l[t] += d[2 * v.pos] * g;
-    r[t] += d[2 * v.pos + 1] * g;
+    const float sl = d[2 * v.pos] * g, sr = d[2 * v.pos + 1] * g;
+    l[t] += sl;
+    r[t] += sr;
+    if (sendet)
+      for (int q = 0; q < ERZ_SENDS; ++q)
+        if (sl_[q]) { sl_[q][t] += sl * pegel[q]; sr_[q][t] += sr * pegel[q]; }
   }
   if (v.pos >= ende) v.klang = nullptr;
 }
@@ -295,6 +307,10 @@ void Erzeuger::spiele(Stimme& v, int von, int bis, float* const* ein_l, float* c
 // ERZ_AUSKLANG/(ERZ_AUSKLANG+1)). Platz: ein freier (es gibt ERZ_AUSKLAENGE = 2 · ERZ_STIMMEN), als letzter Riegel bei Überlauf der mit dem kürzesten Rest. Läuft im Callback: nur feste
 // Felder, keine Allokation (Erhebung-Prototyp: Schwanz-Kopie 5 us beim Kit-Tausch).
 void Erzeuger::ausklingen(Stimme& v) {
+  if (v.klang && v.wart > 0) {   // Rack W2-C: a voice that has not sounded yet (waiting for its nudged onset) has nothing to fade: it is dropped
+    v.klang = nullptr;
+    return;
+  }
   if (v.klang && !v.les.schnell) {   // 8E-4d: 240 OUTPUT samples, stepped on a copy of the voice (the old Kit is not read afterwards)
     Ausklang* a = &ak_[0];
     for (Ausklang& x : ak_) {
@@ -302,6 +318,7 @@ void Erzeuger::ausklingen(Stimme& v) {
       if (x.n - x.pos < a->n - a->pos) a = &x;
     }
     Stimme c = v;
+    cypherdj::dsp::DenormalSchutz schutz;   // the filter states of the sound path step here too (also from leeren/setze_strom, outside block())
     int i = 0;
     for (float sl, sr; i < ERZ_AUSKLANG && schritt(c, sl, sr); ++i) {
       const float g = (float)(ERZ_AUSKLANG - i) / (float)(ERZ_AUSKLANG + 1);
@@ -309,6 +326,8 @@ void Erzeuger::ausklingen(Stimme& v) {
       a->d[2 * i + 1] = sr * g;
     }
     a->strom = v.strom;
+    a->room = v.kw.send_room;
+    a->delay = v.kw.send_delay;
     a->n = i;
     a->pos = 0;
   } else if (v.klang && v.pos < v.ende) {
@@ -317,7 +336,7 @@ void Erzeuger::ausklingen(Stimme& v) {
       if (x.pos >= x.n) { a = &x; break; }
       if (x.n - x.pos < a->n - a->pos) a = &x;
     }
-    const float* d = v.klang->daten.data();
+    const float* d = v.klang->ptr();
     const int n = (int)std::min<int64_t>(ERZ_AUSKLANG, v.ende - v.pos);
     for (int i = 0; i < n; ++i) {
       const float g = huelle(v, v.pos + i) * (float)(ERZ_AUSKLANG - i) / (float)(ERZ_AUSKLANG + 1);
@@ -325,6 +344,8 @@ void Erzeuger::ausklingen(Stimme& v) {
       a->d[2 * i + 1] = d[2 * (v.pos + i) + 1] * g;
     }
     a->strom = v.strom;
+    a->room = v.kw.send_room;
+    a->delay = v.kw.send_delay;
     a->n = n;
     a->pos = 0;
   }
@@ -332,13 +353,23 @@ void Erzeuger::ausklingen(Stimme& v) {
 }
 
 void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, float* const* ein_r, MidiAus* midi,
-                     int64_t zyklus_n0, ErzAusloeser* ausl) {
+                     int64_t zyklus_n0, ErzAusloeser* ausl, ErzSend* snd) {
   if (ausl) ausl->n = 0;
+  snd_ = snd;   // W2-G
   for (Ausklang& a : ak_) {  // F16/F11: zuerst die Ausklänge; ein in diesem Block belegter beginnt im nächsten
     if (a.pos >= a.n) continue;
     float* l = ein_l[a.strom];
     float* r = ein_r[a.strom];
     if (!l || !r) { a.pos = a.n; continue; }
+    const float pegel[ERZ_SENDS] = {a.room, a.delay};
+    for (int q = 0; q < ERZ_SENDS; ++q) {   // W2-G: the tail feeds the sends of its voice (positions are not consumed here)
+      if (!snd_ || pegel[q] <= 0.0f || !snd_->l[q][a.strom] || !snd_->r[q][a.strom]) continue;
+      snd_->da[q][a.strom] = true;
+      for (int t = 0, p = a.pos; t < n && p < a.n; ++t, ++p) {
+        snd_->l[q][a.strom][t] += a.d[2 * p] * pegel[q];
+        snd_->r[q][a.strom][t] += a.d[2 * p + 1] * pegel[q];
+      }
+    }
     for (int t = 0; t < n && a.pos < a.n; ++t, ++a.pos) {
       l[t] += a.d[2 * a.pos];
       r[t] += a.d[2 * a.pos + 1];
@@ -357,7 +388,17 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
     a.pos += n;
     if (a.pos >= ERZ_AUSKLANG) { bk_zur_freigabe(a.bk); a = BkAus{}; }
   }
-  for (Stimme& v : sti_) spiele(v, 0, n, ein_l, ein_r);  // was schon klingt: der ganze Block
+  {
+    cypherdj::dsp::DenormalSchutz schutz;   // Rack W2-C: the filter states of the sound path never reach the denormal range
+    for (Stimme& v : sti_) {   // the duck trigger of a voice that waited for its nudged onset: reported in the block it starts in
+      if (!v.duck_aus || !v.klang) continue;
+      if (v.wart < n) {
+        if (ausl && ausl->n < ErzAusloeser::MAX) ausl->sample[ausl->n++] = n0 + v.wart;
+        v.duck_aus = false;
+      }
+    }
+    for (Stimme& v : sti_) spiele(v, 0, n, ein_l, ein_r);  // was schon klingt: der ganze Block
+  }
   for (int si = 0; si < ERZ_STROEME; ++si) {
     Strom& s = st_[si];
     if (s.taste_zu) tasten_midi_zu(s, midi, n0, zyklus_n0);   // Task N2: keys held on a MIDI place the stream has left (also while it is a graph stream now)
@@ -373,6 +414,10 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
     const int64_t vor = vorhalt(s);  // Glanz 2.7 (F19): Wirt-Rundweg vorhalten, plus the declared latency of the host (task 11)
     if (s.bk) bk_regler_melden(s.bk, si);  // D2: before the events of this block (as bk_vorlauf does), so a latched knob changes at its event's sample, not at block start
     tasten_spielen(s, n0, n0 + n, midi, zyklus_n0);   // Task N2: live keys of this block (graph without Werk and MIDI; with Werk bk_noten does it)
+    if (n_pad_ > 0 && s.kit && s.gesetzt && !s.bk && s.midi_port == 0) {   // Rack W2-C: pad hits (/erz/pad, keys) of this stream, before its pattern events
+      cypherdj::dsp::DenormalSchutz schutz;
+      pad_spielen(s, si, k, n0, n, ein_l, ein_r, ausl);
+    }
     int gespielt = 0;
     while (gespielt < s.n) {
       ErzEv& e = s.ev[gespielt];
@@ -432,70 +477,10 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
         continue;
       }
       if (!s.kit || !s.gesetzt) continue;  // Strom ohne Kit: das Ereignis verfällt still
-      // 8E-4d: the note resolves through kit_einsatz (key-follow alias, static window and parameters, the tail of this event)
-      KitEvParam ep;
-      ep.begin = e.begin;
-      ep.end = e.end;
-      ep.speed = e.speed;
-      ep.halbton = e.halbton;
-      ep.cut = e.cut;
-      ep.halten = e.halten;
-      ep.attack_ms = e.attack >= 0.0f ? e.attack * 1000.0f : -1.0f;
-      ep.release_ms = e.release >= 0.0f ? e.release * 1000.0f : -1.0f;
-      KitEinsatz ez;
-      if (!kit_einsatz(*s.kit, e.note & (KIT_KLAENGE - 1), ep, &ez)) continue;   // Note ohne Klang, leerer Ausschnitt oder speed 0
-      if (e.laenge_beats > 0.0f) {   // D5/D9: the window plays in laenge_beats beats of the tempo map at the onset (sign and semitones stay)
-        const double dauer_s = k.sample_at(e.beat + (double)e.laenge_beats) - k.sample_at(e.beat);
-        if (dauer_s > 0.0) {
-          const double r = ez.rate * (double)(ez.b - ez.a) / dauer_s;
-          const double m = std::clamp(std::fabs(r), KIT_RATE_MIN, KIT_RATE_MAX);
-          ez.rate = r < 0.0 ? -m : m;
-        }
+      {
+        cypherdj::dsp::DenormalSchutz schutz;
+        kit_start(s, si, e, k, smp, n0, n, ein_l, ein_r, ausl);   // rack W1-A: generator_kit.cpp (a note without a sound, an empty window or speed 0 starts nothing)
       }
-      const KitKlang& kl = *ez.klang;
-      const int von = smp < n0 ? 0 : static_cast<int>(smp - n0);
-      // Scheibe 3 (§4.8 begin/end): Ausschnitt [floor(begin · frames), floor(end · frames)) (kit_einsatz: of the static window)
-      const int64_t start = ez.a, ende = ez.b;
-      KitLeser les;
-      if (!les.starte(ez)) continue;
-      if (ausl && kl.duck && ausl->n < ErzAusloeser::MAX) {  // K2 Task 1.2: der Klang steht fest und wird gespielt
-        ausl->sample[ausl->n++] = smp < n0 ? n0 : smp;
-      }
-      if (ez.gruppe > 0)   // D7 choke (Strudel cut): every voice of THIS stream in the same group fades out (5 ms, ausklingen)
-        for (Stimme& x : sti_)
-          if (x.klang && x.strom == si && x.gruppe == ez.gruppe) ausklingen(x);
-      Stimme* vp = nullptr;
-      for (Stimme& x : sti_)  // F16 (Glanz 2.5.2): zuerst eine freie Stimme
-        if (!x.klang) { vp = &x; break; }
-      if (!vp) {  // alle belegt: die älteste klingt aus, statt hart zu enden
-        vp = &sti_[0];
-        for (Stimme& x : sti_)
-          if (x.nr < vp->nr) vp = &x;
-        ausklingen(*vp);
-      }
-      Stimme& v = *vp;
-      const float* kd = kl.daten.data();
-      const auto laut = [kd](int64_t f) { return std::max(std::fabs(kd[2 * f]), std::fabs(kd[2 * f + 1])) > ERZ_KANTE; };
-      const int64_t len = ende - start;
-      v = Stimme{};
-      v.klang = &kl; v.strom = si; v.pos = start; v.start = start; v.ende = ende; v.g = e.velocity; v.nr = ++gezaehlt_;
-      v.les = les;
-      v.gruppe = ez.gruppe;
-      if (v.les.schnell) {
-        // F46: Einblende nur bei begin > 0 und lauter Kante (Anschläge am Klanganfang bleiben hart)
-        v.ein = (start > 0 && laut(start)) ? (int)std::min<int64_t>(ERZ_EIN, len / 4) : 0;
-        // F46 + F50 Kernseite: Ende des gespielten Bereichs, auch das Dateiende eines Mitschnitts
-        v.aus = laut(ende - 1) ? (int)std::min<int64_t>(ERZ_AUS, len / 4) : 0;
-      } else {   // 8E-4d: the same rule by output sample: the first and the last frame the voice plays
-        const int64_t erst = les.rate > 0.0 ? start : ende - 1, letzt = les.rate > 0.0 ? ende - 1 : start;
-        v.ein = ((les.rate < 0.0 || start > 0) && laut(erst)) ? (int)std::min<int64_t>(ERZ_EIN, les.laenge / 4) : 0;
-        v.aus = laut(letzt) ? (int)std::min<int64_t>(ERZ_AUS, les.laenge / 4) : 0;
-        if (les.halten) {   // the hold ends at dauer (D6): release from that output sample on
-          const int64_t los = std::llround(k.sample_at(e.beat + (e.dauer > 0.0 ? e.dauer : 0.25))) - (smp < n0 ? n0 : smp);
-          v.les.loslassen_bei(los);
-        }
-      }
-      spiele(v, von, n, ein_l, ein_r);
     }
     if (midi && s.midi_port > 0 && s.gesetzt) {   // look-ahead of the controls: events whose note-on falls in the NEXT cycle get their CC now, one quantum ahead of the note
       MidiAus& m = midi[s.midi_port - 1];
@@ -530,6 +515,13 @@ void Erzeuger::block(const Karte& k, int64_t n0, int n, float* const* ein_l, flo
       bk_addiere(bk_l_, bk_r_, si, n, ein_l, ein_r, 0, 0);
     }
   }
+  {  // Rack W2-C: a pad hit that was due and found no kit stream (the stream changed its place after the hit was queued) is dropped
+    int w = 0;
+    for (int i = 0; i < n_pad_; ++i)
+      if (pad_ev_[i].smp >= n0 + n) pad_ev_[w++] = pad_ev_[i];
+    n_pad_ = w;
+  }
+  retire_pruefen(n);   // rack W1-A: kits retired by a swap that no voice reads any more go back (alt_frei)
 }
 
 // Baukasten S3b: Graph-Ereignisse mit Sample < bis an den Graphen, am Sample des Beats ohne Vorhalt (wie S3a), Versatz relativ
@@ -735,6 +727,20 @@ void Erzeuger::tasten_spielen(Strom& s, int64_t von, int64_t bis, MidiAus* midi,
     }
   }
   if (!ist_ziel) return;
+  if (!s.bk && s.midi_port == 0 && s.kit && s.gesetzt) {   // Rack W2-C: a kit stream plays a key as a pad hit (velocity vel / 127, at the key's sample); the key-off is ignored
+    bend_neu_ = -1;   // no pitch wheel, no mod wheel
+    mod_neu_ = -1;
+    const int si = static_cast<int>(&s - st_);
+    int i = 0;
+    for (; i < n_tev_ && tev_[i].smp < bis; ++i)
+      if (tev_[i].an) pad_einreihen(si, tev_[i].note, static_cast<float>(tev_[i].vel) / 127.0f, std::max(tev_[i].smp, von));
+    if (i > 0) {
+      std::memmove(tev_, tev_ + i, sizeof(TastenEv) * static_cast<size_t>(n_tev_ - i));
+      n_tev_ -= i;
+    }
+    tz_aus_[0] = tz_aus_[1] = 0;
+    return;
+  }
   const bool bk = s.bk != nullptr;
   const uint8_t port = bk ? 0 : static_cast<uint8_t>(s.midi_port);
   const uint8_t ch = bk ? 0 : static_cast<uint8_t>(s.midi_kanal - 1);
@@ -845,6 +851,7 @@ void Erzeuger::leeren() {
   }
   // Task N2: the stamps of the keys waiting for their sample belong to the old axis: they play at the start of the next block. Held keys stay held (the hands did not move).
   for (int i = 0; i < n_tev_; ++i) tev_[i].smp = INT64_MIN;
+  for (int i = 0; i < n_pad_; ++i) pad_ev_[i].smp = PAD_SOFORT;   // Rack W2-C: the same for pad hits waiting for their sample
 }
 
 int Erzeuger::stimmen() const {

@@ -31,7 +31,9 @@ use crate::saite::{Einstellung as SaEinstellung, Stimme as SaStimme};
 use rb_dsp::MoogLadder as Ladder; // the "ladder" block stays the Moog-type W1 ladder; rb_dsp::Ladder is now the TB-303 diode ladder
 use saett_dsp::Adaa1;
 use super::{MAX_STIMMEN, Quelle, SpurN};
+mod delay;
 mod lowline;
+mod rawline;
 
 pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Note { hz: usize, gate: usize, vel: usize, trig: usize, erste: usize, modrad: usize },
@@ -45,9 +47,9 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Dreieck { hz: Quelle, sync: Quelle, aus: usize, zyklus: usize, osz: [Osz; N], hart: Option<Quelle>, hart_aus: usize },
     Sinus { hz: Quelle, fm: Quelle, sync: Quelle, aus: usize, zyklus: usize, osz: [Sinus; N], hart_aus: usize },
     Rauschen { aus: usize, r: [Rauschen; N] },
-    /// `versatz` (beats) and `einmal` (ramp once, then hold) apply to the beat-synced mode (`takt` > 0) only (S21). `form`, `takt` and
-    /// `phase` are inputs read per sample (without an edge the value of the node); `taktneustart` and `bl` are fixed values.
-    Lfo { rate: Quelle, trig: Quelle, form: Quelle, takt: Quelle, phase: Quelle, aus: usize, neustart: bool, taktneustart: bool, bl: bool,
+    /// `versatz` (beats) and `einmal` (ramp once, then hold) apply to the beat-synced mode (`takt` > 0) only (S21). `form`, `takt`, `phase` and
+    /// `spiegel` are inputs read per sample (without an edge the value of the node); `taktneustart` and `bl` are fixed values.
+    Lfo { rate: Quelle, trig: Quelle, form: Quelle, takt: Quelle, phase: Quelle, spiegel: Quelle, aus: usize, neustart: bool, taktneustart: bool, bl: bool,
           versatz: f64, einmal: bool, l: [Lfo; N] },
     /// sample and hold; `x_ext` / `trig_ext`: the input has an edge in the graph; `takt` > 0 = beat clock (S&H without `trig`)
     Sh { x: Quelle, trig: Quelle, rate: Quelle, glatt: Quelle, aus: usize, x_ext: bool, trig_ext: bool, takt: f32, s: [Sh; N] },
@@ -94,6 +96,15 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     Rchuelle { gate: Quelle, trig: Quelle, tau: Quelle, aus: usize, legato: usize, e: Box<[crate::rchuelle::RcHuelle; N]> },
     Subpumpe { x: Quelle, pegel: Quelle, aus: usize, p: Box<[crate::subpumpe::SubPumpe; N]> },
     Klemme { x: Quelle, mix: Quelle, aus: usize, roh: usize, k: Box<[crate::klemme::Klemme; N]> },
+    /// RAWLINE blocks (appended after jitter, boxed so the step enum does not grow). `akzentkreis` (per voice): `p` = akzent, decay, acc_decay, sweep,
+    /// attack, torzeit, slide (`slide_ext`: the input is driven by an edge, a modulation or a fixed value; otherwise it is ignored); `aus` = meg, sweep, puls,
+    /// tor, legato. `schwarm` (per voice): `p` = stimmen, verstimmung, breite, pegel; `l` and `r` are the outputs.
+    Akzentkreis { gate: Quelle, trig: Quelle, p: [Quelle; 7], slide_ext: bool, takt: bool, aus: [usize; 5], e: Box<[crate::akzentkreis::Akzentkreis; N]> },
+    Schwarm { hz: Quelle, trig: Quelle, p: [Quelle; 4], l: usize, r: usize, s: Box<[crate::schwarm::Schwarm; N]> },
+    /// Sum points (like `komp`): Σ(x + l) left and Σ(x + r) right, parameters read from voice 0, result in voice 0. `dreiband` also writes the band
+    /// levels `bp` (p1..p3) to voice 0; `p` = eingang, resonator, charakter, kante1, kante2, an1..3, g1..3, solo, mix.
+    Dreiband { x: Quelle, l: Quelle, r: Quelle, p: [Quelle; 13], wl: usize, wr: usize, bp: [usize; 3], d: Box<crate::dreiband::Dreiband> },
+    Dichte { x: Quelle, l: Quelle, r: Quelle, menge: Quelle, wl: usize, wr: usize, d: Box<crate::dichte::Dichte> },
     Mul { a: Quelle, b: Quelle, aus: usize },
     Add { a: Quelle, b: Quelle, c: Quelle, d: Quelle, aus: usize },
     /// Per voice (type 38): selector over `ein` (e1..e8), position from `wahl` (wahl.rs); the voices are boxed so the step enum does not grow
@@ -115,7 +126,9 @@ pub enum Schritt<const N: usize = MAX_STIMMEN> {
     /// sich im Lauf (D4); `setze` läuft nur bei geändertem Wert.
     Hall { x: Quelle, l: Quelle, r: Quelle, mix: Quelle, wl: usize, wr: usize, mix_alt: f32, mix_start: f32, h: Box<hall_dsp::Hall> },
     /// Summenpunkt (Slice 4b): Echo auf Σ(x + l) links und Σ(x + r) rechts, Ergebnis in Stimme 0. Zeit, fb und mix aus Stimme 0.
-    Delay { x: Quelle, l: Quelle, r: Quelle, zeit: Quelle, fb: Quelle, mix: Quelle, takt: f32, wl: usize, wr: usize, d: Echo },
+    /// `daempf`, `tief` and `breite` are read per sample from voice 0 only when wired (`Quelle::Fest` = the value `d` was built with)
+    Delay { x: Quelle, l: Quelle, r: Quelle, zeit: Quelle, fb: Quelle, mix: Quelle, takt: f32, zeit_beats: bool,
+             daempf: Quelle, tief: Quelle, breite: Quelle, wl: usize, wr: usize, d: Echo },
     /// Summenpunkt (Slice 4c): Limiter auf Σ(x + l) links und Σ(x + r) rechts, Ergebnis in Stimme 0, Latenz N − 1
     Limiter { x: Quelle, l: Quelle, r: Quelle, wl: usize, wr: usize, b: Limiter },
     /// Summenpunkt (Slice 4c): Gate auf Σ(x + l) links und Σ(x + r) rechts, Ergebnis in Stimme 0
@@ -259,6 +272,10 @@ impl<const N: usize> Schritt<N> {
             Schritt::Rchuelle { e, .. } => e.iter_mut().for_each(|v| v.zuruecksetzen()),
             Schritt::Subpumpe { p, .. } => p.iter_mut().for_each(|v| v.zuruecksetzen()),
             Schritt::Klemme { k, .. } => k.iter_mut().for_each(|v| v.zuruecksetzen()),
+            Schritt::Akzentkreis { e, .. } => e.iter_mut().for_each(|v| v.zuruecksetzen()),
+            Schritt::Schwarm { s, .. } => s.iter_mut().for_each(|v| v.zuruecksetzen()),
+            Schritt::Dreiband { d, .. } => d.zuruecksetzen(),
+            Schritt::Dichte { d, .. } => d.zuruecksetzen(),
             Schritt::Chorus { c, .. } => c.zuruecksetzen(),
             Schritt::Hall { h, mix_alt, mix_start, .. } => {
                 // the mix input moves the hall's setting while playing: back to the translated value, as after the load
@@ -444,7 +461,9 @@ impl<const N: usize> Schritt<N> {
             Schritt::Limiter { b, .. } => b.nach_schlaf(n),
             Schritt::Gate { g, .. } => g.nach_stille(n),
             Schritt::Komp { k, .. } => k.nach_stille(n),
+            Schritt::Dreiband { d, .. } => d.nach_stille(n),
             Schritt::Kennlinie { k, .. } => k.nach_stille(n),
+            Schritt::Dichte { d, .. } => d.nach_schlaf(n),
             Schritt::Feder { f, .. } => f.nach_schlaf(),
             Schritt::Hall { h, .. } => h.nach_schlaf(n),
             Schritt::Wahl { v, .. } => v.iter_mut().for_each(|x| x.springen()),
@@ -498,6 +517,11 @@ pub(super) fn phase_weiter<const N: usize>(s: &mut Schritt<N>, n: usize, sr: f32
             for i in 0..n { osz[i].phase_nur(((f[i] + m[i]) / sr).clamp(-0.5, 0.5), sy[i]); }
         }
         Schritt::Rauschen { r, .. } => r[..n].iter_mut().for_each(|r| r.weiter()),
+        Schritt::Schwarm { hz, trig, p, s, .. } => {
+            let (h, t) = (spur(*hz, slots, vorher), spur(*trig, slots, vorher));
+            let p = p.map(|q| spur(q, slots, vorher));
+            for i in 0..n { s[i].phase_weiter(h[i], t[i], p[0][i], p[1][i], p[2][i], p[3][i]); }
+        }
         Schritt::Lfo { rate, trig: t, takt, phase, versatz, einmal, neustart, taktneustart, l, .. } => {
             let (r, t, tk, ph) = (spur(*rate, slots, vorher), spur(*t, slots, vorher), spur(*takt, slots, vorher), spur(*phase, slots, vorher));
             for i in 0..n {

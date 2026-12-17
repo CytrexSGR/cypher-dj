@@ -53,5 +53,6 @@ body.werkbank #werkbank { padding-bottom: var(--regal-hoehe, 0px); }
 #werkbank .w-meldung.fehler { border-color: var(--warn); color: var(--warn); }
 
 /* Smallest hit area (plan 8, 20 x 20): the small keys and fields of the note grid, the lanes and the cards keep their look and no longer sit below 20 px */
-#werkbank :is(button, input, select) { min-height: 20px; box-sizing: border-box; }
+#werkbank :is(input, select) { min-height: 20px; }
+#werkbank :is(button, input, select) { box-sizing: border-box; }   /* a key takes the master height (--tb-hoehe) from the base rule in style.css */
 #werkbank .w-zschieb { width: 20px; }

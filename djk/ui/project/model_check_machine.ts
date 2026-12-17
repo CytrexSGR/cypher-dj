@@ -1,10 +1,11 @@
 // The machine block of the project check (spec 3.2), moved out of model_check_project.ts: live container or workbench module (at most one
 // machine there); layout per type (rb338: 1..RB_EINHEITEN tracks with the intern rb338, takt16: MASCHINEN_ZELLEN tracks with the TAKT voice,
-// lowline: one track with the LOWLINE voice, frei: 1..MASCHINE_SPUREN_MAX tracks, each the intern rb338 or the intern bk with any graph);
+// lowline: one track with the LOWLINE voice, rawline: one track with the RAWLINE voice, frei: 1..MASCHINE_SPUREN_MAX tracks, each the intern rb338 or the
+// intern bk with any graph);
 // `mzellen` required on, and only on, the member tracks; cell ids unique over the project (the loop deck cells share the id space).
 import { werfe } from './model_check_parts.ts';
 import {
-  LOWLINE_GRAPH, MASCHINE_SPUREN_MAX, MASCHINEN_ZELLEN, RB_EINHEITEN, TAKT_GRAPH, istBkGeraet, istRbGeraet, type Gruppe, type Platz, type Spur,
+  LOWLINE_GRAPH, MASCHINE_SPUREN_MAX, MASCHINEN_ZELLEN, RAWLINE_GRAPH, RB_EINHEITEN, TAKT_GRAPH, istBkGeraet, istRbGeraet, type Gruppe, type Platz, type Spur,
 } from './model_types.ts';
 
 /** Checks the machines of a project object and registers the ids of their cells in `zellenIds`; returns the note count of all machine cells
@@ -20,7 +21,7 @@ export function pruefeMaschinen(o: Record<string, unknown>, zellenIds: Set<strin
   gr.forEach((g, i) => {
     if (!g.maschine) return;
     const wo = `gruppen[${i}].maschine`;
-    const rb = g.maschine.typ === 'rb338', frei = g.maschine.typ === 'frei', bass = g.maschine.typ === 'lowline';
+    const rb = g.maschine.typ === 'rb338', frei = g.maschine.typ === 'frei', roh = g.maschine.typ === 'rawline', bass = g.maschine.typ === 'lowline' || roh;
     const mitglieder = sp.filter((s) => s.ausgang?.id === g.id);
     const n = mitglieder.length;
     const zahlOk = frei ? n >= 1 && n <= MASCHINE_SPUREN_MAX : rb ? n >= 1 && n <= RB_EINHEITEN : bass ? n === 1 : n === MASCHINEN_ZELLEN;
@@ -38,8 +39,9 @@ export function pruefeMaschinen(o: Record<string, unknown>, zellenIds: Set<strin
       } else if (rb) {
         if (!istRbGeraet(d)) werfe(wo, `track ${s.id}: the device of an rb338 machine is the intern rb338`);
       } else if (bass) {
-        if (!istBkGeraet(d) || (d as { graph?: string }).graph !== LOWLINE_GRAPH)
-          werfe(wo, `track ${s.id}: the device of a lowline machine is the intern bk with graph ${LOWLINE_GRAPH}`);
+        const stimme = roh ? RAWLINE_GRAPH : LOWLINE_GRAPH;
+        if (!istBkGeraet(d) || (d as { graph?: string }).graph !== stimme)
+          werfe(wo, `track ${s.id}: the device of a ${g.maschine.typ} machine is the intern bk with graph ${stimme}`);
       } else if (!istBkGeraet(d) || (d as { graph?: string }).graph !== TAKT_GRAPH) {
         werfe(wo, `track ${s.id}: the device of a takt16 machine is the intern bk with graph ${TAKT_GRAPH}`);
       }

@@ -48,7 +48,7 @@ def main():
             "beschreibung": {"art": "modulation", "unterart": "chorus", "charakter": charakter, "genre": genre, "einsatz": einsatz,
                              "energie": energie, "text": text},
             "tags": [GERAET],
-            "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+            "notiz": "Set by the knob ranges of the graph (2026-12-05); auditioned by the owner 2026-12-16 (Hoerbank).",
             "angelegt": DATUM, "geaendert": DATUM,
         }
         (AUS / f"{GERAET}-{slug(name)}.preset.json").write_text(json.dumps(d, indent=1, ensure_ascii=False) + "\n")

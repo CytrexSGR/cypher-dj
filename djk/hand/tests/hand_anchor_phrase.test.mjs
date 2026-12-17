@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -18,9 +19,9 @@ test('spur and bogen: ab takes takt, phrase, phrase+1 and nach:<name>, and the t
     const re = new RegExp(w.inputSchema.properties.ab.pattern);
     for (const ok of ['takt', 'phrase', 'phrase+1', 'nach:intro']) assert.match(ok, re, `${name} ${ok}`);
     for (const nein of ['phrase+2', 'nach:', 'nach:Ab c']) assert.doesNotMatch(nein, re, `${name} ${nein}`);
-    assert.match(w.description, /nach:<name>/, name);
-    assert.match(w.description, /phrase\+1/, name);
-    assert.match(w.description, /anker_vorbei/, name);
+    assert.match(voll(w), /nach:<name>/, name);
+    assert.match(voll(w), /phrase\+1/, name);
+    assert.match(voll(w), /anker_vorbei/, name);
   }
-  assert.match(werkzeuge.find((x) => x.name === 'bogen').description, /pegelziele/);
+  assert.match(voll(werkzeuge.find((x) => x.name === 'bogen')), /pegelziele/);
 });

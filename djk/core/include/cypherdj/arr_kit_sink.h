@@ -12,6 +12,12 @@
 //   (stop of the arrangement) lets every voice of the track end with the same fade.
 //   Transport start (RB-338 rule A3): in the block that holds the start sample all voices are cleared, so the output from the start on does
 //   not depend on what played before. A short fade (6.28) ends the sound without a step when the start lies in the next block.
+//   Rack W2-F (kit.json schema 3, plan 2026-12-16): the static pad values of the sound (KitKlang::param) sound the same here as on stream 1: a voice
+//   whose pad carries a chain parameter (everything but room, delay, nudge) runs KitKlangweg (kit_klangweg.h: filters with envelope, drive, pan,
+//   gain) after the reader, the reader gets decay, sustain, accelerate and loop (kit_leser_erweitern), and velocity (vel / 127) multiplies at the
+//   input of the chain as at the stream (gain x velocity). A pad without such a key reads on the old path, bit for bit. Not here (ADR 024,
+//   amendment 2026-12): per-note values (8E-4e, stay deferred), sends (room, delay: the track strip has no send level, only the fx/3 diversion)
+//   and nudge (the sequencer places the onset sample exactly).
 //   Change of Kit (another Kit, a reloaded kit.json, the track leaves the sink): the old voices are rendered for one more block with a linear
 //   fade to 0, then dropped. The block publishes the Kit in use (nutzt): the loader frees a Kit only when no snapshot holds it and the sink
 //   does not use it. The slot publishes the Kit it plays (aktiv) and, during the fade block, the Kit it fades out (blende), with release order;
@@ -21,11 +27,13 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 
 #include "cypherdj/arr_arbeit.h"
 #include "cypherdj/arr_playback.h"
 #include "cypherdj/arrangement.h"
 #include "cypherdj/kit.h"
+#include "cypherdj/kit_klangweg.h"
 #include "cypherdj/kit_voice.h"
 
 namespace cdj {
@@ -37,7 +45,7 @@ constexpr int ARR_KIT_AUS_PLAETZE = 32;   // fading voices per track (steals and
 
 class ArrKitSenke final : public ArrSenke, public ArrKitLeser {
  public:
-  explicit ArrKitSenke(const Arrangement& arr) : arr_(arr) {}
+  explicit ArrKitSenke(const Arrangement& arr) : arr_(arr), sp_(std::make_unique<Spur[]>(ARR_SENKEN_PLAETZE)) {}
   ArrKitSenke(const ArrKitSenke&) = delete;
   ArrKitSenke& operator=(const ArrKitSenke&) = delete;
 
@@ -75,6 +83,8 @@ class ArrKitSenke final : public ArrSenke, public ArrKitLeser {
   struct Stimme {
     const KitKlang* klang = nullptr;   // nullptr: free slot (the sound whose data play; for an alias its source)
     KitLeser les;                      // window, rate and envelope (kit_voice.h)
+    KitKlangweg kw;                    // schema 3 sound path (kit_klangweg.h), used when kw_an
+    bool kw_an = false;                // the pad carries a chain parameter: the voice reads on the general path through kw, g is 1 (velocity is in kw)
     float g = 0.0f;                    // vel / 127
     uint8_t ton = 0;                   // the note that started it (a note off releases by note)
     int gruppe = 0;                    // choke group, 0 none
@@ -104,7 +114,9 @@ class ArrKitSenke final : public ArrSenke, public ArrKitLeser {
   void block_(int spur, int64_t s0, int m, float* l, float* r, float* puf_l, float* puf_r) noexcept;   // the body of block() and block_bahn()
 
   const Arrangement& arr_;
-  Spur sp_[ARR_SENKEN_PLAETZE];
+  // On the heap (allocated in the constructor): a voice carries the schema 3 sound path (KitKlangweg), so the slots add up to megabytes, too much for
+  // a sink that lives on the stack of a test.
+  std::unique_ptr<Spur[]> sp_;
   ArrZaehler verloren_;         // bumped inside lane units (a rack member's events arrive from the rack's unit): relaxed atomics
   ArrZaehler abgeschnitten_;
   ArrZaehler einsaetze_;

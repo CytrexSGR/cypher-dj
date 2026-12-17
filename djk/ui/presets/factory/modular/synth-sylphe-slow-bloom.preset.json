@@ -19,13 +19,13 @@
   "knob12": 0.0,
   "knob13": 0.05,
   "knob14": 0.00667,
-  "knob15": 0.9,
+  "knob15": 0.5,
   "knob16": 0.5,
   "knob17": 0.0,
-  "knob18": 0.94002,
+  "knob18": 0.91382,
   "knob19": 0.74102,
   "knob20": 0.9,
-  "knob21": 0.92969,
+  "knob21": 0.84295,
   "knob22": 0.80627,
   "knob23": 0.5,
   "knob24": 0.55,
@@ -33,7 +33,7 @@
   "knob26": 0.1,
   "knob27": 0.65,
   "knob28": 0.0,
-  "knob29": 0.81672,
+  "knob29": 0.7195,
   "knob30": 0.0
  },
  "beschreibung": {
@@ -59,7 +59,7 @@
   "synth-sylphe",
   "granular"
  ],
- "notiz": "Level matched to synth-hydra by render (2026-12-03): about -20 LUFS on the test phrase, output limiter at -1.5 dBFS.",
+ "notiz": "Level matched to synth-hydra by render (2026-12-03): about -20 LUFS on the test phrase, output limiter at -1.5 dBFS. Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Release 5 s und Attack 3 s lassen Akkordwechsel ineinander laufen (alter Akkord klingt noch, der neue ist noch nicht da), dazu Pan Spread 0,9 (Korrelation 0,58): ein Brei statt einer erblühenden Fläche -> Release 5,0 -> 2,8 s, Attack 3,0 -> 2,4 s, Pan Spread 0,90 -> 0,50.",
  "angelegt": "2026-12-03T00:00:00.000Z",
- "geaendert": "2026-12-03T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

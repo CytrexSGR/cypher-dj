@@ -43,7 +43,7 @@ test('aufbau: the six aktionen hit POST /aufbau with their fields only and the c
   const w = (await c.listTools()).tools.find((x) => x.name === 'aufbau');
   assert.ok(w, 'the tool exists');
   assert.deepEqual(w.inputSchema.properties.aktion.enum, ['sichern', 'ersetzen', 'laden', 'liste', 'zeige', 'loeschen']);
-  for (const wort of ['kein_hoerschein', 'ausgelassen', 'live_laeuft', 'aufbau_vorhanden', 'papierkorb', '2 bars']) assert.ok(w.description.includes(wort), `description names ${wort}`);
+  for (const wort of ['ausgelassen', 'live_laeuft', 'aufbau_vorhanden', 'papierkorb', '2 bars']) assert.ok(w.description.includes(wort), `description names ${wort}`);
   for (const [args, koerper] of FAELLE) {
     const r = await c.callTool({ name: 'aufbau', arguments: args });
     assert.ok(!r.isError, JSON.stringify(args));

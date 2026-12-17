@@ -9,6 +9,7 @@ import {
   rackMakroBefehl, rackVariationen, variationBefehl,
 } from './inserts.js';
 import { stufenZustand } from './insert_popover.js';
+import { knopfAnRange } from '../bedien/button_field.js';
 import { baueModFeld, rackModZiel, modKnopfZustand } from './mod_line.js';
 
 // ---- the rack panel of a strip (slice 4c) ---------------------------------------------------------------------------------------------------
@@ -39,6 +40,7 @@ function rackPanel(ctx, greift, s) {
     mb.setAttribute('aria-label', `Modulate macro ${nr} on ${s.name}`);
     mb.addEventListener('click', () => { modFeld.knopf(mb.dataset.ziel).then(() => el.modAktualisiere?.(s)); });
     q('.p-makro-kopf').append(mb);
+    knopfAnRange(regler, { klasse: 'knopf-klein' });   // the macro is a master knob; the range input stays the carrier
     regler.addEventListener('input', sende);
     regler.addEventListener('pointerdown', () => greift.add(kk));
     regler.addEventListener('change', () => greift.delete(kk));

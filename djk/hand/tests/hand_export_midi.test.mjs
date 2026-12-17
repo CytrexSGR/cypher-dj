@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { HAND_KLASSEN } from '../../ui/http/hand_klassen.ts';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -42,7 +43,7 @@ test('proj_export_midi: listed with the range only, closed schema, the text name
   assert.equal(w.inputSchema.additionalProperties, false);
   assert.equal(w.inputSchema.properties.bis_beat.minimum, 1);
   for (const g of ['Standard MIDI', 'format 1', '480', 'never overwrites', 'ausgelassen', 'stumm', 'audio', 'maschine', 'keine_noten', 'stufen', 'nicht_angewandt', 'export_leer', 'export_bereich',
-    'ki_gestoppt', 'kein_projekt', 'fluechtig: true', 'lies in memory', 'hinweise', 'No transport']) assert.ok(w.description.includes(g), `the text names ${g}`);
+    'ki_gestoppt', 'kein_projekt', 'fluechtig: true', 'lies in memory', 'hinweise', 'No transport']) assert.ok(voll(w).includes(g), `the text names ${g}`);
 });
 
 test('proj_export_midi: without arguments the body is empty (the page takes the loop or the whole song); the answer comes through unchanged', async (t) => {

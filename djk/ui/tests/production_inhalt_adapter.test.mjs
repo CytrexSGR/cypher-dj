@@ -6,7 +6,7 @@ import { pruefeInhaltAdapter } from '../public/inhalt/contract.js';
 import { bindeInhaltLane } from '../public/inhalt/operation.js';
 import { baueLane } from '../public/inhalt/geometrie.js';
 import { neuerInhaltAdapter, tonartEintrag, akkordEintrag, TONARTEN_24, INHALT_FEHLER, sichtLeer } from '../public/production/inhalt_adapter.js';
-import { hinweisText } from '../public/production/inhalt_track.js';
+import { hinweisText, hinweisKnoepfe } from '../public/production/inhalt_track.js';
 import { nachladenNoetig } from '../public/production/stems.js';
 import { fehlerText } from '../public/production/production.js';
 import { pruefeStueck } from '../inhalt/envelope.ts';
@@ -178,6 +178,32 @@ test('ANALYSE posts the clip, and the SSE end message {inhalt} reads the view ag
   const f = aufbau({ post: { status: 409, j: { fehler: 'analyse_laeuft' } } });
   assert.deepEqual(await f.a.analysiere(), { ok: false });
   assert.deepEqual(f.melden, [[INHALT_FEHLER.analyse_laeuft, true]]);
+});
+
+test('CANCEL at the progress: POST /inhalt/analyse/abbrechen, the note "Analysing…" ends at once and the view is read again; a refusal is told', async () => {
+  const t = aufbau({ get: { status: 404, j: { fehler: 'inhalt_unbekannt' } } });
+  await t.a.lade();
+  await t.a.analysiere();
+  assert.equal(t.a.zustand().laeuft, true);
+  assert.deepEqual(await t.a.abbrechen(), { ok: true });
+  assert.deepEqual(t.posts.at(-1), ['/inhalt/analyse/abbrechen', {}]);
+  assert.equal(t.a.zustand().laeuft, false); assert.equal(hinweisText(t.a), 'No content yet');
+  await new Promise((ok) => setTimeout(ok, 0));
+  assert.equal(t.gets.length, 2, 'the view is read again');
+  const f = aufbau({ post: { status: 503, j: { fehler: 'analyse_fehlt', text: 'no job here' } } });
+  await f.a.lade();
+  assert.deepEqual(await f.a.abbrechen(), { ok: false });
+  assert.equal(f.melden.length, 1); assert.equal(f.melden[0][1], true);
+  const e = aufbau(); e.a.ende();
+  assert.deepEqual(await e.a.abbrechen(), { ok: false }); assert.equal(e.posts.length, 0, 'after ende nothing is sent');
+});
+
+test('the note buttons: ANALYSE when there is no content and nothing runs, CANCEL only while an analysis runs', () => {
+  assert.deepEqual(hinweisKnoepfe({ zustand: 'keiner', laeuft: false }), { analyse: true, abbrechen: false });
+  assert.deepEqual(hinweisKnoepfe({ zustand: 'keiner', laeuft: true }), { analyse: false, abbrechen: true });
+  assert.deepEqual(hinweisKnoepfe({ zustand: 'da', laeuft: true }), { analyse: false, abbrechen: true }, 're-analysing a clip that has content');
+  assert.deepEqual(hinweisKnoepfe({ zustand: 'da', laeuft: false }), { analyse: false, abbrechen: false });
+  assert.deepEqual(hinweisKnoepfe({ zustand: 'fehler', laeuft: false }), { analyse: false, abbrechen: false });
 });
 
 test('an {inhalt} message is no reason to reload the project', () => {

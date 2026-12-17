@@ -10,6 +10,7 @@
 #   P4 djk-start --bk-stroeme without --strudel exits 2 before any unit starts
 #   P5 djk-start --help exits 0 and names --bk-stroeme; djk-stroeme --help exits 0
 #   P6 bad instance and unknown option exit 2
+#   P7 djk-stroeme stopp (stub systemctl on PATH, nothing real): stops and resets cypherdj-erzeuger-bk of the instance, starts nothing, touches no other unit
 set -uo pipefail
 HIER=$(cd "$(dirname "$0")" && pwd)
 START=$(cd "$HIER/.." && pwd)
@@ -85,6 +86,18 @@ H2=$("$START/djk-stroeme" --help 2>&1); RC=$?
 [ "$RC" = 2 ] && ok "P6 bad instance exits 2" || fehl "P6 bad instance exit $RC"
 "$START/djk-stroeme" --bogus >/dev/null 2>&1; RC=$?
 [ "$RC" = 2 ] && ok "P6 unknown option exits 2" || fehl "P6 unknown option exit $RC"
+
+# P7
+SD=$(mktemp -d "${TMPDIR:-/tmp}/djk-stroeme-stopp.XXXX"); trap 'rm -rf "$SD"' EXIT
+printf '#!/usr/bin/env bash\necho "systemctl $*" >> "%s/log"\n' "$SD" > "$SD/systemctl"
+printf '#!/usr/bin/env bash\necho "systemd-run $*" >> "%s/log"\n' "$SD" > "$SD/systemd-run"
+chmod +x "$SD/systemctl" "$SD/systemd-run"; : > "$SD/log"
+PATH="$SD:$PATH" "$START/djk-stroeme" --instanz f stopp > "$SD/out" 2>&1; RC=$?
+[ "$RC" = 0 ] && ok "P7 stopp exits 0" || fehl "P7 stopp exit $RC"
+[ "$(cat "$SD/log")" = "$(printf 'systemctl --user stop cypherdj-erzeuger-bk-f.service\nsystemctl --user reset-failed cypherdj-erzeuger-bk-f.service')" ] \
+  && ok "P7 stopp stops and resets exactly cypherdj-erzeuger-bk-f, starts nothing" || fehl "P7 stopp calls: $(cat "$SD/log")"
+: > "$SD/log"; PATH="$SD:$PATH" env -u CYPHERDJ_INSTANZ "$START/djk-stroeme" stopp > "$SD/out" 2>&1
+grep -q 'stop cypherdj-erzeuger-bk.service' "$SD/log" && ! grep -q 'bk-f' "$SD/log" && ok "P7 stopp without --instanz is the studio's unit (stub only)" || fehl "P7 studio unit: $(cat "$SD/log")"
 
 [ "$FEHL" = 0 ] && echo "ALL OK" || echo "FAILED"
 exit "$FEHL"

@@ -37,7 +37,7 @@
  "tags": [
   "keys-mallet"
  ],
- "notiz": "Source rule: recipe card `keys.mallet`, Welsh [B1] pp. 82–83, patches Glockenspiel and Marimba, tables transcribed.. Measured by `tests/rezepte.rs`, not yet heard. Manifest use words outside the vocabulary: melody (as drop).",
+ "notiz": "Source rule: recipe card `keys.mallet`, Welsh [B1] pp. 82–83, patches Glockenspiel and Marimba, tables transcribed.. Measured by `tests/rezepte.rs`; auditioned by the owner 2026-12-16 (Hoerbank). Manifest use words outside the vocabulary: melody (as drop).",
  "angelegt": "2026-11-15T00:00:00.000Z",
  "geaendert": "2026-11-15T00:00:00.000Z"
 }

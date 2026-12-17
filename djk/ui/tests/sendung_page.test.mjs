@@ -461,7 +461,7 @@ test('the live panel shows state, since, the last error with code and text, and 
   assert.match(radio, /quelle_mount_belegt/);
   assert.match(radio, /the mount or source slot is in use or not allowed/);
   assert.match(radio, /radio: status 403/);
-  assert.equal(rolle(wurzel.live, 'pegel').value, -12.3);
+  assert.equal(rolle(wurzel.live, 'pegel').dataset.wert, '-12.3');
 });
 
 test('the live panel shows waiting_for_studio, a tap gap hint and the end of a broadcast', async () => {
@@ -758,11 +758,11 @@ test('the page files exist, load by relative path, hold no inline script and no 
   for (const f of ['sendung.js', 'model.js', 'sendung.css']) assert.ok(fs.statSync(path.join(SENDUNG_DIR, f)).size > 500, f);
 });
 
-test('the header of the main page has one link to the Broadcast page next to REC MIX', () => {
+test('the header of the main page has one link to the Broadcast page next to REC MIX (TO PROJECT may sit between)', () => {
   const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
   const links = [...html.matchAll(/<a [^>]*href="sendung\/index\.html"[^>]*>/g)];
   assert.equal(links.length, 1);
-  assert.match(html, /id="mitschnitt-knopf"[^>]*>REC MIX<\/button>\s*\n\s*<a [^>]*href="sendung\/index\.html"[^>]*>BROADCAST<\/a>/);
+  assert.match(html, /id="mitschnitt-knopf"[^>]*>REC MIX<\/button>\s*\n(?:\s*<button id="mitschnitt-projekt-knopf"[^>]*>TO PROJECT<\/button>\s*\n)?\s*<a [^>]*href="sendung\/index\.html"[^>]*>BROADCAST<\/a>/);
 });
 
 // ---- recording alongside (task 19) ----------------------------------------------------------------------------------------------------------------

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WERKZEUGE_LIVE } from '../hand_live.ts';
 import { tempoLauf } from '../hand_tempo_aussen.ts';
+import { voll } from './support/proj_change_full.mjs';
 
 const werkzeug = WERKZEUGE_LIVE.find((w) => w.name === 'tempo');
 
@@ -69,13 +70,13 @@ test('the tool: bpm is no longer required, link and clock are booleans, lauf del
 });
 
 test('the descriptions say the studio leads and name the port and the lage fields', () => {
-  assert.match(werkzeug.description, /studio leads/);
-  assert.match(werkzeug.description, /overwritten within 0\.2 s/);
-  assert.match(werkzeug.description, /link_bruecke_fehlt/);
-  assert.match(werkzeug.description, /cypherdj-kern:clock/);
-  assert.match(werkzeug.description, /Both stay as set across restarts/);
-  assert.match(werkzeug.description, /409 tempo_karte/, 'the old text stays');
-  const lage = WERKZEUGE_LIVE.find((w) => w.name === 'lage').description;
+  assert.match(voll(werkzeug), /studio leads/);
+  assert.match(voll(werkzeug), /overwritten within 0\.2 s/);
+  assert.match(voll(werkzeug), /link_bruecke_fehlt/);
+  assert.match(voll(werkzeug), /cypherdj-kern:clock/);
+  assert.match(voll(werkzeug), /Both stay as set across restarts/);
+  assert.match(voll(werkzeug), /409 tempo_karte/, 'the old text stays');
+  const lage = voll(WERKZEUGE_LIVE.find((w) => w.name === 'lage'));
   assert.match(lage, /uhr\.link/);
   assert.match(lage, /only while the bridge runs/);
 });

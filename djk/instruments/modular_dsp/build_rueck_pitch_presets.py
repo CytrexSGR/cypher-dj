@@ -30,7 +30,7 @@ P = {
 
 
 def main():
-    schreibe_presets(P, DATUM, "Set by the knob ranges of the graph, not yet heard (2026-12-05).")
+    schreibe_presets(P, DATUM, "Set by the knob ranges of the graph (2026-12-05); auditioned by the owner 2026-12-16 (Hoerbank).")
 
 
 if __name__ == "__main__":

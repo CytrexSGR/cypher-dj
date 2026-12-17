@@ -65,6 +65,9 @@ struct Befehl {
     VORSCHLAG_KANAL = 71,  // /k/vorschlag_kanal: pfad = channel, nr = pfl row index (-1 none)
     KISTE = 72,            // /k/kiste: zeiger = KisteListe* (parsed and checked in the net thread)
     LATENZ = 73,           // /k/latenz: pfad = target, nr = stream (-n for fx/<n>), versatz_f = samples
+    LIVE_KLICK = 74,       // live capture K1 (§4.7 /k/live/klick): an = 0/1, ab_beat = the core beat, nr = takte (0 = continuous click, above 0 = the count-in); the net thread checked the ranges
+    ERZ_PAD = 76,          // Rack W2-C (§4.8 /erz/pad): nr = strom (1..16), politik = note (0..255), wert = velocity (0..1); Erzeuger::pad (callback thread), plain values, no pointer, no allocation, no receipt (the message is not a bundle member)
+    LIVE_PADS = 75,        // live capture K2 (§4.7 /k/live/pads): deck = port (1..8), fassung = kanal (1..16), nr = number of triples (0..16, 0 clears the map), liste = the triples as raw bytes ton, spur, ton_ziel; checked in the net thread, again in the kern
   };
   int32_t art;
   int32_t an;          // KLICK: 0 oder 1; KI_STUFE: Stufe 0 bis 3
@@ -167,6 +170,7 @@ struct Ereignis {
     INS_GR = 43,                    // 1.10 S4a (/e/ins_gr): pfad = ins/komp/<n> or ins/lim/<n> (T8: the pooled limiter stages), wert = gain reduction of the pooled stage in dB (>= 0), 20 Hz with the levels, only stages that ran in the last block; netz_loop sends it as /e/ins_gr ,sf (§5.5f)
     KISTE_LADEN = 67,               // rollslip task 0 (scaffold): the crate's load request (task 19), reported to the net thread
     SCHUSS_FREI = 68,               // rollslip task 0 (scaffold): a shot buffer or a KisteListe goes back to the net thread (zeiger), task 16 and 19
+    PAD = 69,                       // live capture K2 (§5.8 /e/pad): deck = quelle (1..8), fassung = kanal, teil = ton, status = vel (0 = off), alt = spur, neu = ton_ziel, sample = cycle start + JACK offset, beat = clock beat there
   };
   int32_t art;
   int32_t status;   // QUITTUNG: §5.1; KI: gestoppt 0/1
@@ -239,5 +243,24 @@ constexpr int32_t ARR_FREEZE_ABGELEHNT = 3;  // Paket K3: Ereignis ARR_FREEZE ei
 
 using Befehlsring = SpscRing<Befehl, 256>;
 using Ereignisring = SpscRing<Ereignis, 8192>;
+
+
+// Live capture K2 (§4.7 /k/live/pads): the one check of a pad map, used by the net thread and again by the kern. liste holds n triples of raw bytes (ton, spur, ton_ziel).
+constexpr int PAD_KARTE_MAX = 16;
+// Rack W3-C: the spur of a pad map entry is a track 1..128, or PAD_SPUR_STROM + stream (129..144) for the kit of stream 1..16; a stream target takes a pad note 0..255 as ton_ziel.
+constexpr int PAD_SPUR_STROM = 128;
+constexpr int PAD_STROM_MAX = 16;
+
+inline bool pad_karte_gueltig(int port, int kanal, int n, const char* liste) noexcept {
+  if (port < 1 || port > 8 || kanal < 1 || kanal > 16 || n < 0 || n > PAD_KARTE_MAX) return false;
+  bool da[128] = {};
+  for (int i = 0; i < n; ++i) {
+    const unsigned ton = static_cast<unsigned char>(liste[3 * i]), spur = static_cast<unsigned char>(liste[3 * i + 1]), ziel = static_cast<unsigned char>(liste[3 * i + 2]);
+    const bool strom = spur > static_cast<unsigned>(PAD_SPUR_STROM);
+    if (ton > 127 || spur < 1 || spur > static_cast<unsigned>(PAD_SPUR_STROM + PAD_STROM_MAX) || (!strom && ziel > 127) || da[ton]) return false;   // one ton once: a hit has one target
+    da[ton] = true;
+  }
+  return true;
+}
 
 }  // namespace cdj

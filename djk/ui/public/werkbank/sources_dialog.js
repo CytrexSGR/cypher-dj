@@ -51,7 +51,7 @@ export function bindeQuellenDialog(ctx, { mount, beiAenderung = () => {} }) {
   dialog.hidden = true;
   dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-label', QUELLEN_TEXT.titel);
   const kopf = el('div', 'w-quellen-kopf');
-  const zuKnopf = markiere(el('button', 'w-effekt-knopf', QUELLEN_TEXT.zu), 'quellen-zu');
+  const zuKnopf = markiere(el('button', 'w-effekt-knopf tb', QUELLEN_TEXT.zu), 'quellen-zu');
   zuKnopf.type = 'button'; zuKnopf.setAttribute('title', QUELLEN_TEXT.zuTitel);
   kopf.append(el('span', 'w-quellen-titel', QUELLEN_TEXT.titel), zuKnopf);
   const liste = markiere(el('div', 'w-quellen-liste'), 'quellen-liste');
@@ -72,7 +72,7 @@ export function bindeQuellenDialog(ctx, { mount, beiAenderung = () => {} }) {
   wechsel.type = 'checkbox'; wechsel.checked = false;
   const wechselEtikett = el('label', 'w-quellen-etikett'); wechselEtikett.setAttribute('title', QUELLEN_TEXT.wechselTitel);
   wechselEtikett.append(wechsel, el('span', '', QUELLEN_TEXT.wechsel));
-  const dazuKnopf = markiere(el('button', 'w-effekt-knopf', QUELLEN_TEXT.dazu), 'quellen-dazu');
+  const dazuKnopf = markiere(el('button', 'w-effekt-knopf tb', QUELLEN_TEXT.dazu), 'quellen-dazu');
   dazuKnopf.type = 'button'; dazuKnopf.setAttribute('title', QUELLEN_TEXT.dazuTitel);
   const formular = el('div', 'w-quellen-form');
   formular.append(pfadFeld, nameFeld, artWahl, wechselEtikett, dazuKnopf);
@@ -93,7 +93,7 @@ export function bindeQuellenDialog(ctx, { mount, beiAenderung = () => {} }) {
       punkt.setAttribute('title', z.text);
       const pfad = markiere(el('span', 'w-quellen-pfad', w.pfad ?? ''), 'quellen-pfad');
       if (w.pfad) pfad.setAttribute('title', w.pfad);
-      const weg = markiere(el('button', 'w-effekt-knopf', QUELLEN_TEXT.weg), 'quellen-weg');
+      const weg = markiere(el('button', 'w-effekt-knopf tb', QUELLEN_TEXT.weg), 'quellen-weg');
       weg.type = 'button'; weg.setAttribute('title', QUELLEN_TEXT.wegTitel);
       weg.addEventListener('click', () => entferne(w.name));
       zeile.append(punkt, markiere(el('span', 'w-quellen-name', w.name), 'quellen-name'), pfad, markiere(el('span', 'w-quellen-zustand', z.text), 'quellen-zustand'), weg);

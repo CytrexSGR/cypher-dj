@@ -12,6 +12,7 @@
 #include <string>
 
 #include "cypherdj/loop.h"
+#include "cypherdj/capture.h"
 #include "cypherdj/net.h"
 #include "cypherdj/net_help.h"
 
@@ -111,21 +112,31 @@ bool Netz::loop_paket(const v::Adresse* a, const osc::Nachricht& m) {
     return true;
   }
   if (!rec) return false;
-  if (rec) {  // /k/loop/rec: id, quelle, beats, name (§4.9) — kein Box-Feld, eigener Zweig
+  if (rec) {  // /k/loop/rec: id, quelle, beats, name, abgriff (§4.9) — kein Box-Feld, eigener Zweig
     Befehl b{};
     b.id = m.werte[v::feld::k_loop_rec::id].h;
     kopiere(b.quelle, m.werte[v::feld::k_loop_rec::quelle].s, sizeof b.quelle);
     const int beats = m.werte[v::feld::k_loop_rec::beats].i;
     const char* name = m.werte[v::feld::k_loop_rec::name].s;
-    const int summe = m.werte[v::feld::k_loop_rec::summe].i;
-    if (!quelle_ok(b.quelle) || !loop_beats_ok(beats) || !loop_name_ok(name) || (summe != 0 && summe != 1)) {
+    const char* abgriff = m.werte[v::feld::k_loop_rec::abgriff].s;
+    // the tap name is parsed here; the core treats an out-of-range tap as master, so an unknown string must never reach the ring
+    int8_t tap = -1;
+    {
+      static const struct { const char* name; int8_t wert; } TAPS[] = {
+        {"strom1", MITSCHNITT_STROM1}, {"strom_summe", MITSCHNITT_STROM_SUMME},
+        {"container/1", MITSCHNITT_CONTAINER1}, {"container/2", MITSCHNITT_CONTAINER1 + 1},
+        {"container/3", MITSCHNITT_CONTAINER1 + 2}, {"container/4", MITSCHNITT_CONTAINER1 + 3},
+        {"master", MITSCHNITT_MASTER}};
+      for (const auto& t : TAPS) if (!std::strcmp(abgriff, t.name)) tap = t.wert;
+    }
+    if (!quelle_ok(b.quelle) || !loop_beats_ok(beats) || !loop_name_ok(name) || tap < 0) {
       quittung(b.id, b.quelle, 6, stand_sample_, stand_beat_, "ausserhalb_bereich");
       return true;
     }
     auto mt = std::make_unique<Mitschnitt>();
     kopiere(mt->name, name, sizeof mt->name);
     mt->beats = beats;
-    mt->summe = summe == 1;
+    mt->abgriff = tap;
     mt->frames = (int64_t)beats * LOOP_SPB;
     mt->daten.resize((size_t)mitschnitt_max_frames(beats) * 2);  // Plan Tempo-Folge: reicht bis 60 BPM
     b.art = Befehl::MITSCHNITT;

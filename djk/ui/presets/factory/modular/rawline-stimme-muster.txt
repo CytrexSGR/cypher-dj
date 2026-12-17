@@ -1,0 +1,140 @@
+; RAWLINE factory pattern sets: one set per factory preset of the voice `rawline-stimme`, machine text for `maschine text {platz, text}` on a rawline machine.
+; Written for this build, no pattern or preset of another instrument. Load the preset first (preset browser), then write the set of the same name.
+; The file is split at the lines ";; box <preset file stem>"; each set is a text of its own (patterns 1..n of one track), read by `leseMaschinenText`.
+; `!` and `werte acc 1` mark an accent, `^` a slide into the next note (the lock `slide` on the note it reaches), `L8` a loop roll, `schritt` the step rate.
+
+;; box rawline-stimme-acid-mid
+; sixteenth line on A: pattern 1 the main line, 2 a thinner answer, 3 the same line with a roll, 4 a turn
+muster 1  1bar
+spur 1
+noten bass  1/16  a1 a1 a2! a1 c2 a1^ g1 a1 a1 a2! a1 c2 d2 c2^ a1 g1!
+werte acc  1/16  .  .  1   .  .  .   .  .  .  1   .  .  .  .   .  1
+muster 2  1bar
+spur 1
+noten bass  1/16  a1 . a1 a2! . a1 c2 . a1 . g1 a1^ b1 . a2! .
+werte acc  1/16  .  . .  1   . .  .  . .  . .  .   .  . 1   .
+muster 3  1bar
+spur 1
+noten bass  1/16  a1 . a1 a2! . a1 c2!L8 . . a1 g1 a1 d2^ c2 . a1!
+werte acc  1/16  .  . .  1   . .  1     . . .  .  .  .   .  . 1
+muster 4  1bar
+spur 1
+noten bass  1/16  a1 a1 . a1 e2^ d2 . c2 a1 . a1 g1! a1 . e1^ g1
+werte acc  1/16  .  .  . .  .   .  . .  .  . .  1   .  . .   .
+
+;; box rawline-stimme-rubber-low
+; low and round: long notes on E, a slow slide each bar
+muster 1  1bar
+spur 1
+noten bass  1/16  e0! ~ ~ . e0 ~ g0^ a0 ~ ~ . . a0 ~ b0^ e0
+werte acc  1/16  1   . . . .  . .   .  . . . . .  . .   .
+muster 2  2bar
+spur 1
+noten bass  1/16  e0! ~ ~ ~ ~ ~ . . g0 ~ ~ . e0 ~ d0^ e0 a0 ~ ~ ~ ~ ~ . . g0^ a0 ~ ~ b0 ~ . e0
+werte acc  1/16  1   . . . . . . . .  . . . .  . .   .  .  . . . . . . . .   .  . . .  . . .
+muster 3  1bar
+spur 1
+noten bass  1/16  e0 ~ . e0 ~ . . e0! g0 ~ . . a0^ g0 ~ e0
+werte acc  1/16  .  . . .  . . . 1   .  . . . .   .  . .
+
+;; box rawline-stimme-scream-accent
+; accent on every other step, a fast burst at 1/32 and a roll
+muster 1  1bar
+spur 1
+noten bass  1/16  d1! d1 d2! d1 f1! d1 d2! c2 d1! d1 d2! d1 g1!^ f1 d2! d1
+werte acc  1/16  1   .  1   .  1   .  1   .  1   .  1   .  1    .  1   .
+muster 2  1bar
+spur 1
+schritt 1/32
+noten bass  1/32  d1! d1 d1 d1 d2! d1 d1 d1 f1! d1 d1 d1 d2!^ c2 d1 d1 d1! d1 d1 d1 g1! d1 d1 d1 d2! d1 f1 d1 d1! . . .
+werte acc  1/32  1   .  .  .  1   .  .  .  1   .  .  .  1    .  .  .  1   .  .  .  1   .  .  .  1   .  .  .  1   . . .
+muster 3  1bar
+spur 1
+noten bass  1/16  d1!L4 . . . f1! d1 d2!L8 . g1! d1 d2^ c2 d1!L16 . f1 d1
+werte acc  1/16  1     . . . 1   .  1     . 1   .  .   .  1      . .  .
+
+;; box rawline-stimme-wide-stack
+; big slow notes for the stack: ties over two bars, a slide to the fifth, one octave jump
+muster 1  2bar
+spur 1
+noten bass  1/16  a0! ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ e1^ ~ ~ ~ ~ ~ ~ ~ d1! ~ ~ ~ ~ ~ ~ ~
+werte acc  1/16  1   . . . . . . . . . . . . . . . .   . . . . . . . 1   . . . . . . .
+muster 2  1bar
+spur 1
+noten bass  1/16  a0! ~ ~ ~ a1 ~ ~ ~ g0^ ~ ~ ~ a0 ~ ~ ~
+werte acc  1/16  1   . . . .  . . . .   . . . .  . . .
+muster 3  2bar
+spur 1
+noten bass  1/16  f0! ~ ~ ~ ~ ~ ~ ~ f1 ~ ~ ~ c1^ ~ ~ ~ g0! ~ ~ ~ ~ ~ ~ ~ g1 ~ ~ ~ d1^ ~ ~ ~
+werte acc  1/16  1   . . . . . . . .  . . . .   . . . 1   . . . . . . . .  . . . .   . . .
+
+;; box rawline-stimme-band-crunch
+; a mid heavy riff in 8ths and 16ths, accents off the beat, one roll
+muster 1  1bar
+spur 1
+noten bass  1/16  e1 . e1 e2! . e1 . g1 . e1 d2! . e1 . b1^ g1
+werte acc  1/16  .  . .  1   . .  . .  . .  1   . .  . .   .
+muster 2  1bar
+spur 1
+noten bass  1/16  e1 e1 . e2! e1 . g1 . a1!L8 . e1 e2 . d2! c2^ b1
+werte acc  1/16  .  .  . 1   .  . .  . 1     . .  .  . 1   .   .
+muster 3  1bar
+spur 1
+noten bass  1/16  e1! . . e1 . e2^ d2 . e1! . e1 g1^ b1!L4 . . .
+werte acc  1/16  1   . . .  . .   .  . 1   . .  .   1     . . .
+muster 4  1bar
+spur 1
+schritt 1/8
+noten bass  1/8  e1 e1 e2! e1 g1 a1^ g1! e1
+werte acc  1/8  .  .  1   .  .  .   1   .
+
+;; box rawline-stimme-duck-pump
+; one long note per beat under the duck: four on the floor in two registers, an offbeat answer
+muster 1  1bar
+spur 1
+noten bass  1/16  c1! ~ ~ ~ c1 ~ ~ ~ c1 ~ ~ ~ c1 ~ ~ ~
+werte acc  1/16  1   . . . .  . . . .  . . . .  . . .
+muster 2  1bar
+spur 1
+noten bass  1/16  c1 ~ ~ ~ g0 ~ ~ ~ c1 ~ ~ ~ d1!^ ~ ~ ~
+werte acc  1/16  .  . . . .  . . . .  . . . 1    . . .
+muster 3  2bar
+spur 1
+noten bass  1/16  c1! ~ ~ ~ c1 ~ ~ ~ c2 ~ ~ ~ c1 ~ ~ ~ a0! ~ ~ ~ a0 ~ ~ ~ a1^ ~ ~ ~ g0 ~ ~ ~
+werte acc  1/16  1   . . . .  . . . .  . . . .  . . . 1   . . . .  . . . .   . . . .  . . .
+
+;; box rawline-stimme-chop-lead
+; a bright line in the middle register: 16ths, a melody in 8ths and a triplet run
+muster 1  1bar
+spur 1
+noten bass  1/16  c3 . d#3 . g3! . f3 d#3 . c3 . d#3 g3 a#3^ g3 .
+werte acc  1/16  .  . .   . 1   . .  .   . .  . .   .  .    .  .
+muster 2  1bar
+spur 1
+schritt 1/8
+noten bass  1/8  c3 d#3 g3! a#3^ g3 f3 d#3! c3
+werte acc  1/8  .  .   1   .    .  .  1    .
+muster 3  1bar
+spur 1
+schritt 1/16t
+noten bass  1/16t  c3 d#3 g3! c4 g3 d#3 c3 d#3 g3 a#3!^ g3 f3
+werte acc  1/16t  .  .   1   .  .  .   .  .   .  1     .  .
+muster 4  1bar
+spur 1
+noten bass  1/16  g3! . g3 . a#3^ g3 . f3 d#3!L8 . g3 . f3^ d#3 c3 .
+werte acc  1/16  1   . .  . .    .  . .  1      . .  . .   .   .  .
+
+;; box rawline-stimme-dub-echo
+; sparse hits with room for the echo: rests, one slide, one double hit
+muster 1  1bar
+spur 1
+noten bass  1/16  c1! . . . . . . . . . . . c1 . . .
+werte acc  1/16  1   . . . . . . . . . . . .  . . .
+muster 2  2bar
+spur 1
+noten bass  1/16  d1 . . . . . . . . . . . . . . .  . . . . g0^ . a0! . . . . . . . . .
+werte acc  1/16  .  . . . . . . . . . . . . . . . . . . . .   . 1   . . . . . . . . .
+muster 3  1bar
+spur 1
+noten bass  1/16  . . c1!L2 . . . . . . . d1 . . . . .
+werte acc  1/16  . . 1     . . . . . . . .  . . . . .

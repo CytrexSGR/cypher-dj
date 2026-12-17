@@ -9,7 +9,7 @@ The kern process inherits the mask (CPUAffinity of the unit); the Hall choice in
 
 A test instance (--instanz) keeps off the studio: without an explicit kern list it takes its n cores from the physical cores that have no CPU in --meide
 (the studio CPUs; empty means the production plan), the LAST n of them by lowest CPU (on the dev box 4-7 12-15). With no free core it keeps the plain choice and prints a note.
-Its stems CPUs (without an explicit --stems-cpus) are all online CPUs minus the studio CPUs minus its kern CPUs; if that is empty it keeps the plain choice (all other online CPUs) and prints a note.
+Its stems CPUs (without an explicit --stems-cpus) are all online CPUs minus the studio CPUs minus its kern CPUs; if that is empty (an explicit kern list that takes every CPU off the studio, as on the 16-CPU dev box) they share the instance's OWN kern CPUs and a note says so: a test instance never puts its whisper or stems runs on the studio CPUs (the studio is playing there, and a delegated cpuset may not even allow them: taskset failed with it, 2026-12-12).
 An explicit kern list that overlaps the studio CPUs is an error unless --teilen (CYPHERDJ_KERN_CPUS_TEILEN=1).
 
 Call: cores.py [--sysfs DIR] [--n 4] [--kern-cpus LIST] [--stems-cpus LIST] [--instanz] [--meide LIST] [--teilen]
@@ -136,7 +136,8 @@ def plane(n: int, kern_cpus: str = "", stems_cpus: str = "", sysfs: str = SYSFS,
             if frei:
                 stems = frei
             elif stems:
-                notes.append(f"test instance: no CPU outside the studio CPUs ({bereiche(meide, ',')}) is left for the stems, using the shared choice")
+                stems = set(kern)
+                notes.append(f"test instance: no CPU outside the studio CPUs ({bereiche(meide, ',')}) and the kern CPUs is left for the stems, they share the kern CPUs {bereiche(kern, ',')} of this instance")
     if not stems:
         raise ValueError("no CPU is left for the stems")
     return kern, stems, n_aus, notes

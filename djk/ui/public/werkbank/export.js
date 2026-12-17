@@ -51,7 +51,7 @@ const el = (tag, text, klasse, w) => {
 export function bindeExport(ctx) {
   const { st, $ } = ctx;
   const kopf = $('kopf');
-  const wav = el('button', EXPORT_TEXT.wav, 'w-export', 'export-wav'), midi = el('button', EXPORT_TEXT.midi, 'w-export', 'export-midi');
+  const wav = el('button', EXPORT_TEXT.wav, 'w-export tb', 'export-wav'), midi = el('button', EXPORT_TEXT.midi, 'w-export tb', 'export-midi');
   wav.title = EXPORT_TEXT.wavTitel; midi.title = EXPORT_TEXT.midiTitel;
   wav.disabled = true; midi.disabled = true;
   const panel = el('div', undefined, 'w-export-ergebnis', 'export-ergebnis');

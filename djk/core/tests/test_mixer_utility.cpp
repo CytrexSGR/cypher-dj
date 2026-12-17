@@ -79,16 +79,20 @@ int main() {
         l60.setze(K, "util/bassmono", 120.0f);
         l2k.setze(K, "util/bassmono", 120.0f);
       }
+      double spitze60 = -200.0;
       for (int blk = 0; blk < 24; ++blk) {
         l60.sinus(K, 60.0, 0.5, -0.5);
         l60.verarbeite();
         l2k.sinus(K, 2000.0, 0.5, -0.5);
         l2k.verarbeite();
+        // 60 Hz is 800 samples per cycle, a block is 256: one block holds only a piece of a cycle, so its RMS depends on the phase the sine arrives in (the all-pass isolator
+        // gave -7.6 dB, the bypassed strip -11.5 dB for the same 0.5 sine). The peak over the last eight blocks (2.5 cycles) does not.
+        if (blk >= 16) spitze60 = std::fmax(spitze60, spitze_db(l60.m->master_summe_l(), N));
       }
-      rest[mit] = rms_db(l60.m->master_summe_l(), N);
+      rest[mit] = spitze60;
       bleibt[mit] = rms_db(l2k.m->master_summe_l(), N);
     }
-    std::printf("U3: 60 Hz anti-phase: %.1f dB off, %.1f dB bassmono 120; 2 kHz: %.2f dB off, %.2f dB bassmono 120\n", rest[0], rest[1],
+    std::printf("U3: 60 Hz anti-phase (peak): %.1f dB off, %.1f dB bassmono 120; 2 kHz: %.2f dB off, %.2f dB bassmono 120\n", rest[0], rest[1],
                 bleibt[0], bleibt[1]);
     PRUEF(rest[0] > -10.0);                   // positive control: without the tool the bass passes
     PRUEF(rest[1] < rest[0] - 30.0);          // mono bass: cancelled

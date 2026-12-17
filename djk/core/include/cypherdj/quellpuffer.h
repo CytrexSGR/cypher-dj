@@ -14,7 +14,7 @@ namespace cdj {
 
 constexpr int QP_STROEME = ERZ_STROEME;   // 16 stream buffers, stream s is index s - 1
 constexpr int QP_PLAYER = 4, QP_EINGAENGE = 4;
-constexpr int QP_PUFFER = 2 * (QP_STROEME + QP_PLAYER + QP_EINGAENGE);   // 48 buffers of MIX_BLOCK frames
+constexpr int QP_PUFFER = 2 * (QP_STROEME + QP_PLAYER + QP_EINGAENGE) + 2 * ERZ_SENDS * QP_STROEME;   // 48 + 64 buffers of MIX_BLOCK frames (the last 64: stream sends, W2-G)
 
 struct Quellpuffer {
   float* strom_l[QP_STROEME] = {};
@@ -23,16 +23,21 @@ struct Quellpuffer {
   float* player_r[QP_PLAYER] = {};
   float* ein_l[QP_EINGAENGE] = {};
   float* ein_r[QP_EINGAENGE] = {};
+  // W2-G: the stream send pairs (room = fx/3, delay = fx/4) of the Erzeuger; snd.da[s][k] says the pair holds a share in this sub-block
+  ErzSend snd;
 
-  // Points the 48 buffers into `speicher` (QP_PUFFER * MIX_BLOCK floats, owned by the caller). Not for the callback.
+  // Points the 112 buffers into `speicher` (QP_PUFFER * MIX_BLOCK floats, owned by the caller). Not for the callback.
   void binde(float* speicher) noexcept {
     float* p = speicher;
     auto naechster = [&]() { float* r = p; p += MIX_BLOCK; return r; };
     for (int i = 0; i < QP_STROEME; ++i) { strom_l[i] = naechster(); strom_r[i] = naechster(); }
     for (int i = 0; i < QP_PLAYER; ++i) { player_l[i] = naechster(); player_r[i] = naechster(); }
     for (int i = 0; i < QP_EINGAENGE; ++i) { ein_l[i] = naechster(); ein_r[i] = naechster(); }
+    for (int q = 0; q < ERZ_SENDS; ++q)
+      for (int i = 0; i < QP_STROEME; ++i) { snd.l[q][i] = naechster(); snd.r[q][i] = naechster(); snd.da[q][i] = false; }
   }
-  // Zeroes n frames of all 48 buffers at the start of each sub-block (n <= MIX_BLOCK). No allocation.
+  // Zeroes n frames of the 48 source buffers at the start of each sub-block (n <= MIX_BLOCK), and of a send pair only when its flag was set
+  // in the previous sub-block (the flag is cleared here). No allocation.
   void leeren(int n) noexcept {
     if (n < 0) n = 0;
     if (n > MIX_BLOCK) n = MIX_BLOCK;
@@ -40,6 +45,9 @@ struct Quellpuffer {
     for (int i = 0; i < QP_STROEME; ++i) { std::memset(strom_l[i], 0, b); std::memset(strom_r[i], 0, b); }
     for (int i = 0; i < QP_PLAYER; ++i) { std::memset(player_l[i], 0, b); std::memset(player_r[i], 0, b); }
     for (int i = 0; i < QP_EINGAENGE; ++i) { std::memset(ein_l[i], 0, b); std::memset(ein_r[i], 0, b); }
+    for (int q = 0; q < ERZ_SENDS; ++q)
+      for (int i = 0; i < QP_STROEME; ++i)
+        if (snd.da[q][i]) { std::memset(snd.l[q][i], 0, sizeof(float) * MIX_BLOCK); std::memset(snd.r[q][i], 0, sizeof(float) * MIX_BLOCK); snd.da[q][i] = false; }
   }
 };
 

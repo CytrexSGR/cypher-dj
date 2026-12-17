@@ -35,6 +35,7 @@ const zelle16 = (extra = {}) => ({ id: 'c1', name: 'P1', farbe: 0, art: 'midi', 
 const schritt = (nr) => alle('[data-feld="ton"]')[0]?.querySelectorAll('button.ll-zelle').find((b) => b.dataset.schritt === String(nr));
 const zelleBei = (feld, nr) => alle(`[data-feld="${feld}"]`)[0].querySelectorAll('button.ll-zelle').find((b) => b.dataset.schritt === String(nr));
 
+const fokusIds = [];
 async function aufbau({ zelle = null, stand: st = {}, spurExtra = {} } = {}) {
   haus?.schliesse();
   proj = { spuren: [{ id: 's1', nr: 1, ausgang: { art: 'gruppe', id: 'g1' }, mzellen: Array(16).fill(null), geraet: { art: 'intern', name: 'bk',
@@ -44,11 +45,11 @@ async function aufbau({ zelle = null, stand: st = {}, spurExtra = {} } = {}) {
     spuren: [{ spur_id: 's1', name: 'M1.1', zellen: [], werte: {}, ...spurExtra }], kanal: { 1: kanalStand(),
       master: kanalStand({ delay_fb: 0.4 }) }, ...st };
   seite = { gewaehlt: null, spur: 1 }; aenderungen = 0; lives = []; beatJetzt = 0;
-  attrappe.anrufe.length = 0;
+  attrappe.anrufe.length = 0; fokusIds.length = 0;
   const schreiber = neuerSchreiber({ melde: () => {}, nachher: async () => {} });
   wurzelKnoten = new attrappe.body.constructor('div');
   const ctx = { platz: 1, typ: 'lowline', projekt: () => proj, stand: () => stand, editMuster: () => 1, spur: () => 1, seite,
-    beiAenderung: () => { aenderungen++; haus.zeichne(); }, sende: schreiber.sende, melde: () => {}, beat: () => beatJetzt, bpm: () => 124, fokus: () => {},
+    beiAenderung: () => { aenderungen++; haus.zeichne(); }, sende: schreiber.sende, melde: () => {}, beat: () => beatJetzt, bpm: () => 124, fokus: (id) => fokusIds.push(id),
     live: (key, wert, spur) => lives.push([key, wert, spur]) };
   haus = G.baueLowlineGehaeuse(wurzelKnoten, ctx);
   haus.zeichne();
@@ -267,7 +268,7 @@ test('the head line: name, tempo, the bank 1..16, REC and ODUB, CHAIN, direction
   assert.equal(eins('button.ll-kopie').textContent, 'COPY');
   assert.equal(eins('button.ll-leeren').textContent, 'CLEAR');
   assert.deepEqual(alle('select.ll-richtung option').map((o) => o.getAttribute('value')), ['fwd', 'bwd', 'rnd', 'pp', 'pp2']);
-  assert.equal(eins('input.ll-len').value, '16');
+  assert.equal(eins('select.ll-len').value, '16');
   assert.equal(eins('input.ll-swing').getAttribute('max'), '50');
   assert.equal(eins('input.ll-swing').getAttribute('min'), '0');
 });
@@ -420,6 +421,10 @@ test('the step row: 16 steps a page, rows note, gate, accent, slide, pitch env, 
 test('four pages for 64 steps: the page keys switch the 16 steps shown', async () => {
   await aufbau({ zelle: { ...zelle16(), laenge_beats: 16, noten: [note(0, 36), note(9, 40)], huellkurven: sechs([0, 9]) } });
   assert.deepEqual(alle('button.ll-seite').map((b) => b.disabled), [false, false, false, false]);
+  assert.equal(alle('[data-feld="ton"] button.ll-zelle').length, 64, 'the default range "all" shows the whole pattern');
+  eins('button[data-ma-bereich="2"]').click();
+  assert.equal(alle('[data-feld="ton"] button.ll-zelle').length, 32, '2 bars: 32 steps side by side');
+  eins('button[data-ma-bereich="1"]').click();
   assert.equal(alle('[data-feld="ton"] button.ll-zelle').length, 16);
   assert.equal(zelleBei('ton', 0).dataset.schritt, '0');
   alle('button.ll-seite')[2].click();
@@ -525,23 +530,45 @@ test('direction and length are cell fields: fwd is not stored, a shorter length 
   assert.equal(letzteZelle().richtung, 'pp');
   r.value = 'fwd'; r.dispatch('change'); await warte();
   assert.equal('richtung' in letzteZelle(), false);
-  eins('input.ll-len').value = '4'; eins('input.ll-len').dispatch('change'); await warte();
+  eins('select.ll-len').value = '4'; eins('select.ll-len').dispatch('change'); await warte();
   let z = letzteZelle();
   assert.equal(z.laenge_beats, 1);
   assert.deepEqual(z.noten.map((n) => n.beat), [0, 0.5], 'the note on step 2 stays, the one on step 6 goes');
   assert.ok(BASS_BAHNEN.every((b) => bahn(z, b.k).punkte.every((q) => q.beat < 1)));
-  eins('input.ll-len').value = '1'; eins('input.ll-len').dispatch('change'); await warte();
-  assert.equal(letzteZelle().laenge_beats, 0.5, 'the smallest cell is two steps');
-  eins('input.ll-len').value = '200'; eins('input.ll-len').dispatch('change'); await warte();
-  assert.equal(letzteZelle().laenge_beats, 16, 'at most 64 steps');
+  const n0 = zellPosts().length;
+  for (const frei of ['1', '2', '12', '200', '']) { eins('select.ll-len').value = frei; eins('select.ll-len').dispatch('change'); await warte(); }
+  assert.equal(zellPosts().length, n0, 'a value that is not 4, 8, 16 or 32 writes nothing');
+  eins('select.ll-len').value = '32'; eins('select.ll-len').dispatch('change'); await warte();
+  assert.equal(letzteZelle().laenge_beats, 8, '32 steps');
+  eins('select.ll-len').value = '4'; eins('select.ll-len').dispatch('change'); await warte();
   z = letzteZelle();
-  assert.equal(z.noten.length, 1);
+  assert.equal(z.noten.length, 2, 'back to 4 steps: the two notes before the end are kept');
+});
+
+test('the length is a choice of 4, 8, 16, 32: no free typing; a length from before shows as a disabled extra option; a new cell has 16', async () => {
+  await aufbau({ zelle: zelle16() });
+  assert.equal(eins('select.ll-len').tagName, 'SELECT');
+  assert.deepEqual(alle('select.ll-len option').map((o) => o.getAttribute('value')), ['4', '8', '16', '32']);
+  assert.equal(alle('input.ll-len').length, 0, 'no number field');
+  await aufbau({ zelle: zelle16({ laenge_beats: 3 }) });   // 12 steps (old data, import)
+  assert.equal(eins('select.ll-len').value, '12');
+  assert.deepEqual(alle('select.ll-len option').map((o) => [o.getAttribute('value'), o.disabled === true]),
+    [['4', false], ['8', false], ['12', true], ['16', false], ['32', false]]);
+  const n0 = zellPosts().length;
+  eins('select.ll-len').value = '12'; eins('select.ll-len').dispatch('change'); await warte();
+  assert.equal(zellPosts().length, n0, 'the disabled option is never written back');
+  eins('select.ll-len').value = '8'; eins('select.ll-len').dispatch('change'); await warte();
+  assert.equal(letzteZelle().laenge_beats, 2);
+  await aufbau({ zelle: null });
+  assert.equal(eins('select.ll-len').value, '16', 'a free slot shows the default length');
+  eins('select.ll-len').value = '16'; eins('select.ll-len').dispatch('change'); await warte();
+  assert.equal(letzteZelle().laenge_beats, 4, 'a new cell has 16 steps');
 });
 
 test('the running light of the pass: the cell of the playing pattern lights the step, for bwd and pp with the longer pass', async () => {
   const lauf = { muster: 1, ab_beat: 0, wartend: null, durchlauf: 0 };
   await aufbau({ zelle: { ...zelle16(), richtung: 'bwd' }, spurExtra: { lauf } });
-  const an = () => alle('[data-feld="ton"] button.ll-zelle').filter((b) => b.classList.contains('laeuft')).map((b) => Number(b.dataset.schritt));
+  const an = () => alle('[data-feld="ton"] button.ll-zelle').filter((b) => b.classList.contains('lauf')).map((b) => Number(b.dataset.schritt));
   beatJetzt = 0.5; haus.zeichne();
   assert.deepEqual(an(), [13]);
   await aufbau({ zelle: { ...zelle16(), richtung: 'pp' }, spurExtra: { lauf } });
@@ -566,4 +593,21 @@ test('the strip of the track and the master are there; the housing closes clean'
   haus.schliesse();
   assert.ok(w.parent === null);
   haus = null;
+});
+
+test('a touch on the housing makes its track the controller focus; the head carries the track id for the CTL mark', async () => {
+  await aufbau();
+  wurzelKnoten.querySelectorAll('.ll-gehaeuse')[0].dispatch('pointerdown', { pointerId: 1 });
+  assert.deepEqual(fokusIds, ['s1']);
+  assert.equal(wurzelKnoten.querySelectorAll('.ll-kopf')[0].dataset.ctlSpuren, 's1');
+});
+
+test('ghost steps: the open notes of the take are dashed steps on the NOTE row; one REC key in the housing', async () => {
+  await aufbau({ zelle: zelle16(), spurExtra: { aufnahme: { modus: 'overdub', offen: 2, schritte: 0, pass: 1, einzaehl: null, geister: [{ schritt: 4, ton: 40 }, { schritt: 6, ton: 41 }], klick: false } } });
+  assert.deepEqual(alle('button.ll-zelle').filter((b) => b.classList.contains('geist')).map((b) => b.dataset.schritt), ['4', '6'], 'only the NOTE row');
+  assert.ok(schritt(4).classList.contains('geist') && !schritt(5).classList.contains('geist'));
+  assert.equal(alle('button').filter((b) => b.textContent === 'REC').length, 1, 'one REC key');
+  assert.match(eins('.al-status').textContent, /PASS 1 · 2 open/);
+  stand.spuren[0].aufnahme = null; haus.zeichne();
+  assert.equal(alle('button.ll-zelle').filter((b) => b.classList.contains('geist')).length, 0, 'gone with the take');
 });

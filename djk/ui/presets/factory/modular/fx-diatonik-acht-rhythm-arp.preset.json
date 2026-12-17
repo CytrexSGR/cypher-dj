@@ -7,15 +7,15 @@
  "werte": {
   "knob33": 0.5,
   "knob34": 0.5,
-  "knob35": 0.5,
+  "knob35": 0.45,
   "knob36": 0.6667,
-  "knob37": 0.5,
+  "knob37": 0.3333,
   "knob38": 0.0,
   "knob39": 0.0,
   "knob40": 0.1429,
   "knob41": 0.0,
   "knob25": 0.5,
-  "knob1": 0.875,
+  "knob1": 0.8333,
   "knob9": 0.5,
   "knob17": 0.0,
   "knob26": 0.5714,
@@ -23,27 +23,27 @@
   "knob10": 0.25,
   "knob18": 0.25,
   "knob27": 0.6429,
-  "knob3": 0.75,
+  "knob3": 0.6667,
   "knob11": 0.75,
   "knob19": 0.5,
   "knob28": 0.75,
-  "knob4": 0.75,
+  "knob4": 0.5833,
   "knob12": 0.25,
   "knob20": 0.5357,
   "knob29": 0.6429,
-  "knob5": 0.625,
+  "knob5": 0.5,
   "knob13": 0.75,
   "knob21": 0.5714,
   "knob30": 0.5714,
-  "knob6": 0.625,
+  "knob6": 0.4886,
   "knob14": 0.25,
   "knob22": 0.6071,
   "knob31": 0.6429,
-  "knob7": 0.5,
+  "knob7": 0.4773,
   "knob15": 0.75,
   "knob23": 0.6429,
   "knob32": 0.75,
-  "knob8": 0.5,
+  "knob8": 0.4659,
   "knob16": 0.25,
   "knob24": 0.6786
  },
@@ -65,12 +65,12 @@
    "drop"
   ],
   "energie": 4,
-  "text": "A one-bar arpeggio in C minor: the voices step through the chord every 125 ms and a one-second loop echo repeats the figure without shifting it again."
+  "text": "A one-bar arpeggio in C minor: voices step through the chord every 125 ms, each softer than the last, a one-second loop echo repeats the figure."
  },
  "tags": [
   "fx-diatonik-acht"
  ],
- "notiz": "Set by the knob ranges of the graph, not yet heard (2026-12-05).",
+ "notiz": "Set by the knob ranges of the graph (2026-12-05). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Alle acht Stimmen lagen nur 3 bis 9 dB unter dem Eingang und der Loop-Echo stapelte darauf: die Wiederholungen waren lauter als das Original (+2,1 dB) und füllten die Pausen (nur 2 dB Absenkung), der Arpeggio-Schritt ging unter -> Pegel gestaffelt von -4 bis -18 dB, Loop-Rückkopplung 0,2, Mix 0,45 (Wiederholungen 2 dB unter dem Original, Pause 4,5 dB tief).",
  "angelegt": "2026-12-05T00:00:00.000Z",
- "geaendert": "2026-12-05T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

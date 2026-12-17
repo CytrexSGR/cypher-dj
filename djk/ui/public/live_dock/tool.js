@@ -2,6 +2,7 @@
 // (the same markup and the same 40 ms sender as the strips of the tab); the chip menus switch the gate and the utility switches.
 // ctx = { host, fenster, popover, tick(), stand(), karte(id) } (host.js).
 import { zustand } from '../page_state.js';
+import { setzeBalken } from '../bedien/meter.js';
 import { werkzeugStreifenHtml, werkzeugKlickNach, GATE_SKALA_DB } from '../effects.js';
 import { bindeWerkzeug, zeigeWerkzeugIn, sendeWerkzeug, gateGrJetzt } from '../effects_view.js';
 
@@ -24,7 +25,7 @@ export function werkzeugFlaeche(ctx, kanal, teil, anker) {
         const i = body.querySelector(`[data-messer="${kanal}|gate_db"]`), z = body.querySelector(`[data-messer-zahl="${kanal}|gate_db"]`);
         if (i && z) {
           const db = gateGrJetzt(kanal);
-          i.style.width = `${Math.min(100, ((db ?? 0) / GATE_SKALA_DB) * 100)}%`;
+          setzeBalken(i, (db ?? 0) / GATE_SKALA_DB);
           z.textContent = db === null ? '–' : `${db.toFixed(1)} dB`;
         }
       };

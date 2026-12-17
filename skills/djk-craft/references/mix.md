@@ -384,33 +384,23 @@ and do not chase a fixed club loudness: copying a favourite track's value is poo
 **Vary:** Streaming services normalise to roughly -14 LUFS, with others around -15 and -16, and turn louder files down. Do not
 squash the track to a platform value; keep the dynamics. Only if broadcast is asked for: -23 LUFS integrated.
 
-**Check:** `proj_export` returns `lufs_i`, `lra`, `true_peak_dbtp`, and `ueber_decke` and `limiter_db_max`; measure the file and
-do not trust the limiter's display. The export is taken after the master fader and before the set limiter. A true peak above
--1 dBTP is a fault you name. Two versions (with and without master processing) keep both options open.
+**Check:** read `lufs_i` and `true_peak_dbtp` of an export, and for a `lim` stage on the master `pm_limiter_db_max` and
+`pm_limiter_db_p95` (that stage does not show in `limiter_db_max`); measure the file and do not trust the limiter's display. A true
+peak above -1 dBTP is a fault you name. Two versions (with and without master processing) keep both options open: save one with
+`proj_version_sichern` before the master move. How a track is handed out (formats, tags, cover, the target check) is in
+`djk-release`; how it should end is `arrangement.md` A23.
 
-**Pitfall:** A master fader above 0 dB, or loudness chased with the limiter while the mix is still crowded.
-
-**Pitfall, the target flag:** with a `ziel` the export answers `ziel_ok`, and the loudness distance alone never changes it, only
-a true peak above the ceiling does. Read `lufs_abstand` too: in one project `ziel_ok` was true at 1.7 dB under the target. `ziel_regel` in the answer says the same
-in a sentence and gives the tolerances it used.
-The export is also the cheap measuring loop: a round of about a minute for two minutes of music in that project, against
-several minutes for `proj_lautheit` and about ten for `proj_analyse {urteil: true}` (host busy; one project).
+**Pitfall, the target flag:** with a `ziel` the export answers `ziel_ok`, and the loudness distance alone never changes it. Read
+`lufs_abstand` too: in one project `ziel_ok` was true at 1.7 dB under the target.
+The export is also the cheap measuring loop: about a minute for two minutes of music in that project, against several minutes for
+`proj_lautheit` and about ten for `proj_analyse {urteil: true}` (one project, host busy).
 
 ## X14: Reading the meters
 
-**When:** You want to know what the numbers say and what they cannot say.
+**When:** You want to know what the numbers say and what they cannot say. Which meter answers which question is in `djk-measure`
+(`references/meters.md`); this card is the musical reading.
 
-**Play:**
-
-Steps. Wait until the change has landed (`takt_ab`), then:
-
-```
-pegel {sek}      level per channel after the fader: max_db and median_db; a silent channel reads -200
-spektrum         29 bands (about 25 Hz to 16 kHz): the shape of the sum or one strip
-mischung {takte, ziel}   the master against a rough genre curve: baender, korrelation, lufs_s, peak_db, urteil
-proj_lautheit    offline, per track and sum: lufs_i, lra, true_peak_dbtp, spitze_db; the transport must stand
-proj_analyse     one strip against another: loudness, crest_db, spectrum, overlap
-```
+**Play:** Wait until the change has landed (`takt_ab`), measure where `djk-measure` says, and read the numbers as faults, not as quality.
 
 **Why it works:** The tools find faults (a clipping sum, an empty band, a track 12 dB too loud, a phase problem); they do not
 find quality. `mischung` compares the sub-to-air tilt with a hand-set curve, in dB relative to 1 kHz at 30, 60, 125, 250 Hz and
@@ -434,15 +424,10 @@ curve, say so, and read it as a direction only:
   bands is expected there.
 
 **Check:** The answer of `mischung` carries `ziel_grob: true`: the curves are rough and not measured from tracks. A low `korrelation`
-means a phase or width problem. `proj_lautheit` reads silent tracks as `stumm: true`, not as a low level.
+means a phase or width problem.
 
-**Pitfall:** Reading a measurement taken before the fader, or behind a closed one (-200 dB). Note where you measured.
-
-**Pitfall, a hot master:** a strip measure of `proj_lautheit` runs through the group and the production master chain. With a
-master utility pushed up and a limiter behind it, each loud strip reads the limiter ceiling and the strip loudnesses no longer
-add up or follow the faders (one project: kick -10.4 LUFS, every loud strip at -1.0 dBTP). Set the levels of the strips first,
-then the master gain; or measure with `ohne_master: true`, which leaves out the production master stages and its fader (the
-answer says `messpunkt: "vor_master"`).
+**Pitfall:** Reading a measurement taken before the fader, or behind a closed one (-200 dB). Note where you measured. With a hot
+master, strip loudness measured through the master chain stops adding up: measure with `ohne_master: true` (`djk-measure`).
 
 ## X15: Muddy, harsh, thin, boxy, cold, smeared
 
@@ -655,7 +640,8 @@ several faders at once). A part that was to leave went to -60, not to a few dB l
 moves on many; a ramp (M18, X18) is for the other case, where the change should not be noticed.
 
 **Vary:** one strip, one big move, then wait (the two-minute clock of M14); bundle the moves of one section change into one
-operation.
+operation: `regler {griffe: [...]}` takes up to eight moves in one call and they land on the same bar line (refusals and ramps:
+`djk-live`, `references/locks-and-ramps.md`).
 
 **Check:** `regler` of the same paths before and after; report old and new value in the words of X18.
 

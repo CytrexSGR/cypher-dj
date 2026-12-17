@@ -224,6 +224,17 @@ KernKonfig lies_kern_toml(const std::string& pfad) {
   return lies_kern_toml_text(o.str(), pfad);
 }
 
+int konfig_pruefen(const std::string& pfad, std::string& grund) {
+  grund.clear();
+  try {
+    lies_kern_toml(pfad);
+  } catch (const KonfigFehler& e) {
+    grund = e.what();
+    return 1;
+  }
+  return 0;
+}
+
 std::string standard_konfig_pfad(const char* instanz) {
   const char* home = std::getenv("HOME");
   const std::string ordner = (instanz && instanz[0]) ? std::string("cypherdj-") + instanz : "cypherdj";

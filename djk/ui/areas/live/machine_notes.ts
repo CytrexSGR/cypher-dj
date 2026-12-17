@@ -4,7 +4,8 @@
 import { MASCHINEN_ZELLEN, type Projekt, type Spur } from '../../project/model.ts';
 import { ProjFehler, type Antwort } from '../proj/session.ts';
 import type { AufModus } from '../../project/machine_recording.ts';
-import type { MaschinenAufnahme } from './machine_recording.ts';
+import { rasterId, SWING_MAX, SWING_MIN, VEL_ARTEN, type EinspielEinstellung, type VelArt } from '../../project/einspiel.ts';
+import { START_ARTEN, type MaschinenAufnahme, type StartArt } from './machine_recording.ts';
 
 export type Quelle = 'andreas' | 'cypher';
 export type PlatzNr = 1 | 2 | 3 | 4;
@@ -77,15 +78,88 @@ export async function noteRoute(d: Record<string, unknown>, host: AufnahmeHost, 
   return { code: 200, j: { ok: true, aufgenommen: beat !== null && host.aufnahme.note(platz, s.id, ton, vel, beat) } };
 }
 
-// POST /maschine/aufnahme {platz, spur, an: boolean, modus?: 'overdub' | 'ersetzen'}
+// the play-in setting of a request: raster, staerke, swing, vel (any subset); a bad value is argument_ungueltig
+function quantTeil(q: Record<string, unknown>): Partial<EinspielEinstellung> {
+  const t: Partial<EinspielEinstellung> = {};
+  if (q.raster !== undefined) {
+    const r = rasterId(q.raster);
+    if (r === null) ungueltig('raster: zelle, off, 1/4, 1/8, 1/8T, 1/16, 1/16T or 1/32 expected');
+    t.raster = r as EinspielEinstellung['raster'];
+  }
+  if (q.staerke !== undefined) {
+    if (typeof q.staerke !== 'number' || !Number.isFinite(q.staerke) || q.staerke < 0 || q.staerke > 100) ungueltig('staerke: a number 0..100 expected');
+    t.staerke = q.staerke as number;
+  }
+  if (q.swing !== undefined) {
+    if (q.swing !== 'M' && (typeof q.swing !== 'number' || !Number.isFinite(q.swing) || q.swing < SWING_MIN || q.swing > SWING_MAX)) ungueltig(`swing: 'M' or a number ${SWING_MIN}..${SWING_MAX} expected`);
+    t.swing = q.swing as 'M' | number;
+  }
+  if (q.vel !== undefined) {
+    if (!(VEL_ARTEN as readonly unknown[]).includes(q.vel)) ungueltig(`vel: ${VEL_ARTEN.join(', ')} expected`);
+    t.vel = q.vel as VelArt;
+  }
+  return t;
+}
+function startVon(d: Record<string, unknown>): StartArt | undefined {
+  if (d.start === undefined) return undefined;
+  if (!(START_ARTEN as readonly unknown[]).includes(d.start)) ungueltig("start: 'sofort', 'loop' or 'vorz' expected");
+  return d.start as StartArt;
+}
+function klickVon(d: Record<string, unknown>): boolean | undefined {
+  if (d.klick === undefined) return undefined;
+  if (typeof d.klick !== 'boolean') ungueltig('klick: true or false expected');
+  return d.klick as boolean;
+}
+const QUANT_FELDER = ['raster', 'staerke', 'swing', 'vel'];
+
+// POST /maschine/aufnahme {platz, spur, an, modus?, quant?: {raster?, staerke?, swing?, vel?}, start?, alle?, klick?}
+// `alle` arms (or ends) every unit of a TAKT-16 machine or a free box in one call (one take per unit, all or nothing, one shared start gate and one count-in); `quant` and `start` set the play-in setting before the take starts.
 export async function aufnahmeRoute(d: Record<string, unknown>, host: AufnahmeHost, quelle: Quelle): Promise<Antwort> {
-  nurFelder(d, ['platz', 'spur', 'an', 'modus']);
+  nurFelder(d, ['platz', 'spur', 'an', 'modus', 'quant', 'start', 'alle', 'klick']);
   const platz = ganz(d, 'platz', 4) as PlatzNr, nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
   if (typeof d.an !== 'boolean') ungueltig('an: true or false expected');
+  const an = d.an as boolean;
   if (d.modus !== undefined && d.modus !== 'overdub' && d.modus !== 'ersetzen') ungueltig("modus: 'overdub' or 'ersetzen' expected");
+  if (d.alle !== undefined && typeof d.alle !== 'boolean') ungueltig('alle: true or false expected');
+  let teil: Partial<EinspielEinstellung> = {};
+  if (d.quant !== undefined) {
+    if (d.quant === null || typeof d.quant !== 'object' || Array.isArray(d.quant)) ungueltig('quant: an object {raster?, staerke?, swing?, vel?} expected');
+    nurFelder(d.quant as Record<string, unknown>, QUANT_FELDER);
+    teil = quantTeil(d.quant as Record<string, unknown>);
+  }
+  const start = startVon(d), klick = klickVon(d);
   const s = host.einheit(platz, nr, quelle);
-  await host.aufnahme.arm(platz, nr, s.id, d.an, (d.modus as AufModus | undefined) ?? 'overdub', quelle);
-  return { code: 200, j: { ok: true, aufnahme: host.aufnahme.stand(s.id) } };
+  const modus = (d.modus as AufModus | undefined) ?? 'overdub';
+  // every check runs before anything is switched (MaschinenAufnahme.schalte): a refusal leaves the units, the setting and the click as they were
+  if (d.alle === true) {
+    const e = host.maschineDa((host.brauchLive() as { projekt: Projekt }).projekt, platz) as { spuren: Spur[]; m?: { typ?: string } };
+    if (e.m?.typ !== 'takt16' && e.m?.typ !== 'frei') ungueltig('alle: only a TAKT-16 machine or a free box has units to arm together');
+    const einh = e.spuren.map((x, i) => ({ platz, nr: i + 1, spur_id: x.id }));
+    // one start for all units: the one of the call, else the one of the selected unit (a unit that is recording keeps its gate then)
+    await host.aufnahme.schalte(einh, { an, modus, teil, start, standardStart: host.aufnahme.einspiel(s.id).start, klick }, quelle);
+    return { code: 200, j: { ok: true, aufnahme: host.aufnahme.stand(s.id), einspiel: host.aufnahme.einspiel(s.id), alle: e.spuren.length } };
+  }
+  await host.aufnahme.schalte([{ platz, nr, spur_id: s.id }], { an, modus, teil, start, klick }, quelle);
+  return { code: 200, j: { ok: true, aufnahme: host.aufnahme.stand(s.id), einspiel: host.aufnahme.einspiel(s.id) } };
+}
+
+// POST /maschine/aufnahme_quant {platz, spur, raster?, staerke?, swing?, vel?, start?, klick?}: the play-in setting of a unit, also without a take
+export async function quantRoute(d: Record<string, unknown>, host: AufnahmeHost, quelle: Quelle): Promise<Antwort> {
+  nurFelder(d, ['platz', 'spur', ...QUANT_FELDER, 'start', 'klick']);
+  const platz = ganz(d, 'platz', 4) as PlatzNr, nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
+  const teil = quantTeil(d), start = startVon(d), klick = klickVon(d);
+  if (Object.keys(teil).length === 0 && start === undefined && klick === undefined) ungueltig('nothing to set: give raster, staerke, swing, vel, start or klick');
+  const s = host.einheit(platz, nr, quelle);
+  host.aufnahme.setzeEinspiel(platz, nr, s.id, teil, start, quelle, klick);   // refuses before anything changes, the click included
+  return { code: 200, j: { ok: true, einspiel: host.aufnahme.einspiel(s.id), aufnahme: host.aufnahme.stand(s.id) } };
+}
+
+// POST /maschine/aufnahme_nachquant {platz, spur}: QUANT LETZTE, the newest take quantised again with the setting now in force (answers like a write)
+export async function nachquantRoute(d: Record<string, unknown>, host: AufnahmeHost, quelle: Quelle): Promise<Antwort> {
+  nurFelder(d, ['platz', 'spur']);
+  const platz = ganz(d, 'platz', 4) as PlatzNr, nr = ganz(d, 'spur', MASCHINEN_ZELLEN);
+  const s = host.einheit(platz, nr, quelle);
+  return host.aufnahme.nachquantisiere(platz, s.id, quelle);
 }
 
 // POST /maschine/aufnahme_zurueck {platz, spur}: undo the newest recorded pass of that unit (answers like a write)

@@ -18,6 +18,9 @@ import { baueEreignisStreifen, auffrischeStreifen } from './strudel_gross_streif
 import { strudelGrossOffen, bindeStrudelGross, zeigeGrossJetzt } from './strudel_gross.js';
 import { baueSchrittekarte, auffrischeSchrittekarte } from './schritte_map.js';
 import { gewissenMarkeHtml, bindeGewissenMarke, auffrischeGewissen, starteGewissen } from './strudel_gewissen.js';
+import { taktSichtbar } from './sichtbar_bar.js';
+import { neuerMeter } from './bedien/meter.js';
+import { zeigeKurzName } from './kanalband.js';
 
 const geoeffnet = new Set();   // streams opened by the picker (rows without a track)
 const KNOPF = '<svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg>';
@@ -116,7 +119,7 @@ function reiterLeiste() {
   let l = $('.strom-reiter', w);
   if (!l) {
     l = document.createElement('div');
-    l.className = 'strom-reiter'; l.setAttribute('role', 'tablist'); l.setAttribute('aria-label', 'Strudel streams');
+    l.className = 'strom-reiter chip-gruppe'; l.setAttribute('role', 'tablist'); l.setAttribute('aria-label', 'Strudel streams');
     w.prepend(l);
   }
   return l;
@@ -159,10 +162,12 @@ function zeigeReiter(soll) {
     let b = $(`.strom-reiter-tab[data-strom-reiter="${n}"]`, leiste);
     if (!b) {
       b = document.createElement('button');
-      b.className = 'strom-reiter-tab'; b.dataset.stromReiter = String(n); b.setAttribute('role', 'tab');
+      b.className = 'chip strom-reiter-tab'; b.dataset.stromReiter = String(n); b.setAttribute('role', 'tab');   // the master chip: one stream of the row, the chosen one is filled
       b.setAttribute('style', `--farbe:${farbe(n)}`);
-      b.title = `Show the ${stromName(n)} row (a dot marks a stream with a running pattern)`;
-      b.innerHTML = `<span class="strom-reiter-name">${stromName(n)}</span><span class="strom-aktiv" hidden aria-label="playing"></span>`;
+      b.title = `Show the ${stromName(n)} row (the dot marks a stream with a running pattern, the bar is its level)`;
+      b.innerHTML = `<span class="kanalnr">${n}</span><span class="strom-reiter-name">${stromName(n)}</span><span class="kanalname"></span><span class="strom-aktiv" hidden aria-label="playing"></span>`;
+      b.append(neuerMeter({ kanal: stromKanal(n), richtung: 'waagrecht', einfarbig: true }).knoten);
+      zeigeKurzName(n, b);
       b.addEventListener('click', () => waehleTab(n));
     }
     if (b.parentElement !== leiste || b.nextElementSibling !== nach) leiste.insertBefore(b, nach ?? null);   // keeps stream order
@@ -222,7 +227,7 @@ export function bindeStromZeilen() {
   baueSchrittekarte();
   starteGewissen();
   const auffrischen = () => { auffrischeSound(); auffrischeGrossKlang(); auffrischeGrossHilfe(); auffrischeStreifen(); auffrischeGewissen(); auffrischeSchrittekarte(); zeigeGrossJetzt(); for (const z of $$('.instanz', wurzel())) $('.erzeuger-hinweis', z).hidden = hatErzeuger(zustand.regler, Number(z.dataset.strom)); zeigeMarken(); };
-  setInterval(auffrischen, 250);
+  taktSichtbar(auffrischen, 250);   // quiet while the tab is hidden, one refresh when it comes back
 }
 
 /** Brings the row of stream n to the front (a pattern was loaded into it from the library): selects its tab. */

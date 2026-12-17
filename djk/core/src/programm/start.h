@@ -29,6 +29,7 @@ void hilfe();
 // The command line of cypherdj-kern as main() read it (defaults: nothing given).
 struct Aufruf {
   const char* konfig_pfad = nullptr;
+  const char* konfig_pruefen_pfad = nullptr;  // --konfig-pruefen <file>: check the file and exit (main)
   bool pruefmodus_arg = false, pruef_cue = false, ohne_zustand = false, ohne_sperre = false;
   int waechter_ms = 0;  // Scheibe 18: Selbst-Wächter (0 aus)
   double start_bpm_arg = 0.0;

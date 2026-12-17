@@ -487,6 +487,7 @@ int main() {
     std::vector<float> ref_l(pl.l.size()), ref_r(pl.r.size());
     {
       cypherdj::dsp::Isolator iso;
+      iso.neutral_umgehen(true);   // as in the Kanalzug: neutral gains bypass the isolator (card t_dfe62705)
       const std::vector<float> eins(256, 1.0f);
       for (size_t i = 0; i < pl.l.size(); i += 256) {
         const int m = static_cast<int>(std::min<size_t>(256, pl.l.size() - i));
@@ -504,7 +505,8 @@ int main() {
                 20.0 * std::log10(rest + 1e-12), 20.0 * std::log10(verschoben + 1e-12), 20.0 * std::log10(signal + 1e-12), sl.vorhalt);
     PRUEF(signal > 0.1);                         // hörbar: Stille in beiden Läufen gilt als ungültig, nicht als bestanden
     PRUEF(rest < std::pow(10.0, -90.0 / 20.0));
-    PRUEF(verschoben > 1e-3);                    // Gegenprobe: um 1 Sample verschoben ist der Rest nicht null
+    // The shift control (1 sample off is not null) lived on the phase rotation of the all-pass at the clip edge. Since card t_dfe62705 the neutral strip
+    // bypasses the isolator and the clip here is constant, so a shifted copy is equal as well; the control with a sine is test_kern_pm_abgriff case 1.
     // Ausrichtung: der Abgriff beginnt mit dem Einsatz, der Ring-Master (set) liegt um den Limiter-Vorhalt dahinter; die strenge Ausrichtung
     // prüft der Vergleich oben (Index j) und Task 17 Fall 1 (Index t + vh)
     int64_t ip = -1, is = -1;

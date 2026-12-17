@@ -43,7 +43,7 @@ const effektKacheln = () => [...wurzel.querySelectorAll('[data-w="kachel"]')].fi
 test('ersatzPanel: groups of eight, names from the graph', () => {
   const p = ersatzPanel('fx-delay-sync', { 1: 'Time', 2: 'Feedback' }, { 1: { vorgabe: 0.3 } });
   assert.deepEqual(p.sections.map((s) => s.title), ['KNOBS 1–8']);
-  assert.deepEqual(p.sections[0].controls.slice(0, 3).map((c) => [c.label, c.bind.param, c.default]), [['Time', 'k1', 0.3], ['Feedback', 'k2', 0.5], ['K3', 'k3', 0.5]]);
+  assert.deepEqual(p.sections[0].controls.slice(0, 3).map((c) => [c.label, c.bind.param, c.default]), [['Time', 'k1', 0.3], ['Feedback', 'k2', 0.5], ['Param 3', 'k3', 0.5]]);
   assert.equal(p.format, 'cypherdj-panel/2');
   assert.equal(p.title, 'fx-delay-sync');
   const gross = ersatzPanel('g', { 12: 'Last' }, {});
@@ -119,15 +119,14 @@ test('CHANGE swaps the instrument of the selected track in one command, the note
   attrappe.antworten['GET /graphen'] = { j: { graphen: [{ name: 'bass-banddrive', art: 'instrument' }, { name: 'synth-greif', art: 'instrument', kategorie: 'lead' }] } };
   attrappe.antworten['GET /proj/kits'] = { j: { kits: [] } };
   w.zeige(); await ruhe();
-  let punkte = null; w.ctx.oeffneMenue = (liste) => { punkte = liste; };
   $w('karte-wechsel').click(); await ruhe();
-  const greif = punkte.find((p) => p.text === 'synth-greif \u00b7 Lead');   // grouped by type (the default); the text carries the role
-  assert.ok(greif, 'menu lists the Cypher Modular instruments');
-  const kopf = punkte.filter((p) => p.gruppe).map((p) => p.text);
-  assert.deepEqual(kopf, ['Other', 'RB-338', 'View'], 'no type in this data: both graphs under Other, then the RB-338, then the view switch');
-  assert.equal(punkte.at(-1).text, 'Group by role', 'the last item switches the axis');
-  assert.ok(punkte.indexOf(greif) < punkte.findIndex((p) => p.text === 'bass-banddrive'));
-  greif.aktion(); await ruhe();
+  const wahl = attrappe.body.children.find((c) => /\biw\b/.test(c.className ?? ''));
+  assert.ok(wahl, 'the shared instrument picker opens');
+  const namen = wahl.querySelectorAll('.iw-zeile').map((e) => e.querySelector('.iw-name').textContent);
+  assert.ok(namen.includes('synth-greif') && namen.includes('bass-banddrive'), 'it lists the Cypher Modular instruments');
+  assert.ok(namen.includes('RB-338'), 'the RB-338 is a section of its own');
+  const feld = wahl.querySelector('.iw-suche'); feld.value = 'greif'; feld.dispatch('input');
+  feld.dispatch('keydown', { key: 'Enter' }); await ruhe();
   const a = attrappe.anrufe.filter((x) => x.url.startsWith('/proj/aendern')).at(-1);
   assert.ok(a, 'a project change was sent');
   const k = typeof a.koerper === 'string' ? JSON.parse(a.koerper) : a.koerper;

@@ -78,7 +78,8 @@ const NAMEN_LOOPDECK = ['loopdeck_aendern', 'loopdeck_effekt', 'loopdeck_leeren'
 // the container commands (family CONTAINER): the places and the strudel module
 const NAMEN_CONTAINER = ['platz_setzen', 'strom_send', 'strom_spur_neu'];
 // the groove machine commands (family MASCHINE)
-const NAMEN_MASCHINE = ['maschine_aendern', 'maschine_einheit_neu', 'maschine_leeren', 'maschine_neu', 'maschine_noten_setzen', 'maschine_zelle_setzen'];
+const NAMEN_MASCHINE = ['maschine_aendern', 'maschine_einheit_neu', 'maschine_leeren', 'maschine_midi_herein', 'maschine_mutiere', 'maschine_neu',
+  'maschine_noten_setzen', 'maschine_zelle_setzen', 'maschine_zufall'];
 // the session view commands (family SESSION): the launch grid, the hold slot and the scene rows (szene_loeschen stays in SZENEN and takes slot or zeile)
 const NAMEN_SESSION = ['session_aendern', 'szene_aendern', 'szene_doppeln', 'szene_fangen', 'szene_neu', 'zelle_halten', 'zelle_huelle'];
 const NAMEN_STECKFELD = ['geraet_stift_setzen', 'geraet_stifte_setzen'];

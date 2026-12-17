@@ -1,7 +1,7 @@
 // Effekt-Sektion (Plan archiv/vor-aufraeumen-2026-12-07:docs/superpowers/plans/2026-10-11-effekt-sektion.md): reine Rechenteile, ohne DOM (getestet in tests/effects.test.mjs).
 import { CONTAINER, STROEME, fxIndex, stromKanal, stromVonKanal, platzVonPfad } from './kanaele.js';
 import { typVon, gruppeVon as platzGruppeVon } from './slots.js';
-import { GRAPH_KATEGORIEN, stufenGruppen, stufenGruppeVon, mitNeben, ohneVerborgene, sortiere } from './instrument_groups.js';
+import { GRAPH_KATEGORIEN, ohneVerborgene, anzeigeVon } from './instrument_groups.js';
 
 // Startpunkte wie die Presets des VST3 (djk/instruments/comp/presets/presets.json). Der Sidechain heißt im Kern komp/sc
 // (0 = own signal, 1..4 = the containers A..D, the contract range 0..4); „Kick Sidechain“ hört auf den Container, der den Kick spielt
@@ -76,43 +76,52 @@ export function fxInhaltText(k, lage) {
 }
 
 // Baukasten S2: die Knobs (1..64) eines Cypher-Modular-Wirts aus POST /klang params ({params: {"Knob 1": 0.5, …}, namen:
-// {"Knob 1": "Cutoff"}}). Nur die Knobs, die der Wirt meldet (ein Surge-Wirt meldet keine → leere Liste); ohne Namen steht „Knob n“.
+// {"Knob 1": "Cutoff"}}). Nur die Knobs, die der Wirt meldet (ein Surge-Wirt meldet keine → leere Liste); ohne Namen steht „Param n“ (nie „Knob n“); alle gemeldeten Knobs bleiben bedienbar.
 export const KNOB_GRUPPE = { [stromKanal(2)]: 'bass', [stromKanal(3)]: 'melodie' };
 /** Text für innerHTML und Attribute: Knob-Namen stammen aus einer Graphdatei, nicht aus der Seite (Review F2). */
 export function htmlText(s) {
   return String(s).replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[z]);
 }
 
-/** S5r: the graph knobs <channel>/bk/1..64 (8 to 64 rows, see bkKnobZahl) of a channel that takes a graph (POST /regler). Channels with an instrument host
+/** S5r: the graph knobs <channel>/bk/1..64 of a channel that takes a graph (POST /regler). Channels with an instrument host
  *  block (KNOB_GRUPPE) get none here, they use their own knobs; channels without a graph neither. Value from the control state, default 0.5. */
 export const BK_KNOB_KANAELE = [...CONTAINER.map((c) => c.pfad), stromKanal(1), 'fx/3', 'fx/4'];
 /** S12: erz/2 and erz/3 show the graph knobs only while a graph sits on them (opt.graph = {name, regler_namen}); otherwise
- *  they keep the Surge/host knobs. S14: fx/3, fx/4 (send returns) have the knobs fx/<n>/bk/1..64 too. Knob names come from the graph's
- *  regler_namen, else "Knob n". */
+ *  they keep the Surge/host knobs. S14: fx/3, fx/4 (send returns) have the knobs fx/<n>/bk/1..64 too. */
 export const BK_KNOB_MIT_GRAPH = STROEME.filter((n) => n !== 1).map(stromKanal);
-export const BK_KNOB_MIN = 8, BK_KNOB_MAX = 64;
-/** How many knob rows the legacy slider field shows: as many as the graph defines (the highest number in its regler_namen or regler
- *  ranges), at least the first eight, at most 64. No graph info: 8, as before the knob limit moved. */
-export function bkKnobZahl(graph) {
-  let n = BK_KNOB_MIN;
+export const BK_KNOB_MAX = 64;
+/** The name a knob shows when the graph (regler_namen) gives none. Only a knob that exists (a `regler` node of the graph) gets here; never a "Knob n" placeholder. */
+export const knopfErsatzName = (nr) => `Param ${nr}`;
+/** The numbers of the knobs a graph really defines (1..64, ascending): the named ones (regler_namen) and the ones with a range (`regler`, the panel answer). */
+export function bkKnobNummern(graph) {
+  const aus = new Set();
   for (const t of [graph?.regler_namen, graph?.regler]) {
     if (typeof t !== 'object' || t === null) continue;
-    for (const k of Object.keys(t)) { const nr = Number(k); if (Number.isInteger(nr) && nr > n && nr <= BK_KNOB_MAX) n = nr; }
+    for (const k of Object.keys(t)) { const nr = Number(k); if (Number.isInteger(nr) && nr >= 1 && nr <= BK_KNOB_MAX) aus.add(nr); }
   }
-  return n;
+  return [...aus].sort((x, y) => x - y);
 }
+/** The numbers n of the MIDI assignments (GET /lernen "zuordnungen") that sit on `<kanal>/bk/<n>`. */
+export function bkLernNummern(kanal, zuordnungen) {
+  const aus = new Set();
+  for (const z of Array.isArray(zuordnungen) ? zuordnungen : []) {
+    const m = typeof z?.pfad === 'string' && z.pfad.startsWith(`${kanal}/bk/`) ? /^\d+$/.exec(z.pfad.slice(kanal.length + 4)) : null;
+    const nr = m ? Number(m[0]) : 0;
+    if (nr >= 1 && nr <= BK_KNOB_MAX) aus.add(nr);
+  }
+  return [...aus];
+}
+/** The knobs of a channel: the ones the loaded graph defines, named from its regler_namen (else knopfErsatzName), with their range when the panel answer is known.
+ *  No graph, no knobs, except a knob that still carries a MIDI assignment (opt.zuordnungen): it stays in the list so the assignment can be seen and removed. */
 export function bkKnobListe(kanal, reglerStand, opt) {
   const graph = opt?.graph ?? null;
-  if (!(BK_KNOB_KANAELE.includes(kanal) || (graph && BK_KNOB_MIT_GRAPH.includes(kanal)))) return [];
-  return Array.from({ length: bkKnobZahl(graph) }, (_, i) => {
-    const pfad = `${kanal}/bk/${i + 1}`, w = reglerStand?.[pfad], n = graph?.regler_namen?.[i + 1];
-    return { nr: i + 1, pfad, name: typeof n === 'string' && n !== '' ? n : `Knob ${i + 1}`, wert: typeof w === 'number' && Number.isFinite(w) ? Math.min(1, Math.max(0, w)) : 0.5 };
+  if (!(BK_KNOB_KANAELE.includes(kanal) || BK_KNOB_MIT_GRAPH.includes(kanal))) return [];
+  const nummern = [...new Set([...bkKnobNummern(graph), ...bkLernNummern(kanal, opt?.zuordnungen)])].sort((x, y) => x - y);
+  return nummern.map((nr) => {
+    const pfad = `${kanal}/bk/${nr}`, w = reglerStand?.[pfad], n = graph?.regler_namen?.[nr], b = graph?.regler?.[nr];
+    return { nr, pfad, name: typeof n === 'string' && n !== '' ? n : knopfErsatzName(nr), wert: typeof w === 'number' && Number.isFinite(w) ? Math.min(1, Math.max(0, w)) : (typeof b?.vorgabe === 'number' ? Math.min(1, Math.max(0, b.vorgabe)) : 0.5),
+      ...(b && typeof b === 'object' ? { bereich: b } : {}) };
   });
-}
-/** S12: one knob as a <label> string; the name comes from a graph file, so it goes through htmlText in text and aria-label. */
-export function bkKnobHtml(knob, kanal) {
-  const n = htmlText(knob.name);
-  return `<label>${n}<input type="range" min="0" max="1" step="0.001" value="${knob.wert}" data-bk="${htmlText(knob.pfad)}" aria-label="${htmlText(kanal)} ${n}"><output>${knob.wert.toFixed(2)}</output></label>`;
 }
 /** S19 (MIDI learn): the assignment of a knob path out of GET /lernen "zuordnungen" ({pfad, kanal, nr}), or null. */
 export function lernStand(zuordnungen, pfad) {
@@ -124,13 +133,13 @@ export function lernStand(zuordnungen, pfad) {
 export function lernKnopfHtml(pfad, zuordnung, lage) {
   const p = htmlText(pfad), wartet = lage?.wartet === pfad, midi = lage?.midi === true;
   let h;
-  if (wartet) h = `<button type="button" class="lern wartet" data-lern="${p}" aria-pressed="true" title="Waiting for your controller: move a knob, or click again to cancel">move a knob…</button>`;
-  else if (!midi) h = `<button type="button" class="lern" data-lern="${p}" disabled title="Assign a MIDI input under Devices first">M</button>`;
-  else h = `<button type="button" class="lern" data-lern="${p}" aria-pressed="false" title="Learn: click, then move a knob on your MIDI controller">M</button>`;
+  if (wartet) h = `<button type="button" class="lern tb tb-klein wartend wartet" data-lern="${p}" aria-pressed="true" title="Waiting for your controller: move a knob, or click again to cancel">move a knob…</button>`;
+  else if (!midi) h = `<button type="button" class="lern tb tb-klein" data-lern="${p}" disabled title="Assign a MIDI input under Devices first">M</button>`;
+  else h = `<button type="button" class="lern tb tb-klein" data-lern="${p}" aria-pressed="false" title="Learn: click, then move a knob on your MIDI controller">M</button>`;
   if (zuordnung) {
     const cc = htmlText(`CC${zuordnung.nr} ch${zuordnung.kanal === 0 ? ' any' : zuordnung.kanal}`);   // channel 0 = any channel (a FOLLOW row, a preset), as the register view says
-    h += `<span class="lern-badge" title="${p} is driven by ${cc}">${cc}</span>`
-      + `<button type="button" class="lern-weg" data-lern-weg="${p}" title="Remove the assignment of ${p} (${cc})" aria-label="Remove the MIDI assignment of ${p}">×</button>`;
+    h += `<span class="lern-badge chip chip-fest chip-klein" title="${p} is driven by ${cc}">${cc}</span>`
+      + `<button type="button" class="lern-weg tb tb-klein" data-lern-weg="${p}" title="Remove the assignment of ${p} (${cc})" aria-label="Remove the MIDI assignment of ${p}">×</button>`;
   }
   return `<span class="lern-zeile">${h}</span>`;
 }
@@ -184,57 +193,43 @@ export function graphWahlOptionen(kanal, graphen, geladenName, host, latenzMax) 
   return aus;
 }
 const optionHtml = (x) => `<option value="${htmlText(x.wert)}"${x.gewaehlt ? ' selected' : ''}${x.gesperrt ? ' disabled' : ''}>${htmlText(x.text)}</option>`;
-/** The group of an option on an axis; the empty entry belongs to no group but the host one (the host plays erz/2 and erz/3 while nothing is loaded). */
-const optionsGruppe = (x, achse) => (x.wert === '' ? (x.host ? 'host' : null) : stufenGruppeVon(x, achse));
-/** The single picker (effects, strips, send returns, detail): effects flat, instruments grouped with <optgroup> by the page-wide axis (`achse`, 'prinzip' = synthesis type
- *  by default, or 'rolle'); the empty entry stays first and ungrouped. The text of an instrument is its name plus the short name of the other axis. */
+/** The label of the picker button of an instrument channel: the display name of the loaded graph, else the empty choice (Off, or the name of the host that plays). */
+export function instrumentKnopfText(kanal, graphen, geladenName, host) {
+  const geladen = geladenName ?? '';
+  if (geladen === '') return graphWahlOptionen(kanal, graphen, '', host).find((x) => x.wert === '')?.text ?? 'Off';
+  const g = (graphen ?? []).find((x) => x && x.name === geladen);
+  return g ? anzeigeVon(g) : geladen;
+}
+/** The sources of the instrument picker (instrument_choice.js) for an instrument channel: every instrument graph as its catalog row (the picker hides the hidden ones
+ *  except the loaded one) and the empty choice (Off, or the host) as a section above them. A chosen entry has `name` (the graph, '' for the empty choice). */
+export function instrumentQuellen(kanal, graphen, geladenName, host) {
+  const o = graphWahlOptionen(kanal, graphen, geladenName ?? '', host);
+  if (!o.length) return { eintraege: [], zusatz: [] };
+  const leer = o.find((x) => x.wert === '');
+  const geladen = geladenName ?? '';
+  const eintraege = (graphen ?? []).filter((g) => g && g.art === 'instrument' && typeof g.name === 'string');
+  if (geladen !== '' && !eintraege.some((g) => g.name === geladen)) eintraege.push({ name: geladen, art: 'instrument', kategorie: 'sonst' });   // loaded but not listed: do not lie
+  return { eintraege, zusatz: [{ id: 'keiner', name: leer?.host ? 'Host' : 'Off', oben: true, eintraege: [{ name: '', text: leer?.text ?? 'Off' }] }] };
+}
+/** The picker button of an instrument channel: the loaded name and an arrow; a click opens the shared picker (effects_bindung.js). */
+export const instrumentKnopfHtml = (kanal, graphen, geladenName, host) => `<button type="button" class="graphwahl-knopf" data-graphwahl-knopf="${htmlText(kanal)}" aria-haspopup="dialog" aria-label="Instrument on ${htmlText(kanal)}" title="Choose an instrument"><span class="gw-name">${htmlText(instrumentKnopfText(kanal, graphen, geladenName, host))}</span><span class="gw-pfeil" aria-hidden="true">▾</span></button>`;
+/** The single picker (effects, strips, send returns, detail): effects are a flat <select>; an instrument channel is the picker button (instrument_choice.js). */
 export function graphWahlHtml(kanal, graphen, geladenName, host, achse = 'prinzip', latenzMax) {
   const o = graphWahlOptionen(kanal, graphen, geladenName, host, latenzMax);
   if (!o.length) return '';
-  let inhalt;
-  if (GRAPH_KANAL_ART[kanal] === 'instrument') {
-    inhalt = optionHtml(o[0]);
-    const rest = sortiere(o.slice(1).map((x) => ({ ...x, name: x.wert })), achse);
-    for (const k of stufenGruppen(achse, rest)) {
-      const in_ = rest.filter((x) => stufenGruppeVon(x, achse) === k.id);
-      if (in_.length) inhalt += `<optgroup label="${htmlText(k.name)}">${in_.map((x) => optionHtml({ ...x, text: mitNeben(x.text, x, achse) })).join('')}</optgroup>`;
-    }
-  } else inhalt = o.map(optionHtml).join('');
-  return `<select class="graphwahl" data-graphwahl="${htmlText(kanal)}" aria-label="Graph on ${htmlText(kanal)}" title="Cypher Modular graph on this channel">${inhalt}</select>`;
+  if (GRAPH_KANAL_ART[kanal] === 'instrument') return instrumentKnopfHtml(kanal, graphen, geladenName, host);
+  return `<select class="graphwahl" data-graphwahl="${htmlText(kanal)}" aria-label="Graph on ${htmlText(kanal)}" title="Cypher Modular graph on this channel">${o.map(optionHtml).join('')}</select>`;
 }
-/** The groups offered on a channel for the axis (those with a graph, plus host on erz/2 and erz/3) and the one shown: `kat` when valid, else the loaded graph's,
- *  else host (erz/2, erz/3 with the host playing), else the first. */
-export function instrumentKategorien(kanal, graphen, geladenName, kat, achse = 'prinzip') {
-  const o = graphWahlOptionen(kanal, graphen, geladenName);
-  const ids = stufenGruppen(achse, o).map((k) => k.id).filter((id) => o.some((x) => optionsGruppe(x, achse) === id));
-  const geladen = o.find((x) => x.gewaehlt && x.wert !== '');
-  const gew = ids.includes(kat) ? kat : geladen ? stufenGruppeVon(geladen, achse) : ids.includes('host') && (geladenName ?? '') === '' ? 'host' : ids[0];
-  return { ids, gewaehlt: gew };
-}
-/** The TYPE / ROLE buttons in front of the group select of a channel: which grouping the pickers use (one page-wide choice). */
-export function achsenKnoepfeHtml(kanal, achse) {
-  const knopf = (a, text) => `<button type="button" class="graphachse" data-graphachse="${htmlText(kanal)}" data-achse="${a}" aria-pressed="${achse === a}">${text}</button>`;
-  return `<span class="graphachsen" role="group" aria-label="Group instruments by">${knopf('prinzip', 'TYPE')}${knopf('rolle', 'ROLE')}</span>`;
-}
-/** INSTRUMENTS area picker: TYPE / ROLE buttons, GROUP select, INSTRUMENT select (filtered to the group) and one description line. `kat` is the group the person browsed
- *  to on this axis (null = follow the loaded graph). A group that does not hold the loaded graph shows a disabled "Choose..." entry. */
-export function instrumentWahlHtml(kanal, graphen, geladenName, host, kat, achse = 'prinzip') {
+/** INSTRUMENTS area picker: the picker button and one description line of the loaded instrument. */
+export function instrumentWahlHtml(kanal, graphen, geladenName, host) {
   const o = graphWahlOptionen(kanal, graphen, geladenName, host);
   if (!o.length) return '';
-  const { ids, gewaehlt: gk } = instrumentKategorien(kanal, graphen, geladenName, kat, achse);
   const hostKanal = GRAPH_HOST_KANAELE.includes(kanal);
-  const inKat = [...o.filter((x) => x.wert === '' && (hostKanal ? gk === 'host' : true)),
-    ...sortiere(o.filter((x) => x.wert !== '' && stufenGruppeVon(x, achse) === gk).map((x) => ({ ...x, name: x.wert })), achse).map((x) => ({ ...x, text: mitNeben(x.text, x, achse) }))];
-  const aktiv = inKat.find((x) => x.gewaehlt);
-  const katSel = `<select class="graphkat" data-graphkat="${htmlText(kanal)}" aria-label="Instrument group on ${htmlText(kanal)}" title="Group">`
-    + ids.map((id) => `<option value="${htmlText(id)}"${id === gk ? ' selected' : ''}>${htmlText(stufenGruppen(achse, o).find((k) => k.id === id)?.name ?? 'Other')}</option>`).join('') + '</select>';
-  const instSel = `<select class="graphwahl" data-graphwahl="${htmlText(kanal)}" aria-label="Instrument on ${htmlText(kanal)}" title="Instrument">`
-    + (aktiv ? '' : '<option value="" disabled selected hidden>Choose…</option>')
-    + inKat.map(optionHtml).join('') + '</select>';
+  const aktiv = o.find((x) => x.gewaehlt);
   let text = '';
   if (aktiv?.wert === '') text = hostKanal ? `${aktiv.text} plays this channel; no Cypher Modular graph is loaded.` : 'No instrument loaded on this channel.';
   else if (aktiv) text = aktiv.beschreibung ?? '';
-  return `${achsenKnoepfeHtml(kanal, achse)}${katSel}${instSel}<span class="graphtext" data-graphtext="${htmlText(kanal)}">${htmlText(text)}</span>`;
+  return `${instrumentKnopfHtml(kanal, graphen, geladenName, host)}<span class="graphtext" data-graphtext="${htmlText(kanal)}">${htmlText(text)}</span>`;
 }
 
 /** S17: saved/differs marker of the sound snapshot for one channel. gespeichert = GET /proj/bk gespeichert ([{id, graph, regler}] or null without a
@@ -252,20 +247,23 @@ export function bkMarke(kanal, gespeichert, geladenName, regler, bereiche) {
   }
   return 'gespeichert';
 }
-/** S17: SAVE SOUND button and marker beside the graph picker. Only with an open project and a graph loaded on the channel. */
+/** S17: SAVE SOUND button, LOAD SOUND button (only when the project holds a sound for the channel) and marker beside the graph picker. Only with an open project and a graph loaded on the channel. */
 export function bkSpeichernHtml(kanal, marke, projektOffen, geladenName) {
   if (!projektOffen || !geladenName) return '';
   const k = htmlText(kanal);
   const text = marke === 'gespeichert' ? 'saved' : marke === 'abweichend' ? 'differs from project' : '';
-  return `<button class="bkmerken" data-bkmerken="${k}" title="Save the graph on this channel and its knob values in the project">SAVE SOUND</button>`
+  return `<button class="bkmerken tb tb-klein" data-bkmerken="${k}" title="Save the graph on this channel and its knob values in the project">SAVE SOUND</button>`
+    + (marke ? `<button class="bkladen tb tb-klein" data-bkladen="${k}" title="Put the sound saved in the project back on this channel (graph and knob values)">LOAD SOUND</button>` : '')
     + (text ? `<span class="bkmarke ${marke}">${text}</span>` : '');
 }
 
+/** The knobs a Cypher Modular host reports (POST /klang params {"Knob n": value}, namen {"Knob n": "Cutoff"}): the host's own parameter name is "Knob n", the shown name is the one
+ *  the graph gives it, else "Param n" (never "Knob n"). Every knob the host reports stays in the list, named or not: the host answers to it, so it must stay reachable. */
 export function knobListe(params, namen = {}) {
   const aus = [];
   for (let nr = 1; nr <= 64; nr++) {
-    const p = `Knob ${nr}`, w = params?.[p];
-    if (typeof w === 'number' && Number.isFinite(w)) aus.push({ nr, param: p, name: namen?.[p] ?? p, wert: Math.min(1, Math.max(0, w)) });
+    const p = `Knob ${nr}`, w = params?.[p], n = namen?.[p];
+    if (typeof w === 'number' && Number.isFinite(w)) aus.push({ nr, param: p, name: typeof n === 'string' && n !== '' ? n : knopfErsatzName(nr), wert: Math.min(1, Math.max(0, w)) });
   }
   return aus;
 }
@@ -399,7 +397,7 @@ function busSchalter(k, kk, feld, kurz, titel, klasse = '', aus = false) {
   return `<button${klasse ? ` class="${klasse}"` : ''} data-werk-pfad="${htmlText(`${k}/${feld}`)}" aria-pressed="false" title="${titel} (${kk})"${aus ? ' disabled' : ''}>${kurz}</button>`;
 }
 function busMesser(kk, feld, kurz, titel) {
-  return `<div class="busgr" title="${titel}"><span>${kurz}</span><div class="gr"><i data-messer="${kk}|${feld}"></i></div><span class="grzahl" data-messer-zahl="${kk}|${feld}">–</span></div>`;
+  return `<div class="busgr" title="${titel}"><span>${kurz}</span><div class="gr meter waagrecht haengend einfarbig"><i data-messer="${kk}|${feld}"></i></div><span class="grzahl" data-messer-zahl="${kk}|${feld}">–</span></div>`;
 }
 /** Markup of one bus strip: MULTIBAND (switch, crossovers, three gain-reduction meters, collapsed per-band block), LIMITER (switch, ceiling,
  *  release, gain-reduction meter; built disabled with the reason until /lage says the limiter is built) and the Utility block of A8.

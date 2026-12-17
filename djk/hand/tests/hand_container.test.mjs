@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { handQuelle } from './support/hand_source.mjs';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -28,7 +29,7 @@ async function aufbau(t, antworten) {
   t.after(async () => { await c.close(); s.close(); });
   return { c, gesehen };
 }
-const beschreibungen = async (c) => (await c.listTools()).tools.map((x) => [x.name, x.description ?? '']);
+const beschreibungen = async (c) => (await c.listTools()).tools.map((x) => [x.name, voll(x) ?? '']);
 
 test('the strudel strom enum is the stream table of streams.ts', async (t) => {
   const { c } = await aufbau(t, () => null);
@@ -38,8 +39,9 @@ test('the strudel strom enum is the stream table of streams.ts', async (t) => {
 
 test('no description names a pad as an instrument slot, streams 9 and 10 as pads, ausgang_platz, loop boxes or decks 3 and 4 as strips', async (t) => {
   const { c } = await aufbau(t, () => null);
-  // L1/L2 as old loop box names are banned; the session column labels L1.1 .. L2.4 are the names the page shows.
-  const VERBOTEN = [/ausgang_platz/, /loop boxes?/i, /\bL[12]\b(?!\.\d)/, /pad boxes?/i, /9, 10 \(pad/, /pad\/1 carries/, /pad\/2 slot B/,
+  // L1/L2 as old loop box names are banned; the session column labels L1.1 .. L2.4 are the names the page shows;
+  // the loop roll tokens of a machine note (`L2 L3 ...`) are no box names.
+  const VERBOTEN = [/ausgang_platz/, /loop boxes?/i, /\bL[12]\b(?!\.\d)(?! (?:L3|2 steps))/, /pad boxes?/i, /9, 10 \(pad/, /pad\/1 carries/, /pad\/2 slot B/,
     /deck\/1\.\.4|deck\/3|deck\/4/, /instrument slots?: [^.]*pad\/1/, /the loop of box N/, /loop slots/];
   const treffer = [];
   for (const [name, d] of await beschreibungen(c)) for (const re of VERBOTEN) { const m = re.exec(d); if (m) treffer.push(`${name}: ${m[0]}`); }

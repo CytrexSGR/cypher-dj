@@ -1,0 +1,22 @@
+/* Knopfraster des schlichten Knopffelds (button_list.js): INSTRUMENTS ohne Frontplatte, die Ansicht "Knobs", die SEND RETURNS und INSTRUMENT KNOBS des Wirts.
+   Nur die Zelle ist hier gesetzt (Raster, Name, Wert, Lernplatz); der Knopf ist der Master (bedien/button.js, .knopf), die Tasten sind .tb, das Abzeichen ist .chip-fest.
+   Farbe: --farbe des Bereichs (bedien.css); in den SEND RETURNS die Masterfarbe. */
+.kl-feld { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kl-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kl-titel { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.kl-leer { margin: 0; color: var(--dim); font-size: 11px; }
+.kl-gitter { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px 8px; align-items: start; justify-items: center; min-width: 0; }
+.kl { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; min-width: 0; --farbe: var(--kz-farbe, var(--a)); }
+.sendzeile .kl { --kz-farbe: var(--farbe-master); }
+/* the name wraps at spaces on two lines at most and is never cut; the zone is two lines high so every knob of a row sits at the same height */
+.kl-name { box-sizing: border-box; width: 100%; min-height: 2.3em; display: flex; align-items: flex-end; justify-content: center; text-align: center; font-size: 10px; line-height: 1.15;
+  letter-spacing: .03em; text-transform: uppercase; color: var(--dim); overflow-wrap: break-word; }
+.kl-knopf { flex: none; width: 56px; height: 56px; }   /* the size of the knob of the front panel (.fp-knopf): one knob size on the page */
+.kl-wert { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--text); min-height: 1.2em; }
+/* learn controls under the knob (button, badge, remove): one row, wrapping in a narrow cell */
+.kl-lern { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; min-height: 20px; }
+.lern-zeile { display: contents; }
+.kl-lern .lern, .kl-lern .lern-weg { white-space: nowrap; }
+.kl-lern .lern:disabled { opacity: .4; cursor: not-allowed; }
+.kl-lern .lern-badge { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kl-leer.bkzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }   /* a message line of the host area, optionally with Retry */

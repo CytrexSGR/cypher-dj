@@ -5,11 +5,11 @@
  "geraet": "baukasten",
  "graph": "fx-space",
  "werte": {
-  "knob1": 0.5333,
-  "knob2": 0.5208,
+  "knob1": 0.56,
+  "knob2": 0.5417,
   "knob3": 0.4491,
-  "knob4": 0.4732,
-  "knob5": 0.7,
+  "knob4": 0.3879,
+  "knob5": 0.575,
   "knob6": 0
  },
  "beschreibung": {
@@ -30,12 +30,12 @@
    "build"
   ],
   "energie": 3,
-  "text": "30 % mix, 20 ms pre-delay, low cut 100 Hz, high cut 8 kHz, width 140 %: a wide deep tail."
+  "text": "34 % mix, 30 ms pre-delay, low cut 100 Hz, high cut 5.5 kHz, width 115 %: a wide deep tail without hiss."
  },
  "tags": [
   "fx-space"
  ],
- "notiz": "Knobs 1..6 set by the knob ranges of the graph, not yet heard (2026-11-26). The room is the graph.",
+ "notiz": "Knobs 1..6 set by the knob ranges of the graph (2026-11-26). The room is the graph. Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Das synthetische Hall-IR besteht zu 69 % aus Energie über 6 kHz (weißes Rauschen), High Cut 8 kHz ließ die Fahne zischen, Breite 140 % erzeugte Gegenphasen-Anteile und eine hohle Mitte -> High Cut 5,5 kHz, Breite 115 %, Pre-Delay 30 ms, Mix 0,34 (Fahne weicher, Stereokorrelation 0,51 statt 0,48 bei gleicher Lautstärke der Fahne).",
  "angelegt": "2026-11-26T00:00:00.000Z",
- "geaendert": "2026-11-26T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

@@ -8,19 +8,24 @@
 // Also carried: the strip of every unit and of the master (kanalStand of the source, written with kanalBefehle on the new machine): fader, pan, mute,
 // DIST, PCF, COMP and DELAY. Only fields that differ from the fresh machine are written, so an untouched strip changes nothing. The DELAY return
 // round-trips: a live machine owns `DELAY <platz>`, a module holds a plain `DELAY` without an owner; both read and write through the same strip fields.
+// Every level, send and feedback is carried. Only a DELAY that is not used (no unit sends into it, or its level is off) and finds no free return in the
+// target is left out silently, so a box with an idle DELAY loads onto a target whose returns are all in use. A used DELAY that finds no free return is
+// refused alone (`abgelehnt` of the answer); the rest is written.
 // Not carried: ordinary workbench tracks of the module (counted in the report), the other tracks, returns and sends of the module's mixer.
 // The new machine makes its own strips (machine_channel_anlegen.ts).
 import { fuehreListeAus } from './commands.ts';
 import { ab, BefehlFehler } from './commands_helpers.ts';
 import { maschineAmPlatz } from './commands_machine.ts';
 import { masterBeats } from './machine_ausrollen.ts';
-import { kanalBefehle, kanalStand, type KanalAenderung, type KanalZiel } from './machine_channel.ts';
+import { kanalPlan, kanalStand, type KanalAenderung, type KanalZiel } from './machine_channel.ts';
+import { delayReturn } from './machine_channel_anlegen.ts';
 import { geraetText } from './seq_text.ts';
-import { MASCHINEN_ZELLEN, MAX_GRUPPEN, MAX_RETURNS, type Gruppe, type Herkunft, type MaschinenZelle, type Projekt, type Spur } from './model.ts';
+import { FADER_MIN, MASCHINEN_ZELLEN, MAX_GRUPPEN, MAX_RETURNS, type Gruppe, type Herkunft, type MaschinenZelle, type Projekt, type Spur } from './model.ts';
 
 export { BefehlFehler };
-export type BefehlsKontext = NonNullable<Parameters<typeof fuehreListeAus>[1]>;
-export interface MaschineInsLiveBericht { gruppe_id: string; zellen: number; uebrige_spuren: number }
+export type BefehlsKontext = NonNullable<Parameters<typeof fuehreListeAus>[2]>;
+/** `abgelehnt` (only when not empty): the DELAY fields the target could not take because all its returns are in use ("master delay", "unit 2 delay"). */
+export interface MaschineInsLiveBericht { gruppe_id: string; zellen: number; uebrige_spuren: number; abgelehnt?: string[] }
 
 type Platz = 1 | 2 | 3 | 4;
 const platzOk = (x: unknown): Platz => {
@@ -66,17 +71,24 @@ function streifenUnterschied(von: Projekt, vonPlatz: Platz, p: Projekt, platz: P
   return aend as KanalAenderung;
 }
 
-// The machine of `von` (a module: place 1; the live container: the place) copied onto the new machine at `platz` of `p0`. Returns the new project and the
-// number of cells copied.
-function kopiere(p0: Projekt, von: Projekt, vonPlatz: Platz, platz: Platz, o: { kontext?: BefehlsKontext; quelle?: Herkunft },
-  vorher: Record<string, unknown>[] = []): { projekt: Projekt; gruppe_id: string; zellen: number } {
+// is the DELAY of the machine at `vonPlatz` audible: some unit sends into it and the return level is up
+function delayBenutzt(von: Projekt, vonPlatz: Platz, einheiten: number): boolean {
+  if (kanalStand(von, vonPlatz, 'master').delay <= FADER_MIN) return false;
+  for (let k = 1; k <= einheiten; k++) if (kanalStand(von, vonPlatz, k).delay > FADER_MIN) return true;
+  return false;
+}
+
+// The machine of `von` (a module: place 1; the live container: the place) copied onto the new machine at `platz` of `p0`. Returns the new project, the
+// number of cells copied and the DELAY fields the target refused. `alles` (SAVE BOX) carries every strip value, used or not.
+function kopiere(p0: Projekt, von: Projekt, vonPlatz: Platz, platz: Platz, o: { kontext?: BefehlsKontext; quelle?: Herkunft; alles?: boolean },
+  vorher: Record<string, unknown>[] = []): { projekt: Projekt; gruppe_id: string; zellen: number; abgelehnt: string[] } {
   const g = maschineAmPlatz(von, vonPlatz);
   const kontext: BefehlsKontext = { ...(o.kontext ?? {}), quelle: o.quelle ?? 'andreas' };
   const spurenQ = mitglieder(von, g);
   if (spurenQ.length === 0 || spurenQ.length > MASCHINEN_ZELLEN) ab('maschine_fehlt', `the machine at place ${vonPlatz} has no tracks`);
   const voll = (was: string): BefehlFehler => new BefehlFehler('routing_grenze', was);
   let p: Projekt;
-  // a free box is made with the devices of its source tracks (graph names carried); rb338, takt16 and lowline have their fixed layout
+  // a free box is made with the devices of its source tracks (graph names carried); rb338, takt16, lowline and rawline have their fixed layout
   const typ = g.maschine!.typ;
   const neu = { befehl: 'maschine_neu', platz, typ, ...(typ === 'frei' ? { spuren: spurenQ.map((s) => geraetText(s.geraet)) } : {}) };
   try { p = fuehreListeAus(p0, [...vorher, neu], kontext).projekt; } catch (x) {
@@ -88,24 +100,24 @@ function kopiere(p0: Projekt, von: Projekt, vonPlatz: Platz, platz: Platz, o: { 
   }
   const gz = maschineAmPlatz(p, platz);
   const spurenZ = mitglieder(p, gz);
+  // an unused DELAY that the target cannot make a return for (all its returns are in use) is left out without a word; every other value is carried
+  const ohneDelay = !o.alles && !delayReturn(p, gz) && (p.returns ?? []).length >= MAX_RETURNS && !delayBenutzt(von, vonPlatz, spurenQ.length);
   // one list for the rest: the row checks of the cells run once at its end, against the final state
   const { befehle, zellen } = kopierBefehle({ g, spuren: spurenQ }, { platz, spuren: spurenZ });
   p = fuehreListeAus(p, befehle, kontext).projekt;
   // the strips: every unit of the source (a one-unit box has one) and the master, one command list each against the state so far
   const ziele: KanalZiel[] = [...spurenQ.slice(0, spurenZ.length).map((_, k) => k + 1), 'master'];
+  const abgelehnt: string[] = [];
   for (const ziel of ziele) {
-    const aend = streifenUnterschied(von, vonPlatz, p, platz, ziel);
+    const aend = streifenUnterschied(von, vonPlatz, p, platz, ziel) as Record<string, unknown>;
+    if (ohneDelay) { delete aend.delay; delete aend.delay_fb; }
     if (Object.keys(aend).length === 0) continue;
-    try { p = fuehreListeAus(p, kanalBefehle(p, platz, ziel, aend, kontext), kontext).projekt; } catch (x) {
-      if (x instanceof BefehlFehler && x.grund === 'routing_grenze') {
-        const wer = ziel === 'master' ? 'the master strip' : `unit ${ziel}`;
-        throw voll(`Machine ${platz}, ${wer}: the box carries a DELAY that needs a return, but all ${MAX_RETURNS} returns of the target are in use `
-          + `(${MAX_RETURNS - (p.returns ?? []).length} free). Free a return first.`);
-      }
-      throw x;
-    }
+    // a DELAY that finds no free return is refused alone; every other field of the strip is written
+    const plan = kanalPlan(p, platz, ziel, aend, kontext);
+    if (plan.befehle.length > 0) p = fuehreListeAus(p, plan.befehle, kontext).projekt;
+    if (plan.abgelehnt.length > 0) abgelehnt.push(`${ziel === 'master' ? 'master' : `unit ${ziel}`} delay`);
   }
-  return { projekt: p, gruppe_id: gz.id, zellen };
+  return { projekt: p, gruppe_id: gz.id, zellen, abgelehnt };
 }
 
 /** TO DECK (D3): the machine of the workbench module `modul` copied onto place `platz` of the live container `live`. Refuses `maschine_fehlt` (the
@@ -116,7 +128,8 @@ export function maschineInsLive(live: Projekt, modul: Projekt, platz: number, o:
   const g = maschineAmPlatz(modul, 1);                 // maschine_fehlt for a module without a machine
   const r = kopiere(live, modul, 1, pl, o);
   const uebrige = modul.spuren.length - mitglieder(modul, g).length;
-  return { projekt: r.projekt, bericht: { gruppe_id: r.gruppe_id, zellen: r.zellen, uebrige_spuren: uebrige } };
+  const abgelehnt = r.abgelehnt.length > 0 ? { abgelehnt: r.abgelehnt } : {};
+  return { projekt: r.projekt, bericht: { gruppe_id: r.gruppe_id, zellen: r.zellen, uebrige_spuren: uebrige, ...abgelehnt } };
 }
 
 /** TO STUDIO (D3): a copy of the machine on place `platz` of `live` inside the fresh module `leer`: the live tempo, the loop over the master length of
@@ -128,5 +141,5 @@ export function maschineAlsModul(leer: Projekt, live: Projekt, platz: number, o:
   const slot1 = mitglieder(live, g).map((s) => s.mzellen?.[0] ?? null);
   const takte = Math.max(1, Math.ceil(masterBeats(g.maschine!, slot1) / 4 - 1e-9));
   const vorher = [{ befehl: 'tempo_setzen', bpm: live.tempo_bpm }, { befehl: 'loop_setzen', an: true, von_beat: 0, bis_beat: takte * 4 }];
-  return kopiere(leer, live, pl, 1, o, vorher).projekt;
+  return kopiere(leer, live, pl, 1, { ...o, alles: true }, vorher).projekt;
 }

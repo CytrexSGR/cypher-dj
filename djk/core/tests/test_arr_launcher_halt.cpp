@@ -6,6 +6,8 @@
 //   2  the voice stops: the next einmal frees the entry, cache empty, account back to the new audio only
 //   3  the same with a keylock voice (werk slot, WarpWerk::haelt path)            (only with Bungee)
 //   4  while an audio is deferred a load that would exceed the budget with it counted is refused zu_gross; after the free it loads
+//      (the playback in the kern, here b, is the one the new load replaces at the swap: since t_7e48295c (6432f7596) it leaves the arr_budget
+//      check, so the budget has room for one audio and a half: deferred a + new c is refused, b alone or c alone fits)
 //   5  no voice: the release frees at once (as before)
 //   6  pending start (ab_beat in the future), swap to another audio for the cell: the audio of the acceptance plays, cached until the voice ends
 //   7  pending start, unload: the pending start is dropped (receipt 7), nothing sounds, the audio is freed after that
@@ -167,7 +169,7 @@ int main() {
   }
 #endif
   {  // 4: budget stays conservative while deferred
-    Fix f("k4_f4", 2 * CELL * 8 + CELL * 4);   // room for two audios and a half
+    Fix f("k4_f4", CELL * 8 + CELL * 4);   // room for one audio and a half (the outgoing playback is not counted, see the header)
     cdj::ArrSnapshot* s1 = f.lade(f.zelle(1, f.sha_a, "loop", 4.0, 2));
     f.tausche(s1);
     PRUEF(f.t.arr.launch_start(ID, 1, 1.0, 0.0, 1, false) == LaunchGrund::ok);
@@ -178,7 +180,7 @@ int main() {
     PRUEF(f.eintraege() == 2);
     std::string grund;
     cdj::ArrSnapshot* s3 = f.lade(f.zelle(3, f.sha_c, "loop", 4.0, 2), &grund);
-    PRUEF(s3 == nullptr && grund == "zu_gross");   // a (deferred) + b + c do not fit
+    PRUEF(s3 == nullptr && grund == "zu_gross");   // a (deferred) + c do not fit (b is the outgoing playback and does not count)
     PRUEF(f.t.arr.launch_stopp(ID, 3.0, 2, false) == LaunchGrund::ok);
     f.bis(6 * SPB);
     f.lader_lauf();

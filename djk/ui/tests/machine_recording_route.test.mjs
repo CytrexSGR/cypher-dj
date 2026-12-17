@@ -25,7 +25,7 @@ async function aufbau(t) {
   ctx.verteile = (e) => verteilt.push(e);
   const fokus = { id: null };   // the track that holds the controller focus
   const bereich = maschinenBereich(ctx, z.zugang, { jetzt: () => 5000, deckLaeuft: () => false, kanalOffen: () => false, tastenSpur: () => fokus.id });
-  for (const n of ['neu', 'leeren', 'zelle', 'noten', 'note', 'aufnahme', 'aufnahmeZurueck']) {
+  for (const n of ['neu', 'leeren', 'zelle', 'noten', 'note', 'aufnahme', 'aufnahmeZurueck', 'aufnahmeQuant', 'aufnahmeNachquant']) {
     const orig = bereich[n].bind(bereich);
     bereich[n] = async (d, q) => { try { return await orig(d, q); } catch (e) { return alsAntwort(e, ctx); } };
   }
@@ -124,15 +124,28 @@ test('silent unit records nothing', async (t) => {
   assert.equal((await z.eintraege()).length, vor);
 });
 
-test('replace clears the cell on the first flush only', async (t) => {
+// REPL replaces per pass only what the pass played (Andreas 2026-12-16): the range from its first to its last played step
+test('replace removes only the played range of each pass', async (t) => {
   const z = await aufbau(t);
   await z.bereit('ersetzen');
-  await z.an(9.0, 40);
+  await z.an(9.0, 40);   // step 4 of pass 0: the kick at step 0 is outside the range
   z.uhr(11.0); await z.ruhe();
-  assert.deepEqual(z.noten().map((n) => n.ton), [40], 'the kick is gone');
-  await z.an(14.0, 41);   // step 8 of pass 1
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40], 'the kick stays');
+  await z.an(13.0, 41);   // step 4 of pass 1: replaces what pass 0 put there
   z.uhr(15.0); await z.ruhe();
-  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [40, 41], 'the second flush keeps the first');
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 41], 'the played step is replaced, the rest stays');
+  await z.an(16.0, 42);   // step 0 of pass 2: the kick is in the range now
+  z.uhr(19.0); await z.ruhe();
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [41, 42]);
+});
+
+test('replace: a pass that played nothing writes nothing and removes nothing', async (t) => {
+  const z = await aufbau(t);
+  await z.bereit('ersetzen');
+  const vor = (await z.eintraege()).length;
+  z.uhr(11.0); z.uhr(15.0); await z.ruhe();
+  assert.equal((await z.eintraege()).length, vor);
+  assert.deepEqual(z.noten().map((n) => n.ton), [36]);
 });
 
 test('relaunch flushes into the old slot', async (t) => {
@@ -207,7 +220,7 @@ test('undo after the end is gone once the machine is cleared', async (t) => {
 test('undo of a replace flush puts the removed notes back', async (t) => {
   const z = await aufbau(t);
   await z.bereit('ersetzen');
-  await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();
+  await z.an(8.0, 40); z.uhr(11.0); await z.ruhe();   // step 0: the kick is inside the played range
   assert.deepEqual(z.noten().map((n) => n.ton), [40]);
   assert.equal((await z.bereich.aufnahmeZurueck({ platz: 1, spur: 1 }, 'andreas')).code, 200);
   assert.deepEqual(z.noten().map((n) => n.ton), [36]);
@@ -240,10 +253,13 @@ test('stand and event carry the take; disarm flushes what is pending', async (t)
   const z = await aufbau(t);
   const n0 = z.verteilt.length;
   await z.bereit();
-  assert.deepEqual(z.bereich.stand().j[1].spuren[0].aufnahme, { modus: 'overdub', offen: 0, schritte: 0 });
+  const vorgabe = { modus: 'overdub', offen: 0, schritte: 0, quant: { raster: 'zelle', staerke: 100, swing: 'M', vel: 'roh' }, start: 'sofort', ab_beat: null,
+    einzaehl: null, pass: 0, geister: [], klick: false };
+  assert.deepEqual(z.bereich.stand().j[1].spuren[0].aufnahme, vorgabe);
   assert.equal(z.bereich.stand().j[1].spuren[1].aufnahme, null);
   const ev = z.verteilt.slice(n0).filter((e) => 'aufnahme' in e.f);
-  assert.deepEqual(ev.at(-1), { a: 'maschine', f: { platz: 1, spur: 1, aufnahme: { modus: 'overdub', offen: 0, schritte: 0 } } });
+  assert.deepEqual(ev.at(-1), { a: 'maschine', f: { platz: 1, spur: 1, aufnahme: vorgabe, letzter_take: false } });
+  assert.equal(z.bereich.stand().j[1].spuren[0].letzter_take, false, 'no pass written yet: nothing for QUANT LAST');
   await z.an(9.0, 40);
   assert.equal(z.bereich.stand().j[1].spuren[0].aufnahme.offen, 1);
   const a = await z.bereich.aufnahme({ platz: 1, spur: 1, an: false }, 'andreas');
@@ -427,29 +443,29 @@ test('an off after a focus change closes the note in the take that holds it', as
 // acceptance run 2026-12-04 (B6): REPL switched on during a running take showed REPL and replaced nothing, because replace cleared only at the first flush of a slot
 const modusSetzen = (z, modus) => z.bereich.aufnahme({ platz: 1, spur: 1, an: true, modus }, 'andreas');
 
-test('switching overdub -> replace during a take: the next flush of the slot clears the cell once', async (t) => {
+test('switching overdub -> replace during a take: the next flush replaces its played range', async (t) => {
   const z = await aufbau(t);
   await z.bereit('overdub');
   await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();
   assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40], 'overdub keeps the kick');
   assert.equal((await modusSetzen(z, 'ersetzen')).code, 200);
-  await z.an(14.0, 41); z.uhr(15.0); await z.ruhe();
-  assert.deepEqual(z.noten().map((n) => n.ton), [41], 'the cell was cleared by this flush');
-  await z.an(17.5, 42); z.uhr(19.0); await z.ruhe();
-  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [41, 42], 'cleared once only: the next flush adds');
+  await z.an(13.0, 41); z.uhr(15.0); await z.ruhe();   // step 4 of pass 1: the 40 of pass 0 is in the range
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 41], 'the played step was replaced, the kick is outside');
+  await z.an(17.5, 42); z.uhr(19.0); await z.ruhe();   // step 6 of pass 2: nothing there
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 41, 42]);
 });
 
-test('switching replace -> overdub during a take just stops clearing', async (t) => {
+test('switching replace -> overdub during a take stops replacing', async (t) => {
   const z = await aufbau(t);
   await z.bereit('ersetzen');
   await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();
-  assert.deepEqual(z.noten().map((n) => n.ton), [40]);
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40]);
   assert.equal((await modusSetzen(z, 'overdub')).code, 200);
   await z.an(14.0, 41); z.uhr(15.0); await z.ruhe();
-  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [40, 41]);
-  assert.equal((await modusSetzen(z, 'ersetzen')).code, 200);   // and back: clears again once
-  await z.an(17.5, 42); z.uhr(19.0); await z.ruhe();
-  assert.deepEqual(z.noten().map((n) => n.ton), [42]);
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40, 41]);
+  assert.equal((await modusSetzen(z, 'ersetzen')).code, 200);   // and back
+  await z.an(17.0, 42); z.uhr(19.0); await z.ruhe();            // step 4 of pass 2: the 40 goes
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 41, 42]);
 });
 
 test('UNDO PASS goes pass by pass across a mode change', async (t) => {
@@ -457,11 +473,11 @@ test('UNDO PASS goes pass by pass across a mode change', async (t) => {
   await z.bereit('overdub');
   await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();                                   // pass 1 (overdub): [36, 40]
   await modusSetzen(z, 'ersetzen');
-  await z.an(13.0, 41); z.uhr(15.0); await z.ruhe();                                  // pass 2 (replace): [41]
-  assert.deepEqual(z.noten().map((n) => n.ton), [41]);
+  await z.an(13.0, 41); z.uhr(15.0); await z.ruhe();                                  // pass 2 (replace over step 4): [36, 41]
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 41]);
   const zurueck = () => z.bereich.aufnahmeZurueck({ platz: 1, spur: 1 }, 'andreas');
   assert.equal((await zurueck()).code, 200);
-  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40], 'pass 2 undone: the cleared notes are back');
+  assert.deepEqual(z.noten().map((n) => n.ton).sort(), [36, 40], 'pass 2 undone: the replaced note is back');
   assert.equal((await zurueck()).code, 200);
   assert.deepEqual(z.noten().map((n) => n.ton), [36], 'pass 1 undone');
   assert.equal((await zurueck()).code, 409, 'nothing more to undo');
@@ -492,4 +508,24 @@ test('undo after the end still works after an edit of ANOTHER slot of that machi
   assert.equal(h.code, 200, JSON.stringify(h.j));
   assert.equal((await z.bereich.aufnahmeZurueck({ platz: 1, spur: 1 }, 'andreas')).code, 200);
   assert.deepEqual(z.noten().map((n) => n.ton), [36]);
+});
+
+// the stand tells whether a newest take exists (QUANT LAST and UNDO PASS of the play-in bar are enabled by it, also after the take ended)
+test('letzter_take: false without a pass, true once a pass is written and after the take ended, false after the undo and after a hand edit dropped the levels', async (t) => {
+  const z = await aufbau(t);
+  await z.bereit();
+  const stand = () => z.bereich.stand().j[1].spuren[0].letzter_take;
+  const ereignis = () => z.verteilt.filter((e) => 'letzter_take' in e.f).at(-1).f;
+  assert.equal(stand(), false, 'armed, nothing written yet');
+  await z.an(9.0, 40); z.uhr(11.0); await z.ruhe();
+  assert.equal(stand(), true, 'a pass is written');
+  assert.deepEqual([ereignis().spur, ereignis().letzter_take], [1, true]);
+  await z.bereich.aufnahme({ platz: 1, spur: 1, an: false }, 'andreas');
+  assert.equal(z.bereich.stand().j[1].spuren[0].aufnahme, null);
+  assert.equal(stand(), true, 'the take ended, its levels stay');
+  assert.deepEqual([ereignis().aufnahme, ereignis().letzter_take], [null, true], 'the event says so: the bar gets it without reloading the stand');
+  const h = await z.bereich.noten({ platz: 1, spur: 1, slot: 1, dazu: [{ beat: 2, laenge: 0.25, ton: 60, vel: 90 }] }, 'andreas');
+  assert.equal(h.code, 200, JSON.stringify(h.j));
+  assert.equal(stand(), false, 'a hand edit of the recorded pattern drops the levels');
+  assert.equal(ereignis().letzter_take, false, 'and the bar hears of it');
 });

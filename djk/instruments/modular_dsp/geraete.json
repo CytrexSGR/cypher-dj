@@ -103,6 +103,7 @@
   {"name": "fx-rueckwaerts", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-rueckwaerts.md"},
   {"name": "synth-hydra", "art": "bk", "familie": "poly", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-synth-hydra.md"},
   {"name": "synth-sylphe", "art": "bk", "familie": "poly", "akzent": "gruen", "doku": "docs/presets/devices/GERAET-synth-sylphe.md"},
+  {"name": "synth-golem", "art": "bk", "familie": "poly", "akzent": "orange", "doku": "docs/presets/devices/GERAET-synth-golem.md"},
   {"name": "takt-stimme", "art": "bk", "familie": "drums", "akzent": "rot", "doku": "docs/presets/devices/GERAET-takt-stimme.md"},
   {"name": "synth-phoenix", "art": "bk", "familie": "poly", "akzent": "gruen", "doku": "docs/presets/devices/GERAET-synth-phoenix.md"},
   {"name": "fx-eq-para", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-eq-para.md"},
@@ -134,5 +135,6 @@
   {"name": "fx-hall-schimmer", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-hall-schimmer.md"},
   {"name": "fx-feder-physik", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-feder-physik.md"},
   {"name": "lowline-stimme", "art": "bk", "familie": "mono", "akzent": "orange", "doku": "docs/presets/devices/GERAET-lowline-stimme.md"},
+  {"name": "rawline-stimme", "art": "bk", "familie": "mono", "akzent": "orange", "doku": "docs/presets/devices/GERAET-rawline-stimme.md"},
   {"name": "fx-filter-chaos", "art": "bk", "familie": "fx", "akzent": "tuerkis", "doku": "docs/presets/devices/GERAET-fx-filter-chaos.md"}
 ]

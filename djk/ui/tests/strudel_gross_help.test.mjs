@@ -31,9 +31,9 @@ before(async () => {
         ziel: attrappe.anrufe.at(-1).url.includes('strom=1') ? 'kit:battery+rec' : null } }),
       'GET /kits': { j: { kits: [{ name: 'battery', quelle: 'global' }, { name: 'rec', quelle: 'projekt' }] } },
       'GET /kits/klaenge': { j: { name: 'battery', klaenge: [
-        { note: 36, name: 'bd:36' },
-        { note: 37, name: 'bd:37' },
-        { note: 42, name: 'hh:42' }] } },
+        { note: 36, name: 'bd:0' },
+        { note: 37, name: 'bd:1' },
+        { note: 42, name: 'hh:0' }] } },
       'GET /stoebern': { j: { typ: 'strudel', treffer: TREFFER } },
       'POST /strudel': { j: { ok: true } }, 'POST /strudel/autonom': { j: { ok: true } },
       'GET /lage': () => ({ j: { plaetze: [LEER, LEER, T('strudel', 'g2'), LEER], container: [LEER, LEER, LEER, LEER].map(() => ({ art: 'leer' })) } }),
@@ -50,8 +50,9 @@ before(async () => {
   await warte();
 });
 
-test('chipNamen: distinct names before the colon, kit order', () => {
-  assert.deepEqual(chipNamen([{ name: 'bd:0' }, { name: 'bd:1' }, { name: 'hh:0' }]), ['bd', 'hh']);
+// W1-E: a chip keeps the variant (bd:0, bd:1); a name with one sound stays bare (details in strudel_chips_variant.test.mjs)
+test('chipNamen: kit order, variants kept, a single sound bare', () => {
+  assert.deepEqual(chipNamen([{ name: 'bd:0' }, { name: 'bd:1' }, { name: 'hh:0' }]), ['bd:0', 'bd:1', 'hh']);
   assert.deepEqual(chipNamen(undefined), []);
   assert.deepEqual(chipNamen([{ name: 'snare' }, { name: ':3' }, {}]), ['snare']);
 });
@@ -103,13 +104,13 @@ test('large view: chips of the kit, a chip click inserts at the cursor (CHANGED)
   hilfe.auffrischeGrossHilfe(); await warte(60);
   hilfe.auffrischeGrossHilfe();
   const chips = q(zeile, '.sg-chips').querySelectorAll('.sg-chip');
-  assert.deepEqual(chips.map((c) => c.textContent), ['bd', 'hh']);
+  assert.deepEqual(chips.map((c) => c.textContent), ['bd:0', 'bd:1', 'hh']);
   const ask = attrappe.anrufe.filter((a) => a.url.startsWith('/kits/klaenge')).map((a) => a.url);
   assert.deepEqual(ask, ['/kits/klaenge?name=battery'], 'a kit that is not a global kit (rec) is not asked: no 404 in the console');
   const f = q(zeile, '.muster-feld');
   f.value = 's("")'; f.selectionStart = 3; f.selectionEnd = 3;
   const von = attrappe.anrufe.length;
-  chips[1].click(); await warte(20);
+  chips[2].click(); await warte(20);
   assert.equal(f.value, 's("hh")');
   const { instanzen } = await import('../public/instanzen.js');
   assert.equal(instanzen.get(1).schmutzig, true, 'the input event made the column CHANGED');

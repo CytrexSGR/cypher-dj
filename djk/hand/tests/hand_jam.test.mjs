@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { HAND_KLASSEN, klasseVon } from '../../ui/http/hand_klassen.ts';
+import { voll } from './support/proj_change_full.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
 
@@ -42,8 +43,8 @@ test('jam {} reads GET /proj/jam and answers the lage as it is', async (t) => {
   const { c, ruf, gesehen } = await aufbau(t);
   const w = (await c.listTools()).tools.find((x) => x.name === 'jam');
   assert.ok(w, 'the tool exists');
-  assert.match(w.description, /song/i);
-  assert.match(w.description, /strudel/);
+  assert.match(voll(w), /song/i);
+  assert.match(voll(w), /strudel/);
   const r = await ruf({});
   assert.ok(!r.isError, text(r));
   assert.deepEqual(gesehen, [{ methode: 'GET', pfad: '/proj/jam', quelle: 'cypher', aktion: undefined, werkzeug: 'jam', koerper: null }]);
@@ -89,7 +90,7 @@ test('a pattern answer from a resting track keeps ruht and the hinweis; the tool
   assert.ok(!r.isError, text(r));
   const j = JSON.parse(text(r));
   assert.deepEqual([j.ruht, j.hinweis], [true, hinweis]);
-  assert.match((await c.listTools()).tools.find((x) => x.name === 'jam').description, /ruht true with a hinweis/);
+  assert.match(voll((await c.listTools()).tools.find((x) => x.name === 'jam')), /ruht true with a hinweis/);
 });
 
 test('stumm true and false go to /proj/jam/ruhe', async (t) => {
@@ -391,7 +392,7 @@ test('W29 J1: schritte reads GET /proj/jam/schritte, is a read (class lesen, akt
   assert.deepEqual(gesehen.map((x) => [x.methode, x.pfad, x.aktion]), [['GET', '/proj/jam/schritte', 'schritte']]);
   assert.equal(klasseVon('jam', 'schritte').stufe, 'lesen');
   const w = (await c.listTools()).tools.find((x) => x.name === 'jam');
-  assert.match(w.description, /\{schritte: true\}.*before a bass or a second percussion layer/s);
+  assert.match(voll(w), /\{schritte: true\}.*before a bass or a second percussion layer/s);
 });
 
 test('W29 J1: without a module schritte answers kein_modul with the neu text; schritte with other groups or arguments is refused locally', async (t) => {

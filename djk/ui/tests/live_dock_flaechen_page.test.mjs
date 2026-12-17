@@ -87,11 +87,11 @@ test('COMP: the chip opens the face; key, preset and history from the chip menu'
 test('graph slot: CHANGE of BASS, OPEN of BASS, + INSERT on A, Remove of the effect chip', { skip: !CHROME && 'no google-chrome' }, async (t) => {
   const s = await seite(t);
   await s.w(`document.querySelector('#live-dock [data-strang="erz/2"] [data-w="karte-wechsel"]').click()`);
-  const punkte = await bis(s, `[...document.querySelectorAll('.p-menue li')].map((x) => x.textContent.trim())`, (v) => v.some((p) => p.startsWith('bass-acid')));
-  assert.ok(punkte.some((p) => p.startsWith('bass-acid')), JSON.stringify(punkte));
-  assert.ok(/^Group by/.test(punkte.at(-1)), 'the axis switch is last');
+  const punkte = await bis(s, `[...document.querySelectorAll('.iw .iw-zeile .iw-name')].map((x) => x.textContent.trim())`, (v) => v.some((p) => p === 'bass-acid'));
+  assert.ok(punkte.includes('bass-acid'), JSON.stringify(punkte));
+  assert.ok(await s.w(`document.querySelectorAll('.iw .iw-achse-knopf').length === 2`), 'the picker has the axis switch');
   await leere(s);
-  await s.w(`[...document.querySelectorAll('.p-menue button')].find((b) => b.textContent.startsWith('bass-acid')).click()`);
+  await s.w(`[...document.querySelectorAll('.iw .iw-zeile .iw-name')].find((b) => b.textContent === 'bass-acid').click()`);
   assert.deepEqual(await gesendet(s, '/graph'), [{ kanal: 'erz/2', name: 'bass-acid' }]);
   await s.w(`document.querySelector('#live-dock [data-strang="erz/2"] [data-w="karte-auf"]').click()`);
   await sei(s, `document.querySelectorAll('#live-fenster [data-fenster-id="live:inst:erz/2"] [data-graphplatz="erz/2"]').length`, 1, 'OPEN shows the picker and knob area');

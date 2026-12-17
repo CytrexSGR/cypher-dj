@@ -1,11 +1,11 @@
 ---
 name: djk-production
-description: 'Use when a track is to be built or continued in the cypher-dj arrangement: "produce a track", "build me a techno loop", "add a bass line", "make the arrangement", "mix it", "master it", "export the track". Also for: cutting a sample into a kit or an instrument (tools sampler, kits), importing SFZ, finding a sound together with the human in a sound round (klang_runde), putting a groove machine on a track, and when a project stays a loop or a change was refused with rev_veraltet, spur_unbekannt or transport_laeuft. Reading what is wrong with a mix or its loudness is djk-measure; what to write musically is djk-craft. Not for playing live with a human (djk-live) and not for cutting loops or stems out of a finished recording (track-analysis).'
+description: 'Use when a track is to be built or continued in the cypher-dj arrangement: "produce a track", "build me a techno loop", "add a bass line", "make the arrangement", "mix it", "master it", "export a loop". Also for: cutting a sample into a kit or an instrument (tools sampler, kits), importing SFZ, finding a sound together with the human in a sound round (klang_runde), putting a groove machine on a track, building presets for a genre and letting the human judge many of them on the listening bench (hoerbank), and when a project stays a loop or a change was refused with rev_veraltet, spur_unbekannt or transport_laeuft. Reading what is wrong with a mix or its loudness is djk-measure; what to write musically is djk-craft; a finished track that is to be handed out (delivery files, tags, cover, stems) is djk-release. Not for playing live with a human (djk-live) and not for cutting loops or stems out of a finished recording (track-analysis).'
 ---
 
 # djk production: building a track in the arrangement
 
-You build a track from the idea to an exported file through the MCP server **`djk-hand`**. The project belongs to the
+You build a track from the idea to a finished mix through the MCP server **`djk-hand`**. The project belongs to the
 studio's page server; you change it only with command lists, never with files. The human sees every change on the page at
 once and can undo each one.
 
@@ -24,7 +24,8 @@ streams, the places, graphs, the library) and changes nothing; then read the pro
 | measure | live: `pegel`, `spektrum`, `mischung`; offline: `proj_lautheit`, `proj_analyse`, `proj_export` |
 | correct | only with a named, measured fault; `proj_undo` takes one step back |
 | choose | an impression with several plausible causes: `mix_runde {aktion: start \| lage \| hoeren \| waehlen \| ende \| noten_vorschlag}`, up to three candidates (`proj_aendern` commands, also another instrument or kit for a track, or other notes of one track: a word like "monotonous" means the notes, take `noten_vorschlag`) heard as places A to D, nothing written before the pick (skill `djk-craft`, `mix.md` X19) |
-| find a sound | one Baukasten track whose sound should change and you do not know the knob: `klang_runde` renders a few one-knob variants and offers them as places B to D (`references/sound-and-machines.md`) |
+| build presets, let the human judge many | build: recipe card, knobs set explicitly, `presets_speichern`, measure; judge: `hoerbank` (queue, the human keys keep / rework / discard), then `hoerbank_urteile` (`references/presets.md`) |
+| find a sound | one Baukasten track whose sound should change and you do not know the knob: `klang_runde` renders a few one-knob variants and offers them as places B to D (`references/sound-and-machines.md`); a ready-made sound: `presets_suchen`, `presets_anwenden` (skill `djk-craft`, `sound.md`) |
 
 You do not hear. Measurements find faults (clipping, an empty band, a track 12 dB too loud, a phase problem); they do
 not tell you whether the track is good. Say what you measured and leave the verdict to the human.
@@ -40,13 +41,17 @@ not tell you whether the track is good. Say what you measured and leave the verd
    know is refused with `argument_ungueltig` and the nearest right field (`von_beat` for `beat`), so nothing runs from a wrong
    name; an unknown command is `befehl_unbekannt` with the nearest command names.
 4. **Transport and rendering exclude each other.** `proj_export`, `proj_freeze` and `proj_lautheit` need a stopped
-   transport. A transport the human started is theirs: `transport_laeuft` means wait or ask, never stop it for them.
+   transport. A transport the human started is theirs: `transport_laeuft` means wait or ask, never stop it for them;
+   one you started yourself you stop with `proj_transport {aktion: "stopp"}` before you render.
    In the live container `proj_transport {aktion: "start"}` also mutes every module group that is not muted yet (one history step
    before the start) and starts no module; a module comes in with `gruppenspur_aendern {mute: false}` on its group.
-5. **Mix while you write.** Every new element comes with a level, a place in the panorama and its sends. Do not plan a
-   later pass that fixes everything. A second round is for a lack you measured (a named track, a named band), not for general polish.
-6. **Bass and kick first.** Finish the low end (kick, bass, their balance) before you add melodic or textural parts.
-   Decide the key before the first note and keep every pitched part in it.
+5. **Mix while you write.** Every new element comes with a level and a place in the panorama; its sends follow once the dry
+   balance of that section holds (Owsinski 2022, interview on building a mix: balance, pan, EQ and compression first,
+   effects for depth after). Do not plan a later pass that fixes everything. A second round is for
+   a lack you measured (a named track, a named band), not for general polish.
+6. **Bass and kick first.** Finish the low end (kick, bass, their balance) before you add melodic or textural parts: drums first, the
+   kick has to work with the bass, then the rest in order of importance (Snoman 2025, mix order; Owsinski 2022: in dance music
+   the kick is the obvious starting point). Decide the key before the first note and keep every pitched part in it.
 7. **New parts enter quiet.** Start a new track around -12 dB and bring it up after you measured it.
 
 ## A first track, step by step
@@ -103,18 +108,27 @@ Preconditions: no deck is playing (`tempo_setzen` is refused with `deck_laeuft` 
 
 - `references/sound-and-machines.md`: before the first sound round (`klang_runde`); for a kick tuned to the bass, modulation, where a graph runs, foreign plugins, the groove
   machine (`maschine`), the sound snapshot of the project (`proj_bk`).
-- `references/sampler.md`: when you cut a loop or recording (`sampler`), build or tune a kit (`kits`), make an instrument from samples or SFZ, print a track to audio
-  (`proj_resample`), import a `.mid` file (`proj_midi_import`: call it with `vorschau: true` first), hand over files, find or import material, or chop a break.
-- `references/arrangement-detail.md`: when you write on an automation lane (`proj_auto`), put a clip envelope on a Surge track, read a key from audio (`harmonie`), write a groove as rows
+- `references/sampler.md`: when you cut a loop or recording (`sampler`), edit an audio clip in place (`wave`), build or tune a kit (`kits`), make an instrument from samples or SFZ, print a track to audio
+  (`proj_resample`), import a `.mid` file (`proj_midi_import`: call it with `vorschau: true` first), find or import material, or chop a break.
+- `references/arrangement-detail.md`: when you plan how many bars each section gets, write on an automation lane (`proj_auto`), put a clip envelope on a Surge track, read a key from audio (`harmonie`), write a groove as rows
   (`tracker`), compare or restore versions, continue a draft from a jam, or `proj_aendern` answers the hint `wiedergabe_neu_geladen` or `clips_ueberlappen`.
-- `references/mix-and-master.md`: when you route groups, returns and inserts, read a big mixer compactly (`proj_lage {kompakt: true}`), read loudness numbers, run `proj_analyse`, set an export target (`ziel`), export MIDI, need the rest of the
-  sidechain or a linear-phase EQ, or plan past the limits (tracks, groups, tempo map, meters other than 4/4).
+- `references/mix-and-master.md`: when you set levels and headroom, plan the buses and sends, route groups, returns and inserts, read a big mixer compactly (`proj_lage {kompakt: true}`), read loudness numbers, run `proj_analyse`, need the rest of the
+  sidechain or a linear-phase EQ, prepare stems or a pre-master for someone else, or plan past the limits (tracks, groups, tempo map, meters other than 4/4).
+- `references/presets.md`: when you build presets for a genre or role, rework presets the human marked, or let the human listen through many presets (`hoerbank`, `hoerbank_urteile`).
+- skill `djk-release`: when the human calls the track finished and files leave the studio (delivery files, a loudness target, tags and cover, stems, MIDI). Load it before the first export for a release.
 
 ## From a loop to an arrangement
 
 A loop is not a track. Lay the clips out along the time line so that something changes every 8 or 16 bars: an intro with
 few elements, a build, a break that removes the kick, a drop that brings it back with one new sound, an outro that
-thins out again. Copy and move clips with the clip commands of `proj_aendern`; its tool description is only an index of the
+thins out again. Keep the intro and the outro a DJ can use: 16 bars or more, usually 32, of stripped beat (Secrets of House Music Production 2015,
+intros and outros). A short intro of 8 to 16 bars is the variant for a track inside a set (`djk-craft`, `arrangement.md`); 8 is
+the lowest value a book gives, from a DJ's account (Butler 2006, interview). New elements and fills come at intervals of 8 bars
+at least, more often 16, in progressive house up to 32 (Secrets of House Music Production 2015, structure).
+Sketch the whole length early, about 64 bars, and detail it after (Snoman 2025, arrangement). Lengths per genre with their sources:
+`references/arrangement-detail.md`, "Section lengths"; the musical shape of each section: `djk-craft`, `arrangement.md`.
+
+Copy and move clips with the clip commands of `proj_aendern`; its tool description is only an index of the
 command names: `proj_befehl {befehl: "clip_aendern"}` gives the fields, ranges and refusals of one command, `proj_befehl {liste: "befehle"}` lists them all and
 `proj_befehl {liste: "ziele"}` lists every lane target (`send.<id>`, `geraet.*`, `insert.*`, `rack.m1..m4`). Movement inside a part comes from automation (`proj_auto`), modulators (`mod_neu` in
 `proj_aendern`) and filter rides, not from more tracks. Read `references/arrangement-detail.md` before you write a value on a lane.
@@ -129,8 +143,9 @@ command names: `proj_befehl {befehl: "clip_aendern"}` gives the fields, ranges a
   harshness, key clash, level against the role, mono bass, groove, flat arc), worst first. Run it after a section is
   built and before you call it finished. It is measured, not heard (`gehoert: false`): name it that way.
 - `mischung {ziel}` gives a rough verdict on the playing master against a genre curve. It is a hint, not a grade.
-- `proj_export {}` renders the loop range to a WAV file and reports `lufs_i`, `lra` and `true_peak_dbtp`. A true peak
+- `proj_export {}` renders the loop range to the 48 kHz 32 bit float master and reports `lufs_i`, `lra` and `true_peak_dbtp`. A true peak
   above -1 dBTP or a loudness far from what the human asked for is a fault you name. It is also the cheapest measuring loop for loudness corrections.
+  The master is not a file to hand out: delivery files, tags, cover, stems and MIDI are in skill `djk-release`.
 
 ### Duck any track under any other track (sidechain)
 
@@ -154,7 +169,7 @@ Fix: key a track or a group that comes before the stage, or use `punkt: "pre"`. 
 ### Level before the limiter
 
 The `lim` stage has only `decke` (ceiling) and `abklingen` (release) and no input gain. To drive it, put a `utility`
-stage in front of it (`gain` in dB, -60 to +24) and measure with `proj_export` (`lufs_i`, `true_peak_dbtp`, `limiter_db_max`):
+stage in front of it (`gain` in dB, -60 to +24) and measure with `proj_export` (`lufs_i`, `true_peak_dbtp`, and for the reduction `pm_limiter_db_max` and `pm_limiter_db_p95`; `limiter_db_max` is the set limiter behind the export and does not see this stage):
 
 ```json
 {"label": "Master gain before limiter", "befehle": [
@@ -164,7 +179,7 @@ stage in front of it (`gain` in dB, -60 to +24) and measure with `proj_export` (
 ```
 
 `pos` counts from 0 in the chain; a stage already in the chain moves back. Keep the `utility` before `lim`: a gain after the limiter breaks
-the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 dB on average, not more (skill `djk-craft`, `mix.md` X13).
+the ceiling. Raise `gain` in small steps; the limiter should reduce by about 3 dB, not more (`pm_limiter_db_p95`; skill `djk-craft`, `mix.md` X13). The steps up to the delivery files: skill `djk-release`. A file for a mastering engineer carries no limiter: `references/mix-and-master.md`, "Levels and headroom".
 
 ## When something goes wrong
 

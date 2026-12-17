@@ -16,7 +16,8 @@ const funktion = (name) => { const a = app.indexOf(`function ${name}(`); assert.
 test('the Mediathek buttons and the deck export no longer depend on a Loops place; the LOOPS tab buttons neither (fix round)', () => {
   assert.doesNotMatch(app, /HINWEIS_LOOPS|loopsPlatzDa/, 'the place check and its hint are gone');
   assert.doesNotMatch(funktion('zeigeExport'), /loopsPlatzDa/);
-  assert.match(funktion('zeigeExport'), /\[data-nachspur\]/);
+  assert.match(funktion('zeigeExport'), /\[data-exportloop=/);
+  assert.doesNotMatch(funktion('zeigeExport'), /nachspur|nachdeck/);
   const s = funktion('zeigeLoopsSperre');
   assert.doesNotMatch(s, /#loopliste button\.laden/, 'the LOOPS tab buttons load into a loop deck: no place needed'); assert.match(s, /button\.in-box/);
   assert.match(funktion('wendePlaetzeAn'), /zeigeLoopsSperre\(\);/, 'every layout change refreshes the buttons');

@@ -1,6 +1,7 @@
 // Control handles (neuerRegler), their display from the core state, and the send queue (sende, pumpe).
 import { art, GRIFF, vorgabe, griffZuMidi, formatiere } from './curves.js';
-import { veredleKnopf, bogenPfad } from './mischer_mitte.js';   // mixer middle column, knob look
+import { veredleKnopf, zeichneKnopf } from './bedien/button.js';   // master knob
+import { zeichneFader } from './bedien/fader.js';   // master fader
 import { $, $$, melde, zeigePruefmodus, zustand } from './page_state.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 
@@ -35,13 +36,14 @@ export function sendeGriff(pfad, x, stellung = false) { sende(pfad, griffZuMidi(
 export function griffStellung(pfad) { return GRIFF[art(pfad)].stellung(zustand.regler[pfad] ?? vorgabe(pfad)); }
 
 // ---------- Regler: Knopf (senkrecht ziehen), Fader (senkrecht), Crossfader (waagrecht) ----------
+const BIPOLAR = new Set(['filter', 'pan']);
 const regler = new Map(); // pfad → { el, x, gegriffen, zeige() }
 window.djkRegler = regler; // für die Prüfung (lesen)
 
 function neuerRegler(el) {
   const pfad = el.dataset.pfad;
   const a = art(pfad);
-  const r = { el, pfad, a, x: GRIFF[a].stellung(vorgabe(pfad)), gegriffen: false };
+  const r = { el, pfad, a, x: GRIFF[a].stellung(vorgabe(pfad)), gegriffen: false, mitte: BIPOLAR.has(a) ? GRIFF[a].stellung(0) : null };   // bipolar knobs draw the arc from the centre
   r.zeige = () => zeichne(r);
   regler.set(regler.has(pfad) ? `${pfad}#${regler.size}` : pfad, r);   // a second handle on one path (the glue knob of the MASTER tab): both follow the one state, the first stays under the path
   const weg = () => (el.classList.contains('knopf') ? 220 : el.classList.contains('waagrecht') ? $('.bahn', el).clientWidth : $('.bahn', el).clientHeight);
@@ -94,15 +96,9 @@ function neuerRegler(el) {
 export function zeichne(r) {
   const { el, x } = r;
   if (el.classList.contains('knopf')) {
-    veredleKnopf(el);
-    $('.zeiger', el).setAttribute('transform', `rotate(${-135 + 270 * x} 30 30)`);
-    $('.bogen', el).setAttribute('d', x > 0.001 ? bogenPfad(x) : '');
-  } else if (el.classList.contains('senkrecht')) {
-    $('.kappe', el).style.bottom = `${x * 100}%`;
-    el.style.setProperty('--k', x.toFixed(3));   // the groove fills up to the cap
-  } else {
-    $('.kappe', el).style.left = `${x * 100}%`;
-  }
+    const teile = veredleKnopf(el);
+    if (teile) zeichneKnopf(teile, x, r.mitte ?? null);
+  } else zeichneFader(el, x);
   el.setAttribute('aria-valuenow', x.toFixed(3));
 }
 

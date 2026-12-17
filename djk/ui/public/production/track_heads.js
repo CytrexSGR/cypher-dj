@@ -83,30 +83,30 @@ export const istUmbenennenTaste = (e) => (e.key === 'Enter' || e.key === 'F2') &
 
 const KOPF = `<button class="p-farbe" title="Track colour: click for the next one"></button>
 <span class="p-spurname" role="button" tabindex="0" title="Double click, Enter or F2 to rename"></span><span class="p-geraet"></span>
-<button class="p-hoch" title="Move track up">↑</button><button class="p-runter" title="Move track down">↓</button>
-<button class="p-mute" aria-pressed="false" title="Mute">M</button><button class="p-solo" aria-pressed="false" title="Solo">S</button>
-<button class="p-arm" aria-pressed="false" title="Arm for recording (needs an input)" disabled>●</button><select class="p-eingang" title="Recording input" disabled><option value="">input</option>${EINGANG_OPTIONEN.map((o) => `<option value="${o.wert}">${o.text}</option>`).join('')}</select>
+<button class="p-hoch tb" title="Move track up">↑</button><button class="p-runter tb" title="Move track down">↓</button>
+<button class="p-mute tb tb-klein tb-mute" aria-pressed="false" title="Mute">M</button><button class="p-solo tb tb-klein tb-solo" aria-pressed="false" title="Solo">S</button>
+<button class="p-arm tb tb-klein tb-rec" aria-pressed="false" title="Arm for recording (needs an input)" disabled>●</button><select class="p-eingang" title="Recording input" disabled><option value="">input</option>${EINGANG_OPTIONEN.map((o) => `<option value="${o.wert}">${o.text}</option>`).join('')}</select>
 <select class="p-modus" title="Recording mode of an external input: stereo, left, right or sum" hidden>${MODUS_OPTIONEN.map((o) => `<option value="${o.wert}">${o.text}</option>`).join('')}</select>
-<span class="p-monitor" role="group" title="Monitoring of the external input: IN always, AUTO unless a clip plays back, OFF never" hidden>${MONITOR_OPTIONEN.map((o) => `<button class="p-mon" data-mon="${o.wert}" aria-pressed="false">${o.text}</button>`).join('')}</span>
+<span class="p-monitor" role="group" title="Monitoring of the external input: IN always, AUTO unless a clip plays back, OFF never" hidden>${MONITOR_OPTIONEN.map((o) => `<button class="p-mon tb" data-mon="${o.wert}" aria-pressed="false">${o.text}</button>`).join('')}</span>
 <div class="meter waagrecht p-eingpegel" data-kanal="" hidden><i></i></div>
-<button class="p-loeschen" title="Delete track (Undo brings it back)">✕</button>
+<button class="p-loeschen tb tb-klein tb-gefahr" title="Delete track (Undo brings it back)">✕</button>
 <input class="p-fader" type="range" min="0" max="${REGLER_MAX}" step="${REGLER_SCHRITT}" title="Volume (double click: 0 dB)"><select class="p-ausgang" title="Output: Master or a group track"></select>
 <output class="p-faderwert"></output>
 <input class="p-pan" type="range" min="-1" max="1" step="0.01" title="Pan (double click: centre)">
 <output class="p-panwert"></output>
 <div class="meter waagrecht p-pegel"><i></i></div>
-<button class="p-lane" aria-pressed="false" title="${LANEN_TEXT.knopf_titel}">A</button>
-<button class="p-take" aria-pressed="false" title="${TAKE_TEXT.knopf_titel}" hidden>T</button>
-<button class="p-inhalt" aria-pressed="false" title="Content lane: beats, bars, key, chords and tuning of the audio, with corrections" aria-label="Content lane" hidden>C</button>
-<button class="p-autoarm" aria-pressed="false" aria-label="Arm automation recording" title="Arm this track for automation recording (mode in the transport bar)">AUTO ●</button>`;
+<button class="p-lane tb" aria-pressed="false" title="${LANEN_TEXT.knopf_titel}">A</button>
+<button class="p-take tb" aria-pressed="false" title="${TAKE_TEXT.knopf_titel}" hidden>T</button>
+<button class="p-inhalt tb" aria-pressed="false" title="Content lane: beats, bars, key, chords and tuning of the audio, with corrections" aria-label="Content lane" hidden>C</button>
+<button class="p-autoarm tb tb-rec" aria-pressed="false" aria-label="Arm automation recording" title="Arm this track for automation recording (mode in the transport bar)">AUTO ●</button>`;
 
 // The head of an open lane row (Automation S1 + S2): the title or, when the track has lanes, the selector of its lanes; "+ Lane" with the free targets; the
 // lock; the button that deletes the shown lane. 48 px like the lane row.
 const LANENKOPF = `<span class="p-lanentitel">${LANEN_TEXT.titel}</span><select class="p-lanenwahl" title="${LANEN_TEXT.wahl_titel}" aria-label="${LANEN_TEXT.wahl_titel}" hidden></select>
 <select class="p-lane-neu" title="${LANEN_TEXT.neu_titel}" aria-label="${LANEN_TEXT.neu_titel}"></select>
-<button class="p-lane-sperre" aria-pressed="false" title="${LANEN_TEXT.sperre}">🔓</button>
-<button class="p-lane-zeichnen" aria-pressed="false" title="${LANEN_TEXT.zeichnen_titel}" aria-label="${LANEN_TEXT.zeichnen_label}">${LANEN_TEXT.zeichnen}</button>
-<button class="p-lane-weg" title="${LANEN_TEXT.weg_titel}">✕</button>`;
+<button class="p-lane-sperre tb" aria-pressed="false" title="${LANEN_TEXT.sperre}">🔓</button>
+<button class="p-lane-zeichnen tb" aria-pressed="false" title="${LANEN_TEXT.zeichnen_titel}" aria-label="${LANEN_TEXT.zeichnen_label}">${LANEN_TEXT.zeichnen}</button>
+<button class="p-lane-weg tb" title="${LANEN_TEXT.weg_titel}">✕</button>`;
 
 // The ONE page table of the lane override targets (1.12 S3, fix round 2 I3). Its keys are the server's KERN_AUTO_ZIELE (tests/production_over.test.mjs binds
 // them). feld: the field of spur_aendern. art 'regler': a range input with its value text (D11: the lane value shows in the head while the transport runs);
@@ -537,10 +537,10 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
     }
     const sel = q('.p-lanenwahl');
     sel.hidden = lanen.length === 0;
-    setzeOptionen(sel, lanen.map((l) => [l.ziel, `${zielLabel(l.ziel)}${l.gesperrt ? ' 🔒' : ''}`]));
+    setzeOptionen(sel, lanen.map((l) => [l.ziel, `${zielLabel(l.ziel, s)}${l.gesperrt ? ' 🔒' : ''}`]));
     if (gezeigt) sel.value = gezeigt.ziel;
     const frei = freieZieleArt(s, art), neu = q('.p-lane-neu');
-    setzeOptionen(neu, [['', LANEN_TEXT.neu], ...frei.map((z) => [z, zielLabel(z)])]);
+    setzeOptionen(neu, [['', LANEN_TEXT.neu], ...frei.map((z) => [z, zielLabel(z, s)])]);
     neu.value = '';
     neu.hidden = frei.length === 0;
     const sp = q('.p-lane-sperre'), zu = !!gezeigt?.gesperrt;
@@ -574,7 +574,7 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
     if (faceVerfuegbar(s)) {
       if (!fb) {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'p-face-auf'; b.textContent = 'FACE';
+        b.type = 'button'; b.className = 'p-face-auf tb'; b.textContent = 'FACE';
         b.title = "Open the device face of this track's compressor"; b.setAttribute('aria-label', `Open the device face of ${s.name}`);
         b.addEventListener('click', (e) => faceOeffnen(s.id, e.clientX, e.clientY));
         ge.after(b);
@@ -585,7 +585,7 @@ export function bindeKoepfe(behaelter, { aendere, aendereAus, offen = () => new 
     if (fensterOeffnen && kannGeraetFenster(s)) {
       if (!fo) {
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'p-fenster-auf'; b.textContent = '↗';   // the head has no room for the word: the title and the label say it
+        b.type = 'button'; b.className = 'p-fenster-auf tb'; b.textContent = '↗';   // the head has no room for the word: the title and the label say it
         b.title = GERAET_FENSTER_TEXT.titel; b.setAttribute('aria-label', `${GERAET_FENSTER_TEXT.knopf}: ${GERAET_FENSTER_TEXT.titel}`);
         b.addEventListener('click', (e) => { e.stopPropagation(); fensterOeffnen(s.id); });
         ge.after(b);

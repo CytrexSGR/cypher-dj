@@ -156,7 +156,7 @@ test('the display page shows the title and the level; it asks only /sendung/anze
   assert.deepEqual(gefragt, ['/sendung/anzeige']);
   assert.equal(rolle(wurzel, 'anzeige-titel').textContent, 'Sunrise Set');
   const pegel = rolle(wurzel, 'anzeige-pegel');
-  assert.equal(pegel.value, 0.8);
+  assert.equal(pegel.dataset.wert, '0.8');
   assert.match(rolle(wurzel, 'anzeige-pegeltext').textContent, /-12\.0 dBFS/);
   assert.equal(wurzel.klassen.has('stumm'), false);
 });

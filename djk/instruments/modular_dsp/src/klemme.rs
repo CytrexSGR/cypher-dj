@@ -13,9 +13,9 @@
 //! The half-band stages hold finite histories: after the input stops, both outputs fall to exact zeros after a few dozen samples.
 //! The wet branch always runs, also at `mix` 0, so that raising `mix` finds the filter histories filled.
 //!
-//! The half-band design is the same as in `stromsvf.rs` (a copy; a shared module is Task 24's cleanup).
+//! The half-band stages live in `halbband.rs`, shared with `stromsvf` and `dreiband`.
 
-use std::f64::consts::PI;
+use crate::halbband::{halbband_taps, Hoch, PAARE, Runter};
 
 /// Input scaling in volts per audio unit. default [D13], not measured at a device
 pub const PEGEL_EIN: f32 = 2.0;
@@ -28,93 +28,10 @@ pub const GAIN: f32 = 6.9;
 /// default [D13], not measured at a device
 pub const ANPASS_STANDARD_DB: f32 = -8.0;
 
-/// Centre tap offset of the half-band FIR (odd). Length 2 * M + 1 = 55 taps, 28 of them non-zero besides the centre.
-const M: usize = 27;
-/// Non-zero taps h[2j - M], j = 0..=M (odd offsets only); symmetric, so only the first half is stored.
-const TAPS: usize = M + 1;
-const PAARE: usize = TAPS / 2;
-/// Length of the odd-phase history of the decimator (the centre tap reaches 14 pairs back).
-const UNGERADE: usize = (M + 1) / 2 + 1;
 /// Length of the dry delay line (a power of two above the largest latency, 40 samples at `os` 4).
 const VERZ: usize = 64;
 /// Ramp time of the weight that blends the undelayed input into the aligned crossfade, in seconds.
 const RAMPE_S: f64 = 0.010;
-
-fn bessel_i0(x: f64) -> f64 {
-    let (mut summe, mut term, mut k) = (1.0, 1.0, 1.0);
-    while term > 1e-14 * summe {
-        term *= (x / (2.0 * k)).powi(2);
-        summe += term;
-        k += 1.0;
-    }
-    summe
-}
-
-/// The half-band taps h[2j - M] for j = 0..PAARE (Kaiser window, about 70 dB stop band, DC gain of the whole filter exactly 1):
-/// the odd taps sum to 0.5, the centre tap is 0.5.
-fn halbband_taps() -> [f64; PAARE] {
-    let beta = 0.1102 * (70.0 - 8.7);
-    let mut h = [0.0; PAARE];
-    for (j, hj) in h.iter_mut().enumerate() {
-        let o = 2.0 * j as f64 - M as f64; // odd offset, negative half
-        let sinc = (PI * o / 2.0).sin() / (PI * o);
-        let r = o / (M as f64 + 1.0);
-        *hj = sinc * bessel_i0(beta * (1.0 - r * r).max(0.0).sqrt()) / bessel_i0(beta);
-    }
-    let summe: f64 = 2.0 * h.iter().sum::<f64>();
-    h.iter_mut().for_each(|v| *v *= 0.5 / summe);
-    h
-}
-
-/// Interpolator 2x: one input sample gives two output samples. The even output is the filter of the stuffed input, the odd
-/// output is the centre tap alone (all other odd-phase taps are zero).
-#[derive(Clone, Debug)]
-struct Hoch {
-    x: [f64; TAPS],
-}
-
-impl Hoch {
-    fn neu() -> Self {
-        Hoch { x: [0.0; TAPS] }
-    }
-
-    #[inline]
-    fn schritt(&mut self, v: f64, h: &[f64; PAARE]) -> (f64, f64) {
-        self.x.copy_within(0..TAPS - 1, 1);
-        self.x[0] = v;
-        let mut s = 0.0;
-        for j in 0..PAARE {
-            s += h[j] * (self.x[j] + self.x[TAPS - 1 - j]);
-        }
-        (2.0 * s, self.x[(M - 1) / 2])
-    }
-}
-
-/// Decimator 2x: two input samples give one output sample.
-#[derive(Clone, Debug)]
-struct Runter {
-    gerade: [f64; TAPS],
-    ungerade: [f64; UNGERADE],
-}
-
-impl Runter {
-    fn neu() -> Self {
-        Runter { gerade: [0.0; TAPS], ungerade: [0.0; UNGERADE] }
-    }
-
-    #[inline]
-    fn schritt(&mut self, a: f64, b: f64, h: &[f64; PAARE]) -> f64 {
-        self.gerade.copy_within(0..TAPS - 1, 1);
-        self.gerade[0] = a;
-        self.ungerade.copy_within(0..UNGERADE - 1, 1);
-        self.ungerade[0] = b;
-        let mut s = 0.5 * self.ungerade[(M + 1) / 2];
-        for j in 0..PAARE {
-            s += h[j] * (self.gerade[j] + self.gerade[TAPS - 1 - j]);
-        }
-        s
-    }
-}
 
 /// A finite positive number or `standard`.
 fn positiv(v: f32, standard: f32) -> f32 {
@@ -209,7 +126,12 @@ impl Klemme {
         self.pos = (self.pos + 1) % VERZ;
         self.verz[self.pos] = x as f64;
         let ziel = if mix > 0.0 { 1.0 } else { 0.0 };
-        self.w = if ziel > self.w { (self.w + self.rampe).min(1.0) } else { (self.w - self.rampe).max(0.0) };
+        // at ziel == w (a constant mix of 1 or 0) w stays where it is: `else` alone would take a ramp step down from 1 and up again on every sample
+        if ziel > self.w {
+            self.w = (self.w + self.rampe).min(1.0);
+        } else if ziel < self.w {
+            self.w = (self.w - self.rampe).max(0.0);
+        }
         let aus = if self.w == 0.0 && mix == 0.0 {
             x
         } else {

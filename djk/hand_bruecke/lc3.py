@@ -16,8 +16,12 @@
 # encoder's own CC on channel 16 whenever it differs from what the device holds (what it sent or was sent last) and the encoder has rested for a
 # second. So after a sound preset, a program change (Page buttons) or a mouse move an encoder continues from the real value instead of jumping.
 # A program change also puts the program's number and name on the display (GET /controller/fokus).
+# Track left/right step through the last synths that were in front (POST /controller/fokus/schritt, the ring of the page server): a way to a synth without a
+# click on the screen. The display then names the synth for a moment ("SYNTH 2/5", its name, its graph). The CCs of the Track buttons are not measured yet, so
+# TRACK_CC stays None and the buttons do nothing until the measurement is in (see below).
 import json
 import time
+import urllib.error
 import urllib.request
 
 import alsa_seq
@@ -84,6 +88,28 @@ def anzeige_text(ziel, feld, text):
 PAGE_SCHRITT = {106: -1, 107: 1}
 
 
+# Track left / right: the CCs are NOT known. `unbekannter_druck` logs every control that is none of the above once ("LC3: unknown control pressed on the DAW port:
+# channel .. CC .."); the measurement is one press of Track left and one of Track right, read from `journalctl --user -u cypherdj-pult`. Then TRACK_CC = (CC of
+# Track left, CC of Track right). Until then None: nothing is sent to the page server.
+TRACK_CC = None
+TRACK_ANZEIGE_S = 2.0   # how long the synth name stays up before the program of the new synth replaces it on the display
+
+
+def track_ccs():
+    """{CC: -1 / +1} of Track left / right as set in TRACK_CC, {} while they are not measured."""
+    if TRACK_CC is None:
+        return {}
+    links, rechts = TRACK_CC
+    return {links: -1, rechts: 1}
+
+
+def track_schritt(daten):
+    """-1 / +1 for a press of Track left / right (a CC with a value above 0, any channel, once TRACK_CC is known), else None."""
+    if len(daten) != 3 or (daten[0] & 0xF0) != 0xB0 or daten[2] == 0:
+        return None
+    return track_ccs().get(daten[1])
+
+
 def programm_schritt(daten):
     """-1 / +1 for a press of Page up / Page down (a CC with a value above 0, any channel), else None."""
     if len(daten) != 3 or (daten[0] & 0xF0) != 0xB0 or daten[2] == 0:
@@ -95,7 +121,7 @@ def unbekannter_druck(daten):
     """(channel, cc) of a pressed control that is neither an encoder, a numbered button nor a Page button, else None."""
     if len(daten) != 3 or (daten[0] & 0xF0) != 0xB0 or daten[2] == 0:
         return None
-    if daten[1] in ENCODER or daten[1] in TASTEN or daten[1] in PAGE_SCHRITT:
+    if daten[1] in ENCODER or daten[1] in TASTEN or daten[1] in PAGE_SCHRITT or daten[1] in track_ccs():
         return None
     return (daten[0] & 0x0F) + 1, daten[1]
 
@@ -105,6 +131,39 @@ def sende_programm(platz, schritt):
                                  method="POST", headers={"content-type": "application/json"})
     with urllib.request.urlopen(req, timeout=1.0) as r:
         r.read()
+
+
+def unbekannte_note(daten):
+    """(kind, channel, number) of a note-on or a program change from the device, else None: a Track button that answers with something other than a CC would be seen here."""
+    if len(daten) == 3 and (daten[0] & 0xF0) == 0x90 and daten[2] > 0:
+        return "note", (daten[0] & 0x0F) + 1, daten[1]
+    if len(daten) == 2 and (daten[0] & 0xF0) == 0xC0:
+        return "program change", (daten[0] & 0x0F) + 1, daten[1]
+    return None
+
+
+def sende_track(richtung):
+    """Steps the ring of synths on the page server (Track right = 1, left = -1) and returns its answer: {gewechselt, nr, von, name, graph, ...}."""
+    req = urllib.request.Request(SEITE + "/controller/fokus/schritt", data=json.dumps({"richtung": richtung}).encode(),
+                                 method="POST", headers={"content-type": "application/json"})
+    with urllib.request.urlopen(req, timeout=2.0) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def track_anzeige(antwort):
+    """The messages that name the synth now in front on the display for a moment: "SYNTH 2/5" over its name and its graph."""
+    kopf = f"SYNTH {antwort.get('nr')}/{antwort.get('von')}"
+    return _overlay(kopf, str(antwort.get("name") or ""), str(antwort.get("graph") or ""))
+
+
+def track_leer_anzeige():
+    """The display when the ring is empty (the page server answered 409): nothing was in front lately."""
+    return _overlay("SYNTH", "NONE YET", "TOUCH ONE")
+
+
+def _overlay(eins, zwei, drei):
+    return [anzeige_konfig(ANZEIGE_OVERLAY, ANZEIGE_DREI_ZEILEN), anzeige_text(ANZEIGE_OVERLAY, 0, eins),
+            anzeige_text(ANZEIGE_OVERLAY, 1, zwei), anzeige_text(ANZEIGE_OVERLAY, 2, drei), anzeige_konfig(ANZEIGE_OVERLAY, ANZEIGE_ZEIGEN)]
 
 
 def platz_von(lernen):
@@ -250,21 +309,45 @@ def hole_fokus():
         return json.loads(r.read() or b"{}")
 
 
-def lauf(stop, log, hole=hole_lernen, takt=1.0, schalte=sende_programm, fokus=hole_fokus):
+def lauf(stop, log, hole=hole_lernen, takt=1.0, schalte=sende_programm, fokus=hole_fokus, track=sende_track):
     """Runs until `stop` is set. Leaves DAW mode when the DAW port leaves its place and at the end."""
     seq = alsa_seq.Client("cypherdj-lc3")
     aus = seq.port_out("daw")
     ein = seq.port_in("daw_ein")   # the Page buttons are read here (the encoders and numbered buttons go to the kern directly)
     an, gesendet, platz, gemeldet = False, {}, None, set()
     geraet, bewegt, programm = {}, {}, None   # encoder CC -> the value the device holds / the time of its last move; the program shown last
+    track_bis = 0.0   # until then the synth name of a Track step is on the display: the program of the new synth waits
+    track_zeigt = False   # the name was put up and the program overlay has not replaced it yet
 
     def lies():
         """Reads what the device sent: encoder moves are noted, a Page press steps the program (True then), an unknown control is logged once."""
+        nonlocal track_bis, track_zeigt
         geschaltet = False
         for _port, daten in seq.receive():
             e = encoder_wert(daten)
             if e is not None:
                 geraet[e[0]], bewegt[e[0]] = e[1], time.monotonic()
+                continue
+            t = track_schritt(daten)
+            if t is not None:
+                if an and platz is not None:
+                    try:
+                        antwort = track(t)
+                        zeige = track_anzeige(antwort)
+                        geschaltet = True
+                    except urllib.error.HTTPError as e:
+                        zeige = track_leer_anzeige() if e.code == 409 else []
+                        if not zeige:
+                            log("LC3: track step not sent:", e)
+                    except (OSError, ValueError) as e:
+                        zeige = []
+                        log("LC3: track step not sent:", e)
+                    for n in zeige:
+                        seq.send(aus, n)
+                        time.sleep(0.002)
+                    if zeige:
+                        track_bis = time.monotonic() + TRACK_ANZEIGE_S
+                        track_zeigt = True
                 continue
             schritt = programm_schritt(daten)
             if schritt is not None and an and platz is not None:
@@ -278,6 +361,10 @@ def lauf(stop, log, hole=hole_lernen, takt=1.0, schalte=sende_programm, fokus=ho
                 if u is not None and u not in gemeldet:
                     gemeldet.add(u)
                     log("LC3: unknown control pressed on the DAW port: channel", u[0], "CC", u[1])
+                n = unbekannte_note(daten)
+                if n is not None and n not in gemeldet:
+                    gemeldet.add(n)
+                    log("LC3: unknown", n[0], "from the DAW port: channel", n[1], "number", n[2])
         return geschaltet
 
     try:
@@ -324,11 +411,14 @@ def lauf(stop, log, hole=hole_lernen, takt=1.0, schalte=sende_programm, fokus=ho
                         pr = programm_von(fokus(), platz)
                     except (OSError, ValueError):
                         pr = programm
-                    if pr is not None and pr != programm:
-                        for n in programm_anzeige(pr):
-                            seq.send(aus, n)
-                            time.sleep(0.002)
-                    programm = pr
+                    if time.monotonic() >= track_bis:   # not while the name of a stepped-to synth is up; the program of the new synth follows then
+                        if track_zeigt:   # the name is up on the overlay: the program is put up again even when it is the same as before (two synths with the same program)
+                            track_zeigt, programm = False, None
+                        if pr is not None and pr != programm:
+                            for n in programm_anzeige(pr):
+                                seq.send(aus, n)
+                                time.sleep(0.002)
+                        programm = pr
             # wait for the next round, reading the device meanwhile; a program step starts the next round at once (the LEDs and values follow the new table)
             ende = time.monotonic() + takt
             while not stop.is_set() and time.monotonic() < ende:

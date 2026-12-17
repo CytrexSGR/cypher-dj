@@ -70,7 +70,7 @@ test('fade out ends on exactly 0, no click; start cut and gain apply', async (t)
   for (let i = f.length / 2 - m + 1; i < f.length / 2; i++) assert.ok(Math.abs(f[i * 2]) <= Math.abs(f[(i - 1) * 2]), 'monotone to 0');
 });
 
-test('a kit that a project names is copied; the original stays', async (t) => {
+test('a kit that a project names is edited in place; the version the project saved is frozen first', async (t) => {
   const s = await stapel(t);
   const kit = path.join(s.kits, 'benutzt');
   schreibeKit(kit, { noten: [36], frames: 1000 });
@@ -78,10 +78,13 @@ test('a kit that a project names is copied; the original stays', async (t) => {
   fs.writeFileSync(path.join(s.projekte, 'p1', 'project.json'), JSON.stringify({ spuren: [{ geraet: { art: 'intern', name: 'kit', kit: 'benutzt' } }] }));
   const r = await s.post({ name: 'benutzt', pad: 36, ende_ms: 10 });
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.deepEqual([r.j.kopie, r.j.name, r.j.frames], [true, 'benutzt-2', 480]);
-  assert.equal(klang(kit, 36).frames, 1000);
-  assert.equal(klang(path.join(s.kits, 'benutzt-2'), 36).frames, 480);
-  assert.equal((await pruefeKitOrdner(path.join(s.kits, 'benutzt-2'))).ok, true);
+  assert.deepEqual([r.j.kopie, r.j.name, r.j.frames], [false, 'benutzt', 480]);
+  assert.match(r.j.fassung, /^benutzt-f[0-9a-f]{6}$/);
+  assert.equal(klang(kit, 36).frames, 480, 'the original is edited');
+  assert.equal(klang(path.join(s.kits, r.j.fassung), 36).frames, 1000, 'the frozen version keeps the saved sound');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.projekte, 'p1', 'project.json'), 'utf8')).spuren[0].geraet.kit, r.j.fassung);
+  assert.equal((await pruefeKitOrdner(path.join(s.kits, r.j.fassung))).ok, true);
+  assert.ok(!fs.existsSync(path.join(s.kits, 'benutzt-2')), 'the copy rule is gone');
 });
 
 test('refusals: unknown pad, unknown kit, nothing to do, empty cut, bad numbers', async (t) => {

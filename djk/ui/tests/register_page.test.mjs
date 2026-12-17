@@ -150,6 +150,14 @@ test('U6 the module list of a container view names the container letter; the DJ 
   assert.ok(!SICHTEN.find((x) => x.id === 'live').module.includes('deck/1'), 'live keeps showing no player container');
 });
 
+test('the LIVE view shows the module of the live recorder keys; the DJ and PRODUCTION views do not', async () => {
+  const { modulVon, SICHTEN } = await import('../public/register_view.js');
+  assert.equal(modulVon('aufnahme/rec').id, 'aufnahme');
+  assert.equal(modulVon('aufnahme/rec').name, 'Live recorder');
+  assert.ok(SICHTEN.find((x) => x.id === 'live').module.includes('aufnahme'));
+  for (const id of ['dj', 'production']) assert.ok(!SICHTEN.find((x) => x.id === id).module.includes('aufnahme'), `${id} does not show it`);
+});
+
 test('modules and views: a target belongs to a module by its path; a picked module or view keeps only its assignments', async () => {
   const { modulVon } = await import('../public/register_view.js');
   assert.deepEqual(['deck/2/eq/tief', 'pad/1/fader', 'erz/1/fader', 'erz/6/bk/3', 'fx/3/bk/4', 'xfader', 'spur/4/fader'].map((p) => modulVon(p).name),
@@ -234,7 +242,7 @@ test('zielZeilen: every learnable target of a module, free or with its owner; an
   assert.deepEqual(z.map((x) => x.label), ['Fader', 'Filter', 'Trim', 'PFL']);
   assert.deepEqual(zielZeilen(ZIELE, DATEN, { modul: 'deck/1', nurFrei: true }).map((x) => x.pfad), ['deck/1/filter', 'deck/1/trim'], 'free only');
   assert.deepEqual(z.map((x) => x.lernbar), [true, true, true, false], 'the switch is listed but not learnable');
-  assert.deepEqual(zielZeilen(ZIELE, DATEN, { modul: 'fx/3', namen: NA }).map((x) => [x.pfad, x.label, x.frei, x.geraet]), [['fx/3/bk/4', 'Sub 1', false, 'Akai LPD8'], ['fx/3/bk/5', 'Knob 5', true, '']]);
+  assert.deepEqual(zielZeilen(ZIELE, DATEN, { modul: 'fx/3', namen: NA }).map((x) => [x.pfad, x.label, x.frei, x.geraet]), [['fx/3/bk/4', 'Sub 1', false, 'Akai LPD8'], ['fx/3/bk/5', 'Param 5', true, '']]);
   assert.deepEqual(zielZeilen(ZIELE, DATEN, { filter: 'launch', namen: NA }).map((x) => x.pfad), ['deck/2/filter'], 'the text filter knows the owner');
   assert.deepEqual(zielZeilen(ZIELE, DATEN, { filter: 'sub 1' }).map((x) => x.pfad), ['fx/3/bk/4'], 'and the knob name');
   assert.deepEqual(zielZeilen(ZIELE, DATEN, { sicht: 'production' }).map((x) => x.pfad), ['master/pegel'], 'a view keeps its modules');
@@ -249,9 +257,9 @@ test('modulZaehler: one chip per module with how many targets are free; free onl
   assert.deepEqual(modulZaehler(alles, DATEN, { nurFrei: true }).map((x) => x.id), [], 'every target of deck/2 is assigned');
   assert.deepEqual(modulZaehler(ZIELE, DATEN, { sicht: 'live' }).map((x) => x.id), ['erz/6', 'fx/3', 'master']);
 });
-test('zielLabel: a knob name wins, a graph knob without one is "Knob n", other targets are put into words', () => {
+test('zielLabel: a knob name wins, a graph knob without one is "Param n", other targets are put into words', () => {
   assert.deepEqual(['deck/1/eq/tief', 'deck/1/komp/schwelle', 'deck/1/send/2', 'fx/1/rueckkopplung', 'master/pegel', 'xfader', 'erz/5/bk/12', 'spur/3/fader'].map((p) => zielLabel(p)),
-    ['EQ low', 'Comp threshold', 'Send 2', 'Feedback', 'Level', 'Crossfader', 'Knob 12', 'Fader']);
+    ['EQ low', 'Comp threshold', 'Send 2', 'Feedback', 'Level', 'Crossfader', 'Param 12', 'Fader']);
   assert.equal(zielLabel('erz/5/bk/12', 'Cutoff'), 'Cutoff');
 });
 test('geraeteZeilen: a place with a layout shows how many of its controls are free, the DAW port is noted', () => {
@@ -356,7 +364,7 @@ test('unnamed graph knobs: a free knob no graph names is left out on request, an
   const z = (o) => zielZeilen(ZIELE, DATEN, { modul: 'fx/3', namen: new Map(), ...o }).map((x) => x.pfad);
   assert.deepEqual(z({}), ['fx/3/bk/4', 'fx/3/bk/5']);
   assert.deepEqual(z({ namenlose: false }), ['fx/3/bk/4'], 'bk/5 is free and has no name');
-  assert.deepEqual(z({ namenlose: false, filter: 'knob 5' }), ['fx/3/bk/5'], 'a search reaches it');
+  assert.deepEqual(z({ namenlose: false, filter: 'param 5' }), ['fx/3/bk/5'], 'a search reaches it');
   const chip = (o) => modulZaehler(ZIELE, DATEN, o).find((x) => x.id === 'fx/3').anzahl;
   assert.deepEqual([chip({}), chip({ namenlose: false })], ['1 of 2 free', '0 of 1 free']);
 });

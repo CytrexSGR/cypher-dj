@@ -34,10 +34,10 @@ const schein = (deck) => ({
 const CONTAINER = ['deck/1', 'deck/2', 'pad/1', 'pad/2'];
 
 test('pure table: containerFrei by place type and loaded track; containerVonPfad; seqDeckFrei on container paths; oeffnet knows container strips only', () => {
-  assert.deepEqual(['track', 'seq', 'strudel', 'leer', 'loops', 'stems', 'maschine'].map((t) => containerFrei(t, false)), ['hoerschein', 'frei', 'frei', 'frei', 'frei', 'frei', 'frei']);
-  assert.equal(containerFrei('seq', true), 'hoerschein', 'F10 R2: a SEQ deck is free only while no track is loaded');
+  assert.deepEqual(['track', 'seq', 'strudel', 'leer', 'loops', 'stems', 'maschine'].map((t) => containerFrei(t, false)), ['frei', 'frei', 'frei', 'frei', 'frei', 'frei', 'frei']);
+  assert.equal(containerFrei('seq', true), 'frei', 'Andreas 2026-12-16: no fader lock for Cypher');
   assert.equal(containerFrei('strudel', true), 'frei');
-  assert.equal(containerFrei(undefined, false), 'hoerschein', 'no project places: the old deck rule');
+  assert.equal(containerFrei(undefined, false), 'frei', 'no project places: free too');
   assert.deepEqual(CONTAINER.map((p) => containerVonPfad(`${p}/fader`)), [1, 2, 3, 4]);
   for (const p of ['deck/3/fader', 'deck/4/trim', 'erz/1/fader', 'pad/1/eq/tief', 'spur/9/fader']) assert.equal(containerVonPfad(p), null, p);
   assert.equal(seqDeckFrei('pad/1/fader', new Set([3]), new Set()), true, 'place 3 is container C = pad/1');
@@ -51,10 +51,10 @@ test('pure table: containerFrei by place type and loaded track; containerVonPfad
 // one live server; the type of a place is set in the open project for each row (the guard reads the project places)
 const ZEILEN = [
   // type, path, container, expected for Cypher without any hearing check
-  ['track', 'deck/1/fader', 1, 'kein_hoerschein'],
-  ['track', 'deck/2/trim', 2, 'kein_hoerschein'],
-  ['track', 'pad/1/fader', 3, 'kein_hoerschein'],
-  ['track', 'pad/2/fader', 4, 'kein_hoerschein'],
+  ['track', 'deck/1/fader', 1, 'frei'],
+  ['track', 'deck/2/trim', 2, 'frei'],
+  ['track', 'pad/1/fader', 3, 'frei'],
+  ['track', 'pad/2/fader', 4, 'frei'],
   ['seq', 'deck/1/fader', 1, 'frei'],
   ['seq', 'pad/2/trim', 4, 'frei'],
   ['strudel', 'pad/1/fader', 3, 'frei'],
@@ -89,7 +89,7 @@ test('D3 table: container type x Cypher opening a closed strip without a hearing
   }
 });
 
-test('a SEQ deck is free only without a track on its player (R2): a loaded track on the player puts the strip back under the hearing check', async (t) => {
+test('a SEQ deck is free with and without a track on its player (Andreas 2026-12-16): a loaded track no longer puts the strip under a hearing check', async (t) => {
   const s = await echterServer(t, 'hr', 1);
   assert.equal((await s.post('/live/oeffnen', {})).code, 200);
   s.projekt().plaetze[0] = { typ: 'seq', gruppe: 'g-test' };
@@ -99,23 +99,23 @@ test('a SEQ deck is free only without a track on its player (R2): a loaded track
   assert.notEqual(s.o.deckStand(1), null, 'the track is loaded on player 1');
   const n0 = teile(s).length;
   const r = await regler(s, 'deck/1/fader', CYPHER);
-  assert.deepEqual([r.code, r.j.fehler], [409, 'kein_hoerschein'], JSON.stringify(r.j));
-  assert.equal(teile(s).length, n0);
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(teile(s).length, n0 + 1, 'part sent, no hearing check carried');
 });
 
-test('track: a valid Hörschein of player 3 opens container C; a Hörschein of player 1 does not', async (t) => {
+test('track: Cypher opens container C without any Hörschein, and with one (the server attaches none any more)', async (t) => {
   const s = await echterServer(t, 'hr', 2);
   assert.equal((await s.post('/live/oeffnen', {})).code, 200);
   assert.equal(s.projekt().plaetze[2].typ, 'strudel');
   s.projekt().plaetze[2] = { typ: 'track' };
   s.o.kern.uhr = { beat: 0, bpm: 128, mono_ns: 0 };
   s.o.hoerscheine['deck/1'] = schein(1);
-  const falsch = await regler(s, 'pad/1/fader', CYPHER);
-  assert.deepEqual([falsch.code, falsch.j.fehler], [409, 'kein_hoerschein'], 'the check of player 1 is not the one of container C');
+  const ohne = await regler(s, 'pad/1/fader', CYPHER);
+  assert.equal(ohne.code, 200, JSON.stringify(ohne.j));
   s.o.hoerscheine['deck/3'] = schein(3);
   const r = await regler(s, 'pad/1/fader', CYPHER);
   assert.equal(r.code, 200, JSON.stringify(r.j));
-  assert.equal(teile(s).at(-1).felder.hoerschein, 'ohr-3-t', 'the part carries the check of player 3');
+  assert.equal(teile(s).at(-1).felder.hoerschein, '', 'no hearing check is attached any more');
 });
 
 test("Andreas's hand is never gated, whatever the type of the place", async (t) => {

@@ -234,7 +234,7 @@ export function bindeKollektionen(ctx, opt = {}) {
     const id = e.target?.closest?.('[data-preset-id]')?.dataset.presetId;
     return postenVonPreset((ctx.presetListe?.() ?? []).find((x) => `${x.herkunft}/${x.geraet}/${x.slug}` === id));
   });
-  rechts(document.getElementById('geraete-browser'), (e) => postenVonGeraet(geraeteZeilen(katalog, leseAchse())[Number(e.target?.closest?.('[data-geraet-i]')?.dataset.geraetI)]));   // data-geraet-i counts in display order (grouped by the page-wide axis)
+  rechts(document.getElementById('geraete-browser'), (e) => postenVonGeraet(geraeteZeilen(katalog, leseAchse())[Number(e.target?.closest?.('[data-geraet-i]')?.dataset.geraetI)]));   // data-geraet-i is the index into the one fixed order of eintraege() (grouped by the page-wide axis), whatever the list shows
   ctx.kollektionenZeigen = async () => { await holeKatalog(); return lade(); };
   ctx.beimSichtwechsel.push((an) => { if (an && wurzel && wurzel.getClientRects?.().length !== 0) holeKatalog(); });   // hidden: the browser's COLLECTIONS section does its own reading
 }

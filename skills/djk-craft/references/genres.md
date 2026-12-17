@@ -110,6 +110,11 @@ for space between the hits.
 
 More: `rhythm.md` for interlocking percussion, `sequences.md` for the figure, `mix.md` for dry, clear levels.
 
+**Book check:** the snappy, controlled feel of minimal and tech house comes from cutting every instrument short, so that the sounds
+stay transient (flowing styles such as funky and French house let them run together). The techno book goes as far as a noise gate
+on every percussion channel, each set so a hit ends before the next one starts. Write the gap into the note length (`clip`
+below the step) before you reach for a gate. Source: Snoman 2025, house rhythms; techno ancillary instruments.
+
 ## G3: Dub techno
 
 **When:** "dub", "deep", "spacey", "chords with echo", "warm and slow".
@@ -162,6 +167,11 @@ chord echo alone; return with the kick. Change the chord every eight bars at mos
 **Pitfall:** reverb on the sub. It turns the low end to mud; keep the sub dry.
 
 More: `harmony.md` for chord choice, `mix.md` for sends and low end, `bass.md` for a slow sub.
+
+**Book check, form:** in most of this music there is no sectional contrast. The bass line or drum pattern of the first bars is
+likely to be there to the end, and new material is added to what plays instead of replacing it, so the shape comes from changing
+density. Plan the track as a density curve (`arrangement.md` A16) and read the "break by muting the kick" above as one dip in it,
+not as a new section. Source: DeSantis 2015, dub techno form.
 
 ## G4: Acid
 
@@ -323,6 +333,22 @@ the change was too large.
 **Pitfall:** adding a lead to make it "more". The repetition is the lead.
 
 More: `sequences.md` for the figure and its variations, `rhythm.md` for three against four, `arrangement.md` for slow change.
+
+**Book check:**
+
+- Techno is not harmonically driven. Pitched sounds are few, each limited to a few repeating notes, the lines are riff-like, and each
+  line seems to be conceived on its own and then combined with others that are mostly consonant; any tonal movement is set up in
+  a bar or two and then repeated for most of the track. That is the card's "the repetition is the lead". Source: Butler 2006,
+  harmony and melody in techno.
+- The bass line is the pitched loop that best marks the 8 and 16 bar spans, so a one-note change in it reads as a phrase boundary.
+  Source: Butler 2006, hypermeter and bass lines.
+- The simplest bass in the book is two quarter notes at two pitches, a half-bar loop that plays against the one-bar drum loop (a
+  polyrhythm), and it rarely goes longer than half a bar. Source: Snoman 2025, techno bass.
+- A second classic is the nervous sine bass: two low sine notes that overlap (C1 against D1, say) and make a slight warble from the
+  phase relation. It needs a polyphonic graph, and the low band must stay mono (X8). Source: Snoman 2025, techno bass.
+- Movement in the sound: the book modulates the open hat's low-pass over three bars and the closed hats over a different count of
+  bars, odd counts on purpose, so the changes never land on the downbeat of the four-bar structure (`motion.md` M37).
+  Source: Snoman 2025, techno hi-hats.
 
 ## G7: Industrial techno
 
@@ -604,6 +630,21 @@ line? If yes, it works.
 
 More: `bass.md` for walking and funky bass, `harmony.md` for progressions, `rhythm.md` for swing.
 
+**Book check (Snoman 2025, house):**
+
+- The drive of house comes from a small timing push: the kick stays dead on every beat and the clap or snare sits a few ticks off the
+  grid (R6, the microtiming paragraph). Percussion except the kick swings at 60 to 70 percent on the 1/16 grid.
+- The bass is the groove together with the kick. Funky, French and disco house borrow the disco bass: the walking line or the minor
+  pentatonic with the sixth and seventh as leading tones (B5). Deeper and tech styles strip it back: longer notes, and a line that
+  resolves over 16 bars instead of two, with pitches closer together the more serious the style.
+- The bass and the lead trade complexity: where the bass is a funky groove, the instruments over it stay simple; a plain bass leaves
+  room for a busier lead. This supports the pitfall above.
+- Hats: a short delay (1/16 or 1/8) is common, and to keep it from clouding the rhythm the book ducks the echoes with a compressor
+  on the delay bus keyed by the dry hats (2:1), so the echoes sound only in the gaps.
+- Percussion beyond the kit (congas, toms, shakers) sits on syncopated grid positions or plays hemiola and polymeter (R30).
+- Deep house is the darker side: deep bass lines under atmospheric jazzy chords. Tech house leans to techno: intricate beats and sub
+  basses with house stabs.
+
 ## G12: Filter house (French house)
 
 **When:** "filter house", "French house", "disco loop", "sweep", "pumping", a loop that opens and closes.
@@ -676,7 +717,7 @@ which element you add. Dub over a techno kick at 120 BPM is G3, not this card.
 - Build order: bass, drums, skank, bubble, then horns and melody.
 - Instruments that fit: bass `synth-mono`, skank `synth-poly`, bubble `keys-organ`. Look up horns with `graphen`. In one
   session `graphen {text: "horn"}` found nothing on that instance; `lead-poly` (a "brassy poly lead") is the closest graph
-  and reads as a section on a free stream `erz/5..7`. A shaker (`percussion-shaker`) or a conga (`percussion-conga`) on a
+  and reads as a section on a free stream (`erz/5`, 6, 7, 9 or 10). A shaker (`percussion-shaker`) or a conga (`percussion-conga`) on a
   free stream is the drive the one drop lacks.
 
 **Play:**
@@ -874,6 +915,27 @@ tried, so do not expect the frame to carry it.
 
 More: `bass.md` B15 for long notes under fast drums, `rhythm.md` R3 for the hat ladder and R10 and R11 for broken kicks and fills, `arrangement.md` A7 and A20.
 
+**Book check (Snoman 2025, drum and bass):**
+
+- **The open snare question.** The book puts the main snare of the 2-step on beats two and four of the bar (steps 5 and 13), with
+  ghost snares dancing around it and the kick landing on and off the beat; a good start in the book is a further kick an eighth
+  before the snare on beat four (step 11). In the same passage it once says "first and third", so the text is not consistent with
+  itself, and it also calls the kick and snare rhythm half-time, like dubstep, with the hats and percussion at 170 BPM and above
+  supplying the speed. The card's snare on step 9 is a played choice, not the book's default: offer steps 5 and 13 as the first
+  variant, and say which one you played.
+- Tempo and key: 165 to 185 BPM, often 172 or 175; any scale, with A minor, G minor, F major and G major common; 4/4 almost always.
+- The drum loop's weight trades with its speed: a more complex drum rhythm makes the music feel faster, so keep the loop plain when
+  the tempo is high and let it be busier when the tempo is lower. Busy hats or percussion on top of a plain kick and snare frame is
+  the usual answer (the card does this).
+- The book builds the loop from a sampled break whose low end is rolled off, so only the top of the snare and the upper percussion
+  remain, and lays a synthesised or sampled kick and snare on it in the 2-step pattern. A snare from another genre, pitched up or
+  down, gives the forced-pitch character; a low-cut or a notch in the mids cleans it.
+- Bass: notes of a quarter, half or whole length at the drum tempo, sometimes across the bar line. The movement comes from a filter or
+  pitch modulation, not from more notes (B15). A triangle wave is the book's starting point for the deep bass: amplitude attack at zero,
+  decay raised until the motif has a rhythm, and a pitch envelope of a couple of cents with slow attack and medium decay for a slight
+  bend. A sine sub with instant attack sits under it. Wavetable basses are also common: two wavetables mixed, with an envelope or LFO on
+  the table position, the filter and the pitch (K23 for the instrument).
+
 ## G15: Ambient and drone
 
 **When:** "ambient", "drone", "pad piece", "meditative", "space", "no beat", "something to float on", a break that should stretch
@@ -998,13 +1060,10 @@ hard attack (K7), a pad that plays the drone's root in its own octave (mud), and
 from once in four bars to once a bar, then to every beat; tempo comes last (`arrangement.md` A20). Landing in dub techno (G3) is
 the shortest way, because it keeps a held chord, a drone-like bass and a long reverb.
 
-**Status:** the blocks were played on a silent test instance (streams 1 to 3 and the Baukasten streams 5 to 7, tempo 70) and
-measured, not heard by a human. Every block ran without error and without `hinweise`; `clip` did nothing on a live stream when
-this card was measured (the notes were still held: drone and pad median within 3 dB of the maximum); it shortens the note there
-now, so the drone and the pad ring for `clip` times their step. A pattern written mid-round starts
-sounding only at its next note onset, which for the drone is up to eight bars later. Peaks on streams 2 and 3: drone, pad and
-line within 1 dB of each other; the kick at velocity 0.45 about 10 dB under them. The drone put its energy between 63 and 125 Hz and the
-pad sat above 160 Hz. `jam` and `mischung` were not run. The preset notes above say the same of the sounds: measured, not heard.
+**Status:** played at 70 BPM on a test instance and measured, not heard by a human. Drone, pad and line peak within 1 dB of each other,
+the kick at velocity 0.45 about 10 dB under them; the drone puts its energy between 63 and 125 Hz, the pad sits above 160 Hz. `clip` sets
+how long drone and pad ring (`clip` times their step). A pattern written mid-round starts at its next note onset, which for the
+drone is up to eight bars later.
 
 More: `harmony.md` H8 (common tones), H9 (few chords) and H11 (a pad under the track), `sound.md` K7 (pads) and K23 (the reverbs
 and grain instruments), `motion.md` M4, M13 and M15 for rides and taking away, `mix.md` X9 for the reverb on sends,
@@ -1156,7 +1215,7 @@ snare the lateness first. Trap with a kick on 1 and 3 and hats on sixteenths all
 808 whose long notes overlap another bass or whose pitch sits at a note that is not in the key. The two sub-styles are different
 frames: do not put the late boom bap snare in the trap kit.
 
-**Status:** written from the conventions of the genre; the blocks were played on a silent test instance and measured (no error, no `hinweise`, level on every stream, one key; `status.taub` listed `clip` on the bass and chord streams at that time; it no longer does, `clip` shortens the note there now), not heard by a human.
+**Status:** written from the conventions of the genre and played on a test instance (level on every stream, one key); not heard by a human.
 
 More: `rhythm.md` R6 for swing and R18 for the lazy backbeat, `bass.md` B9 for roots and B11 for note length against the kick,
 `harmony.md` H5 for seventh chords and H10 for stabs, `sound.md` K3 for the sub, `arrangement.md` A20 for the move between genres.
@@ -1178,9 +1237,9 @@ a tune to carry rather than a groove to ride. The form is the point: sections th
 
 **Play:** the four blocks below are the verse; the fifth is the chorus top line over the same chords and bass.
 
-As streams, the kit goes on stream 1 and the bass on stream 2. The chords and the top line cannot share stream 3, so give the chords
-a graph (`keys-piano` on `erz/5`) and the top line another (`lead-mono` on `erz/6`), raise their faders, and send the chorus top line
-to the same stream as the verse one. `clip` sets the length of a note on an instrument stream too: the notes ring for `clip` times their step. A graph stream measures far hotter before its fader than the kit and the Surge streams, so start the top
+As streams, the kit stays on stream 1 and the bass takes stream 2. Every other part gets a stream of its own with its own graph
+(`graph {kanal: "erz/<n>", name}`): the chords `keys-piano` on `erz/5`, the top line `lead-mono` on `erz/6`; free streams are 5, 6, 7, 9
+and 10. Raise their faders, and send the chorus top line to the same stream as the verse one. `clip` sets the length of a note on an instrument stream too: the notes ring for `clip` times their step. A graph stream measures far hotter before its fader than the kit and the Surge streams, so start the top
 line fader low and read `pegel` (see the status line).
 
 ```strudel
@@ -1293,13 +1352,10 @@ bigger than the verse without being louder by much?
 house track with a piano, and the human will say "boring". Change the section at 8 bars, give the chorus its own top line, and
 let the drums stay small in the verse. A second pitfall: a busy drum part under a sparse top line; pop drums serve the song.
 
-**Status:** played on a silent test instance at 108 BPM and measured, not heard by a human. All five blocks landed with empty
-`hinweise` and no error; the kit block and the three note blocks reported no deaf field. Every kit sound the card uses (bd, sd, hh, oh, ht, mt, lt, cp, cr) gave level on stream 1. `harmonie` with `G D Em C`
-answers G major. Levels at the peak, after the faders (kit, bass, chords, top line): about -15, -22, -17 and -16 dB, so the four
-parts sit within 7 dB. By the median the top line (`lead-mono`, fader at -8) lay about 16 dB above the kit and 27 dB above the
-`keys-piano` chords, because a held lead against decaying piano hits has no gaps: lower its fader before you trust the balance. The
-hat velocity of the first version (`"0.5 0.3"`) measured as a loud first half and a quiet second half of the bar and is now
-`"[0.5 0.3]*4"`. No pitch, tempo feel or timbre was judged.
+**Status:** played at 108 BPM on a test instance, not heard by a human. At the peak the four parts (kit, bass, chords, top line) sit within
+7 dB (about -15, -22, -17 and -16 dB). By the median the top line (`lead-mono`, fader at -8) lay about 16 dB above the kit and 27 dB above
+the `keys-piano` chords, because a held lead against decaying piano hits has no gaps: lower its fader before you trust the balance. The
+hat velocity is written `"[0.5 0.3]*4"`; `"0.5 0.3"` reads as a loud first half bar and a quiet second.
 
 More: `harmony.md` for chord loops and voicings, `sequences.md` for top lines and counter lines, `rhythm.md` for the backbeat
 and fills, `arrangement.md` for sections and transitions, `motion.md` for rides between sections.
@@ -1424,17 +1480,15 @@ and say that you did.
 **Check:** `jam {}` shows `periode_takte: 8`. Read the snare steps in the text: 5 and 13 (or 9 if you moved them). `mischung`
 with `ziel` `techstep` is the nearest curve for this tempo and weight; a liquid mix has softer highs, so a reading below the
 curve in the top bands is expected. It is a direction only. `pegel` of the sub against the Rhodes: the sub is felt, not louder
-than the chords. With the default Surge patches of a test instance the sub read about 4 dB above the Rhodes (median of `strom/2` -3.5 dB, `strom/3` -7.8 dB, both faders at -6), so lower `erz/2/fader` by about 4 dB first. Listen for whether you can hum the top of the Rhodes line; the sub should move with the chords and not
+than the chords. With the default Surge patches the sub read about 4 dB above the Rhodes (median of `strom/2` -3.5 dB, `strom/3` -7.8 dB, both faders at -6), so lower `erz/2/fader` by about 4 dB first. Listen for whether you can hum the top of the Rhodes line; the sub should move with the chords and not
 against them.
 
 **Pitfall:** a hard reese or a loud snare on this frame: it turns the card back into G14. And a Rhodes that plays only on the
 kick steps (1 and 11): the bar goes stiff and the roll is gone. Keep the hits on 7 and 12.
 
-**Status:** the four blocks were played on a silent test instance at 174 BPM and measured, not heard by a human. All four
-land without error and with empty `hinweise`; every kit sound (bd, sd, hh, oh, cr) gives level on its own. The drums
-(stream 1) show no deaf field. The sub (stream 2), the Rhodes and the pad (stream 3) show no deaf field: `clip` sets the
-length of a hit on a live stream too, as a share of its step in the pattern, which holds the chord. A live stream has three slots, so the pad replaces the Rhodes on stream 3;
-both together need the pad on stream 5 through a Baukasten graph (without a graph stream 5 is silent) or a jam track. All
-blocks sit in F minor. The preset names come from the factory register; how they sound in this key is not heard.
+**Status:** played at 174 BPM on a test instance, not heard by a human; all blocks sit in F minor. `clip` sets the length of a hit on a live
+stream too, so the pad holds the chord. Pad and Rhodes are two parts on two streams, each with its own graph: the Rhodes on stream 3
+(`keys-electric-piano`), the pad on a free stream such as 5 (`pad-atmosphere`); when the streams are full, `machines.md` N2. The preset
+names come from the factory register; how they sound in this key is not heard.
 
 More: `harmony.md` H20 for four- and five-note chords that rotate, `bass.md` B15 for long notes under fast drums and B16 for kick and bass on separate steps, `rhythm.md` R3 for the hat ladder and R10 and R11 for broken kicks and fills, `sound.md` K25 for graph choices, `arrangement.md` A7 and A22.

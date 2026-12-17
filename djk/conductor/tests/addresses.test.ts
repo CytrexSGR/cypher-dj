@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ADRESSEN as VERTRAG } from '../../contract/osc_addresses.ts';
 import { ADRESSEN, baue, liesUndDekodiere } from '../src/addresses.ts';
+import { lies } from '../src/osc.ts';
 import { GENUTZT, NICHT_INS_JOURNAL } from '../src/ereignisse.ts';
 
 test('die Tabelle kommt vollständig aus djk/contract/osc_addresses.ts (Typen ohne Komma, gleiche Felder)', () => {
@@ -75,4 +76,14 @@ test('4a: /e/ins_gr (up to 12 stages x 20 Hz) is in the table and stays out of t
   assert.ok(NICHT_INS_JOURNAL.has('/e/ins_gr'));
   assert.equal(NICHT_INS_JOURNAL.has('/e/luecke'), false);   // negative control: a journal fact is not excluded
   assert.ok(GENUTZT.includes('/e/ins_gr'));
+});
+
+test('S5: an address with a repeating group (/k/live/pads) carries the tail; an empty tail clears; a broken tail is refused', () => {
+  const kopf = { id: 7, quelle: 'andreas', port: 2, kanal: 10 };
+  const leer = baue('/k/live/pads', kopf);
+  assert.equal(lies(leer).typen, 'hsii');
+  const voll = lies(baue('/k/live/pads', { ...kopf, schwanz: [36, 5, 36, 37, 6, 60] }));
+  assert.equal(voll.typen, 'hsiiiiiiii');
+  assert.deepEqual(voll.werte.slice(4), [36, 5, 36, 37, 6, 60]);
+  assert.throws(() => baue('/k/live/pads', { ...kopf, schwanz: [36, 5] }), /Vielfaches von 3/);
 });

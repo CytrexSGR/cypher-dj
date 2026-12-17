@@ -55,7 +55,7 @@ export function baueBoxenAbschnitt(host) {
       const r = el('div', 'b-zeile b-box');
       r.append(el('span', 'b-text', b.text));
       for (const k of LADE_PLAETZE) {
-        const t = el('button', 'b-taste', k.text);
+        const t = el('button', 'b-taste tb tb-klein', k.text);
         t.type = 'button'; t.title = `Copy this box onto place ${k.text.slice(5)} (patterns and strips)`;
         t.addEventListener('click', (e) => { e.stopPropagation(); t.disabled = true; ladeBox(host, b, k.platz).finally(() => { t.disabled = false; }); });
         r.append(t);

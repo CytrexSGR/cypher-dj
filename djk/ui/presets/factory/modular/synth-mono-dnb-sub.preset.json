@@ -5,7 +5,7 @@
  "geraet": "baukasten",
  "graph": "synth-mono",
  "werte": {
-  "knob1": 0.207,
+  "knob1": 0.29888,
   "knob2": 0.05,
   "knob3": 0.071,
   "knob4": 0.412,
@@ -13,7 +13,7 @@
   "knob6": 0.128,
   "knob7": 0.5,
   "knob8": 0.0,
-  "knob9": 1.0,
+  "knob9": 0.28571,
   "knob10": 0.0,
   "knob11": 0.5,
   "knob12": 0.5,
@@ -59,7 +59,7 @@
  "tags": [
   "synth-mono"
  ],
- "notiz": "Measured by level and pitch on render, not yet heard (2026-11-11).",
+ "notiz": "Measured by level and pitch on render (2026-11-11); auditioned by the owner 2026-12-16 (Hoerbank). Überarbeitet 2026-12-16 nach Hörbank (gewollt, nicht gekonnt): Sub-Oktave (Sinus eine Oktave unter den Noten A1/F1) dominiert mit 84 % der Energie bei 15-40 Hz: unhörbar tief und leise, die eigentliche Basstonhöhe geht darunter verloren -> Sub-Pegel 0,70 -> 0,20, Cutoff 130 -> 220 Hz (Dreieck-Grundton kommt durch).",
  "angelegt": "2026-11-11T00:00:00.000Z",
- "geaendert": "2026-11-11T00:00:00.000Z"
+ "geaendert": "2026-12-16T16:00:00.000Z"
 }

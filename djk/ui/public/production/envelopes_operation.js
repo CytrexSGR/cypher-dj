@@ -9,9 +9,9 @@ import { rasterBeats, beatsProTakt } from './timeline.js';
 
 const GERUEST = `<div class="p-hk-leiste">
   <select data-h="ziel" title="${HK_TEXT.ziel_titel}" aria-label="${HK_TEXT.ziel_titel}"></select>
-  <button data-h="verknuepft" aria-pressed="true" title="${HK_TEXT.verknuepft_titel}">${HK_TEXT.verknuepft}</button>
+  <button data-h="verknuepft" class="tb" aria-pressed="true" title="${HK_TEXT.verknuepft_titel}">${HK_TEXT.verknuepft}</button>
   <label title="${HK_TEXT.loop_titel}">${HK_TEXT.loop} <input data-h="loop" inputmode="decimal" autocomplete="off" size="5"></label>
-  <button data-h="weg" title="${HK_TEXT.weg_titel}">${HK_TEXT.weg}</button>
+  <button data-h="weg" class="tb" title="${HK_TEXT.weg_titel}">${HK_TEXT.weg}</button>
   <span class="p-roll-hilfe">${HK_TEXT.hilfe}</span>
 </div>
 <canvas class="p-hk-canvas" data-h="canvas" tabindex="0" aria-label="${HK_TEXT.reiter_hk}"></canvas>`;

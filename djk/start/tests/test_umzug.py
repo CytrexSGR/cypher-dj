@@ -448,6 +448,17 @@ def test_einrichten_nur_neu_legt_link(welt):
     assert (welt.alt("projekte") / "erstes" / "project.json").read_text() == "{}"
 
 
+def test_einrichten_art_ohne_alten_ort(welt):
+    # A kind with no old place (alt "", e.g. mitschnitte) whose new folder holds files: nothing to link, no crash.
+    arten = [a for a in umzug.ablage.arten() if not umzug.ablage.orte(a, None)["alt"]]
+    assert arten
+    for a in arten:
+        n = umzug.ablage.orte(a, None)["neu"]
+        os.makedirs(n, exist_ok=True)
+        open(os.path.join(n, "x.wav"), "w").close()
+    assert umzug.main(["einrichten", "--still"]) == 0
+
+
 def test_einrichten_beide_warnt(welt, capsys):
     a, n = baum(fuelle(welt.alt("presets"))), baum(fuelle(welt.neu("presets")))
     assert umzug.main(["einrichten", "--still"]) == 0
