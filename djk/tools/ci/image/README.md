@@ -49,6 +49,7 @@ Test-only programs of suite `cdj` (`djk/cdj/tests/fremd.mjs`), installed as sepa
 
 - Strudel sources: `$CI_STRUDEL` (default `~/strudel` on the runner host), mounted read-only at `/home/bau/strudel`. The generator and the suites that start it fail with `ERR_MODULE_NOT_FOUND` without it.
 - Model weights: `$CI_GEWICHTE` (default `~/cypherdj-ci/gewichte`), see above.
+- UI font: `$CI_SCHRIFTEN` (default `~/cypherdj-ci/schriften`, eight Noto Sans files, 4 MB), mounted read-only under `/usr/share/fonts/cdjci-noto`. The image has only DejaVu and Liberation, so `system-ui` resolved to DejaVu Sans (about 10 % wider than the Noto Sans of the dev machines) and five page tests pinned in pixels went red in CI only (2026-12-17). `im_container.sh` fills the folder from the host's `fonts-noto-core` when it is missing; `djk/ui/tests/schrift_like_entwicklung.test.mjs` names the cause if the font is wrong again. The image is not changed for this on purpose: a new image id starts a cold cargo target volume.
 
 ## Volumes on the runner host
 

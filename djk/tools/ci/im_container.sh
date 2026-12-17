@@ -7,6 +7,7 @@
 # directory of the command. The container is removed afterwards and capped at CI_MEMORY (default 8g) of memory.
 # CI_PIDS caps the processes and threads of the container (podman --pids-limit, default 32768: podman's own default of 2048 is far too low for the gate, see below).
 # CI_CPUS caps the CPUs of the container (podman --cpus; unset: no cap). Parallel containers (ruhig_pakete.sh) use it so one cannot take the machine.
+# CI_SCHRIFTEN: folder with the Noto Sans files, mounted as the UI font (block "The UI font" below).
 # If the host has a CDI description of an NVIDIA GPU (/etc/cdi/nvidia.yaml) the GPU is passed in (CI_GPU=0 turns that off).
 # Compiler and cargo caches are named volumes (cdjci-*), /dev/shm is CI_SHM (default 12g: the tests keep their instance folders there).
 # The cargo target folder of the instruments workspace is a volume too, cdjci-cargo-target-<image id>: the name carries the id of the image, so a
@@ -37,6 +38,20 @@ G=${CI_GEWICHTE:-$HOME/cypherdj-ci/gewichte}
 STR=()
 S=${CI_STRUDEL:-$HOME/strudel}
 [ -d "$S" ] && STR=(-v "$S:/home/bau/strudel:ro")
+# The UI font. The page uses `system-ui, sans-serif` and the page tests pin pixels (type chips 366 px, track rows, lane geometry), measured on the dev machines where
+# that resolves to Noto Sans. The image has only DejaVu and Liberation (fonts-dejavu-*, Chrome's dependency), so there it resolves to DejaVu Sans, about 10 % wider:
+# five page tests were red in CI and green on every dev machine (2026-12-17: chips 401 px instead of 366, the arrangement body squeezed to 64 px so the second lane
+# was out of reach of the pointer). The Noto Sans files (four styles plus Math and Symbols: the page's arrows and operators fall back to them on a dev machine, and a different fallback font moved the
+# transport row by a few px, enough to wrap its error text) are mounted read-only into the container, where fontconfig finds them under /usr/share/fonts.
+# CI_SCHRIFTEN (default ~/cypherdj-ci/schriften) holds them; when it is missing it is filled from the host's own fonts-noto-core (the files are byte-identical on
+# the dev machines and the runner). Changing the image instead would give a new image id and with it a cold cargo target volume (hours), so the image stays.
+SCH=()
+SD=${CI_SCHRIFTEN:-$HOME/cypherdj-ci/schriften}
+if [ ! -s "$SD/NotoSans-Regular.ttf" ] && [ -s /usr/share/fonts/truetype/noto/NotoSans-Regular.ttf ]; then
+  mkdir -p "$SD" && cp -f /usr/share/fonts/truetype/noto/NotoSans{-Regular,-Bold,-Italic,-BoldItalic,Math-Regular,Symbols-Regular,Symbols-Bold,Symbols2-Regular}.ttf "$SD"/ 2>/dev/null || true
+fi
+if [ -s "$SD/NotoSans-Regular.ttf" ]; then SCH=(-v "$SD:/usr/share/fonts/cdjci-noto:ro")
+else echo "im_container: WARNING no Noto Sans (CI_SCHRIFTEN=$SD): the page tests measure with DejaVu Sans and five of them fail" >&2; fi
 # Cache volume of the target folder, named after the image id (not the tag: `latest` moves). Without an id (stub, odd podman) a fixed suffix.
 IH=$(podman image inspect --format '{{.Id}}' "$IMAGE" 2>/dev/null | head -n 1 | sed 's/^sha256://' | tr -cd 'a-f0-9' | cut -c1-12)
 IH=${IH:-noid}
@@ -62,7 +77,7 @@ WAECHTER=$!
 # podman gives a container 2048 pids (processes AND threads) unless told otherwise. One headless Chrome holds about 190 of them idle (measured on the runner: 6 Chromes = 1155,
 # 12 = 2024), and the pool runs 8 page test files plus 11 page shards side by side in this one container: at the limit pthread_create / fork fail with EAGAIN in whatever starts
 # a thread next (numpy import: KeyboardInterrupt, rustc: ICE in codegen, ffmpeg, node, Chrome itself), so unrelated suites go red (CI 265). Memory (--memory) is the real cap.
-podman run --rm --init --userns=keep-id --memory "$MEM" --memory-swap "$MEM" --pids-limit "${CI_PIDS:-32768}" --shm-size "${CI_SHM:-12g}" "${CPUS[@]}" "${GPU[@]}" "${GEW[@]}" "${STR[@]}" \
+podman run --rm --init --userns=keep-id --memory "$MEM" --memory-swap "$MEM" --pids-limit "${CI_PIDS:-32768}" --shm-size "${CI_SHM:-12g}" "${CPUS[@]}" "${GPU[@]}" "${GEW[@]}" "${STR[@]}" "${SCH[@]}" \
   --name "$NAME" --ulimit nofile=65536:65536 \
   --sysctl net.ipv4.ip_local_reserved_ports=47000-60999 \
   -e CDJCI_CONTAINER=1 -e CDJCI_REPO_FIXED=/home/bau/repo -e "CDJCI_REPO_REAL=$REPO" -e "CCACHE_BASEDIR=$REPO" -e CCACHE_NOHASHDIR=1 \

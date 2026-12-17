@@ -7,11 +7,27 @@ every change it makes to a project is one undo step. You keep the last word.
 Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), since 19 September 2026. See
 [Who builds it](#who-builds-it).
 
-> **Status: 1.0.** It runs on Linux with PipeWire. The package for Ubuntu 24.04 and 26.04 was installed from scratch
-> and started on a fresh machine of each before the release (6 December 2026, without a real audio device); the studio
-> itself is used on one machine. Details and limits: [Known limits](#known-limits).
+> **Status: 1.1** (17 December 2026). It runs on Linux with PipeWire. Before the release the package was installed from
+> scratch on a fresh machine of Ubuntu 24.04 and of 26.04 and started there: demo, sound from Strudel, RB-338 and a Baukasten
+> instrument, the tour through the agent tools, stop (without a real audio device). The studio itself is used on one machine.
+> Details and limits: [Known limits](#known-limits).
 
 ![Overview: a collage of the DJ view, STUDIO, PRODUCTION, TRACKER, a Cypher Modular device page and the media library](docs/screens/overview.png)
+
+## In the box
+
+- 4 decks, 3 Strudel pattern channels (up to 8 streams), 2 loop decks, a SEQ pattern deck and 8 STUDIO instrument tracks, on one clock.
+- 5 groove machine types: RB-338, TAKT-16, LOWLINE, RAWLINE and a free box, with live play-in quantised from 1/4 to 1/32.
+- The Strudel machine: a drum rack behind Strudel stream 1, with a sound per hit, kits that swap while the groove runs and pad recording into the pattern.
+- An arrangement of up to 128 tracks, 16 group tracks and 8 returns.
+- 512 factory presets for our own devices, 464 of them Cypher Modular graphs, built from 81 block types.
+- Instruments: Mono Synth, Poly Synth, Neuro Bass, Kraken, Greif, Hydra, Sylphe, Phoenix, Golem, Drums 909, Drums 808, Drum Synth, Kick
+  Synth, the five groove machines, a sampler and multisample instrument, and two slots of Surge XT.
+- Effects: Cypher EQ, Cypher Hall, Cypher Comp, Cypher Saturation (also as VST3), Cypher Remix, a limiter, a tempo-synced delay,
+  Filterbox and more effect graphs. Third-party VST3 and LV2 plug-ins run through Carla.
+- Controllers: Traktor Kontrol S8, Maschine MK2, Akai APC20, Novation Launch Control 3, Akai LPD8, any class-compliant MIDI
+  controller, and a tablet in your home network as a touch view.
+- 8 skills with 184 cards, a Hermes profile, 6 journeys and a spectrum analyser of 29 bands.
 
 ## Install
 
@@ -49,17 +65,26 @@ puts named cues into the free pads. The Traktor Kontrol S8 is a lab; an Akai APC
 
 **Play a live set.** Four tracks of eight cells in a loop deck that launch on a grid and form scenes, three live-coded pattern
 channels ([Strudel](https://strudel.cc), and up to five more streams for Cypher Modular graphs) and a SEQ pattern deck with lanes of notes, values and drawn curves, all on one sample clock.
+Stream 1 has its own drum rack, the Strudel machine: every hit of the pattern can carry its own pan, filter, envelope, pitch and
+sends on the pad, the kit swaps while the groove runs, and the pads of a controller record into the pattern, quantised.
 Cypher Remix is a beat-synchronous remix station on the third FX unit.
 [Journey 2](docs/journeys/j2-live-set.md): loops, a Strudel pattern, a SEQ pattern and scenes without a dropout.
 
 ![The loop deck](docs/screens/loop-deck.png)
 
+![The Strudel machine: the drum rack of stream 1 with its pad grid](docs/screens/drum-rack.png)
+
+**Groove machines.** Five machine types run on the same clock: RB-338, TAKT-16 (16 tracks of 16 steps with trig conditions),
+the bass machines LOWLINE and RAWLINE, and a free box. A cell of RB-338, TAKT-16, LOWLINE and RAWLINE runs at 1/16 or 1/32, and every machine records what you play
+through one play-in engine with grid, strength, swing, count-in and QUANT LAST.
+
+![TAKT-16 with its 16 tracks and the sound of the selected track](docs/screens/machine-takt16.png)
+
 **Make a song in PRODUCTION.** An arrangement with up to 128 tracks: audio and MIDI clips, piano roll, warp, automation, MIDI FX
 (arpeggiator, chord, scale, velocity, chance and a groove section), groups, returns, inserts, sidechain
 and an ANALYZE window for any track, group, return or the master. The same project is also shown as tracker rows. [Journey 3](docs/journeys/j3-production.md): an empty project to
 a WAV file. LINK and CLOCK in the top bar lead the tempo of other programs and devices. They, the tempo map (up to 31 entries)
-and the TAKT-16 and RB-338 groove machines were added after the journeys were written. They are part of 1.0 and covered by their
-own tests, not by a journey.
+and the groove machines were added after the journeys were written. They are covered by their own tests, not by a journey.
 
 ![PRODUCTION with an arrangement](docs/screens/production-view.png)
 
@@ -107,19 +132,6 @@ connect an agent, see what it can do, take a control back, Stop Cypher.
 - What is inside: synth parts are Baukasten graphs and a frozen lead, the voices were generated locally with a speech model, the hook was generated with a music model, and the vocal chops are cut from our own voice takes. Every file is listed in `PROVENANCE.md` inside the zip, with its origin and whether it ships raw or rendered.
 - Third-party samples (the drum kit and a choir library) are not shipped as sample files. The drum kit is summed into one Drum Bus track and the choir and breath samples are rendered into one Vox Atmos track, both as audio of the musical part. A silent Duck Key track (a generated sine, never heard) only triggers the bass compressor. A render still contains the sound of the hits as played in the song, so it is part of this recording, not a sample pack.
 - Built with Fish Audio (the spoken voices). Its community license applies to the voice files: no training of speech models on them, no imitation of real persons.
-
-## In the box
-
-- 4 decks, 3 Strudel pattern channels (up to 8 streams), 2 loop decks, a SEQ pattern deck and 8 STUDIO instrument tracks, on one clock.
-- An arrangement of up to 128 tracks, 16 group tracks and 8 returns.
-- 512 factory presets for our own devices, 464 of them Cypher Modular graphs, built from 81 block types.
-- Instruments: Mono Synth, Poly Synth, Neuro Bass, Kraken, Greif, Hydra, Sylphe, Phoenix, Golem, Drums 909, Drums 808, Drum Synth, Kick
-  Synth, the TAKT-16 and RB-338 groove machines, a sampler and multisample instrument, and two slots of Surge XT.
-- Effects: Cypher EQ, Cypher Hall, Cypher Comp, Cypher Saturation (also as VST3), Cypher Remix, a limiter, a tempo-synced delay,
-  Filterbox and more effect graphs. Third-party VST3 and LV2 plug-ins run through Carla.
-- Controllers: Traktor Kontrol S8, Maschine MK2, Akai APC20, Novation Launch Control 3, Akai LPD8, any class-compliant MIDI
-  controller, and a tablet in your home network as a touch view.
-- 8 skills with 184 cards, a Hermes profile, 6 journeys and a spectrum analyser of 29 bands.
 
 ## Labs
 
