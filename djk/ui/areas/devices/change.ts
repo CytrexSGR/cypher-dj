@@ -1,7 +1,7 @@
 // I08: Zuordnung, Freigabe und Latenz als reine Übergänge Konfig -> Konfig. F3 (Andreas 2026-10-22): externe Eingänge nur nach Einzelfreigabe durch Andreas.
 import { profil } from './profile.ts';
 import type { Erkennung } from './pwdump.ts';
-import { CONTROLLER_PLAETZE, GeraeteFehler, MIDI_VERSATZ_MAX, portName, type Konfig, type Latenz } from './store.ts';
+import { CONTROLLER_PLAETZE, ENCODER_FAKTOR_MAX, ENCODER_FAKTOR_MIN, GeraeteFehler, MIDI_VERSATZ_MAX, encoderFaktorGueltig, portName, type Konfig, type Latenz } from './store.ts';
 
 export type Quelle = 'andreas' | 'cypher';
 const ungueltig = (t: string): never => { throw new GeraeteFehler('argument_ungueltig', 400, t); };
@@ -75,6 +75,7 @@ export function setzeMidi(alt: Konfig, quelle: Quelle, d: Record<string, unknown
     // release and offset belong to the device (spec 4.4): another profile or port takes both away
     k.midi = { profil: p.id, port: eigene ?? q!.port, frei_fuer_cypher: gleich ? k.midi.frei_fuer_cypher : false,
       ...(gleich && k.midi.versatz_samples !== undefined ? { versatz_samples: k.midi.versatz_samples } : {}),
+      ...(gleich && k.midi.encoder_faktor !== undefined ? { encoder_faktor: k.midi.encoder_faktor } : {}),   // the factor belongs to the device on the place
       ...(k.midi.folgen ? { folgen: true } : {}) };   // the follow flag belongs to the place, not to the device
   }
   if (d.versatz_samples !== undefined) {   // 1.8 T8: like a cable latency, a value without Andreas' own measurement would be invented
@@ -101,6 +102,15 @@ export function setzeController(alt: Konfig, quelle: Quelle, d: Record<string, u
   void quelle;
   const k = structuredClone(alt);
   const liste = k.controller ?? [];
+  if (d.encoder_faktor !== undefined) {   // sensitivity of the knobs of a place: the value alone (0.25..8), or null for the catalogue value of the model
+    if (d.encoder_faktor !== null && !encoderFaktorGueltig(d.encoder_faktor)) ungueltig(`encoder_faktor: a number from ${ENCODER_FAKTOR_MIN} to ${ENCODER_FAKTOR_MAX}, or null for the default of the model`);
+    if (!Number.isInteger(d.platz) || (d.platz as number) < 1 || (d.platz as number) > CONTROLLER_PLAETZE) ungueltig(`platz: 1 to ${CONTROLLER_PLAETZE}, the place whose knobs are set`);
+    if (d.port !== undefined || d.folgen !== undefined || d.name !== undefined) ungueltig('encoder_faktor: not together with port, folgen or name; set it on its own');
+    const c = d.platz === 1 ? k.midi : liste.find((x) => x.platz === d.platz);
+    if (!c || (d.platz === 1 && !k.midi.port)) throw new GeraeteFehler('eingang_leer', 409, 'there is no device on this place');
+    if (d.encoder_faktor === null) delete c.encoder_faktor; else c.encoder_faktor = d.encoder_faktor as number;
+    return k;
+  }
   if (d.folgen !== undefined) {   // controller follow: the flag alone, for place 1 (midi.folgen) or a place 2..8 (its entry)
     if (typeof d.folgen !== 'boolean') ungueltig('folgen: true or false');
     if (!Number.isInteger(d.platz) || (d.platz as number) < 1 || (d.platz as number) > CONTROLLER_PLAETZE) ungueltig(`platz: 1 to ${CONTROLLER_PLAETZE}, the place that follows`);
@@ -135,7 +145,7 @@ export function setzeController(alt: Konfig, quelle: Quelle, d: Record<string, u
   const selbe = alt1?.port === port ? alt1 : undefined;   // the same device again keeps its name; the name belongs to the device
   const name = (d.name as string | undefined) ?? selbe?.name;
   // the follow flag belongs to the place (as midi.folgen does for place 1): another port on the place keeps it
-  k.controller = [...liste.filter((c) => c.platz !== platz), { platz, port, ...(name !== undefined ? { name } : {}), ...(alt1?.folgen ? { folgen: true } : {}) }].sort((a, b) => a.platz - b.platz);
+  k.controller = [...liste.filter((c) => c.platz !== platz), { platz, port, ...(name !== undefined ? { name } : {}), ...(alt1?.folgen ? { folgen: true } : {}), ...(selbe?.encoder_faktor !== undefined ? { encoder_faktor: selbe.encoder_faktor } : {}) }].sort((a, b) => a.platz - b.platz);
   return k;
 }
 

@@ -6,6 +6,7 @@ import { baueKnopfGitter, drosselProKnopf } from './button_list.js';
 import { SURGE_GRUPPE, baueHostBereich, baueKnobsNeu, feldModus, graphMitBereich, graphVon, hostZeile, kanalAdapter, kopfHandles, panelKopf, panelVon } from './graphs_view.js';
 import { $, $$, melde, postJson, zustand } from './page_state.js';
 import { platteBauen } from './effects_gemeinsam.js';
+import { faerbePlatte } from './ctl_farben_stream.js';
 // S19 (MIDI learn): the learn table as the page server reports it (GET /lernen); the buttons next to the graph knobs follow it
 export let lernen = { zuordnungen: [], wartet: null, midi: { port: null }, controller: [], datei: 'fehlt' };
 export const lernModus = new Set();   // channels whose panel has the LEARN toggle on
@@ -54,7 +55,7 @@ function zeigeLernen() {
   }
   for (const liste of $$('.bkliste')) {   // front panels follow too
     if (liste._fp && liste._fpHostKanal) liste._fp.setzeLernen(hostLernStandVon(liste._fpHostKanal));
-    else if (liste._fp && liste._fpKanal) liste._fp.setzeLernen(panelLernStand(liste._fpKanal));
+    else if (liste._fp && liste._fpKanal) { liste._fp.setzeLernen(panelLernStand(liste._fpKanal)); faerbePlatte(liste, liste._fpKanal, lernen.zuordnungen); }
   }
   for (const h of kopfHandles.values()) h.neu();   // the LEARN toggles (aria-pressed) follow lernModus, also when it changed outside the header
 }
@@ -110,6 +111,7 @@ export function bindeBkKnobs(d, k) {
       beiVergessen: (pfad) => lernSchicken('/lernen/loeschen', { pfad }),
       kopf: panelKopf(k, graphVon(k).name, info.panel.title ?? graphVon(k).name, adapter),
       umschalter: { text: 'Knobs', beiKlick: (e) => { e.currentTarget.blur(); umbauen(true); } } });
+    faerbePlatte(liste, k, lernen.zuordnungen);   // the LED colours of the controller that drives this panel
     return;
   }
   const knobs = bkKnobListe(k, zustand.regler, { graph: graphMitBereich(k), zuordnungen: lernen.zuordnungen });

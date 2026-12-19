@@ -325,11 +325,12 @@ bool eintrag_lesen(Pruefung& p, const Wert& v, const stellwerk::ReglerTabelle& t
   std::memset(e, 0, sizeof *e);
   e->regler = -1;
   e->makro = -1;
+  e->faktor = 1.0f;
   e->zeile = v.zeile;
   if (v.art != Wert::objekt) return p.fehl(FehlerArt::feld_typ, v.zeile, "Eintrag muss ein Objekt sein");
   // name: free text of the page server (a controller macro's label); the core ignores it
-  static const char* const F[] = {"nachricht", "ziel", "art", "kodierung", "kurve", "kill_unter_min", "quant", "stufen", "ziele", "name"};
-  if (!p.nur_felder(v, F, 10)) return false;
+  static const char* const F[] = {"nachricht", "ziel", "art", "kodierung", "kurve", "kill_unter_min", "quant", "stufen", "ziele", "name", "faktor", "endlos"};
+  if (!p.nur_felder(v, F, 12)) return false;
   const Wert* n = p.pflicht(v, "nachricht", Wert::objekt);
   if (!n || !p.nachricht(*n, &e->nachricht)) return false;
   const Wert* ziel = p.pflicht(v, "ziel", Wert::text);
@@ -368,6 +369,26 @@ bool eintrag_lesen(Pruefung& p, const Wert& v, const stellwerk::ReglerTabelle& t
       return p.fehl(FehlerArt::falsche_art, st->zeile, std::string("stufen nur an Reglern (Ziel ") + e->ziel + ")");
     e->stufen = static_cast<uint8_t>(n);
   }
+  // faktor: 0.25..8 for an endless encoder (art absolut or relativ at a regler); default 1
+  if (const Wert::Feld* fk = v.feld("faktor")) {
+    if (fk->wert.art != Wert::zahl || !(fk->wert.d >= 0.25) || !(fk->wert.d <= 8.0))
+      return p.fehl(FehlerArt::feld_typ, fk->wert.zeile, "\"faktor\" muss eine Zahl von 0.25 bis 8 sein");
+    if (e->ziel_art != ZielArt::regler || (e->art != Art::absolut && e->art != Art::relativ))
+      return p.fehl(FehlerArt::falsche_art, fk->zeile,
+                    std::string("\"faktor\" nur an Reglern mit art absolut oder relativ (Ziel ") + e->ziel + ")");
+    e->faktor = static_cast<float>(fk->wert.d);
+  }
+  // endlos: an endless encoder that sends absolute CCs (art absolut at a regler, no switch); its CCs are read as deltas (translator.cpp)
+  if (const Wert::Feld* en = v.feld("endlos")) {
+    if (en->wert.art != Wert::wahr_falsch) return p.fehl(FehlerArt::feld_typ, en->wert.zeile, "\"endlos\" muss true oder false sein");
+    if (en->wert.b && (e->ziel_art != ZielArt::regler || e->art != Art::absolut))
+      return p.fehl(FehlerArt::falsche_art, en->zeile, std::string("\"endlos\" nur an Reglern mit art absolut (Ziel ") + e->ziel + ")");
+    e->endlos = en->wert.b;
+  }
+  if (e->faktor != 1.0f && e->ziel_art == ZielArt::regler && e->schalter)
+    return p.fehl(FehlerArt::falsche_art, v.zeile, std::string("\"faktor\" nicht an Schalter-Reglern (Ziel ") + e->ziel + ")");
+  if (e->endlos && e->schalter)
+    return p.fehl(FehlerArt::falsche_art, v.zeile, std::string("\"endlos\" nicht an Schalter-Reglern (Ziel ") + e->ziel + ")");
   std::string warum;
   if (!art_passt(*e, tab, &warum)) return p.fehl(FehlerArt::falsche_art, art->zeile, warum + " (Ziel " + e->ziel + ")");
   // ziele: required on steuermakro/<n>, refused on every other target

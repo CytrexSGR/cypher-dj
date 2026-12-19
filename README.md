@@ -7,7 +7,7 @@ every change it makes to a project is one undo step. You keep the last word.
 Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), since 19 September 2026. See
 [Who builds it](#who-builds-it).
 
-> **Status: 1.1** (17 December 2026). It runs on Linux with PipeWire. Before the release the package was installed from
+> **Status: 1.1.1** (19 December 2026). It runs on Linux with PipeWire. Before the release the package was installed from
 > scratch on a fresh machine of Ubuntu 24.04 and of 26.04 and started there: demo, sound from Strudel, RB-338 and a Baukasten
 > instrument, the tour through the agent tools, stop (without a real audio device). The studio itself is used on one machine.
 > Details and limits: [Known limits](#known-limits).
@@ -34,8 +34,9 @@ Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), sinc
 On Ubuntu 24.04 and 26.04 (x86_64) take the .deb from the [releases page](../../releases), then:
 
 ```sh
+sudo apt update
 sudo apt install ./cypher-dj_<version>_amd64.deb
-sudo usermod -aG pipewire "$USER"   # real-time limits; log in again afterwards
+sudo usermod -aG pipewire "$USER"   # real-time limits; log out completely (or reboot) before the first start
 cypher-dj start                     # prints the address, http://127.0.0.1:47300/ unless you changed it
 cypher-dj demo                      # opens the starter project and plays it
 ```
@@ -71,6 +72,8 @@ Cypher Remix is a beat-synchronous remix station on the third FX unit.
 [Journey 2](docs/journeys/j2-live-set.md): loops, a Strudel pattern, a SEQ pattern and scenes without a dropout.
 
 ![The loop deck](docs/screens/loop-deck.png)
+
+![The large Strudel view: four streams side by side, each with its pattern, instrument and knobs, the drum rack under stream 1 and the step map below](docs/screens/strudel-large.png)
 
 ![The Strudel machine: the drum rack of stream 1 with its pad grid](docs/screens/drum-rack.png)
 

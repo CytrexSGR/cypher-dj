@@ -28,13 +28,15 @@ import { BK_KANAELE, BK_SEND_KANAELE } from '../../../conductor/src/controls_inf
 import { bkSlot, BK_KNOPF_VORGABE, BK_LIVE_SLOTS } from '../../project/model.ts';
 import { leseKoerper } from '../proj/area.ts';
 import { ProjFehler } from '../proj/session.ts';
-import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, folgenVon, type Konfig } from '../devices/store.ts';
+import { platzFaktor } from '../learn/faktor.ts';
+import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, encoderFaktorEigen, folgenVon, type Konfig } from '../devices/store.ts';
 import type { LernenBereich } from '../learn/area.ts';
 import { LernFehler, PLAETZE, type Neu, type Zuordnung } from '../learn/store.ts';
 import { schreibeAtomar } from '../../atomar.ts';
 import { KATALOG } from './catalog.ts';
 import { padKarte, schwanzVon, type PadGrund, type PadKarte, type PadOptionen } from './pads.ts';
 import { padKarteStrom, seiteVonRack } from './pads_stream.ts';
+import { rackBank } from './rack_bank.ts';
 import { bank, findePreset, loese, makroGruppe, vornBank, type Aufgeloest, type Uebersprungen } from './preset_aufloesen.ts';
 import { ControllerPresets, SEITE, slugVon, type InstrumentEintrag, type Preset } from './preset_store.ts';
 import { liveMasterZeilen, zeilenVonZiel, type ZielZeilen } from './vorn_lines.ts';
@@ -64,6 +66,8 @@ export type FokusGrund = 'kein_graph' | 'kein_bk' | 'slot_ohne_zeile';
 interface Fokus {
   kanal?: string; spur_id?: string; ziel?: string; ziel_name?: string; zeilen?: string[];
   graph: string | null; basis: string | null; grund?: FokusGrund | 'ziel_weg' | 'keine_zeilen'; rack?: number;
+  /** The drum rack of this stream is in front (the page told `rack-<pro>-<n>` on erz/1): a following place drives its learn targets strom/<n>/rack/<key> (rack_bank.ts). */
+  rack_strom?: number;
 }
 type Eingabe = FokusEingabe | null;
 /** Where the MIDI keys go (N1): a project track (the focus arm), a live channel (N2) or nowhere, with the reason. */
@@ -189,6 +193,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
         vorn = liveMasterZeilen(graph, (g) => ladePanel(g)?.panel ?? null);
         return { kanal: e.kanal, ziel_name: vorn.name, zeilen: vorn.zeilen, basis: vorn.basis, graph: vorn.schluessel };
       }
+      if (e.kanal === 'erz/1' && seiteVonRack(seite) !== null) return { kanal: e.kanal, graph, basis: null, grund: 'kein_bk', rack_strom: 1 };   // the page of the rack, not of a synth
       if (!BK_KANAELE.includes(e.kanal) && !BK_SEND_KANAELE.includes(e.kanal)) return { kanal: e.kanal, graph, basis: null, grund: 'kein_bk' };
       return graph === null ? { kanal: e.kanal, graph, basis: null, grund: 'kein_graph' } : { kanal: e.kanal, graph, basis: `${e.kanal}/bk/` };
     }
@@ -220,13 +225,13 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     if (!gewollt?.length) return 0;
     return gewollt.filter((z) => tabelle.some((t) => t.platz === platz && t.pfad !== z.pfad && (t.typ ?? 'cc') === (z.typ ?? 'cc') && t.nr === z.nr && (t.kanal === z.kanal || t.kanal === 0 || z.kanal === 0))).length;
   };
-  const plaetzeLage = (): { platz: number; modell: string | null; folgen: boolean; preset: string | null; programm?: { nr: number; von: number; name: string }; ausgelassen?: number }[] => {
+  const plaetzeLage = (): { platz: number; modell: string | null; folgen: boolean; preset: string | null; programm?: { nr: number; von: number; name: string }; ausgelassen?: number; encoder_faktor: number; encoder_faktor_eigen?: true }[] => {
     const k = konfig();
     if (!k) return [];
     const tabelle = [...angewandt.values()].some((a) => a.gewollt?.length) ? lern.speicher.lies().zuordnungen : [];
     return controllerPlaetze(k).map((c) => {
       const a = angewandt.get(c.platz), aus = ausgelassenJe(c.platz, tabelle);
-      return { platz: c.platz, modell: modellVonPort(c.port), folgen: folgenVon(k, c.platz), preset: a?.preset ?? null, ...(a?.programm ? { programm: a.programm } : {}), ...(aus > 0 ? { ausgelassen: aus } : {}) };
+      return { platz: c.platz, modell: modellVonPort(c.port), folgen: folgenVon(k, c.platz), encoder_faktor: platzFaktor(k, c.platz), ...(encoderFaktorEigen(k, c.platz) !== undefined ? { encoder_faktor_eigen: true as const } : {}), preset: a?.preset ?? null, ...(a?.programm ? { programm: a.programm } : {}), ...(aus > 0 ? { ausgelassen: aus } : {}) };
     });
   };
   // The program index of a place for a preset, or null when the preset has no programs. A place without one yet, or one whose program is on another
@@ -439,6 +444,7 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
     for (const c of controllerPlaetze(k)) if (!folgenVon(k, c.platz) || modellVonPort(c.port) === null) angewandt.delete(c.platz);
     await raeume(k);
     const { basis, graph, rack } = fokus ?? { basis: null, graph: null, rack: undefined };
+    const rackStrom = fokus?.rack_strom;
     const zeilen = fokus?.zeilen;
     const hatBasis = basis !== null && graph !== null;
     if (!fokus) return;   // no focus at all (the page tells nothing is in front): nothing is removed
@@ -450,12 +456,13 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
       // the preset's own content is part of the signature: a preset that changed on disk (saved again, a new factory file) is applied at the next pass
       const pi = treffer && !zeilen ? programmVon(c.platz, treffer.preset) : null;
       const zielSig = zeilen ? `|ziel:${fokus!.ziel ?? fokus!.kanal}|${zeilen.join(',')}` : '';   // a stage in front: the rows are part of the signature
-      const sig = `${modell}|${graph}|${basis}|${seite ?? ''}|${pi ?? ''}|${treffer ? JSON.stringify([treffer.id, treffer.preset.eintraege, treffer.preset.seiten ?? null, treffer.preset.programme ?? null]) : ''}|rack:${rack ?? '-'}${zielSig}`;
+      const sig = `${modell}|${graph}|${basis}|${rackStrom ? '' : seite ?? ''}|${pi ?? ''}|${treffer ? JSON.stringify([treffer.id, treffer.preset.eintraege, treffer.preset.seiten ?? null, treffer.preset.programme ?? null]) : ''}|rack:${rack ?? '-'}${zielSig}${rackStrom ? `|rackstrom:${rackStrom}` : ''}`;   // the page of the rack is no part of it: its pages change no entry
       if (angewandt.get(c.platz)?.sig === sig) continue;
-      if (!hatBasis && rack === undefined && !(geschrieben.get(c.platz)?.length)) { angewandt.set(c.platz, { sig, preset: null }); continue; }   // no rows and nothing of ours on the knobs: nothing to write
+      if (!hatBasis && rack === undefined && !rackStrom && !(geschrieben.get(c.platz)?.length)) { angewandt.set(c.platz, { sig, preset: null }); continue; }   // no rows and nothing of ours on the knobs: nothing to write
       const vergeben = new Set<string>();   // stays empty: no place takes a target from another: every following place gets the rows of the card in front (C1)
       let aufg: Aufgeloest = { eintraege: [], uebersprungen: [] };
-      if (zeilen) {
+      if (rackStrom) aufg = rackBank(modell, rackStrom, vergeben, dawPort(c.port));   // the drum rack in front: the encoders drive the selected pad
+      else if (zeilen) {
         const daw = dawPort(c.port);
         aufg = treffer && vorn ? loese(treffer.preset, basis, vergeben, daw, null, null, pfadVonVorn(vorn)) : vornBank(modell, zeilen, vergeben, daw);
       }
@@ -469,8 +476,8 @@ export function controllerBereich(ctx: BereichKontext, lern: LernenBereich, opt:
       try {
         // the sources the follow drives on this controller (its encoders): an old entry on one of them is the follow's own, whatever the focus now needs
         // (ACHT_ZEILEN resolves to no entry; a card in front, or the pass after one, needs the real list: a saved mapping may use any encoder)
-        const warZiel = angewandt.get(c.platz)?.sig.includes('|ziel:') ?? false;
-        const eigene = vornBank(modell, zeilen || warZiel ? ACHT_GUELTIG : ACHT_ZEILEN, new Set(), dawPort(c.port)).eintraege;
+        const warZiel = (angewandt.get(c.platz)?.sig.includes('|ziel:') || angewandt.get(c.platz)?.sig.includes('|rackstrom:')) ?? false;
+        const eigene = vornBank(modell, zeilen || rackStrom || warZiel ? ACHT_GUELTIG : ACHT_ZEILEN, new Set(), dawPort(c.port)).eintraege;
         const r = await lern.ersetze(c.platz, aufg.eintraege, 'folgen', eigene, { auchWeg: geschrieben.get(c.platz), behalte: geschrieben });
         if (r.stand === 'abgelehnt') { vergiss(c.platz); continue; }
         const pl = treffer && pi !== null ? treffer.preset.programme! : null;

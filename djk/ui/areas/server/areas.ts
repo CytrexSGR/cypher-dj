@@ -450,7 +450,7 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
   const karte = pultKarte = new PultKarte(this.bereichKontext(), { ordner: lernBereich.speicher.ordner, pult: () => aktivesPult(inst), graphArt: (k) => this.graphArt(k) });
   this.proj.zugang.beiStand(() => { void karte.abgleich(); });
   this.router.melde(pultBereich(this.bereichKontext(), { zugang: this.proj.zugang, pult: () => aktivesPult(inst), karte }));   // the APC20 in PRODUCTION: /controller/ansicht, /controller/pult (pult_production.ts)
-  controllerAnstoss = () => { void controller.anstoss(); };
+  controllerAnstoss = () => { void lernBereich.faktorenAnwenden().catch((e) => opt.log?.({ typ: 'lernen_fehler', fehler: (e as Error)?.message ?? String(e) } as never)); void controller.anstoss(); };   // a place's encoder factor may have changed: the tables follow
   controllerAufnahme = () => { void controller.aufnahmeAnstoss(); };
   this.proj.zugang.beiStand(() => controllerAnstoss());
   this.router.melde(hostlernenBereich(this.bereichKontext(), lernBereich, { ordner: lernBereich.speicher.ordner }));   // host learn: /lernen/host, host_ziele.json next to lernen.json

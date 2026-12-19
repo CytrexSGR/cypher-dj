@@ -22,11 +22,17 @@ export function ordneSpalten($, knotenVon) {
   for (const [seite, plaetze] of Object.entries(SPALTEN)) {
     const spalte = $(`.seitenspalte[data-seite="${seite}"]`);
     if (!spalte || typeof spalte.append !== 'function') continue;   // the fake DOM of the page tests has no append
+    const soll = [];
     for (const p of plaetze) {
       const kopf = $(`.platzkopf[data-platz-kopf="${p}"]`), knoten = knotenVon(p);
-      if (kopf) spalte.append(kopf);
-      if (knoten) spalte.append(knoten);
+      if (kopf) soll.push(kopf);
+      if (knoten) soll.push(knoten);
     }
+    // Moving a node releases the pointer capture of every knob and fader in it: a drag that is running stops (Andreas 2026-12-18, PAN and the sends
+    // stuck while the layout was applied again after a /lage answer). So nothing moves when the column already holds the nodes in this order.
+    const ist = spalte.children ? [...spalte.children].filter((c) => soll.includes(c)) : null;
+    if (ist && ist.length === soll.length && ist.every((c, i) => c === soll[i])) continue;
+    for (const k of soll) spalte.append(k);
   }
 }
 

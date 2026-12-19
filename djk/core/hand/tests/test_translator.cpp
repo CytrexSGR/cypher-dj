@@ -290,4 +290,138 @@ FALL(negativ_kontrolle_ohne_ereignis_keine_ausgabe) {
   PRUEFE_GLEICH(ohne.ereignis(d, 3, 0, 0, 256, &x), 0);
 }
 
+namespace {
+// Endless encoders with a sensitivity factor (INTERFACES §7.2 "faktor")
+const char* const MAPPING_FAKTOR = R"({"version":1,"geraet":"test","quelle_port":"q","ziel_port":"z",
+ "eintraege":[
+  {"nachricht":{"typ":"cc","kanal":1,"nr":7},"ziel":"deck/1/fader","art":"absolut"},
+  {"nachricht":{"typ":"cc","kanal":1,"nr":8},"ziel":"deck/2/fader","art":"absolut","faktor":3},
+  {"nachricht":{"typ":"cc","kanal":1,"nr":9},"ziel":"deck/2/fader","art":"absolut","faktor":1},
+  {"nachricht":{"typ":"cc","kanal":1,"nr":20},"ziel":"deck/1/eq/tief","art":"relativ","kodierung":"zweierkomplement","faktor":2.5},
+  {"nachricht":{"typ":"cc","kanal":1,"nr":21},"ziel":"deck/2/eq/tief","art":"relativ","kodierung":"zweierkomplement"},
+  {"nachricht":{"typ":"cc","kanal":1,"nr":10},"ziel":"deck/1/eq/hoch","art":"absolut","endlos":true},
+  {"nachricht":{"typ":"cc","kanal":1,"nr":11},"ziel":"deck/1/eq/mitte","art":"absolut","endlos":true,"faktor":2}]})";
+struct AufbauF {
+  std::unique_ptr<Mapping> m = std::make_unique<Mapping>();
+  std::unique_ptr<Uebersetzer> u;
+  AufbauF() {
+    Fehler f;
+    if (!lade(MAPPING_FAKTOR, stellwerk::ReglerTabelle(), m.get(), &f)) {
+      std::printf("  Mapping: %s\n", f.text);
+      pruef::fehler()++;
+    }
+    u = std::make_unique<Uebersetzer>(m.get());
+  }
+  int ein(uint8_t nr, uint8_t wert, Ausgabe* aus) {
+    const uint8_t d[3] = {0xB0, nr, wert};
+    return u->ereignis(d, 3, 0, 0, 256, aus);
+  }
+};
+}  // namespace
+
+FALL(faktor_relativ_multipliziert_x) {
+  AufbauF a;
+  Ausgabe x{};
+  PRUEFE_GLEICH(a.ein(20, 1, &x), 1);
+  PRUEFE(x.art == AusgabeArt::regler_relativ);
+  PRUEFE_NAH(x.x, 2.5 / 127.0, 1e-7);
+  PRUEFE_GLEICH(x.wert, 1);
+  PRUEFE_GLEICH(a.ein(20, 127, &x), 1);   // -1 Raste
+  PRUEFE_NAH(x.x, -2.5 / 127.0, 1e-7);
+  PRUEFE_GLEICH(a.ein(21, 1, &x), 1);     // ohne faktor: wie bisher
+  PRUEFE_NAH(x.x, 1.0 / 127.0, 1e-9);
+}
+
+FALL(faktor_absolut_erster_wert_stumm_dann_delta_mal_faktor) {
+  AufbauF a;
+  Ausgabe x{};
+  PRUEFE_GLEICH(a.ein(8, 40, &x), 0);   // first value after start: stores only
+  PRUEFE_GLEICH(a.ein(8, 41, &x), 1);
+  PRUEFE(x.art == AusgabeArt::regler_relativ && x.eintrag == 1);
+  PRUEFE_NAH(x.x, 3.0 / 127.0, 1e-7);
+  PRUEFE_GLEICH(x.wert, 1);
+  PRUEFE_GLEICH(a.ein(8, 39, &x), 1);   // two steps back
+  PRUEFE_NAH(x.x, -6.0 / 127.0, 1e-7);
+  PRUEFE_GLEICH(x.wert, -2);
+  PRUEFE_GLEICH(a.ein(8, 39, &x), 0);   // no change: nothing
+}
+
+FALL(faktor_absolut_sprung_ueber_12_ist_resync) {
+  AufbauF a;
+  Ausgabe x{};
+  PRUEFE_GLEICH(a.ein(8, 10, &x), 0);
+  PRUEFE_GLEICH(a.ein(8, 22, &x), 1);   // |12| still counts
+  PRUEFE_NAH(x.x, 36.0 / 127.0, 1e-7);
+  PRUEFE_GLEICH(a.ein(8, 100, &x), 0);  // jump of 78: resync, stores
+  PRUEFE_GLEICH(a.ein(8, 101, &x), 1);  // continues from the new position
+  PRUEFE_NAH(x.x, 3.0 / 127.0, 1e-7);
+  PRUEFE_GLEICH(a.ein(8, 88, &x), 0);   // -13 is a resync as well
+  PRUEFE_GLEICH(a.ein(8, 89, &x), 1);
+}
+
+FALL(faktor_absolut_zustand_je_eintrag_getrennt) {
+  AufbauF a;
+  Ausgabe x{};
+  PRUEFE_GLEICH(a.ein(8, 50, &x), 0);
+  PRUEFE_GLEICH(a.ein(7, 50, &x), 1);   // faktor 1 entry: the absolute path, no first-value silence
+  PRUEFE(x.art == AusgabeArt::regler_absolut);
+  PRUEFE_GLEICH(a.ein(8, 51, &x), 1);
+  PRUEFE_NAH(x.x, 3.0 / 127.0, 1e-7);
+}
+
+FALL(faktor_1_bleibt_der_absolute_weg) {
+  AufbauF a;
+  Ausgabe x{};
+  for (const uint8_t nr : {7, 9}) {   // no faktor / faktor 1 written out
+    PRUEFE_GLEICH(a.ein(nr, 64, &x), 1);
+    PRUEFE(x.art == AusgabeArt::regler_absolut);
+    PRUEFE_NAH(x.x, 64.0 / 127.0, 1e-7);
+    PRUEFE_GLEICH(x.wert, 64);
+    PRUEFE_GLEICH(a.ein(nr, 120, &x), 1);   // a jump is no resync here
+    PRUEFE_NAH(x.x, 120.0 / 127.0, 1e-7);
+  }
+}
+
+FALL(endlos_faktor_1_ist_ein_schritt_gleich_ein_127stel_an_jeder_stelle) {
+  AufbauF a;
+  Ausgabe x{};
+  PRUEFE_GLEICH(a.ein(10, 115, &x), 0);   // device position 115, the value is somewhere else: only stored
+  PRUEFE_GLEICH(a.ein(10, 116, &x), 1);
+  PRUEFE(x.art == AusgabeArt::regler_relativ && x.eintrag == 5);
+  PRUEFE_NAH(x.x, 1.0 / 127.0, 1e-7);
+  PRUEFE_GLEICH(a.ein(10, 115, &x), 1);   // the other direction is as large, not scaled by the distance to the value
+  PRUEFE_NAH(x.x, -1.0 / 127.0, 1e-7);
+  PRUEFE_GLEICH(a.ein(10, 114, &x), 1);
+  PRUEFE_NAH(x.x, -1.0 / 127.0, 1e-7);
+  PRUEFE_GLEICH(a.ein(10, 2, &x), 0);     // resync
+  PRUEFE_GLEICH(a.ein(10, 3, &x), 1);
+  PRUEFE_NAH(x.x, 1.0 / 127.0, 1e-7);
+  PRUEFE_GLEICH(a.ein(11, 5, &x), 0);
+  PRUEFE_GLEICH(a.ein(11, 6, &x), 1);     // endlos with faktor 2
+  PRUEFE_NAH(x.x, 2.0 / 127.0, 1e-7);
+}
+
+FALL(endlos_stellung_von_aussen_setzt_den_zaehler) {
+  AufbauF a;
+  Ausgabe x{};
+  PRUEFE_GLEICH(a.ein(10, 100, &x), 0);
+  PRUEFE_GLEICH(a.ein(10, 101, &x), 1);
+  const int16_t r = a.m->eintrag[5].regler;
+  PRUEFE(r >= 0);
+  a.u->stellung(r, 96.0 / 127.0);          // the bridge put the device to 96 (the value), the device was at 101
+  PRUEFE_GLEICH(a.ein(10, 97, &x), 1);     // one step right from 96: +1, not -4
+  PRUEFE_NAH(x.x, 1.0 / 127.0, 1e-7);
+  a.u->stellung(static_cast<int16_t>(r + 1000), 0.0);   // another row: nothing changes
+  PRUEFE_GLEICH(a.ein(10, 96, &x), 1);
+  PRUEFE_NAH(x.x, -1.0 / 127.0, 1e-7);
+}
+
+FALL(faktor_neues_mapping_vergisst_letzte_werte) {
+  AufbauF a;
+  Ausgabe x{};
+  PRUEFE_GLEICH(a.ein(8, 40, &x), 0);
+  a.u->mapping(a.m.get());
+  PRUEFE_GLEICH(a.ein(8, 41, &x), 0);   // stores again after the swap
+}
+
 PRUEF_MAIN

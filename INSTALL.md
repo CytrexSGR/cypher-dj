@@ -11,14 +11,25 @@ On Ubuntu 24.04 and 26.04 (x86_64) the .deb is the short way (the same package f
 demo are run in a fresh VM of each before a release, last on 6 December 2026). Download it from the [releases page](https://github.com/CytrexSGR/cypher-dj/releases), then:
 
 ```sh
+sudo apt update                     # a fresh system has no package lists yet; without them the install stops at once
 sudo apt install ./cypher-dj_<version>_amd64.deb
-sudo usermod -aG pipewire "$USER"   # real-time limits for the audio services; log in again (or reboot) afterwards
+sudo usermod -aG pipewire "$USER"   # real-time limits for the audio services; log out of all sessions (or reboot) before the first start
 cypher-dj start                     # real output on your default sink; prints the address of the web interface
 cypher-dj demo                      # opens the starter project "demo" and plays it
 cypher-dj mcp                       # prints the one JSON line that registers the agent tools in an MCP client
 ```
 
+On a fresh Ubuntu 24.04.5 VM (18 December 2026, 1.1.0) the download took 3 s, `apt install` 44 s, the first `cypher-dj start`
+about a minute (it makes the starter sounds once) and `cypher-dj demo` 16 s. Package, dependencies and the first start took
+about 2.3 GB on the system disk; plan for 3 GB free.
+
 `cypher-dj stop` and `cypher-dj status` do what they say. Run `cypher-dj start` as your normal user, not as root.
+
+**Without a desktop (a server, a VM over SSH).** PipeWire comes with the package, but its user services only start with a
+new login: log out of every session (or reboot) after the install, otherwise `cypher-dj start` stops with
+`PipeWire not reachable`. The studio runs as services of your user, so it stops when your last session ends; to keep it
+running, `sudo loginctl enable-linger "$USER"`. The page answers only on the host and port it was started with: tunnel the
+same port (`ssh -L 47300:127.0.0.1:47300 ...`).
 If the real-time limits are missing, the start prints the fix.
 
 `cypher-dj doctor` checks the machine before you start (real-time limits, audio device, PipeWire, versions) and says

@@ -164,3 +164,46 @@ test('pfl, trim and kill/tief write their own track rows (K7); the project is no
   s.o.vomKern({ adresse: '/e/regler', felder: { pfad: `spur/${nr}/kill/tief`, wert: 1, halter: 'cypher', sample: 0, beat: 0 } });
   assert.equal((await s.lage()).regler['erz/2/kill/tief'], 1, 'the core row is the state, read back under the alias key');
 });
+
+// The page's own knobs and faders send POST /griff (controls_view.js), not /regler. The strip of a Strudel row is bound to erz/<n>/<suffix>; the core
+// has no erz rows since container core K1, so an unresolved grip was dropped there in silence (Andreas 2026-12-18: "der fader bei drums zeigt keine
+// wirkung"). /griff resolves the alias like /regler and hands the core the strom row.
+const handGriffe = (s) => s.log.filter((z) => z.typ === 'an_kern' && z.adresse === '/test/hand');
+test('a hand grip on erz/<n>/<suffix> reaches the core as the strom row spur/<nr>/<suffix>; without the module it is refused and nothing is sent', async (t) => {
+  const s = await aufbau(t, 8);
+  const nr = stromSpur(s.projekt(), 2).nr;
+  for (const suffix of ['fader', 'eq/tief', 'filter', 'trim']) {
+    const r = await s.post('/griff', { pfad: `erz/2/${suffix}`, u: 0.4 });
+    assert.equal(r.code, 200, `${suffix}: ${JSON.stringify(r.j)}`);
+    assert.equal(handGriffe(s).at(-1).felder.pfad, `spur/${nr}/${suffix}`, suffix);
+    assert.equal(handGriffe(s).at(-1).felder.midi_roh, 0.4);
+  }
+  const direkt = await s.post('/griff', { pfad: 'master/pegel', u: 0.5 });
+  assert.equal(direkt.code, 200, 'a plain row is not touched');
+  assert.equal(handGriffe(s).at(-1).felder.pfad, 'master/pegel');
+  await aendere(s, [{ befehl: 'platz_setzen', platz: 3, typ: 'leer' }]);
+  const n0 = handGriffe(s).length;
+  const weg = await s.post('/griff', { pfad: 'erz/2/fader', u: 0.4 });
+  assert.deepEqual([weg.code, weg.j.fehler], [409, 'kein_strudel_modul'], JSON.stringify(weg.j));
+  assert.equal(handGriffe(s).length, n0, 'nothing for the core');
+});
+
+// The page reads the rows of a Strudel row under the stream's name (zustand.regler['erz/<n>/...'], the meters under 'erz/<n>'); the core reports the
+// strom rows. Both go out to the page under both names (2026-12-18: graph knobs of the bass snapped back to the middle, the strip meters stayed dark).
+test('a core echo of a strom row and the level of a strom track go to the page under the stream name too', async (t) => {
+  const s = await aufbau(t, 9);
+  const nr = stromSpur(s.projekt(), 2).nr;
+  const raus = [];
+  const echt = s.o.verteile.bind(s.o);
+  s.o.verteile = (n) => { raus.push(n); echt(n); };
+  s.o.vomKern({ adresse: '/e/regler', felder: { pfad: 'strom/2/bk/3', wert: 0.3 } });
+  s.o.vomKern({ adresse: '/e/regler', felder: { pfad: `spur/${nr}/fader`, wert: -6 } });
+  s.o.vomKern({ adresse: '/e/regler', felder: { pfad: 'master/pegel', wert: -1 } });
+  s.o.vomKern({ adresse: '/pegel', felder: { kanal: `spur/${nr}`, spitze_db: -12 } });
+  await warte(250);   // the level is throttled per channel
+  const pfade = raus.filter((n) => n.a === '/e/regler').map((n) => n.f.pfad);
+  for (const p of ['strom/2/bk/3', 'erz/2/bk/3', `spur/${nr}/fader`, 'erz/2/fader', 'master/pegel']) assert.ok(pfade.includes(p), `${p} in ${pfade}`);
+  assert.equal(pfade.filter((p) => p.startsWith('erz/')).length, 2, 'a plain row gets no alias');
+  const kanaele = raus.filter((n) => n.a === '/pegel').map((n) => n.f.kanal);
+  assert.ok(kanaele.includes(`spur/${nr}`) && kanaele.includes('erz/2'), JSON.stringify(kanaele));
+});

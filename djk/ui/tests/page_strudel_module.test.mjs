@@ -23,12 +23,19 @@ const zeile = (n) => zeilen().find((z) => z.dataset.strom === String(n));
 const q = (w, s) => w.querySelectorAll(s)[0];
 const nurPosts = (von = 0) => attrappe.anrufe.slice(von).filter((a) => a.methode !== 'GET');
 
-const strom = (n, extra = {}) => ({ id: `s${n}`, nr: n + 10, name: `S${n}`, art: 'strom', strom: n, gruppe: 'g2', fader_db: 0, pan: 0, mute: false, solo: false, clips: [], ...extra });
+const strom = (n, extra = {}) => ({ id: `s${n}`, nr: n + 10, name: `S${n}`, art: 'strom', strom: n, ausgang: { art: 'gruppe', id: 'g2' }, fader_db: 0, pan: 0, mute: false, solo: false, clips: [], ...extra });
 const projekt = (stroeme = [], extra = {}) => ({
   live: true, rev: 1, plaetze: [], spuren: stroeme.map((n) => strom(n)), returns: [],
   gruppen: [{ id: 'g2', name: 'STRUDEL', strudel: {} }], ...extra,
 });
 const PLATZ_C = [LEER, LEER, T('strudel', 'g2'), LEER];
+// a stream above 3 shows its tab only with a pattern (or once it had one in this session): give the named streams one, as the server would answer
+const mitMuster = async (p, ns) => {
+  const { instanzen } = await import('../public/instanzen.js');
+  await zeige(PLATZ_C, p);
+  for (const n of ns) instanzen.get(n).server = { text: 'note("c2")', autonom: true };
+  await zeige(PLATZ_C, p, true);
+};
 
 before(async () => {
   installiere({
@@ -59,18 +66,20 @@ test('a placed strudel module with no strom track shows rows for streams 1, 2, 3
   assert.deepEqual(zeilen().map((z) => q(z, '.instanzname').textContent), ['DRUMS', 'BASS', 'MELODY']);
 });
 
+// the server routes a strom track into the strudel group through ausgang (befehle_container strom_spur_neu), never through gruppe: a stream above 3
+// that plays had no row and so no STOP (Andreas 2026-12-18)
 test('one row per strom track of the strudel group, in stream order', async () => {
   await zeige(PLATZ_C, projekt([16, 9, 2, 5]));
   assert.deepEqual(ströme(), [1, 2, 3, 5, 9, 16]);
   // a track of another group, or a track that is not a stream track, is no row
   const p = projekt([2]);
-  p.spuren.push(strom(6, { gruppe: 'g9' }), { ...strom(7), art: 'audio', strom: undefined });
+  p.spuren.push(strom(6, { ausgang: { art: 'gruppe', id: 'g9' } }), { ...strom(7), art: 'audio', strom: undefined });
   await zeige(PLATZ_C, p);
   assert.deepEqual(ströme(), [1, 2, 3]);
 });
 
 test('the + STREAM picker lists exactly STROEME minus the shown streams, and picking opens an empty row without any request', async () => {
-  await zeige(PLATZ_C, projekt([5]));
+  await mitMuster(projekt([5]), [5]);
   const wahl = q(attrappe.body, '#deck-c select[data-strom-plus]');
   assert.ok(wahl, 'the picker exists');
   const angebot = wahl.querySelectorAll('option').map((o) => o.attrs.value).filter((v) => v !== '').map(Number);
@@ -230,7 +239,7 @@ const sichtbar = () => zeilen().filter((z) => !z.hidden).map((z) => Number(z.dat
 const tab = (n) => reiter().find((b) => b.dataset.stromReiter === String(n));
 
 test('tabs: one per shown stream row, labelled with the stream name, the picker is the last button of the bar', async () => {
-  await zeige(PLATZ_C, projekt([5]));
+  await mitMuster(projekt([5]), [5]);
   assert.deepEqual(reiterTexte(), ['DRUMS', 'BASS', 'MELODY', 'S5']);
   const leiste = q(attrappe.body, '#deck-c .strom-reiter');
   assert.equal(leiste.parent.children[0], leiste, 'the bar is the first child of the place body');
@@ -239,7 +248,7 @@ test('tabs: one per shown stream row, labelled with the stream name, the picker 
 });
 
 test('tabs: a switch shows exactly one row and keeps the DOM nodes and the text of the others', async () => {
-  await zeige(PLATZ_C, projekt([5]));
+  await mitMuster(projekt([5]), [5]);
   const vorher = new Map(zeilen().map((z) => [z.dataset.strom, z]));
   q(zeile(2), '.muster-feld').value = 'note("c2")';
   tab(2).click();
@@ -303,7 +312,7 @@ test('tabs: + STREAM selects the tab of the new stream', async () => {
 });
 
 test('tabs: zeigeStrom(n) selects the tab of stream n', async () => {
-  await zeige(PLATZ_C, projekt([5]));
+  await mitMuster(projekt([5]), [5]);
   const modul = await import('../public/strudel_module.js');
   modul.zeigeStrom(5);
   assert.deepEqual(sichtbar(), [5]);
@@ -338,4 +347,43 @@ test('tabs: the activity mark shows a running pattern, not just a mixer row: fad
   assert.equal(punkt(5).hidden, false);
   zustand.regler = {};
   for (const n of [1, 2, 3, 5]) stand(n, '');
+});
+
+// ---- streams above 3: a tab only with a pattern, × closes (Andreas 2026-12-18: eight empty tabs are no use, and a user must be able to close one) ----
+test('a stream above 3 without a pattern has a built row but no tab and no column; + STREAM offers it; a pattern wakes it', async () => {
+  const { instanzen } = await import('../public/instanzen.js');
+  await zeige(PLATZ_C, projekt([5, 6]));
+  assert.deepEqual(ströme(), [1, 2, 3, 5, 6], 'the rows are built (their poll lives on)');
+  assert.deepEqual(reiterTexte(), ['DRUMS', 'BASS', 'MELODY']);
+  assert.equal(zeile(5).dataset.ruht, '1');
+  assert.equal(zeile(5).hidden, true);
+  const angebot = q(attrappe.body, '#deck-c select[data-strom-plus]').querySelectorAll('option').map((o) => o.attrs.value);
+  assert.ok(angebot.includes('5') && angebot.includes('6'), 'the picker offers the resting streams');
+  instanzen.get(6).server = { text: 's("bd*4")', autonom: true };   // Cypher or another page wrote stream 6
+  await zeige(PLATZ_C, projekt([5, 6]), true);
+  assert.deepEqual(reiterTexte(), ['DRUMS', 'BASS', 'MELODY', 'S6']);
+  assert.equal(zeile(6).dataset.ruht, '0');
+});
+
+test('a stream that was shown keeps its tab after STOP (silence), so its text and PLAY stay reachable', async () => {
+  const { instanzen } = await import('../public/instanzen.js');
+  await mitMuster(projekt([5]), [5]);
+  instanzen.get(5).server = { text: 'silence', autonom: false };
+  await zeige(PLATZ_C, projekt([5]), true);
+  assert.deepEqual(reiterTexte(), ['DRUMS', 'BASS', 'MELODY', 'S5']);
+});
+
+test('the × of a tab above 3 stops a playing stream and lets the tab rest; 1..3 have no ×', async () => {
+  attrappe.antworten['POST /strudel'] = { j: { ok: true } };
+  await mitMuster(projekt([5]), [5]);
+  for (const n of [1, 2, 3]) assert.equal(q(tab(n), '.strom-reiter-zu'), undefined, `tab ${n} has no ×`);
+  const von = attrappe.anrufe.length;
+  q(tab(5), '.strom-reiter-zu').click();
+  await warte();
+  const stopp = nurPosts(von).find((a) => a.url === '/strudel');
+  assert.deepEqual(stopp?.koerper, { text: 'silence', strom: 5 }, 'the STOP of the row was sent');
+  assert.deepEqual(reiterTexte(), ['DRUMS', 'BASS', 'MELODY']);
+  assert.equal(zeile(5).dataset.ruht, '1');
+  const angebot = q(attrappe.body, '#deck-c select[data-strom-plus]').querySelectorAll('option').map((o) => o.attrs.value);
+  assert.ok(angebot.includes('5'), '+ STREAM offers it again');
 });

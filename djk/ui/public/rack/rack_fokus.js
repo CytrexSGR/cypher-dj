@@ -18,11 +18,16 @@ export function bindeRackFokus({ wurzel, strom, pro, seite, noten, fokus = getei
   const signatur = () => `${pro}|${seite()}|${(noten() ?? []).map((p) => (typeof p === 'number' ? p : p?.note)).join(',')}`;
   let gemeldet = '';
   fokus.registriere(QUELLE, () => (gemeldet !== '' && zeigt() ? auswahl() : null));
-  wurzel.addEventListener('pointerdown', () => {
-    if (!zeigt()) return;
+  const melde = () => {
+    if (!zeigt()) return false;
     gemeldet = signatur();
     fokus.melde(auswahl(), QUELLE, { erzwingen: true });
-  });
+    return true;
+  };
+  wurzel.addEventListener('pointerdown', melde);
+  // the drums tab and the drums row (strudel_module.js via meldeStimme) put the shown rack in front the same way as a touch of the rack
+  if (wurzel.dataset) wurzel.dataset.rackFokus = String(strom);
+  wurzel._rackFokus = melde;
   return {
     pruefe() {
       if (gemeldet === '' || !zeigt() || fokus.zuletzt() !== QUELLE) return;

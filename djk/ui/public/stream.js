@@ -13,7 +13,7 @@ import { zeigeKeylock, zeigeLink, zeigeClock } from './tempo_view.js';
 import { GRUND_TEXT, eintragVon, zeigeDeck, zeigeKiste, zeigePegel, zeigeSchlag } from './deck_view.js';
 import { fxRoutingVomKern, fxVomKern, fxZuweisungVomKern, setzeFxLaengen } from './beat_fx_view.js';
 import { bkMarkeSpaeter, holeBkSpaeter, setzeGraphenGeladen } from './graphs_view.js';
-import { lernEreignis, zeigeSendKnobs } from './learn_view.js';
+import { lernEreignis, zeigeSendKnobs, holeLernen } from './learn_view.js';
 import { registerHand, registerFokus, registerProjekt } from './register_view.js';
 import { fokus } from './controller_fokus.js';
 import { geraetFensterEreignis } from './device_window.js';
@@ -106,7 +106,7 @@ export function strom() {
       case 'ansage': zeigeAnsage(f); break;   // demo overlay (POST /ansage)
       case 'graphen': setzeGraphenGeladen(f.geladen); break;   // S12
       case 'lernen': lernEreignis(f); break;   // S19
-      case 'controller_fokus': fokus.vomServer(f); registerFokus(f); zeigeCtlMarke(f); break;
+      case 'controller_fokus': fokus.vomServer(f); registerFokus(f); zeigeCtlMarke(f); holeLernen(); break;   // the follow assignments moved with the focus: the LED colours of the Strudel knobs follow (ctl_farben_stream.js)
       case 'pult': zeigeApcBank(f); break;   // the APC20 bank in PRODUCTION (areas/controller/pult_production.ts)   // the synth in front or what a controller place applied changed (page server, body of GET /controller/fokus)
       case '/e/hand': registerHand(String(f.pfad ?? '')); break;   // a controller moved a control: the Controllers window marks its row
       case 'proj': registerProjekt(f); holeBkSpaeter(); liveEreignis(a, f); holeLage(); break;   // S17: the project changed or was opened; live modules task 4: the panel follows

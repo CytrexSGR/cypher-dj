@@ -45,6 +45,11 @@ class HandEin {
   int ereignis(const uint8_t* daten, size_t groesse, uint32_t versatz, int64_t s0, uint32_t n,
                const cypherdj::stellwerk::Stellwerk& sw, HandAktion* aus);
   const hand::UebersetzerZaehler& zaehler() const { return ueb_.zaehler(); }
+  // /k/hand/stellung: the endless encoders on core row `regler` count on from the position the bridge gave the device (every translator).
+  void stellung(int16_t regler, double x) {
+    ueb_.stellung(regler, x);
+    for (auto& u : ueb_ein_) u.stellung(regler, x);
+  }
 
   // S19: the learn tables (slots 1..8) of the raw inputs midi_ein_1..8, port 0-based. Same translation as ereignis(), own translator and
   // mapping per port: an event is translated only with the table of its port. An unknown port has no table.

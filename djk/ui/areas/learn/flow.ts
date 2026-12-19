@@ -172,6 +172,19 @@ export class LernAblauf {
     return lauf;
   }
 
+  // The encoder factor of a place changed (geraete.json): write it into the tables and reload the kern once for each place whose file changed.
+  faktorenAnwenden(): Promise<{ stand: 'fertig' | 'ohne_antwort' | 'abgelehnt'; plaetze: number[] }> {
+    const lauf = this.kette.then(async () => {
+      const plaetze = this.speicher.faktorenAnwenden();
+      if (plaetze.length === 0) return { stand: 'fertig' as const, plaetze };
+      const a = await this.kernLaden(plaetze, '');
+      if (a.stand === 'fertig') this.ctx.verteile({ a: 'lernen', f: { stand: 'ersetzt', platz: plaetze[0], plaetze } });
+      return { stand: a.stand, plaetze };
+    });
+    this.kette = lauf.catch(() => undefined);
+    return lauf;
+  }
+
   // Ask the kern to reload the tables of the changed places and tell the pages how it went.
   private async lade(plaetze: number[], pfad: string, erfolg: 'fertig' | 'geloescht', kanal?: number, nr?: number, platz?: number): Promise<Ausgang> {
     const a = await this.kernLaden(plaetze, pfad);

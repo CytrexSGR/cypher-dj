@@ -5,6 +5,8 @@ import path from 'node:path';
 import { graphenOrdner, ladePanel, normalisierePanel, panelOrdner, GRAPH_NAME } from '../../graphs.ts';
 import type { BereichKontext } from '../../http/router.ts';
 import { graphUndKnopf } from './beschriftung.ts';
+import { rackLernziel } from '../rack/lernziel.ts';
+import { GRUPPEN } from '../../public/rack/rack_model.js';
 
 const istObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
@@ -53,8 +55,10 @@ export function panelBoxen(name: string, ordner: string = graphenOrdner()): Reco
   return boxen;
 }
 
-/** The box index of the knob a path like erz/5/bk/3 or spur/2/bk/3 drives, or undefined (not a graph knob, no panel, knob on no control). */
+/** The box index of the knob a path like erz/5/bk/3, spur/2/bk/3 or strom/1/rack/cutoff drives, or undefined (not a graph knob, no panel, knob on no control). */
 export function boxVon(ctx: Pick<BereichKontext, 'baukasten' | 'projekt'>, pfad: string, ordner?: string): number | undefined {
+  const rz = rackLernziel(pfad);   // a knob of the drum rack: the index of its group (GRUPPEN order: source, filter, drive, amp ...); the pad select has none
+  if (rz) { const i = (GRUPPEN as { knoepfe: { schluessel: string }[] }[]).findIndex((g) => g.knoepfe.some((k) => k.schluessel === rz.schluessel)); return i < 0 ? undefined : i; }
   const g = graphUndKnopf(ctx, pfad);
   return g ? panelBoxen(g.graph, ordner)[g.knopf] : undefined;
 }

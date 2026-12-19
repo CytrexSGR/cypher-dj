@@ -12,6 +12,7 @@
 namespace hand {
 
 constexpr double SCHRITT_RELATIV = 1.0 / 127.0;   // eine Encoder-Raste in Stellungs-Einheiten (Festlegung F3)
+constexpr int RESYNC_SPRUNG = 12;   // |delta| above this on an absolut encoder with faktor: the device re-sent its position, no turn
 constexpr double TEMPO_SCHRITT_BPM = 0.01;        // eine Raste des Tempo-Encoders (§7.3 Punkt 7)
 
 enum class AusgabeArt : uint8_t {
@@ -50,10 +51,18 @@ int32_t rasten(Kodierung k, uint8_t wert);
 
 class Uebersetzer {
  public:
-  explicit Uebersetzer(const Mapping* m = nullptr) : m_(m) {}   // default: no mapping (arrays of translators, S19 learn ports)
+  explicit Uebersetzer(const Mapping* m = nullptr) : m_(m) {
+    for (auto& l : letzter_) l = -1;
+  }   // default: no mapping (arrays of translators, S19 learn ports)
   // Der Kern tauscht das Mapping nach /k/mapping zwischen zwei Zyklen (Zeiger aus dem Nicht-Echtzeit-Faden).
-  void mapping(const Mapping* m) { m_ = m; }
+  void mapping(const Mapping* m) {
+    m_ = m;
+    for (auto& l : letzter_) l = -1;   // endless encoders with a faktor: the next value only stores
+  }
   const Mapping* mapping() const { return m_; }
+  // A bridge gave the device control of core row `regler` the position `x` (0..1, /k/hand/stellung, value feedback): an endless encoder on that row now
+  // counts from x*127, so its next step is a step from there, not a jump from the raw value it sent before.
+  void stellung(int16_t regler, double x);
 
   // Ein Ereignis aus jack_midi_event_get: daten/groesse = buffer/size, versatz = time, n = Blocklänge des Zyklus,
   // zyklus_s0 = Kern-Sample des Blockanfangs. Rückgabe 1 mit Ausgabe in *aus, 0 ohne Wirkung.
@@ -64,6 +73,7 @@ class Uebersetzer {
  private:
   const Mapping* m_;
   UebersetzerZaehler z_;
+  int16_t letzter_[MAX_EINTRAEGE];   // last raw CC value of an absolut entry with endlos or faktor != 1, -1 = none (fixed array, no allocation)
 };
 
 const char* name(AusgabeArt a);

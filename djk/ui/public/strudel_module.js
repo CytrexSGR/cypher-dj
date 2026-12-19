@@ -8,7 +8,7 @@ import { instanzen, neueInstanz, musterEditorHtml } from './instanzen.js';
 import { baueZug } from './deck_view.js';
 import { bindeKnoepfe, zeigeWert } from './controls_view.js';
 import { bindeFxZuweisung } from './beat_fx_view.js';
-import { baueSoundStimme, auffrischeSound } from './strudel_sound.js';
+import { baueSoundStimme, auffrischeSound, meldeStimme } from './strudel_sound.js';
 import { live } from './live_view.js';
 import { bindeSpurbandZeile } from './track_tape_view.js';
 import { oeffneGeraetFenster, GERAET_FENSTER_TEXT } from './device_open.js';
@@ -23,6 +23,18 @@ import { neuerMeter } from './bedien/meter.js';
 import { zeigeKurzName } from './kanalband.js';
 
 const geoeffnet = new Set();   // streams opened by the picker (rows without a track)
+// A stream above 3 shows its tab only while it holds a pattern, or once it held one or was picked in this page session (Andreas 2026-12-18: eight
+// empty tabs are no use; a STOP must not take away the tab with its text and PLAY). A resting row stays built (its editor and poll live on) but is
+// hidden everywhere, the large view too, and the + STREAM picker offers it.
+const gesehen = new Set();
+const hatMuster = (n) => { const t = String(instanzen.get(n)?.server?.text ?? '').trim(); return t !== '' && t !== 'silence'; };
+function zeigtStrom(n) {
+  if (n <= 3 || geoeffnet.has(n) || gesehen.has(n)) return true;
+  if (!hatMuster(n)) return false;
+  gesehen.add(n);
+  return true;
+}
+const ruht = (z) => z.dataset.ruht === '1';
 const KNOPF = '<svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg>';
 const farbe = (n) => { const k = (n - 1) % 3; return `var(--c${k ? k + 1 : ''})`; };   // three colours, repeated
 export const stromFarbe = farbe;
@@ -40,7 +52,7 @@ function merkeTab(n) { try { localStorage.setItem(TAB_SCHLUESSEL, String(n)); } 
 /** The stream whose row is shown: the pick when it has a row, else the first row. */
 export function gewaehlterStrom() {
   leseTab();
-  const ns = $$('.instanz', wurzel()).map((x) => Number(x.dataset.strom));
+  const ns = $$('.instanz', wurzel()).filter((x) => !ruht(x)).map((x) => Number(x.dataset.strom));
   return ns.includes(gewaehlt) ? gewaehlt : (ns[0] ?? null);
 }
 function waehleTab(n) { leseTab(); gewaehlt = n; merkeTab(n); zeigeAuswahl(); }
@@ -65,6 +77,7 @@ export function baueStromZeile(n) {
   $('.instanz-editor', z).append(baueGrossHilfe(n));   // large view only: kit chips and saved patterns
   $('.instanz-editor', z).append(baueEreignisStreifen(n));   // large view only: one bar of what the stream plays
   koerper.append(baueSoundStimme(n));
+  z.addEventListener('pointerdown', () => meldeStimme(stromKanal(n)), true);   // touching the row (editor, knobs, picker) puts its instrument in front for the controller keys
   koerper.append(baueGrossKlang(n));
   const zug = document.createElement('div');
   zug.className = 'zug'; zug.dataset.kanalzug = stromKanal(n); zug.setAttribute('style', `--farbe:${farbe(n)}`);
@@ -74,6 +87,9 @@ export function baueStromZeile(n) {
   koerper.append(zug);
   baueZug(zug, stromKanal(n));
   for (const x of $$('.xzuweisung', zug)) x.remove();   // the crossfader side is not a row of the alias
+  // Beat FX 1/2 take only the decks, the places and the master in the core (osc_adressen fx/zuweisung): on a stream they lit up and did nothing
+  // (2026-12-18). The stream gets the FX of its place: assign place C on its own strip.
+  for (const x of $$('[data-fxzuweisung]', zug)) x.remove();
   if (!STROEME.includes(n)) {   // a stream without alias rows: the strip shows, nothing is bound (the server would refuse every path)
     zug.dataset.ohneAlias = '1';
     for (const e of $$('[data-pfad]', zug)) e.removeAttribute('data-pfad');
@@ -133,6 +149,8 @@ function spieltStrom(n) {
 
 /** Marks that follow the playing state of each stream (cheap, no polling of its own: called with the 250 ms follow-up and on every reconcile). */
 function zeigeMarken() {
+  // a resting stream that got a pattern (a write of Cypher or another page) wakes up: one reconcile
+  if (!imAbgleich && $$('.instanz', wurzel()).some((z) => ruht(z) && zeigtStrom(Number(z.dataset.strom)))) { zeigeStromZeilen(); return; }
   for (const b of $$('.strom-reiter-tab', wurzel())) {
     const an = spieltStrom(Number(b.dataset.stromReiter));
     $('.strom-aktiv', b).hidden = !an;
@@ -146,7 +164,7 @@ function zeigeAuswahl() {
   const w = wurzel();
   const aktiv = gewaehlterStrom();
   const alle = strudelGrossOffen();   // the large view shows every row (the same nodes), the tab choice is back when it closes
-  for (const z of $$('.instanz', w)) z.hidden = !alle && Number(z.dataset.strom) !== aktiv;
+  for (const z of $$('.instanz', w)) z.hidden = ruht(z) || (!alle && Number(z.dataset.strom) !== aktiv);
   for (const b of $$('.strom-reiter-tab', w)) {
     const an = Number(b.dataset.stromReiter) === aktiv;
     b.classList.toggle('an', an); b.setAttribute('aria-selected', an ? 'true' : 'false');
@@ -168,7 +186,16 @@ function zeigeReiter(soll) {
       b.innerHTML = `<span class="kanalnr">${n}</span><span class="strom-reiter-name">${stromName(n)}</span><span class="kanalname"></span><span class="strom-aktiv" hidden aria-label="playing"></span>`;
       b.append(neuerMeter({ kanal: stromKanal(n), richtung: 'waagrecht', einfarbig: true }).knoten);
       zeigeKurzName(n, b);
-      b.addEventListener('click', () => waehleTab(n));
+      b.addEventListener('click', () => { waehleTab(n); meldeStimme(stromKanal(n)); });   // a tab click also moves the controller keys to its instrument (MIDI follow)
+      if (n > 3) {   // streams above 3 can be closed again (1..3 are fixed): STOP if it plays, then the tab rests and + STREAM offers it
+        const x = document.createElement('span');
+        x.className = 'strom-reiter-zu'; x.setAttribute('role', 'button'); x.tabIndex = 0; x.textContent = '×';
+        x.title = `Close ${stromName(n)}: stops it from the next bar and hides the tab; + STREAM opens it again with its text`;
+        const zu = (e) => { e.stopPropagation(); schliesseStrom(n); };
+        x.addEventListener('click', zu);
+        x.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') zu(e); });
+        b.append(x);
+      }
     }
     if (b.parentElement !== leiste || b.nextElementSibling !== nach) leiste.insertBefore(b, nach ?? null);   // keeps stream order
     nach = b;
@@ -178,7 +205,7 @@ function zeigeReiter(soll) {
 function zeigePicker() {
   const w = wurzel();
   let sel = $('select[data-strom-plus]', w);
-  const gezeigt = new Set($$('.instanz', w).map((x) => Number(x.dataset.strom)));
+  const gezeigt = new Set($$('.instanz', w).filter((x) => !ruht(x)).map((x) => Number(x.dataset.strom)));
   const frei = STROEME.filter((n) => !gezeigt.has(n));
   if (!sel) {
     sel = document.createElement('select');
@@ -198,9 +225,15 @@ function zeigePicker() {
 }
 
 /** Reconciles the rows with the live project: adds a missing row, drops one that has neither default, track nor pick. Safe to call often. */
+let imAbgleich = false;   // zeigeMarken may call the reconcile, never from inside it
 export function zeigeStromZeilen() {
   const w = wurzel();
-  if (!w) return;
+  if (!w || imAbgleich) return;
+  imAbgleich = true;
+  try { abgleich(w); } finally { imAbgleich = false; }
+  zeigeMarken();
+}
+function abgleich(w) {
   const soll = stromListe(live.projekt, [...geoeffnet]);
   for (const n of soll) if (!instanzen.has(n) || !$(`.instanz[data-strom="${n}"]`, w)) baueStromZeile(n);
   for (const z of $$('.instanz', w)) {
@@ -210,15 +243,24 @@ export function zeigeStromZeilen() {
     hinweis.hidden = hatErzeuger(zustand.regler, n);
     $('[data-strom-geraete]', z).hidden = !stromSpur(live.projekt, n);   // per-stream effects live in the device window of the track; no track, nothing to open
     zeigeSlotRegler(z, n);
+    z.dataset.ruht = zeigtStrom(n) ? '0' : '1';
   }
-  zeigeReiter(soll);
+  zeigeReiter(soll.filter(zeigtStrom));
   zeigePicker();
   zeigeAuswahl();
-  zeigeMarken();
+}
+
+/** The × of a tab above 3: a playing stream is stopped first (the STOP of its row: AUTO off, silence, the text stays in the editor), then it rests. */
+export async function schliesseStrom(n) {
+  const i = instanzen.get(n);
+  if (hatMuster(n) && i) await i.stoppe();
+  if (hatMuster(n)) return;   // the stop was refused (the row shows why): the stream still plays, so its tab stays
+  geoeffnet.delete(n); gesehen.delete(n);
+  zeigeStromZeilen();
 }
 
 /** Closes the rows that were opened by hand and have no track. */
-export function schliesseGeoeffnete() { geoeffnet.clear(); zeigeStromZeilen(); }
+export function schliesseGeoeffnete() { geoeffnet.clear(); gesehen.clear(); zeigeStromZeilen(); }
 
 /** Page start: the default rows, then the follow-up of generator hint and sound column (4 times a second, cheap). */
 export function bindeStromZeilen() {

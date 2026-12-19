@@ -67,7 +67,7 @@ import { REPO, REPO_PFADE, instanz, ports, shmOrdner, musterOrdnerVorgabe, loopO
 import { sprungDelta, type Fassung, rasterErbe } from './deck_operation.ts';
 // @ts-expect-error reines .mjs ohne Typen (djk/loops)
 import { kanalOffen } from './hand_operation.ts';
-import { rueckAlias } from './stream_alias.ts';
+import { rueckAlias, pegelAlias } from './stream_alias.ts';
 import { Sammlungen, SammlungFehler } from './collection.ts';
 import { MusterBibliothek } from './pattern_library.ts';
 import { Katalog, KatalogFehler, katalogVorgabe, type Typ, type Zeile, type Filter } from './catalog.ts';
@@ -391,10 +391,23 @@ export class Oberflaeche {
       if (k) this.verteile({ a: '/e/kiste_wahl', f: k });
     }
     if (!DURCHREICHEN.has(d.adresse)) return;
-    const ms = DROSSEL_MS[d.adresse];
-    const n = { a: d.adresse, f };
+    if (d.adresse === '/pegel') {   // a strom track's level goes out under its stream's channel name too (the strip meters of the Strudel rows)
+      const alias = pegelAlias(this.proj.zugang.offen()?.projekt ?? null, String(f.kanal));
+      if (alias !== null) this.reicheDurch(d.adresse, { ...f, kanal: alias });
+    }
+    if (d.adresse === '/e/regler') {   // the page reads a strom row under its stream's name (erz/<n>/...): the knobs of a Strudel row followed nothing and fell back
+      const alias = rueckAlias(this.proj.zugang.offen()?.projekt ?? null, String(f.pfad));   // to their default, so the next drag started from the middle (2026-12-18)
+      if (alias !== null) this.reicheDurch(d.adresse, { ...f, pfad: alias });
+    }
+    this.reicheDurch(d.adresse, f);
+  }
+
+  /** Hands a core event to the pages, throttled per address and deck or channel (DROSSEL_MS). */
+  private reicheDurch(adresse: string, f: Record<string, unknown>): void {
+    const ms = DROSSEL_MS[adresse];
+    const n = { a: adresse, f };
     if (!ms) { this.verteile(n); return; }
-    const schluessel = `${d.adresse}|${f.deck ?? f.kanal ?? (d.adresse === '/zustand/mod' ? f.nr : '') ?? ''}`;
+    const schluessel = `${adresse}|${f.deck ?? f.kanal ?? (adresse === '/zustand/mod' ? f.nr : '') ?? ''}`;
     const jetzt = Date.now();
     const zuletzt = this.letzte.get(schluessel) ?? 0;
     if (jetzt - zuletzt >= ms) {

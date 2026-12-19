@@ -70,11 +70,11 @@ function kanalKarte(stand, [id, kurz, name, farbe]) {
   const sc = wert(stand, `${id}/komp/sc`);
   const teile = [];
   if (effekt) teile.push(effektChip(id, name, effekt));
-  teile.push(
-    { teil: 'gate', text: 'GATE', titel: `Gate of ${name}`, an: an(stand, `${id}/gate/an`), art: 'gate', gr: true, grSkala: 60 },
-    { teil: 'komp', text: 'COMP', titel: `Compressor of ${name}${sc !== 0 ? ` · KEY ${schluesselName(sc)}` : ''}`, an: an(stand, `${id}/komp/an`), art: 'komp', gr: true, grSkala: 24 },
-    { teil: 'util', text: 'UTIL', titel: `Utility of ${name}`, an: true, art: 'util', gr: false },
-  );
+  // a Strudel stream (erz/<n>) has a compressor but no gate and no utility stage in the core: those chips wrote paths the server refuses (2026-12-18)
+  const strom = /^erz\/\d+$/.test(id);
+  if (!strom) teile.push({ teil: 'gate', text: 'GATE', titel: `Gate of ${name}`, an: an(stand, `${id}/gate/an`), art: 'gate', gr: true, grSkala: 60 });
+  teile.push({ teil: 'komp', text: 'COMP', titel: `Compressor of ${name}${sc !== 0 ? ` · KEY ${schluesselName(sc)}` : ''}`, an: an(stand, `${id}/komp/an`), art: 'komp', gr: true, grSkala: 24 });
+  if (!strom) teile.push({ teil: 'util', text: 'UTIL', titel: `Utility of ${name}`, an: true, art: 'util', gr: false });
   const spielt = stand?.inhalt?.[id] ?? '–';
   const karte = {
     id, art: 'kanal', kurz, name, farbe, teile, plus: plusVon(id, !!effekt),

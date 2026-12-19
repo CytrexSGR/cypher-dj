@@ -46,16 +46,17 @@ const STROM_NAMEN = { 1: 'DRUMS', 2: 'BASS', 3: 'MELODY' };
 /** Name of a stream row: the three default roles keep their names, every other stream is `S<n>`. */
 export const stromName = (n) => STROM_NAMEN[n] ?? `S${n}`;
 /** Streams a module shows: 1, 2, 3 as defaults, every `strom` track of the strudel group, and the streams opened by hand (`extra`), ascending. */
+// a strom track belongs to the strudel group through its ausgang {art: 'gruppe', id} (befehle_container strom_spur_neu); it has no gruppe field
 export function stromListe(projekt, extra = []) {
   const gruppen = new Set((projekt?.gruppen ?? []).filter((g) => g.strudel).map((g) => g.id));
   const aus = new Set([1, 2, 3, ...extra]);
-  for (const s of projekt?.spuren ?? []) if (s.art === 'strom' && Number.isInteger(s.strom) && gruppen.has(s.gruppe)) aus.add(s.strom);
+  for (const s of projekt?.spuren ?? []) if (s.art === 'strom' && Number.isInteger(s.strom) && gruppen.has(s.ausgang?.id)) aus.add(s.strom);
   return [...aus].sort((a, b) => a - b);
 }
 /** The `strom` track of stream n in the strudel group, or null. */
 export function stromSpur(projekt, n) {
   const gruppen = new Set((projekt?.gruppen ?? []).filter((g) => g.strudel).map((g) => g.id));
-  return (projekt?.spuren ?? []).find((s) => s.art === 'strom' && s.strom === n && gruppen.has(s.gruppe)) ?? null;
+  return (projekt?.spuren ?? []).find((s) => s.art === 'strom' && s.strom === n && gruppen.has(s.ausgang?.id)) ?? null;
 }
 /** The read mirror carries the mixer rows of a stream that has a generator; none, no generator (silent). */
 export const hatErzeuger = (regler, n) => ['fader', 'pegel'].some((t) => Number.isFinite(regler?.[`${stromKanal(n)}/${t}`]));

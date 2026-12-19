@@ -3,13 +3,14 @@
 // nothing is built or refreshed while the large view is off. The small deck keeps its own sound column (strudel_sound.js).
 import { $, $$, melde } from './page_state.js';
 import { oeffneFensterRoh, FENSTER_GESPERRT } from './window_open.js';
-import { graphenGeladen, kanalAdapter, hostKarten } from './graphs_view.js';
+import { graphenGeladen, kanalAdapter, hostKarten, zeigeGraphWahl, panelKopf } from './graphs_view.js';
 import { zeichne } from './controls_view.js';
 import { stromKanal, stromName } from './kanaele.js';
 import { liveStand } from './live_dock/host.js';
 import { liveModell, liveKanaele, LIVE_FRONT_MAX } from './live_dock/model.js';
 import { instanzen } from './instanzen.js';
 import { baueRack } from './rack/rack.js';
+import { faerbeStromKnoepfe } from './ctl_farben_stream.js';
 
 const SAMPLE_KIT = 1;   // stream 1 plays the sample kit: the pattern names the sounds, there is no instrument
 /** Pure: does the column of stream `n` play the sample kit? The target the server names (GET /strudel `ziel`) decides: `kit:...` is a kit, any other
@@ -51,6 +52,7 @@ function griffe(kanal, id) {
 function bindeKnopf(el, kanal, id) {
   const g = griffe(kanal, id);
   if (!g) return;
+  if (id.startsWith('bk:') && /^k\d+$/.test(g.p)) el.dataset.ctlPfad = `${kanal}/bk/${g.p.slice(1)}`;   // ctl_farben_stream.js: the LED colour of the encoder that drives it
   const lies = () => { const v = g.a()?.get(g.p); return typeof v === 'number' ? v : 0.5; };
   const setze = (v) => { const x = Math.max(0, Math.min(1, v)); g.a()?.set(g.p, x); zeichne({ el, x }); };
   let start = null;
@@ -72,7 +74,11 @@ export function baueGrossKlang(n) {
   s.className = 'sg-klang'; s.dataset.klang = k; s.setAttribute('aria-label', `Sound of ${stromName(n)}`);
   s.innerHTML = '<div class="sg-klang-kopf"><span class="sg-klang-name"></span>'
     + `<button type="button" data-synth-oeffnen="${k}" title="Open the full panel of this instrument in its own window">OPEN ↗</button>`   // hidden by baue() while the column plays a kit
-    + '</div><div class="sg-klang-knoepfe"></div>';
+    + '</div>'
+    // Andreas 2026-12-18: pick the instrument and its preset right here, not only in the instrument view. The picker is the shared one of the small deck
+    // (a [data-graphplatz] element, filled by zeigeGraphWahl), the preset head is the one of the instrument panel (panelKopf: list, steps, SAVE).
+    + `<div class="graphplatz sg-klang-wahl" data-graphplatz="${k}"></div><div class="sg-klang-preset"></div>`
+    + '<div class="sg-klang-knoepfe"></div>';
   for (const b of $$('[data-synth-oeffnen]', s)) b.addEventListener('click', () => {   // the same call as strudel_sound.js
     try { localStorage.setItem('djk-instrument', k); } catch { /* the window opens on its first tab */ }
     oeffneFensterRoh({
@@ -86,6 +92,18 @@ let warGross = false;
 export function baue(s, spalte, kanal) {
   const feld = $('.sg-klang-knoepfe', s);
   for (const b of $$('[data-synth-oeffnen]', s)) b.style.display = spalte.art === 'kit' ? 'none' : '';   // a kit has no instrument window
+  const wahl = $('.sg-klang-wahl', s), presetHost = $('.sg-klang-preset', s);
+  wahl.hidden = spalte.art === 'kit';   // the sample kit has no instrument to pick (its sounds are named in the pattern)
+  if (!wahl.hidden && !wahl.firstChild) zeigeGraphWahl(true);
+  const graph = spalte.art === 'kit' ? '' : (graphenGeladen[kanal] ?? '');
+  if (presetHost.dataset.fuer !== graph) {   // the preset head follows the loaded graph; a host instrument or none has no Cypher Modular presets
+    presetHost.dataset.fuer = graph;
+    presetHost.replaceChildren();
+    const ziel = document.createElement('div');
+    presetHost.append(ziel);
+    if (graph) panelKopf(kanal, graph, graph, adapterVon(kanal))(ziel, {});
+  }
+  presetHost.hidden = !graph;
   $('.sg-klang-name', s).textContent = spalte.knoepfe.length || spalte.art !== 'leer' ? spalte.name : 'No instrument';
   // names come from a graph panel or a plug-in: nodes by textContent and setAttribute, never through markup
   const knopf = (x, i) => {
@@ -137,6 +155,7 @@ export function auffrischeGrossKlang() {
     const sig = `${spalte.art}|${spalte.name}|${spalte.knoepfe.map((x) => `${x.id}:${x.name}`).join(',')}`;
     if (s.dataset.sig !== sig) { s.dataset.sig = sig; baue(s, spalte, kanal); }
     zeigeWerte(s, spalte, kanal);
+    faerbeStromKnoepfe(s);   // the knobs a controller drives show the colour of its LED
     if (spalte.art === 'kit') s._rack?.auffrische();   // the rack asks the page server about once a second while its column shows
   }
 }

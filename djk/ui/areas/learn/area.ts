@@ -3,6 +3,7 @@
 // (Cypher gets 403 nur_andreas). The capture takes a graph knob bk/1..64 or any continuous control of the table (controls_info.ts, unit not a switch), CC only.
 // The direct assignment also takes a switch or a deck action (targets.ts) from a button or pad; the server picks the art of the entry from the target.
 import type http from 'node:http';
+import { faktorFuerPlatz } from './faktor.ts';
 import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import { grundText } from '../../http/reasons.ts';
 import { json } from '../../http/transport.ts';
@@ -47,6 +48,7 @@ export interface LernenBereich extends Bereich {
   lage(): Record<string, unknown>;          // the state GET /lernen answers
   /** The controller area tells which card is in front of a place (the base of its rows, null for none): rows of that card keep the bare display name. */
   setzeVorn(f: ((platz: number) => string | null) | null): void;
+  faktorenAnwenden: LernAblauf['faktorenAnwenden'];   // the encoder factor of a place changed: rewrite the tables, reload the kern for the changed places
   ersetze: LernAblauf['ersetze'];           // controller follow and presets: replace the knob entries (or all learned entries) of a place, one write, one reload per changed place
 }
 
@@ -57,6 +59,7 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
   const midiPort = (): string | null => { try { return geraete.lies().midi.port; } catch { return null; } };   // a damaged devices file means: no port known
   const controller = (): ControllerZeile[] => { try { return controllerPlaetze(geraete.lies()); } catch { return []; } };
 
+  speicher.setzeFaktor((platz) => { try { return faktorFuerPlatz(geraete.lies(), platz); } catch { return () => ({}); } });   // a damaged devices file: no factor, nothing is invented
   let vornVon: ((platz: number) => string | null) | null = null;
   const gemeldet = new Map<string, number>();   // row -> the last value the kern reported (/e/regler), for `wert` of a live-channel knob (value.ts)
 
@@ -137,6 +140,7 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
     loesche: (pfad: string) => ablauf.loesche(pfad),
     lage,
     setzeVorn: (f) => { vornVon = f; },
+    faktorenAnwenden: () => ablauf.faktorenAnwenden(),
     ersetze: (platz: number, neu: Neu[], modus?: ErsetzModus, eigeneQuellen?: readonly Neu[], opt?: ErsetzOpt) =>
       ablauf.ersetze(platz, neu, modus, eigeneQuellen, opt),
     routen: () => [

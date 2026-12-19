@@ -64,6 +64,18 @@ int Uebersetzer::ereignis(const uint8_t* d, size_t groesse, int64_t zyklus_s0, u
         aus->art = AusgabeArt::steuermakro;
         aus->x = static_cast<float>(wert / 127.0);
         aus->wert = wert;
+      } else if (e.ziel_art == ZielArt::regler && (e.endlos || e.faktor != 1.0f)) {
+        // endless encoder (endlos, or a faktor): the CC is a step counter, not a position. Emit the delta.
+        const int16_t vorher = letzter_[idx];
+        letzter_[idx] = static_cast<int16_t>(wert);
+        const int delta = vorher < 0 ? 0 : wert - vorher;
+        if (vorher < 0 || delta == 0 || delta > RESYNC_SPRUNG || delta < -RESYNC_SPRUNG) {   // first value, no turn, resync
+          z_.ignoriert++;
+          return 0;
+        }
+        aus->art = AusgabeArt::regler_relativ;
+        aus->x = static_cast<float>(delta * static_cast<double>(e.faktor) * SCHRITT_RELATIV);
+        aus->wert = delta;
       } else {
         aus->art = AusgabeArt::regler_absolut;
         aus->x = static_cast<float>(wert / 127.0);
@@ -80,7 +92,7 @@ int Uebersetzer::ereignis(const uint8_t* d, size_t groesse, int64_t zyklus_s0, u
       switch (e.ziel_art) {
         case ZielArt::regler:
           aus->art = AusgabeArt::regler_relativ;
-          aus->x = static_cast<float>(r * SCHRITT_RELATIV);
+          aus->x = static_cast<float>(r * static_cast<double>(e.faktor) * SCHRITT_RELATIV);
           break;
         case ZielArt::deck: aus->art = AusgabeArt::deck; break;
         case ZielArt::tempo: aus->art = AusgabeArt::tempo; break;
@@ -118,6 +130,16 @@ int Uebersetzer::ereignis(const uint8_t* d, size_t groesse, int64_t zyklus_s0, u
   }
   z_.ausgaben++;
   return 1;
+}
+
+void Uebersetzer::stellung(int16_t regler, double x) {
+  if (!m_ || regler < 0) return;
+  const double k = x < 0 ? 0 : x > 1 ? 127 : x * 127.0;
+  const int16_t roh = static_cast<int16_t>(k + 0.5);
+  for (int i = 0; i < m_->n_eintraege && i < MAX_EINTRAEGE; ++i) {
+    const Eintrag& e = m_->eintrag[i];
+    if (e.ziel_art == ZielArt::regler && e.regler == regler && e.art == Art::absolut && (e.endlos || e.faktor != 1.0f)) letzter_[i] = roh;
+  }
 }
 
 const char* name(AusgabeArt a) {

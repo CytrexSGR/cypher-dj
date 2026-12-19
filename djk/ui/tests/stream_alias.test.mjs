@@ -75,7 +75,11 @@ test('komp/<param> is a project insert of the track; without a komp insert it is
     assert.deepEqual(gib(p, `erz/2/komp/${k}`), { art: 'insert', strom: 2, spur_id: id(p, 2), insert: 'komp', param: k }, k);
   }
   assert.deepEqual(gib(p, 'erz/5/komp/an'), { art: 'zeile', pfad: 'strom/5/komp/an', strom: 5, spur_id: id(p, 5) });
-  assert.equal(rueckAlias(p, 'strom/5/komp/ratio'), null);   // the live stage keeps its own mirror key: erz/5/komp/* is the project insert's
+  // the echo of the live row goes back under the alias key while no komp insert owns it (stream 5); with a komp insert (stream 2) the insert's echo owns it
+  assert.equal(rueckAlias(p, 'strom/5/komp/ratio'), 'erz/5/komp/ratio');
+  assert.equal(rueckAlias(p, 'strom/2/komp/ratio'), null);
+  assert.equal(rueckAlias(p, 'strom/9/komp/ratio'), null, 'a stream without a track');
+  assert.equal(rueckAlias(p, 'strom/5/komp/unsinn'), null);
 });
 
 test('bk/<k> with an instrument graph is strom/<n>/bk/<k>, with an effect graph the bk insert of the track, neither is kein_graph', () => {

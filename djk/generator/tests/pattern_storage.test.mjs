@@ -42,3 +42,19 @@ test('AUTO (Andreas 2026-09-28): ohne Datei an, Schalter hält, bis er umgelegt 
   setzeAutonom(d, true, 20);
   assert.equal(autonomAn(d), true);
 });
+
+test('a stop (silence) keeps the text that played as gehalten; a second silence keeps it, another text drops it (Andreas 2026-12-18)', () => {
+  const o = ordner();
+  assert.equal(schreibeMuster(o, 's("bd*4")', 'cypher').ok, true);
+  assert.equal(leseMusterStand(o).gehalten, undefined);
+  assert.equal(schreibeMuster(o, 'silence', 'cypher').ok, true);
+  assert.equal(leseMusterStand(o).text, 'silence');
+  assert.equal(leseMusterStand(o).gehalten, 's("bd*4")');
+  assert.equal(schreibeMuster(o, 'silence', 'andreas').ok, true);
+  assert.equal(leseMusterStand(o).gehalten, 's("bd*4")', 'a second stop keeps the text of the first');
+  assert.equal(schreibeMuster(o, 's("hh*8")', 'andreas').ok, true);
+  assert.equal(leseMusterStand(o).gehalten, undefined, 'a new pattern drops the held text');
+  const leer = ordner();
+  assert.equal(schreibeMuster(leer, 'silence', 'cypher').ok, true);
+  assert.equal(leseMusterStand(leer).gehalten, undefined, 'nothing played before: nothing to hold');
+});

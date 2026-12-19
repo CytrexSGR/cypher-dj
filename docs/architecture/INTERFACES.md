@@ -1715,6 +1715,19 @@ their own learn table when one exists (`lernen.json` for 1, `lernen-<k>.json` fo
   for the toggle), `j = (i + 1) % N`, new value `j / (N - 1)`; this is `diskretWert`/`diskretIndex` of the page. The step
   is applied as a relative grip of `j/(N-1)` minus the target value. An entry without `stufen` behaves as before. Works on
   `hand_in` and on the learn tables alike.
+- `endlos` (optional boolean, default false) and `faktor` (optional number 0.25..8, default 1): for an endless encoder that sends
+  ABSOLUTE CCs (it has no end stops, one detent is one CC step, and its position is the device's, not the control's).
+  `endlos: true` only with `art` `absolut` at a continuous control (not a switch); `faktor` with `art` `absolut` or `relativ`
+  at a continuous control; refused with a reason (`falsche_art`, or `feld_typ` for a value outside the range) anywhere else.
+  With `endlos: true`, or `faktor` other than 1, on an `absolut` entry the CC is read as a step counter: per entry the core keeps the
+  last CC value; the first value after a (re)load stores only and does nothing; a later value moves the control by
+  `(value - last) * faktor / 127` of its range (a relative grip, wherever the control stands, the same size in both
+  directions, no scaled takeover); a jump of more than 12 steps is the device re-sending its position (the bridge `lc3.py`
+  does) and only stores. On `art` `relativ` the rotation step is multiplied by `faktor`. An entry with neither field, or
+  `faktor` 1 without `endlos`, behaves exactly as before. The page server writes both per controller place: `endlos` for the
+  knobs of a catalogue model that declares endless encoders (Launch Control 3), `faktor` only when the place's
+  `encoder_faktor` (`POST /geraete/controller {platz, encoder_faktor}`, 0.25..8, default 1, `null` resets) is not 1. Works on
+  `hand_in` and on the learn tables alike.
 - `nachricht.kanal`: 1..16, or `0` = every channel (a device's channel depends on its state, e.g. LPD8 program 1..4 sends
   on channel 1..4). Lookup of an incoming message: the entry with the exact channel wins; if there is none, the entry with
   channel 0 and the same `typ` and `nr` matches. An entry with channel 0 and one with a concrete channel for the same `typ`/`nr`

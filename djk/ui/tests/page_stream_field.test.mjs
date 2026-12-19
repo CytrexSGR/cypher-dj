@@ -102,7 +102,7 @@ test('a stream track of the strudel group of the live project is offered as a ta
   if (!feld.hidden) taste.click();   // folded: the project is read when the field opens (the 1 s tick of the open field does the same, timers do not run here)
   live.projekt = {
     live: true, rev: 1, plaetze: [], returns: [], gruppen: [{ id: 'g2', name: 'STRUDEL', strudel: {} }],
-    spuren: [{ id: 's5', nr: 15, name: 'S5', art: 'strom', strom: 5, gruppe: 'g2', fader_db: 0, pan: 0, mute: false, solo: false, clips: [] }],
+    spuren: [{ id: 's5', nr: 15, name: 'S5', art: 'strom', strom: 5, ausgang: { art: 'gruppe', id: 'g2' }, fader_db: 0, pan: 0, mute: false, solo: false, clips: [] }],
   };
   taste.click(); await warte();
   assert.deepEqual(q(feld, 'select.strom-feld-ziel').querySelectorAll('option').map((o) => o.attrs.value), ['1', '2', '3', '5']);
@@ -132,7 +132,7 @@ test('a remembered stream of the project survives a field that opens before the 
   const leiste = q(attrappe.body, ANSICHTEN.werkbank);
   const feld = q(leiste, '[data-strom-feld]'), taste = q(leiste, '[data-strom-feld-taste]');
   const projekt = () => ({ live: true, rev: 1, plaetze: [], returns: [], gruppen: [{ id: 'g2', name: 'STRUDEL', strudel: {} }],
-    spuren: [{ id: 's5', nr: 15, name: 'S5', art: 'strom', strom: 5, gruppe: 'g2', fader_db: 0, pan: 0, mute: false, solo: false, clips: [] }] });
+    spuren: [{ id: 's5', nr: 15, name: 'S5', art: 'strom', strom: 5, ausgang: { art: 'gruppe', id: 'g2' }, fader_db: 0, pan: 0, mute: false, solo: false, clips: [] }] });
   const ziel = () => q(feld, 'select.strom-feld-ziel');
   if (!feld.hidden) taste.click();
   live.projekt = projekt();

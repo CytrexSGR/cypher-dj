@@ -28,10 +28,11 @@
 #deck-c.deckflaeche.gross .instanzen { display: flex; flex-direction: row; gap: 8px; padding: 0 8px 8px; overflow-x: auto; overflow-y: hidden; min-height: 0; }
 /* `.instanzen > .instanz`: one class more than `body:not(.studio) #deck-c .instanz:not([hidden])` of style.css, whose `flex: 1 1 auto` would size a column by its content. */
 #deck-c.deckflaeche.gross .instanzen > .instanz {
-  flex: 1 0 max(320px, calc((100% - 132px) / 3));   /* three columns and the "+ STREAM" column (about 100 px) fit without a scroll bar */ display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto;
+  flex: 1 1 0; min-width: 400px;   /* every shown stream shares the width (Andreas 2026-12-18: not only three); no column below 400 px (editor and strip need it), past that the row scrolls sideways */ display: flex; flex-direction: column; min-height: 0; overflow-y: auto;
   border-top: 2px solid var(--farbe);
 }
 #deck-c.deckflaeche.gross .instanz[hidden] { display: flex; }
+#deck-c.deckflaeche.gross .instanz[data-ruht="1"] { display: none; }   /* a resting stream (no pattern, no tab) has no column either */
 
 /* Head: name, state word, level, landing line. */
 #deck-c.deckflaeche.gross .instanzkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
@@ -47,23 +48,32 @@
 /* Body: editor on top, strip below. */
 #deck-c.deckflaeche.gross .instanz-koerper { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-height: 0; }
 #deck-c.deckflaeche.gross .instanz-editor {
-  display: grid; grid-template-columns: repeat(5, auto) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto auto auto auto;
+  display: grid; grid-template-columns: repeat(5, auto) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 0 0 minmax(2.6em, auto) auto auto;   /* rows 3 and 4 stay empty (sentence and warning moved into the action row 5, which holds two lines) */
   align-items: center; gap: 4px 6px; flex: 1 1 auto; min-height: 0;
 }
 #deck-c.deckflaeche.gross .musterzeile { display: contents; position: static; }
 #deck-c.deckflaeche.gross .musterzeile > .muster-auto { grid-row: 1; grid-column: 1; }
 #deck-c.deckflaeche.gross .musterzeile > .muster-stand { grid-row: 1; grid-column: 2 / -1; justify-self: end; }
-#deck-c.deckflaeche.gross .instanz-editor > .muster-feld { grid-row: 2; grid-column: 1 / -1; align-self: stretch; flex: none; min-height: 160px; height: 100%; }
-#deck-c.deckflaeche.gross .musterzeile > .muster-fehler {
-  grid-row: 3; grid-column: 1 / -1; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+/* The pattern field takes the room the help block below does not use (Andreas 2026-12-19: the boxes holding PLAY, STOP, REVERT and SAVE are too big, give
+   that room to the pattern fields): field plus help block have one height in every column, so the strips stay on one line. */
+#deck-c.deckflaeche.gross .instanz-editor { --sg-feld: clamp(160px, 24vh, 320px); }
+#deck-c.deckflaeche.gross .instanz-editor > .muster-feld { grid-row: 2; grid-column: 1 / -1; align-self: stretch; flex: none; height: var(--sg-feld); }
+#deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips[hidden]):has(.sg-gespeichert[hidden]) > .muster-feld { height: calc(var(--sg-feld) + 96px); }
+#deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips[hidden]):has(.sg-gespeichert[hidden]) > .sg-hilfe { display: none; }
+#deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips:not([hidden])):has(.sg-gespeichert[hidden]) > .muster-feld { height: calc(var(--sg-feld) + 30px); }
+#deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips[hidden]):has(.sg-gespeichert:not([hidden])) > .muster-feld { height: calc(var(--sg-feld) + 66px); }
+#deck-c.deckflaeche.gross .instanz-editor:has(.sg-chips:not([hidden])) .sg-gespeichert[hidden],
+#deck-c.deckflaeche.gross .instanz-editor:has(.sg-gespeichert:not([hidden])) .sg-chips[hidden] { display: none; }
+/* The sentence of the write (or the refusal) and the Strudel warning share the free end of the action row, one line each, the full text in the tooltip. */
+#deck-c.deckflaeche.gross .musterzeile > .muster-fehler, #deck-c.deckflaeche.gross .musterzeile > .muster-hinweis {
+  grid-row: 5; grid-column: 6; min-width: 0; min-height: 0; font-size: 11px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+#deck-c.deckflaeche.gross .musterzeile > .muster-fehler { align-self: start; }
 /* The Strudel warning of the last write (wave 23 M2): one quiet line in its own row under the sentence of the write or the refusal; it shows as soon as the
    server answered, whatever the sentence says (wave 24 U1: it used to hide while "from the next bar" stood, for ever with the transport stopped) */
-#deck-c.deckflaeche.gross .musterzeile > .muster-hinweis {
-  grid-row: 4; grid-column: 1 / -1; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
-}
+#deck-c.deckflaeche.gross .musterzeile > .muster-hinweis { align-self: end; }
 #deck-c.deckflaeche.gross .muster-hinweis:not([hidden]) + .muster-stand { display: block; }
-#deck-c.deckflaeche.gross .musterzeile > :is(button, input, select):not(.muster-auto) { grid-row: 5; }
+#deck-c.deckflaeche.gross .musterzeile > :is(button, input, select):not(.muster-auto) { grid-row: 5; align-self: center; }
 #deck-c.deckflaeche.gross .spurbaender { order: 9; }
 /* The sound part comes back with task 5 (its own block below this file's end). */
 #deck-c.deckflaeche.gross .sound-stimme { display: none; }
@@ -77,11 +87,25 @@
 
 /* Task 5: the sound part. The body becomes a grid: editor across the top, the strip at the left below it, the sound part to the strip's right. */
 .sg-klang { display: none; }
-#deck-c.deckflaeche.gross .instanz-koerper { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 6px 8px; }
-#deck-c.deckflaeche.gross .instanz-koerper > .instanz-editor { grid-column: 1 / -1; grid-row: 1; }
+/* The editor row has one height in every column (Andreas 2026-12-18: the drums strip sat higher than bass and melody, because the editor took what the
+   sound part below it left over and a drum rack is taller than a graph's knobs): strips and sound parts start on one line, a long column scrolls. */
+/* `.instanzen > .instanz >`: outweighs `body:not(.studio) #deck-c .instanz:not([hidden]) > .instanz-koerper` of style.css, whose 1fr row would stretch again */
+#deck-c.deckflaeche.gross .instanzen > .instanz > .instanz-koerper { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: max-content max-content; align-content: start; gap: 6px 8px; }
+#deck-c.deckflaeche.gross .instanz-koerper > .instanz-editor { grid-column: 1 / -1; grid-row: 1; align-self: start; }
 #deck-c.deckflaeche.gross .instanz-koerper > .zug { grid-column: 1; grid-row: 2; }
 #deck-c.deckflaeche.gross .instanz-koerper > .sg-klang {
   display: flex; flex-direction: column; gap: 6px; grid-column: 2; grid-row: 2; min-width: 0; align-self: start;
+}
+/* The drum rack column (Andreas 2026-12-19: no scroll bars in the large view): it takes 2.5 shares of the width; once it is 960 px wide the rack stands at its
+   right edge beside editor and strip, and the knob groups sit in two columns (source, drive, pan/send | filter, amp, choke). Narrower, the column stacks as before. */
+#deck-c.deckflaeche.gross .instanzen > .instanz:has(.sg-klang.mit-rack) { flex: 2.5 1 0; min-width: 560px; container: sg-spalte / inline-size; }
+@container sg-spalte (min-width: 960px) {
+  #deck-c.deckflaeche.gross .instanzen > .instanz > .instanz-koerper { grid-template-columns: auto minmax(0, 1fr) minmax(560px, 1.15fr); grid-template-rows: max-content minmax(0, 1fr); }
+  #deck-c.deckflaeche.gross .instanz-koerper > .instanz-editor { grid-column: 1 / 3; }
+  #deck-c.deckflaeche.gross .instanz-koerper > .sg-klang { grid-column: 3; grid-row: 1 / 3; }
+  #deck-c.deckflaeche.gross .rack-knoepfe { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-auto-flow: row dense; align-items: start; gap: 8px 14px; }
+  #deck-c.deckflaeche.gross :is(.rack-gruppe-source, .rack-gruppe-drive, .rack-gruppe-pansend) { grid-column: 1; }
+  #deck-c.deckflaeche.gross :is(.rack-gruppe-filter, .rack-gruppe-amp, .rack-gruppe-choke) { grid-column: 2; }
 }
 #deck-c.deckflaeche.gross .sg-klang-kopf { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; color: var(--dim); }
 #deck-c.deckflaeche.gross .sg-klang-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -96,7 +120,8 @@
 }
 /* Fixed heights, and an empty list keeps its room: the action rows and the strips of all columns sit on one line whatever a column lists. */
 #deck-c.deckflaeche.gross .sg-chips, #deck-c.deckflaeche.gross .sg-gespeichert { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; overflow-y: auto; }
-#deck-c.deckflaeche.gross .sg-chips { height: 52px; }
+#deck-c.deckflaeche.gross .sg-chips { height: 62px; scroll-snap-type: y mandatory; }   /* three whole rows of chips (18 px + 4 px gap), the rest scrolls; never a half row */
+#deck-c.deckflaeche.gross .sg-chips > * { scroll-snap-align: start; }
 #deck-c.deckflaeche.gross .sg-gespeichert { height: 26px; }
 #deck-c.deckflaeche.gross .sg-chips[hidden], #deck-c.deckflaeche.gross .sg-gespeichert[hidden] { display: flex; visibility: hidden; }
 /* the kit and pattern chips are master chips (.chip .chip-klein, bedien/chip.css); only the length of a saved name is set here */

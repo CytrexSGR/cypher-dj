@@ -59,7 +59,7 @@ before(async () => {
 test('with the class gross a knob drag on erz/5 posts /regler on erz/5/bk/1; outside gross nothing is built or refreshed', async () => {
   lagePlaetze = [LEER, LEER, T('strudel', 'g2'), LEER];
   live.projekt = { live: true, rev: 1, plaetze: [], returns: [], gruppen: [{ id: 'g2', name: 'STRUDEL', strudel: {} }],
-    spuren: [{ id: 's5', nr: 15, name: 'S5', art: 'strom', strom: 5, gruppe: 'g2', fader_db: 0, pan: 0, mute: false, solo: false, clips: [] }] };
+    spuren: [{ id: 's5', nr: 15, name: 'S5', art: 'strom', strom: 5, ausgang: { art: 'gruppe', id: 'g2' }, fader_db: 0, pan: 0, mute: false, solo: false, clips: [] }] };
   await ansicht.holeLage(); await warte();
   await graphen.holeGraphen(); await graphen.holePanel('lead-saw'); await warte();
   const deck = q(attrappe.body, '#deck-c');

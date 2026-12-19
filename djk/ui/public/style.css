@@ -3,8 +3,12 @@
   color-scheme: dark; --kopf: 64px; --lib: 40px; --lib-auf: 60vh; --abstand: 12px;
 }
 * { box-sizing: border-box; }
+/* Four glyphs of the keys (the expand keys U+2921 and U+2922, UNDO and REDO U+21B6 and U+21B7) are in no font of the page stack, so the browser asks fontconfig for a
+   fallback, and the answer depends on the machine (Noto Sans Math on one, DejaVu on another: other width, so the transport row wrapped its message and the arrangement
+   lost 28 px of height). Named here they are the same everywhere the font is installed. */
+@font-face { font-family: "cdj-symbol"; src: local("Noto Sans Math"), local("NotoSansMath-Regular"), local("DejaVu Sans"); unicode-range: U+21B6-21B7, U+2921-2922; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
-  font: 15px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
+  font: 15px/1.3 "cdj-symbol", system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
 body { display: grid; grid-template-rows: var(--kopf) 1fr var(--lib); gap: var(--abstand); padding: var(--abstand);
   grid-template-columns: minmax(0, 1fr); }   /* der Kopf darf die Spalte nicht über die Fensterbreite drücken (Deck B ragte 77 px raus) */
 label { color: var(--dim); font-size: 11px; letter-spacing: .16em; font-weight: 600; }

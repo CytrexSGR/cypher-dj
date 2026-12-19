@@ -35,6 +35,7 @@ export interface KatalogGeraet {
   makro_knoepfe?: readonly string[];   // the four controls FOLLOW gives to the rack macros m1..m4 of the focused track, in order
   bedienung?: string;          // what the controls outside the layout do (mode buttons)
   pads?: PadFlaeche;           // the pads that the pad map drives (S5); absent: the device has none or they are not mapped
+  endlos?: boolean;            // its knobs are endless encoders that send absolute CCs without end stops (measured on the Launch Control 3): the learn tables get "endlos": true on them (INTERFACES 7.2), the kern reads their CCs as steps
   leiht_von?: string;          // a model without factory presets of its own that takes the instrument presets of this model (its encoders `Enc n` drive the knobs `Knob n`; preset_aufloesen.ts `leihe`)
 }
 const reihe = (n: number, f: (i: number) => Regler): Regler[] => Array.from({ length: n }, (_, i) => f(i + 1));
@@ -83,7 +84,7 @@ export const KATALOG: readonly KatalogGeraet[] = [
   { id: 'jam', name: 'Maschine Jam', usb: '17cc:1500', midi: null, weg: 'offen', belegung: null, kanaele: null, rueckweg: 'none yet', rueckweg_port: null, hinweis: 'protocol measured, nothing bound yet' },
   { id: 'xdj-xz', name: 'Pioneer XDJ-XZ', usb: '2b73:*', midi: 'XDJ-XZ', weg: 'offen', belegung: null, kanaele: null, rueckweg: 'none yet', rueckweg_port: null, hinweis: 'audio and MIDI profile under Devices; no assignment yet' },
   { id: 'lpd8', name: 'Akai LPD8', usb: '09e8:0075', midi: 'LPD8', weg: 'lernen', belegung: null, kanaele: null, rueckweg: 'none', rueckweg_port: null, hinweis: 'eight knobs, eight pads, four programs', regler: LPD8_REGLER, makro_knoepfe: ['K5', 'K6', 'K7', 'K8'], baenke: LPD8_BAENKE, bedienung: LPD8_BEDIENUNG, pads: LPD8_PADS },
-  { id: 'lc3', name: 'Novation Launch Control 3', usb: '1235:0157', midi: 'LC3', weg: 'lernen', belegung: null, kanaele: null, rueckweg: 'encoder LEDs, display (on its DAW port)', rueckweg_port: 'DAW', hinweis: 'sixteen encoders, eight buttons, display', regler: LC3_REGLER, makro_knoepfe: ['Enc 13', 'Enc 14', 'Enc 15', 'Enc 16'], bedienung: LC3_BEDIENUNG },
+  { id: 'lc3', name: 'Novation Launch Control 3', usb: '1235:0157', midi: 'LC3', weg: 'lernen', belegung: null, kanaele: null, rueckweg: 'encoder LEDs, display (on its DAW port)', rueckweg_port: 'DAW', hinweis: 'sixteen encoders, eight buttons, display', endlos: true, regler: LC3_REGLER, makro_knoepfe: ['Enc 13', 'Enc 14', 'Enc 15', 'Enc 16'], bedienung: LC3_BEDIENUNG },
   { id: 'launchkey-mini-mk4', name: 'Novation Launchkey Mini MK4 25', usb: '1235:0141', midi: 'Launchkey Mini MK4', weg: 'lernen', belegung: null, kanaele: null, rueckweg: 'none yet (DAW port with display later)', rueckweg_port: null, hinweis: 'keys and pads play notes; eight knobs follow the synth in front', regler: LK_REGLER, bedienung: LK_BEDIENUNG, pads: LK_PADS, leiht_von: 'lc3' },
 ];
 

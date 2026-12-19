@@ -3,6 +3,33 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-19, sixty-third update (1.1.1)
+
+Release 1.1.1: the controller work and the repairs of the Strudel view since 1.1.0, from a day of hands-on play with the Launch Control 3.
+
+- **Endless encoders:** a learned control can be marked endless, with a factor. The core then counts the encoder's steps instead of
+  reading an absolute value, so one turn covers about the whole range and both directions move the same distance; a position the
+  controller bridge reports resets the counter, so a knob on screen and the encoder do not drift apart. The speed is set per controller
+  place (`encoder_faktor` in the devices file, `POST /geraete/controller`). The Launch Control 3 is endless in the catalog. First
+  hands-on session at the device: the encoders move the bass knobs; the factor per turn is not yet tuned by ear.
+- **The drum rack follows the controller:** with the drum rack of Strudel stream 1 in front (the drums tab), the encoders of the Launch
+  Control XL 3 steer the chosen pad: pitch, start, end, filter, envelope, gain, drive, pan and reverb, encoder 16 picks the pad. A
+  Launchkey takes the first eight.
+- **Strudel view by hand:** the knobs a controller drives show the colour of its LED. A stop keeps the pattern text in the field. A tab
+  click or a touch of a stream row puts that stream's instrument in front, so the controller keys play it (MIDI follow). The Strudel
+  strips work by mouse, show their level and pick instrument and preset in the large view. Tabs above stream 3 appear only with a
+  pattern and close with a ×; streams above 3 get their tab and column again, and the large view shares the width. The kit chips show
+  three whole rows and scroll the rest. Knobs and faders keep the mouse while the layout is applied again.
+- **The large Strudel view without scroll bars:** on a 2560 x 1440 screen every column fits. The sentence of a write and the Strudel warning
+  moved into the free end of the PLAY, STOP, REVERT and SAVE row, and the pattern fields take the room that gives, plus the room of an empty
+  chip block. The drum rack column takes a larger share of the width and puts the rack beside the pattern field, its knob groups in two
+  columns. On narrower screens the drum column stacks as before.
+- **The instrument window shows the controller colours:** a knob the Launch Control drives takes the LED colour of its encoder box on its arc,
+  and the section that holds it shows that colour on its title, the same colours as the large Strudel view and the device window of a track.
+- **Install notes:** [INSTALL.md](INSTALL.md) now says to run `apt update` before installing the .deb and to log out once before the first
+  start (PipeWire is not reachable otherwise), with notes for headless machines and SSH and the install times measured on a fresh
+  Ubuntu 24.04.5. The UNDO, REDO and expand glyphs name their fallback font, so the layout no longer depends on fontconfig.
+
 ## 2026-12-17, sixty-second update (1.1.0)
 
 Release 1.1.0, the first package since 1.0.0. It carries the fifty-third to the sixty-second update: two new bass machines (LOWLINE

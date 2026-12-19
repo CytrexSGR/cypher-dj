@@ -31,13 +31,18 @@ const escape = (target = {}) => {
 };
 
 const strom = (n) => ({
-  id: `s${n}`, nr: n + 10, name: `S${n}`, art: 'strom', strom: n, gruppe: 'g2', fader_db: 0, pan: 0, mute: false, solo: false, clips: [],
+  id: `s${n}`, nr: n + 10, name: `S${n}`, art: 'strom', strom: n, ausgang: { art: 'gruppe', id: 'g2' }, fader_db: 0, pan: 0, mute: false, solo: false, clips: [],
 });
 const projekt = (stroeme = []) => ({
   live: true, rev: 1, plaetze: [], spuren: stroeme.map(strom), returns: [], gruppen: [{ id: 'g2', name: 'STRUDEL', strudel: {} }],
 });
 const PLATZ_C = [LEER, LEER, T('strudel', 'g2'), LEER];
-const zeige = async (plaetze, p = projekt([5])) => { lagePlaetze = plaetze; live.projekt = p; await ansicht.holeLage(); await warte(); };
+// a stream above 3 shows only once it held a pattern (strudel_modul zeigtStrom): stream 5 of the fixture gets one, then the page keeps it for the session
+const zeige = async (plaetze, p = projekt([5])) => {
+  lagePlaetze = plaetze; live.projekt = p; await ansicht.holeLage(); await warte();
+  for (const s of p?.spuren ?? []) { const i = instanzen.get(s.strom); if (i && !String(i.server?.text ?? '').trim()) i.server = { ...i.server, text: 'note("c2")' }; }
+  await ansicht.holeLage(); await warte();
+};
 const tippe = (n, text) => { const f = q(zeile(n), '.muster-feld'); f.value = text; f.dispatch('input'); return f; };
 const hole = async (n, antwort) => { serverAntwort = antwort; serverProStrom = {}; await instanzen.get(n).hole(); };
 
@@ -385,7 +390,7 @@ test('W23 M2 the small deck shows the warning in the place of the state line (th
   assert.match(lies('style.css'), /\.muster-hinweis:not\(\[hidden\]\) \+ \.muster-stand \{ display: none; \}/, 'small: it takes the place of the state line');
   const gr = lies('strudel_gross.css');
   assert.match(gr, /\.muster-hinweis:not\(\[hidden\]\) \+ \.muster-stand \{ display: block; \}/, 'large: the state line stays where it is');
-  assert.match(gr, /\.musterzeile > \.muster-hinweis \{[^}]*grid-row: 4/, 'large: under the editor, in the row under the refusal sentence (wave 24 U1)');
+  assert.match(gr, /\.musterzeile > \.muster-hinweis \{[^}]*grid-row: 5/, 'large: at the end of the action row, under the sentence (2026-12-19)');
 });
 
 // ---- wave 24 U1/U2: the hint is visible next to the write sentence and belongs to the pattern of the last write ----
@@ -397,16 +402,19 @@ const neuerHinweis = async (n) => {
   assert.equal(hinweis(n).hidden, false, 'the hint shows after the write');
 };
 
-test('W24 U1 the large view never hides the hint under the write sentence: its own row, no rule that drops it while the sentence stands', () => {
+test('W24 U1 the large view never hides the hint under the write sentence: both share the end of the action row, one line each', () => {
   const gr = fs.readFileSync(path.join(PUBLIC, 'strudel_gross.css'), 'utf8');
   assert.doesNotMatch(gr, /muster-fehler:not\(:empty\)\)\s*>\s*\.muster-hinweis/, 'no :has rule hides the hint while the sentence stands');
   const rows = (sel) => Number(new RegExp(`${sel}[^{]*\\{[^}]*grid-row: (\\d)`).exec(gr)?.[1]);
-  assert.equal(rows('\\.musterzeile > \\.muster-fehler'), 3);
-  assert.equal(rows('\\.musterzeile > \\.muster-hinweis'), 4, 'the hint sits in the row under the sentence, not in its cell');
-  assert.equal(rows('\\.musterzeile > :is\\(button, input, select\\):not\\(\\.muster-auto\\)'), 5, 'the buttons move one row down');
+  // 2026-12-19 (Andreas: the boxes holding PLAY, STOP, REVERT and SAVE are too big, give that room to the pattern fields): the sentence and the hint
+  // moved from rows 3 and 4 into column 6 of the button row, the sentence on top, the hint at the bottom; the row holds two lines so they never overlap.
+  assert.match(gr, /\.musterzeile > \.muster-fehler, #deck-c\.deckflaeche\.gross \.musterzeile > \.muster-hinweis \{[^}]*grid-row: 5; grid-column: 6;/, 'sentence and hint sit in column 6 of the button row');
+  assert.match(gr, /\.musterzeile > \.muster-fehler \{ align-self: start; \}/, 'the sentence on top');
+  assert.match(gr, /\.musterzeile > \.muster-hinweis \{ align-self: end; \}/, 'the hint at the bottom');
+  assert.equal(rows('\\.musterzeile > :is\\(button, input, select\\):not\\(\\.muster-auto\\)'), 5, 'the buttons sit in row 5');
   // wave 28 U2: the help block and the strip sit BELOW the button row. Two fully placed items in row 5 (help block spanning all columns) pushed the
   // button row into implicit columns, which took the width of the editor: the textarea was 86 px wide in a column of 367 px at 1280 px.
-  assert.match(gr, /grid-template-rows: auto minmax\(0, 1fr\) auto auto auto auto auto;/, 'seven rows: head, field, sentence, hint, buttons, help, strip');
+  assert.match(gr, /grid-template-rows: auto minmax\(0, 1fr\) 0 0 minmax\(2\.6em, auto\) auto auto;/, 'seven rows: head, field, two empty rows, buttons with sentence and hint (two lines), help, strip');
   assert.equal(rows('\\.instanz-editor > \\.sg-hilfe'), 6, 'the help block has its own row under the buttons');
   assert.equal(rows('\\.instanz-editor > \\.sg-streifen'), 7, 'the strip is the last row');
 });

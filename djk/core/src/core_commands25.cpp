@@ -231,6 +231,7 @@ void Kern::einsortieren25(const Befehl& c) {
         break;
       }
       sw_->hand(sw::Griff{sample_, static_cast<int16_t>(r), sw::GriffArt::stellung, c.wert, nullptr});
+      hand_ein_.stellung(static_cast<int16_t>(r), c.wert);   // an endless encoder counts on from the position the device was given
       break;
     }
     case Befehl::HAND_FREI: {  // §4.3 /k/hand/frei: a project switch is a fresh start (Andreas, 2026-11-02); only Andreas' hand

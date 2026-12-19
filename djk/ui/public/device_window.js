@@ -63,7 +63,7 @@ export const CTL_FARBEN = ['#ff5a4d', '#4cd964', '#ffd60a', '#4d8dff', '#ff5ad1'
  *  compares the two lists): the title bar of a box and the badges of the strip are filled with them, so the screen names the colour the device shows.
  *  CTL_FARBEN above are the readable tones of the same hues for small text on the dark panel (the number inside a knob). */
 export const CTL_LED = ['#ff0000', '#00ff00', '#ffb500', '#0000ff', '#ff0078', '#ffffff', '#ff3c00', '#00ff64', '#6400ff', '#323232'];
-const CTL_LED_TEXT = ['#fff', '#000', '#000', '#fff', '#fff', '#000', '#fff', '#000', '#fff', '#fff'];   // the text that reads on each of them
+export const CTL_LED_TEXT = ['#fff', '#000', '#000', '#fff', '#fff', '#000', '#fff', '#000', '#fff', '#fff'];   // the text that reads on each of them
 
 /**
  * Which control of which controller drives which knob of this track: one entry per controller place that has entries on `basis` (spur/<slot>/bk/).

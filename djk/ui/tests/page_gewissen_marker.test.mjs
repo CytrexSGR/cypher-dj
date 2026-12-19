@@ -54,7 +54,7 @@ const menues = [];
 const zeilen = () => attrappe.body.querySelectorAll('#deck-c .instanz');
 const zeileVon = (n) => zeilen().find((z) => z.dataset.strom === String(n));
 const marke = (n) => zeileVon(n).querySelectorAll('.sg-gewissen')[0];
-const strom = (n) => ({ id: `s${n}`, nr: n + 10, name: `S${n}`, art: 'strom', strom: n, gruppe: 'g2', fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
+const strom = (n) => ({ id: `s${n}`, nr: n + 10, name: `S${n}`, art: 'strom', strom: n, ausgang: { art: 'gruppe', id: 'g2' }, fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
 const projekt = (s) => ({ live: true, rev: 1, plaetze: [], spuren: s.map(strom), returns: [], gruppen: [{ id: 'g2', name: 'STRUDEL', strudel: {} }] });
 const gets = () => attrappe.anrufe.filter((a) => a.url === '/gewissen' && a.methode === 'GET').length;
 const frage = async (jetzt) => { gew.auffrischeGewissen(jetzt); await warte(); };

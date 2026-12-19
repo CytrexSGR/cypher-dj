@@ -12,11 +12,30 @@ import { fokus, istSynthKanal, neueStimmenQuelle } from './controller_fokus.js';
 import { instanzen } from './instanzen.js';
 import { kitStrom } from './strudel_gross_sound.js';
 import { baueRackKompakt } from './rack/rack_kompakt.js';
+import { faerbeStromKnoepfe } from './ctl_farben_stream.js';
 
 const SAMPLE_KIT = 1;   // stream 1 plays the sample kit: the pattern names the sounds, there is no instrument to pick
 const KNOPF_SVG = '<svg viewBox="0 0 60 60"><circle class="ring" cx="30" cy="30" r="24"/><path class="bogen"/><line class="zeiger" x1="30" y1="30" x2="30" y2="10"/></svg>';
 const stimmen = neueStimmenQuelle();
-fokus.registriere('strudel', () => stimmen.auswahl());   // window focus: the voice touched last, while its column is shown
+let zeileZuletzt = null;   // the stream row (tab, column of the large view) touched last
+/** The row of the stream touched last, while it is shown: the large view hides the sound column, so the voice alone would lose the focus there at the next window focus. */
+function zeilenAuswahl() {
+  if (!zeileZuletzt) return null;
+  const z = [...document.querySelectorAll('.instanz')].find((e) => e.dataset?.strom === zeileZuletzt.split('/')[1]);
+  return z && z.offsetParent !== null ? { kanal: zeileZuletzt } : null;
+}
+fokus.registriere('strudel', () => stimmen.auswahl() ?? zeilenAuswahl());   // window focus: the voice touched last, while its column or row is shown
+/** A touch of a stream (its tab, its row, its sound column) makes its instrument the synth in front, so the keys of a controller play it (MIDI follow).
+ *  The drums (the sample kit) put the drum rack that is shown in front, so the pads play it; a stream with no instrument loaded (no graph, no host) moves nothing. */
+export function meldeStimme(k) {
+  if (k === stromKanal(SAMPLE_KIT)) {   // the drums: the rack that is shown takes the pads and keys (rack_fokus.js); no rack shown, the focus stays
+    for (const r of document.querySelectorAll('[data-rack-fokus]')) if (r._rackFokus?.()) return;
+    return;
+  }
+  if (!istSynthKanal(k) || !(graphenGeladen[k] || hostNamen[k])) return;
+  stimmen.merke(k); zeileZuletzt = k;
+  fokus.melde({ kanal: k }, 'strudel');
+}
 const adapter = new Map();
 const adapterVon = (k) => { if (!adapter.has(k)) adapter.set(k, kanalAdapter(k)); return adapter.get(k); };
 
@@ -26,7 +45,7 @@ function baueKnoepfe(feld, k) {
   feld.dataset.fuer = name;
   const namen = knopfNamen(graphenInfo.graphen, name);
   if (!namen) { feld.innerHTML = `<span class="sound-hinweis">${k === stromKanal(SAMPLE_KIT) ? 'sample kit: the pattern names the sounds' : 'host instrument: its panel is under INSTRUMENTS'}</span>`; return; }
-  feld.innerHTML = namen.map(([nr, n]) => `<div class="sound-knopf"><div class="knopf" data-bk="k${nr}" role="slider" tabindex="0" aria-label="${n}" title="${n} · drag up/down, wheel, shift = fine">${KNOPF_SVG}</div><span>${n}</span></div>`).join('');
+  feld.innerHTML = namen.map(([nr, n]) => `<div class="sound-knopf"><div class="knopf" data-bk="k${nr}" data-ctl-pfad="${k}/bk/${nr}" role="slider" tabindex="0" aria-label="${n}" title="${n} · drag up/down, wheel, shift = fine">${KNOPF_SVG}</div><span>${n}</span></div>`).join('');
   for (const el of $$('.knopf', feld)) bindeKnopf(el, k);
   zeigeWerte(feld, k);
 }
@@ -56,7 +75,7 @@ export function baueSoundStimme(n) {
   s._rack = baueRackKompakt(n);   // the drum rack strip: shown instead of the kit hint while the stream plays a kit (rack/rack_kompakt.js)
   s.append(s._rack.wurzel);
   // Touching the voice (the picker, a knob, the head) makes its instrument the synth in front; the sample kit and a stream with no instrument loaded (no graph, no host) do not (the picker reports after the load, waehleGraph) (the focus stays at the last synth).
-  s.addEventListener('pointerdown', () => { if (!istSynthKanal(k) || !(graphenGeladen[k] || hostNamen[k])) return; stimmen.merke(k); fokus.melde({ kanal: k }, 'strudel'); }, true);
+  s.addEventListener('pointerdown', () => meldeStimme(k), true);
   // OPEN: the device page (#tablet) of this stream in its own window. The page opens on the channel stored as the chosen instrument tab.
   for (const b of $$('[data-synth-oeffnen]', s)) b.addEventListener('click', () => {
     try { localStorage.setItem('djk-instrument', k); } catch { /* the window opens on its first tab */ }
@@ -70,6 +89,7 @@ export function auffrischeSound() {
     if (s.offsetParent === null) continue;   // hidden (the place shows something else)
     const f = $('.sound-knoepfe', s);
     baueKnoepfe(f, s.dataset.sound); zeigeWerte(f, s.dataset.sound);
+    faerbeStromKnoepfe(f);   // the knobs a controller drives show the colour of its LED
     const n = Number(s.dataset.sound.split('/')[1]);
     s._rack?.auffrische(kitStrom(n, instanzen.get(n)?.server?.ziel));
   }

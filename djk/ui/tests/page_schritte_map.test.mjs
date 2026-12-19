@@ -78,7 +78,7 @@ const panel = () => attrappe.body.querySelectorAll('#sg-karte')[0];
 const knopf = () => attrappe.body.querySelectorAll('[data-sg-karte]')[0];
 const grossKnopf = () => attrappe.body.querySelectorAll('#deck-c .deckkopf [data-strudel-gross]')[0];
 const asks = () => attrappe.anrufe.filter((a) => a.url === '/schritte' && a.methode === 'GET').length;
-const strom = (n) => ({ id: `s${n}`, nr: n + 10, name: `S${n}`, art: 'strom', strom: n, gruppe: 'g2', fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
+const strom = (n) => ({ id: `s${n}`, nr: n + 10, name: `S${n}`, art: 'strom', strom: n, ausgang: { art: 'gruppe', id: 'g2' }, fader_db: 0, pan: 0, mute: false, solo: false, clips: [] });
 const projekt = () => ({ live: true, rev: 1, plaetze: [], spuren: [strom(5)], returns: [], gruppen: [{ id: 'g2', name: 'STRUDEL', strudel: {} }] });
 
 before(async () => {

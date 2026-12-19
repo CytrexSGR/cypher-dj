@@ -53,19 +53,21 @@ async function menue(s, ziel, text) {
 
 test('GATE and UTIL: popover at the chip, sliders send after 40 ms, chip menus switch, Escape closes', { skip: !CHROME && 'no google-chrome' }, async (t) => {
   const s = await seite(t);
-  await s.w(`${chip('erz/1', 'gate')}.click()`);
+  await s.w(`${chip('deck/1', 'gate')}.click()`);
   await sei(s, `document.querySelectorAll('.w-live-popover').length`, 1);
   await leere(s);
-  await s.w(`(() => { const i = document.querySelector('.w-live-popover input[data-werk-pfad="erz/1/gate/schwelle"]'); i.focus(); i.value = '-30'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-  assert.deepEqual(await gesendet(s, '/regler'), [{ pfad: 'erz/1/gate/schwelle', nach: -30, ab: 'jetzt' }]);
+  await s.w(`(() => { const i = document.querySelector('.w-live-popover input[data-werk-pfad="deck/1/gate/schwelle"]'); i.focus(); i.value = '-30'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  assert.deepEqual(await gesendet(s, '/regler'), [{ pfad: 'deck/1/gate/schwelle', nach: -30, ab: 'jetzt' }]);
   await s.w(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await sei(s, `document.querySelectorAll('.w-live-popover').length`, 0, 'Escape closes');
   await leere(s);
-  await menue(s, chip('erz/1', 'gate'), 'Enable');
-  assert.deepEqual(await gesendet(s, '/regler'), [{ pfad: 'erz/1/gate/an', nach: 1, ab: 'jetzt' }]);
+  await menue(s, chip('deck/1', 'gate'), 'Enable');
+  assert.deepEqual(await gesendet(s, '/regler'), [{ pfad: 'deck/1/gate/an', nach: 1, ab: 'jetzt' }]);
   await leere(s);
-  await menue(s, chip('erz/2', 'util'), 'Ø L');
-  assert.deepEqual(await gesendet(s, '/regler'), [{ pfad: 'erz/2/util/phase_l', nach: 1, ab: 'jetzt' }]);
+  await menue(s, chip('deck/2', 'util'), 'Ø L');
+  assert.deepEqual(await gesendet(s, '/regler'), [{ pfad: 'deck/2/util/phase_l', nach: 1, ab: 'jetzt' }]);
+  // a Strudel stream has no gate and no utility stage in the core (the server refuses erz/<n>/gate|util): its card shows neither chip (2026-12-18)
+  await sei(s, `${chip('erz/1', 'gate')} === null && ${chip('erz/2', 'util')} === null`, true);
 });
 
 test('COMP: the chip opens the face; key, preset and history from the chip menu', { skip: !CHROME && 'no google-chrome' }, async (t) => {

@@ -123,7 +123,7 @@ test('follow: a following place gets the factory instrument preset on the base, 
   await x.lern.ersetze(1, [{ pfad: 'erz/5/bk/9', kanal: 1, nr: 1 }]);   // place 1 does not follow: its own entry stays
   const vorher = x.mappings().length;
   const a = await x.fokus({ kanal: 'erz/5' });
-  assert.deepEqual(a.j.plaetze, [{ platz: 1, modell: 'lpd8', folgen: false, preset: null }, { platz: 2, modell: 'lc3', folgen: true, preset: 'werk:lc3/synth-poly' }]);
+  assert.deepEqual(a.j.plaetze, [{ platz: 1, modell: 'lpd8', folgen: false, encoder_faktor: 1, preset: null }, { platz: 2, modell: 'lc3', folgen: true, encoder_faktor: 1, preset: 'werk:lc3/synth-poly' }]);
   assert.deepEqual(x.ziele(2), ['erz/5/bk/45', 'erz/5/bk/52']);
   assert.deepEqual(x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === 2).map((z) => [z.kanal, z.nr]).sort(), [[0, 13], [0, 14]]);
   assert.deepEqual(x.ziele(1), ['erz/5/bk/9']);
@@ -989,7 +989,7 @@ test('restart: the memory is a file next to the learn tables; the tables themsel
   assert.equal(m.version, 1);
   assert.deepEqual(m.plaetze['2'].map((z) => z.pfad).sort(), x.ziele(2));
   const tab = JSON.parse(fs.readFileSync(path.join(x.ordner, 'lernen-2.json'), 'utf8'));
-  for (const e of tab.eintraege) assert.deepEqual(Object.keys(e).sort(), ['art', 'nachricht', 'ziel'], 'an entry has the keys it always had');
+  for (const e of tab.eintraege) assert.deepEqual(Object.keys(e).sort(), ['art', 'endlos', 'nachricht', 'ziel'], 'an entry has the keys it always had, plus endlos (the lc3 encoders are endless)');
   assert.deepEqual(fs.readdirSync(x.ordner).filter((n) => n.endsWith('.teil')), [], 'no temp file left behind');
   await x.fokus({ ziel: 'master' });
   assert.deepEqual(JSON.parse(fs.readFileSync(gedaechtnisDatei(x), 'utf8')).plaetze['2'].map((z) => z.pfad), ['pm/fader'], 'the memory follows the last run');
@@ -1239,4 +1239,55 @@ test('presets: an instrument preset loaded by hand onto a place with FOLLOW off 
   await x.fokus({ ziel: 'master' });
   assert.deepEqual(x.ziele(2), ['erz/6/bk/3'], 'the hand-loaded row is still there');
   assert.ok(!(2 in gemerkt(x)), 'nothing is remembered as the follow\'s for place 2');
+});
+
+// ---- the drum rack in front (plan 2026-12-18): the encoders drive strom/1/rack/<key>, the synth rows come back when a synth is in front again ----
+const LK_PORT = 'Midi-Bridge:Launchkey Mini MK4 25: MIDI In (capture)';
+const RACK_LC3 = ['halbton', 'start_ms', 'ende_ms', 'cutoff', 'resonance', 'lpenv', 'attack_ms', 'decay', 'sustain', 'release_ms', 'gain', 'shape', 'crush', 'pan', 'room', 'pad'];
+const rackAuf = (t) => aufbau(t, { konfig: (k) => { k.controller = [{ platz: 2, port: LC3, folgen: true }, { platz: 3, port: LK_PORT, folgen: true }]; } });
+const zuordnungenVon = async (x, platz) => (await x.get('/lernen')).j.zuordnungen.filter((z) => z.platz === platz);
+
+test('rack follow: the drum rack of stream 1 in front gives the Launch Control 3 its 16 encoders on strom/1/rack/<key>, in the layout order, each with the box of its rack group', async (t) => {
+  const x = await rackAuf(t);
+  await x.fokus({ kanal: 'erz/5' });
+  assert.ok(x.ziele(2).every((p) => p.startsWith('erz/5/bk/')), 'a synth first');
+  const r = await x.fokus({ kanal: 'erz/1', seite: 'rack-16-1' });
+  assert.equal(r.code, 200);
+  assert.equal(r.j.fokus.rack_strom, 1);
+  assert.deepEqual(x.ziele(2), RACK_LC3.map((k) => `strom/1/rack/${k}`).sort(), 'the synth rows are gone, the 16 rack targets are there');
+  const z = await zuordnungenVon(x, 2);
+  const nachNr = [...z].sort((a, b) => a.nr - b.nr);
+  assert.deepEqual(nachNr.map((e) => e.pfad), RACK_LC3.map((k) => `strom/1/rack/${k}`), 'Enc 1..16 (CC 13..28) in the layout order');
+  assert.deepEqual(nachNr.map((e) => e.box), [0, 0, 0, 1, 1, 1, 3, 3, 3, 3, 3, 2, 2, 4, 4, undefined], 'source, filter, amp, drive, pan/send; the pad select has no group');
+  assert.equal(nachNr[0].name, 'Rack Pitch');
+  assert.equal(nachNr[15].name, 'Rack pad select');
+});
+
+test('rack follow: the Launchkey takes the first 8 of the layout; a page of the rack changes nothing, a page of another size neither', async (t) => {
+  const x = await rackAuf(t);
+  await x.fokus({ kanal: 'erz/1', seite: 'rack-16-1' });
+  assert.deepEqual(x.ziele(3), RACK_LC3.slice(0, 8).map((k) => `strom/1/rack/${k}`).sort());
+  const n = x.mappings().length;
+  await x.fokus({ kanal: 'erz/1', seite: 'rack-16-2' });
+  await x.fokus({ kanal: 'erz/1', seite: 'rack-8-3' });
+  assert.equal(x.mappings().length, n, 'the pages of the rack write nothing');
+  assert.equal(x.ziele(2).length, 16);
+});
+
+test('rack follow: another synth in front (erz/2 with a graph) gives the synth rows back, the rack rows are gone; a focus without rows clears as before', async (t) => {
+  const x = await rackAuf(t);
+  x.st.geladen['erz/2'] = 'bass-mono';
+  await x.fokus({ kanal: 'erz/1', seite: 'rack-16-1' });
+  assert.equal(x.ziele(2).length, 16);
+  await x.fokus({ kanal: 'erz/2' });
+  assert.deepEqual(x.ziele(2), knoepfe('erz/2/bk/', 16), 'the Launch Control 3: the synth bank');
+  assert.deepEqual(x.ziele(3), knoepfe('erz/2/bk/', 8), 'the Launchkey: the first eight');
+  await x.fokus({ kanal: 'erz/1', seite: 'rack-16-1' });
+  assert.equal(x.ziele(2).length, 16);
+  await x.fokus({ kanal: 'erz/4' });
+  assert.deepEqual(x.ziele(2), [], 'a focus without rows clears');
+  assert.deepEqual(x.ziele(3), []);
+  // the rack page without the rack seite id (no page told) is no rack focus
+  await x.fokus({ kanal: 'erz/1' });
+  assert.deepEqual(x.ziele(2), []);
 });

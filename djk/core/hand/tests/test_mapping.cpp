@@ -187,6 +187,60 @@ FALL(stufen_nur_taste_an_stetigem_regler_2_bis_16) {
   PRUEFE(std::strstr(f.text, "0..1") != nullptr);
 }
 
+FALL(faktor_nur_an_reglern_absolut_oder_relativ_0_25_bis_8) {
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  const std::string kopf = R"({"version":1,"geraet":"s","quelle_port":"q","ziel_port":"z","eintraege":[)";
+  auto e = [&](const char* ziel, const char* art, const char* extra, const char* typ = "cc") {
+    return kopf + R"({"nachricht":{"typ":")" + typ + R"(","kanal":1,"nr":60},"ziel":")" + ziel + R"(","art":")" + art + "\"" +
+           extra + "}]}";
+  };
+  const char* rel = ",\"kodierung\":\"zweierkomplement\"";
+  PRUEFE(lade(e("deck/1/fader", "absolut", "").c_str(), tab(), m.get(), &f));
+  PRUEFE_NAH(m->eintrag[0].faktor, 1.0, 0);   // default
+  PRUEFE(lade(e("deck/1/fader", "absolut", ",\"faktor\":3").c_str(), tab(), m.get(), &f));
+  PRUEFE_NAH(m->eintrag[0].faktor, 3.0, 0);
+  PRUEFE(lade(e("deck/1/fader", "absolut", ",\"faktor\":0.25").c_str(), tab(), m.get(), &f));
+  PRUEFE(lade(e("deck/1/fader", "absolut", ",\"faktor\":8").c_str(), tab(), m.get(), &f));
+  PRUEFE(lade(e("deck/1/eq/tief", "relativ", (std::string(rel) + ",\"faktor\":2.5").c_str()).c_str(), tab(), m.get(), &f));
+  PRUEFE_NAH(m->eintrag[0].faktor, 2.5, 0);
+  // refused: out of range, wrong type, wrong art, wrong target
+  PRUEFE(!lade(e("deck/1/fader", "absolut", ",\"faktor\":0.2").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::feld_typ);
+  PRUEFE(!lade(e("deck/1/fader", "absolut", ",\"faktor\":8.5").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::feld_typ);
+  PRUEFE(!lade(e("deck/1/fader", "absolut", ",\"faktor\":0").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::feld_typ);
+  PRUEFE(!lade(e("deck/1/fader", "absolut", ",\"faktor\":\"3\"").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::feld_typ);
+  PRUEFE(!lade(e("deck/1/play", "taste", ",\"faktor\":3", "note").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  PRUEFE(!lade(e("deck/1/fader", "beruehrung", ",\"faktor\":3", "note").c_str(), tab(), m.get(), &f) &&
+         f.art == FehlerArt::falsche_art);
+  PRUEFE(!lade(e("taste/autonomie", "absolut", ",\"faktor\":3").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  PRUEFE(!lade(e("tempo", "relativ", (std::string(rel) + ",\"faktor\":3").c_str()).c_str(), tab(), m.get(), &f) &&
+         f.art == FehlerArt::falsche_art);
+  PRUEFE(!lade(e("deck/1/loop_laenge", "relativ", (std::string(rel) + ",\"faktor\":3").c_str()).c_str(), tab(), m.get(), &f) &&
+         f.art == FehlerArt::falsche_art);
+}
+
+FALL(endlos_nur_absolut_an_stetigen_reglern) {
+  auto m = std::make_unique<Mapping>();
+  Fehler f;
+  const std::string kopf = R"({"version":1,"geraet":"s","quelle_port":"q","ziel_port":"z","eintraege":[)";
+  auto e = [&](const char* ziel, const char* art, const char* extra, const char* typ = "cc") {
+    return kopf + R"({"nachricht":{"typ":")" + typ + R"(","kanal":1,"nr":60},"ziel":")" + ziel + R"(","art":")" + art + "\"" +
+           extra + "}]}";
+  };
+  PRUEFE(lade(e("deck/1/fader", "absolut", "").c_str(), tab(), m.get(), &f));
+  PRUEFE(!m->eintrag[0].endlos);   // default
+  PRUEFE(lade(e("deck/1/fader", "absolut", ",\"endlos\":true").c_str(), tab(), m.get(), &f));
+  PRUEFE(m->eintrag[0].endlos);
+  PRUEFE(lade(e("deck/1/fader", "absolut", ",\"endlos\":false").c_str(), tab(), m.get(), &f));
+  PRUEFE(!m->eintrag[0].endlos);
+  PRUEFE(lade(e("deck/1/fader", "absolut", ",\"endlos\":true,\"faktor\":2").c_str(), tab(), m.get(), &f));
+  PRUEFE(!lade(e("deck/1/fader", "absolut", ",\"endlos\":1").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::feld_typ);
+  PRUEFE(!lade(e("deck/1/eq/tief", "relativ", ",\"kodierung\":\"zweierkomplement\",\"endlos\":true").c_str(), tab(), m.get(), &f) &&
+         f.art == FehlerArt::falsche_art);
+  PRUEFE(!lade(e("taste/autonomie", "absolut", ",\"endlos\":true").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+  PRUEFE(!lade(e("deck/1/kill/tief", "taste", ",\"endlos\":true", "note").c_str(), tab(), m.get(), &f) && f.art == FehlerArt::falsche_art);
+}
+
 FALL(kanal_0_ist_jeder_kanal) {
   // channel 0 = every channel; the exact channel wins; two wildcards with one typ/nr are a duplicate
   auto m = std::make_unique<Mapping>();

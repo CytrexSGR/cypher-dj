@@ -3,14 +3,14 @@ import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { installiere } from './helpers/pages_mock.mjs';
 
-let baueSoundStimme, fokus, graphenGeladen, hostNamen;
+let baueSoundStimme, meldeStimme, fokus, graphenGeladen, hostNamen;
 const gesendet = [];
 const warte = () => new Promise((r) => setImmediate(r));
 
 before(async () => {
   installiere({ html: '' });
   ({ fokus } = await import('../public/controller_fokus.js'));
-  ({ baueSoundStimme } = await import('../public/strudel_sound.js'));
+  ({ baueSoundStimme, meldeStimme } = await import('../public/strudel_sound.js'));
   ({ graphenGeladen, hostNamen } = await import('../public/graphs_view.js'));
   for (const k of ['erz/5', 'erz/6']) graphenGeladen[k] = 'synth-x';
   hostNamen['erz/9'] = 'Surge XT';
@@ -56,4 +56,17 @@ test('a stream with nothing loaded (no graph, no host) reports nothing: the touc
   leer.dispatch('pointerdown');
   await warte();
   assert.deepEqual(gesendet, [{ kanal: 'erz/10' }]);
+});
+test('meldeStimme (a tab click or a touch of a stream row, strudel_module.js) moves the controller keys like the voice: a synth reports, the kit and an empty stream do not', async () => {
+  gesendet.length = 0;
+  meldeStimme('erz/1');   // the drum tab: the keys stay at the last synth
+  meldeStimme('erz/7');   // nothing loaded on 7
+  await warte();
+  assert.deepEqual(gesendet, []);
+  meldeStimme('erz/5');
+  await warte();
+  assert.deepEqual(gesendet, [{ kanal: 'erz/5' }]);
+  meldeStimme('erz/9');   // a host instrument
+  await warte();
+  assert.deepEqual(gesendet.at(-1), { kanal: 'erz/9' });
 });

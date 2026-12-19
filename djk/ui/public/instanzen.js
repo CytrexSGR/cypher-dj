@@ -58,8 +58,10 @@ export function neueInstanz(w) {
   const i = { strom: Number(w.dataset.strom), w, server: null, schmutzig: false, fremd: null, frage: 0, angewandt: 0, statusFehler: false, fehler: false, gesendetNr: null, gesendetZeit: null, satzPlay: false, eigenerText: null };
   const q = (s) => $(s, w);
   const zeigeAuto = (an) => { const k = q('.muster-auto'); k.classList.toggle('an', an); k.setAttribute('aria-pressed', String(an)); };
-  const zeigeFehler = (t) => { q('.muster-fehler').textContent = t; q('.muster-fehler').className = 'muster-fehler fehler'; i.fehler = true; i.satzPlay = false; };
-  const zeigeOk = (t) => { q('.muster-fehler').textContent = t; q('.muster-fehler').className = 'muster-fehler ok'; i.fehler = false; i.satzPlay = false; };
+  // the large view shows the sentence on one line at the end of the action row: the full text is the tooltip
+  const satz = (t, art) => { const f = q('.muster-fehler'); f.textContent = t; f.className = `muster-fehler ${art}`; f.title = t; i.satzPlay = false; };
+  const zeigeFehler = (t) => { satz(t, 'fehler'); i.fehler = true; };
+  const zeigeOk = (t) => { satz(t, 'ok'); i.fehler = false; };
   // Strudel warnings: they belong to the pattern the last write set (the pattern plays, so this is no error); the next write replaces or clears them.
   // The same line also says which sound names of the playing pattern the kit does not know (status.unbekannt, from the stream process): that part follows the status.
   let schreibHinweise = [], unbekannt = [];
@@ -95,7 +97,11 @@ export function neueInstanz(w) {
     if (s.status?.fehler && !i.schmutzig) { zeigeFehler(s.status.fehler); i.statusFehler = true; }
     else if (i.statusFehler && !s.status?.fehler) { q('.muster-fehler').textContent = ''; i.statusFehler = false; i.fehler = false; }
     if (!neu) return;
-    if (!i.schmutzig) { q('.muster-feld').value = s.text; i.fremd = null; q('.muster-uebernehmen').hidden = true; }
+    if (!i.schmutzig) {
+      // a stream stopped by anyone (STOP, Cypher's stille) keeps its text in the field, not played: the server holds it as `gehalten`
+      const halt = String(s.text ?? '').trim() === 'silence' && typeof s.gehalten === 'string' && s.gehalten !== '' ? s.gehalten : null;
+      q('.muster-feld').value = halt ?? s.text; i.schmutzig = halt !== null; i.fremd = null; q('.muster-uebernehmen').hidden = true;
+    }
     else { i.fremd = s.text; q('.muster-uebernehmen').hidden = false; q('.muster-uebernehmen').textContent = `${s.von ?? '?'} changed it · take over`; }
   };
   i.setzeAuto = async (an) => {

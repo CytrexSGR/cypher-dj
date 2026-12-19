@@ -11,6 +11,7 @@ import { Router, type Route } from '../../http/router.ts';
 import { HarmonieFehler } from '../live/harmonie.ts';
 import { istKlangFahrt } from '../live/gewissen.ts';
 import { ZIELE, ZIEL_KURVE } from '../../public/curves.js';
+import { loeseAlias } from '../../stream_alias.ts';
 import { HAND_PRUEFMODUS_TEXT } from '../../public/messages.js';
 import { leseLoops } from '../../loops.ts';
 import { type Hotcue, type Fassung } from '../../deck_operation.ts';
@@ -419,12 +420,18 @@ export function griff(this: Oberflaeche, d: Record<string, unknown>, a: http.Ser
     return this.json(a, 400, { fehler: 'ausserhalb_bereich', pfad });
   }
   if (pfad.length > 47) return this.json(a, 400, { fehler: 'unbekanntes_ziel', pfad });
+  // The strip of a Strudel row is bound to erz/<n>/<suffix>; the core has no erz rows (container core K1), so the grip goes to the strom row of the
+  // stream, resolved like POST /regler does (Andreas 2026-12-18: the drums fader had no effect, the core dropped the unknown row in silence).
+  const alias = loeseAlias(this.proj.zugang.offen()?.projekt ?? null, pfad, (k) => this.graphArt(k));
+  if (alias.art === 'fehler') return this.json(a, 409, { fehler: alias.code, text: alias.text, pfad, ...(alias.code === 'kein_strudel_modul' ? { strom: Number(/^erz\/(\d+)\//.exec(pfad)?.[1]) } : {}) });
+  if (alias.art === 'insert') return this.json(a, 409, { fehler: 'griff_ueber_projekt', pfad, text: 'this control is a project value (compressor or graph knob): it is set through POST /regler, not as a hand grip' });
+  const kernPfad = alias.art === 'zeile' ? alias.pfad : pfad;
   // Kern ohne Prüfmodus: /test/hand käme nie an. Sichtbar ablehnen statt still 200 (bis 35 hand_osc bringt).
   if (this.pruefmodus === 'aus') {
     this.opt.log?.({ typ: 'abgelehnt', grund: 'pruefmodus_aus', pfad });
     return this.json(a, 409, { fehler: 'pruefmodus_aus', pfad, text: HAND_PRUEFMODUS_TEXT });
   }
-  const felder = { pfad, midi_roh: u, sample: this.kern.uhr?.sample ?? 0 };
+  const felder = { pfad: kernPfad, midi_roh: u, sample: this.kern.uhr?.sample ?? 0 };
   this.kern.sende('/test/hand', felder);
   this.gesendet++;
   this.json(a, 200, { ok: true, gesendet: '/test/hand', felder });

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ladeMini, speichereMini, istMini, umschalten, SPALTEN } from '../public/platz_mini.js';
+import { ladeMini, speichereMini, istMini, umschalten, SPALTEN, ordneSpalten } from '../public/platz_mini.js';
 
 const speicher = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 
@@ -44,4 +44,21 @@ test('page: two side columns hold the places, top place first', () => {
   const css = readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.seitenspalte \{ display: contents; \}/);   // the Studio view keeps its grid areas
   assert.match(css, /\.seitenspalte > \[data-platz\]\.mini \{ flex: 0 0 auto; \}/);
+});
+
+test('ordneSpalten moves nothing when the columns already hold the nodes in order: a move would end a running knob drag (2026-12-18)', () => {
+  const spalten = {};
+  const neueSpalte = () => { const s = { children: [], zuege: 0, append(k) { const i = this.children.indexOf(k); if (i >= 0) this.children.splice(i, 1); this.children.push(k); this.zuege += 1; } }; return s; };
+  spalten.l = neueSpalte(); spalten.r = neueSpalte();
+  const knoten = {}, koepfe = {};
+  for (const p of [1, 2, 3, 4]) { knoten[p] = { name: `k${p}` }; koepfe[p] = { name: `h${p}` }; }
+  const $ = (sel) => { const m = /data-seite="(\w)"/.exec(sel); if (m) return spalten[m[1]]; const k = /data-platz-kopf="(\d)"/.exec(sel); return k ? koepfe[k[1]] : null; };
+  ordneSpalten($, (p) => knoten[p]);
+  assert.deepEqual(spalten.l.children.map((x) => x.name), ['h1', 'k1', 'h3', 'k3']);
+  const vorher = spalten.l.zuege + spalten.r.zuege;
+  ordneSpalten($, (p) => knoten[p]);
+  assert.equal(spalten.l.zuege + spalten.r.zuege, vorher, 'the second call moves nothing');
+  knoten[3] = { name: 'k3neu' };   // another node for place 3: the column is ordered again
+  ordneSpalten($, (p) => knoten[p]);
+  assert.deepEqual(spalten.l.children.map((x) => x.name).filter((n) => n !== 'k3'), ['h1', 'k1', 'h3', 'k3neu'], 'the nodes of the places in order at the end (the old node stays, hidden by the page)');
 });

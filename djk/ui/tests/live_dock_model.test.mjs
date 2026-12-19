@@ -51,7 +51,7 @@ test('BASS with an instrument graph: instrument is the subtitle, never a chip', 
   const k = karte(modell(stand({ geladen: { 'erz/2': 'bass-acid' } })), 'erz/2');
   assert.equal(k.untertitel, 'bass-acid');
   assert.equal(k.untertitelArt, 'instrument');
-  assert.deepEqual(teile(k), ['gate', 'komp', 'util']);
+  assert.deepEqual(teile(k), ['komp']);   // a stream has no gate and no utility stage in the core (2026-12-18)
   assert.ok(k.teile.every((t) => !/INSERT/i.test(t.text)));
   assert.ok(k.wechsel && k.auf);
   assert.equal(k.plus, null);
@@ -64,7 +64,7 @@ test('BASS with nothing loaded and host Surge XT: host name as subtitle, no knob
   const k = karte(modell(stand({ hostNamen: { 'erz/2': 'Surge XT' } })), 'erz/2');
   assert.equal(k.untertitel, 'Surge XT');
   assert.deepEqual(k.knoepfe, []);
-  assert.deepEqual(k.teile.map((t) => t.text), ['GATE', 'COMP', 'UTIL']);
+  assert.deepEqual(k.teile.map((t) => t.text), ['COMP']);
   const leer = karte(modell(stand()), 'erz/3');
   assert.equal(leer.untertitel, 'Surge XT');
   assert.equal(karte(modell(stand({ hostNamen: { 'erz/3': 'Pianoteq' } })), 'erz/3').untertitel, 'Pianoteq');
@@ -72,7 +72,7 @@ test('BASS with nothing loaded and host Surge XT: host name as subtitle, no knob
 
 test('BASS with an effect graph (remix case): the effect is a chip, the subtitle says No instrument', () => {
   const k = karte(modell(stand({ geladen: { 'erz/2': 'echo-tape' } })), 'erz/2');
-  assert.deepEqual(teile(k), ['insert', 'gate', 'komp', 'util']);
+  assert.deepEqual(teile(k), ['insert', 'komp']);
   assert.equal(k.teile[0].text, 'echo-tape');
   assert.equal(k.teile[0].art, 'effekt');
   assert.equal(k.teile[0].titel, 'Effect echo-tape on BASS');
@@ -140,9 +140,9 @@ test('COMP chip follows komp/an; its title carries the key source', () => {
   const an = karte(modell(stand({ regler: { 'erz/1/komp/an': 1, 'erz/1/komp/sc': 2 } })), 'erz/1').teile.find((t) => t.teil === 'komp');
   assert.equal(an.an, true);
   assert.match(an.titel, /KEY B/);
-  const gate = karte(modell(stand({ regler: { 'erz/1/gate/an': 1 } })), 'erz/1').teile.find((t) => t.teil === 'gate');
+  const gate = karte(modell(stand({ regler: { 'deck/1/gate/an': 1 } })), 'deck/1').teile.find((t) => t.teil === 'gate');
   assert.deepEqual([gate.an, gate.gr, gate.grSkala], [true, true, 60]);
-  const util = karte(modell(stand()), 'erz/1').teile.find((t) => t.teil === 'util');
+  const util = karte(modell(stand()), 'deck/1').teile.find((t) => t.teil === 'util');
   assert.deepEqual([util.an, util.gr], [true, false]);
 });
 

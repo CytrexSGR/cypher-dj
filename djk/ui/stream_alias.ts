@@ -72,6 +72,14 @@ export function loeseAlias(p: Projekt | null, pfad: string, graphKind: (kanal: s
 const stromSpurNr = (p: Projekt, nr: number): Spur | undefined => p.spuren.find((s) => s.nr === nr && s.art === 'strom');
 
 /** The alias of a core or project row of a strom track (`spur/<nr>/<suffix>`, `strom/<n>/bk/<k>`, `ins/komp|bk/<slot>/...`), null for any other row. */
+/** The level of a strom track (`spur/<nr>`, after its fader) under the old channel name of its stream (`erz/<n>`): the strip meters of the Strudel rows
+ *  are bound to erz/<n>, the core reports the track (Andreas 2026-12-18: no level in the channels of the large view). null: not a strom track. */
+export function pegelAlias(p: Projekt | null, kanal: string): string | null {
+  if (!p || !p.live) return null;
+  const m = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])$/.exec(kanal);
+  const s = m ? stromSpurNr(p, Number(m[1])) : null;
+  return s && s.strom !== undefined ? `erz/${s.strom}` : null;
+}
 export function rueckAlias(p: Projekt | null, pfad: string): string | null {
   if (!p || !p.live) return null;
   const sm = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(.+)$/.exec(pfad);
@@ -92,6 +100,13 @@ export function rueckAlias(p: Projekt | null, pfad: string): string | null {
   }
   const bm = /^strom\/([1-9]|1[0-6])\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/.exec(pfad);
   if (bm) return `erz/${bm[1]}/bk/${bm[2]}`;
+  // the live compressor row of a stream: erz/<n>/komp/* resolves to it while the track has no komp insert (else the insert owns the key), so its echo
+  // goes back under that key (2026-12-18: the compressor face of a stream showed nothing)
+  const km = /^strom\/([1-9]|1[0-6])\/(komp\/\w+)$/.exec(pfad);
+  if (km) {
+    const s = stromSpur(p, Number(km[1]));
+    return s && KOMP.test(km[2]) && !(s.inserts ?? []).some((i) => i.art === 'komp') ? `erz/${km[1]}/${km[2]}` : null;
+  }
   const im = /^ins\/(komp|bk)\/([1-9][0-9]{0,2})\/(\w+)$/.exec(pfad);
   if (im) {
     const slot = Number(im[2]);

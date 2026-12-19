@@ -96,3 +96,14 @@ test('only stream 1 plays from the pads: the rack of another stream binds nothin
   assert.deepEqual(x.gesendet, []);
   assert.equal(x.fokus.erneut(), false);
 });
+
+test('the drums tab and row call the rack like a touch (_rackFokus): it tells the page shown; a hidden rack answers false and tells nothing', async () => {
+  const x = bereit({ zustand: { seite: 1 } });
+  assert.equal(x.wurzel._rackFokus(), true);
+  await warte();
+  assert.deepEqual(x.gesendet, [{ kanal: 'erz/1', seite: 'rack-16-2' }]);
+  x.wurzel.hidden = true;
+  assert.equal(x.wurzel._rackFokus(), false);
+  await warte();
+  assert.equal(x.gesendet.length, 1);
+});

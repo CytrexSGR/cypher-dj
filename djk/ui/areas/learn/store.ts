@@ -28,6 +28,8 @@ export type Art = 'absolut' | 'taste';
 // selector of a synth panel with N options is driven this way. Absent on every other entry.
 export interface Zuordnung { pfad: string; kanal: number; nr: number; platz: number; typ?: Typ; art?: Art; stufen?: number }
 export type Eintrag = Record<string, unknown>;
+/** What a place's encoder setting adds to an entry (INTERFACES 7.2): `endlos` (an endless encoder) and/or `faktor` (sensitivity, never 1). */
+export interface EncoderFelder { endlos?: true; faktor?: number }
 /** An assignment to write (the place is given apart): what zuordne takes, and what ersetzeKnoepfe replaces a table with. */
 export type Neu = Omit<Zuordnung, 'platz'>;
 /** A controller macro as the page and the learn window read it: one knob (place, channel, CC) and up to eight targets with their range. */
@@ -71,6 +73,32 @@ function alsZuordnung(e: Eintrag, platz: number): Zuordnung | null {
 export class LernSpeicher {
   readonly ordner: string;
   readonly datei: string;                              // the file of place 1 (kept for callers that name it)
+  // The encoders of a place (areas/learn/faktor.ts): for a place, the function that gives an entry its "endlos" and "faktor" fields (an empty object: neither). Set by the learn
+  // area; without it no entry carries them. Applied to every entry of the place whenever its file is written, so the table follows the place's setting.
+  private faktorVon: ((platz: number) => (e: Eintrag) => EncoderFelder) | null = null;
+  setzeFaktor(f: ((platz: number) => (e: Eintrag) => EncoderFelder) | null): void { this.faktorVon = f; }
+  private mitFaktor(platz: number, eintraege: Eintrag[]): Eintrag[] {
+    if (!this.faktorVon) return eintraege;
+    const f = this.faktorVon(platz);
+    return eintraege.map((e) => {
+      const w = f(e);
+      if ((e.faktor ?? 1) === (w.faktor ?? 1) && (e.endlos === true) === (w.endlos === true) && !('faktor' in e && w.faktor === undefined) && !('endlos' in e && w.endlos === undefined)) return e;
+      const { faktor: _f, endlos: _en, ...rest } = e;
+      return { ...rest, ...(w.endlos ? { endlos: true } : {}), ...(w.faktor !== undefined ? { faktor: w.faktor } : {}) };
+    });
+  }
+  /** Re-apply the places' factors to the tables on disk (the setting of a place changed). Answers the places whose file changed; a damaged file stops it (409). */
+  faktorenAnwenden(): number[] {
+    const alle = this.gesund(), geaendert: number[] = [];
+    alle.forEach((p, i) => {
+      if (p.datei === 'fehlt') return;
+      const neu = this.mitFaktor(i + 1, p.eintraege);
+      if (neu.every((e, k) => e === p.eintraege[k])) return;
+      this.schreibe(i + 1, neu);
+      geaendert.push(i + 1);
+    });
+    return geaendert;
+  }
   private readonly hatteKeine = new Set<number>();     // places whose file did not exist before the last write: a restore removes it
   constructor(ordner: string) { this.ordner = ordner; this.datei = this.pfad(1); }
   pfad(platz: number): string { return path.join(this.ordner, `${lernName(platz)}.json`); }
@@ -106,7 +134,7 @@ export class LernSpeicher {
     const datei = this.pfad(platz), vorhanden = fs.existsSync(datei);
     if (vorhanden) this.hatteKeine.delete(platz); else this.hatteKeine.add(platz);
     if (vorhanden) fs.copyFileSync(datei, `${datei}.bak.${process.pid}`), fs.renameSync(`${datei}.bak.${process.pid}`, `${datei}.bak`);
-    schreibeAtomar(datei, this.text(platz, eintraege));
+    schreibeAtomar(datei, this.text(platz, this.mitFaktor(platz, eintraege)));
   }
 
   private gesund(): PlatzStand[] {
@@ -176,7 +204,7 @@ export class LernSpeicher {
       if (typ === 'note') notenZiel.add(z.pfad);
       gesetzt.push(z);
     }
-    const eintraegeNeu = [...bleibt, ...gesetzt.map((z) => ({ nachricht: { typ: z.typ ?? 'cc', kanal: z.kanal, nr: z.nr }, ziel: z.pfad, art: z.art ?? 'absolut', ...(z.art === 'taste' && z.stufen ? { stufen: z.stufen } : {}) }))];
+    const eintraegeNeu = this.mitFaktor(platz, [...bleibt, ...gesetzt.map((z) => ({ nachricht: { typ: z.typ ?? 'cc', kanal: z.kanal, nr: z.nr }, ziel: z.pfad, art: z.art ?? 'absolut', ...(z.art === 'taste' && z.stufen ? { stufen: z.stufen } : {}) }))]);
     const geaendert: number[] = [];
     alle.forEach((p, i) => {
       const nr = i + 1;

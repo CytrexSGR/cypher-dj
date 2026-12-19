@@ -94,7 +94,8 @@ test('the tab: rows, instrument as subtitle, effect as chip, no INSERT label; wh
   assert.ok(texte.every((x) => x === '+ INSERT'), `only + INSERT buttons carry the word: ${JSON.stringify(texte)}`);
   assert.equal(await s.w(`${karte('erz/2')}.querySelector('.w-karte-instrument').textContent`), 'bass-acid', 'BASS: the instrument is the subtitle');
   assert.ok(await s.w(`!!${karte('erz/2')}.querySelector('[data-w="karte-wechsel"]')`), 'CHANGE beside it');
-  assert.deepEqual(await s.w(`[...${karte('erz/2')}.querySelectorAll('[data-w="karte-teil"]')].map((b) => b.dataset.teil)`), ['gate', 'komp', 'util']);
+  // a Strudel stream has a compressor but no gate and no utility stage in the core (the server refuses erz/<n>/gate|util): COMP only (2026-12-18)
+  assert.deepEqual(await s.w(`[...${karte('erz/2')}.querySelectorAll('[data-w="karte-teil"]')].map((b) => b.dataset.teil)`), ['komp']);
   assert.equal(await s.w(`${chip('deck/1', 'insert')}.textContent`), 'echo-tape', 'A: the effect is a chip named like the effect');
   assert.deepEqual(await s.w(`(() => { const p = ${karte('deck/1')}.querySelector('[data-w="karte-plus"]'); return [p.disabled, p.title]; })()`), [true, 'This channel holds one effect: change or remove it on its chip']);
   assert.match(await s.w(`${karte('deck/1')}.querySelector('[data-w="karte-untertitel"]').textContent`), /Night Drive/, 'the deck title is the subtitle of A');
@@ -197,7 +198,7 @@ test('MASTER: GLUE, LIMITER reading, BUS 1 window (bands fold, limiter greyed wi
   await s.w(`${karte('master')}.querySelector('[data-w="karte-auf"]').click()`);
   assert.ok(await bis(s, `!!document.querySelector('[data-fenster-id="live:spektrum"] #spektrum-quelle') && !!document.querySelector('[data-fenster-id="live:spektrum"] #spektrum-leinwand')`));
   await bild(s, 'master');
-  await s.w(`${chip('erz/1', 'gate')}.click()`);
+  await s.w(`${chip('deck/1', 'gate')}.click()`);
   await bis(s, `!!document.querySelector('.w-live-popover')`);
   await s.b.klick('[data-bereich="library"]');
   await sei(s, `document.querySelectorAll('#live-fenster [data-w="fenster"], .w-live-popover').length`, 0, 'leaving closes windows and popover');
