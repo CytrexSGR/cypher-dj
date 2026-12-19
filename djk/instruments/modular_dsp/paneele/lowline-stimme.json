@@ -14,10 +14,10 @@
    ],
    [
     "farbe",
-    "amp"
+    "mod"
    ],
    [
-    "mod"
+    "amp"
    ]
   ]
  },
@@ -26,6 +26,8 @@
    "id": "osc",
    "title": "OSCILLATOR",
    "cols": 4,
+   "role": "play",
+   "schema": "lowline.oscillator",
    "controls": [
     {
      "id": "c7",
@@ -39,7 +41,11 @@
       "Square",
       "Triangle"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 3,
+     "display": "select",
+     "role": "setup",
+     "note": "Basic waveform of the voice; saw is bright and full, pulse is hollow"
     },
     {
      "id": "c4",
@@ -49,7 +55,11 @@
       "param": "k4"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "play",
+     "prio": 7,
+     "short": "SUB",
+     "note": "Level of the sub oscillator an octave down; the weight of the bass"
     },
     {
      "id": "c15",
@@ -62,7 +72,11 @@
       "Clean",
       "True"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 2,
+     "display": "select",
+     "role": "setup",
+     "note": "Waveform or octave of the sub oscillator"
     },
     {
      "id": "c5",
@@ -72,7 +86,9 @@
       "param": "k5"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Level of the noise; a little adds air and grit to the attack"
     }
    ]
   },
@@ -80,6 +96,8 @@
    "id": "filter",
    "title": "FILTER",
    "cols": 5,
+   "role": "play",
+   "schema": "lowline.filter",
    "controls": [
     {
      "id": "c9",
@@ -89,7 +107,11 @@
       "param": "k9"
      },
      "format": "percent",
-     "default": 0.4
+     "default": 0.4,
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Corner frequency of the filter; the main sweep control, move it slowly under a held note"
     },
     {
      "id": "c10",
@@ -99,7 +121,11 @@
       "param": "k10"
      },
      "format": "percent",
-     "default": 0.3
+     "default": 0.3,
+     "role": "play",
+     "prio": 2,
+     "short": "RESO",
+     "note": "Emphasis at the cutoff; high values ring and the sweep gets vocal, keep it below self-oscillation for a bass"
     },
     {
      "id": "c12",
@@ -112,7 +138,11 @@
       "Low-pass",
       "Band-pass"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 2,
+     "display": "select",
+     "role": "setup",
+     "note": "Selects the filter circuit; the circuits differ in slope and in how hard the resonance bites"
     },
     {
      "id": "c8",
@@ -122,7 +152,11 @@
       "param": "k8"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "play",
+     "prio": 3,
+     "short": "ENV AMOUNT",
+     "note": "How far the filter envelope opens the filter"
     },
     {
      "id": "c11",
@@ -133,7 +167,11 @@
      },
      "format": "raw",
      "default": 0.134057,
-     "unit": "s"
+     "unit": "s",
+     "role": "play",
+     "prio": 4,
+     "short": "FILTER DECAY",
+     "note": "Time the filter envelope takes to close again"
     }
    ]
   },
@@ -141,6 +179,8 @@
    "id": "farbe",
    "title": "COLOUR",
    "cols": 3,
+   "role": "play",
+   "schema": "lowline.character",
    "controls": [
     {
      "id": "c1",
@@ -150,7 +190,11 @@
       "param": "k1"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "play",
+     "prio": 5,
+     "short": "DRIVE",
+     "note": "Amount of drive in the voice; the first knob to reach for when the sound is too polite"
     },
     {
      "id": "c2",
@@ -160,7 +204,9 @@
       "param": "k2"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Detune between the oscillators; small values thicken"
     },
     {
      "id": "c3",
@@ -170,7 +216,9 @@
       "param": "k3"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Frequency modulation between the oscillators; adds metallic overtones"
     }
    ]
   },
@@ -178,6 +226,8 @@
    "id": "mod",
    "title": "MOD",
    "cols": 8,
+   "role": "setup",
+   "schema": "lowline.mod",
    "controls": [
     {
      "id": "c20",
@@ -202,7 +252,11 @@
        "Noise"
       ]
      },
-     "einheitlos": true
+     "einheitlos": true,
+     "steps": 10,
+     "display": "knob",
+     "role": "setup",
+     "note": "Waveform of the modulator; smooth shapes sweep, hard shapes step"
     },
     {
      "id": "c13",
@@ -212,7 +266,9 @@
       "param": "k13"
      },
      "format": "hz",
-     "default": 0.348118
+     "default": 0.348118,
+     "role": "setup",
+     "note": "Speed of the modulator; slow for drift, fast for vibrato and tremolo"
     },
     {
      "id": "c14",
@@ -222,7 +278,9 @@
       "param": "k14"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "How far the modulator pushes its target; start low"
     },
     {
      "id": "c21",
@@ -247,7 +305,11 @@
        "256"
       ]
      },
-     "unit": "beats"
+     "unit": "beats",
+     "steps": 10,
+     "display": "knob",
+     "role": "setup",
+     "note": "Length of one modulator cycle as a beat division when it is clock-locked"
     },
     {
      "id": "c16",
@@ -260,7 +322,11 @@
       "Low",
       "High"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 2,
+     "display": "select",
+     "role": "setup",
+     "note": "Low or high range of the modulator rate"
     },
     {
      "id": "c17",
@@ -273,7 +339,11 @@
       "Off",
       "On"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 2,
+     "display": "select",
+     "role": "setup",
+     "note": "Free-running or locked to the clock; locked keeps the movement on the beat"
     },
     {
      "id": "c18",
@@ -286,7 +356,11 @@
       "Off",
       "On"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 2,
+     "display": "select",
+     "role": "setup",
+     "note": "Whether the modulator restarts with every note"
     },
     {
      "id": "c19",
@@ -305,7 +379,11 @@
       "270",
       "315"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 8,
+     "display": "select",
+     "role": "setup",
+     "note": "Start phase of the modulator in eight steps"
     }
    ]
   },
@@ -313,6 +391,8 @@
    "id": "amp",
    "title": "AMP",
    "cols": 4,
+   "role": "play",
+   "schema": "lowline.amp",
    "controls": [
     {
      "id": "c6",
@@ -323,7 +403,11 @@
      },
      "format": "raw",
      "default": 0.205486,
-     "unit": "s"
+     "unit": "s",
+     "role": "play",
+     "prio": 6,
+     "short": "AMP DECAY",
+     "note": "Time the level falls after the peak; the main length control of a short note"
     },
     {
      "id": "c23",
@@ -333,7 +417,11 @@
       "param": "k23"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "play",
+     "prio": 8,
+     "short": "VOLUME",
+     "note": "Level of the voice after all processing"
     },
     {
      "id": "c24",
@@ -343,7 +431,9 @@
       "param": "k24"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "Stereo position of the voice"
     },
     {
      "id": "c25",
@@ -352,7 +442,10 @@
      "bind": {
       "param": "k25"
      },
-     "default": 0
+     "default": 0,
+     "steps": 2,
+     "role": "setup",
+     "note": "Switch: the pattern step that is being edited carries an accent"
     }
    ]
   }

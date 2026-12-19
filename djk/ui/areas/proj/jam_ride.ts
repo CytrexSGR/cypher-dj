@@ -2,7 +2,7 @@
 // (/e/regler: fader, send and bk knob rows with the kern beat), keeps the points of every target and hands them out as `fahrt` lines,
 // thinned per bar. Pure: it knows no file and no clock.
 import type { Projekt, Spur } from '../../project/model.ts';
-import { bkSlot } from '../../project/model_types.ts';
+import { bkSpuren } from '../../project/model_types.ts';
 import { vorgabenVonGraph } from '../../project/modular.ts';
 import { vereinfache } from '../../project/simplify.ts';
 import type { Punkt } from '../../project/lane.ts';
@@ -65,8 +65,8 @@ export class FahrtSammler {
     m = /^spur\/(\d+)\/bk\/(\d+)$/.exec(pfad);
     if (m) {
       const slot = Number(m[1]), k = Number(m[2]);
-      const s = p.spuren.filter((x) => x.geraet?.art === 'intern' && x.geraet.name === 'bk').sort((a, b) => a.nr - b.nr)[slot - 1];
-      return s && bkSlot(p, s.id) === slot && k >= 1 && k <= BK_KNOEPFE ? { spur: s, ziel: `geraet.k${k}` } : null;
+      const s = bkSpuren(p)[slot - 1];
+      return s && k >= 1 && k <= BK_KNOEPFE ? { spur: s, ziel: `geraet.k${k}` } : null;
     }
     return null;
   }

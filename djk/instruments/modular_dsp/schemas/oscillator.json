@@ -1,0 +1,17 @@
+{
+ "id": "oscillator",
+ "title": "Oscillator",
+ "colour": [
+  51,
+  0,
+  127
+ ],
+ "elements": {
+  "wave": {
+   "label": "Wave",
+   "kind": "stages",
+   "display": "select",
+   "note": "Basic waveform of the voice; saw is bright and full, pulse is hollow"
+  }
+ }
+}

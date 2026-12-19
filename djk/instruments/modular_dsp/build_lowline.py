@@ -28,6 +28,7 @@ import pathlib
 import sys
 
 import lowline_vorgaben as V
+from element_fields import beschreibe_panel
 from ausbau import add, kante, knoten, mul
 from bass_parts import (cutoff_summe, detune_paar, drive_klemme, filter_strom, fm_ac, huelle_rc, je_note, sub_pumpe, tonhoehe_bass,
                         vca_accent)
@@ -179,18 +180,28 @@ def steuer(nr):
 PANEL_NUMMERN = tuple(n for n in NUMMERN if n not in (26, 27, 28, 29, 30, 31))      # the machine's knobs have no control on the panel
 
 
-def panel():
+# The boxes are the boxes of the LOWLINE housing (`public/maschine/lowline_gehaeuse.js` draws one box per section, in the order of this list): OSCILLATOR,
+# FILTER, COLOUR, MOD, AMP. The layout rows list them in that same order, because the box index the learn table reports for a knob is the position of
+# its section in the flattened rows (areas/learn/box.ts): the colours of the controller LEDs and of the full view agree.
+def panel(felder=True):
+    """The panel; `felder=False` writes it without the element description fields (ADR 046), as before they existed. The housing draws the long
+    option lists (Mod shape, Mod division) as knobs that snap to their stages, so they stay `display: knob` with `steps`."""
+    p = _panel()
+    return beschreibe_panel(p, "lowline", {n: z[1] for n, z in V.KNOEPFE_NR.items()}) if felder else p
+
+
+def _panel():
     sektionen = [("osc", "OSCILLATOR", 4, (7, 4, 15, 5)), ("filter", "FILTER", 5, (9, 10, 12, 8, 11)),
                  ("farbe", "COLOUR", 3, (1, 2, 3)), ("mod", "MOD", 8, (20, 13, 14, 21, 16, 17, 18, 19)),
                  ("amp", "AMP", 4, (6, 23, 24, 25))]
     assert sorted(n for *_, ns in sektionen for n in ns) == sorted(PANEL_NUMMERN)
     return {"format": "cypherdj-panel/2", "geraet": {"art": "bk", "graph": NAME}, "title": TITEL, "akzent": "orange",
-            "layout": {"rows": [["osc", "filter"], ["farbe", "amp"], ["mod"]]},
+            "layout": {"rows": [["osc", "filter"], ["farbe", "mod"], ["amp"]]},
             "sections": [{"id": i, "title": t, "cols": c, "controls": [steuer(n) for n in ns]} for i, t, c, ns in sektionen]}
 
 
-def panel_text():
-    return json.dumps(panel(), indent=1, ensure_ascii=False) + "\n"
+def panel_text(felder=True):
+    return json.dumps(panel(felder), indent=1, ensure_ascii=False) + "\n"
 
 
 def tabelle():
@@ -212,7 +223,7 @@ def main():
     assert len({k["id"] for k in g["knoten"]}) == len(g["knoten"]), "node ids not unique"
     assert {k["nr"] for k in g["knoten"] if k["art"] == "regler"} == set(NUMMERN)
     (HIER / "demos" / f"{NAME}.json").write_text(graph_text())
-    (HIER / "paneele" / f"{NAME}.json").write_text(panel_text())
+    (HIER / "paneele" / f"{NAME}.json").write_text(panel_text("--ohne-felder" not in sys.argv))
     print(NAME, len(g["regler_namen"]), "knobs,", len(g["knoten"]), "nodes,", len(g["kanten"]), "edges")
 
 

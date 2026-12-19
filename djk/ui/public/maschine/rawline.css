@@ -151,3 +151,9 @@ select.rw-len { width: 5em; }
   .rw-koerper { flex-direction: column; }
   .rw-haupt { flex: none; width: 100%; }
 }
+
+/* The controller colours (ctl_farben_stream.js faerbeGehaeuse): the title of a box a controller drives is filled with the LED colour of its box, the EQ handles take it. */
+.rw-gehaeuse [data-ctl-box] > .rw-sektion-name, .rw-gehaeuse [data-ctl-box] > .rl-sektion-name, .rw-gehaeuse [data-ctl-box] > .rl-band-name {
+  background: var(--ctl-led); color: var(--ctl-ledtext, #000); padding: 1px 6px; border-radius: 3px; align-self: flex-start; }
+.rw-gehaeuse .rl-griff[data-ctl-farbe] { fill: var(--ctl-led); }
+.rw-gehaeuse .rl-kante[data-ctl-farbe] { stroke: var(--ctl-led); }

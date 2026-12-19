@@ -29,7 +29,7 @@ export {
   SURGE_PARAMETER_MAX, SZENEN_SLOTS, SZENEN_ZEILEN, SZENE_NAME_MAX, SZENE_TAKTE_MAX, TAKE_NAME_MAX, TAKTART_ZAEHLER_MAX,
   TAKTART_ZAEHLER_MIN, TEMPO_MAX, TEMPO_MIN, TRANSPOSE_MAX, TRANSPOSE_MIN, VARIATION_NAME_MAX, VERBUND_ID, VORZAEHLER_WERTE, WARP_MODI,
   WARP_QUELLEN, WARP_ZIELE, WIRT_SLOTS, ZELL_HUELLEN_MAX, ZELL_PUNKTE_MAX, ZELL_SCHEIBEN_MAX, ZELL_SLOT_MIN, ZELL_TEILUNGEN, ZELL_TRANSPONIEREN_MAX,
-  ZELL_ZIELE, ZELL_ZIEL_BEREICH, ZIEL_BEREICH, aufnahmeVon, bkLive, bkSlot, eqZeilenWert, fxPruefung, fxZeilenWert, gliedMakroParam,
+  ZELL_ZIELE, ZELL_ZIEL_BEREICH, ZIEL_BEREICH, aufnahmeVon, bkLive, bkSlot, bkSpuren, gruppeGeparkt, eqZeilenWert, fxPruefung, fxZeilenWert, gliedMakroParam,
   glieder, herkunft, insertParamIndex, insertVorgabe, insertWertNamen, insertWertParameter, istBkGeraet, istGeraetZiel, istGliedZiel,
   istHalten, istInsertZiel, istObjekt, istPatchName, istRack, istRbGeraet, kanonisch, makroFaehig, modTiefeBereich, musterPruefung,
   neuesProjekt, passtGeraetZiel, pitchFaktor, RB_EINHEITEN, sortiert, taktartOk, wirtSlots, zellFehler,

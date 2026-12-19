@@ -1,0 +1,40 @@
+{
+ "id": "crush",
+ "title": "Crush and drive",
+ "colour": [
+  0,
+  127,
+  51
+ ],
+ "elements": {
+  "bit_reduction": {
+   "label": "Bit reduction",
+   "kind": "continuous",
+   "suffix": "br",
+   "format": "raw",
+   "unit": "bit",
+   "note": "Lowers the bit depth; fewer bits add grit and noise"
+  },
+  "srr": {
+   "label": "SRR",
+   "kind": "continuous",
+   "format": "hz",
+   "note": "Sample-rate reduction; low rates fold in aliasing for a metallic crunch"
+  },
+  "overdrive": {
+   "label": "Overdrive",
+   "kind": "continuous",
+   "suffix": "od",
+   "format": "raw",
+   "unit": "dB",
+   "note": "Gain into the saturator; the loudest way to make the voice dirty"
+  },
+  "od_position": {
+   "label": "OD position",
+   "kind": "stages",
+   "display": "select",
+   "suffix": "od_pos",
+   "note": "Whether the overdrive sits before or after the filter, or is off"
+  }
+ }
+}

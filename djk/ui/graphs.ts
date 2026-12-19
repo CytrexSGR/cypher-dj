@@ -11,6 +11,7 @@ import { breakText, istBreakSchnitt } from './sampler/schnitt_kind.ts';
 import { instrumentKategorieText } from './sampler/instrument.ts';
 import { tonKategorieText } from './sampler/tone.ts';
 import { geraetFx, type FxRollen } from './devices_parameter.ts';
+import { beschreibePanel } from './panel_schemata.ts';
 import { normaleStifte, stiftEinzelFehler, STIFT_SPALTEN, STIFT_ZEILEN, type Steckfeld, type Stift } from './steckfeld.ts';
 
 export type GraphArt = 'instrument' | 'effekt';
@@ -363,6 +364,16 @@ const PANEL_ID = /^[a-z0-9_-]{1,24}$/;
 const TYPEN = ['knob', 'fader', 'switch', 'selector', 'xy', 'value', 'label', 'spacer', 'huelle', 'lfoform', 'filterkurve', 'wavetable', 'spektrum', 'lever', 'touchpad', 'matrix'];
 const ANZEIGEN = ['huelle', 'lfoform', 'filterkurve', 'wavetable', 'spektrum'];   // displays: bind nothing, never sent to the engine
 const MIT_BIND = ['knob', 'fader', 'switch', 'selector', 'lever'];
+// Optional element description fields (ADR 046): `steps` (stage count of a stepped element), `display` (how it is drawn), `role`, `prio`, `short` and `note` (one factual musical sentence of the box schema, for agents and tooltips) on a control, `readout` (ADR 048: how a value of the element is printed where it is not the housing's own readout, one of READOUTS in public/value_text.js) and `sync` (ADR 048: the param of the switch that turns a `rate` knob into a note division);
+// `role`, `with` and `schema` (ADR 047: the id of the box schema the section is an instance of) on a section. Absent fields read as the fallback rule: a selector
+// is a select, everything else a knob, role setup, no schema. Never written into a graph.
+export const STEUER_FELDER = ['steps', 'display', 'role', 'prio', 'short', 'note', 'readout', 'sync'];
+export const READOUT_ARTEN = ['percent', 'time', 'hz', 'db', 'st', 'ct', 'count', 'pan', 'plain2', 'st_int', 'ct_int', 'hz_khz2', 'time_ms1', 'db_1dp', 'degrees', 'rate'];   // READOUTS of public/value_text.js (a test compares them)
+export const SEKTION_FELDER = ['role', 'with', 'schema'];
+export const SCHEMA_ID = /^[a-z0-9_-]{1,24}(\.[a-z0-9_-]{1,24}){0,2}$/;   // `filter`, `rawline.filter`, `fx-echo.time` (a machine named like its graph)
+export const ANZEIGEARTEN = ['knob', 'select'];
+export const ROLLEN = ['play', 'setup'];
+export const STEPS_MAX = 128, SELECT_STEPS_MAX = 16;   // a detented knob may have many stages; a select is a button of the controllers (`stufen` 2..16)
 const MIT_ZONEN = ['lever', 'touchpad'];   // `zones`: 1..8 short texts beside the sections of the travel / the field
 
 export function panelOrdner(ordner: string = graphenOrdner()): string { return path.join(ordner, 'panels'); }
@@ -507,6 +518,7 @@ export function pruefePanel(roh: unknown, graphName: string, regler: ReglerBerei
   const seiten = new Set<string>();
   const sektionIds = new Set<string>();
   const sektionSeiten: { sw: string; seite: unknown }[] = [];
+  const sektionMit: { sw: string; id: string; mit: string[] }[] = [];   // section.with, checked once every section id is known
   const optionen = new Map<string, number>();   // selector id -> number of options
   const binde = (param: unknown, wo: string) => {
     if (typeof param !== 'string' || param === '') { f.push(`${wo}: bind.param must be a parameter name`); return; }
@@ -538,6 +550,12 @@ export function pruefePanel(roh: unknown, graphName: string, regler: ReglerBerei
     if (s.page !== undefined) sektionSeiten.push({ sw, seite: s.page });
     if (!(typeof s.id === 'string' && PANEL_ID.test(s.id))) f.push(`${sw}: id must match [a-z0-9_-]{1,24}`);
     if (s.title !== undefined && !text(s.title, 24)) f.push(`${sw}: title must be a text of 1..24 characters`);
+    if (s.role !== undefined && !ROLLEN.includes(s.role as string)) f.push(`${sw}: role must be one of ${ROLLEN.join(', ')}`);
+    if (s.with !== undefined) {
+      if (!(Array.isArray(s.with) && s.with.every((x) => typeof x === 'string' && PANEL_ID.test(x)))) f.push(`${sw}: with must be a list of section ids`);
+      else sektionMit.push({ sw, id: typeof s.id === 'string' ? s.id : '', mit: s.with as string[] });
+    }
+    if (s.schema !== undefined && !(typeof s.schema === 'string' && SCHEMA_ID.test(s.schema))) f.push(`${sw}: schema must be a box schema id like "filter" or "rawline.filter"`);
     if (s.cols !== undefined && !(typeof s.cols === 'number' && Number.isInteger(s.cols) && s.cols >= 1 && s.cols <= 8)) f.push(`${sw}: cols must be an integer 1..8`);
     if (!Array.isArray(s.controls) || s.controls.length === 0) { f.push(`${sw}: controls must be a non-empty list`); return; }
     s.controls.forEach((c, ci) => {
@@ -563,6 +581,36 @@ export function pruefePanel(roh: unknown, graphName: string, regler: ReglerBerei
         if (typ !== 'selector' && typ !== 'lever' && typeof c.default === 'number' && !(c.default >= 0 && c.default <= 1)) f.push(`${wo}: default is normalised and must be within 0..1`);
       }
       if (c.einheitlos !== undefined && c.einheitlos !== true) f.push(`${wo}: einheitlos must be true`);
+      // element description (ADR 046): all optional, additive
+      const stufbar = ['knob', 'fader', 'switch', 'selector'].includes(typ);
+      if (c.steps !== undefined) {
+        if (!stufbar) f.push(`${wo}: steps is only for knob, fader, switch and selector`);
+        else if (!(typeof c.steps === 'number' && Number.isInteger(c.steps) && c.steps >= 2 && c.steps <= STEPS_MAX)) f.push(`${wo}: steps must be an integer 2..${STEPS_MAX}`);
+        else if (typ === 'selector' && Array.isArray(c.options) && c.steps !== c.options.length) f.push(`${wo}: steps ${c.steps} but the selector has ${c.options.length} options`);
+        else if (typ === 'switch' && c.steps !== 2) f.push(`${wo}: a switch has steps 2`);
+      }
+      if (c.display !== undefined) {
+        if (!stufbar || typ === 'fader') f.push(`${wo}: display is only for knob, switch and selector`);
+        else if (!ANZEIGEARTEN.includes(c.display as string)) f.push(`${wo}: display must be one of ${ANZEIGEARTEN.join(', ')}`);
+        else if (typ === 'selector' && c.display !== 'select') f.push(`${wo}: a selector is drawn as select`);
+        else if (c.display === 'select' && typ === 'knob') {
+          if (!(typeof c.steps === 'number' && Number.isInteger(c.steps) && c.steps >= 2 && c.steps <= SELECT_STEPS_MAX)) f.push(`${wo}: a knob drawn as select needs steps 2..${SELECT_STEPS_MAX}`);
+          else if (Array.isArray((c.scale as { labels?: unknown } | undefined)?.labels) && ((c.scale as { labels: unknown[] }).labels.length !== c.steps)) f.push(`${wo}: steps ${c.steps} but scale.labels names ${(c.scale as { labels: unknown[] }).labels.length} stages`);
+        }
+      }
+      if (c.role !== undefined && !ROLLEN.includes(c.role as string)) f.push(`${wo}: role must be one of ${ROLLEN.join(', ')}`);
+      if (c.prio !== undefined && !(typeof c.prio === 'number' && Number.isFinite(c.prio) && c.prio >= 0 && c.prio <= 9999)) f.push(`${wo}: prio must be a number 0..9999`);
+      if (c.short !== undefined && !text(c.short, 12)) f.push(`${wo}: short must be a text of 1..12 characters`);
+      if (c.note !== undefined && !text(c.note, 160)) f.push(`${wo}: note must be a text of 1..160 characters`);
+      if (c.readout !== undefined) {
+        if (!READOUT_ARTEN.includes(c.readout as string)) f.push(`${wo}: readout must be one of ${READOUT_ARTEN.join(', ')}`);
+        else if (typ !== 'knob') f.push(`${wo}: readout is only for a knob`);
+      }
+      if (c.sync !== undefined) {
+        if (c.readout !== 'rate') f.push(`${wo}: sync must go with readout "rate"`);
+        else if (typeof c.sync !== 'string' || !/^k[1-9][0-9]*$/.test(c.sync)) f.push(`${wo}: sync must name a knob param (k<nr>)`);
+      }
+      for (const fld of ['role', 'prio', 'short', 'note', 'readout', 'sync']) if (c[fld] !== undefined && !(MIT_BIND.includes(typ) || typ === 'xy' || typ === 'touchpad')) f.push(`${wo}: ${fld} is only for a control with a bind`);
       if (c.scale !== undefined) {
         const sc = istObjekt(c.scale) ? c.scale : null;
         if (!sc || !(sc.ticks !== undefined || sc.labels !== undefined)) f.push(`${wo}: scale must be {ticks} or {labels}`);
@@ -622,6 +670,10 @@ export function pruefePanel(roh: unknown, graphName: string, regler: ReglerBerei
         else if (genannt.has(id)) f.push(`layout: section "${id}" named twice`); else genannt.add(id);
       }
     }
+  }
+  for (const { sw, id, mit } of sektionMit) {
+    if (new Set(mit).size !== mit.length) f.push(`${sw}: with names a section twice`);
+    for (const m of mit) { if (m === id) f.push(`${sw}: with names the section itself`); else if (!sektionIds.has(m)) f.push(`${sw}: with names the unknown section "${m}"`); }
   }
   for (const { sw, seite } of sektionSeiten) if (!(typeof seite === 'string' && seiten.has(seite))) f.push(`${sw}: page "${String(seite)}" is not in pages`);
   const werkelt = (id: unknown): boolean => typeof id === 'string' && ['knob', 'fader'].includes(eigene.get(id) ?? '');
@@ -716,5 +768,12 @@ export function ladePanel(name: string, ordner: string = graphenOrdner()): Panel
   try { panel = JSON.parse(roh); } catch { return { name, art: e.art, regler, panel: null, fehler: ['the panel file is not valid JSON'] }; }
   const normal = normalisierePanel(panel);
   const fehler = pruefePanel(normal, name, regler, [], steckfeldAusGraph(graph));
-  return { name, art: e.art, regler, panel: fehler.length ? null : normal, fehler };
+  if (fehler.length) return { name, art: e.art, regler, panel: null, fehler };
+  // ADR 047 generic path: a panel that names box schemas gets its element fields from the library; the described panel is served only when it passes as well
+  const beschrieben = beschreibePanel(normal, name);
+  if (beschrieben === normal) return { name, art: e.art, regler, panel: normal, fehler };
+  const fehler2 = pruefePanel(beschrieben, name, regler, [], steckfeldAusGraph(graph));
+  // a description the validator refuses makes the sidecar invalid like any other: panel null and the findings, never the plain panel next to errors (callers test `panel` only)
+  if (fehler2.length) return { name, art: e.art, regler, panel: null, fehler: fehler2.map((f) => `from the box schemas: ${f}`) };
+  return { name, art: e.art, regler, panel: beschrieben, fehler: [] };
 }

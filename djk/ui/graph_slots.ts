@@ -7,7 +7,7 @@
 import { PULT_ALIAS_STROEME, pultBkN } from '../contract/pult.ts';
 import { KONSOLE_PLAETZE, type PlatzArt } from './graph_platz_table.ts';
 import { ALLE_STROEME, INSTRUMENT_STROEME, kanalVonStrom } from '../contract/streams.ts';
-import { alleInserts, bkSlot, BK_LIVE_SLOTS, MAX_INS_BK, type Insert, type Projekt, type Spur } from './project/model.ts';
+import { alleInserts, bkSlot, bkSpuren, BK_LIVE_SLOTS, MAX_INS_BK, type Insert, type Projekt, type Spur } from './project/model.ts';
 import type { GraphArt } from './graphs.ts';
 import { stromEffekt } from './graph_belegt.ts';
 
@@ -104,10 +104,10 @@ export function baueGraphPlaetze(e: PlatzEingabe): GraphPlatz[] {
     aus.push({ id: `ins/bk/${insert.slot}`, ebene: 'modul', ort, arten: ['effekt'], latenz_max: LATENZ_INSERT_MAX, besitzer: 'projekt', graph,
       knopf_praefix: `ins/bk/${insert.slot}/k`, knoepfe: knoepfe(graph, e.graph, (k) => insert.werte[`k${k}`] ?? KNOPF_VORGABE) });
   }
-  const spuren = p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').sort((a, b) => a.nr - b.nr);
-  for (const s of spuren) {
+  // Only the tracks the playback holds: a parked track has no core slot, so it gets no place.
+  for (const s of bkSpuren(p)) {
     const g = s.geraet as { graph: string; parameter: Record<string, number> };
-    const slot = bkSlot(p, s.id) as number;
+    const slot = bkSlot(p, s.id) as number;   // never null: bkSpuren lists exactly the tracks that have a slot
     aus.push({ id: `spur/${s.nr}/bk`, ebene: 'modul', ort: { art: 'spur', ref: s.nr }, arten: ['instrument'], latenz_max: LATENZ_BK_SPUR_MAX, besitzer: 'projekt',
       graph: g.graph || null, knopf_praefix: bkSpurPraefix(slot),
       knoepfe: knoepfe(g.graph || null, e.graph, (k) => g.parameter[`k${k}`] ?? KNOPF_VORGABE) });

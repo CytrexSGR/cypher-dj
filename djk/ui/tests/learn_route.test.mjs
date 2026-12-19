@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { stapel } from './support/media_library.mjs';
 import { ruf, CYPHER, anKern } from './support/proj_stack.mjs';
+import { standard } from '../areas/devices/store.ts';
 import { innen } from './support/inside.mjs';
 import { schreibeKit } from './support/kit_build.mjs';
 
@@ -375,4 +376,17 @@ test('end to end: a CC on a learned rack knob reaches the kit of the stream thro
   assert.equal((await ruf(url, 'GET', '/lernen')).j.seitenziele.ausgefuehrt, 1);
   assert.equal((await ruf(url, 'POST', '/rack/rueckgaengig', {})).code, 200);
   assert.equal(fs.readFileSync(path.join(kit, 'kit.json'), 'utf8'), vorher);
+});
+
+test('GET /lernen marks the assignments of an endless encoder (`endlos`: lc3 knob on a continuous row), not a button', async (t) => {
+  const { url, ordner, d } = await aufbau(t);
+  const k = standard();
+  k.midi.port = 'Midi-Bridge:LC3 1: LC3 DAW In 1 (capture)';
+  fs.writeFileSync(path.join(d, 'geraete.json'), JSON.stringify(k));   // written directly: the route refuses real controllers on a test instance
+  fs.mkdirSync(ordner, { recursive: true });
+  fs.writeFileSync(path.join(ordner, 'lernen.json'), '{"version":1,"geraet":"lernen","quelle_port":"midi_ein_1","eintraege":[\n' +
+    ' {"nachricht":{"typ":"cc","kanal":16,"nr":13},"ziel":"deck/1/fader","art":"absolut","endlos":true},\n' +
+    ' {"nachricht":{"typ":"cc","kanal":1,"nr":37},"ziel":"deck/1/play","art":"taste"}\n]}\n');
+  const g = (await ruf(url, 'GET', '/lernen')).j.zuordnungen;
+  assert.deepEqual(g.map((z) => [z.pfad, z.endlos]), [['deck/1/fader', true], ['deck/1/play', undefined]]);
 });

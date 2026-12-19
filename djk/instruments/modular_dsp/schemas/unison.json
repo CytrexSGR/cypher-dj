@@ -1,0 +1,31 @@
+{
+ "id": "unison",
+ "title": "Unison",
+ "colour": [
+  127,
+  51,
+  0
+ ],
+ "elements": {
+  "voices": {
+   "label": "{box} voices",
+   "kind": "stages",
+   "display": "knob",
+   "suffix": "voices",
+   "format": "raw",
+   "note": "Number of stacked voices; more voices sound wider and thicker"
+  },
+  "spread": {
+   "label": "{box} spread",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Detune and stereo spread of the stacked voices; small values thicken, large values drift apart"
+  },
+  "retrig": {
+   "label": "{box} retrig",
+   "kind": "stages",
+   "display": "select",
+   "note": "Whether the stacked voices restart on every note; off keeps the phases free for a looser sound"
+  }
+ }
+}

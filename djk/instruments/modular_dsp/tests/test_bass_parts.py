@@ -685,6 +685,15 @@ def test_bau_lowline_zweimal_gleiche_bytes_und_gleich_den_dateien():
     assert (HIER / "paneele" / "lowline-stimme.json").read_text() == L.panel_text(), "paneele/lowline-stimme.json is stale: run build_lowline.py"
 
 
+def test_lowline_panel_boxes_are_the_boxes_of_the_housing_in_reading_order():
+    import build_lowline as L
+    panel = L.panel()
+    # the housing draws one box per section in file order; the learn table's box index follows the flattened layout rows: both must agree
+    assert [i for r in panel["layout"]["rows"] for i in r] == [s["id"] for s in panel["sections"]] == ["osc", "filter", "farbe", "mod", "amp"]
+    knoepfe = {s["id"]: [int(c["bind"]["param"][1:]) for c in s["controls"]] for s in panel["sections"]}
+    assert knoepfe == {"osc": [7, 4, 15, 5], "filter": [9, 10, 12, 8, 11], "farbe": [1, 2, 3], "mod": [20, 13, 14, 21, 16, 17, 18, 19], "amp": [6, 23, 24, 25]}
+
+
 def test_bau_lowline_graph_ist_gueltig_und_hat_alle_knoepfe_der_tabelle():
     import build_lowline as L
     g = L.graph()

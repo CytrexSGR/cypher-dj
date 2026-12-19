@@ -608,6 +608,28 @@ test('GET /graphen/panel: ranges of the regler nodes and a valid sidecar; refuse
   assert.ok(liste.graphen.every((g) => Object.keys(g).sort().join() === 'art,latenz,name,regler_namen'), 'the list entries keep their shape plus latenz');
 });
 
+test('GET /graphen/panel: `farben` is the fixed colour of the box of every knob (ADR 048), absent without a schema', async (t) => {
+  const dir = baueOrdner();
+  fs.mkdirSync(path.join(dir, 'panels'));
+  const DSP = new URL('../../instruments/modular_dsp/', import.meta.url);
+  for (const n of ['rawline-stimme', 'takt-stimme']) {
+    fs.copyFileSync(new URL(`demos/${n}.json`, DSP), path.join(dir, `${n}.json`));
+    fs.copyFileSync(new URL(`paneele/${n}.json`, DSP), path.join(dir, 'panels', `${n}.json`));
+  }
+  const { url } = await stapel(t, { bkOrdner: dir });
+  const nrVon = (panel, id) => /^k(\d+)$/.exec(panel.sections.find((s) => s.id === id).controls.find((c) => c.bind?.param).bind.param)[1];
+  const rw = await (await hol(`${url}/graphen/panel?name=rawline-stimme`)).json();
+  assert.deepEqual(rw.farben[nrVon(rw.panel, 'filter')], { familie: 'filter', farbe: [127, 0, 0] });
+  assert.deepEqual(rw.farben[nrVon(rw.panel, 'mod1')].farbe, [51, 127, 0], 'the first Mod box: the family colour');
+  assert.deepEqual(rw.farben[nrVon(rw.panel, 'mod2')].farbe, [26, 64, 0], 'the second: the half shade, with no controller at all');
+  const tk = await (await hol(`${url}/graphen/panel?name=takt-stimme`)).json();
+  const idx = (await import('../areas/learn/box_farbe.ts')).schemaIndex();
+  const lfo = idx.families.mod_lfo.colour;
+  assert.deepEqual(tk.farben[nrVon(tk.panel, 'lfo1')], { familie: 'mod_lfo', farbe: lfo });
+  assert.deepEqual(tk.farben[nrVon(tk.panel, 'lfo3')].farbe, lfo.map((c) => Math.floor(c * 0.25 + 0.5)), 'LFO 3 is the quarter shade, with no controller at all');
+  assert.equal((await (await hol(`${url}/graphen/panel?name=inst`)).json()).farben, undefined, 'no panel: no field, the answer is as before');
+});
+
 test('GET /geraete/panel and the automatic panel on /graphen/panel: auto without a file, auto with the problems of a broken file, rb338 and surge tables', async (t) => {
   const dir = baueOrdner();
   const knoten = (n) => Array.from({ length: n }, (_, i) => ({ id: `k${i + 1}`, art: 'regler', nr: i + 1, min: 0, max: 1 }));

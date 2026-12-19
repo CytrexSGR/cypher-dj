@@ -6,7 +6,9 @@
 // sende, melde, live?(key, value, track), beat(), bpm(), fokus?(id), seite, beiAenderung?()). TO DECK and TO STUDIO stay in the frame (gross.js).
 // Knobs: while turned `ctx.live('k<n>', position, 1)` lets the sound follow; the cell kit (`regler`) is written once when the gesture ends.
 // Locks: a knob is marked `lock` when a lane of the cell leads it (points that are not neutral); `lock` in its title says so.
+import { bauePresetWahl } from './preset_choice.js';
 import { el } from '../page_state.js';
+import { bkSpuren } from '../bk_slot.js';
 import { baueKanal, TAKT_FELDER } from './channel.js';
 import { maschineAnsicht, bearbeitZiel } from './model.js';
 import { baueZellenSchreiber } from './lowline.js';
@@ -16,10 +18,16 @@ import { baueRawlineFlaeche } from './rawline_schritte.js';
 import { verlaufTasten } from './pattern_history.js';
 import { baueSeitenRahmen, SEITEN_BAUER } from './rawline_frame.js';
 import { RAWLINE_SEITEN } from './rawline_pages.js';
+import { holeGrundfarben, meldeGehaeuse } from '../ctl_grundfarbe.js';
 import { baueAufnahmeLeiste, pruefZelle } from './recording_leiste.js';
 
 const taste = (klasse, text, titel) => { const b = el('button', `tb ${klasse}`, text); b.setAttribute('type', 'button'); if (titel) b.title = titel; return b; };
 const EPS = 1e-6;
+/** The learn path of the track without the knob, "spur/<slot>/bk/", the slot as the core numbers it (bk_slot.js: the playback's bk tracks); '' where the core does not list the track. */
+function lernBasis(projekt, spurId) {
+  const i = bkSpuren(projekt).findIndex((s) => s.id === spurId);
+  return i < 0 ? '' : `spur/${i + 1}/bk/`;
+}
 const ECHO_VORGABE = 0.35;   // the echo mix ECHO switches on to when no mix is remembered
 
 // the sections of the VOICE page: knob numbers; `gross` are the main knobs (one size), all others share the smaller one. The order of the groups on the screen
@@ -75,6 +83,8 @@ for (const name of ['stack', 'bands']) {
 export function baueRawlineGehaeuse(slot, ctx) {
   let zu = false, folge = false, echoMerke = null;
   const wurzel = el('div', 'rw-gehaeuse');
+  wurzel.dataset.ctlGrund = 'rawline-stimme';   // the panel whose box colours the housing shows (ctl_farben_stream.js faerbeGehaeuse); the housing asks for them once
+  holeGrundfarben('rawline-stimme').then(() => { if (!zu) meldeGehaeuse(wurzel); });   // the boxes stand already: paint when the colours are here
   const kopf = el('div', 'rw-kopf'), kopf1 = el('div', 'rw-kopf-reihe');
   const titel = el('span', 'rw-titel', 'RAWLINE'), tempo = el('span', 'rw-tempo', '–');
   const startTaste = taste('rw-start tb-play', 'START', 'Start the track with the selected pattern');
@@ -137,6 +147,8 @@ export function baueRawlineGehaeuse(slot, ctx) {
     klassen: { reihe: 'rw-rec-reihe', rec: 'rw-rec', modus: 'rw-modus', undoPass: 'rw-undo-pass' },
     vorAus: () => kontext.flaeche?.recAus(), beiScharf: () => { const id = spur0()?.spur_id; if (id) ctx.fokus?.(id); } });
   kopf1.append(titel, tempo, startTaste, stoppTaste, echoTaste, folgeTaste);
+  const presetWahl = bauePresetWahl({ ctx, nr: () => 1, slots: () => [mSlot(), lauf()?.muster] });   // preset chooser (preset_choice.js)
+  kopf1.append(presetWahl.knoten);
   kopf.append(leiste.knoten);
 
   // ---------- strip and master ----------
@@ -148,9 +160,15 @@ export function baueRawlineGehaeuse(slot, ctx) {
     if (zu) return;
     w.abgleich();
     kopf.dataset.ctlSpuren = spur0()?.spur_id ?? '';
+    // the colours of the controller (ctl_farben_stream.js faerbeGehaeuse): the housing names the learn path of its track; a change is painted at once
+    const basis = lernBasis(ctx.projekt?.(), spur0()?.spur_id);
+    if ((wurzel.dataset.ctlBasis ?? '') !== basis) {
+      wurzel.dataset.ctlBasis = basis;
+      try { wurzel.dispatchEvent(new CustomEvent('ctl-gehaeuse', { bubbles: true })); } catch { /* no events here */ }
+    }
     const bpm = ctx.bpm?.();
     tempo.textContent = Number.isFinite(bpm) ? `${Math.round(bpm * 10) / 10} BPM` : '–';
-    leiste.zeichne();
+    leiste.zeichne(); presetWahl.zeichne();
     const ans = ansicht(), be = mSlot(), l = lauf();
     startTaste.disabled = (ans?.muster?.[be - 1]?.zustand ?? 'leer') === 'leer';
     const spielt = l?.muster != null && !!w.zelle();
@@ -164,7 +182,7 @@ export function baueRawlineGehaeuse(slot, ctx) {
   function schliesse() {
     if (zu) return;
     zu = true;
-    leiste.schliesse(); seiten.schliesse(); streifen.schliesse(); master.schliesse();
+    leiste.schliesse(); presetWahl.schliesse(); seiten.schliesse(); streifen.schliesse(); master.schliesse();
     wurzel.remove();
   }
   return { zeichne, schliesse, gehalten: () => false, midiHerein: (datei) => kontext.flaeche?.midiHerein(datei) };

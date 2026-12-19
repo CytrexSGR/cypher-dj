@@ -36,6 +36,7 @@ import loopdeck_page as loopdeck_seite  # noqa: E402
 import s8_loopdeck  # noqa: E402
 import lc3  # noqa: E402
 import launchpad  # noqa: E402
+import launchkey  # noqa: E402
 import apc_production as apc_produktion  # noqa: E402
 import apc_session  # noqa: E402
 
@@ -533,6 +534,7 @@ class Bruecke:
         threading.Thread(target=self.mk2_schleife, daemon=True).start()
         threading.Thread(target=lc3.lauf, args=(self.stop, log), daemon=True).start()   # Launch Control 3: LEDs and display follow the learn table
         threading.Thread(target=launchpad.lauf, args=(self.stop, log), daemon=True).start()   # Launchpad Mini MK3: SEQ step grid (launchpad.py)
+        threading.Thread(target=launchkey.lauf, args=(self.stop, log), daemon=True).start()   # Launchkey Mini MK4: RAWLINE play controller (launchkey.py)
         self.apc.starte(self.stop)   # APC20: DJ console or, while the main window shows PRODUCTION, the project mixer (apc_production.py)
         self.apc_session.starte(self.stop)   # ... or, while it shows SESSION, the launch grid (apc_session.py)
         naechste = 0.0

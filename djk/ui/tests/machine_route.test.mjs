@@ -377,7 +377,7 @@ test('befehle: one undo step; only maschine_aendern (this place) and maschine_ze
   assert.equal(fehler(await z.bereich.befehle({ platz: 4, befehle: [{ befehl: 'maschine_aendern', perform: true }] }, 'andreas')), 'maschine_fehlt');
 });
 
-test('routes: the table has the 30 routes, writes are fremdePost, the reads are offen', async (t) => {
+test('routes: the table has the 36 routes, writes are fremdePost, the reads are offen', async (t) => {
   const z = await aufbau(t);
   const r = z.bereich.routen().map((x) => `${x.methode} ${x.pfad} ${x.schutz}`);
   assert.deepEqual(r, ['GET /maschine/stand offen', 'POST /maschine/neu fremdePost', 'POST /maschine/leeren fremdePost', 'POST /maschine/start fremdePost',
@@ -386,7 +386,7 @@ test('routes: the table has the 30 routes, writes are fremdePost, the reads are 
     'POST /maschine/muster fremdePost', 'POST /maschine/zufall fremdePost', 'POST /maschine/mutiere fremdePost',
     'POST /maschine/midi_hinaus fremdePost', 'POST /maschine/midi_herein fremdePost', 'POST /maschine/note fremdePost',
     'POST /maschine/aufnahme fremdePost', 'POST /maschine/aufnahme_zurueck fremdePost', 'POST /maschine/aufnahme_quant fremdePost',
-    'POST /maschine/aufnahme_nachquant fremdePost',
+    'POST /maschine/aufnahme_nachquant fremdePost', 'POST /maschine/aufnahme_taste fremdePost', 'POST /maschine/schritt_aendern fremdePost', 'GET /maschine/schritte_lesen offen', 'GET /maschine/vorn offen', 'GET /maschine/schritt_tasten offen', 'POST /maschine/schritt_tasten fremdePost',
     'POST /maschine/befehle fremdePost', 'POST /maschine/live fremdePost', 'POST /maschine/kanal fremdePost', 'POST /maschine/text fremdePost',
     'POST /maschine/modul fremdePost',
       'POST /maschine/ins_studio fremdePost', 'POST /maschine/werkboxen fremdePost', 'GET /maschine/boxen offen', 'GET /maschine/verlauf offen',

@@ -1,0 +1,38 @@
+{
+ "id": "amp_envelope",
+ "title": "Amp envelope",
+ "colour": [
+  127,
+  0,
+  51
+ ],
+ "elements": {
+  "attack": {
+   "label": "Attack",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "s",
+   "note": "Time the level takes to rise; a few milliseconds avoid a click, longer swells the note in"
+  },
+  "decay": {
+   "label": "Decay",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "s",
+   "note": "Time the level falls after the peak; the main length control of a short note"
+  },
+  "sustain": {
+   "label": "Sustain",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Level held while the note is held; full means the note rings until it ends"
+  },
+  "release": {
+   "label": "Release",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "s",
+   "note": "Time the level takes to fall after the note ends; long values blur notes into each other"
+  }
+ }
+}

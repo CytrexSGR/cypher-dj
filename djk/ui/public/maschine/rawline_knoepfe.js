@@ -8,6 +8,7 @@ import { el } from '../page_state.js';
 import { knopf } from '../session/strip.js';
 import { gesteEnde } from './write.js';
 import { RW_KNOEPFE } from './rawline_table.js';
+import { einheitText } from '../value_einheiten.js';   // the ONE definition of the unit styles (also used by rawline_controls.js and value_text.js)
 
 /** The knob table of the voice: [nr, id, panel name, lo, hi, log, default, latched, stages]; the data lives in rawline_table.js. Knob 31 stays free. */
 export { RW_KNOEPFE };
@@ -65,28 +66,19 @@ export function positionVon(z, wert) {
 /** The knob position of the default of a row. */
 export const vorgabePos = (z) => positionVon(z, z[6]);
 
-const vorzeichen = (z, v, text) => (z[3] < 0 && v > 0 ? `+${text}` : text);
-function sekundenText(v) {
-  if (v < 0.01) return `${(v * 1000).toFixed(1)} ms`;
-  return v < 1 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(2)} s`;
-}
-function hertzText(v) {
-  if (v >= 1000) return `${(v / 1000).toFixed(1)} kHz`;
-  return v >= 10 ? `${Math.round(v)} Hz` : `${v.toFixed(2)} Hz`;
-}
 /** What a knob shows at a position: the stage name, or the value with its unit. */
 export function wertText(z, pos) {
   const v = wertVon(z, pos), id = z[1], n = stufenZahl(z);
   const optionen = RW_OPTIONEN[z[0]];
   if (n > 0 && optionen) return String(optionen[stufeVon(pos, n)] ?? v);
-  if (SEKUNDEN.has(id)) return sekundenText(v);
-  if (HERTZ.has(id)) return hertzText(v);
-  if (DEZIBEL.has(id)) return vorzeichen(z, v, `${Math.round(v * 10) / 10} dB`);
-  if (HALBTON.has(id)) return vorzeichen(z, v, `${Math.round(v * 10) / 10} st`);
-  if (id === 'layer_detune') return vorzeichen(z, v, `${Math.round(v)} ct`);
-  if (id === 'unison_voices') return String(v);
-  if (id === 'pan') return Math.abs(v) < 0.005 ? 'C' : `${v < 0 ? 'L' : 'R'}${Math.round(Math.abs(v) * 100)}`;
-  return `${Math.round(v * 100)} %`;
+  if (SEKUNDEN.has(id)) return einheitText('time', v);
+  if (HERTZ.has(id)) return einheitText('hz', v);
+  if (DEZIBEL.has(id)) return einheitText('db', v, z[3]);
+  if (HALBTON.has(id)) return einheitText('st', v, z[3]);
+  if (id === 'layer_detune') return einheitText('ct', v, z[3]);
+  if (id === 'unison_voices') return einheitText('count', v);
+  if (id === 'pan') return einheitText('pan', v);
+  return einheitText('percent', v);
 }
 
 const zahl = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);

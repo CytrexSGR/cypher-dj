@@ -1,0 +1,31 @@
+{
+ "id": "filter",
+ "title": "Filter",
+ "colour": [
+  127,
+  0,
+  0
+ ],
+ "elements": {
+  "cutoff": {
+   "label": "Cutoff",
+   "kind": "continuous",
+   "role": "play",
+   "format": "percent",
+   "note": "Corner frequency of the filter; the main sweep control, move it slowly under a held note"
+  },
+  "resonance": {
+   "label": "Resonance",
+   "kind": "continuous",
+   "role": "play",
+   "format": "percent",
+   "note": "Emphasis at the cutoff; high values ring and the sweep gets vocal, keep it below self-oscillation for a bass"
+  },
+  "type": {
+   "label": "Filter type",
+   "kind": "stages",
+   "display": "select",
+   "note": "Selects the filter circuit; the circuits differ in slope and in how hard the resonance bites"
+  }
+ }
+}

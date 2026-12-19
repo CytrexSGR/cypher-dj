@@ -26,7 +26,14 @@ import { baueMusterTasten } from './pattern_key.js';
 import { maschineAnsicht, bearbeitZiel } from './model.js';
 import { neuerMusterVerlauf, verlaufTasten } from './pattern_history.js';
 import { baueAufnahmeLeiste, pruefZelle } from './recording_leiste.js';
+import { bkSpuren } from '../bk_slot.js';
+import { bauePresetWahl } from './preset_choice.js';
 
+/** The learn path of a track without the knob, "spur/<slot>/bk/" (bk_slot.js: the playback's bk tracks); '' where the core does not list the track. */
+function lernBasis(projekt, spurId) {
+  const i = bkSpuren(projekt).findIndex((s) => s.id === spurId);
+  return i < 0 ? '' : `spur/${i + 1}/bk/`;
+}
 const taste = (klasse, text, titel) => { const b = el('button', klasse, text); b.setAttribute('type', 'button'); if (titel) b.title = titel; return b; };
 
 export function baueTaktGehaeuse(slot, ctx) {
@@ -107,6 +114,9 @@ export function baueTaktGehaeuse(slot, ctx) {
   });
   const eingabe = baueTaktEingabe({ sender: ctx.noten ?? neuerNotenSender({ melde: ctx.melde }), platz: ctx.platz, spur: () => ctx.spur(),
     ton: () => face?.vorgabe?.().ton ?? 60, vel: () => face?.vorgabe?.().vel ?? 100 });
+  // preset chooser of the selected TAKT track (preset_choice.js); hidden while no preset exists for the voice graph, and not on a 303 unit (it has its own)
+  const presetWahl = bauePresetWahl({ ctx, nr: () => ctx.spur(), slots: () => [mSlot(), lauf()?.muster], speichern: false });
+  kopf.after(presetWahl.knoten);
   // the play-in bar of the selected track (recording_leiste.js) heads the middle column; a 303 unit of a free box has its own (rb_unit.js) and this one hides
   const leiste = baueAufnahmeLeiste({ platz: ctx.platz, nr: () => ctx.spur(), sende: ctx.sende, stand, pruef: () => pruefVon(ctx.spur()), editSlot: () => mSlot(),
     klassen: { reihe: 'tg-rec-reihe', rec: 'tg-rec', modus: 'tg-modus', undoPass: 'tg-undo-pass' }, nachTasten: [undo, redo],
@@ -174,10 +184,18 @@ export function baueTaktGehaeuse(slot, ctx) {
     if (nr !== spurGebaut) baueStreifen(nr);
     kopf.textContent = `TRACK ${nr}`;
     kopf.dataset.ctlSpuren = spurId() ?? '';   // the CTL mark finds the head by track id
+    // the colours of the controller (ctl_farben_stream.js faerbeGehaeuse): the knobs of the TAKT voice take the LED colour of their box; an RB-338 unit has no learn rows
+    wurzel.dataset.ctlGrund = art === 'rb' ? '' : 'takt-stimme';   // ADR 048: the box colours of the TAKT voice panel (bar.js reads it for every tk-<cutid> graph too)
+    const basis = art === 'rb' ? '' : lernBasis(ctx.projekt?.(), spurId());
+    if ((wurzel.dataset.ctlBasis ?? '') !== basis) {
+      wurzel.dataset.ctlBasis = basis;
+      try { wurzel.dispatchEvent(new CustomEvent('ctl-gehaeuse', { bubbles: true })); } catch { /* no events here */ }
+    }
     const a = aufn(), scharf = a !== null;
     if (recZuletzt && !scharf) eingabe.aus();   // REC went off elsewhere (the hand, a refusal): no pad stays down
     recZuletzt = scharf;
     leiste.zeichne();
+    if (art === 'rb') presetWahl.knoten.hidden = true; else presetWahl.zeichne();
     verlaufKnoepfe();
     const ans = ansicht(), be = mSlot();
     bankTasten.forEach((b, i) => {
@@ -198,7 +216,7 @@ export function baueTaktGehaeuse(slot, ctx) {
   function schliesse() {
     if (zu) return;
     zu = true;
-    abmelden(); eingabe.aus(); leiste.schliesse(); face?.schliesse?.(); uebersicht.schliesse(); spalte.schliesse(); streifen?.schliesse(); master.schliesse();
+    abmelden(); eingabe.aus(); leiste.schliesse(); presetWahl.schliesse(); face?.schliesse?.(); uebersicht.schliesse(); spalte.schliesse(); streifen?.schliesse(); master.schliesse();
     wurzel.remove();
   }
   return { zeichne, schliesse, gehalten: () => face?.gehalten?.() ?? false };

@@ -3,6 +3,39 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-19, sixty-fourth update (1.2.0)
+
+Release 1.2.0: the hardware controllers on every groove machine, sounds to choose in each machine, and one description of every box and
+knob that the controller pages, colours and value displays are made from. Played by hand on a Launch Control XL 3, a Launchkey Mini MK4
+and a Launchpad Mini MK3.
+
+- **RAWLINE and LOWLINE on the controllers:** the device panels now have the boxes of the full view in the same order. The Launch Control 3
+  pages follow the reading order of the screen and never split a box between the two encoder rows; RAWLINE keeps a hand-made PLAY page with
+  the classic acid knobs. The Launchkey's eight knobs sit on the main sound knobs, its keys play the machine in front, its pads are the
+  pattern slots, Play starts and stops, Record arms the live recorder. The Launchpad builds the pattern: rows for steps, accent, slide and
+  octave, the right column for the slots, a top button pages through patterns longer than 16 steps.
+- **Every groove machine:** TAKT-16, the RB-338 units and the free box get the same treatment. Play, Stop, the pads and Copy act on the unit
+  in front only, so a second unit keeps its pattern. A knob the housing draws as a choice (an echo time in note values, a wave shape) sits
+  on a button of the controller, which steps through its values.
+- **STEP KEYS:** select a step on the Launchpad and press a key on the Launchkey, and the step takes that note, on every machine with steps
+  (on TAKT-16 the key sets the pitch of the trig). A switch on the Launchpad and one next to REC in each machine turn it on and off; off,
+  a key only plays.
+- **Presets in each machine:** RAWLINE, LOWLINE and the RB-338 units have a PRESET choice in their header. A preset sets the knobs of that
+  machine in one undo step, the controllers follow, and RAWLINE and LOWLINE can save the current sound as a new preset.
+- **Fixed colours per box:** every kind of box has one colour everywhere, on the controller LEDs and on screen (filter red, envelope green,
+  echo blue, and so on); a second and third box of the same kind shine at half and a quarter brightness. The housings colour their boxes
+  also without a controller attached.
+- **Values as text on the device:** the Launch Control 3 and the Launchkey show the name and the value as text while you turn
+  (450 ms, +12 st, 50 %, 1/8.). The text follows the turn after about half a second.
+- **One description of every box and knob:** each knob of RAWLINE, LOWLINE and TAKT says what it is (continuous, a number of steps or a
+  switch), how it is drawn, its role (played live or set once), a short device label and a one-line note on what it does. Boxes are
+  instances of reusable box types that can extend each other. The controller pages, the Launchkey knobs, the colours and the value texts
+  are derived from it, and a check fails when the screen and a controller would disagree. Any graph can be described this way from its
+  panel file alone (see docs/architecture, ADR 046 to 048).
+- **The Launch Control 3 in practice:** endless encoders are moved back to the middle before they reach the end of their travel, so a knob
+  never stalls at the right end; the LED colours stand right after the start without a page press.
+- **Install check:** the studio start warns when an installed device panel differs from the one shipped with the program.
+
 ## 2026-12-19, sixty-third update (1.1.1)
 
 Release 1.1.1: the controller work and the repairs of the Strudel view since 1.1.0, from a day of hands-on play with the Launch Control 3.

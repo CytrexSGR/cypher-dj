@@ -108,6 +108,14 @@ export function einspielEreignis(stand, f) {
   return geaendert;
 }
 
+// Event {schritt_tasten: bool}: the STEP KEYS switch of the whole studio; every stand entry carries it. True when something changed.
+export function schrittTastenEreignis(stand, f) {
+  const an = f?.schritt_tasten === true;
+  let geaendert = false;
+  for (const x of Object.values(stand ?? {})) if (x && typeof x === 'object' && x.schritt_tasten !== an) { x.schritt_tasten = an; geaendert = true; }
+  return geaendert;
+}
+
 // Event {platz, kette: {maschine, spuren}, fehler?, text?}: the chain state of one machine ({muster: [..], pos} or null for the machine and each unit).
 // True when something changed.
 export function ketteEreignis(stand, f) {

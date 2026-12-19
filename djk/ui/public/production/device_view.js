@@ -5,6 +5,7 @@
 // once per 30 ms with the latest value (the core row spur/<slot>/bk/<k> carries it to the instance), ende() sends the last value at once; one undo step per drag.
 // Every other control (RB-338, Surge) moves the display at once and sends nothing until the end of the gesture (panel.js calls adapter.ende): ONE
 // spur_aendern goes out with the whole device and the new values: one write, one undo step, and the graph instance of the track stays (the general path of spur_aendern).
+import { bkSpuren } from '../bk_slot.js';
 import { baueFrontplatte, steuerungen, parameterVon } from '../panel.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { baueKopf, spurBeschreibung, tagVonGraph } from '../panel_kopf.js';
@@ -50,18 +51,19 @@ const anfrage = (g) => (istSurge(g) ? '/geraete/panel?art=surge' : g.name === 'b
  * A Baukasten knob k1..k64 is live: see the header; its sends are separate commands geraet_param_setzen, a refusal stops the live sends of the running gesture (the
  * writer reported it once) and the display goes back to the stored value.
  */
-/** The running number (1-based) of a bk track among the bk tracks by ascending nr (bkSlot in project/model.ts), null when the project does not list it. */
-export function bkSlotNr(spuren, spurId) {
-  const alle = (spuren ?? []).filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').sort((a, b) => a.nr - b.nr);
+/** The running number (1-based) of a bk track among the bk tracks of the playback by ascending nr (bkSlot in project/model.ts), null when the project does not list it
+ *  or the track is parked. `projekt` (optional) decides which tracks are parked; without it every track of `spuren` counts. */
+export function bkSlotNr(spuren, spurId, projekt) {
+  const alle = bkSpuren(projekt, spuren);
   const i = alle.findIndex((s) => s.id === spurId);
   return i < 0 ? null : i + 1;
 }
 
 /** The core row of a bk knob of a track, spur/<slot>/bk/<k>; null when the knob has none (not k1..k64, track not listed, beyond BK_LIVE_SLOTS). */
-export function bkZeilenPfad(spuren, spurId, param) {
+export function bkZeilenPfad(spuren, spurId, param, projekt) {
   const m = /^k([1-9][0-9]?)$/.exec(param ?? '');
   if (!m || Number(m[1]) > BK_LIVE_MAX) return null;
-  const slot = bkSlotNr(spuren, spurId);
+  const slot = bkSlotNr(spuren, spurId, projekt);
   return slot === null || slot > BK_LIVE_SLOTS ? null : `spur/${slot}/bk/${m[1]}`;
 }
 
@@ -93,7 +95,7 @@ export function spurAdapter(ctx, spur, parameter = [], opt = {}) {
   // the slot is the running number among the bk tracks by ascending nr (bkSlot in project/model.ts), read from the project as it is NOW: a bk track
   // beyond BK_LIVE_SLOTS would have no core row, its knobs take the release path (one spur_aendern); a track the project does not list yet keeps the live path
   const slotLive = () => {
-    const n = bkSlotNr(ctx.st?.projekt?.spuren ?? [spur], spur.id);
+    const n = bkSlotNr(ctx.st?.projekt?.spuren ?? [spur], spur.id, ctx.st?.projekt);
     return n === null || n <= BK_LIVE_SLOTS;
   };
   // P2: the knob follows its core row spur/<slot>/bk/<k> (a controller moves the row, nothing is sent from here). Per param: the project value and the row value last seen
@@ -102,7 +104,7 @@ export function spurAdapter(ctx, spur, parameter = [], opt = {}) {
   const gesehen = new Map();
   const zeilenWert = (param) => {
     if (!bk) return undefined;
-    const pfad = bkZeilenPfad(ctx.st?.projekt?.spuren, spur.id, param);
+    const pfad = bkZeilenPfad(ctx.st?.projekt?.spuren, spur.id, param, ctx.st?.projekt);
     const w = pfad ? zeile(pfad) : undefined;
     return typeof w === 'number' && Number.isFinite(w) ? w : undefined;
   };
@@ -341,7 +343,7 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
   let abmelden = null;
   const zeileBewegt = (pfad) => {
     if (!jetzt?.fp || !jetzt.adapter || !/^spur\/\d+\/bk\/\d+$/.test(pfad)) return;
-    if (/^spur\/(\d+)\//.exec(pfad)?.[1] === String(bkSlotNr(ctx.st?.projekt?.spuren, jetzt.spurId))) jetzt.fp.aktualisiere();
+    if (/^spur\/(\d+)\//.exec(pfad)?.[1] === String(bkSlotNr(ctx.st?.projekt?.spuren, jetzt.spurId, ctx.st?.projekt))) jetzt.fp.aktualisiere();
   };
   const weg = () => { zaehler++; abmelden?.(); abmelden = null; jetzt?.mod?.zerstoere(); jetzt?.fp?.zerstoere(); jetzt = null; wurzel.replaceChildren(); };
   const holeRegister = async () => {
@@ -367,7 +369,7 @@ export function bindeGeraetAnsicht(ctx, wurzel, opt = {}) {
     const adapter = spurAdapter(ctx, spur, tabelle, { label: (pn) => namen[pn] ?? pn, steckfeld: j.steckfeld, melde: (t, f) => { if (t) ctx.melde(t, f); }, beiFertig: (ok) => { if (!ok && jetzt?.nr === nr) jetzt.fp?.aktualisiere(true); } });
     // MIDI learn (opt.lernen, device_learn.js; the device window gives it): a Baukasten knob is learned on its core row spur/<slot>/bk/<k>, read from the project as it is now
     const lernen = g.name === 'bk' && opt.lernen ? opt.lernen : null;
-    if (lernen) adapter.lernPfad = (pn) => bkZeilenPfad(ctx.st.projekt?.spuren ?? [], spur.id, pn);
+    if (lernen) adapter.lernPfad = (pn) => bkZeilenPfad(ctx.st.projekt?.spuren ?? [], spur.id, pn, ctx.st.projekt);
     const geraet = istSurge(g) ? { art: 'surge' } : g.name === 'bk' ? { art: 'bk', graph: g.graph } : { art: 'rb338' };
     const melde = (t, f) => { if (t) ctx.melde(t, f); };
     const ziel = { art: 'spur', spur_id: spur.id };

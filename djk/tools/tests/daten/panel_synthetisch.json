@@ -1,0 +1,153 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "synth-x"
+ },
+ "title": "Synthetic generic panel",
+ "layout": {
+  "rows": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "c"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "a",
+   "title": "A",
+   "cols": 2,
+   "schema": "fx-echo.time",
+   "controls": [
+    {
+     "id": "time",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k1"
+     },
+     "default": 0.5,
+     "scale": {
+      "labels": [
+       "1/16",
+       "1/8",
+       "1/8 dot",
+       "1/4",
+       "1/4 dot",
+       "1/2",
+       "1 bar",
+       "Free"
+      ]
+     }
+    },
+    {
+     "id": "free",
+     "type": "fader",
+     "label": "Free time",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "ms",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "id": "b",
+   "title": "B",
+   "cols": 1,
+   "schema": "fx-echo.character",
+   "controls": [
+    {
+     "id": "wow",
+     "type": "knob",
+     "label": "Wow",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "short": "OWN WOW"
+    },
+    {
+     "id": "pp",
+     "type": "selector",
+     "label": "Ping-pong",
+     "bind": {
+      "param": "k7"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 1
+    }
+   ]
+  },
+  {
+   "id": "c",
+   "title": "C",
+   "cols": 2,
+   "schema": "fx-echo.feedback",
+   "controls": [
+    {
+     "id": "fb",
+     "type": "lever",
+     "label": "Feedback",
+     "bind": {
+      "param": "k3"
+     },
+     "zones": [
+      "up",
+      "mid",
+      "down"
+     ],
+     "format": "percent"
+    },
+    {
+     "id": "high",
+     "type": "knob",
+     "label": "High cut",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "low",
+     "type": "knob",
+     "label": "Low cut",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "hz",
+     "default": 0.5
+    },
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "db",
+     "default": 0.5
+    },
+    {
+     "id": "xy",
+     "type": "xy",
+     "label": "Pad",
+     "bind": {
+      "x": "k9",
+      "y": "k10"
+     }
+    }
+   ]
+  }
+ ]
+}

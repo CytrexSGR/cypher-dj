@@ -35,6 +35,7 @@ export interface Eintrag {
   herkunft: Herkunft; geraet: string; geraet_typ: GeraetTyp | null; slug: string; name: string; tags: string[]; geaendert: string | null;
   beschreibung: Beschreibung | null; familie: Familie | null;   // null only for a damaged file (fehler set)
   fehler?: string;
+  graph?: string;   // a voice preset (baukasten): the graph it belongs to
   autor?: 'cypher';
   verworfen_bank?: true;   // only in a list asked with verworfene: this preset is discarded on the listening bench
 }

@@ -32,6 +32,8 @@
 //        the mixer strip of a unit or the master column (machine_channel.ts); one write, one undo step; answers like the other writes, plus
 //        `abgelehnt: ['delay']` when DELAY needed a return and all are in use (every other field of the request still lands). The stand carries
 //        `kanal: {'1': KanalStand, ..., master: KanalStand}`
+//   GET  /maschine/vorn   POST /maschine/aufnahme_taste {aktion}   GET /maschine/schritte_lesen?platz=&slot=&spur=   POST /maschine/schritt_aendern {platz, slot, schritt, art, ton?, spur?}
+//        the routes of the hand controller bridges (Launchkey, Launchpad), machine_rawline_hand.ts; INTERFACES 20.42
 //   POST /maschine/text {platz, text}
 //        patterns as text (machine_text.ts); one write, one undo step, all or nothing; answers like the other writes
 //   GET  /maschine/text?platz=&muster=                    -> {text}   the pattern (row) `muster` as text
@@ -97,6 +99,7 @@ import { einheitPass, maschineAm, passLaenge, zellSicht, type ZellenSicht } from
 import { ketteArg, MaschinenKetten, type KettenStand } from './machine_chain.ts';
 import { ganz, nurFelder, platzVon, rasterArg, ungueltig, type PlatzNr } from './machine_arg.ts';
 import { schrittRoute } from './machine_schritt.ts';
+import { pruefeSpurBefehl } from './machine_device_bleibt.ts';
 import { aufnahmeRoute, nachquantRoute, noteRoute, notenRoute, quantRoute, zurueckRoute, type AufnahmeHost, type NotenHost } from './machine_notes.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
 import { musterRoute } from './machine_pattern_route.ts';
@@ -107,13 +110,16 @@ import { maschinenWerteFuer } from './machine_controller_values.ts';
 import { WERKBOX_TYPEN, werkBoxen, werkBoxProjekt, type WerkboxTyp } from './machine_werkboxen.ts';
 import { projektSlug } from '../../project/storage.ts';
 import { KernLeben } from './core_leben.ts';
+import { AufnahmeAktionen } from '../lernziele/recording.ts';
+import { aufnahmeTasteRoute, schrittAendern, schritteLesenUrl, vornSicht, type RawlineHost } from './machine_rawline_hand.ts';
+import { SchrittTasten } from './machine_schritt_tasten.ts';
 
 type Quelle = 'andreas' | 'cypher';
 export type { MLauf };
 export type MEintrag = { gruppe_id: string; typ: string; raster: MaschinenRaster; swing: number; perform: boolean; laenge_steps: number | null;
   spuren: { spur_id: string; name: string; klang: string | null; zellen: ZellenSicht[]; lauf: MLauf; werte: Record<string, number>; aufnahme: AufStand | null; letzter_take: boolean; einspiel: { quant: EinspielEinstellung; start: StartArt; klick: boolean };
     kette: KettenStand | null }[];
-  lauf: MLauf; fill: 0 | 1; kette: KettenStand | null;
+  lauf: MLauf; fill: 0 | 1; schritt_tasten: boolean; kette: KettenStand | null;
   kanal: Record<string, KanalStand> };   // the mixer strips: '1'..'n' per unit and 'master' (machine_channel.ts)
 export type MStand = Record<'1' | '2' | '3' | '4', MEintrag | null> & { modul?: true };   // `modul: true` when the open project is a workbench module (D2)
 export interface MaschinenOptionen {
@@ -135,8 +141,7 @@ const KANAL_FELDER = ['platz', 'ziel', 'fader_db', 'pan', 'mute', 'dist', 'pcf',
 // the fields a command of POST /maschine/befehle may carry (plus `befehl`); anything else is argument_unbekannt
 const FELDER: Record<string, readonly string[]> = {
   maschine_aendern: ['platz', 'raster', 'swing', 'perform', 'laenge_steps'],
-  maschine_zelle_setzen: ['spur_id', 'slot', 'zelle'],
-  maschine_noten_setzen: ['spur_id', 'slot', 'weg', 'dazu'],
+  maschine_zelle_setzen: ['spur_id', 'slot', 'zelle'], maschine_noten_setzen: ['spur_id', 'slot', 'weg', 'dazu'], spur_aendern: ['spur_id', 'geraet'],
 };
 
 // The cells that differ between two states of a project, on the machine of `platz`: [{spur: 1-based unit, slot: 1..16, zelle: the cell now | null}].
@@ -213,7 +218,8 @@ export class MaschinenBereich {
     zugang.beiStand?.((p) => this.werte.pruefe(this.bereichJetzt(), p));
     zugang.liveWerte = (s) => this.werte.nurLive(LIVE_BEREICH, s);   // the arrangement source `live` reads the live container only
     zugang.maschinenWerte = maschinenWerteFuer({ projekt: () => this.zugang.offen()?.projekt, bereich: () => this.bereichJetzt(), werte: this.werte,
-      spiegel: (id) => this.spiegel.get(id), live: (d, q) => this.live(d, q), log: (x) => this.ctx.log(x), startwerte: this.o.startwerte });   // the controller reads and writes a machine knob like a housing knob (BereichKontext.maschine)
+      spiegel: (id) => this.spiegel.get(id), live: (d, q) => this.live(d, q), log: (x) => this.ctx.log(x), startwerte: this.o.startwerte,
+      zeige: (platz, nr, s, w) => this.werteEv.melde(s.id, platz, nr, w) });   // the controller reads and writes a machine knob like a housing knob (BereichKontext.maschine)
   }
 
   // the key of the knob map: the slug of the open project (the live container and a module both have tracks s1, s2, ...)
@@ -360,7 +366,7 @@ export class MaschinenBereich {
       spuren: e.spuren.map((s, i) => ({ spur_id: s.id, name: s.name, klang: s.geraet?.art === 'intern' && s.geraet.name === 'bk' ? s.geraet.graph ?? null : null, lauf: laeufe[i], werte: this.werte.lies(slug, s, artenVon(e.m, [s])[0] === 'rb'),
         aufnahme: this.aufn.stand(s.id), letzter_take: this.aufn.letzterTake(s.id), einspiel: this.aufn.einspiel(s.id), kette: ks.spuren[i] ?? null,
         zellen: Array.from({ length: MASCHINEN_ZELLEN }, (_, k) => zellSicht(s.mzellen?.[k] ?? null)) })),
-      lauf: this.laufVon(p, platz), fill: this.fill.get(platz) ?? 0, kette: ks.maschine,
+      lauf: this.laufVon(p, platz), fill: this.fill.get(platz) ?? 0, schritt_tasten: this.stasten.an, kette: ks.maschine,
       kanal: Object.fromEntries([...e.spuren.map((_, i) => String(i + 1)), 'master'].map((k) => [k, kanalStand(p, platz, k === 'master' ? k : Number(k))])) };
   }
 
@@ -381,6 +387,16 @@ export class MaschinenBereich {
   aufnahmeEinheit(): AufnahmeEinheitSicht | null {
     return aufnahmeEinheitVon(this.zugang.offen()?.projekt, this.aufn.offeneSpuren(), this.o.tastenSpur?.() ?? null, { einspiel: (id) => this.aufn.einspiel(id), spielt: (id) => (this.spiegel.get(id)?.zelle ?? 0) > 0 });
   }
+  /** GET /maschine/vorn: the machine unit in front as a hand controller needs it (machine_rawline_hand.ts vornSicht). */
+  vorn(): Antwort {
+    const e = this.aufnahmeEinheit(), p = this.zugang.offen()?.projekt;
+    return e && p ? vornSicht(p, e, this.eintrag(p, e.platz, this.bereichJetzt()), this.stasten.an) : { code: 200, j: null };
+  }
+  private readonly stasten = new SchrittTasten((f) => this.ctx.verteile({ a: 'maschine', f }));   // STEP KEYS switch (machine_schritt_tasten.ts)
+  private readonly tasten = new AufnahmeAktionen(() => this);
+  /** POST /maschine/aufnahme_taste {aktion}: a key of a hand controller acts like the learned live recorder key `aufnahme/<aktion>` (same code, same chain per area). */
+  aufnahmeTaste(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> { return aufnahmeTasteRoute(d, quelle, (a) => this.tasten.fuehreAus(a)); }
+
   // GET /maschine/verlauf?platz= (machine_history_store.ts)
   verlaufLesen(url: URL): Antwort { return this.verlauf.lesen(url); }
   modulLauf(): StartLauf | null {
@@ -623,6 +639,17 @@ export class MaschinenBereich {
     return schrittRoute(d, { ...this.notenHost(), typ: (p, pl) => this.maschineDa(p, pl).m.typ }, quelle);
   }
 
+  // the step grid of a hand controller for RAWLINE and LOWLINE (machine_rawline_hand.ts): the steps of one pattern, one step changed
+  private rawlineHost(): RawlineHost {
+    return { ...this.notenHost(), typ: (p, pl) => this.maschineDa(p, pl).m.typ, beat: () => this.beatJetzt(),
+      laeufer: (id) => { const sp = this.spiegel.get(id); return sp && sp.zelle > 0 ? { muster: sp.zelle, ab_beat: sp.ab_beat } : null; } };
+  }
+  /** POST /maschine/schritt_aendern {platz, slot, schritt, art, ton?, spur?}: ONE step of a RAWLINE or LOWLINE pattern (note or rest, accent, slide, octave step, pitch), one undo step. */
+  schrittAendern(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> { return schrittAendern(d, this.rawlineHost(), quelle); }
+  /** GET /maschine/schritte_lesen?platz=&slot=&spur=: the steps of one pattern of a RAWLINE or LOWLINE unit as the controller grid shows them. */
+  schritteLesen(url: URL): Antwort { return schritteLesenUrl(url, this.brauchLive().projekt, this.rawlineHost()); }
+
+
   // recording (machine_recording.ts): the take of a unit, its notes, its undo
   private aufnahmeHost(): AufnahmeHost {
     return { ...this.notenHost(), aufnahme: this.aufn, beatJetzt: () => this.beatJetzt(), sende: (a, f) => this.ctx.sende(a, f),
@@ -669,7 +696,7 @@ export class MaschinenBereich {
       if (name === 'maschine_aendern') {
         if (c.platz !== undefined && c.platz !== platz) return ungueltig(`befehle[${i}]: platz ${String(c.platz)} is not this machine (${platz})`);
         c.platz = platz;
-      } else if (!e.spuren.some((s) => s.id === c.spur_id)) return ungueltig(`befehle[${i}]: spur_id ${String(c.spur_id)} is no track of this machine`);
+      } else pruefeSpurBefehl(e.spuren, c, i);
       return c;
     });
   }
@@ -948,6 +975,12 @@ export class MaschinenBereich {
       post('/maschine/aufnahme_zurueck', (d, q) => this.aufnahmeZurueck(d, q)),
       post('/maschine/aufnahme_quant', (d, q) => this.aufnahmeQuant(d, q)),
       post('/maschine/aufnahme_nachquant', (d, q) => this.aufnahmeNachquant(d, q)),
+      { ...post('/maschine/aufnahme_taste', (d, q) => this.aufnahmeTaste(d, q)), nurAgent: 'Brücke: the Launchkey bridge presses the live recorder key of the unit in front, as a learned aufnahme target does' },
+      { ...post('/maschine/schritt_aendern', (d, q) => this.schrittAendern(d, q)), nurAgent: 'Brücke: the Launchpad grid and the Launchkey keys change one step of a RAWLINE or LOWLINE pattern, as the housing does' },
+      { methode: 'GET', pfad: '/maschine/schritte_lesen', schutz: 'offen', nurAgent: 'Brücke: the Launchpad grid reads the steps of a RAWLINE or LOWLINE pattern', handler: async (_q, r, url) => antworte(r, () => this.schritteLesen(url)) },
+      { methode: 'GET', pfad: '/maschine/vorn', schutz: 'offen', nurAgent: 'Brücke: the Launchkey and Launchpad bridges read the machine unit in front and its pattern slots', handler: async (_q, r) => antworte(r, () => this.vorn()) },
+      { methode: 'GET', pfad: '/maschine/schritt_tasten', schutz: 'offen', handler: async (_q, r) => antworte(r, () => this.stasten.lesen()) },
+      post('/maschine/schritt_tasten', (d) => this.stasten.schreiben(d)),
       post('/maschine/befehle', (d, q) => this.befehle(d, q)),
       post('/maschine/live', (d, q) => this.live(d, q)),
       post('/maschine/kanal', (d, q) => this.kanal(d, q)),

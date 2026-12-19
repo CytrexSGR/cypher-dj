@@ -1,0 +1,209 @@
+{
+ "lc3": {
+  "schema": 1,
+  "name": "fx-echo",
+  "modell": "lc3",
+  "art": "instrument",
+  "graph": "fx-echo",
+  "eintraege": [
+   {
+    "regler": "Enc 1",
+    "knopf": 2
+   },
+   {
+    "regler": "Enc 2",
+    "knopf": 3
+   },
+   {
+    "regler": "Enc 3",
+    "knopf": 6
+   },
+   {
+    "regler": "Enc 4",
+    "knopf": 4
+   },
+   {
+    "regler": "Enc 5",
+    "knopf": 5
+   },
+   {
+    "regler": "Enc 6",
+    "knopf": 8
+   },
+   {
+    "regler": "Enc 7",
+    "knopf": 9
+   },
+   {
+    "regler": "Enc 8",
+    "knopf": 10
+   },
+   {
+    "regler": "Enc 9",
+    "knopf": 11
+   },
+   {
+    "regler": "Btn 1",
+    "knopf": 1,
+    "stufen": 8
+   },
+   {
+    "regler": "Btn 2",
+    "knopf": 7,
+    "stufen": 2
+   }
+  ],
+  "seiten": {
+   "main": [
+    {
+     "regler": "Enc 1",
+     "knopf": 2
+    },
+    {
+     "regler": "Enc 2",
+     "knopf": 3
+    },
+    {
+     "regler": "Enc 3",
+     "knopf": 6
+    },
+    {
+     "regler": "Enc 4",
+     "knopf": 4
+    },
+    {
+     "regler": "Enc 5",
+     "knopf": 5
+    },
+    {
+     "regler": "Enc 6",
+     "knopf": 8
+    },
+    {
+     "regler": "Enc 7",
+     "knopf": 9
+    },
+    {
+     "regler": "Enc 8",
+     "knopf": 10
+    },
+    {
+     "regler": "Enc 9",
+     "knopf": 11
+    },
+    {
+     "regler": "Btn 1",
+     "knopf": 1,
+     "stufen": 8
+    },
+    {
+     "regler": "Btn 2",
+     "knopf": 7,
+     "stufen": 2
+    }
+   ]
+  },
+  "programme": [
+   {
+    "name": "TIME \u00b7 FEEDBACK \u00b7 CHARACTER \u00b7 DUCK \u00b7 OUT",
+    "seite": "main",
+    "eintraege": [
+     {
+      "regler": "Enc 1",
+      "knopf": 2
+     },
+     {
+      "regler": "Enc 2",
+      "knopf": 3
+     },
+     {
+      "regler": "Enc 3",
+      "knopf": 6
+     },
+     {
+      "regler": "Enc 4",
+      "knopf": 4
+     },
+     {
+      "regler": "Enc 5",
+      "knopf": 5
+     },
+     {
+      "regler": "Enc 6",
+      "knopf": 8
+     },
+     {
+      "regler": "Enc 7",
+      "knopf": 9
+     },
+     {
+      "regler": "Enc 8",
+      "knopf": 10
+     },
+     {
+      "regler": "Enc 9",
+      "knopf": 11
+     },
+     {
+      "regler": "Btn 1",
+      "knopf": 1,
+      "stufen": 8
+     },
+     {
+      "regler": "Btn 2",
+      "knopf": 7,
+      "stufen": 2
+     }
+    ]
+   }
+  ]
+ },
+ "launchkey": {
+  "schema": 1,
+  "name": "fx-echo",
+  "modell": "launchkey-mini-mk4",
+  "art": "instrument",
+  "graph": "fx-echo",
+  "eintraege": [
+   {
+    "regler": "Knob 1",
+    "knopf": 3
+   },
+   {
+    "regler": "Knob 2",
+    "knopf": 11
+   },
+   {
+    "regler": "Knob 3",
+    "knopf": 5
+   },
+   {
+    "regler": "Knob 4",
+    "knopf": 9
+   }
+  ],
+  "programme": [
+   {
+    "name": "PLAY KNOBS",
+    "eintraege": [
+     {
+      "regler": "Knob 1",
+      "knopf": 3
+     },
+     {
+      "regler": "Knob 2",
+      "knopf": 11
+     },
+     {
+      "regler": "Knob 3",
+      "knopf": 5
+     },
+     {
+      "regler": "Knob 4",
+      "knopf": 9
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -345,3 +345,6 @@ LIMITER_ANKER = tuple(1.0 + 3.0 * i / 7.0 for i in range(8))     # equally space
 LIMITER_REICHWEITE = 16.0
 LIMITER_ANKER2 = tuple(4.0 + (LIMITER_REICHWEITE - 4.0) * i / 7.0 for i in range(8))
 LIMITER_RELEASE_MS = 50.0
+
+
+# The element description (role, prio, device label, the boxes a box belongs with) is not here any more: it comes from the box schemas in `schemas/` (ADR 047).

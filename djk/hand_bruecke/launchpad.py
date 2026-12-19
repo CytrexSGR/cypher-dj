@@ -10,6 +10,7 @@
 # the bottom), top row CC 91..98, right column CC 89 (top) .. 19 (bottom).
 # Ports: ALSA "Launchpad Mini MK3:0" is the DAW port (LPMiniMK3 DA), ":1" the MIDI port (LPMiniMK3 MI). SysEx goes to the DAW port; presses are
 # read from both ports (see the device doc for what was and was not checked).
+# With a RAWLINE or LOWLINE in front (GET /maschine/vorn) the grid is the pattern builder of that machine instead (launchpad_machine.py); else the SEQ deck as above.
 import json
 import math
 import re
@@ -17,6 +18,7 @@ import time
 import urllib.request
 
 import alsa_seq
+import launchpad_machine as launchpad_maschine
 from page_url import SEITE  # CYPHERDJ_SEITE, else the page of CYPHERDJ_INSTANZ, else the production page
 
 GERAET_DAW = "Launchpad Mini MK3:0"
@@ -317,6 +319,23 @@ def hole_bpm():
     return float((holen("/lage") or {}).get("uhr", {}).get("bpm") or 0)
 
 
+def hole_vorn():
+    return holen("/maschine/vorn")
+
+
+def hole_schritte(pfad):
+    return holen(pfad)
+
+
+def schreibe_post(pfad, koerper):
+    """POST as Andreas' hand (the machine routes of the grid). Returns True when the server took it."""
+    req = urllib.request.Request(SEITE + pfad, data=json.dumps(koerper).encode(), method="POST",
+                                 headers={"content-type": "application/json", "x-djk-quelle": "andreas"})
+    with urllib.request.urlopen(req, timeout=2.0) as r:
+        r.read()
+    return True
+
+
 def schreibe_text(platz, text):
     """POST /seq/text as Andreas' hand. Returns True when the server took it."""
     req = urllib.request.Request(SEITE + "/seq/text", data=json.dumps({"platz": platz, "text": text}).encode(), method="POST",
@@ -392,7 +411,8 @@ class AlsaGeraet:
         self.seq.close()
 
 
-def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=None, bpm=hole_bpm, uhr=time.monotonic, tick=0.03):
+def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=None, bpm=hole_bpm, uhr=time.monotonic, tick=0.03,
+         vorn=hole_vorn, schritte=hole_schritte, post=schreibe_post):
     """Runs until `stop` is set. Programmer mode while the device is there; live mode and dark LEDs at the end."""
     import threading
     geraet = geraet or AlsaGeraet()
@@ -400,7 +420,9 @@ def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=N
         takt = Takt()
         threading.Thread(target=takt.strom, args=(stop,), daemon=True).start()
     r = Raster()
+    m = launchpad_maschine.MaschinenRaster()
     an, gesendet, stand_um, bpm_wert, bpm_um, da_um = False, {}, 0.0, 0.0, 0.0, 0.0
+    vorn_um, schritte_um, war_maschine = 0.0, 0.0, False
     try:
         while not stop.is_set():
             jetzt = uhr()
@@ -421,7 +443,42 @@ def lauf(stop, log, geraet=None, hole=hole_stand, schreibe=schreibe_text, takt=N
                 except (OSError, ValueError):
                     pass   # page server away: keep what the grid shows
                 stand_um = uhr() + (0.25 if r.deck() else 2.0)
+            if jetzt >= vorn_um:
+                vorn_um = jetzt + 0.25
+                try:
+                    m.setze_vorn(vorn())
+                except (OSError, ValueError):
+                    pass   # page server away: keep the mode
+            if m.aktiv() != war_maschine:
+                war_maschine, gesendet = m.aktiv(), {}   # the other picture: draw every LED again
+                schritte_um = 0.0
+            if m.aktiv() and jetzt >= schritte_um:
+                schritte_um = jetzt + (0.1 if m.spielt() else 0.4)   # the playing step comes from this read
+                try:
+                    pfad = m.lese_pfad()   # None: the unit in front has no step model, nothing to read
+                    m.setze_schritte(schritte(pfad) if pfad else None)
+                except (OSError, ValueError):
+                    m.setze_schritte(None)   # a refused read must not leave the steps of another unit on the grid
             if not an:
+                stop.wait(tick)
+                continue
+            if m.aktiv():
+                for daten in geraet.lesen():
+                    posts, neu = m.druck(daten)
+                    for pfad, koerper in posts:
+                        try:
+                            post(pfad, koerper)
+                        except (OSError, ValueError) as e:
+                            log("Launchpad: machine write failed:", pfad, e)
+                            m.abgelehnt(pfad, koerper, uhr())   # no step stays selected, the pad flashes red
+                    if neu:
+                        schritte_um = 0.0
+                    if posts or neu:
+                        vorn_um = 0.0   # read the machine back now
+                neu = m.leds(uhr())
+                for n in led_nachrichten(neu, gesendet):
+                    geraet.senden(n)
+                gesendet = neu
                 stop.wait(tick)
                 continue
             if jetzt >= bpm_um:

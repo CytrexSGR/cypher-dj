@@ -3,7 +3,7 @@
 // keys (`.tb`), choice and switch chips (`chipGruppe`) and the master knob (`neuerKnopf`); it draws nothing of its own (recording_leiste.css only places).
 //
 // Contents (behaviour of the S2 routes, nothing new):
-//   keys   REC (arm the take of the unit), ODUB / REPL (mode of the next arm; while armed it re-arms), UNDO PASS (newest recorded pass), the keys the owner
+//   keys   REC (arm the take of the unit), STEP KEYS (the studio switch: Launchkey keys set the note of the selected Launchpad step), ODUB / REPL (mode of the next arm; while armed it re-arms), UNDO PASS (newest recorded pass), the keys the owner
 //          hands over (`nachTasten`: UNDO / REDO of the hand edits stay next to UNDO PASS), REC ALL (TAKT-16 and free box: every unit in one call),
 //          QUANT LAST (the newest take quantised again with the setting now in force)
 //   QUANT  raster chips CELL OFF 1/4 1/8 1/8T 1/16 1/16T 1/32 (a raster finer than the cell is locked, the chip says why), STRENGTH 0..100 and SWING (=M or
@@ -163,6 +163,9 @@ export function baueAufnahmeLeiste(opt) {
   const alle = taste('tb al-alle tb-rec', 'REC ALL', 'Arm every unit of the machine together (one start, one count-in)');
   const nachQuant = taste('tb al-nachquant', 'QUANT LAST', 'Quantise the newest take again with the setting now in force');
   alle.hidden = true;
+  // STEP KEYS: one switch of the whole studio (page server, stand `schritt_tasten`); on, a Launchkey key sets the note of the step selected on the Launchpad
+  const schrittTasten = taste('tb al-schritttasten', 'STEP KEYS', 'On: a key of the Launchkey sets the note of the step selected on the Launchpad. Off: a key only plays');
+  schrittTasten.addEventListener('click', () => sende('/maschine/schritt_tasten', { an: opt.stand()?.schritt_tasten !== true }).then(zeichne));
   rec.addEventListener('click', () => schalte(false));
   alle.addEventListener('click', () => schalte(true));
   modusTaste.addEventListener('click', () => {
@@ -172,7 +175,7 @@ export function baueAufnahmeLeiste(opt) {
   });
   undoPass.addEventListener('click', () => { if (!undoPass.disabled) sende('/maschine/aufnahme_zurueck', { platz, spur: nr() }); });
   nachQuant.addEventListener('click', () => { if (!nachQuant.disabled) sende('/maschine/aufnahme_nachquant', { platz, spur: nr() }); });
-  tasten.append(rec, modusTaste, undoPass, ...(opt.nachTasten ?? []), alle, nachQuant);
+  tasten.append(rec, schrittTasten, modusTaste, undoPass, ...(opt.nachTasten ?? []), alle, nachQuant);
   const modusJetzt = () => sicht().aufnahme?.modus ?? modus;
 
   // REC: disarm lets go of held notes first (the off is posted before the disarm); arm sends the mode, tells the controller focus and takes the keys.
@@ -243,6 +246,8 @@ export function baueAufnahmeLeiste(opt) {
     modusTaste.textContent = ersetzen ? 'REPL' : 'ODUB';
     modusTaste.title = ersetzen ? 'Replace: the first pass clears the pattern, then notes are added' : 'Overdub: notes are added to the pattern';
     undoPass.disabled = !s.letzter;
+    const st = opt.stand()?.schritt_tasten === true;
+    schrittTasten.classList.toggle('an', st); schrittTasten.setAttribute('aria-pressed', String(st));
     const darfAlle = typeof opt.alle === 'function' ? opt.alle() === true : false;
     alle.hidden = !darfAlle;
     alle.classList.toggle('an', darfAlle && s.alleScharf); alle.setAttribute('aria-pressed', String(darfAlle && s.alleScharf));

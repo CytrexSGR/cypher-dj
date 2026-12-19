@@ -1,0 +1,59 @@
+{
+ "id": "mod_lfo",
+ "title": "Modulator",
+ "colour": [
+  51,
+  127,
+  0
+ ],
+ "elements": {
+  "rate": {
+   "label": "{box} rate",
+   "kind": "continuous",
+   "format": "hz",
+   "note": "Speed of the modulator; slow for drift, fast for vibrato and tremolo"
+  },
+  "depth": {
+   "label": "{box} depth",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "How far the modulator pushes its target; start low"
+  },
+  "phase": {
+   "label": "{box} phase",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Where in its cycle the modulator starts; offsets two modulators against each other"
+  },
+  "shape": {
+   "label": "{box} shape",
+   "kind": "stages",
+   "display": "select",
+   "note": "Waveform of the modulator; smooth shapes sweep, hard shapes step"
+  },
+  "sync": {
+   "label": "{box} sync",
+   "kind": "stages",
+   "display": "select",
+   "note": "Free-running or locked to the clock; locked keeps the movement on the beat"
+  },
+  "mode": {
+   "label": "{box} mode",
+   "kind": "stages",
+   "display": "select",
+   "note": "How the modulator restarts and loops"
+  },
+  "target": {
+   "label": "{box} target",
+   "kind": "stages",
+   "display": "select",
+   "note": "The parameter the modulator moves"
+  },
+  "division": {
+   "label": "{box} division",
+   "kind": "stages",
+   "display": "select",
+   "note": "Length of one modulator cycle as a beat division when it is clock-locked"
+  }
+ }
+}

@@ -9,14 +9,14 @@ type Zeile = Record<string, unknown>;
 const istZeile = (x: unknown): x is Zeile => x !== null && typeof x === 'object' && !Array.isArray(x);
 const r6 = (x: number): number => Number(x.toPrecision(6));
 
-// unit and format of the panel control bound to a parameter (the hand reads them, the server writes them)
-function steuerung(panel: unknown, name: string): { einheit?: string; format?: string } {
+// unit, format and musical note (`note`, from the box schema, ADR 047; the row calls it `hinweis`) of the panel control bound to a parameter (the hand reads them, the server writes them)
+function steuerung(panel: unknown, name: string): { einheit?: string; format?: string; hinweis?: string } {
   const abschnitte = istZeile(panel) && Array.isArray(panel.sections) ? panel.sections : [];
   for (const a of abschnitte) {
     const regler = istZeile(a) && Array.isArray(a.controls) ? a.controls : [];
     for (const c of regler) {
       if (!istZeile(c) || !istZeile(c.bind) || c.bind.param !== name) continue;
-      return { ...(typeof c.unit === 'string' ? { einheit: c.unit } : {}), ...(typeof c.format === 'string' ? { format: c.format } : {}) };
+      return { ...(typeof c.unit === 'string' ? { einheit: c.unit } : {}), ...(typeof c.format === 'string' ? { format: c.format } : {}), ...(typeof c.note === 'string' ? { hinweis: c.note } : {}) };
     }
   }
   return {};

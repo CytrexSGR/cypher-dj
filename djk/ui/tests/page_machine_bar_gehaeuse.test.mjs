@@ -106,6 +106,7 @@ test('master of an old stored box without stages reads defaults and does not thr
 test('schliesse removes the housing', async () => {
   await aufbau();
   const w = eins('.tg-gehaeuse');
+  assert.equal(w.dataset.ctlGrund, 'takt-stimme', 'the housing names its panel: the fixed box colours show without a controller (ADR 048)');
   face.schliesse();
   assert.ok(w.parent === null);
   face = null;

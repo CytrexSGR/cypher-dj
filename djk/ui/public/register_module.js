@@ -1,10 +1,11 @@
 // The module of the studio a controller target belongs to, and the project track names behind the core slots (split out of register_view.js for its size).
+import { bkSpuren } from './bk_slot.js';
 import { containerName, stromKanal, stromName } from './kanaele.js';
 
 let spurNamenVonSlot = new Map();   // core slot ("2") -> name of the project track that owns it, set from the open project (setzeSpurNamen)
-/** {slot -> track name} of the Baukasten tracks of a project: the n-th bk track by ascending nr owns the core rows spur/<n>/ (bkSlot in project/model.ts). A track without a name is left out. */
+/** {slot -> track name} of the Baukasten tracks of a project: the n-th bk track of the playback by ascending nr owns the core rows spur/<n>/ (bkSlot in project/model.ts; parked tracks have none). A track without a name is left out. */
 export function spurSlotNamen(projekt) {
-  const alle = (projekt?.spuren ?? []).filter((s) => s?.geraet?.art === 'intern' && s.geraet.name === 'bk').sort((a, b) => a.nr - b.nr);
+  const alle = bkSpuren(projekt);
   return new Map(alle.flatMap((s, i) => (s.name ? [[String(i + 1), String(s.name)]] : [])));
 }
 /** Tell the page which project track owns which core slot (null: unknown, targets read "Track <slot>" again). */

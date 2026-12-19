@@ -14,6 +14,7 @@
 // track; the address becomes #geraet=<id> (replaceState). FOLLOW off pins the window to its track (kept per browser in localStorage). OPEN ↗ always uses
 // this one window (one window name) and turns it to its track by the address (hashchange).
 // UI texts English.
+import { farbeVon, festeFarbe } from './ctl_farbe.js';
 import { bindeGeraetAnsicht, bkZeilenPfad, GERAET_TEXT } from './production/device_view.js';
 import { bindeRackPanel } from './production/rack_device_operation.js';
 import { baueMidiFxAbschnitt } from './production/midi_fx_abschnitt.js';
@@ -76,7 +77,7 @@ export function controllerBelegung({ zuordnungen, katalog, controller, basis, sp
   const aus = [];
   const knopfVon = (z) => Number(z.pfad.slice(basis.length));
   const nameVon = (z) => { const n = String(z.name ?? ''); return (spurName && n.startsWith(`${spurName} `) ? n.slice(spurName.length + 1) : n) || `Param ${knopfVon(z)}`; };
-  const boxVon = (z) => (Number.isInteger(z?.box) && z.box >= 0 ? { box: z.box } : {});   // the panel section index the server found for the knob (GET /lernen `box`)
+  const boxVon = (z) => ({ ...(Number.isInteger(z?.box) && z.box >= 0 ? { box: z.box } : {}), ...(farbeVon(z) ? { farbe: z.farbe, familie: z.familie } : {}) });   // the panel section index (GET /lernen `box`) and the fixed colour of its schema family (`farbe`, ADR 047)
   for (const c of controller ?? []) {
     const eigene = (zuordnungen ?? []).filter((z) => z.platz === c.platz && typeof z.pfad === 'string' && z.pfad.startsWith(basis) && /^[0-9]+$/.test(z.pfad.slice(basis.length)));
     if (!eigene.length) continue;
@@ -207,12 +208,12 @@ export function bindeGeraetFenster(opt) {
     const r = await holeJson('/controller/programm', { platz, schritt });
     if (r.status === 200) { nimmFokusLage(r.j); zeigeBelegung(); } else if (r.j?.fehler !== 'keine_programme') melde(`Program not changed: ${r.j?.text ?? r.j?.fehler ?? `HTTP ${r.status}`}`, true);
   };
-  const basisJetzt = () => { const z = st.projekt ? bkZeilenPfad(st.projekt.spuren ?? [], spurId, 'k1') : null; return z ? z.slice(0, -1) : null; };
+  const basisJetzt = () => { const z = st.projekt ? bkZeilenPfad(st.projekt.spuren ?? [], spurId, 'k1', st.projekt) : null; return z ? z.slice(0, -1) : null; };
   function markiere() {
     let zellen = [];
     try { zellen = [...(ansichtHost.querySelectorAll?.('.fp-zelle[data-param]') ?? [])]; } catch { return; }
-    const marke = new Map(), boxVonKnopf = new Map();
-    for (const b of belegung) for (const z of b.zellen) if (z.knopf !== null && !marke.has(`k${z.knopf}`)) { marke.set(`k${z.knopf}`, z.kurz); if (z.box !== undefined) boxVonKnopf.set(`k${z.knopf}`, z.box); }
+    const marke = new Map(), boxVonKnopf = new Map(), festVonKnopf = new Map();
+    for (const b of belegung) for (const z of b.zellen) if (z.knopf !== null && !marke.has(`k${z.knopf}`)) { marke.set(`k${z.knopf}`, z.kurz); if (z.box !== undefined) boxVonKnopf.set(`k${z.knopf}`, z.box); const fest = festeFarbe(z); if (fest) festVonKnopf.set(`k${z.knopf}`, fest); }
     // one colour per box (section) of the panel: the numbers of its knobs, its title and the cells of the strip share it. The index comes from the
     // server (`box`, the same one the controller LEDs use); without it (no panel known there) the sections are counted in the order of the page.
     const boxen = [];
@@ -225,12 +226,14 @@ export function bindeGeraetFenster(opt) {
       if (knopf && z.dataset.ctl !== undefined) delete z.dataset.ctl;
       if (m === undefined) { if (traeger.dataset.ctl !== undefined) delete traeger.dataset.ctl; continue; }
       if (traeger.dataset.ctl !== m) traeger.dataset.ctl = m;
-      const fi = indexVon(z), f = CTL_FARBEN[fi], box = z.closest?.('.fp-sektion');
+      // a box with a schema has its FIXED colour (ADR 047); without it the colour is the rank of the box (the fallback)
+      const fest = festVonKnopf.get(z.dataset.param), fi = fest ? -1 : indexVon(z), box = z.closest?.('.fp-sektion');
+      const f = fest ? fest.lesbar : CTL_FARBEN[fi], led = fest ? fest.led : CTL_LED[fi], text = fest ? fest.text : CTL_LED_TEXT[fi];
       traeger.style?.setProperty('--ctl', f);
-      if (box) { box.dataset.ctlBox = '1'; box.style?.setProperty('--ctl', f); box.style?.setProperty('--ctl-led', CTL_LED[fi]); box.style?.setProperty('--ctl-ledtext', CTL_LED_TEXT[fi]); }
-      if (!farbe.has(z.dataset.param)) farbe.set(z.dataset.param, fi);
+      if (box) { box.dataset.ctlBox = '1'; box.style?.setProperty('--ctl', f); box.style?.setProperty('--ctl-led', led); box.style?.setProperty('--ctl-ledtext', text); }
+      if (!farbe.has(z.dataset.param)) farbe.set(z.dataset.param, { led, text });
     }
-    try { for (const c of streifen.querySelectorAll('.gf-ctl-z[data-knopf]')) { const fi = farbe.get(`k${c.dataset.knopf}`); if (fi !== undefined) { c.style.setProperty('--ctl', CTL_LED[fi]); c.style.setProperty('--ctl-ledtext', CTL_LED_TEXT[fi]); } else { c.style.removeProperty('--ctl'); c.style.removeProperty('--ctl-ledtext'); } } } catch { /* a strip without cells */ }
+    try { for (const c of streifen.querySelectorAll('.gf-ctl-z[data-knopf]')) { const fa = farbe.get(`k${c.dataset.knopf}`); if (fa !== undefined) { c.style.setProperty('--ctl', fa.led); c.style.setProperty('--ctl-ledtext', fa.text); } else { c.style.removeProperty('--ctl'); c.style.removeProperty('--ctl-ledtext'); } } } catch { /* a strip without cells */ }
   }
   function zeigeBelegung() {
     const l = lernen.daten();

@@ -1,0 +1,632 @@
+[
+ {
+  "knopf": 9,
+  "box": "filter",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 1,
+  "default": 0.15
+ },
+ {
+  "knopf": 10,
+  "box": "filter",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 2,
+  "default": 0.7
+ },
+ {
+  "knopf": 2,
+  "box": "filter",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 9,
+  "default": 0.2
+ },
+ {
+  "knopf": 11,
+  "box": "filter",
+  "type": "selector",
+  "steps": 2,
+  "display": "select",
+  "role": "play",
+  "prio": 18,
+  "default": 0
+ },
+ {
+  "knopf": 3,
+  "box": "huelle",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 3,
+  "default": 0.3
+ },
+ {
+  "knopf": 4,
+  "box": "huelle",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 4,
+  "default": 0.352183
+ },
+ {
+  "knopf": 5,
+  "box": "huelle",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 5,
+  "default": 0.5
+ },
+ {
+  "knopf": 12,
+  "box": "huelle",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 6,
+  "default": 1.0
+ },
+ {
+  "knopf": 13,
+  "box": "huelle",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 10,
+  "default": 0.0
+ },
+ {
+  "knopf": 14,
+  "box": "huelle",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 11,
+  "default": 0.375804
+ },
+ {
+  "knopf": 15,
+  "box": "huelle",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 12,
+  "default": 1.0
+ },
+ {
+  "knopf": 16,
+  "box": "huelle",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 7,
+  "default": 0.526803
+ },
+ {
+  "knopf": 17,
+  "box": "output",
+  "type": "knob",
+  "steps": 49,
+  "display": "knob",
+  "role": "play",
+  "prio": 13,
+  "default": 0.5
+ },
+ {
+  "knopf": 23,
+  "box": "output",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 8,
+  "default": 0.375
+ },
+ {
+  "knopf": 1,
+  "box": "ton",
+  "type": "selector",
+  "steps": 4,
+  "display": "select",
+  "role": "play",
+  "prio": 17,
+  "default": 0
+ },
+ {
+  "knopf": 6,
+  "box": "ton",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 14,
+  "default": 0.3
+ },
+ {
+  "knopf": 7,
+  "box": "ton",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 15,
+  "default": 0.5
+ },
+ {
+  "knopf": 8,
+  "box": "ton",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "play",
+  "prio": 16,
+  "default": 0.0
+ },
+ {
+  "knopf": 28,
+  "box": "echo",
+  "type": "knob",
+  "steps": 12,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0.636364
+ },
+ {
+  "knopf": 29,
+  "box": "echo",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 30,
+  "box": "echo",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.421053
+ },
+ {
+  "knopf": 32,
+  "box": "echo",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.363778
+ },
+ {
+  "knopf": 33,
+  "box": "echo",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.8
+ },
+ {
+  "knopf": 34,
+  "box": "echo",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.486898
+ },
+ {
+  "knopf": 35,
+  "box": "amp",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 36,
+  "box": "amp",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.772763
+ },
+ {
+  "knopf": 37,
+  "box": "amp",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.334605
+ },
+ {
+  "knopf": 38,
+  "box": "mod1",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 39,
+  "box": "mod1",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 40,
+  "box": "mod1",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 41,
+  "box": "mod1",
+  "type": "knob",
+  "steps": 10,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 42,
+  "box": "mod1",
+  "type": "selector",
+  "steps": 2,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 43,
+  "box": "mod1",
+  "type": "selector",
+  "steps": 4,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 44,
+  "box": "mod1",
+  "type": "selector",
+  "steps": 8,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 45,
+  "box": "mod2",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 46,
+  "box": "mod2",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 47,
+  "box": "mod2",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 48,
+  "box": "mod2",
+  "type": "knob",
+  "steps": 10,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 49,
+  "box": "mod2",
+  "type": "selector",
+  "steps": 2,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 50,
+  "box": "mod2",
+  "type": "selector",
+  "steps": 4,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 51,
+  "box": "mod2",
+  "type": "selector",
+  "steps": 8,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 18,
+  "box": "layer",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 19,
+  "box": "layer",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 20,
+  "box": "layer",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 21,
+  "box": "unison",
+  "type": "knob",
+  "steps": 7,
+  "display": "knob",
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 22,
+  "box": "unison",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 27,
+  "box": "unison",
+  "type": "selector",
+  "steps": 2,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 24,
+  "box": "rest",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 25,
+  "box": "rest",
+  "type": "switch",
+  "steps": 2,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 26,
+  "box": "rest",
+  "type": "switch",
+  "steps": 2,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 52,
+  "box": "resonator",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 53,
+  "box": "resonator",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 54,
+  "box": "resonator",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.333333
+ },
+ {
+  "knopf": 55,
+  "box": "resonator",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.0
+ },
+ {
+  "knopf": 59,
+  "box": "eq",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 60,
+  "box": "eq",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 61,
+  "box": "eq",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.5
+ },
+ {
+  "knopf": 62,
+  "box": "eq",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.421195
+ },
+ {
+  "knopf": 63,
+  "box": "eq",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.365099
+ },
+ {
+  "knopf": 64,
+  "box": "eq",
+  "type": "selector",
+  "steps": 4,
+  "display": "select",
+  "role": "setup",
+  "prio": null,
+  "default": 0
+ },
+ {
+  "knopf": 56,
+  "box": "low",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.333333
+ },
+ {
+  "knopf": 57,
+  "box": "mid",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.333333
+ },
+ {
+  "knopf": 58,
+  "box": "high",
+  "type": "knob",
+  "steps": null,
+  "display": null,
+  "role": "setup",
+  "prio": null,
+  "default": 0.333333
+ }
+]

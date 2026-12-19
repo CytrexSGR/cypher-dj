@@ -192,7 +192,8 @@ def test_run_loop_programmer_mode_press_write_and_live_mode_at_end():
     s = stand()
     t = threading.Thread(target=lp.lauf, kwargs=dict(
         stop=stop, log=lambda *a: None, geraet=g, hole=lambda: copy.deepcopy(s),
-        schreibe=lambda platz, text: geschrieben.append((platz, text)), takt=FakeTakt(), bpm=lambda: 120.0, tick=0.005))
+        schreibe=lambda platz, text: geschrieben.append((platz, text)), takt=FakeTakt(), bpm=lambda: 120.0, tick=0.005,
+        vorn=lambda: None))   # no machine in front: the SEQ deck, and no call to a real page
     t.start()
     for _ in range(200):
         if len(g.gesendet) > 2:

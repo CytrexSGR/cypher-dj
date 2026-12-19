@@ -1,0 +1,24 @@
+{
+ "id": "output",
+ "title": "Output",
+ "colour": [
+  0,
+  102,
+  127
+ ],
+ "elements": {
+  "volume": {
+   "label": "Volume",
+   "kind": "continuous",
+   "role": "play",
+   "format": "percent",
+   "note": "Level of the voice after all processing; set it last"
+  },
+  "pan": {
+   "label": "Pan",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Stereo position of the voice"
+  }
+ }
+}

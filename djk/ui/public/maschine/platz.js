@@ -5,7 +5,7 @@ import { live, pruefeLiveSpaeter } from '../live_view.js';
 import { zeigePlaetze } from '../slots_view.js';   // the head text follows the stand (import cycle: used at run time only)
 import { containerName, pfadVonPlatz } from '../kanaele.js';
 import { neueUhr, uhrMelde, beatJetzt } from '../loopdeck/model.js';
-import { maschineAnsicht, laufEreignis, werteEreignis, aufnahmeEreignis, einspielEreignis, ketteEreignis, TYP_WORT } from './model.js';
+import { maschineAnsicht, laufEreignis, werteEreignis, aufnahmeEreignis, einspielEreignis, schrittTastenEreignis, ketteEreignis, TYP_WORT } from './model.js';
 import { baueRahmen } from './frame.js';
 import { neuerSchreiber, neuerLiveSender } from './write.js';
 import { fokus } from '../controller_fokus.js';
@@ -137,6 +137,10 @@ export function maschineEreignis(a, f) {
     }
     if (f?.einspiel !== undefined) {   // a play-in setting: {platz, spur, einspiel}
       if (einspielEreignis(stand, f)) zeichneAlles(Number(f.platz));
+      return;
+    }
+    if (f?.schritt_tasten !== undefined) {   // the STEP KEYS switch: {schritt_tasten}
+      if (schrittTastenEreignis(stand, f)) for (const n of PLAETZE) zeichneAlles(n);
       return;
     }
     if (f?.kette !== undefined) {   // a chain state: {platz, kette: {maschine, spuren}, fehler?, text?}

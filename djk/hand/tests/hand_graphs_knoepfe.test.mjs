@@ -125,3 +125,12 @@ test('eingebaut and leise_vorgaben of the panel answer land in the graph entry; 
   assert.deepEqual(knoepfeForm(eintrag(GRAPHEN), { code: 200, j: { ...PANEL, tief_regler: tief } }).j.graphen[0].tief_regler, tief);
   assert.equal('tief_regler' in leer.j.graphen[0], false);
 });
+
+test('hinweis: the musical note of the panel control (ADR 047) rides on the row of its knob, a control without a note gets none', () => {
+  const panel = { ...PANEL, panel: { sections: [{ id: 'tone', controls: [
+    { id: 'tone', type: 'knob', label: 'Tone', bind: { param: 'k1' }, format: 'raw', unit: 'x', default: 0.5, note: 'Brightness of the oscillator; raise before the filter' },
+    { id: 'upper', type: 'knob', label: 'Upper octave', bind: { param: 'k2' }, format: 'percent', default: 0.5 }] }] } };
+  const k = knoepfeForm(eintrag(GRAPHEN), { code: 200, j: panel }).j.graphen[0].knoepfe;
+  assert.equal(k[0].hinweis, 'Brightness of the oscillator; raise before the filter');
+  assert.equal('hinweis' in k[1], false);
+});

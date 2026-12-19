@@ -57,6 +57,8 @@
    "title": "SOURCE",
    "cols": 4,
    "page": "src",
+   "role": "play",
+   "schema": "takt.source",
    "controls": [
     {
      "id": "c1",
@@ -70,7 +72,11 @@
       "Grid",
       "Slice"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 3,
+     "display": "select",
+     "role": "setup",
+     "note": "How the sample is played: once, on a grid or by slices"
     },
     {
      "id": "c2",
@@ -85,7 +91,11 @@
       "Fwd loop",
       "Rev loop"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 4,
+     "display": "select",
+     "role": "setup",
+     "note": "Playing direction and looping of the sample"
     },
     {
      "id": "c3",
@@ -96,7 +106,11 @@
      },
      "format": "raw",
      "default": 0.5,
-     "unit": "st"
+     "unit": "st",
+     "role": "play",
+     "prio": 6,
+     "short": "TUNE",
+     "note": "Pitch of the sample in semitones; the main way to fit it to the key"
     },
     {
      "id": "c4",
@@ -107,7 +121,9 @@
      },
      "format": "raw",
      "default": 0.5,
-     "unit": "ct"
+     "unit": "ct",
+     "role": "setup",
+     "note": "Fine pitch in cents; use it to tune the sample against the other voices"
     },
     {
      "id": "c5",
@@ -118,7 +134,11 @@
      },
      "format": "raw",
      "einheitlos": true,
-     "default": 0.0
+     "default": 0.0,
+     "steps": 16,
+     "display": "knob",
+     "role": "setup",
+     "note": "Which slice of the sample plays; step through them for a different hit"
     },
     {
      "id": "c6",
@@ -129,7 +149,9 @@
      },
      "format": "raw",
      "default": 0.5,
-     "unit": "x"
+     "unit": "x",
+     "role": "setup",
+     "note": "Playback speed multiplier; changes length and pitch together"
     },
     {
      "id": "c7",
@@ -139,7 +161,9 @@
       "param": "k7"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "Level of the sample before the filter"
     }
    ]
   },
@@ -148,6 +172,12 @@
    "title": "FILTER",
    "cols": 4,
    "page": "fltr",
+   "role": "play",
+   "with": [
+    "basewidth",
+    "fenv"
+   ],
+   "schema": "takt.filter",
    "controls": [
     {
      "id": "c8",
@@ -164,7 +194,11 @@
       "Comb-",
       "Comb+"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 6,
+     "display": "select",
+     "role": "setup",
+     "note": "Selects the filter circuit; the circuits differ in slope and in how hard the resonance bites"
     },
     {
      "id": "c9",
@@ -174,7 +208,11 @@
       "param": "k9"
      },
      "format": "hz",
-     "default": 1.0
+     "default": 1.0,
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Corner frequency of the filter; the main sweep control, move it slowly under a held note"
     },
     {
      "id": "c10",
@@ -184,7 +222,11 @@
       "param": "k10"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "play",
+     "prio": 2,
+     "short": "RESO",
+     "note": "Emphasis at the cutoff; high values ring and the sweep gets vocal, keep it below self-oscillation for a bass"
     },
     {
      "id": "c11",
@@ -194,7 +236,9 @@
       "param": "k11"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Shape of the filter response; blends between the circuit's modes"
     },
     {
      "id": "c12",
@@ -204,7 +248,11 @@
       "param": "k12"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "play",
+     "prio": 3,
+     "short": "ENV DEPTH",
+     "note": "How far the filter envelope moves the cutoff; negative closes the filter on the hit"
     }
    ]
   },
@@ -213,6 +261,11 @@
    "title": "BASE-WIDTH",
    "cols": 2,
    "page": "fltr",
+   "role": "setup",
+   "with": [
+    "filter"
+   ],
+   "schema": "takt.base_width",
    "controls": [
     {
      "id": "c13",
@@ -222,7 +275,9 @@
       "param": "k13"
      },
      "format": "hz",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Lower edge of the band the filter passes"
     },
     {
      "id": "c14",
@@ -232,7 +287,9 @@
       "param": "k14"
      },
      "format": "hz",
-     "default": 1.0
+     "default": 1.0,
+     "role": "setup",
+     "note": "Upper edge of the band the filter passes"
     }
    ]
   },
@@ -241,6 +298,11 @@
    "title": "FILTER ENV",
    "cols": 4,
    "page": "fltr",
+   "role": "play",
+   "with": [
+    "filter"
+   ],
+   "schema": "takt.envelope",
    "controls": [
     {
      "id": "c15",
@@ -251,7 +313,9 @@
      },
      "format": "raw",
      "default": 0.0,
-     "unit": "s"
+     "unit": "s",
+     "role": "setup",
+     "note": "Time the envelope takes to rise; short keeps the note percussive"
     },
     {
      "id": "c16",
@@ -262,7 +326,11 @@
      },
      "format": "raw",
      "default": 0.687696,
-     "unit": "s"
+     "unit": "s",
+     "role": "play",
+     "prio": 4,
+     "short": "FILTER DECAY",
+     "note": "Time the envelope falls after the peak; the shorter, the more plucked the note"
     },
     {
      "id": "c17",
@@ -272,7 +340,9 @@
       "param": "k17"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Level the envelope holds while the note is held"
     },
     {
      "id": "c18",
@@ -283,7 +353,9 @@
      },
      "format": "raw",
      "default": 0.687696,
-     "unit": "s"
+     "unit": "s",
+     "role": "setup",
+     "note": "Time the envelope takes to fall after the note ends"
     }
    ]
   },
@@ -292,6 +364,8 @@
    "title": "AMP",
    "cols": 4,
    "page": "amp",
+   "role": "play",
+   "schema": "takt.amp",
    "controls": [
     {
      "id": "c19",
@@ -302,7 +376,9 @@
      },
      "format": "raw",
      "default": 0.0,
-     "unit": "s"
+     "unit": "s",
+     "role": "setup",
+     "note": "Time the level takes to rise; a few milliseconds avoid a click, longer swells the note in"
     },
     {
      "id": "c20",
@@ -313,7 +389,11 @@
      },
      "format": "raw",
      "default": 0.768622,
-     "unit": "s"
+     "unit": "s",
+     "role": "play",
+     "prio": 5,
+     "short": "AMP DECAY",
+     "note": "Time the level falls after the peak; the main length control of a short note"
     },
     {
      "id": "c21",
@@ -323,7 +403,9 @@
       "param": "k21"
      },
      "format": "percent",
-     "default": 1.0
+     "default": 1.0,
+     "role": "setup",
+     "note": "Level held while the note is held; full means the note rings until it ends"
     },
     {
      "id": "c22",
@@ -334,7 +416,9 @@
      },
      "format": "raw",
      "default": 0.634656,
-     "unit": "s"
+     "unit": "s",
+     "role": "setup",
+     "note": "Time the level takes to fall after the note ends; long values blur notes into each other"
     },
     {
      "id": "c23",
@@ -344,7 +428,11 @@
       "param": "k23"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "play",
+     "prio": 8,
+     "short": "VOLUME",
+     "note": "Level of the track after all processing"
     },
     {
      "id": "c24",
@@ -354,7 +442,9 @@
       "param": "k24"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "Stereo position of the track"
     },
     {
      "id": "c25",
@@ -364,7 +454,9 @@
       "param": "k25"
      },
      "format": "percent",
-     "default": 1.0
+     "default": 1.0,
+     "role": "setup",
+     "note": "How strongly the note velocity changes the level"
     }
    ]
   },
@@ -373,6 +465,8 @@
    "title": "FX",
    "cols": 4,
    "page": "fx",
+   "role": "play",
+   "schema": "takt.crush",
    "controls": [
     {
      "id": "c26",
@@ -383,7 +477,9 @@
      },
      "format": "raw",
      "default": -0.0,
-     "unit": "bit"
+     "unit": "bit",
+     "role": "setup",
+     "note": "Lowers the bit depth; fewer bits add grit and noise"
     },
     {
      "id": "c27",
@@ -393,7 +489,9 @@
       "param": "k27"
      },
      "format": "hz",
-     "default": 1.0
+     "default": 1.0,
+     "role": "setup",
+     "note": "Sample-rate reduction; low rates fold in aliasing for a metallic crunch"
     },
     {
      "id": "c28",
@@ -404,7 +502,11 @@
      },
      "format": "raw",
      "default": 0.0,
-     "unit": "dB"
+     "unit": "dB",
+     "role": "play",
+     "prio": 7,
+     "short": "OVERDRIVE",
+     "note": "Gain into the saturator; the loudest way to make the voice dirty"
     },
     {
      "id": "c29",
@@ -418,7 +520,11 @@
       "Pre",
       "Post"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 3,
+     "display": "select",
+     "role": "setup",
+     "note": "Whether the overdrive sits before or after the filter, or is off"
     }
    ]
   },
@@ -427,6 +533,8 @@
    "title": "LFO 1",
    "cols": 4,
    "page": "mod",
+   "role": "setup",
+   "schema": "takt.lfo",
    "controls": [
     {
      "id": "c30",
@@ -445,7 +553,11 @@
       "2 bars",
       "4 bars"
      ],
-     "default": 3
+     "default": 3,
+     "steps": 8,
+     "display": "select",
+     "role": "setup",
+     "note": "Length of one modulator cycle as a beat division when it is clock-locked"
     },
     {
      "id": "c31",
@@ -461,7 +573,11 @@
       "Square",
       "Random"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 5,
+     "display": "select",
+     "role": "setup",
+     "note": "Waveform of the modulator; smooth shapes sweep, hard shapes step"
     },
     {
      "id": "c32",
@@ -480,7 +596,11 @@
       "Pan",
       "Volume"
      ],
-     "default": 1
+     "default": 1,
+     "steps": 8,
+     "display": "select",
+     "role": "setup",
+     "note": "The parameter the modulator moves"
     },
     {
      "id": "c33",
@@ -490,7 +610,9 @@
       "param": "k33"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "How far the modulator pushes its target; start low"
     }
    ]
   },
@@ -499,6 +621,8 @@
    "title": "LFO 2",
    "cols": 4,
    "page": "mod",
+   "role": "setup",
+   "schema": "takt.lfo",
    "controls": [
     {
      "id": "c34",
@@ -517,7 +641,11 @@
       "2 bars",
       "4 bars"
      ],
-     "default": 3
+     "default": 3,
+     "steps": 8,
+     "display": "select",
+     "role": "setup",
+     "note": "Length of one modulator cycle as a beat division when it is clock-locked"
     },
     {
      "id": "c35",
@@ -533,7 +661,11 @@
       "Square",
       "Random"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 5,
+     "display": "select",
+     "role": "setup",
+     "note": "Waveform of the modulator; smooth shapes sweep, hard shapes step"
     },
     {
      "id": "c36",
@@ -552,7 +684,11 @@
       "Pan",
       "Volume"
      ],
-     "default": 1
+     "default": 1,
+     "steps": 8,
+     "display": "select",
+     "role": "setup",
+     "note": "The parameter the modulator moves"
     },
     {
      "id": "c37",
@@ -562,7 +698,9 @@
       "param": "k37"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "How far the modulator pushes its target; start low"
     }
    ]
   },
@@ -571,6 +709,8 @@
    "title": "LFO 3",
    "cols": 4,
    "page": "mod",
+   "role": "setup",
+   "schema": "takt.lfo",
    "controls": [
     {
      "id": "c38",
@@ -589,7 +729,11 @@
       "2 bars",
       "4 bars"
      ],
-     "default": 3
+     "default": 3,
+     "steps": 8,
+     "display": "select",
+     "role": "setup",
+     "note": "Length of one modulator cycle as a beat division when it is clock-locked"
     },
     {
      "id": "c39",
@@ -605,7 +749,11 @@
       "Square",
       "Random"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 5,
+     "display": "select",
+     "role": "setup",
+     "note": "Waveform of the modulator; smooth shapes sweep, hard shapes step"
     },
     {
      "id": "c40",
@@ -624,7 +772,11 @@
       "Pan",
       "Volume"
      ],
-     "default": 1
+     "default": 1,
+     "steps": 8,
+     "display": "select",
+     "role": "setup",
+     "note": "The parameter the modulator moves"
     },
     {
      "id": "c41",
@@ -634,7 +786,9 @@
       "param": "k41"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "How far the modulator pushes its target; start low"
     }
    ]
   }

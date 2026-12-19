@@ -1,0 +1,38 @@
+{
+ "id": "envelope",
+ "title": "Envelope",
+ "colour": [
+  0,
+  127,
+  0
+ ],
+ "elements": {
+  "attack": {
+   "label": "Attack",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "s",
+   "note": "Time the envelope takes to rise; short keeps the note percussive"
+  },
+  "decay": {
+   "label": "Decay",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "s",
+   "note": "Time the envelope falls after the peak; the shorter, the more plucked the note"
+  },
+  "sustain": {
+   "label": "Sustain",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Level the envelope holds while the note is held"
+  },
+  "release": {
+   "label": "Release",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "s",
+   "note": "Time the envelope takes to fall after the note ends"
+  }
+ }
+}

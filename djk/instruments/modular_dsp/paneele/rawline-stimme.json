@@ -23,41 +23,302 @@
  "layout": {
   "rows": [
    [
-    "osc",
     "filter",
-    "accent"
+    "huelle"
    ],
    [
-    "gate",
-    "out",
-    "tone"
+    "output",
+    "ton"
    ],
    [
-    "layer",
-    "unison",
-    "echo"
+    "echo",
+    "amp"
    ],
    [
-    "amp",
     "mod1",
     "mod2"
    ],
    [
-    "bsetup",
-    "bdrive"
+    "layer",
+    "unison",
+    "rest"
    ],
    [
-    "bgain",
-    "bsplit"
+    "resonator",
+    "eq"
+   ],
+   [
+    "low",
+    "mid",
+    "high"
    ]
   ]
  },
  "sections": [
   {
-   "id": "osc",
-   "title": "OSCILLATOR",
+   "id": "filter",
+   "title": "FILTER",
+   "page": "voice",
+   "cols": 5,
+   "role": "play",
+   "with": [
+    "huelle"
+   ],
+   "schema": "rawline.filter",
+   "controls": [
+    {
+     "id": "c9",
+     "type": "knob",
+     "label": "Cutoff",
+     "bind": {
+      "param": "k9"
+     },
+     "format": "percent",
+     "default": 0.15,
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Corner frequency of the filter; the main sweep control, move it slowly under a held note",
+     "readout": "percent"
+    },
+    {
+     "id": "c10",
+     "type": "knob",
+     "label": "Resonance",
+     "bind": {
+      "param": "k10"
+     },
+     "format": "percent",
+     "default": 0.7,
+     "role": "play",
+     "prio": 2,
+     "short": "RESO",
+     "note": "Emphasis at the cutoff; high values ring and the sweep gets vocal, keep it below self-oscillation for a bass",
+     "readout": "percent"
+    },
+    {
+     "id": "c2",
+     "type": "knob",
+     "label": "Cutoff floor",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "percent",
+     "default": 0.2,
+     "role": "play",
+     "prio": 9,
+     "short": "FLOOR",
+     "note": "Lowest cutoff the envelope can fall to; raise it so the note never closes completely",
+     "readout": "percent"
+    },
+    {
+     "id": "c11",
+     "type": "selector",
+     "label": "Filter type",
+     "bind": {
+      "param": "k11"
+     },
+     "options": [
+      "Diode",
+      "Ladder"
+     ],
+     "default": 0,
+     "steps": 2,
+     "display": "select",
+     "role": "play",
+     "prio": 18,
+     "short": "FILTER TYPE",
+     "note": "Selects the filter circuit; the circuits differ in slope and in how hard the resonance bites"
+    }
+   ]
+  },
+  {
+   "id": "huelle",
+   "title": "ENVELOPE",
+   "page": "voice",
+   "cols": 4,
+   "role": "play",
+   "with": [
+    "filter"
+   ],
+   "schema": "rawline.envelope",
+   "controls": [
+    {
+     "id": "c3",
+     "type": "knob",
+     "label": "Env mod",
+     "bind": {
+      "param": "k3"
+     },
+     "format": "percent",
+     "default": 0.3,
+     "role": "play",
+     "prio": 3,
+     "short": "ENV MOD",
+     "note": "How far the envelope opens the filter; the heart of the acid squelch",
+     "readout": "percent"
+    },
+    {
+     "id": "c4",
+     "type": "knob",
+     "label": "Decay",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "raw",
+     "default": 0.352183,
+     "unit": "s",
+     "role": "play",
+     "prio": 4,
+     "short": "DECAY",
+     "note": "Decay of the filter envelope; short for a pluck, long for an open wow",
+     "readout": "time"
+    },
+    {
+     "id": "c5",
+     "type": "knob",
+     "label": "Accent",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "role": "play",
+     "prio": 5,
+     "short": "ACCENT",
+     "note": "Extra push on accented steps: louder, brighter and shorter",
+     "readout": "percent"
+    },
+    {
+     "id": "c12",
+     "type": "knob",
+     "label": "Gate",
+     "bind": {
+      "param": "k12"
+     },
+     "format": "percent",
+     "default": 1.0,
+     "role": "play",
+     "prio": 6,
+     "short": "GATE",
+     "note": "Length of the note; short is staccato, full ties the notes",
+     "readout": "percent"
+    },
+    {
+     "id": "c13",
+     "type": "knob",
+     "label": "Env attack",
+     "bind": {
+      "param": "k13"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "unit": "s",
+     "role": "play",
+     "prio": 10,
+     "short": "ENV ATTACK",
+     "note": "Time the envelope takes to rise; short keeps the note percussive",
+     "readout": "time"
+    },
+    {
+     "id": "c14",
+     "type": "knob",
+     "label": "Accent decay",
+     "bind": {
+      "param": "k14"
+     },
+     "format": "raw",
+     "default": 0.375804,
+     "unit": "s",
+     "role": "play",
+     "prio": 11,
+     "short": "ACC DECAY",
+     "note": "Decay of the accent pulse; long values let accents ring into the next step",
+     "readout": "time"
+    },
+    {
+     "id": "c15",
+     "type": "knob",
+     "label": "Accent sweep",
+     "bind": {
+      "param": "k15"
+     },
+     "format": "percent",
+     "default": 1.0,
+     "role": "play",
+     "prio": 12,
+     "short": "ACC SWEEP",
+     "note": "How far an accent opens the filter beyond the envelope",
+     "readout": "percent"
+    },
+    {
+     "id": "c16",
+     "type": "knob",
+     "label": "Slide time",
+     "bind": {
+      "param": "k16"
+     },
+     "format": "raw",
+     "default": 0.526803,
+     "unit": "s",
+     "role": "play",
+     "prio": 7,
+     "short": "SLIDE TIME",
+     "note": "Glide time of a slide step; long glides sing, short ones snap",
+     "readout": "time"
+    }
+   ]
+  },
+  {
+   "id": "output",
+   "title": "OUTPUT",
    "page": "voice",
    "cols": 2,
+   "role": "play",
+   "schema": "rawline.output",
+   "controls": [
+    {
+     "id": "c17",
+     "type": "knob",
+     "label": "Transpose",
+     "bind": {
+      "param": "k17"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st",
+     "steps": 49,
+     "display": "knob",
+     "role": "play",
+     "prio": 13,
+     "short": "TRANSPOSE",
+     "note": "Shifts the whole pattern in semitones; move it to fit the bass to the key",
+     "readout": "st"
+    },
+    {
+     "id": "c23",
+     "type": "knob",
+     "label": "Volume",
+     "bind": {
+      "param": "k23"
+     },
+     "format": "percent",
+     "default": 0.375,
+     "role": "play",
+     "prio": 8,
+     "short": "VOLUME",
+     "note": "Level of the voice after all processing; set it last",
+     "readout": "percent"
+    }
+   ]
+  },
+  {
+   "id": "ton",
+   "title": "TONE",
+   "page": "voice",
+   "cols": 4,
+   "role": "play",
+   "schema": "rawline.tone",
    "controls": [
     {
      "id": "c1",
@@ -72,129 +333,13 @@
       "Saw drift",
       "Pulse drift"
      ],
-     "default": 0
-    },
-    {
-     "id": "c17",
-     "type": "knob",
-     "label": "Transpose",
-     "bind": {
-      "param": "k17"
-     },
-     "format": "raw",
-     "default": 0.5,
-     "unit": "st"
-    }
-   ]
-  },
-  {
-   "id": "filter",
-   "title": "FILTER",
-   "page": "voice",
-   "cols": 5,
-   "controls": [
-    {
-     "id": "c11",
-     "type": "selector",
-     "label": "Filter type",
-     "bind": {
-      "param": "k11"
-     },
-     "options": [
-      "Diode",
-      "Ladder"
-     ],
-     "default": 0
-    },
-    {
-     "id": "c2",
-     "type": "knob",
-     "label": "Cutoff floor",
-     "bind": {
-      "param": "k2"
-     },
-     "format": "percent",
-     "default": 0.2
-    },
-    {
-     "id": "c9",
-     "type": "knob",
-     "label": "Cutoff",
-     "bind": {
-      "param": "k9"
-     },
-     "format": "percent",
-     "default": 0.15
-    },
-    {
-     "id": "c10",
-     "type": "knob",
-     "label": "Resonance",
-     "bind": {
-      "param": "k10"
-     },
-     "format": "percent",
-     "default": 0.7
-    },
-    {
-     "id": "c3",
-     "type": "knob",
-     "label": "Env mod",
-     "bind": {
-      "param": "k3"
-     },
-     "format": "percent",
-     "default": 0.3
-    }
-   ]
-  },
-  {
-   "id": "accent",
-   "title": "ACCENT",
-   "page": "voice",
-   "cols": 4,
-   "controls": [
-    {
-     "id": "c4",
-     "type": "knob",
-     "label": "Decay",
-     "bind": {
-      "param": "k4"
-     },
-     "format": "raw",
-     "default": 0.352183,
-     "unit": "s"
-    },
-    {
-     "id": "c5",
-     "type": "knob",
-     "label": "Accent",
-     "bind": {
-      "param": "k5"
-     },
-     "format": "percent",
-     "default": 0.5
-    },
-    {
-     "id": "c14",
-     "type": "knob",
-     "label": "Accent decay",
-     "bind": {
-      "param": "k14"
-     },
-     "format": "raw",
-     "default": 0.375804,
-     "unit": "s"
-    },
-    {
-     "id": "c15",
-     "type": "knob",
-     "label": "Accent sweep",
-     "bind": {
-      "param": "k15"
-     },
-     "format": "percent",
-     "default": 1.0
+     "default": 0,
+     "steps": 4,
+     "display": "select",
+     "role": "play",
+     "prio": 17,
+     "short": "WAVE",
+     "note": "Basic waveform of the voice; saw is bright and full, pulse is hollow"
     },
     {
      "id": "c6",
@@ -204,102 +349,13 @@
       "param": "k6"
      },
      "format": "percent",
-     "default": 0.3
-    }
-   ]
-  },
-  {
-   "id": "gate",
-   "title": "GATE",
-   "page": "voice",
-   "cols": 4,
-   "controls": [
-    {
-     "id": "c12",
-     "type": "knob",
-     "label": "Gate",
-     "bind": {
-      "param": "k12"
-     },
-     "format": "percent",
-     "default": 1.0
+     "default": 0.3,
+     "role": "play",
+     "prio": 14,
+     "short": "BASS",
+     "note": "Low shelf of the voice; adds weight under the filter",
+     "readout": "percent"
     },
-    {
-     "id": "c13",
-     "type": "knob",
-     "label": "Env attack",
-     "bind": {
-      "param": "k13"
-     },
-     "format": "raw",
-     "default": 0.0,
-     "unit": "s"
-    },
-    {
-     "id": "c16",
-     "type": "knob",
-     "label": "Slide time",
-     "bind": {
-      "param": "k16"
-     },
-     "format": "raw",
-     "default": 0.526803,
-     "unit": "s"
-    },
-    {
-     "id": "c26",
-     "type": "switch",
-     "label": "Slide step",
-     "bind": {
-      "param": "k26"
-     },
-     "default": 0
-    }
-   ]
-  },
-  {
-   "id": "out",
-   "title": "OUTPUT",
-   "page": "voice",
-   "cols": 3,
-   "controls": [
-    {
-     "id": "c23",
-     "type": "knob",
-     "label": "Volume",
-     "bind": {
-      "param": "k23"
-     },
-     "format": "percent",
-     "default": 0.375
-    },
-    {
-     "id": "c24",
-     "type": "knob",
-     "label": "Pan",
-     "bind": {
-      "param": "k24"
-     },
-     "format": "percent",
-     "default": 0.5
-    },
-    {
-     "id": "c25",
-     "type": "switch",
-     "label": "Accent step",
-     "bind": {
-      "param": "k25"
-     },
-     "default": 0
-    }
-   ]
-  },
-  {
-   "id": "tone",
-   "title": "TONE",
-   "page": "voice",
-   "cols": 2,
-   "controls": [
     {
      "id": "c7",
      "type": "knob",
@@ -308,7 +364,12 @@
       "param": "k7"
      },
      "format": "db",
-     "default": 0.5
+     "default": 0.5,
+     "role": "play",
+     "prio": 15,
+     "short": "TREBLE",
+     "note": "High shelf of the voice; lifts the edge that the filter takes away",
+     "readout": "db"
     },
     {
      "id": "c8",
@@ -318,89 +379,12 @@
       "param": "k8"
      },
      "format": "percent",
-     "default": 0.0
-    }
-   ]
-  },
-  {
-   "id": "layer",
-   "title": "LAYER",
-   "page": "stack",
-   "cols": 3,
-   "controls": [
-    {
-     "id": "c18",
-     "type": "knob",
-     "label": "Layer level",
-     "bind": {
-      "param": "k18"
-     },
-     "format": "percent",
-     "default": 0.0
-    },
-    {
-     "id": "c19",
-     "type": "knob",
-     "label": "Layer tune",
-     "bind": {
-      "param": "k19"
-     },
-     "format": "raw",
-     "default": 0.5,
-     "unit": "st"
-    },
-    {
-     "id": "c20",
-     "type": "knob",
-     "label": "Layer detune",
-     "bind": {
-      "param": "k20"
-     },
-     "format": "raw",
-     "default": 0.5,
-     "unit": "ct"
-    }
-   ]
-  },
-  {
-   "id": "unison",
-   "title": "UNISON",
-   "page": "stack",
-   "cols": 3,
-   "controls": [
-    {
-     "id": "c21",
-     "type": "knob",
-     "label": "Unison voices",
-     "bind": {
-      "param": "k21"
-     },
-     "format": "raw",
      "default": 0.0,
-     "einheitlos": true
-    },
-    {
-     "id": "c22",
-     "type": "knob",
-     "label": "Unison spread",
-     "bind": {
-      "param": "k22"
-     },
-     "format": "percent",
-     "default": 0.5
-    },
-    {
-     "id": "c27",
-     "type": "selector",
-     "label": "Unison retrig",
-     "bind": {
-      "param": "k27"
-     },
-     "options": [
-      "Free",
-      "Retrig"
-     ],
-     "default": 0
+     "role": "play",
+     "prio": 16,
+     "short": "DENSITY",
+     "note": "Thickness of the voice; raise it for a fuller, denser sound",
+     "readout": "percent"
     }
    ]
   },
@@ -409,6 +393,8 @@
    "title": "ECHO",
    "page": "stack",
    "cols": 3,
+   "role": "setup",
+   "schema": "rawline.echo",
    "controls": [
     {
      "id": "c28",
@@ -434,7 +420,11 @@
        "1/1"
       ]
      },
-     "default": 0.636364
+     "default": 0.636364,
+     "steps": 12,
+     "display": "select",
+     "role": "setup",
+     "note": "Delay time in musical steps; pick a division that sits against the groove"
     },
     {
      "id": "c29",
@@ -444,7 +434,10 @@
       "param": "k29"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Wet level of the echo; raise it before the feedback",
+     "readout": "plain2"
     },
     {
      "id": "c30",
@@ -454,7 +447,10 @@
       "param": "k30"
      },
      "format": "percent",
-     "default": 0.421053
+     "default": 0.421053,
+     "role": "setup",
+     "note": "How many repeats follow; near the top the tail grows into a wash",
+     "readout": "plain2"
     },
     {
      "id": "c32",
@@ -464,7 +460,10 @@
       "param": "k32"
      },
      "format": "hz",
-     "default": 0.363778
+     "default": 0.363778,
+     "role": "setup",
+     "note": "High-pass in the feedback path; keeps the repeats from muddying the bass",
+     "readout": "hz_khz2"
     },
     {
      "id": "c33",
@@ -474,7 +473,10 @@
       "param": "k33"
      },
      "format": "percent",
-     "default": 0.8
+     "default": 0.8,
+     "role": "setup",
+     "note": "Stereo spread of the repeats; zero is mono, full ping-pongs",
+     "readout": "plain2"
     },
     {
      "id": "c34",
@@ -484,7 +486,10 @@
       "param": "k34"
      },
      "format": "hz",
-     "default": 0.486898
+     "default": 0.486898,
+     "role": "setup",
+     "note": "Low-pass in the feedback path; darker values make the repeats fall back in the mix",
+     "readout": "hz_khz2"
     }
    ]
   },
@@ -493,6 +498,8 @@
    "title": "AMP ENVELOPE",
    "page": "stack",
    "cols": 3,
+   "role": "setup",
+   "schema": "rawline.amp",
    "controls": [
     {
      "id": "c35",
@@ -503,7 +510,10 @@
      },
      "format": "raw",
      "default": 0.0,
-     "unit": "s"
+     "unit": "s",
+     "role": "setup",
+     "note": "Time the level takes to rise; a few milliseconds avoid a click, longer swells the note in",
+     "readout": "time_ms1"
     },
     {
      "id": "c36",
@@ -514,7 +524,10 @@
      },
      "format": "raw",
      "default": 0.772763,
-     "unit": "s"
+     "unit": "s",
+     "role": "setup",
+     "note": "Time the level falls after the peak; the main length control of a short note",
+     "readout": "time_ms1"
     },
     {
      "id": "c37",
@@ -525,7 +538,10 @@
      },
      "format": "raw",
      "default": 0.334605,
-     "unit": "s"
+     "unit": "s",
+     "role": "setup",
+     "note": "Time the level takes to fall after the note ends; long values blur notes into each other",
+     "readout": "time_ms1"
     }
    ]
   },
@@ -534,6 +550,11 @@
    "title": "MOD 1",
    "page": "stack",
    "cols": 4,
+   "role": "setup",
+   "with": [
+    "mod2"
+   ],
+   "schema": "rawline.mod",
    "controls": [
     {
      "id": "c38",
@@ -543,7 +564,11 @@
       "param": "k38"
      },
      "format": "hz",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "Speed of the modulator; slow for drift, fast for vibrato and tremolo",
+     "readout": "rate",
+     "sync": "k42"
     },
     {
      "id": "c39",
@@ -553,7 +578,10 @@
       "param": "k39"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "How far the modulator pushes its target; start low",
+     "readout": "plain2"
     },
     {
      "id": "c40",
@@ -563,7 +591,10 @@
       "param": "k40"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Where in its cycle the modulator starts; offsets two modulators against each other",
+     "readout": "degrees"
     },
     {
      "id": "c41",
@@ -587,7 +618,11 @@
        "Curve"
       ]
      },
-     "default": 0.0
+     "default": 0.0,
+     "steps": 10,
+     "display": "select",
+     "role": "setup",
+     "note": "Waveform of the modulator; smooth shapes sweep, hard shapes step"
     },
     {
      "id": "c42",
@@ -600,7 +635,11 @@
       "Off",
       "On"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 2,
+     "display": "select",
+     "role": "setup",
+     "note": "Free-running or locked to the clock; locked keeps the movement on the beat"
     },
     {
      "id": "c43",
@@ -615,7 +654,11 @@
       "Free mirror",
       "Retrig mirror"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 4,
+     "display": "select",
+     "role": "setup",
+     "note": "How the modulator restarts and loops"
     },
     {
      "id": "c44",
@@ -634,7 +677,11 @@
       "Band drive",
       "Echo mix"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 8,
+     "display": "select",
+     "role": "setup",
+     "note": "The parameter the modulator moves"
     }
    ]
   },
@@ -643,6 +690,11 @@
    "title": "MOD 2",
    "page": "stack",
    "cols": 4,
+   "role": "setup",
+   "with": [
+    "mod1"
+   ],
+   "schema": "rawline.mod",
    "controls": [
     {
      "id": "c45",
@@ -652,7 +704,11 @@
       "param": "k45"
      },
      "format": "hz",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "Speed of the modulator; slow for drift, fast for vibrato and tremolo",
+     "readout": "rate",
+     "sync": "k49"
     },
     {
      "id": "c46",
@@ -662,7 +718,10 @@
       "param": "k46"
      },
      "format": "percent",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "How far the modulator pushes its target; start low",
+     "readout": "plain2"
     },
     {
      "id": "c47",
@@ -672,7 +731,10 @@
       "param": "k47"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Where in its cycle the modulator starts; offsets two modulators against each other",
+     "readout": "degrees"
     },
     {
      "id": "c48",
@@ -696,7 +758,11 @@
        "Curve"
       ]
      },
-     "default": 0.0
+     "default": 0.0,
+     "steps": 10,
+     "display": "select",
+     "role": "setup",
+     "note": "Waveform of the modulator; smooth shapes sweep, hard shapes step"
     },
     {
      "id": "c49",
@@ -709,7 +775,11 @@
       "Off",
       "On"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 2,
+     "display": "select",
+     "role": "setup",
+     "note": "Free-running or locked to the clock; locked keeps the movement on the beat"
     },
     {
      "id": "c50",
@@ -724,7 +794,11 @@
       "Free mirror",
       "Retrig mirror"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 4,
+     "display": "select",
+     "role": "setup",
+     "note": "How the modulator restarts and loops"
     },
     {
      "id": "c51",
@@ -743,15 +817,181 @@
       "Band drive",
       "Mod 1 depth"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 8,
+     "display": "select",
+     "role": "setup",
+     "note": "The parameter the modulator moves"
     }
    ]
   },
   {
-   "id": "bsetup",
-   "title": "BAND DRIVE",
+   "id": "layer",
+   "title": "LAYER",
+   "page": "stack",
+   "cols": 3,
+   "role": "setup",
+   "with": [
+    "unison"
+   ],
+   "schema": "layer",
+   "controls": [
+    {
+     "id": "c18",
+     "type": "knob",
+     "label": "Layer level",
+     "bind": {
+      "param": "k18"
+     },
+     "format": "percent",
+     "default": 0.0,
+     "role": "setup",
+     "note": "Level of the second oscillator under the main one",
+     "readout": "plain2"
+    },
+    {
+     "id": "c19",
+     "type": "knob",
+     "label": "Layer tune",
+     "bind": {
+      "param": "k19"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "st",
+     "role": "setup",
+     "note": "Pitch of the layer against the main oscillator in semitones; an octave down adds weight",
+     "readout": "st_int"
+    },
+    {
+     "id": "c20",
+     "type": "knob",
+     "label": "Layer detune",
+     "bind": {
+      "param": "k20"
+     },
+     "format": "raw",
+     "default": 0.5,
+     "unit": "ct",
+     "role": "setup",
+     "note": "Fine pitch offset of the layer in cents; a few cents make the sound beat",
+     "readout": "ct_int"
+    }
+   ]
+  },
+  {
+   "id": "unison",
+   "title": "UNISON",
+   "page": "stack",
+   "cols": 3,
+   "role": "setup",
+   "with": [
+    "layer"
+   ],
+   "schema": "rawline.unison",
+   "controls": [
+    {
+     "id": "c21",
+     "type": "knob",
+     "label": "Unison voices",
+     "bind": {
+      "param": "k21"
+     },
+     "format": "raw",
+     "default": 0.0,
+     "einheitlos": true,
+     "steps": 7,
+     "display": "knob",
+     "role": "setup",
+     "note": "Number of stacked voices; more voices sound wider and thicker",
+     "readout": "count"
+    },
+    {
+     "id": "c22",
+     "type": "knob",
+     "label": "Unison spread",
+     "bind": {
+      "param": "k22"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "role": "setup",
+     "note": "Detune and stereo spread of the stacked voices; small values thicken, large values drift apart",
+     "readout": "plain2"
+    },
+    {
+     "id": "c27",
+     "type": "selector",
+     "label": "Unison retrig",
+     "bind": {
+      "param": "k27"
+     },
+     "options": [
+      "Free",
+      "Retrig"
+     ],
+     "default": 0,
+     "steps": 2,
+     "display": "select",
+     "role": "setup",
+     "note": "Whether the stacked voices restart on every note; off keeps the phases free for a looser sound"
+    }
+   ]
+  },
+  {
+   "id": "rest",
+   "title": "PAN AND STEPS",
+   "page": "stack",
+   "cols": 3,
+   "role": "setup",
+   "schema": "pan_steps",
+   "controls": [
+    {
+     "id": "c24",
+     "type": "knob",
+     "label": "Pan",
+     "bind": {
+      "param": "k24"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "role": "setup",
+     "note": "Stereo position of the voice",
+     "readout": "pan"
+    },
+    {
+     "id": "c25",
+     "type": "switch",
+     "label": "Accent step",
+     "bind": {
+      "param": "k25"
+     },
+     "default": 0,
+     "steps": 2,
+     "role": "setup",
+     "note": "Switch: the pattern step that is being edited carries an accent"
+    },
+    {
+     "id": "c26",
+     "type": "switch",
+     "label": "Slide step",
+     "bind": {
+      "param": "k26"
+     },
+     "default": 0,
+     "steps": 2,
+     "role": "setup",
+     "note": "Switch: the pattern step that is being edited slides into the next note"
+    }
+   ]
+  },
+  {
+   "id": "resonator",
+   "title": "RESONATOR",
    "page": "bands",
    "cols": 4,
+   "role": "setup",
+   "schema": "resonator",
    "controls": [
     {
      "id": "c52",
@@ -761,7 +1001,10 @@
       "param": "k52"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Amount of the tuned resonances added to the signal; adds a ringing, vocal body",
+     "readout": "plain2"
     },
     {
      "id": "c53",
@@ -771,7 +1014,10 @@
       "param": "k53"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Tone of the resonances, from woody to metallic",
+     "readout": "plain2"
     },
     {
      "id": "c54",
@@ -781,7 +1027,10 @@
       "param": "k54"
      },
      "format": "db",
-     "default": 0.333333
+     "default": 0.333333,
+     "role": "setup",
+     "note": "Level fed into the resonator; raise it to push the resonances harder",
+     "readout": "db_1dp"
     },
     {
      "id": "c55",
@@ -791,53 +1040,25 @@
       "param": "k55"
      },
      "format": "percent",
-     "default": 0.0
+     "default": 0.0,
+     "role": "setup",
+     "note": "Blend of the resonator with the dry signal",
+     "readout": "plain2"
     }
    ]
   },
   {
-   "id": "bdrive",
-   "title": "DRIVE",
+   "id": "eq",
+   "title": "EQ",
    "page": "bands",
    "cols": 3,
-   "controls": [
-    {
-     "id": "c56",
-     "type": "knob",
-     "label": "Low drive",
-     "bind": {
-      "param": "k56"
-     },
-     "format": "db",
-     "default": 0.333333
-    },
-    {
-     "id": "c57",
-     "type": "knob",
-     "label": "Mid drive",
-     "bind": {
-      "param": "k57"
-     },
-     "format": "db",
-     "default": 0.333333
-    },
-    {
-     "id": "c58",
-     "type": "knob",
-     "label": "High drive",
-     "bind": {
-      "param": "k58"
-     },
-     "format": "db",
-     "default": 0.333333
-    }
-   ]
-  },
-  {
-   "id": "bgain",
-   "title": "GAIN",
-   "page": "bands",
-   "cols": 3,
+   "role": "setup",
+   "with": [
+    "low",
+    "mid",
+    "high"
+   ],
+   "schema": "rawline.eq",
    "controls": [
     {
      "id": "c59",
@@ -847,7 +1068,10 @@
       "param": "k59"
      },
      "format": "db",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "Level of the low band; cut to open the mix, lift for weight",
+     "readout": "db_1dp"
     },
     {
      "id": "c60",
@@ -857,7 +1081,10 @@
       "param": "k60"
      },
      "format": "db",
-     "default": 0.5
+     "default": 0.5,
+     "role": "setup",
+     "note": "Level of the mid band; the body and the honk of the voice",
+     "readout": "db_1dp"
     },
     {
      "id": "c61",
@@ -867,16 +1094,11 @@
       "param": "k61"
      },
      "format": "db",
-     "default": 0.5
-    }
-   ]
-  },
-  {
-   "id": "bsplit",
-   "title": "SPLIT",
-   "page": "bands",
-   "cols": 3,
-   "controls": [
+     "default": 0.5,
+     "role": "setup",
+     "note": "Level of the high band; air and edge",
+     "readout": "db_1dp"
+    },
     {
      "id": "c62",
      "type": "knob",
@@ -885,7 +1107,10 @@
       "param": "k62"
      },
      "format": "hz",
-     "default": 0.421195
+     "default": 0.421195,
+     "role": "setup",
+     "note": "Where the low band ends and the mid band begins",
+     "readout": "hz_khz2"
     },
     {
      "id": "c63",
@@ -895,7 +1120,10 @@
       "param": "k63"
      },
      "format": "hz",
-     "default": 0.365099
+     "default": 0.365099,
+     "role": "setup",
+     "note": "Where the mid band ends and the high band begins",
+     "readout": "hz_khz2"
     },
     {
      "id": "c64",
@@ -910,7 +1138,89 @@
       "Mid",
       "High"
      ],
-     "default": 0
+     "default": 0,
+     "steps": 4,
+     "display": "select",
+     "role": "setup",
+     "note": "Listen to one band alone to find what it holds; return to all before saving"
+    }
+   ]
+  },
+  {
+   "id": "low",
+   "title": "LOW",
+   "page": "bands",
+   "cols": 1,
+   "role": "setup",
+   "with": [
+    "eq"
+   ],
+   "schema": "band_drive",
+   "controls": [
+    {
+     "id": "c56",
+     "type": "knob",
+     "label": "Low drive",
+     "bind": {
+      "param": "k56"
+     },
+     "format": "db",
+     "default": 0.333333,
+     "role": "setup",
+     "note": "Saturation of one band; push the low band for weight, the high band for bite",
+     "readout": "db_1dp"
+    }
+   ]
+  },
+  {
+   "id": "mid",
+   "title": "MID",
+   "page": "bands",
+   "cols": 1,
+   "role": "setup",
+   "with": [
+    "eq"
+   ],
+   "schema": "band_drive",
+   "controls": [
+    {
+     "id": "c57",
+     "type": "knob",
+     "label": "Mid drive",
+     "bind": {
+      "param": "k57"
+     },
+     "format": "db",
+     "default": 0.333333,
+     "role": "setup",
+     "note": "Saturation of one band; push the low band for weight, the high band for bite",
+     "readout": "db_1dp"
+    }
+   ]
+  },
+  {
+   "id": "high",
+   "title": "HIGH",
+   "page": "bands",
+   "cols": 1,
+   "role": "setup",
+   "with": [
+    "eq"
+   ],
+   "schema": "band_drive",
+   "controls": [
+    {
+     "id": "c58",
+     "type": "knob",
+     "label": "High drive",
+     "bind": {
+      "param": "k58"
+     },
+     "format": "db",
+     "default": 0.333333,
+     "role": "setup",
+     "note": "Saturation of one band; push the low band for weight, the high band for bite",
+     "readout": "db_1dp"
     }
    ]
   }

@@ -76,7 +76,7 @@ export class PresetSpeicher {
             const p = this.lies(herkunft, geraet, slug);
             const weg = this.verborgen?.(`${herkunft}:${geraet}/${slug}`, klangHash(p)) ?? false;
             if (weg && !f.verworfene) continue;
-            aus.push({ herkunft, geraet, geraet_typ: p.geraet_typ, slug, name: p.name, tags: p.tags, geaendert: p.geaendert,
+            aus.push({ herkunft, geraet, geraet_typ: p.geraet_typ, slug, name: p.name, ...(p.graph ? { graph: p.graph } : {}), tags: p.tags, geaendert: p.geaendert,
               beschreibung: p.beschreibung, familie: this.vok.familieVon.get(p.beschreibung.art) ?? null, notiz: p.notiz, ...(p.autor ? { autor: p.autor } : {}),
               ...(weg ? { verworfen_bank: true as const } : {}) });
           } catch (e) {

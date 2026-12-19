@@ -76,3 +76,6 @@ select.ll-grid { width: 5em; }
   .ll-knopf-box { width: 56px; }
 }
 .ll-gitter.dicht .ll-zelle { font-size: 8px; letter-spacing: -.04em; }
+
+/* The controller colours (ctl_farben_stream.js faerbeGehaeuse): the title of a box a controller drives is filled with the LED colour of its box. */
+.ll-gehaeuse [data-ctl-box] > .ll-sektion-name { background: var(--ctl-led); color: var(--ctl-ledtext, #000); padding: 1px 6px; border-radius: 3px; align-self: flex-start; }

@@ -10,6 +10,7 @@ import { el } from '../page_state.js';
 import { knopf } from '../session/strip.js';
 import { gesteEnde } from './write.js';
 import * as K from './rawline_knoepfe.js';
+import { einheitText, teilerName } from '../value_einheiten.js';   // the ONE definition of the unit styles (also used by rawline_knoepfe.js and value_text.js)
 
 // ONE knob table for the whole housing: rawline_knoepfe.js (RW_KNOEPFE, compared with rawline_vorgaben.py by a test). This page view keeps the object
 // form of a row ({ nr, id, name, lo, hi, log, vorgabe, stufen }) and the maths by knob number; knob 31 stays unused.
@@ -22,7 +23,6 @@ export const RAWLINE_OPTIONEN = K.RW_OPTIONEN;
 export const LFO_ZIELE = [K.RW_OPTIONEN[44], K.RW_OPTIONEN[51]];
 // sync periods of the LFO rate knob in beats, 1/32 .. 4 bars (the same knob position runs through them)
 export const LFO_SYNC_BEATS = [0.125, 0.25, 0.5, 1, 2, 4, 8, 16];
-const SYNC_NAMEN = ['1/32', '1/16', '1/8', '1/4', '1/2', '1 bar', '2 bars', '4 bars'];
 
 const klemme = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 export const klemme01 = (x) => (Number.isFinite(x) ? klemme(x, 0, 1) : 0);
@@ -36,25 +36,21 @@ export const vorgabePos = (nr) => K.vorgabePos(K.zeile(nr));
 export const stufeVon = (pos, n) => Math.round(klemme01(pos) * (n - 1));
 export const stufenPos = (i, n) => (n <= 1 ? 0 : klemme(i, 0, n - 1) / (n - 1));
 
-const hzText = (hz) => (hz >= 1000 ? `${(hz / 1000).toFixed(hz >= 10000 ? 1 : 2)} kHz` : `${Math.round(hz)} Hz`);
-const sText = (s) => (s < 0.1 ? `${(s * 1000).toFixed(s < 0.001 ? 2 : 1)} ms` : s < 1 ? `${Math.round(s * 1000)} ms` : `${s.toFixed(2)} s`);
-const dbText = (db) => `${db >= 0 ? '+' : ''}${db.toFixed(1)} dB`;
-
 /** The readout of knob `nr` at `pos`; `sync` = the LFO sync switch of that LFO is on (the rate shows a division then). */
 export function wertText(nr, pos, sync = false) {
   const k = RAWLINE_K[nr], opt = RAWLINE_OPTIONEN[nr], w = wertVon(nr, pos);
   if (opt) return opt[stufeVon(pos, opt.length)];
-  if ((nr === 38 || nr === 45) && sync) return SYNC_NAMEN[Math.round(klemme01(pos) * (SYNC_NAMEN.length - 1))];
+  if ((nr === 38 || nr === 45) && sync) return teilerName(pos);
   switch (k.id) {
-    case 'transpose': case 'layer_tune': return `${w >= 0 ? '+' : ''}${Math.round(w)} st`;
-    case 'layer_detune': return `${w >= 0 ? '+' : ''}${Math.round(w)} ct`;
-    case 'unison_voices': return String(Math.round(w));
-    case 'echo_low_cut': case 'echo_high_cut': case 'split_low': case 'split_high': case 'mod1_rate': case 'mod2_rate':
-      return k.id.endsWith('rate') ? `${w.toFixed(2)} Hz` : hzText(w);
-    case 'amp_attack': case 'amp_decay': case 'amp_release': return sText(w);
-    case 'band_input': case 'low_drive': case 'mid_drive': case 'high_drive': case 'low_gain': case 'mid_gain': case 'high_gain': return dbText(w);
-    case 'mod1_phase': case 'mod2_phase': return `${Math.round(w * 360)}°`;
-    default: return w.toFixed(2);
+    case 'transpose': case 'layer_tune': return einheitText('st_int', w);
+    case 'layer_detune': return einheitText('ct_int', w);
+    case 'unison_voices': return einheitText('count', w);
+    case 'echo_low_cut': case 'echo_high_cut': case 'split_low': case 'split_high': return einheitText('hz_khz2', w);
+    case 'mod1_rate': case 'mod2_rate': return einheitText('rate', w);
+    case 'amp_attack': case 'amp_decay': case 'amp_release': return einheitText('time_ms1', w);
+    case 'band_input': case 'low_drive': case 'mid_drive': case 'high_drive': case 'low_gain': case 'mid_gain': case 'high_gain': return einheitText('db_1dp', w);
+    case 'mod1_phase': case 'mod2_phase': return einheitText('degrees', w);
+    default: return einheitText('plain2', w);
   }
 }
 

@@ -38,11 +38,14 @@ export function leihe(preset: InstrumentPreset, modell: string): InstrumentPrese
   };
 }
 
+const TAKT_STIMME = 'takt-stimme';
+
 /**
  * The instrument preset of (model, graph), as `ControllerPresets.findeInstrument` gives it; a model that has none of its own and names a `leiht_von` model in the
  * catalogue gets that model's preset of the graph through `leihe` (id `leih:<id of the lent preset>`). Null when neither has one: the caller takes the bank.
  */
-export function findePreset(presets: ControllerPresets, modell: string, graph: string): { id: string; herkunft: 'werk' | 'nutzer'; preset: InstrumentPreset } | null {
+export function findePreset(presets: ControllerPresets, modell: string, graphName: string): { id: string; herkunft: 'werk' | 'nutzer'; preset: InstrumentPreset } | null {
+  const graph = /^tk-/.test(graphName) ? TAKT_STIMME : graphName;   // a TAKT track with a sample graph (tk-<cutid>) has the takt voice panel, like the housing (bar.js panelNameVon)
   const eigen = presets.findeInstrument(modell, graph);
   if (eigen) return eigen;
   const von = KATALOG.find((k) => k.id === modell)?.leiht_von;

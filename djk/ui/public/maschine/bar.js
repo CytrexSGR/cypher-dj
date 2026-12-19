@@ -18,6 +18,7 @@ import { knopf } from '../session/strip.js';
 import { wertText, parameterVon } from '../panel.js';
 import { formatiereWert } from '../panel_skala.js';
 import { trigWertText } from './button_value.js';
+import { merkeGrundfarben, meldeGehaeuse } from '../ctl_grundfarbe.js';
 import { starteTakt } from '../session/waves.js';
 import { laufSchritt, RASTER_M, TYP_WORT } from './model.js';
 import { gesteEnde } from './write.js';
@@ -79,6 +80,7 @@ function holePanel(name) {
       if (!r.ok) return null;
       const j = await r.json();
       if (!j?.panel) return null;
+      merkeGrundfarben(name, j.farben);   // ADR 048: the fixed colour of every box, shown even when no controller drives it
       // the pages and the readout of a knob: each control of the panel reads like its knob on the LOWLINE deck (range and unit of the graph, panel.js wertText)
       const steu = new Map((j.panel.sections ?? []).flatMap((s) => (s.controls ?? []).map((c) => [parameterVon(c)[0], c])));
       const text = (nr, pos) => { const c = steu.get(`k${nr}`); return c ? wertText(c, `k${nr}`, pos, j.regler ?? {}, null) : formatiereWert(pos, 'percent'); };
@@ -217,6 +219,7 @@ export function baueTaktFace(slot, ctx) {
       panelSeiten = seiten; panelText = p?.text ?? null; panelZustand = seiten ? 'da' : 'fehlt';
       if (seiten) for (const id of PANEL_SEITEN) baueParameterSeite(id, seiten[id.toUpperCase()] ?? []);
       zeichne();
+      meldeGehaeuse(wurzel);   // the knob boxes stand now: paint the fixed colours (they may have arrived before, a cached panel arrives at once)
     });
   }
   function baueParameterSeite(id, liste) {

@@ -24,6 +24,7 @@ async function aufbau(t, o = {}) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-ctl-lk-'));
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   const konfigPfad = path.join(d, 'geraete.json'), ordner = path.join(d, 'controller'), werk = path.join(d, 'werk');
+  for (const g of o.lk ?? []) { fs.mkdirSync(path.join(werk, 'launchkey-mini-mk4'), { recursive: true }); fs.copyFileSync(path.join(WERK_VORGABE, 'launchkey-mini-mk4', `${g}.json`), path.join(werk, 'launchkey-mini-mk4', `${g}.json`)); }
   for (const g of o.werk ?? []) { fs.mkdirSync(path.join(werk, 'lc3'), { recursive: true }); fs.copyFileSync(path.join(WERK_VORGABE, 'lc3', `${g}.json`), path.join(werk, 'lc3', `${g}.json`)); }
   const speicher = new GeraeteSpeicher(konfigPfad);
   speicher.schreibe({ ...standard(), midi: { profil: null, port: LPD, frei_fuer_cypher: false }, controller: [...(o.ohneLc3 ? [] : [{ platz: 2, port: LC3, folgen: true }]), ...(o.ohneLk ? [] : [{ platz: 4, port: LK, folgen: o.folgen4 !== false }])] });
@@ -54,13 +55,15 @@ const nrZiel = (z) => z.map((e) => [e.nr, e.pfad]).sort((a, b) => a[0] - b[0]);
 /** what the first eight encoders of a program drive: [Enc number, knob number] */
 const encKnoepfe = (eintraege) => eintraege.map((e) => [/^Enc (\d+)$/.exec(e.regler), e.knopf]).filter(([m]) => m && Number(m[1]) <= 8).map(([m, k]) => [Number(m[1]), k]);
 
-test('catalogue: the Launchkey Mini MK4 is a learnable device with Knob 1..8 on CC 21..28, no feedback port; the keys and pads are not controls', () => {
+test('catalogue: the Launchkey Mini MK4 is a learnable device with Knob 1..8 on CC 21..28, a DAW feedback port; the keys and pads are not controls', () => {
   assert.equal(modellVonPort('Midi-Bridge:Launchkey Mini MK4 25: MIDI In (capture)'), 'launchkey-mini-mk4');
   assert.equal(modellVonPort('Midi-Bridge:LC3: MIDI 1 (capture)'), 'lc3', 'the LC3 is not taken for it');
-  assert.equal(dawPort('Midi-Bridge:Launchkey Mini MK4 25: DAW In (capture)'), false, 'no feedback port yet: its DAW port is no place of its own');
+  assert.equal(dawPort('Midi-Bridge:Launchkey Mini MK4 25: DAW In (capture)'), true, 'its DAW port can be a place of its own (knobs in DAW mode, values back)');
+  assert.equal(dawPort('Midi-Bridge:Launchkey Mini MK4 25: MIDI In (capture)'), false);
   const g = KATALOG.find((k) => k.id === 'launchkey-mini-mk4');
-  assert.deepEqual([g.weg, g.midi, g.rueckweg_port, g.usb], ['lernen', 'Launchkey Mini MK4', null, '1235:0141']);
+  assert.deepEqual([g.weg, g.midi, g.rueckweg_port, g.usb], ['lernen', 'Launchkey Mini MK4', 'DAW', '1235:0141']);
   assert.deepEqual(g.regler.map((r) => [r.name, r.typ, r.kanal, r.nr, r.art]), Array.from({ length: 8 }, (_, i) => [`Knob ${i + 1}`, 'cc', 1, 21 + i, 'knob']));
+  assert.ok(g.regler.every((r) => r.kanal_daw === 16), 'in DAW (plugin) mode the knobs are on channel 16 per the guide');
   assert.equal(new Set(KATALOG.map((k) => k.usb)).size, KATALOG.length, 'no two devices claim the same USB id');
 });
 
@@ -168,4 +171,73 @@ test('follow: without an LC3 place the Launchkey borrows from the factory preset
   const p = lc3('synth-mono');
   assert.deepEqual(nrZiel(x.tab(4)), encKnoepfe(p.programme[0].eintraege).map(([n, k]) => [20 + n, `erz/5/bk/${k}`]));
   assert.equal(r.j.plaetze.find((q) => q.platz === 4).modell, 'launchkey-mini-mk4');
+});
+
+// ---------- RAWLINE: the unit's own preset (acid knobs fixed, one program) ----------
+const lkWerk = (g) => JSON.parse(fs.readFileSync(path.join(WERK_VORGABE, 'launchkey-mini-mk4', `${g}.json`), 'utf8'));
+
+test('own preset rawline-stimme: one program, Knob 1..8 on the acid knobs k9 k10 k3 k4 k5 k12 k16 k23', () => {
+  const p = lkWerk('rawline-stimme');
+  assert.deepEqual([p.modell, p.graph, p.art, p.programme.length], ['launchkey-mini-mk4', 'rawline-stimme', 'instrument', 1]);
+  assert.deepEqual(p.programme[0].eintraege.map((e) => [e.regler, e.knopf]), [['Knob 1', 9], ['Knob 2', 10], ['Knob 3', 3], ['Knob 4', 4], ['Knob 5', 5], ['Knob 6', 12], ['Knob 7', 16], ['Knob 8', 23]]);
+  assert.equal(p.programme[0].seite, undefined, 'no page: the knobs stay put whatever page the LC3 shows');
+});
+
+test('follow: with a RAWLINE in front the Launchkey takes its own preset, not the lent one; the LC3 keeps its programs', async (t) => {
+  const x = await aufbau(t, { werk: ['rawline-stimme'], lk: ['rawline-stimme'] });
+  x.st.geladen['erz/7'] = 'rawline-stimme';
+  const r = await x.fokus({ kanal: 'erz/7' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(nrZiel(x.tab(4)), [[21, 'erz/7/bk/9'], [22, 'erz/7/bk/10'], [23, 'erz/7/bk/3'], [24, 'erz/7/bk/4'], [25, 'erz/7/bk/5'], [26, 'erz/7/bk/12'], [27, 'erz/7/bk/16'], [28, 'erz/7/bk/23']]);
+  const lk = r.j.plaetze.find((q) => q.platz === 4), l = r.j.plaetze.find((q) => q.platz === 2);
+  assert.equal(lk.preset.startsWith('leih:'), false, `own preset, got ${lk.preset}`);
+  assert.deepEqual([lk.programm.nr, lk.programm.von], [1, 1]);
+  assert.equal(l.programm.von, lc3('rawline-stimme').programme.length);
+});
+
+test('follow: Page on the LC3 does not step the Launchkey (its preset has one program, the LC3 several); the knobs stay on the acid knobs', async (t) => {
+  const x = await aufbau(t, { werk: ['rawline-stimme'], lk: ['rawline-stimme'] });
+  x.st.geladen['erz/7'] = 'rawline-stimme';
+  await x.fokus({ kanal: 'erz/7' });
+  const antes = nrZiel(x.tab(4));
+  const r = await x.post('/controller/programm', { platz: 2, schritt: 1 });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(r.j.plaetze.find((q) => q.platz === 2).programm.nr, 2, 'the LC3 stepped');
+  assert.equal(r.j.plaetze.find((q) => q.platz === 4).programm.nr, 1, 'the Launchkey did not');
+  assert.deepEqual(nrZiel(x.tab(4)), antes);
+});
+
+test('own preset lowline-stimme: one program, Knob 1..8 on Cutoff, Resonance, Filter env amount, Filter decay, Drive mix, Amp decay, Sub level, Volume', () => {
+  const p = lkWerk('lowline-stimme');
+  assert.deepEqual([p.modell, p.graph, p.art, p.programme.length, p.programme[0].name], ['launchkey-mini-mk4', 'lowline-stimme', 'instrument', 1, 'ACID KNOBS']);
+  assert.deepEqual(p.programme[0].eintraege.map((e) => [e.regler, e.knopf]), [['Knob 1', 9], ['Knob 2', 10], ['Knob 3', 8], ['Knob 4', 11], ['Knob 5', 1], ['Knob 6', 6], ['Knob 7', 4], ['Knob 8', 23]]);
+  assert.deepEqual(p.eintraege, p.programme[0].eintraege);
+});
+
+test('follow: with a LOWLINE in front the Launchkey takes its own preset, the LC3 keeps its two programs', async (t) => {
+  const x = await aufbau(t, { werk: ['lowline-stimme'], lk: ['lowline-stimme'] });
+  x.st.geladen['erz/7'] = 'lowline-stimme';
+  const r = await x.fokus({ kanal: 'erz/7' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(nrZiel(x.tab(4)), [[21, 'erz/7/bk/9'], [22, 'erz/7/bk/10'], [23, 'erz/7/bk/8'], [24, 'erz/7/bk/11'], [25, 'erz/7/bk/1'], [26, 'erz/7/bk/6'], [27, 'erz/7/bk/4'], [28, 'erz/7/bk/23']]);
+  const lk = r.j.plaetze.find((q) => q.platz === 4), l = r.j.plaetze.find((q) => q.platz === 2);
+  assert.equal(lk.preset.startsWith('leih:'), false, `own preset, got ${lk.preset}`);
+  assert.equal(l.programm.von, 2);
+});
+
+test('follow: a place on the DAW port of the Launchkey gets the same knob rows (any channel, so channel 16 works)', async (t) => {
+  const d = await aufbau(t, { werk: ['rawline-stimme'], lk: ['rawline-stimme'], ohneLk: true });
+  d.speicher.schreibe({ ...d.speicher.lies(), controller: [{ platz: 4, port: 'Midi-Bridge:Launchkey Mini MK4 25: DAW In (capture)', folgen: true }] });
+  d.st.geladen['erz/7'] = 'rawline-stimme';
+  const r = await d.fokus({ kanal: 'erz/7' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.deepEqual(nrZiel(d.tab(4)).map(([n]) => n), [21, 22, 23, 24, 25, 26, 27, 28]);
+  assert.ok(d.tab(4).every((e) => e.kanal === 0));
+});
+
+test('own preset takt-stimme: one program, Knob 1..8 on Cutoff, Resonance, Env depth, Filter decay, Amp decay, Tune, Overdrive, Volume', () => {
+  const p = lkWerk('takt-stimme');
+  assert.deepEqual([p.modell, p.graph, p.art, p.programme.length, p.programme[0].name], ['launchkey-mini-mk4', 'takt-stimme', 'instrument', 1, 'TAKT KNOBS']);
+  assert.deepEqual(p.programme[0].eintraege.map((e) => [e.regler, e.knopf]), [['Knob 1', 9], ['Knob 2', 10], ['Knob 3', 12], ['Knob 4', 16], ['Knob 5', 20], ['Knob 6', 3], ['Knob 7', 28], ['Knob 8', 23]]);
+  assert.deepEqual(p.eintraege, p.programme[0].eintraege);
 });

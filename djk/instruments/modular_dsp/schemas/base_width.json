@@ -1,0 +1,23 @@
+{
+ "id": "base_width",
+ "title": "Base and width",
+ "colour": [
+  102,
+  0,
+  127
+ ],
+ "elements": {
+  "base": {
+   "label": "Base",
+   "kind": "continuous",
+   "format": "hz",
+   "note": "Lower edge of the band the filter passes"
+  },
+  "width": {
+   "label": "Width",
+   "kind": "continuous",
+   "format": "hz",
+   "note": "Upper edge of the band the filter passes"
+  }
+ }
+}

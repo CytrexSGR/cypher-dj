@@ -1,0 +1,184 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": {
+  "art": "bk",
+  "graph": "synth-x"
+ },
+ "title": "Synthetic generic panel",
+ "layout": {
+  "rows": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "c"
+   ]
+  ]
+ },
+ "sections": [
+  {
+   "id": "a",
+   "title": "A",
+   "cols": 2,
+   "schema": "fx-echo.time",
+   "controls": [
+    {
+     "id": "time",
+     "type": "knob",
+     "label": "Time",
+     "bind": {
+      "param": "k1"
+     },
+     "default": 0.5,
+     "scale": {
+      "labels": [
+       "1/16",
+       "1/8",
+       "1/8 dot",
+       "1/4",
+       "1/4 dot",
+       "1/2",
+       "1 bar",
+       "Free"
+      ]
+     },
+     "steps": 8,
+     "display": "select",
+     "role": "play",
+     "prio": 1,
+     "short": "TIME",
+     "note": "Delay time in musical steps; pick a division that sits against the groove"
+    },
+    {
+     "id": "free",
+     "type": "fader",
+     "label": "Free time",
+     "bind": {
+      "param": "k2"
+     },
+     "format": "ms",
+     "default": 0.5,
+     "role": "setup",
+     "note": "Delay time in milliseconds; only heard with Time on Free"
+    }
+   ],
+   "role": "play"
+  },
+  {
+   "id": "b",
+   "title": "B",
+   "cols": 1,
+   "schema": "fx-echo.character",
+   "controls": [
+    {
+     "id": "wow",
+     "type": "knob",
+     "label": "Wow",
+     "bind": {
+      "param": "k8"
+     },
+     "format": "percent",
+     "default": 0.5,
+     "short": "OWN WOW",
+     "role": "setup",
+     "note": "Slow tape-style wobble of the delay time; a little makes the repeats breathe"
+    },
+    {
+     "id": "pp",
+     "type": "selector",
+     "label": "Ping-pong",
+     "bind": {
+      "param": "k7"
+     },
+     "options": [
+      "Off",
+      "On"
+     ],
+     "default": 1,
+     "steps": 2,
+     "display": "select",
+     "role": "play",
+     "prio": 6,
+     "short": "PING PONG",
+     "note": "Off keeps the repeats centred; on bounces them between left and right"
+    }
+   ],
+   "role": "play"
+  },
+  {
+   "id": "c",
+   "title": "C",
+   "cols": 2,
+   "schema": "fx-echo.feedback",
+   "controls": [
+    {
+     "id": "fb",
+     "type": "lever",
+     "label": "Feedback",
+     "bind": {
+      "param": "k3"
+     },
+     "zones": [
+      "up",
+      "mid",
+      "down"
+     ],
+     "format": "percent",
+     "role": "play",
+     "prio": 2,
+     "short": "FEEDBACK",
+     "note": "How many repeats follow; near the top the tail grows into a wash"
+    },
+    {
+     "id": "high",
+     "type": "knob",
+     "label": "High cut",
+     "bind": {
+      "param": "k5"
+     },
+     "format": "hz",
+     "default": 0.5,
+     "role": "play",
+     "prio": 4,
+     "short": "HIGH CUT",
+     "note": "Low-pass in the feedback path; darker values make the repeats fall back in the mix"
+    },
+    {
+     "id": "low",
+     "type": "knob",
+     "label": "Low cut",
+     "bind": {
+      "param": "k4"
+     },
+     "format": "hz",
+     "default": 0.5,
+     "role": "setup",
+     "note": "High-pass in the feedback path; keeps the repeats from muddying the bass"
+    },
+    {
+     "id": "drive",
+     "type": "knob",
+     "label": "Drive",
+     "bind": {
+      "param": "k6"
+     },
+     "format": "db",
+     "default": 0.5,
+     "role": "setup",
+     "note": "Saturation in the feedback path; every repeat gets a little dirtier and denser"
+    },
+    {
+     "id": "xy",
+     "type": "xy",
+     "label": "Pad",
+     "bind": {
+      "x": "k9",
+      "y": "k10"
+     }
+    }
+   ],
+   "role": "play"
+  }
+ ]
+}

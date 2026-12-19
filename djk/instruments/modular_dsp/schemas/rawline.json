@@ -1,0 +1,351 @@
+{
+ "machine": "rawline",
+ "schemas": {
+  "rawline.filter": {
+   "extends": "filter",
+   "override": {
+    "cutoff": {
+     "prio": 1,
+     "short": "CUTOFF"
+    },
+    "resonance": {
+     "prio": 2,
+     "short": "RESO"
+    },
+    "type": {
+     "knob": "filter_type",
+     "steps": 2,
+     "role": "play",
+     "prio": 18,
+     "short": "FILTER TYPE"
+    }
+   },
+   "add": {
+    "cutoff_floor": {
+     "label": "Cutoff floor",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 9,
+     "short": "FLOOR",
+     "format": "percent",
+     "note": "Lowest cutoff the envelope can fall to; raise it so the note never closes completely"
+    }
+   }
+  },
+  "rawline.envelope": {
+   "extends": "envelope",
+   "hide": [
+    "sustain",
+    "release"
+   ],
+   "override": {
+    "attack": {
+     "knob": "env_attack",
+     "label": "Env attack",
+     "role": "play",
+     "prio": 10,
+     "short": "ENV ATTACK"
+    },
+    "decay": {
+     "knob": "decay",
+     "label": "Decay",
+     "role": "play",
+     "prio": 4,
+     "short": "DECAY",
+     "note": "Decay of the filter envelope; short for a pluck, long for an open wow"
+    }
+   },
+   "add": {
+    "env_mod": {
+     "label": "Env mod",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "ENV MOD",
+     "format": "percent",
+     "note": "How far the envelope opens the filter; the heart of the acid squelch"
+    },
+    "accent": {
+     "label": "Accent",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "ACCENT",
+     "format": "percent",
+     "note": "Extra push on accented steps: louder, brighter and shorter"
+    },
+    "gate": {
+     "label": "Gate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "GATE",
+     "format": "percent",
+     "note": "Length of the note; short is staccato, full ties the notes"
+    },
+    "accent_decay": {
+     "label": "Accent decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 11,
+     "short": "ACC DECAY",
+     "format": "raw",
+     "unit": "s",
+     "note": "Decay of the accent pulse; long values let accents ring into the next step"
+    },
+    "accent_sweep": {
+     "label": "Accent sweep",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 12,
+     "short": "ACC SWEEP",
+     "format": "percent",
+     "note": "How far an accent opens the filter beyond the envelope"
+    },
+    "slide_time": {
+     "label": "Slide time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "SLIDE TIME",
+     "format": "raw",
+     "unit": "s",
+     "note": "Glide time of a slide step; long glides sing, short ones snap"
+    }
+   }
+  },
+  "rawline.output": {
+   "extends": "output",
+   "hide": [
+    "pan"
+   ],
+   "override": {
+    "volume": {
+     "prio": 8,
+     "short": "VOLUME"
+    }
+   },
+   "add": {
+    "transpose": {
+     "label": "Transpose",
+     "kind": "stages",
+     "role": "play",
+     "prio": 13,
+     "short": "TRANSPOSE",
+     "display": "knob",
+     "steps": 49,
+     "format": "raw",
+     "unit": "st",
+     "note": "Shifts the whole pattern in semitones; move it to fit the bass to the key"
+    }
+   }
+  },
+  "rawline.tone": {
+   "extends": "oscillator",
+   "override": {
+    "wave": {
+     "steps": 4,
+     "role": "play",
+     "prio": 17,
+     "short": "WAVE"
+    }
+   },
+   "add": {
+    "bass": {
+     "label": "Bass",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 14,
+     "short": "BASS",
+     "format": "percent",
+     "note": "Low shelf of the voice; adds weight under the filter"
+    },
+    "treble": {
+     "label": "Treble",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 15,
+     "short": "TREBLE",
+     "format": "db",
+     "note": "High shelf of the voice; lifts the edge that the filter takes away"
+    },
+    "density": {
+     "label": "Density",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 16,
+     "short": "DENSITY",
+     "format": "percent",
+     "note": "Thickness of the voice; raise it for a fuller, denser sound"
+    }
+   }
+  },
+  "rawline.echo": {
+   "extends": "echo",
+   "box": "Echo",
+   "prefix": "echo_",
+   "override": {
+    "time": {
+     "steps": 12
+    }
+   }
+  },
+  "rawline.amp": {
+   "extends": "amp_envelope",
+   "box": "Amp",
+   "prefix": "amp_",
+   "hide": [
+    "sustain"
+   ],
+   "override": {
+    "attack": {
+     "label": "Amp attack"
+    },
+    "decay": {
+     "label": "Amp decay"
+    },
+    "release": {
+     "label": "Amp release"
+    }
+   }
+  },
+  "rawline.mod": {
+   "extends": "mod_lfo",
+   "hide": [
+    "division"
+   ],
+   "override": {
+    "shape": {
+     "steps": 10
+    },
+    "sync": {
+     "steps": 2
+    },
+    "mode": {
+     "steps": 4
+    },
+    "target": {
+     "steps": 8
+    }
+   }
+  },
+  "rawline.unison": {
+   "extends": "unison",
+   "override": {
+    "voices": {
+     "steps": 7
+    },
+    "retrig": {
+     "steps": 2
+    }
+   }
+  },
+  "rawline.eq": {
+   "extends": "eq",
+   "override": {
+    "solo": {
+     "knob": "band_solo",
+     "steps": 4
+    }
+   }
+  }
+ },
+ "boxes": {
+  "filter": {
+   "schema": "rawline.filter",
+   "with": [
+    "huelle"
+   ]
+  },
+  "huelle": {
+   "schema": "rawline.envelope",
+   "with": [
+    "filter"
+   ]
+  },
+  "output": {
+   "schema": "rawline.output"
+  },
+  "ton": {
+   "schema": "rawline.tone"
+  },
+  "echo": {
+   "schema": "rawline.echo"
+  },
+  "amp": {
+   "schema": "rawline.amp"
+  },
+  "mod1": {
+   "schema": "rawline.mod",
+   "prefix": "mod1_",
+   "box": "Mod 1",
+   "with": [
+    "mod2"
+   ]
+  },
+  "mod2": {
+   "schema": "rawline.mod",
+   "prefix": "mod2_",
+   "box": "Mod 2",
+   "with": [
+    "mod1"
+   ]
+  },
+  "layer": {
+   "schema": "layer",
+   "prefix": "layer_",
+   "box": "Layer",
+   "with": [
+    "unison"
+   ]
+  },
+  "unison": {
+   "schema": "rawline.unison",
+   "prefix": "unison_",
+   "box": "Unison",
+   "with": [
+    "layer"
+   ]
+  },
+  "rest": {
+   "schema": "pan_steps"
+  },
+  "resonator": {
+   "schema": "resonator",
+   "prefix": "band_",
+   "box": "Band"
+  },
+  "eq": {
+   "schema": "rawline.eq",
+   "with": [
+    "low",
+    "mid",
+    "high"
+   ]
+  },
+  "low": {
+   "schema": "band_drive",
+   "prefix": "low_",
+   "box": "Low",
+   "with": [
+    "eq"
+   ]
+  },
+  "mid": {
+   "schema": "band_drive",
+   "prefix": "mid_",
+   "box": "Mid",
+   "with": [
+    "eq"
+   ]
+  },
+  "high": {
+   "schema": "band_drive",
+   "prefix": "high_",
+   "box": "High",
+   "with": [
+    "eq"
+   ]
+  }
+ }
+}

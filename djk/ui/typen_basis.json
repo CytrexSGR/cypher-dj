@@ -79,12 +79,8 @@
  "areas/live/loopdeck_load.ts": {
   "TS2322": 1
  },
- "areas/live/machine_recording.ts": {
-  "TS2345": 1
- },
  "areas/live/machine_notes.ts": {
-  "TS2339": 3,
-  "TS2345": 1
+  "TS2339": 3
  },
  "areas/live/machine_schritt.ts": {
   "TS2322": 1,

@@ -1,0 +1,196 @@
+{
+ "machine": "lowline",
+ "schemas": {
+  "lowline.oscillator": {
+   "extends": "oscillator",
+   "override": {
+    "wave": {
+     "steps": 3
+    }
+   },
+   "add": {
+    "sub_level": {
+     "label": "Sub level",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "SUB",
+     "format": "percent",
+     "note": "Level of the sub oscillator an octave down; the weight of the bass"
+    },
+    "sub_mode": {
+     "label": "Sub mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Waveform or octave of the sub oscillator"
+    },
+    "noise_level": {
+     "label": "Noise level",
+     "kind": "continuous",
+     "format": "percent",
+     "note": "Level of the noise; a little adds air and grit to the attack"
+    }
+   }
+  },
+  "lowline.filter": {
+   "extends": "filter",
+   "override": {
+    "cutoff": {
+     "prio": 1,
+     "short": "CUTOFF"
+    },
+    "resonance": {
+     "prio": 2,
+     "short": "RESO"
+    },
+    "type": {
+     "knob": "filter_mode",
+     "label": "Filter mode",
+     "steps": 2
+    }
+   },
+   "add": {
+    "env_amount": {
+     "label": "Filter env amount",
+     "kind": "continuous",
+     "knob": "filter_env",
+     "role": "play",
+     "prio": 3,
+     "short": "ENV AMOUNT",
+     "format": "percent",
+     "note": "How far the filter envelope opens the filter"
+    },
+    "decay": {
+     "label": "Filter decay",
+     "kind": "continuous",
+     "knob": "filter_decay",
+     "role": "play",
+     "prio": 4,
+     "short": "FILTER DECAY",
+     "format": "raw",
+     "unit": "s",
+     "note": "Time the filter envelope takes to close again"
+    }
+   }
+  },
+  "lowline.character": {
+   "extends": "character",
+   "override": {
+    "drive": {
+     "role": "play",
+     "prio": 5,
+     "short": "DRIVE"
+    }
+   }
+  },
+  "lowline.mod": {
+   "extends": "mod_lfo",
+   "box": "Mod",
+   "prefix": "mod_",
+   "hide": [
+    "mode",
+    "target"
+   ],
+   "override": {
+    "shape": {
+     "display": "knob",
+     "steps": 10,
+     "format": "raw"
+    },
+    "phase": {
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "format": null,
+     "note": "Start phase of the modulator in eight steps"
+    },
+    "sync": {
+     "steps": 2
+    },
+    "division": {
+     "display": "knob",
+     "steps": 10,
+     "format": "raw",
+     "unit": "beats"
+    }
+   },
+   "add": {
+    "range": {
+     "label": "{box} range",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Low or high range of the modulator rate"
+    },
+    "retrig": {
+     "label": "{box} retrig",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Whether the modulator restarts with every note"
+    }
+   }
+  },
+  "lowline.amp": {
+   "extends": "amp_envelope",
+   "box": "Amp",
+   "prefix": "amp_",
+   "hide": [
+    "attack",
+    "sustain",
+    "release"
+   ],
+   "override": {
+    "decay": {
+     "label": "Amp decay",
+     "role": "play",
+     "prio": 6,
+     "short": "AMP DECAY"
+    }
+   },
+   "add": {
+    "volume": {
+     "label": "Volume",
+     "kind": "continuous",
+     "knob": "volume",
+     "role": "play",
+     "prio": 8,
+     "short": "VOLUME",
+     "format": "percent",
+     "note": "Level of the voice after all processing"
+    },
+    "pan": {
+     "label": "Pan",
+     "kind": "continuous",
+     "knob": "pan",
+     "format": "percent",
+     "note": "Stereo position of the voice"
+    },
+    "accent": {
+     "label": "Accent",
+     "kind": "switch",
+     "knob": "accent",
+     "note": "Switch: the pattern step that is being edited carries an accent"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "osc": {
+   "schema": "lowline.oscillator"
+  },
+  "filter": {
+   "schema": "lowline.filter"
+  },
+  "farbe": {
+   "schema": "lowline.character"
+  },
+  "mod": {
+   "schema": "lowline.mod"
+  },
+  "amp": {
+   "schema": "lowline.amp"
+  }
+ }
+}

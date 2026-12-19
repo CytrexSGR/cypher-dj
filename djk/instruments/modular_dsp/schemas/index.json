@@ -1,0 +1,340 @@
+{
+ "shades": [
+  1.0,
+  0.5,
+  0.25
+ ],
+ "families": {
+  "amp_envelope": {
+   "colour": [
+    127,
+    0,
+    51
+   ],
+   "title": "Amp envelope"
+  },
+  "band_drive": {
+   "colour": [
+    102,
+    127,
+    0
+   ],
+   "title": "Band drive"
+  },
+  "base_width": {
+   "colour": [
+    102,
+    0,
+    127
+   ],
+   "title": "Base and width"
+  },
+  "character": {
+   "colour": [
+    0,
+    127,
+    102
+   ],
+   "title": "Character"
+  },
+  "crush": {
+   "colour": [
+    0,
+    127,
+    51
+   ],
+   "title": "Crush and drive"
+  },
+  "echo": {
+   "colour": [
+    0,
+    0,
+    127
+   ],
+   "title": "Echo"
+  },
+  "envelope": {
+   "colour": [
+    0,
+    127,
+    0
+   ],
+   "title": "Envelope"
+  },
+  "eq": {
+   "colour": [
+    127,
+    127,
+    127
+   ],
+   "title": "Equaliser"
+  },
+  "filter": {
+   "colour": [
+    127,
+    0,
+    0
+   ],
+   "title": "Filter"
+  },
+  "layer": {
+   "colour": [
+    0,
+    51,
+    127
+   ],
+   "title": "Layer"
+  },
+  "mod_lfo": {
+   "colour": [
+    51,
+    127,
+    0
+   ],
+   "title": "Modulator"
+  },
+  "oscillator": {
+   "colour": [
+    51,
+    0,
+    127
+   ],
+   "title": "Oscillator"
+  },
+  "output": {
+   "colour": [
+    0,
+    102,
+    127
+   ],
+   "title": "Output"
+  },
+  "pan_steps": {
+   "colour": [
+    50,
+    50,
+    50
+   ],
+   "title": "Pan and steps"
+  },
+  "resonator": {
+   "colour": [
+    127,
+    0,
+    102
+   ],
+   "title": "Resonator"
+  },
+  "source": {
+   "colour": [
+    127,
+    102,
+    0
+   ],
+   "title": "Sample source"
+  },
+  "unison": {
+   "colour": [
+    127,
+    51,
+    0
+   ],
+   "title": "Unison"
+  }
+ },
+ "schemas": {
+  "amp_envelope": "amp_envelope",
+  "band_drive": "band_drive",
+  "base_width": "base_width",
+  "character": "character",
+  "crush": "crush",
+  "echo": "echo",
+  "envelope": "envelope",
+  "eq": "eq",
+  "filter": "filter",
+  "fx-echo.character": "character",
+  "fx-echo.duck": "amp_envelope",
+  "fx-echo.feedback": "echo",
+  "fx-echo.out": "output",
+  "fx-echo.time": "echo",
+  "layer": "layer",
+  "lowline.amp": "amp_envelope",
+  "lowline.character": "character",
+  "lowline.filter": "filter",
+  "lowline.mod": "mod_lfo",
+  "lowline.oscillator": "oscillator",
+  "mod_lfo": "mod_lfo",
+  "oscillator": "oscillator",
+  "output": "output",
+  "pan_steps": "pan_steps",
+  "rawline.amp": "amp_envelope",
+  "rawline.echo": "echo",
+  "rawline.envelope": "envelope",
+  "rawline.eq": "eq",
+  "rawline.filter": "filter",
+  "rawline.mod": "mod_lfo",
+  "rawline.output": "output",
+  "rawline.tone": "oscillator",
+  "rawline.unison": "unison",
+  "resonator": "resonator",
+  "source": "source",
+  "takt.amp": "amp_envelope",
+  "takt.base_width": "base_width",
+  "takt.crush": "crush",
+  "takt.envelope": "envelope",
+  "takt.filter": "filter",
+  "takt.lfo": "mod_lfo",
+  "takt.source": "source",
+  "unison": "unison"
+ },
+ "machines": {
+  "fx-echo": {
+   "time": {
+    "schema": "fx-echo.time",
+    "family": "echo"
+   },
+   "feedback": {
+    "schema": "fx-echo.feedback",
+    "family": "echo"
+   },
+   "character": {
+    "schema": "fx-echo.character",
+    "family": "character"
+   },
+   "duck": {
+    "schema": "fx-echo.duck",
+    "family": "amp_envelope"
+   },
+   "out": {
+    "schema": "fx-echo.out",
+    "family": "output"
+   }
+  },
+  "lowline": {
+   "osc": {
+    "schema": "lowline.oscillator",
+    "family": "oscillator"
+   },
+   "filter": {
+    "schema": "lowline.filter",
+    "family": "filter"
+   },
+   "farbe": {
+    "schema": "lowline.character",
+    "family": "character"
+   },
+   "mod": {
+    "schema": "lowline.mod",
+    "family": "mod_lfo"
+   },
+   "amp": {
+    "schema": "lowline.amp",
+    "family": "amp_envelope"
+   }
+  },
+  "rawline": {
+   "filter": {
+    "schema": "rawline.filter",
+    "family": "filter"
+   },
+   "huelle": {
+    "schema": "rawline.envelope",
+    "family": "envelope"
+   },
+   "output": {
+    "schema": "rawline.output",
+    "family": "output"
+   },
+   "ton": {
+    "schema": "rawline.tone",
+    "family": "oscillator"
+   },
+   "echo": {
+    "schema": "rawline.echo",
+    "family": "echo"
+   },
+   "amp": {
+    "schema": "rawline.amp",
+    "family": "amp_envelope"
+   },
+   "mod1": {
+    "schema": "rawline.mod",
+    "family": "mod_lfo"
+   },
+   "mod2": {
+    "schema": "rawline.mod",
+    "family": "mod_lfo"
+   },
+   "layer": {
+    "schema": "layer",
+    "family": "layer"
+   },
+   "unison": {
+    "schema": "rawline.unison",
+    "family": "unison"
+   },
+   "rest": {
+    "schema": "pan_steps",
+    "family": "pan_steps"
+   },
+   "resonator": {
+    "schema": "resonator",
+    "family": "resonator"
+   },
+   "eq": {
+    "schema": "rawline.eq",
+    "family": "eq"
+   },
+   "low": {
+    "schema": "band_drive",
+    "family": "band_drive"
+   },
+   "mid": {
+    "schema": "band_drive",
+    "family": "band_drive"
+   },
+   "high": {
+    "schema": "band_drive",
+    "family": "band_drive"
+   }
+  },
+  "takt": {
+   "source": {
+    "schema": "takt.source",
+    "family": "source"
+   },
+   "filter": {
+    "schema": "takt.filter",
+    "family": "filter"
+   },
+   "basewidth": {
+    "schema": "takt.base_width",
+    "family": "base_width"
+   },
+   "fenv": {
+    "schema": "takt.envelope",
+    "family": "envelope"
+   },
+   "amp": {
+    "schema": "takt.amp",
+    "family": "amp_envelope"
+   },
+   "fx": {
+    "schema": "takt.crush",
+    "family": "crush"
+   },
+   "lfo1": {
+    "schema": "takt.lfo",
+    "family": "mod_lfo"
+   },
+   "lfo2": {
+    "schema": "takt.lfo",
+    "family": "mod_lfo"
+   },
+   "lfo3": {
+    "schema": "takt.lfo",
+    "family": "mod_lfo"
+   }
+  }
+ }
+}

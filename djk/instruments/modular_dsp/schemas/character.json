@@ -1,0 +1,29 @@
+{
+ "id": "character",
+ "title": "Character",
+ "colour": [
+  0,
+  127,
+  102
+ ],
+ "elements": {
+  "drive": {
+   "label": "Drive mix",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Amount of drive in the voice; the first knob to reach for when the sound is too polite"
+  },
+  "detune": {
+   "label": "Detune",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Detune between the oscillators; small values thicken"
+  },
+  "fm_depth": {
+   "label": "FM depth",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Frequency modulation between the oscillators; adds metallic overtones"
+  }
+ }
+}

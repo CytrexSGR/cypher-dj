@@ -20,7 +20,7 @@
 // /k/hand/frei (source andreas, only that row); the controller's next grip takes it again.
 import type { BereichKontext } from '../../http/router.ts';
 import { alleRacks } from '../../project/model_ids.ts';
-import { BK_KNOPF_VORGABE, bkSlot, BK_LIVE_SLOTS, type Projekt } from '../../project/model.ts';
+import { BK_KNOPF_VORGABE, bkSpuren, BK_LIVE_SLOTS, type Projekt } from '../../project/model.ts';
 
 export const RUHE_MS = 400;
 const ZEILE = /^spur\/([1-9][0-9]?)\/bk\/([1-9][0-9]?)$/;   // the slot range itself is BK_LIVE_SLOTS (spurDerZeile)
@@ -34,9 +34,8 @@ export interface ZurueckZugang {
 
 /** The track (id) of a core row spur/<slot>/bk/<k> in the project, or null (no such bk track, slot beyond the live rows). */
 export function spurDerZeile(p: Projekt, slot: number): { id: string; spur: Projekt['spuren'][number] } | null {
-  const bk = p.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').sort((a, b) => a.nr - b.nr);
-  const s = bk[slot - 1];
-  return s && slot <= BK_LIVE_SLOTS && bkSlot(p, s.id) === slot ? { id: s.id, spur: s } : null;
+  const s = bkSpuren(p)[slot - 1];   // the core numbers the tracks of the playback: a parked track has no slot
+  return s && slot <= BK_LIVE_SLOTS ? { id: s.id, spur: s } : null;
 }
 
 /** True when a lane, a clip envelope or (machine track) an envelope of a cell drives the knob. `zelle` (1..16): only that cell counts (the one a machine track plays or waits
@@ -76,10 +75,11 @@ export class ReglerZurueck {
     if (vorher !== undefined && Math.abs(vorher - wert) < EPS) return;        // a touch without a move, a repeated report
     const alt = this.wartend.get(pfad);
     if (alt) clearTimeout(alt.timer);
+    this.zeigeHand(pfad, wert);
     const timer = setTimeout(() => {
       this.wartend.delete(pfad);
       this.schreibend.set(pfad, (this.schreibend.get(pfad) ?? 0) + 1);
-      this.kette = this.kette.then(() => this.schreibe(pfad, wert)).finally(() => { const n = (this.schreibend.get(pfad) ?? 1) - 1; if (n > 0) this.schreibend.set(pfad, n); else this.schreibend.delete(pfad); }).catch((e) => this.ctx.log({ typ: 'controller_zurueck_fehler', pfad, fehler: (e as Error).message }));
+      this.kette = this.kette.then(() => this.schreibe(pfad, wert)).finally(() => { const n = (this.schreibend.get(pfad) ?? 1) - 1; if (n > 0) this.schreibend.set(pfad, n); else this.schreibend.delete(pfad); this.vergissHand(pfad); }).catch((e) => this.ctx.log({ typ: 'controller_zurueck_fehler', pfad, fehler: (e as Error).message }));
     }, this.ruheMs);
     timer.unref();
     this.wartend.set(pfad, { wert, timer });
@@ -89,7 +89,20 @@ export class ReglerZurueck {
   wartet(pfad: string): boolean { return this.wartend.has(pfad) || this.schreibend.has(pfad); }
 
   /** Forget a waiting value (the project was closed or replaced). */
-  verwirf(): void { for (const w of this.wartend.values()) clearTimeout(w.timer); this.wartend.clear(); }
+  verwirf(): void { for (const [pfad, w] of this.wartend) { clearTimeout(w.timer); this.vergissHand(pfad); } this.wartend.clear(); }
+
+  // A machine knob shows the grip while it moves: the row sounds at once in the core, but the live map (what the page shows and the learn list reads) only learns the value
+  // when the grip rests. Without this the full view and the learn list stand still for the whole grip and then jump.
+  private handZiel(pfad: string): { mw: NonNullable<BereichKontext['maschine']>; id: string; param: string } | null {
+    const m = ZEILE.exec(pfad), mw = this.ctx.maschine, o = this.zugang.offen();
+    if (!m || !mw || !o) return null;
+    const z = spurDerZeile(o.projekt, Number(m[1]));
+    if (!z || !mw.istMaschinenSpur(z.id)) return null;
+    const param = `k${Number(m[2])}`;
+    return laneTreibt(z.spur, param, mw.bearbeiteteZelle(z.id)) ? null : { mw, id: z.id, param };
+  }
+  private zeigeHand(pfad: string, wert: number): void { const h = this.handZiel(pfad); if (h) h.mw.zeigeHand(h.id, h.param, Math.min(1, Math.max(0, wert))); }
+  private vergissHand(pfad: string): void { const h = this.handZiel(pfad); if (h) h.mw.vergissHand(h.id, h.param); }
 
   private async schreibe(pfad: string, wert: number): Promise<void> {
     if (RACK_ZEILE.test(pfad)) return this.schreibeRack(pfad, wert);
@@ -117,7 +130,7 @@ export class ReglerZurueck {
 
   // A machine track: the hand value only; no geraet_param_setzen (the project value of a machine knob is the device value, the sound is the live map).
   private async schreibeMaschine(mw: NonNullable<BereichKontext['maschine']>, pfad: string, o: { slug?: string; projekt: Projekt }, z: { id: string }, param: string, w: number): Promise<void> {
-    const ist = mw.klingenderWert(z.id, param) ?? BK_KNOPF_VORGABE;
+    const ist = mw.klingenderWert(z.id, param, true) ?? BK_KNOPF_VORGABE;   // what sounds, not what the moving grip showed
     if (Math.abs(ist - w) < EPS) return;                                       // an echo of what sounds
     const id = this.ctx.sende('/k/hand/frei', { quelle: 'andreas', pfade: pfad });
     await this.ctx.warteQuittung(id);

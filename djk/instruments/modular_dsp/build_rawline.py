@@ -26,6 +26,7 @@ import pathlib
 import sys
 
 import rawline_vorgaben as V
+from element_fields import beschreibe_panel
 from ausbau import add, kante, knoten, mul
 from bass_parts import _linear, _morph, je_note
 from rawline_parts import HOEHEN_ST_JE_DB, akzent, baender, cutoff_hz, dichte, echo, filter_paar, hoehen, hoehen_faktor, mod_lfo, osz_a, schicht, slide_hz, vca
@@ -244,28 +245,81 @@ def steuer(nr):
     return c
 
 
-# (id, title, page, cols, knobs); the STACK sections mirror `STACK_ABSCHNITTE` and `MOD` of `public/maschine/rawline_stack.js`
-SEKTIONEN = [("osc", "OSCILLATOR", "voice", 2, (1, 17)), ("filter", "FILTER", "voice", 5, (11, 2, 9, 10, 3)),
-             ("accent", "ACCENT", "voice", 4, (4, 5, 14, 15, 6)), ("gate", "GATE", "voice", 4, (12, 13, 16, 26)),
-             ("out", "OUTPUT", "voice", 3, (23, 24, 25)), ("tone", "TONE", "voice", 2, (7, 8)),
-             ("layer", "LAYER", "stack", 3, (18, 19, 20)), ("unison", "UNISON", "stack", 3, (21, 22, 27)),
+# (id, title, page, cols, knobs): the boxes of the RAWLINE housing, in its on-screen order (rawline.css `order`: FILTER, ENVELOPE, OUTPUT, TONE, ECHO,
+# AMP ENVELOPE, MOD 1, MOD 2, LAYER, UNISON, RESONATOR, the EQ graph, the LOW/MID/HIGH drives) and with its knobs (`SEKTIONEN` / `AUSGABE` of
+# `public/maschine/rawline_gehaeuse.js`, `STACK_ABSCHNITTE` / `MOD` of `rawline_stack.js`, the band page of `rawline_bands.js`). The ids are the
+# `data-sektion` of the housing where it has one. "rest" holds what the housing does not show (pan, the two step switches). The box index the learn table
+# reports for a knob is the position of its section here, so the colours of the controller LEDs and of the housing agree.
+SEKTIONEN = [("filter", "FILTER", "voice", 5, (9, 10, 2, 11)), ("huelle", "ENVELOPE", "voice", 4, (3, 4, 5, 12, 13, 14, 15, 16)),
+             ("output", "OUTPUT", "voice", 2, (17, 23)), ("ton", "TONE", "voice", 4, (1, 6, 7, 8)),
              ("echo", "ECHO", "stack", 3, (28, 29, 30, 32, 33, 34)), ("amp", "AMP ENVELOPE", "stack", 3, (35, 36, 37)),
              ("mod1", "MOD 1", "stack", 4, (38, 39, 40, 41, 42, 43, 44)), ("mod2", "MOD 2", "stack", 4, (45, 46, 47, 48, 49, 50, 51)),
-             ("bsetup", "BAND DRIVE", "bands", 4, (52, 53, 54, 55)), ("bdrive", "DRIVE", "bands", 3, (56, 57, 58)),
-             ("bgain", "GAIN", "bands", 3, (59, 60, 61)), ("bsplit", "SPLIT", "bands", 3, (62, 63, 64))]
+             ("layer", "LAYER", "stack", 3, (18, 19, 20)), ("unison", "UNISON", "stack", 3, (21, 22, 27)),
+             ("rest", "PAN AND STEPS", "stack", 3, (24, 25, 26)),
+             ("resonator", "RESONATOR", "bands", 4, (52, 53, 54, 55)), ("eq", "EQ", "bands", 3, (59, 60, 61, 62, 63, 64)),
+             ("low", "LOW", "bands", 1, (56,)), ("mid", "MID", "bands", 1, (57,)), ("high", "HIGH", "bands", 1, (58,))]
 
 
-def panel():
+# The stepped knobs whose housing draws a select (the knobs of `RW_OPTIONEN` that are not a selector on the panel): the long option lists
+SELECT_KNOEPFE = tuple(n for n in sorted(V.OPTIONEN) if len(V.OPTIONEN[n]) > 8)
+# The stepped knobs without scale labels and their stage counts (the stage column of the table): the housing draws them as knobs that snap to stages
+KNOPF_STUFEN = {z[0]: z[8] for z in V.KNOEPFE if z[8] and z[0] not in V.OPTIONEN and z[0] not in (25, 26)}
+
+
+def readout(kid):
+    """How the RAWLINE housing prints the value of knob `kid` on its VOICE page (`readout` of the control, ADR 048; `public/value_einheiten.js`), derived from `FORMAT`:
+    seconds as ms or s, Hz or kHz, signed dB, semitones, cents, a percentage; the plain count of Unison voices and the C/L/R of Pan are the two knobs the format cannot tell."""
+    fmt, unit = FORMAT[kid]
+    return {"unison_voices": "count", "pan": "pan"}.get(kid) or {("percent", None): "percent", ("hz", None): "hz", ("db", None): "db", ("raw", "s"): "time",
+                                                                 ("raw", "st"): "st", ("raw", "ct"): "ct"}[(fmt, unit)]
+
+
+def readout_seite(kid):
+    """The same for a knob of the STACK or BANDS page (`rawline_controls.js` wertText): two decimals by default, a signed whole number for semitones and cents,
+    kHz with two decimals, ms with one, dB with one decimal, the phase in degrees, the LFO rate in Hz (a division name while its sync switch is on)."""
+    if kid in ("layer_tune",):
+        return "st_int"
+    if kid == "layer_detune":
+        return "ct_int"
+    if kid == "unison_voices":
+        return "count"
+    if kid in ("echo_low_cut", "echo_high_cut", "split_low", "split_high"):
+        return "hz_khz2"
+    if kid in ("mod1_rate", "mod2_rate"):
+        return "rate"
+    if kid in ("amp_attack", "amp_decay", "amp_release"):
+        return "time_ms1"
+    if FORMAT[kid][0] == "db":
+        return "db_1dp"
+    if kid in ("mod1_phase", "mod2_phase"):
+        return "degrees"
+    return "plain2"
+
+
+# knob -> the param of the sync switch of its LFO (the rate shows a division name while it is on); the numbers of MOD in `rawline_stack.js`
+SYNCS = {38: "k42", 45: "k49"}
+_SEITE = {n: pg for _, _, pg, _, ns in SEKTIONEN for n in ns}
+# the pan knob sits in the "rest" box of the STACK page but the housing shows it nowhere; it keeps its voice style
+READOUTS = {n: (readout if _SEITE[n] == "voice" or V.KNOEPFE_NR[n][1] == "pan" else readout_seite)(V.KNOEPFE_NR[n][1]) for n in NUMMERN if n not in V.OPTIONEN}
+
+
+def panel(felder=True):
+    """The panel; `felder=False` writes it without the element description fields (ADR 046), as before they existed."""
+    p = _panel()
+    return beschreibe_panel(p, "rawline", {n: z[1] for n, z in V.KNOEPFE_NR.items()}, KNOPF_STUFEN, SELECT_KNOEPFE, readouts=READOUTS, syncs=SYNCS) if felder else p
+
+
+def _panel():
     assert sorted(n for *_, ns in SEKTIONEN for n in ns) == sorted(NUMMERN)
     return {"format": "cypherdj-panel/2", "geraet": {"art": "bk", "graph": NAME}, "title": TITEL, "akzent": "orange",
             "pages": [{"id": "voice", "title": "VOICE"}, {"id": "stack", "title": "STACK"}, {"id": "bands", "title": "BANDS"}],
-            "layout": {"rows": [["osc", "filter", "accent"], ["gate", "out", "tone"], ["layer", "unison", "echo"], ["amp", "mod1", "mod2"],
-                                ["bsetup", "bdrive"], ["bgain", "bsplit"]]},
+            "layout": {"rows": [["filter", "huelle"], ["output", "ton"], ["echo", "amp"], ["mod1", "mod2"], ["layer", "unison", "rest"],
+                                ["resonator", "eq"], ["low", "mid", "high"]]},
             "sections": [{"id": i, "title": t, "page": pg, "cols": c, "controls": [steuer(n) for n in ns]} for i, t, pg, c, ns in SEKTIONEN]}
 
 
-def panel_text():
-    return json.dumps(panel(), indent=1, ensure_ascii=False) + "\n"
+def panel_text(felder=True):
+    return json.dumps(panel(felder), indent=1, ensure_ascii=False) + "\n"
 
 
 def tabelle():
@@ -287,7 +341,7 @@ def main():
     assert len({k["id"] for k in g["knoten"]}) == len(g["knoten"]), "node ids not unique"
     assert {k["nr"] for k in g["knoten"] if k["art"] == "regler"} == set(NUMMERN)
     (HIER / "demos" / f"{NAME}.json").write_text(graph_text())
-    (HIER / "paneele" / f"{NAME}.json").write_text(panel_text())
+    (HIER / "paneele" / f"{NAME}.json").write_text(panel_text("--ohne-felder" not in sys.argv))
     print(NAME, len(g["regler_namen"]), "knobs,", len(g["knoten"]), "nodes,", len(g["kanten"]), "edges")
 
 

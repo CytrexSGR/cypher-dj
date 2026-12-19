@@ -191,3 +191,16 @@ test('locked raster chips are disabled and carry their title in the bar', () => 
   assert.equal(c.disabled, true);
   assert.match(c.title, /finer than the cell step/);
 });
+
+test('STEP KEYS: one key next to REC shows the studio switch and posts the opposite', async () => {
+  const { l, posts, stand } = bau();
+  const sk = () => eins(l.knoten, 'button.al-schritttasten');
+  assert.equal(alle(l.knoten, 'button.al-schritttasten').length, 1);
+  assert.equal(sk().classList.contains('an'), false, 'off by default');
+  sk().click(); await warte();
+  assert.deepEqual(posts.at(-1), ['/maschine/schritt_tasten', { an: true }]);
+  stand.schritt_tasten = true; l.zeichne();
+  assert.equal(sk().classList.contains('an'), true);
+  sk().click(); await warte();
+  assert.deepEqual(posts.at(-1), ['/maschine/schritt_tasten', { an: false }]);
+});

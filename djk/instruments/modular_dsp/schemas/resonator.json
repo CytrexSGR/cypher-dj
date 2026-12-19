@@ -1,0 +1,35 @@
+{
+ "id": "resonator",
+ "title": "Resonator",
+ "colour": [
+  127,
+  0,
+  102
+ ],
+ "elements": {
+  "resonator": {
+   "label": "{box} resonator",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Amount of the tuned resonances added to the signal; adds a ringing, vocal body"
+  },
+  "character": {
+   "label": "{box} character",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Tone of the resonances, from woody to metallic"
+  },
+  "input": {
+   "label": "{box} input",
+   "kind": "continuous",
+   "format": "db",
+   "note": "Level fed into the resonator; raise it to push the resonances harder"
+  },
+  "mix": {
+   "label": "{box} mix",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Blend of the resonator with the dry signal"
+  }
+ }
+}

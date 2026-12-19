@@ -143,3 +143,6 @@ def vorgabe_pos(k):
     """Knob position 0..1 of the default value of the row `k`."""
     _, _, _, lo, hi, log, d, _ = k
     return math.log(d / lo) / math.log(hi / lo) if log else (d - lo) / (hi - lo)
+
+
+# The element description (role, prio, device label) is not here any more: it comes from the box schemas in `schemas/` (ADR 047).

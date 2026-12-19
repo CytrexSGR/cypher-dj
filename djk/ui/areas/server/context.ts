@@ -53,7 +53,9 @@ export function bereichKontext(this: Oberflaeche): BereichKontext {
     projekt: () => this.proj.zugang.offen()?.projekt ?? null,
     maschine: {   // S4: the machine area registers itself at the project access (maschinenWerte); asked at call time, so the order of the areas does not matter
       istMaschinenSpur: (id) => this.proj.zugang.maschinenWerte?.istMaschinenSpur(id) ?? false,
-      klingenderWert: (id, key) => this.proj.zugang.maschinenWerte?.klingenderWert(id, key),
+      klingenderWert: (id, key, ohneHand) => this.proj.zugang.maschinenWerte?.klingenderWert(id, key, ohneHand),
+      zeigeHand: (id, key, wert) => this.proj.zugang.maschinenWerte?.zeigeHand(id, key, wert),
+      vergissHand: (id, key) => this.proj.zugang.maschinenWerte?.vergissHand(id, key),
       bearbeiteteZelle: (id) => this.proj.zugang.maschinenWerte?.bearbeiteteZelle(id),
       schreibeHand: (id, key, wert, q) => this.proj.zugang.maschinenWerte?.schreibeHand(id, key, wert, q) ?? Promise.resolve(false),
     },

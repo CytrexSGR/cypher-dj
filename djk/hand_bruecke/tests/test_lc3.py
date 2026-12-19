@@ -1,6 +1,7 @@
 # Tests of lc3 (Launch Control 3 feedback): which place is the device, what each encoder shows, which bytes go out.
 import re
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -73,6 +74,28 @@ def test_box_colour_lights_encoders_in_rgb():
     assert s[15] == (13, "erz/5 Nine"), "without box: the colour of the group as before"
     m = lc3.nachrichten(s, {})
     assert m[0] == bytes([0xF0, 0x00, 0x20, 0x29, 0x02, 0x16, 0x01, 0x53, 13, 127, 0, 0, 0xF7]), "RGB SysEx, index = the CC"
+
+
+def test_fixed_box_colour_wins_and_the_rank_rule_is_the_fallback():
+    """ADR 047: an assignment with `farbe` (the colour of the schema family of its box) is lit with exactly that colour, whatever the rank of its box."""
+    lernen = {"zuordnungen": [{"pfad": "erz/5/bk/3", "kanal": 16, "nr": 13, "platz": 2, "name": "Cutoff", "box": 1, "familie": "filter", "farbe": [127, 0, 0]},
+                              {"pfad": "erz/5/bk/4", "kanal": 16, "nr": 14, "platz": 2, "name": "Echo", "box": 7, "familie": "echo", "farbe": [0, 0, 127]},
+                              {"pfad": "erz/5/bk/5", "kanal": 16, "nr": 15, "platz": 2, "name": "Echo 2", "box": 9, "familie": "echo", "farbe": [0, 0, 32]},
+                              {"pfad": "erz/5/bk/6", "kanal": 16, "nr": 16, "platz": 2, "name": "Old", "box": 3},
+                              {"pfad": "erz/5/bk/7", "kanal": 16, "nr": 17, "platz": 2, "name": "Bad", "box": 4, "farbe": [128, 0, 0]},
+                              {"pfad": "erz/5/bk/8", "kanal": 16, "nr": 18, "platz": 2, "name": "Bad2", "box": 5, "farbe": "red"}]}
+    s = lc3.soll(lernen, 2)
+    assert s[13] == ((127, 0, 0), "Cutoff") and s[14] == ((0, 0, 127), "Echo") and s[15] == ((0, 0, 32), "Echo 2")
+    raenge = lc3.box_raenge(lernen["zuordnungen"], 2)
+    assert s[16][0] == lc3.BOX_FARBEN[raenge[3] % len(lc3.BOX_FARBEN)], "no `farbe`: the rank of the box, as before ADR 047"
+    assert s[17][0] == lc3.BOX_FARBEN[raenge[4] % len(lc3.BOX_FARBEN)], "an out-of-range colour is ignored"
+    assert s[18][0] == lc3.BOX_FARBEN[raenge[5] % len(lc3.BOX_FARBEN)], "a colour that is no triple is ignored"
+    assert lc3.fixe_farbe({"farbe": [1, 2, 3]}) == (1, 2, 3) and lc3.fixe_farbe({}) is None and lc3.fixe_farbe({"farbe": [True, 0, 0]}) is None
+
+
+def test_buttons_take_the_fixed_colour_too():
+    lernen = {"zuordnungen": [{"pfad": "erz/5/bk/3", "kanal": 1, "nr": 37, "platz": 2, "name": "x", "box": 6, "farbe": [0, 127, 51]}]}
+    assert lc3.soll(lernen, 2)[37] == ((0, 127, 51), None)
 
 
 def test_buttons_box_white_off():
@@ -188,3 +211,150 @@ def test_the_kern_is_told_after_the_values_went_out(monkeypatch):
     assert posted == [(lc3.SEITE + "/controller/stellung", "POST", b'{"stellungen": [{"pfad": "spur/2/bk/11", "wert": 0.5}]}')]
     lc3.melde_stellungen([])
     assert len(posted) == 1, "an empty list is not posted"
+
+
+# ---- recentring of endless encoders (the end clamp) ----
+ENDLOS = {"zuordnungen": [{"pfad": "spur/1/bk/1", "kanal": 16, "nr": 13, "platz": 2, "wert": 0.9, "endlos": True},
+                          {"pfad": "spur/1/bk/2", "kanal": 16, "nr": 14, "platz": 2, "wert": 0.5, "endlos": True},
+                          {"pfad": "strom/1/rack/pitch", "kanal": 16, "nr": 15, "platz": 2, "wert": 0.25},        # not endless: a real position
+                          {"pfad": "spur/1/bk/3", "kanal": 16, "nr": 16, "platz": 2, "endlos": True},               # no value known
+                          {"pfad": "spur/1/bk/4", "kanal": 16, "nr": 17, "platz": 1, "endlos": True}]}              # another place
+
+
+def test_endless_encoders_are_parked_at_the_middle_the_others_get_their_value():
+    assert lc3.werte(ENDLOS, 2) == {13: 64, 14: 64, 15: 32, 16: 64}
+    assert lc3.endlos_pfade(ENDLOS, 2) == {13: "spur/1/bk/1", 14: "spur/1/bk/2", 16: "spur/1/bk/3"}
+
+
+def test_recentre_needed_only_outside_the_band_at_its_edges():
+    e = {13: "spur/1/bk/1"}
+    assert [lc3.mitte_noetig(13, v, e) for v in (0, 15, 16, 64, 111, 112, 127)] == [True, True, False, False, False, True, True]
+    assert lc3.mitte_noetig(14, 127, e) is False, "an encoder that is not endless is never recentred"
+    assert lc3.BAND == (16, 111) and lc3.MITTE == 64
+
+
+def test_after_a_rest_the_encoder_is_parked_and_the_core_is_told_the_same_position():
+    w = lc3.werte(ENDLOS, 2)
+    assert lc3.wert_nachrichten(w, {13: 100, 14: 64}, {13: 50.0}, 100.0)[0] == (13, bytes([0xBF, 13, 64]))
+    assert lc3.wert_nachrichten(w, {13: 64, 14: 64, 15: 32, 16: 64}, {}, 100.0) == [], "already parked: nothing sent"
+    assert lc3.wert_nachrichten(w, {13: 100}, {13: 99.5}, 100.0) == [(14, bytes([0xBF, 14, 64])), (15, bytes([0xBF, 15, 32])), (16, bytes([0xBF, 16, 64]))], "no park while it moves"
+    assert {"pfad": "spur/1/bk/1", "wert": 64 / 127} in lc3.stellungen(ENDLOS, 2, {13: 64})
+
+
+def test_loop_recentres_at_the_band_edge_and_tells_the_core_first(monkeypatch):
+    import test_lc3_track as T
+    ereignisse = []
+    lernen = dict(T.LERNEN, zuordnungen=[{"pfad": "spur/1/bk/1", "kanal": 16, "nr": 13, "platz": 2, "endlos": True}])
+    monkeypatch.setattr(lc3.alsa_seq, "Client", T.FalschesGeraet)
+    monkeypatch.setattr(lc3, "melde_stellungen", lambda liste: ereignisse.append(("stellung", liste)))
+    stop = T.threading.Event()
+    t = T.threading.Thread(target=lc3.lauf, args=(stop, lambda *a: None),
+                           kwargs={"hole": lambda: lernen, "takt": 0.05, "schalte": lambda *a: None, "fokus": lambda: T.FOKUS, "track": lambda r: T.ANTWORT}, daemon=True)
+    t.start()
+    try:
+        assert T.warte(lambda: T.FalschesGeraet.letztes is not None and lc3.daw_modus(True) in T.FalschesGeraet.letztes.gesendet)
+        dev = T.FalschesGeraet.letztes
+        assert T.warte(lambda: bytes([0xBF, 13, 64]) in dev.gesendet), "parked at the start (position unknown)"
+        vor = len(dev.gesendet)
+        dev.fuettere(bytes([0xBF, 13, 111]))   # inside the band: left alone
+        time.sleep(0.3)
+        assert bytes([0xBF, 13, 64]) not in dev.gesendet[vor:]
+        dev.fuettere(bytes([0xBF, 13, 112]))   # outside: recentre
+        assert T.warte(lambda: bytes([0xBF, 13, 64]) in dev.gesendet[vor:])
+    finally:
+        T.beende(stop, t)
+    assert ("stellung", [{"pfad": "spur/1/bk/1", "wert": 64 / 127}]) in ereignisse, "the core is told the same position"
+
+
+# ---- the value as text on the display (ADR 048) ----
+TEXTE = {"zuordnungen": [{"pfad": "spur/1/bk/3", "kanal": 16, "nr": 13, "platz": 2, "name": "Cutoff", "anzeige": "Cutoff", "wert": 0.5, "text": "4.3 kHz"},
+                         {"pfad": "spur/1/bk/4", "kanal": 16, "nr": 14, "platz": 2, "name": "Decay", "anzeige": "Decay", "wert": 0.25, "text": "450 ms"},
+                         {"pfad": "rack/1/m1", "kanal": 16, "nr": 15, "platz": 2, "name": "Macro", "wert": 0.5},               # no text: the number stays
+                         {"pfad": "spur/1/bk/5", "kanal": 16, "nr": 16, "platz": 2, "name": "Empty", "text": "  "},           # blank text: no text
+                         {"pfad": "spur/1/bk/6", "kanal": 16, "nr": 17, "platz": 1, "name": "Other", "text": "1 %"},         # another place
+                         {"pfad": "xfader", "kanal": 1, "nr": 18, "platz": 2, "name": "xfader", "text": "50 %"},              # not an encoder of DAW mode
+                         {"pfad": "deck/1/play", "kanal": 16, "nr": 19, "platz": 2, "art": "taste", "text": "ON"}]}            # a button, not an encoder
+
+
+def sysex(ziel, feld, text):
+    return bytes([0xF0, 0x00, 0x20, 0x29, 0x02, 0x16, 0x06, ziel, feld]) + text.encode() + bytes([0xF7])
+
+
+def konfig(ziel, wert):
+    return bytes([0xF0, 0x00, 0x20, 0x29, 0x02, 0x16, 0x04, ziel, wert, 0xF7])
+
+
+def test_value_texts_only_for_the_encoders_of_the_place_that_carry_one():
+    assert lc3.wert_texte(TEXTE, 2) == {13: "4.3 kHz", 14: "450 ms"}
+    assert lc3.wert_texte(TEXTE, 1) == {17: "1 %"}
+    assert lc3.wert_texte({}, 2) == {}
+    assert lc3.wert_texte({"zuordnungen": [dict(TEXTE["zuordnungen"][0], text=7)]}, 2) == {}, "a text that is no string is no text"
+    zweimal = {"zuordnungen": [TEXTE["zuordnungen"][0], dict(TEXTE["zuordnungen"][0], text=None)]}
+    assert lc3.wert_texte(zweimal, 2) == {}, "the later entry of a CC decides, as soll() does"
+
+
+def test_an_encoder_with_a_text_is_set_up_as_name_plus_text_the_others_keep_the_number():
+    s = lc3.soll(TEXTE, 2)
+    alle = lc3.nachrichten(s, {}, lc3.wert_texte(TEXTE, 2), {})
+    assert konfig(13, 0x41) in alle and sysex(13, 0, "Cutoff") in alle and sysex(13, 1, "4.3 kHz") in alle
+    assert alle.index(konfig(13, 0x41)) < alle.index(sysex(13, 0, "Cutoff")) < alle.index(sysex(13, 1, "4.3 kHz")), "arrangement first, then the fields"
+    assert konfig(14, 0x41) in alle and sysex(14, 1, "450 ms") in alle
+    assert konfig(15, 0x44) in alle and not any(n[:9] == bytes([0xF0, 0, 0x20, 0x29, 2, 0x16, 6, 15, 1]) for n in alle), "no text: arrangement 4, no value field"
+    assert konfig(16, 0x44) in alle, "a blank text is no text"
+    assert len(alle) == 16 + 8 + 2 * 3 + 14 * 2, "16 encoder LEDs and 8 button LEDs, two encoders with config + name + text, 14 with config + name"
+
+
+def test_only_the_value_field_is_sent_when_just_the_text_changed():
+    s = lc3.soll(TEXTE, 2)
+    alt = lc3.wert_texte(TEXTE, 2)
+    neu = {**alt, 13: "4.4 kHz"}
+    assert lc3.nachrichten(s, s, neu, alt) == [sysex(13, 1, "4.4 kHz")]
+    assert lc3.nachrichten(s, s, alt, alt) == []
+    assert lc3.nachrichten(s, s) == [] and lc3.nachrichten(s, s, None, None) == []
+
+
+def test_the_arrangement_follows_the_text_and_the_name_is_sent_again():
+    s = lc3.soll(TEXTE, 2)
+    mit = lc3.wert_texte(TEXTE, 2)
+    ohne = {k: v for k, v in mit.items() if k != 14}
+    weg = lc3.nachrichten(s, s, ohne, mit)
+    assert weg == [konfig(14, 0x44), sysex(14, 0, "Decay")], "the text went: back to the number, the name stays"
+    da = lc3.nachrichten(s, s, mit, ohne)
+    assert da == [konfig(14, 0x41), sysex(14, 0, "Decay"), sysex(14, 1, "450 ms")]
+    umbenannt = dict(s)
+    umbenannt[13] = (s[13][0], "Reso")
+    assert lc3.nachrichten(umbenannt, s, mit, mit) == [konfig(13, 0x41), sysex(13, 0, "Reso"), sysex(13, 1, "4.3 kHz")], "a new name sends the config and both fields"
+
+
+def test_the_value_text_is_cut_to_the_display_and_ascii():
+    t = lc3.anzeige_text(13, 1, "±12 st wie sehr lang geschrieben")
+    assert t[-1] == 0xF7 and len(t) == 9 + lc3.TEXT_MAX + 1 and all(0x20 <= b <= 0x7E for b in t[9:-1])
+
+
+def test_the_loop_asks_faster_after_an_encoder_moved_and_sends_the_text(monkeypatch):
+    import test_lc3_track as T
+    lernen = dict(T.LERNEN, zuordnungen=[{"pfad": "spur/1/bk/1", "kanal": 16, "nr": 13, "platz": 2, "name": "Cutoff", "wert": 0.5, "text": "4.3 kHz"}])
+    monkeypatch.setattr(lc3.alsa_seq, "Client", T.FalschesGeraet)
+    monkeypatch.setattr(lc3, "melde_stellungen", lambda liste: None)
+    runden = []
+
+    def hole():
+        runden.append(time.monotonic())
+        return lernen
+    stop = T.threading.Event()
+    t = T.threading.Thread(target=lc3.lauf, args=(stop, lambda *a: None),
+                           kwargs={"hole": hole, "takt": 1.0, "schalte": lambda *a: None, "fokus": lambda: T.FOKUS, "track": lambda r: T.ANTWORT}, daemon=True)
+    t.start()
+    try:
+        assert T.warte(lambda: T.FalschesGeraet.letztes is not None and sysex(13, 1, "4.3 kHz") in T.FalschesGeraet.letztes.gesendet), "arrangement 1 and its text went out"
+        dev = T.FalschesGeraet.letztes
+        assert konfig(13, 0x41) in dev.gesendet
+        time.sleep(1.1)   # the quiet round is a second
+        vor = len(runden)
+        dev.fuettere(bytes([0xBF, 13, 70]))
+        time.sleep(1.0)
+        assert len(runden) - vor >= 3, "an encoder was turned: the page is asked about every 0.3 s"
+        lernen["zuordnungen"][0]["text"] = "4.4 kHz"
+        assert T.warte(lambda: sysex(13, 1, "4.4 kHz") in dev.gesendet, 2.0), "the new text goes to the value field alone"
+    finally:
+        T.beende(stop, t)

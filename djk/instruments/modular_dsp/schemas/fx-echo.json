@@ -1,0 +1,99 @@
+{
+ "machine": "fx-echo",
+ "schemas": {
+  "fx-echo.time": {
+   "extends": "echo",
+   "hide": ["mix", "feedback", "low_cut", "width", "high_cut"],
+   "override": {
+    "time": {"label": "Time", "steps": 8, "role": "play", "prio": 1, "short": "TIME"}
+   },
+   "add": {
+    "free": {
+     "label": "Free time",
+     "kind": "continuous",
+     "format": "ms",
+     "note": "Delay time in milliseconds; only heard with Time on Free"
+    }
+   }
+  },
+  "fx-echo.feedback": {
+   "extends": "echo",
+   "hide": ["time", "mix", "width"],
+   "override": {
+    "feedback": {"knob": "fb", "label": "Feedback", "role": "play", "prio": 2, "short": "FEEDBACK"},
+    "low_cut": {"knob": "low", "label": "Low cut"},
+    "high_cut": {"knob": "high", "label": "High cut", "role": "play", "prio": 4, "short": "HIGH CUT"}
+   },
+   "add": {
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "format": "db",
+     "note": "Saturation in the feedback path; every repeat gets a little dirtier and denser"
+    }
+   }
+  },
+  "fx-echo.character": {
+   "extends": "character",
+   "hide": ["drive", "detune", "fm_depth"],
+   "add": {
+    "wow": {
+     "label": "Wow",
+     "kind": "continuous",
+     "format": "percent",
+     "note": "Slow tape-style wobble of the delay time; a little makes the repeats breathe"
+    },
+    "pp": {
+     "label": "Ping-pong",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 6,
+     "short": "PING PONG",
+     "note": "Off keeps the repeats centred; on bounces them between left and right"
+    }
+   }
+  },
+  "fx-echo.duck": {
+   "extends": "amp_envelope",
+   "hide": ["attack", "decay", "sustain"],
+   "override": {
+    "release": {"knob": "rel", "label": "Duck release", "format": "ms", "unit": null, "note": "How fast the echo comes back after the dry signal stops; short is pumping, long is a slow swell"}
+   },
+   "add": {
+    "duckamt": {
+     "label": "Duck",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 5,
+     "short": "DUCK",
+     "note": "How far the dry signal pushes the echo down; the repeats stay out of the way of the part and return in its gaps"
+    }
+   }
+  },
+  "fx-echo.out": {
+   "extends": "output",
+   "hide": ["volume", "pan"],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "format": "percent",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Wet level of the echo against the dry signal; raise it before the feedback"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "time": {"schema": "fx-echo.time", "with": ["feedback"]},
+  "feedback": {"schema": "fx-echo.feedback", "with": ["time"]},
+  "character": {"schema": "fx-echo.character"},
+  "duck": {"schema": "fx-echo.duck"},
+  "out": {"schema": "fx-echo.out"}
+ }
+}

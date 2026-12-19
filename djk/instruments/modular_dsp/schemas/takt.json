@@ -1,0 +1,234 @@
+{
+ "machine": "takt",
+ "schemas": {
+  "takt.source": {
+   "extends": "source",
+   "prefix": "",
+   "override": {
+    "mode": {
+     "knob": "src_mode",
+     "steps": 3
+    },
+    "play": {
+     "steps": 4
+    },
+    "tune": {
+     "role": "play",
+     "prio": 6,
+     "short": "TUNE"
+    },
+    "slice": {
+     "steps": 16
+    },
+    "level": {
+     "knob": "src_lvl"
+    }
+   }
+  },
+  "takt.filter": {
+   "extends": "filter",
+   "override": {
+    "cutoff": {
+     "knob": "cut",
+     "prio": 1,
+     "short": "CUTOFF",
+     "format": "hz"
+    },
+    "resonance": {
+     "knob": "reso",
+     "label": "Reso",
+     "prio": 2,
+     "short": "RESO"
+    },
+    "type": {
+     "knob": "f_typ",
+     "label": "Filter",
+     "steps": 6
+    }
+   },
+   "add": {
+    "shape": {
+     "label": "Shape",
+     "kind": "continuous",
+     "knob": "form",
+     "format": "percent",
+     "note": "Shape of the filter response; blends between the circuit's modes"
+    },
+    "env_depth": {
+     "label": "Env depth",
+     "kind": "continuous",
+     "knob": "f_tiefe",
+     "role": "play",
+     "prio": 3,
+     "short": "ENV DEPTH",
+     "format": "percent",
+     "note": "How far the filter envelope moves the cutoff; negative closes the filter on the hit"
+    }
+   }
+  },
+  "takt.base_width": {
+   "extends": "base_width"
+  },
+  "takt.envelope": {
+   "extends": "envelope",
+   "prefix": "f_",
+   "override": {
+    "attack": {
+     "suffix": "a",
+     "label": "F.Attack"
+    },
+    "decay": {
+     "suffix": "d",
+     "label": "F.Decay",
+     "role": "play",
+     "prio": 4,
+     "short": "FILTER DECAY"
+    },
+    "sustain": {
+     "suffix": "s",
+     "label": "F.Sustain"
+    },
+    "release": {
+     "suffix": "r",
+     "label": "F.Release"
+    }
+   }
+  },
+  "takt.amp": {
+   "extends": "amp_envelope",
+   "prefix": "a_",
+   "override": {
+    "attack": {
+     "suffix": "a"
+    },
+    "decay": {
+     "suffix": "d",
+     "role": "play",
+     "prio": 5,
+     "short": "AMP DECAY"
+    },
+    "sustain": {
+     "suffix": "s"
+    },
+    "release": {
+     "suffix": "r"
+    }
+   },
+   "add": {
+    "volume": {
+     "label": "Volume",
+     "kind": "continuous",
+     "knob": "vol",
+     "role": "play",
+     "prio": 8,
+     "short": "VOLUME",
+     "format": "percent",
+     "note": "Level of the track after all processing"
+    },
+    "pan": {
+     "label": "Pan",
+     "kind": "continuous",
+     "knob": "pan",
+     "format": "percent",
+     "note": "Stereo position of the track"
+    },
+    "vel_sens": {
+     "label": "Vel sens",
+     "kind": "continuous",
+     "knob": "vsens",
+     "format": "percent",
+     "note": "How strongly the note velocity changes the level"
+    }
+   }
+  },
+  "takt.crush": {
+   "extends": "crush",
+   "override": {
+    "overdrive": {
+     "role": "play",
+     "prio": 7,
+     "short": "OVERDRIVE"
+    },
+    "od_position": {
+     "steps": 3
+    }
+   }
+  },
+  "takt.lfo": {
+   "extends": "mod_lfo",
+   "box": "LFO",
+   "hide": [
+    "rate",
+    "phase",
+    "sync",
+    "mode"
+   ],
+   "override": {
+    "depth": {
+     "suffix": "tiefe",
+     "label": "{box} Depth"
+    },
+    "shape": {
+     "suffix": "welle",
+     "label": "{box} Wave",
+     "steps": 5
+    },
+    "target": {
+     "suffix": "ziel",
+     "label": "{box} Dest",
+     "steps": 8
+    },
+    "division": {
+     "suffix": "tempo",
+     "label": "{box} Speed",
+     "steps": 8
+    }
+   }
+  }
+ },
+ "boxes": {
+  "source": {
+   "schema": "takt.source"
+  },
+  "filter": {
+   "schema": "takt.filter",
+   "with": [
+    "basewidth",
+    "fenv"
+   ]
+  },
+  "basewidth": {
+   "schema": "takt.base_width",
+   "with": [
+    "filter"
+   ]
+  },
+  "fenv": {
+   "schema": "takt.envelope",
+   "with": [
+    "filter"
+   ]
+  },
+  "amp": {
+   "schema": "takt.amp"
+  },
+  "fx": {
+   "schema": "takt.crush"
+  },
+  "lfo1": {
+   "schema": "takt.lfo",
+   "prefix": "l1_",
+   "box": "LFO 1"
+  },
+  "lfo2": {
+   "schema": "takt.lfo",
+   "prefix": "l2_",
+   "box": "LFO 2"
+  },
+  "lfo3": {
+   "schema": "takt.lfo",
+   "prefix": "l3_",
+   "box": "LFO 3"
+  }
+ }
+}

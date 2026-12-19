@@ -39,10 +39,10 @@ async function aufbau(t) {
   const alt = process.env.CYPHERDJ_BK_ORDNER;
   process.env.CYPHERDJ_BK_ORDNER = bk;
   t.after(() => { if (alt === undefined) delete process.env.CYPHERDJ_BK_ORDNER; else process.env.CYPHERDJ_BK_ORDNER = alt; });
-  const gesendet = [];
+  const gesendet = [], verteilt = [];
   let id = 1000;
   const ctx = { ...z.ctx, sende(adresse, felder) { gesendet.push({ id: ++id, adresse, felder: { ...felder } }); return id; },
-    async warteQuittung() { return { status: 1, grund: '' }; }, kiGestoppt: () => false, quelle: () => 'andreas', verteile: () => {}, log: () => {} };
+    async warteQuittung() { return { status: 1, grund: '' }; }, kiGestoppt: () => false, quelle: () => 'andreas', verteile: (e) => verteilt.push(e), log: () => {} };
   // where the graph of the TAKT voice starts its knobs: knob 7 at 0.35, knob 14 (a selector) at its first step 0, the rest in the middle
   const startwerte = (g) => (g === 'takt-stimme' ? Array.from({ length: 64 }, (_, i) => (i === 6 ? 0.35 : i === 13 ? 0 : 0.5)) : null);
   const roh = maschinenBereich(ctx, z.zugang, { startwerte });
@@ -51,7 +51,9 @@ async function aufbau(t) {
   // the controller side sees the machine through the context, as areas/server/context.ts hands it out (asked at call time)
   const maschine = {
     istMaschinenSpur: (i) => z.zugang.maschinenWerte?.istMaschinenSpur(i) ?? false,
-    klingenderWert: (i, k) => z.zugang.maschinenWerte?.klingenderWert(i, k),
+    klingenderWert: (i, k, o) => z.zugang.maschinenWerte?.klingenderWert(i, k, o),
+    zeigeHand: (i, k, w) => z.zugang.maschinenWerte?.zeigeHand(i, k, w),
+    vergissHand: (i, k) => z.zugang.maschinenWerte?.vergissHand(i, k),
     bearbeiteteZelle: (i) => z.zugang.maschinenWerte?.bearbeiteteZelle(i),
     schreibeHand: (i, k, w, q) => z.zugang.maschinenWerte?.schreibeHand(i, k, w, q) ?? Promise.resolve(false),
   };
@@ -62,7 +64,7 @@ async function aufbau(t) {
   const live = (n, param, wert) => roh.live({ platz: 1, spur: n, param, wert }, 'andreas');
   const zelle = async (n, sl, extra) => { const a = await roh.zelle({ platz: 1, spur: n, slot: sl, zelle: Z(extra) }, 'andreas'); assert.equal(a.code, 200, JSON.stringify(a.j)); };
   const wertWerte = (p) => gesendet.filter((g) => g.adresse === '/k/arr/geraet_wert').map((g) => g.felder).filter((f) => p === undefined || f.param === p);
-  return { ...z, roh, ctx: kctx, gesendet, spuren, slot, zellenEv, live, zelle, wertWerte, maschine };
+  return { ...z, roh, ctx: kctx, gesendet, verteilt, spuren, slot, zellenEv, live, zelle, wertWerte, maschine };
 }
 
 test('wertVon: a machine knob without a device value gives the live value or the start of its graph, not the blind 0.5; a project track is untouched', async (t) => {
@@ -119,6 +121,37 @@ test('a grip on a machine track is geraet_wert plus the live map, never geraet_p
   assert.equal(x.spuren()[1].mzellen[0].regler?.k7, undefined, 'the kit is not written: the page may edit another cell than the one that plays');
   assert.equal(aendern.length, 0, 'no project write at all');
   assert.equal(x.projekt().rev, rev);
+});
+
+test('a grip shows at once: the learn value and the knob event follow every move, the live map and the core only learn it at the rest; then the display stays on what sounds', async (t) => {
+  const x = await aufbau(t);
+  await x.zelle(2, 1);
+  const pfad = `spur/${x.slot(2)}/bk/7`;
+  const werteEv = () => x.verteilt.filter((e) => e.a === 'maschine' && e.f?.werte).map((e) => e.f.werte.k7).filter((v) => v !== undefined);
+  const z = new ReglerZurueck(x.ctx, { offen: () => x.zugang.offen(), aendern: async () => assert.fail('no write through the project access') }, 80);
+  z.ereignis({ pfad, wert: 0.5, halter: 'mensch' });
+  assert.equal(wertVon(x.ctx, pfad, new Map()), 0.5, 'the first move shows at once');
+  await warte(70);
+  z.ereignis({ pfad, wert: 0.62, halter: 'mensch' });
+  assert.equal(wertVon(x.ctx, pfad, new Map()), 0.62, 'the next move shows at once, long before the rest');
+  assert.ok(werteEv().includes(0.5), 'the knob event of the housing follows the grip');
+  assert.deepEqual(x.wertWerte(), [], 'the core live value is written once, when the grip rests');
+  await warte(200);
+  assert.deepEqual(x.wertWerte().map((f) => f.wert), [0.62], 'one write at the rest: the display did not make it an echo of what sounds');
+  assert.equal(wertVon(x.ctx, pfad, new Map()), 0.62, 'after the rest the live map holds it');
+  assert.equal(x.maschine.klingenderWert(x.spuren()[1].id, 'k7', true), 0.62);
+  assert.equal(werteEv().at(-1), 0.62);
+});
+
+test('a grip on a knob a cell lane leads is not shown: the lane drives it', async (t) => {
+  const x = await aufbau(t);
+  await x.zelle(2, 1, { huellkurven: [{ ziel: 'geraet.k1', punkte: [{ beat: 0, wert: 0.2 }, { beat: 2, wert: 0.9 }] }] });
+  x.zellenEv(2, { zelle: 1 });
+  const z = new ReglerZurueck(x.ctx, { offen: () => x.zugang.offen(), aendern: async () => assert.fail('no write') }, 25);
+  const vorher = wertVon(x.ctx, `spur/${x.slot(2)}/bk/1`, new Map());
+  z.ereignis({ pfad: `spur/${x.slot(2)}/bk/1`, wert: 0.75, halter: 'mensch' });
+  assert.equal(wertVon(x.ctx, `spur/${x.slot(2)}/bk/1`, new Map()), vorher);
+  await warte();
 });
 
 test('a grip without a running cell stays live: geraet_wert, no project write', async (t) => {

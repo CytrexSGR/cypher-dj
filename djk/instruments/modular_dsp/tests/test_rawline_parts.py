@@ -851,10 +851,13 @@ def test_echo_max_ms_ist_die_grenze_des_delay_und_die_stack_seite_steht_im_panee
     assert [p["id"] for p in panel["pages"]] == ["voice", "stack", "bands"]
     stack = {s["id"]: [int(c["bind"]["param"][1:]) for c in s["controls"]] for s in panel["sections"] if s["page"] == "stack"}
     assert stack == {"layer": [18, 19, 20], "unison": [21, 22, 27], "echo": [28, 29, 30, 32, 33, 34], "amp": [35, 36, 37],
-                     "mod1": list(range(38, 45)), "mod2": list(range(45, 52))}
+                     "mod1": list(range(38, 45)), "mod2": list(range(45, 52)), "rest": [24, 25, 26]}
     bands = {s["id"]: [int(c["bind"]["param"][1:]) for c in s["controls"]] for s in panel["sections"] if s["page"] == "bands"}
-    assert bands == {"bsetup": [52, 53, 54, 55], "bdrive": [56, 57, 58], "bgain": [59, 60, 61], "bsplit": [62, 63, 64]}
-    assert [7, 8] == next(c for c in [[int(c["bind"]["param"][1:]) for c in s["controls"]] for s in panel["sections"] if s["id"] == "tone"]), "treble and density sit on the voice page (spec 2.7)"
+    assert bands == {"resonator": [52, 53, 54, 55], "eq": [59, 60, 61, 62, 63, 64], "low": [56], "mid": [57], "high": [58]}
+    # the boxes are the boxes of the housing, in its on-screen order (the box index of GET /lernen is the position of the section)
+    folge = [i for r in panel["layout"]["rows"] for i in r]
+    assert folge == ["filter", "huelle", "output", "ton", "echo", "amp", "mod1", "mod2", "layer", "unison", "rest", "resonator", "eq", "low", "mid", "high"]
+    assert [1, 6, 7, 8] == next(c for c in [[int(c["bind"]["param"][1:]) for c in s["controls"]] for s in panel["sections"] if s["id"] == "ton"]), "wave, bass, treble and density are the TONE box of the housing on the voice page"
     assert V.KNOEPFE_NR[35][3] == V.AMP_D19[0] == 0.0005, "the adsr clamps the attack at 0.5 ms"
     assert V.KNOEPFE_NR[17][7] == 1, "transpose is latched"
 

@@ -911,13 +911,32 @@ export const MAX_BK_SPUREN = 32;   // 16 until groove machines K5
 // (a playback rebuild), see bkLive.
 export const BK_LIVE_SLOTS = MAX_BK_SPUREN;
 // Production plan task 9 (D10): the slot of a Baukasten track in the core rows spur/<slot>/bk/<k> is its running number among the tracks with the device bk,
-// in ascending track number (nr), counted from 1, tracks only (a rack member does not count), by device name.
+// in ascending track number (nr), counted from 1, tracks only (a rack member does not count), by device name, over the tracks the playback holds.
 // The core derives the same number from the playback snapshot
 // (Arrangement::tausche, bk_slot_; djk/core/tests/test_arr_bk_controls.cpp case 10 pins the same example). null: not a bk track or unknown id.
+// A track of a live project whose top group no place holds (parked) is left out of the playback (playback.ts, uebersetzeIntern), so the core never sees it
+// and does not count it. `spitze` there is the same walk: the group with no output above `gruppeId`, undefined for no group or a loop.
+export function gruppeGeparkt(projekt: Projekt, gruppeId: string | undefined): boolean {
+  if (projekt.live !== true) return false;
+  const gl = projekt.gruppen ?? [];
+  let spitze: string | undefined;
+  for (let g = gl.find((x) => x.id === gruppeId), n = 0; g && n <= gl.length; n++) {
+    if (!g.ausgang) { spitze = g.id; break; }
+    g = gl.find((x) => x.id === g!.ausgang!.id);
+  }
+  const plaetze: readonly Platz[] = projekt.plaetze ?? [];
+  return spitze !== undefined && !plaetze.some((x) => 'gruppe' in x && x.gruppe === spitze);
+}
+// The slot is counted over the tracks of the playback: a parked track has none (null), and it does not move the slots of the placed tracks behind it.
 export function bkSlot(projekt: Projekt, spurId: string): number | null {
-  const bk = projekt.spuren.filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk').sort((a, b) => a.nr - b.nr);
-  const i = bk.findIndex((s) => s.id === spurId);
+  const i = bkSpuren(projekt).findIndex((s) => s.id === spurId);
   return i < 0 ? null : i + 1;
+}
+// The bk tracks the core numbers, in slot order (slot n is entry n - 1).
+export function bkSpuren(projekt: Projekt): Spur[] {
+  return projekt.spuren
+    .filter((s) => s.geraet?.art === 'intern' && s.geraet.name === 'bk' && !gruppeGeparkt(projekt, s.ausgang?.id))
+    .sort((a, b) => a.nr - b.nr);
 }
 // true: the track is a bk track whose slot has core rows spur/<slot>/bk/<k> (every bk track up to BK_LIVE_SLOTS), so a knob of it can move live.
 export const bkLive = (projekt: Projekt, spurId: string): boolean => {

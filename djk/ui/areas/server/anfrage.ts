@@ -25,6 +25,7 @@ import { pultContainerPfad } from '../../../contract/pult.ts';
 import { stromVonKanal } from '../../../contract/streams.ts';
 import { geraetePanel } from '../../devices_parameter.ts';
 import { listeGraphen, findeGraph, ladePanel } from '../../graphs.ts';
+import { panelFarben } from '../learn/box_farbe.ts';
 import { kanalBelegung } from '../../graph_belegt.ts';
 import { eingebautVonDatei } from '../../graphs_eingebaut.ts';
 import { tonhoeheFeld } from '../../graphs_tonhoehe.ts';
@@ -257,7 +258,8 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       const r = ladePanel(url.searchParams.get('name') ?? '');
       if (!r) return this.json(a, 404, { fehler: 'unbekannt' });
       if (!r.panel) { const g = geraetePanel({ art: 'bk', graph: r.name }); if (g.panel) r.panel = g.panel; }   // no file or a refused one (fehler keeps its problems): the automatic panel
-      return this.json(a, 200, r);
+      const farben = r.panel ? panelFarben(r.name) : {};   // ADR 048: the fixed colour of the box of every knob (additive; absent when no section has a schema)
+      return this.json(a, 200, Object.keys(farben).length ? { ...r, farben } : r);
     } },
     { methode: 'GET', pfad: '/graphen/modulation', schutz: O, handler: (_q, a, url) => {   // modulation slots of one graph file (format baukasten/3), mod_id = 1-based position
       const r = liesModulation(url.searchParams.get('name') ?? '');

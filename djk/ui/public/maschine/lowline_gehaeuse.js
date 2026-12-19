@@ -8,6 +8,7 @@
 // offers one between two stages. A selector of n options writes its position i/(n-1). Locks: a knob marked `lock` is led by points of the pattern (a lane
 // of its own in the cell; the accent switch k25 when a step has an accent), `lock` in its title says so.
 import { el } from '../page_state.js';
+import { bkSpuren } from '../bk_slot.js';
 import { knopf } from '../session/strip.js';
 import { steuerungen, parameterVon, vorgabeK, wertText } from '../panel.js';
 import { diskretWert, diskretIndex } from '../panel_skala.js';
@@ -20,10 +21,17 @@ import { baueLowlineFace, baueZellenSchreiber, bauePlatzVerlauf, LL_BAHNEN, stuf
 import { verlaufTasten, verlaufSchluessel } from './pattern_history.js';
 import { schrittBeats, SCHRITT_VORGABE } from './schritt_grid.js';
 import { baueAufnahmeLeiste, pruefZelle } from './recording_leiste.js';
+import { bauePresetWahl } from './preset_choice.js';
+import { merkeGrundfarben, meldeGehaeuse } from '../ctl_grundfarbe.js';
 
 export const LL_PANEL = 'lowline-stimme';
 const taste = (klasse, text, titel) => { const b = el('button', klasse, text); b.setAttribute('type', 'button'); if (titel) b.title = titel; return b; };
 const EPS = 1e-6;
+/** The learn path of the track without the knob, "spur/<slot>/bk/", the slot as the core numbers it (bk_slot.js: the playback's bk tracks); '' where the core does not list the track. */
+function lernBasis(projekt, spurId) {
+  const i = bkSpuren(projekt).findIndex((s) => s.id === spurId);
+  return i < 0 ? '' : `spur/${i + 1}/bk/`;
+}
 
 const panelHol = new Map();   // panel name -> Promise<{panel, regler} | null>, read once per page load
 /** For tests: forget the cached panels. */
@@ -34,6 +42,7 @@ export function holePanel(name) {
       const r = await fetch(`/graphen/panel?name=${encodeURIComponent(name)}`);
       if (!r.ok) return null;
       const j = await r.json();
+      if (j?.panel) merkeGrundfarben(name, j.farben);   // ADR 048: the fixed colour of every box, shown even when no controller drives it
       return j?.panel ? { panel: j.panel, regler: j.regler ?? {} } : null;
     } catch { panelHol.delete(name); return null; }   // the page server is gone: ask again at the next open
   })());
@@ -46,6 +55,7 @@ const stufenZahl = (c) => (Array.isArray(c.scale?.labels) && c.scale.labels.leng
 export function baueLowlineGehaeuse(slot, ctx) {
   let zu = false, streifenGebaut = false, klangGebaut = false;
   const wurzel = el('div', 'll-gehaeuse');
+  wurzel.dataset.ctlGrund = LL_PANEL;   // the panel whose box colours the housing shows (ctl_farben_stream.js faerbeGehaeuse)
   const kopf = el('div', 'll-kopf'), kopf1 = el('div', 'll-kopf-reihe'), kopf2 = el('div', 'll-kopf-reihe');
   const titel = el('span', 'll-titel', 'LOWLINE'), tempo = el('span', 'll-tempo', '–');
   const raster = el('span', 'll-raster', '1/32'); raster.hidden = true; raster.title = 'Step grid of the edited pattern: 1/32 (GRID in the pattern fields)';   // shown only on a fine cell
@@ -107,6 +117,8 @@ export function baueLowlineGehaeuse(slot, ctx) {
   startTaste.addEventListener('click', () => ctx.sende('/maschine/start', { platz: ctx.platz, muster: mSlot(), spur: 1 }));
   stoppTaste.addEventListener('click', () => ctx.sende('/maschine/stopp', { platz: ctx.platz, spur: 1 }));
   kopf1.append(titel, tempo, raster, bank);
+  const presetWahl = bauePresetWahl({ ctx, nr: () => 1, slots: () => [mSlot(), lauf()?.muster] });   // preset chooser (preset_choice.js)
+  kopf1.insertBefore(presetWahl.knoten, bank);
   undo.addEventListener('click', () => { if (!undo.disabled) hist.zurueck(); });
   redo.addEventListener('click', () => { if (!redo.disabled) hist.vor(); });
   // the play-in bar of the track (recording_leiste.js): REC, ODUB/REPL, UNDO PASS, then UNDO / REDO of the hand edits, the raster, STRENGTH, SWING, START, CLICK
@@ -224,7 +236,7 @@ export function baueLowlineGehaeuse(slot, ctx) {
       }
     }
   }
-  holePanel(LL_PANEL).then((d) => { if (zu || !d || klangGebaut) return; baueKlang(d); zeichneKlang(); });
+  holePanel(LL_PANEL).then((d) => { if (zu || !d || klangGebaut) return; baueKlang(d); zeichneKlang(); meldeGehaeuse(wurzel); });   // the boxes stand now: paint the fixed colours (they may have arrived before)
 
   // ---------- strip and master ----------
   const master = baueKanal(masterSlot, { sende: ctx.sende, platz: ctx.platz, ziel: 'master', melde: ctx.melde, stand: () => stand()?.kanal?.master ?? null });
@@ -236,11 +248,17 @@ export function baueLowlineGehaeuse(slot, ctx) {
     if (zu) return;
     w.abgleich();
     kopf.dataset.ctlSpuren = spur0()?.spur_id ?? '';
+    // the colours of the controller (ctl_farben_stream.js faerbeGehaeuse): the housing names the learn path of its track; a change is painted at once
+    const basis = lernBasis(ctx.projekt?.(), spur0()?.spur_id);
+    if ((wurzel.dataset.ctlBasis ?? '') !== basis) {
+      wurzel.dataset.ctlBasis = basis;
+      try { wurzel.dispatchEvent(new CustomEvent('ctl-gehaeuse', { bubbles: true })); } catch { /* no events here */ }
+    }
     const bpm = ctx.bpm?.();
     tempo.textContent = Number.isFinite(bpm) ? `${Math.round(bpm * 10) / 10} BPM` : '–';
     raster.hidden = !(schrittBeats(w.zelle()) < SCHRITT_VORGABE - EPS);
     const a = aufn(), scharf = a !== null;
-    leiste.zeichne();
+    leiste.zeichne(); presetWahl.zeichne();
     undo.disabled = scharf || !hist.kannZurueck(); redo.disabled = scharf || !hist.kannVor();
     const ans = ansicht(), be = mSlot(), l = lauf();
     bankTasten.forEach((b, i) => {
@@ -259,7 +277,7 @@ export function baueLowlineGehaeuse(slot, ctx) {
   function schliesse() {
     if (zu) return;
     zu = true;
-    leiste.schliesse(); face.schliesse(); streifen.schliesse(); master.schliesse();
+    leiste.schliesse(); presetWahl.schliesse(); face.schliesse(); streifen.schliesse(); master.schliesse();
     wurzel.remove();
   }
   return { zeichne, schliesse, gehalten: () => false };

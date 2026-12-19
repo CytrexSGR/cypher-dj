@@ -280,3 +280,6 @@ select.tk-len { width: 5em; }
 .maschplatz .ma-steuer { gap: 2px; }
 .maschplatz .ma-steuer :is(.tb, button) { padding-inline: 5px; }
 .maschplatz .ma-steuer .ma-raster { gap: 1px; }
+
+/* The controller colours (ctl_farben_stream.js faerbeGehaeuse): the title of a box a controller drives is filled with the LED colour of its box. */
+.tg-gehaeuse [data-ctl-box] > .tk-sektion-name { background: var(--ctl-led); color: var(--ctl-ledtext, #000); padding: 1px 6px; border-radius: 3px; align-self: flex-start; }

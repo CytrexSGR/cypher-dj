@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BEATS_VORGABE, MAX_AUTO_PUNKTE, MAX_FX_PUNKTE, MAX_CLIPS, MAX_NOTEN, MAX_SPUREN, SAMPLERATE, insertParamIndex, istKettenZiel,
   istPluginZiel, sendZielVon,
-  istBlendZiel, blendFader, blendPfad, MAX_KETTEN_LANEN, makroVon, pitchFaktor, rackSicht, wirtSlots, zerlegeKettenZiel,
+  gruppeGeparkt, istBlendZiel, blendFader, blendPfad, MAX_KETTEN_LANEN, makroVon, pitchFaktor, rackSicht, wirtSlots, zerlegeKettenZiel,
   type InsertPoolArt } from './model.ts';
 import { zellBeatsAusFrames } from './scheiben.ts';
 import { schreibeAtomar } from '../atomar.ts';
@@ -692,7 +692,7 @@ function uebersetzeIntern(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
   // left out of the playback; their stored nr values stay as they are (the core accepts gaps)
   const live = p.live === true;
   const spitzeVon = (id: string | undefined): string | undefined => spitze(p, id);
-  const geparkt = (id: string | undefined): boolean => { const t = spitzeVon(id); return live && t !== undefined && platzVonGruppe(p, t) === null; };
+  const geparkt = (id: string | undefined): boolean => gruppeGeparkt(p, id);   // the same rule as bkSlot: the core counts what this playback holds
   const sichtbareReturns = (p.returns ?? []).filter((r) => !(live && returnEigner(p, r) !== undefined && geparkt(returnEigner(p, r))));
   const retNr = new Map(sichtbareReturns.map((r) => [r.id, r.nr]));   // the returns this playback has: send lanes name them by number
   const laneDa = p.harmonie !== undefined;   // plan strand 7, 5.1: tracks that follow the project scale then also follow the lane (head key below)

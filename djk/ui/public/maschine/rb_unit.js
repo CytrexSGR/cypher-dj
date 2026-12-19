@@ -28,6 +28,7 @@ import { RB_BASIS, schritteAusZelle, zelleAusSchritten, setzeSchritt } from './r
 import { schrittBeats, SCHRITT_VORGABE } from './schritt_grid.js';
 import { baueGridWahl, zeigeGrid, gewaehltesGrid, gridWechsel } from './grid_choice.js';
 import { neuerMusterVerlauf, verlaufSchluessel, verlaufTasten } from './pattern_history.js';
+import { bauePresetWahl } from './preset_choice.js';
 import { baueAufnahmeLeiste, geisterSchritte, baueEinzaehler, pruefZelle } from './recording_leiste.js';
 
 const NAMEN = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
@@ -202,7 +203,8 @@ export function baueRbEinheit(slot, ctx, nr) {
   const hinweis = el('p', 'rb-hinweis', HINWEIS); hinweis.hidden = true;
   // three columns: left = bank, STEPS, SHUFFLE, START/STOP; middle = knob row, keyboard step editor, step keys; right = the unit's mixer strip
   const links = el('div', 'rb-spalte rb-spalte-links'), mitte = el('div', 'rb-spalte rb-spalte-mitte'), rechts = el('div', 'rb-spalte rb-spalte-rechts');
-  links.append(kopf, bank, kette.knoten, kopie.kopieren, kopie.leeren, linkeSpalte);
+  const presetWahl = bauePresetWahl({ ctx, nr: () => nr, slots: () => [mSlot(), laufEinheit()?.muster], speichern: false });   // preset chooser (preset_choice.js)
+  links.append(kopf, presetWahl.knoten, bank, kette.knoten, kopie.kopieren, kopie.leeren, linkeSpalte);
   mitte.append(leiste.knoten, knopfReihe, bearbeitReihe, schrittReihe, hinweis);
   const streifen = baueKanal(rechts, { sende: ctx.sende, platz: ctx.platz, ziel: nr, melde: ctx.melde, stand: () => ctx.stand()?.kanal?.[String(nr)] ?? null });
   wurzel.append(links, mitte, rechts);
@@ -450,7 +452,7 @@ export function baueRbEinheit(slot, ctx, nr) {
     akzent.classList.toggle('an', note && cur.akzent); slide.classList.toggle('an', note && cur.slide);
     const scharf = (ctx.stand()?.spuren?.[nr - 1]?.aufnahme ?? null) !== null;
     if (scharf !== recZuletzt) { recZuletzt = scharf; if (scharf) eingabe.an(); else eingabe.aus(); }
-    leiste.zeichne();
+    leiste.zeichne(); presetWahl.zeichne();
     einzaehler.zeige(ctx.stand(), nr);
     undo.disabled = scharf || !verlauf.kannZurueck(vKey()); redo.disabled = scharf || !verlauf.kannVor(vKey());
     lenFeld.disabled = scharf; lenFeld.title = scharf ? 'Stop REC to change the length' : schrittBeats(z) < SCHRITT_VORGABE - 1e-9 ? LEN_TITEL_FEIN : LEN_TITEL;
@@ -483,6 +485,6 @@ export function baueRbEinheit(slot, ctx, nr) {
   beobachter?.observe(schrittSlot);
   return {
     zeichne,
-    schliesse() { zu = true; beobachter?.disconnect(); gitter?.schliesse(); bereichWahl.schliesse(); leiste.schliesse(); eingabe.schliesse(); streifen.schliesse(); if (abo) { abo(); abo = null; } wurzel.remove(); },
+    schliesse() { zu = true; beobachter?.disconnect(); gitter?.schliesse(); bereichWahl.schliesse(); leiste.schliesse(); presetWahl.schliesse(); eingabe.schliesse(); streifen.schliesse(); if (abo) { abo(); abo = null; } wurzel.remove(); },
   };
 }

@@ -10,11 +10,22 @@
 # graph has a panel for it, else B0 <cc> <palette index> of the target's group; dark when free) and per button LED (CC 37..44: box colour,
 # white when learned without a box, dark when free) and one display text per encoder (name of the target, shown by the
 # device together with the value whenever the encoder moves). The learn state comes from the page server (GET /lernen) every second.
+# The value on the display: the device shows 0..127 by itself (arrangement 4). Where the server gives a printed value (`text` of GET /lernen: "450 ms", "4.3 kHz",
+# "+12 st", "1/8.", ADR 048) the encoder is configured as arrangement 1 (name + TEXT value, Programmer's Reference Guide, Display arrangements) and the text goes into
+# field 1, so the display reads "Cutoff / 4.3 kHz" instead of 64. An encoder without text keeps arrangement 4, the number as before. The text is the one the server
+# printed at its last answer, so it follows a turn once the encoder rested and the project holds the value (the display of the number moves with the hand, the text
+# after it); a turned encoder is asked for faster (SCHNELL_S) until the text caught up.
 #
 # Values go back too: the encoders are endless and in absolute mode "if the DAW sends them position information, they automatically pick that up"
 # (reference guide, Absolute and relative encoder modes). GET /lernen carries the current value of a learned knob (`wert`, 0..1); it is sent as the
 # encoder's own CC on channel 16 whenever it differs from what the device holds (what it sent or was sent last) and the encoder has rested for a
 # second. So after a sound preset, a program change (Page buttons) or a mouse move an encoder continues from the real value instead of jumping.
+# Recentring (the end clamp): in DAW mode the device clamps its own encoder position at 0 and 127, while the core reads an endless encoder (`endlos` of GET /lernen)
+# as steps, the delta between two reported values. A device position that sat at an end (stale after a move elsewhere) made every further turn that way a delta of 0:
+# the knob "blocked". So an endless encoder is never left near an end: when its position leaves BAND (16..111) it is sent 64 at once, and after a rest 64 is sent
+# instead of the studio value. Each time the core is told the same position first (POST /controller/stellung 64/127, which sets the core's last raw value to 64,
+# translator.cpp Uebersetzer::stellung), so the next detent (65 or 63) is a clean step of one. A value that is no step (a delta above RESYNC_SPRUNG = 12 in the core)
+# is ignored there: a detent lost in the race is possible, a jump is not. Encoders on targets that need a real position (rack knobs, macros, page targets) keep the value-back above.
 # A program change also puts the program's number and name on the display (GET /controller/fokus).
 # Track left/right step through the last synths that were in front (POST /controller/fokus/schritt, the ring of the page server): a way to a synth without a
 # click on the screen. The display then names the synth for a moment ("SYNTH 2/5", its name, its graph). The CCs of the Track buttons are not measured yet, so
@@ -38,11 +49,16 @@ TASTEN_KANAL = 1
 # The colours of the boxes (panel sections) of a synth on the LEDs, RGB 0..127. The same ten hues in the same order as CTL_FARBEN in
 # djk/ui/public/device_window.js (the device window), but saturated: a pastel that reads well on the screen comes out whitish or bluish on an LED and
 # two of them cannot be told apart (Andreas, 2026-11-18). Order: red, green, yellow, blue, magenta, white, orange, teal, violet, dim white.
-# A colour is given by the RANK of a box among the boxes the place drives right now (the first box of a program is red, the second green ...), so a
-# program always uses the strongest colours; the page ranks the same way. tests/test_lc3.py checks that both lists have the same length.
+# Fallback only (ADR 047): a box with a schema has a FIXED colour per schema family, GET /lernen gives it as `farbe` and box_farbe uses it. Without it a colour
+# is given by the RANK of a box among the boxes the place drives right now (the first box of a program is red, the second green ...); the page ranks the same way. tests/test_lc3.py checks that both lists have the same length.
 BOX_FARBEN = [(127, 0, 0), (0, 127, 0), (127, 90, 0), (0, 0, 127), (127, 0, 60),
               (127, 127, 127), (127, 30, 0), (0, 127, 50), (50, 0, 127), (25, 25, 25)]
+MITTE = 64                              # the position an endless encoder is parked at
+BAND = (16, 111)                        # an endless encoder inside this band is left alone; outside it is sent MITTE at once (47 detents of headroom each way)
 ANZEIGE_BEI_BEWEGUNG = 0x40 | 4         # config byte: show on change (bit 6), arrangement 4 = name + numeric value
+ANZEIGE_MIT_TEXT = 0x40 | 1             # show on change, arrangement 1 = name (field 0) + TEXT value (field 1)
+SCHNELL_S = 0.3                         # the round of the loop while an encoder was moved lately (the text of its value follows the project)
+SCHNELL_BIS_S = 3.0                     # ... this long after the last move
 TEXT_MAX = 18
 RUHE_S = 1.0                            # an encoder that moved within this time is not sent a value (the project stores a grip 400 ms after it rests)
 ANZEIGE_OVERLAY = 54                    # display target: the temporary overlay
@@ -67,8 +83,20 @@ def box_raenge(zuordnungen, platz):
     return {b: i for i, b in enumerate(boxen)}
 
 
+def fixe_farbe(z):
+    """The fixed colour GET /lernen gives an assignment on a box with a schema (`farbe`, RGB 0..127, one colour per schema family, ADR 047), or None."""
+    f = z.get("farbe")
+    if isinstance(f, (list, tuple)) and len(f) == 3 and all(isinstance(c, int) and not isinstance(c, bool) and 0 <= c <= 127 for c in f):
+        return tuple(f)
+    return None
+
+
 def box_farbe(z, raenge):
-    """The RGB colour of the box of assignment `z` (the rank of its `box` among the boxes in use), or None when it has none."""
+    """The RGB colour of the box of assignment `z`: the fixed colour of its schema family when /lernen gives one (ADR 047), else the rank of its `box`
+    among the boxes in use (the fallback for a box without a schema and for a server that does not know the field), or None when it has neither."""
+    fix = fixe_farbe(z)
+    if fix is not None:
+        return fix
     rang = raenge.get(z.get("box")) if isinstance(z.get("box"), int) and not isinstance(z.get("box"), bool) else None
     return None if rang is None else BOX_FARBEN[rang % len(BOX_FARBEN)]
 
@@ -197,6 +225,22 @@ def soll(lernen, platz):
     return aus
 
 
+def wert_texte(lernen, platz):
+    """{encoder CC: printed value} the encoders of `platz` show as TEXT (`text` of GET /lernen, ADR 048): only an encoder whose assignment carries a non-empty text. The
+    same assignment as soll() takes (the last one of a CC); no text, a foreign type or art or another channel: nothing, the display keeps the number."""
+    aus = {}
+    for z in lernen.get("zuordnungen") or []:
+        if z.get("platz", 1) != platz or z.get("kanal") not in (DAW_KANAL, 0) or z.get("nr") not in ENCODER:
+            continue
+        if z.get("typ", "cc") != "cc" or z.get("art", "absolut") != "absolut":
+            continue
+        aus.pop(z["nr"], None)
+        t = z.get("text")
+        if isinstance(t, str) and t.strip():
+            aus[z["nr"]] = t
+    return aus
+
+
 def encoder_wert(daten):
     """(cc, value) of an encoder move the device reports (a CC 13..28, any channel), else None."""
     if len(daten) != 3 or (daten[0] & 0xF0) != 0xB0 or daten[1] not in ENCODER:
@@ -205,16 +249,34 @@ def encoder_wert(daten):
 
 
 def werte(lernen, platz):
-    """{encoder CC: 0..127} from the current values (`wert`, 0..1) of the knobs the encoders of `platz` drive; an entry without a value is left out."""
+    """{encoder CC: 0..127} the encoders of `platz` are to hold: an endless encoder (`endlos`) is parked at MITTE, any other the current value (`wert`, 0..1) of its knob (left out without one)."""
     aus = {}
     for z in lernen.get("zuordnungen") or []:
         w = z.get("wert")
         if z.get("platz", 1) != platz or z.get("kanal") not in (DAW_KANAL, 0) or z.get("nr") not in ENCODER:
             continue
-        if z.get("typ", "cc") != "cc" or z.get("art", "absolut") != "absolut" or isinstance(w, bool) or not isinstance(w, (int, float)):
+        if z.get("typ", "cc") != "cc" or z.get("art", "absolut") != "absolut":
             continue
-        aus[z["nr"]] = max(0, min(127, int(w * 127 + 0.5)))
+        if z.get("endlos") is True:
+            aus[z["nr"]] = MITTE
+        elif not isinstance(w, bool) and isinstance(w, (int, float)):
+            aus[z["nr"]] = max(0, min(127, int(w * 127 + 0.5)))
     return aus
+
+
+def endlos_pfade(lernen, platz):
+    """{encoder CC: target path} of the endless encoders of `platz` (`endlos` of GET /lernen): the ones that are recentred."""
+    aus = {}
+    for z in lernen.get("zuordnungen") or []:
+        if z.get("platz", 1) == platz and z.get("endlos") is True and z.get("kanal") in (DAW_KANAL, 0) and z.get("nr") in ENCODER \
+                and z.get("typ", "cc") == "cc" and z.get("art", "absolut") == "absolut" and isinstance(z.get("pfad"), str):
+            aus[z["nr"]] = z["pfad"]
+    return aus
+
+
+def mitte_noetig(cc, wert, endlos):
+    """Whether the encoder `cc` that just reported `wert` is endless and has left BAND: it must be sent MITTE now."""
+    return cc in endlos and not BAND[0] <= wert <= BAND[1]
 
 
 def stellungen(lernen, platz, gesendet):
@@ -283,19 +345,28 @@ def programm_anzeige(programm):
             anzeige_text(ANZEIGE_OVERLAY, 1, eins), anzeige_text(ANZEIGE_OVERLAY, 2, zwei), anzeige_konfig(ANZEIGE_OVERLAY, ANZEIGE_ZEIGEN)]
 
 
-def nachrichten(neu, alt):
-    """The MIDI messages that turn the device from `alt` into `neu` (both as soll() answers them; alt {} sends everything)."""
+def nachrichten(neu, alt, texte=None, texte_alt=None):
+    """The MIDI messages that turn the device from `alt` into `neu` (both as soll() answers them; alt {} sends everything). `texte` / `texte_alt`: the value texts
+    shown now / sent before (wert_texte()): an encoder with a text is set up as arrangement 1 (name + text), one without as arrangement 4 (name + number); when only the
+    text changed, the value field alone is sent."""
+    texte, texte_alt = texte or {}, texte_alt or {}
     aus = []
     for i in [*ENCODER, *TASTEN]:
-        if neu[i] == alt.get(i):
+        t, t_alt = texte.get(i), texte_alt.get(i)
+        if neu[i] == alt.get(i) and t == t_alt:
             continue
         farbe, text = neu[i]
         if alt.get(i, (None, None))[0] != farbe:
             aus.append(led(i, farbe))
         if text is None:
             continue   # a button has no display
-        aus.append(anzeige_konfig(i, ANZEIGE_BEI_BEWEGUNG))
+        if neu[i] == alt.get(i) and (t is None) == (t_alt is None):
+            aus.append(anzeige_text(i, 1, t))   # the same name and the same arrangement: only the value text moved on
+            continue
+        aus.append(anzeige_konfig(i, ANZEIGE_BEI_BEWEGUNG if t is None else ANZEIGE_MIT_TEXT))
         aus.append(anzeige_text(i, 0, text))
+        if t is not None:
+            aus.append(anzeige_text(i, 1, t))
     return aus
 
 
@@ -315,9 +386,12 @@ def lauf(stop, log, hole=hole_lernen, takt=1.0, schalte=sende_programm, fokus=ho
     aus = seq.port_out("daw")
     ein = seq.port_in("daw_ein")   # the Page buttons are read here (the encoders and numbered buttons go to the kern directly)
     an, gesendet, platz, gemeldet = False, {}, None, set()
+    texte_gesendet = {}   # encoder CC -> the value text the display holds (sent with the names)
     geraet, bewegt, programm = {}, {}, None   # encoder CC -> the value the device holds / the time of its last move; the program shown last
     track_bis = 0.0   # until then the synth name of a Track step is on the display: the program of the new synth waits
+    endlos = [{}]   # {encoder CC: path} of the endless encoders of the place (set every round from GET /lernen; a list so lies() sees the change)
     track_zeigt = False   # the name was put up and the program overlay has not replaced it yet
+    nochmal = False   # resend the full LED table on the next round (set when DAW mode was switched on)
 
     def lies():
         """Reads what the device sent: encoder moves are noted, a Page press steps the program (True then), an unknown control is logged once."""
@@ -327,6 +401,13 @@ def lauf(stop, log, hole=hole_lernen, takt=1.0, schalte=sende_programm, fokus=ho
             e = encoder_wert(daten)
             if e is not None:
                 geraet[e[0]], bewegt[e[0]] = e[1], time.monotonic()
+                if an and platz is not None and mitte_noetig(e[0], e[1], endlos[0]):
+                    try:   # the core first (its last value becomes MITTE), then the device: the detents that follow are steps from MITTE
+                        melde_stellungen([{"pfad": endlos[0][e[0]], "wert": MITTE / 127}])
+                    except (OSError, ValueError) as ex:
+                        log("LC3: position not told to the kern:", ex)
+                    seq.send(aus, bytes([0xB0 | (DAW_KANAL - 1), e[0], MITTE]))
+                    geraet[e[0]] = MITTE
                 continue
             t = track_schritt(daten)
             if t is not None:
@@ -381,21 +462,28 @@ def lauf(stop, log, hole=hole_lernen, takt=1.0, schalte=sende_programm, fokus=ho
                     if an and zustand is not None:
                         seq.send(aus, daw_modus(False))
                         log("LC3: DAW mode off (its DAW port is on no controller place)")
-                    an, gesendet, programm = False, {}, None
+                    an, gesendet, programm, texte_gesendet = False, {}, None, {}
                     geraet.clear()
+                    endlos[0] = {}
                 else:
                     if zustand == "new" or not an:
                         seq.connect_from(ein, GERAET)
                         time.sleep(0.1)   # a fresh subscription needs a moment before the device takes messages
                         seq.send(aus, daw_modus(True))
-                        an, gesendet, programm = True, {}, None
+                        time.sleep(0.3)   # the device drops LED and display messages while it switches into DAW mode
+                        an, gesendet, programm, texte_gesendet = True, {}, None, {}
+                        nochmal = True   # and the whole LED table is sent once more on the next round: the colours stand without a Page press
                         geraet.clear()   # the device may hold anything: every value is sent anew
                         log("LC3: DAW mode on, feedback for controller place", platz)
+                    elif nochmal:
+                        gesendet, texte_gesendet, nochmal = {}, {}, False
+                    endlos[0] = endlos_pfade(lernen, platz)
                     neu = soll(lernen, platz)
-                    for n in nachrichten(neu, gesendet):
+                    texte = wert_texte(lernen, platz)
+                    for n in nachrichten(neu, gesendet, texte, texte_gesendet):
                         seq.send(aus, n)
                         time.sleep(0.002)
-                    gesendet = neu
+                    gesendet, texte_gesendet = neu, texte
                     lies()   # moves that came in while the page server answered
                     neu_gesendet = {}
                     for cc, n in wert_nachrichten(werte(lernen, platz), geraet, bewegt, geholt):
@@ -420,7 +508,9 @@ def lauf(stop, log, hole=hole_lernen, takt=1.0, schalte=sende_programm, fokus=ho
                                 time.sleep(0.002)
                         programm = pr
             # wait for the next round, reading the device meanwhile; a program step starts the next round at once (the LEDs and values follow the new table)
-            ende = time.monotonic() + takt
+            jetzt = time.monotonic()
+            schnell = any(jetzt - t < SCHNELL_BIS_S for t in bewegt.values())   # an encoder was turned lately: its value text follows as soon as the project holds the value
+            ende = jetzt + (min(takt, SCHNELL_S) if schnell else takt)
             while not stop.is_set() and time.monotonic() < ende:
                 if lies():
                     time.sleep(0.15)   # the page server writes the table and the kern loads it

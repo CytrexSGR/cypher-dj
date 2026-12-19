@@ -589,6 +589,26 @@ for f in "$DJK"/instruments/modular_dsp/paneele/*.json; do
 done
 INST_STILL=""
 [ "$INST_N" -gt 0 ] && echo "djk-start: installed $INST_N shipped panels into $BK_ORDNER/panels"
+# panels_gleich REPO_DIR INSTALLED_DIR: one clear line on stderr when an installed panel is not the panel of the repo (a test instance leaves a differing file
+# untouched; the page shows the INSTALLED panel, so the new element description fields of ADR 046 would not reach it). Names the panels, at most six. Returns 0 always.
+panels_gleich() {
+  local repo=$1 inst=$2 f n d="" anzahl=0 fehlt=0
+  for f in "$repo"/*.json; do
+    [ -f "$f" ] || continue
+    n=$(basename "$f")
+    if [ ! -e "$inst/$n" ]; then fehlt=$((fehlt + 1)); continue; fi
+    cmp -s -- "$f" "$inst/$n" && continue
+    anzahl=$((anzahl + 1))
+    [ "$anzahl" -le 6 ] && d="$d ${n%.json}"
+  done
+  [ "$anzahl" -gt 6 ] && d="$d ... (+$((anzahl - 6)))"
+  if [ "$anzahl" -gt 0 ]; then
+    echo "djk-start: WARNING the installed panel differs from the repo panel for $anzahl device(s):$d; the page shows the installed one ($inst; start without an instance, or with --geraete-erneuern in a test instance)" >&2
+  fi
+  [ "$fehlt" -gt 0 ] && echo "djk-start: $fehlt repo panel(s) are not installed in $inst" >&2
+  return 0
+}
+panels_gleich "$DJK/instruments/modular_dsp/paneele" "$BK_ORDNER/panels"
 
 # 2d Instrument categories and descriptions (kategorien.json, read by the page server for GET /graphen): copied next to the panels, same rule as 2b2.
 # The kern reads only top-level *.json of the graph folder, so it goes into panels/ like the panel files.

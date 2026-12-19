@@ -1,0 +1,17 @@
+{
+ "id": "band_drive",
+ "title": "Band drive",
+ "colour": [
+  102,
+  127,
+  0
+ ],
+ "elements": {
+  "drive": {
+   "label": "{box} drive",
+   "kind": "continuous",
+   "format": "db",
+   "note": "Saturation of one band; push the low band for weight, the high band for bite"
+  }
+ }
+}

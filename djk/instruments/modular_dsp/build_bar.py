@@ -26,6 +26,8 @@ import math
 import pathlib
 import sys
 
+from element_fields import beschreibe_panel
+
 NAME = "takt-stimme"
 TITEL = "TAKT voice"
 STIMMEN = 1
@@ -43,58 +45,63 @@ OPT_WAVE = ["Sine", "Triangle", "Saw", "Square", "Random"]
 OPT_DEST = ["Pitch", "Cutoff", "Reso", "Slice", "BR", "Overdrive", "Pan", "Volume"]
 DEST_SCALE = [12, 48, 0.5, 8, 8, 24, 1, 1]       # per destination: semitones, semitones, reso, slices, bits, dB, pan, volume
 
-# (id, name, min, max, log, default, format, unit, page, section, latched, mitte, options)
+# (id, name, min, max, log, default, format, unit, page, section, latched, mitte, options, stages)
 # For a selector `default` is the option index; min/max of the regler are 0 and n - 1.
 K_ROHE = [
-    ("src_mode", "Mode", 0, 2, 0, 0, "raw", None, "src", "source", 0, None, OPT_MODE),
-    ("play", "Play", 0, 3, 0, 0, "raw", None, "src", "source", 0, None, OPT_PLAY),
-    ("tune", "Tune", -36, 36, 0, 0, "raw", "st", "src", "source", 1, None, None),
-    ("fine", "Fine", -100, 100, 0, 0, "raw", "ct", "src", "source", 1, None, None),
-    ("slice", "Slice", 0, 15, 0, 0, "raw", None, "src", "source", 1, None, None),
-    ("repitch", "Repitch", 0.25, 4, 1, 1, "raw", "x", "src", "source", 1, 1, None),
-    ("src_lvl", "Level", 0, 2, 0, 1, "percent", None, "src", "source", 1, None, None),
-    ("f_typ", "Filter", 0, 5, 0, 0, "raw", None, "fltr", "filter", 0, None, OPT_FILTER),
-    ("cut", "Cutoff", 20, 20000, 1, 20000, "hz", None, "fltr", "filter", 0, None, None),
-    ("reso", "Reso", 0, 1, 0, 0, "percent", None, "fltr", "filter", 0, None, None),
-    ("form", "Shape", 0, 1, 0, 0, "percent", None, "fltr", "filter", 1, None, None),
-    ("f_tiefe", "Env depth", -1, 1, 0, 0, "percent", None, "fltr", "filter", 1, 0, None),
-    ("base", "Base", 20, 20000, 1, 20, "hz", None, "fltr", "basewidth", 0, None, None),
-    ("width", "Width", 20, 20000, 1, 20000, "hz", None, "fltr", "basewidth", 0, None, None),
-    ("f_a", "F.Attack", 0.001, 4, 1, 0.001, "raw", "s", "fltr", "fenv", 0, None, None),
-    ("f_d", "F.Decay", 0.001, 4, 1, 0.3, "raw", "s", "fltr", "fenv", 1, None, None),
-    ("f_s", "F.Sustain", 0, 1, 0, 0, "percent", None, "fltr", "fenv", 0, None, None),
-    ("f_r", "F.Release", 0.001, 4, 1, 0.3, "raw", "s", "fltr", "fenv", 0, None, None),
-    ("a_a", "Attack", 0.001, 4, 1, 0.001, "raw", "s", "amp", "amp", 0, None, None),
-    ("a_d", "Decay", 0.001, 8, 1, 1, "raw", "s", "amp", "amp", 1, None, None),
-    ("a_s", "Sustain", 0, 1, 0, 1, "percent", None, "amp", "amp", 0, None, None),
-    ("a_r", "Release", 0.001, 8, 1, 0.3, "raw", "s", "amp", "amp", 0, None, None),
-    ("vol", "Volume", 0, 2, 0, 1, "percent", None, "amp", "amp", 0, None, None),
-    ("pan", "Pan", -1, 1, 0, 0, "percent", None, "amp", "amp", 0, 0, None),
-    ("vsens", "Vel sens", 0, 1, 0, 1, "percent", None, "amp", "amp", 0, None, None),
-    ("br", "Bit reduction", 16, 1, 0, 16, "raw", "bit", "fx", "fx", 1, None, None),
-    ("srr", "SRR", 400, 48000, 1, 48000, "hz", None, "fx", "fx", 1, None, None),
-    ("od", "Overdrive", 0, 36, 0, 0, "raw", "dB", "fx", "fx", 1, None, None),
-    ("od_pos", "OD position", 0, 2, 0, 0, "raw", None, "fx", "fx", 0, None, OPT_ODPOS),
+    ("src_mode", "Mode", 0, 2, 0, 0, "raw", None, "src", "source", 0, None, OPT_MODE, None),
+    ("play", "Play", 0, 3, 0, 0, "raw", None, "src", "source", 0, None, OPT_PLAY, None),
+    ("tune", "Tune", -36, 36, 0, 0, "raw", "st", "src", "source", 1, None, None, None),
+    ("fine", "Fine", -100, 100, 0, 0, "raw", "ct", "src", "source", 1, None, None, None),
+    ("slice", "Slice", 0, 15, 0, 0, "raw", None, "src", "source", 1, None, None, 16),
+    ("repitch", "Repitch", 0.25, 4, 1, 1, "raw", "x", "src", "source", 1, 1, None, None),
+    ("src_lvl", "Level", 0, 2, 0, 1, "percent", None, "src", "source", 1, None, None, None),
+    ("f_typ", "Filter", 0, 5, 0, 0, "raw", None, "fltr", "filter", 0, None, OPT_FILTER, None),
+    ("cut", "Cutoff", 20, 20000, 1, 20000, "hz", None, "fltr", "filter", 0, None, None, None),
+    ("reso", "Reso", 0, 1, 0, 0, "percent", None, "fltr", "filter", 0, None, None, None),
+    ("form", "Shape", 0, 1, 0, 0, "percent", None, "fltr", "filter", 1, None, None, None),
+    ("f_tiefe", "Env depth", -1, 1, 0, 0, "percent", None, "fltr", "filter", 1, 0, None, None),
+    ("base", "Base", 20, 20000, 1, 20, "hz", None, "fltr", "basewidth", 0, None, None, None),
+    ("width", "Width", 20, 20000, 1, 20000, "hz", None, "fltr", "basewidth", 0, None, None, None),
+    ("f_a", "F.Attack", 0.001, 4, 1, 0.001, "raw", "s", "fltr", "fenv", 0, None, None, None),
+    ("f_d", "F.Decay", 0.001, 4, 1, 0.3, "raw", "s", "fltr", "fenv", 1, None, None, None),
+    ("f_s", "F.Sustain", 0, 1, 0, 0, "percent", None, "fltr", "fenv", 0, None, None, None),
+    ("f_r", "F.Release", 0.001, 4, 1, 0.3, "raw", "s", "fltr", "fenv", 0, None, None, None),
+    ("a_a", "Attack", 0.001, 4, 1, 0.001, "raw", "s", "amp", "amp", 0, None, None, None),
+    ("a_d", "Decay", 0.001, 8, 1, 1, "raw", "s", "amp", "amp", 1, None, None, None),
+    ("a_s", "Sustain", 0, 1, 0, 1, "percent", None, "amp", "amp", 0, None, None, None),
+    ("a_r", "Release", 0.001, 8, 1, 0.3, "raw", "s", "amp", "amp", 0, None, None, None),
+    ("vol", "Volume", 0, 2, 0, 1, "percent", None, "amp", "amp", 0, None, None, None),
+    ("pan", "Pan", -1, 1, 0, 0, "percent", None, "amp", "amp", 0, 0, None, None),
+    ("vsens", "Vel sens", 0, 1, 0, 1, "percent", None, "amp", "amp", 0, None, None, None),
+    ("br", "Bit reduction", 16, 1, 0, 16, "raw", "bit", "fx", "fx", 1, None, None, None),
+    ("srr", "SRR", 400, 48000, 1, 48000, "hz", None, "fx", "fx", 1, None, None, None),
+    ("od", "Overdrive", 0, 36, 0, 0, "raw", "dB", "fx", "fx", 1, None, None, None),
+    ("od_pos", "OD position", 0, 2, 0, 0, "raw", None, "fx", "fx", 0, None, OPT_ODPOS, None),
 ]
 for _i in (1, 2, 3):
     K_ROHE += [
-        (f"l{_i}_tempo", f"LFO {_i} Speed", 0, 7, 0, 3, "raw", None, "mod", f"lfo{_i}", 0, None, OPT_SPEED),
-        (f"l{_i}_welle", f"LFO {_i} Wave", 0, 4, 0, 0, "raw", None, "mod", f"lfo{_i}", 0, None, OPT_WAVE),
-        (f"l{_i}_ziel", f"LFO {_i} Dest", 0, 7, 0, 1, "raw", None, "mod", f"lfo{_i}", 0, None, OPT_DEST),
-        (f"l{_i}_tiefe", f"LFO {_i} Depth", -1, 1, 0, 0, "percent", None, "mod", f"lfo{_i}", 0, 0, None),
+        (f"l{_i}_tempo", f"LFO {_i} Speed", 0, 7, 0, 3, "raw", None, "mod", f"lfo{_i}", 0, None, OPT_SPEED, None),
+        (f"l{_i}_welle", f"LFO {_i} Wave", 0, 4, 0, 0, "raw", None, "mod", f"lfo{_i}", 0, None, OPT_WAVE, None),
+        (f"l{_i}_ziel", f"LFO {_i} Dest", 0, 7, 0, 1, "raw", None, "mod", f"lfo{_i}", 0, None, OPT_DEST, None),
+        (f"l{_i}_tiefe", f"LFO {_i} Depth", -1, 1, 0, 0, "percent", None, "mod", f"lfo{_i}", 0, 0, None, None),
     ]
 K_ROHE += [
-    ("cut_lock", "Cutoff lock", -48, 48, 0, 0, "raw", "st", None, None, 1, 0, None),
-    ("reso_lock", "Reso lock", -1, 1, 0, 0, "percent", None, None, None, 1, 0, None),
-    ("vol_lock", "Volume lock", 0, 2, 0, 1, "percent", None, None, None, 1, 1, None),
-    ("pan_lock", "Pan lock", -1, 1, 0, 0, "percent", None, None, None, 1, 0, None),
+    ("cut_lock", "Cutoff lock", -48, 48, 0, 0, "raw", "st", None, None, 1, 0, None, None),
+    ("reso_lock", "Reso lock", -1, 1, 0, 0, "percent", None, None, None, 1, 0, None, None),
+    ("vol_lock", "Volume lock", 0, 2, 0, 1, "percent", None, None, None, 1, 1, None, None),
+    ("pan_lock", "Pan lock", -1, 1, 0, 0, "percent", None, None, None, 1, 0, None, None),
 ]
-K = [(i + 1, *k) for i, k in enumerate(K_ROHE)]   # (nr, id, name, min, max, log, default, format, unit, page, section, latched, mitte, options)
+K = [(i + 1, *k) for i, k in enumerate(K_ROHE)]   # (nr, id, name, min, max, log, default, format, unit, page, section, latched, mitte, options, stages)
 KK = {k[1]: k for k in K}
 RASTEND = {3, 4, 5, 6, 7, 11, 12, 16, 20, 26, 27, 28, 42, 43, 44, 45}
 assert len(K) == 45 and len(KK) == 45
 assert {k[0] for k in K if k[11]} == RASTEND, "latched set differs from the plan"
 assert all(len(k[2]) <= 24 for k in K)
+# The stage column: a knob the ENGINE steps (only Slice: the sampler rounds the slice index) has one stage per integer of its range (value i / (N - 1) of the stage i), a
+# selector's stages are its options. Tune and Bit reduction look like integer ranges but the engine takes them as real numbers (takt.rs adds `tune` unrounded, krume takes real bits),
+# so they get no stages: a description must not state a grid the sound does not have.
+assert all(k[14] == int(abs(k[4] - k[3])) + 1 and not k[13] for k in K if k[14]), "stage column differs from the range"
+STUFEN = {k[0]: k[14] for k in K if k[14]}                  # knob number -> stage count of the stepped knobs that have no option list
 
 
 def vorgabe(k):
@@ -147,7 +154,7 @@ def graph():
         return wahl(id, 2, x, [0, 1], norm=1, modus=1)
 
     n("note", "note")
-    for nr, kid, name, lo, hi, log, d, fmt, unit, page, sec, rastet, mitte, opt in K:
+    for nr, kid, name, lo, hi, log, d, fmt, unit, page, sec, rastet, mitte, opt, stufen in K:
         w = dict(id=f"k_{kid}", art="regler", nr=nr, min=lo, max=hi)
         if opt:
             w["min"], w["max"] = 0, len(opt) - 1
@@ -279,7 +286,7 @@ def graph_leicht(g):
 
 # ---- panel -----------------------------------------------------------------------------------------------------------------
 def steuer(kk):
-    nr, kid, name, lo, hi, log, d, fmt, unit, page, sec, rastet, mitte, opt = kk
+    nr, kid, name, lo, hi, log, d, fmt, unit, page, sec, rastet, mitte, opt, stufen = kk
     if opt:
         return {"id": f"c{nr}", "type": "selector", "label": name, "bind": {"param": f"k{nr}"}, "options": opt, "default": int(d)}
     c = {"id": f"c{nr}", "type": "knob", "label": name, "bind": {"param": f"k{nr}"}, "format": fmt}
@@ -291,7 +298,15 @@ def steuer(kk):
     return c
 
 
-def panel():
+# Element description (ADR 046, ADR 047): role, prio, device labels and the boxes that belong together come from `schemas/takt.json`; the stage counts of
+# the stepped knobs without an option list (Slice, Bit reduction, Tune) come from the stage column of `K`.
+def panel(felder=True):
+    """The panel; `felder=False` writes it without the element description fields, as before they existed."""
+    p = _panel()
+    return beschreibe_panel(p, "takt", {x[0]: x[1] for x in K}, STUFEN) if felder else p
+
+
+def _panel():
     titel = {"source": "SOURCE", "filter": "FILTER", "basewidth": "BASE-WIDTH", "fenv": "FILTER ENV", "amp": "AMP", "fx": "FX",
              "lfo1": "LFO 1", "lfo2": "LFO 2", "lfo3": "LFO 3"}
     spalten = {"source": 4, "filter": 4, "basewidth": 2, "fenv": 4, "amp": 4, "fx": 4, "lfo1": 4, "lfo2": 4, "lfo3": 4}
@@ -320,7 +335,7 @@ def schreibe_graph(pfad, g):
 
 def tabelle():
     z = ["| Knob | Id | Name | Range | Default | Latched |", "|---|---|---|---|---|---|"]
-    for nr, kid, name, lo, hi, log, d, fmt, unit, page, sec, rastet, mitte, opt in K:
+    for nr, kid, name, lo, hi, log, d, fmt, unit, page, sec, rastet, mitte, opt, stufen in K:
         bereich = " / ".join(opt) if opt else f"{lo} .. {hi}{' ' + unit if unit else ''}{' log' if log else ''}"
         z.append(f"| {nr} | {kid} | {name} | {bereich} | {opt[int(d)] if opt else d} | {'L' if rastet else ''} |")
     return "\n".join(z)
@@ -347,7 +362,7 @@ def main():
         print("light", len(graph_leicht(g)["knoten"]), "nodes")
         return
     schreibe_graph(HIER / "demos" / f"{NAME}.json", graph_leicht(g))
-    (HIER / "paneele" / f"{NAME}.json").write_text(json.dumps(panel(), indent=1, ensure_ascii=False) + "\n")
+    (HIER / "paneele" / f"{NAME}.json").write_text(json.dumps(panel("--ohne-felder" not in sys.argv), indent=1, ensure_ascii=False) + "\n")
     leicht = graph_leicht(g)
     print(g["name"], len(g["regler_namen"]), "knobs,", len(leicht["knoten"]), "nodes,", len(leicht["kanten"]), "edges")
 

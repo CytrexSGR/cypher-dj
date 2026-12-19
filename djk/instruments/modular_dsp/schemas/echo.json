@@ -1,0 +1,47 @@
+{
+ "id": "echo",
+ "title": "Echo",
+ "colour": [
+  0,
+  0,
+  127
+ ],
+ "elements": {
+  "time": {
+   "label": "{box} time",
+   "kind": "stages",
+   "display": "select",
+   "note": "Delay time in musical steps; pick a division that sits against the groove"
+  },
+  "mix": {
+   "label": "{box} mix",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Wet level of the echo; raise it before the feedback"
+  },
+  "feedback": {
+   "label": "{box} feedback",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "How many repeats follow; near the top the tail grows into a wash"
+  },
+  "low_cut": {
+   "label": "{box} low cut",
+   "kind": "continuous",
+   "format": "hz",
+   "note": "High-pass in the feedback path; keeps the repeats from muddying the bass"
+  },
+  "width": {
+   "label": "{box} width",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Stereo spread of the repeats; zero is mono, full ping-pongs"
+  },
+  "high_cut": {
+   "label": "{box} high cut",
+   "kind": "continuous",
+   "format": "hz",
+   "note": "Low-pass in the feedback path; darker values make the repeats fall back in the mix"
+  }
+ }
+}

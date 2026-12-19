@@ -7,7 +7,7 @@ every change it makes to a project is one undo step. You keep the last word.
 Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), since 19 September 2026. See
 [Who builds it](#who-builds-it).
 
-> **Status: 1.1.1** (19 December 2026). It runs on Linux with PipeWire. Before the release the package was installed from
+> **Status: 1.2.0** (19 December 2026). It runs on Linux with PipeWire. Before the release the package was installed from
 > scratch on a fresh machine of Ubuntu 24.04 and of 26.04 and started there: demo, sound from Strudel, RB-338 and a Baukasten
 > instrument, the tour through the agent tools, stop (without a real audio device). The studio itself is used on one machine.
 > Details and limits: [Known limits](#known-limits).

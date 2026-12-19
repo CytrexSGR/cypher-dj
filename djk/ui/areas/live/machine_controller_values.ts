@@ -18,6 +18,7 @@ export interface MaschinenWerteHost {
   spiegel(id: string): Spiegel | undefined;
   live(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort>;   // the same route as POST /maschine/live
   log(o: Record<string, unknown>): void;
+  zeige(platz: PlatzNr, nr: number, s: Spur, werte: Record<string, number>): void;   // the event {platz, spur, werte} of the knob display
   startwerte?(graph: string): number[] | null;    // absent = graph_startwerte.ts
 }
 
@@ -44,11 +45,24 @@ function startwert(h: MaschinenWerteHost, s: Spur, key: string): number | undefi
 export function maschinenWerteFuer(h: MaschinenWerteHost): MaschinenWerte {
   return {
     istMaschinenSpur: (id) => maschinenSpur(h, id) !== null,
-    klingenderWert: (id, key) => {
+    klingenderWert: (id, key, ohneHand = false) => {
       const x = maschinenSpur(h, id);
       if (!x) return undefined;
-      const w = klingenderWert(h.werte, h.bereich(), x.s, key, h.spiegel(id)?.zelle ?? 0, x.e.m.perform);
+      const w = klingenderWert(h.werte, h.bereich(), x.s, key, h.spiegel(id)?.zelle ?? 0, x.e.m.perform, ohneHand);
       return w ?? startwert(h, x.s, key);   // nothing sounds from a hand, a kit or the device: the knob stands where its graph starts (as the housing draws it)
+    },
+    zeigeHand: (id, key, wert) => {
+      const x = maschinenSpur(h, id);
+      if (!x) return;
+      h.werte.setzeHand(h.bereich(), x.s, key, wert);
+      h.zeige(x.platz, x.nr, x.s, { [key]: wert });
+    },
+    vergissHand: (id, key) => {
+      const x = maschinenSpur(h, id);
+      if (!x || h.werte.handWert(h.bereich(), x.s, key) === undefined) return;
+      h.werte.loescheHand(h.bereich(), x.s, key);
+      const w = klingenderWert(h.werte, h.bereich(), x.s, key, h.spiegel(id)?.zelle ?? 0, x.e.m.perform);
+      if (w !== undefined) h.zeige(x.platz, x.nr, x.s, { [key]: w });   // the display goes back to what sounds
     },
     bearbeiteteZelle: (id) => {
       if (!maschinenSpur(h, id)) return undefined;

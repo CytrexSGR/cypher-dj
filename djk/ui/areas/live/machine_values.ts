@@ -13,7 +13,12 @@ export interface MaschinenWerte {
   istMaschinenSpur(spurId: string): boolean;
   /** The value that sounds now: live value, else the kit of the running cell, else the device value, else where the graph of the track starts the knob (panel default, as the housing
    *  draws it); undefined for a track that is no machine track or whose graph is unknown. */
-  klingenderWert(spurId: string, key: string): number | undefined;
+  klingenderWert(spurId: string, key: string, ohneHand?: boolean): number | undefined;   // ohneHand: not the value a moving grip shows (see zeigeHand)
+  /** A controller grip moves the knob: show `wert` at once (stand `werte`, event, klingenderWert) without touching the core or the live map; the grip's own write
+   *  at rest (schreibeHand) makes it sound for good. No machine track: nothing. */
+  zeigeHand(spurId: string, key: string, wert: number): void;
+  /** The grip's write is done or given up: the knob shows what sounds again (the live value, the kit). */
+  vergissHand(spurId: string, key: string): void;
   /** The cell a controller grip edits: the one the track waits for, else the one it plays (1..16); 0 when it plays nothing, undefined for a track that is no machine track. */
   bearbeiteteZelle(spurId: string): number | undefined;
   /** A hand value like a housing knob: /k/arr/geraet_wert plus the live map and the event (no project write). false: refused or no machine track. */
@@ -43,7 +48,19 @@ export class WerteKarte {
     m.set(key, { wert, geraet: geraetWerte(s)[key] });
   }
 
-  loesche(): void { this.karte.clear(); }
+  loesche(): void { this.karte.clear(); this.hand.clear(); }
+
+  // The value a controller grip shows while it moves (the core already sounds it through its row; the live map only learns it when the grip rests). Display only:
+  // klingenderWert and lies show it, the live map and the core are not touched. Dropped when the rest write is done or given up.
+  private readonly hand = new Map<string, Map<string, number>>();
+  setzeHand(bereich: string, s: Spur, key: string, wert: number): void {
+    const k = schluessel(bereich, s.id);
+    let m = this.hand.get(k);
+    if (!m) { m = new Map(); this.hand.set(k, m); }
+    m.set(key, wert);
+  }
+  loescheHand(bereich: string, s: Spur, key: string): void { this.hand.get(schluessel(bereich, s.id))?.delete(key); }
+  handWert(bereich: string, s: Spur, key: string): number | undefined { return this.hand.get(schluessel(bereich, s.id))?.get(key); }
 
   // the live value of one key that is still valid (written against the device value the track has now), else undefined
   live(bereich: string, s: Spur, key: string): number | undefined {
@@ -89,13 +106,16 @@ export class WerteKarte {
     }
     for (const key of Object.keys(geraet)) aus[key] = geraet[key];
     for (const key of live?.keys() ?? []) { const w = gueltig(key); if (w !== undefined) aus[key] = w; }
+    for (const [key, w] of this.hand.get(schluessel(bereich, s.id)) ?? []) aus[key] = w;   // a controller grip that has not rested yet shows at once
     return aus;
   }
 }
 
 /** The value of one knob that sounds on a machine track: the live value, else the kit of the cell that runs (`zelle` 1..16, 0 or a perform machine: none), else the device value.
  *  undefined when none of them knows the key (the caller takes the default of the knob). */
-export function klingenderWert(karte: WerteKarte, bereich: string, s: Spur, key: string, zelle: number, perform = false): number | undefined {
+export function klingenderWert(karte: WerteKarte, bereich: string, s: Spur, key: string, zelle: number, perform = false, ohneHand = false): number | undefined {
+  const hand = ohneHand ? undefined : karte.handWert(bereich, s, key);
+  if (hand !== undefined) return hand;
   const live = karte.live(bereich, s, key);
   if (live !== undefined) return live;
   const kit = !perform && zelle > 0 ? s.mzellen?.[zelle - 1]?.regler?.[key] : undefined;

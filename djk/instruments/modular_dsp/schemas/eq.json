@@ -1,0 +1,47 @@
+{
+ "id": "eq",
+ "title": "Equaliser",
+ "colour": [
+  127,
+  127,
+  127
+ ],
+ "elements": {
+  "low_gain": {
+   "label": "Low gain",
+   "kind": "continuous",
+   "format": "db",
+   "note": "Level of the low band; cut to open the mix, lift for weight"
+  },
+  "mid_gain": {
+   "label": "Mid gain",
+   "kind": "continuous",
+   "format": "db",
+   "note": "Level of the mid band; the body and the honk of the voice"
+  },
+  "high_gain": {
+   "label": "High gain",
+   "kind": "continuous",
+   "format": "db",
+   "note": "Level of the high band; air and edge"
+  },
+  "split_low": {
+   "label": "Split low",
+   "kind": "continuous",
+   "format": "hz",
+   "note": "Where the low band ends and the mid band begins"
+  },
+  "split_high": {
+   "label": "Split high",
+   "kind": "continuous",
+   "format": "hz",
+   "note": "Where the mid band ends and the high band begins"
+  },
+  "solo": {
+   "label": "Band solo",
+   "kind": "stages",
+   "display": "select",
+   "note": "Listen to one band alone to find what it holds; return to all before saving"
+  }
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "id": "pan_steps",
+ "title": "Pan and steps",
+ "colour": [
+  50,
+  50,
+  50
+ ],
+ "elements": {
+  "pan": {
+   "label": "Pan",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Stereo position of the voice"
+  },
+  "accent_step": {
+   "label": "Accent step",
+   "kind": "switch",
+   "note": "Switch: the pattern step that is being edited carries an accent"
+  },
+  "slide_step": {
+   "label": "Slide step",
+   "kind": "switch",
+   "note": "Switch: the pattern step that is being edited slides into the next note"
+  }
+ }
+}

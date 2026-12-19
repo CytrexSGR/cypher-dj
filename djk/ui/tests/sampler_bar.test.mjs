@@ -14,7 +14,9 @@ import { main as erneuernMain } from '../tool/bar_erneuern.ts';
 import { TAKT_BASIS, erneuereTaktGraphen, schreibeTakt, taktGraph, taktName, taktPanel } from '../sampler/bar.ts';
 
 // sha256 of paneele/takt-stimme.json: the light voice keeps the knobs, so the panel does not change
-const PANEL_SHA = '8964fa0a842d7f51962cd3093c58d448f0b9138b890e567f58a42936ac51adef';
+// 2026-12-19 (ADR 046): the panel carries the optional element description fields now; the sha before was 8964fa0a842d7f51962cd3093c58d448f0b9138b890e567f58a42936ac51adef
+// 2026-12-19 ADR 047: the panel gained the section field 'schema', the control field 'note' and the Slice stages (was abd1de96…).
+const PANEL_SHA = '8069c69181326823d1609ed5542e2a1bd95604f05ae8fc7ab8d9592ede98d67f';
 const wurzeln = [];
 function neueDirs() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'takt-t3-'));

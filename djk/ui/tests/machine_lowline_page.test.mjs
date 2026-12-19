@@ -249,6 +249,7 @@ test('the pop-up of a lowline machine holds the housing', async () => {
   const panel = attrappe.body.querySelectorAll('.ma-panel')[0];
   assert.ok(panel, 'the pop-up is open');
   assert.equal(panel.querySelectorAll('.ll-gehaeuse').length, 1);
+  assert.equal(panel.querySelectorAll('.ll-gehaeuse')[0].dataset.ctlGrund, 'lowline-stimme', 'the housing names its panel: the fixed box colours show without a controller (ADR 048)');
   assert.equal(panel.querySelectorAll('.ma-face-text').length, 0, 'no placeholder');
   panel.querySelectorAll('button.ma-zu')[0].click();
 });

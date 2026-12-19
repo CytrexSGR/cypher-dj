@@ -1,0 +1,47 @@
+{
+ "_zweck": "The ONE exception table of the controller presets (ADR 046). build_pages.py and the tests controller_werk_vollstaendig and maschinen_quer read it; there is no other list of exceptions. Every entry has a reason and a date; ohne_programm is {graph: {knob number: {grund, seit}}}; launchkey_programmname is {graph: {name, grund, seit}}: the program name of a generated Launchkey preset when it differs from the default PLAY KNOBS.",
+ "hand_gepflegt": {
+  "synth-kraken": {
+   "grund": "The program order follows the cabinet reading order (West/Gate/Route before Filter/Env); a knob missing there is added by hand (10406f7d5). No run overwrites the file.",
+   "seit": "2026-11-21"
+  },
+  "rawline-stimme": {
+   "grund": "PLAY / STACK / MOD / BANDS: one program per use of the machine, the boxes are those of the housing. No run overwrites the file.",
+   "seit": "2026-12-19"
+  },
+  "lowline-stimme": {
+   "grund": "OSCILLATOR, FILTER, COLOUR, MOD on the first program (the acid knobs on the top row), AMP on the second. No run overwrites the file.",
+   "seit": "2026-12-19"
+  }
+ },
+ "hand_gesperrt": {
+  "lowline-stimme": {
+   "knoepfe": [25],
+   "grund": "k25 (the accent switch) is led by the steps; lowline_gehaeuse.js marks it as not hand-operable, so it gets no encoder or button.",
+   "seit": "2026-12-16"
+  },
+  "rawline-stimme": {
+   "knoepfe": [25, 26],
+   "grund": "k25 and k26 (the accent step and the slide step) are led by the steps; the housing draws no hand control for them, so they get no encoder or button.",
+   "seit": "2026-12-19"
+  }
+ },
+ "ohne_programm": {},
+ "launchkey_programmname": {
+  "rawline-stimme": {
+   "name": "ACID KNOBS",
+   "grund": "The program of the Launchkey preset keeps the name the accepted preset had; the generator's default is PLAY KNOBS.",
+   "seit": "2026-12-19"
+  },
+  "lowline-stimme": {
+   "name": "ACID KNOBS",
+   "grund": "The program of the Launchkey preset keeps the name the accepted preset had; the generator's default is PLAY KNOBS.",
+   "seit": "2026-12-19"
+  },
+  "takt-stimme": {
+   "name": "TAKT KNOBS",
+   "grund": "The program of the Launchkey preset keeps the name the accepted preset had; the generator's default is PLAY KNOBS.",
+   "seit": "2026-12-19"
+  }
+ }
+}

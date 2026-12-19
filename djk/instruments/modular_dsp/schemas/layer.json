@@ -1,0 +1,31 @@
+{
+ "id": "layer",
+ "title": "Layer",
+ "colour": [
+  0,
+  51,
+  127
+ ],
+ "elements": {
+  "level": {
+   "label": "{box} level",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Level of the second oscillator under the main one"
+  },
+  "tune": {
+   "label": "{box} tune",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "st",
+   "note": "Pitch of the layer against the main oscillator in semitones; an octave down adds weight"
+  },
+  "detune": {
+   "label": "{box} detune",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "ct",
+   "note": "Fine pitch offset of the layer in cents; a few cents make the sound beat"
+  }
+ }
+}

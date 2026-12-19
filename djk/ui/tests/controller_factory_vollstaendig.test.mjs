@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { HAND_GESPERRT, OHNE_PROGRAMM } from './helpers/factory_ausnahmen.mjs';
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
 const WERK = path.join(HIER, '..', 'areas', 'controller', 'werk');
@@ -15,11 +16,8 @@ const MODULAR = path.join(HIER, '..', '..', 'instruments', 'modular_dsp');
 const PANEELE = path.join(MODULAR, 'paneele');
 const json = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
-// Knobs a panel shows that a hand does not drive; same list as HAND_GESPERRT in build_pages.py. LOWLINE k25 is the accent switch the steps lead
-// (lowline_gehaeuse.js marks it as not operable by hand).
-const HAND_GESPERRT = { 'lowline-stimme': new Set([25]) };
-// Exceptions with a reason: panel knobs that are meant to be in no program. Empty on purpose: add `graph: {knob: 'reason'}` only with a reason.
-const AUSNAHMEN = {};
+// The exceptions (knobs a hand does not drive, hand-kept presets, knobs meant to be in no program) come from the ONE table werk/ausnahmen.json (ADR 046).
+const AUSNAHMEN = OHNE_PROGRAMM;
 
 // An instrument panel: a Baukasten device (geraet.art bk) whose graph has no node 'eingang' (that is an effect). The graphs come from the installed folder, then the shipped demos and
 // recipes; a panel whose graph is not shipped (the sample instruments) is an instrument. Same test as alle_instrumente() in build_pages.py.
@@ -116,4 +114,21 @@ test('the generator finds no difference (build_pages.py --pruefe), the Kraken or
   const r = spawnSync('python3', [path.join(WERK, 'build_pages.py'), '--pruefe'], { encoding: 'utf8' });
   if (r.error) return t.skip('python3 is not available');
   assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('LOWLINE programs follow the reading order of the full view: OSCILLATOR, FILTER, COLOUR, MOD; AMP; the acid knobs on the top row; no box straddles encoder 8/9', () => {
+  const preset = json(lc3('lowline-stimme')), panel = json(path.join(PANEELE, 'lowline-stimme.json'));
+  const knoepfeVon = (id) => panel.sections.find((s) => s.id === id).controls.filter((c) => c.type === 'knob').map((c) => Number(c.bind.param.slice(1)));
+  assert.equal(preset.programme.length, 2);
+  const enc = (p) => new Map(p.eintraege.filter((e) => e.regler.startsWith('Enc ')).map((e) => [Number(e.regler.slice(4)), e.knopf]));
+  const [p1, p2] = preset.programme.map(enc);
+  assert.deepEqual([...p1].filter(([n]) => n <= 8).map(([, k]) => k), [4, 5, 9, 10, 8, 11], 'top row: Sub, Noise, then Cutoff, Resonance, Filter env amount, Filter decay');
+  assert.deepEqual([...p1].filter(([n]) => n > 8).map(([, k]) => k), [1, 2, 3, 20, 13, 14, 21], 'bottom row: COLOUR, then MOD');
+  assert.deepEqual([...p2].map(([, k]) => k), [6, 23, 24], 'AMP on its own program, without the accent switch k25');
+  for (const [id, p] of [['farbe', p1], ['mod', p1], ['amp', p2], ['filter', p1], ['osc', p1]]) {
+    const nrn = [...p].filter(([, k]) => knoepfeVon(id).includes(k)).map(([n]) => n);
+    assert.equal(nrn.length, knoepfeVon(id).length, `${id}: the whole box is in one program`);
+    assert.ok(Math.max(...nrn) <= 8 || Math.min(...nrn) >= 9, `${id}: not across encoder 8/9`);
+  }
+  assert.deepEqual(preset.programme[0].eintraege.filter((e) => e.regler.startsWith('Btn ')).map((e) => [e.knopf, e.stufen]), [[7, 3], [15, 2], [12, 2], [16, 2], [17, 2], [18, 2], [19, 8]]);
 });

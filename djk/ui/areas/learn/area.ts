@@ -13,7 +13,9 @@ import { ProjFehler } from '../proj/session.ts';
 import { GeraeteFehler, GeraeteSpeicher, controllerPlaetze, type ControllerZeile } from '../devices/store.ts';
 import { anzeigeName, beschriftung } from './beschriftung.ts';
 import { boxVon } from './box.ts';
+import { boxFarben, stelleVon } from './box_farbe.ts';
 import { wertVon } from './value.ts';
+import { zuordnungsText } from './value_text.ts';
 import { LernAblauf, type Zeit } from './flow.ts';
 import { LernFehler, LernSpeicher, PLAETZE, type ErsetzModus, type ErsetzOpt, type MakroEintrag, type Neu } from './store.ts';
 import { MAX_MAKRO_NAME, MAX_MAKRO_ZIELE, STEUERMAKRO, eintragsArt, makroZielFehler, zielArt } from './targets.ts';
@@ -67,7 +69,18 @@ export function lernenBereich(ctx: BereichKontext, opt: LernenOptionen = {}): Le
   const lage = (): Record<string, unknown> => {
     const s = speicher.lies();
     const extra = opt.seitenziele ? { seitenziele: opt.seitenziele() } : {};   // counters of the page targets, additive
-    return { zuordnungen: s.zuordnungen.map((z) => { const box = boxVon(ctx, z.pfad); const wert = wertVon(ctx, z.pfad, gemeldet); const anz = anzeigeName(ctx, z.pfad, vornVon?.(z.platz) ?? null); return { ...z, name: beschriftung(ctx, z.pfad), ...(anz === null ? {} : { anzeige: anz }), ...(box === undefined ? {} : { box }), ...(wert === undefined ? {} : { wert }) }; }), wartet: ablauf.lage(), midi: { port: midiPort() }, controller: controller(), datei: s.datei, makros: makroListe(), ...extra };
+    // `endlos`: the entry is an endless encoder (the learn table carries "endlos" on it): its device position carries no value, a bridge may park it (lc3.py recentring)
+    const endlosVon = new Map<number, (e: Record<string, unknown>) => { endlos?: true }>();
+    const endlos = (z: { platz: number; pfad: string; nr: number; typ?: string; art?: string }): boolean => {
+      if ((z.typ ?? 'cc') !== 'cc' || (z.art ?? 'absolut') !== 'absolut') return false;
+      let f = endlosVon.get(z.platz);
+      if (!f) { try { f = faktorFuerPlatz(geraete.lies(), z.platz); } catch { f = () => ({}); } endlosVon.set(z.platz, f); }
+      return f({ nachricht: { typ: 'cc', nr: z.nr }, ziel: z.pfad, art: 'absolut' }).endlos === true;
+    };
+    // `familie` and `farbe` (ADR 047): the fixed colour of the box schema of the target, per family one colour, the second and third box of a family in its panel darker
+    const boxen = s.zuordnungen.map((z) => boxVon(ctx, z.pfad));
+    const farben = boxFarben(s.zuordnungen.map((z, i) => { const st = stelleVon(ctx, z.pfad); return { platz: z.platz, box: boxen[i], schema: st?.schema, variante: st?.variante, graph: st?.graph }; }));
+    return { zuordnungen: s.zuordnungen.map((z, i) => { const box = boxen[i]; const f = farben[i]; const wert = wertVon(ctx, z.pfad, gemeldet); const text = zuordnungsText(ctx, z.pfad, wert, undefined, (p) => wertVon(ctx, p, gemeldet)); const anz = anzeigeName(ctx, z.pfad, vornVon?.(z.platz) ?? null); return { ...z, ...(endlos(z) ? { endlos: true } : {}), name: beschriftung(ctx, z.pfad), ...(anz === null ? {} : { anzeige: anz }), ...(box === undefined ? {} : { box }), ...(f === undefined ? {} : { familie: f.familie, farbe: f.farbe }), ...(wert === undefined ? {} : { wert }), ...(text === undefined ? {} : { text }) }; }), wartet: ablauf.lage(), midi: { port: midiPort() }, controller: controller(), datei: s.datei, makros: makroListe(), ...extra };
   };
   const antwort = (e: unknown): { code: number; j: Record<string, unknown> } => {
     if (e instanceof LernFehler) return { code: e.code, j: { fehler: e.grund, text: e.text || grundText(e.grund) } };

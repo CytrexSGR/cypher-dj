@@ -1,0 +1,57 @@
+{
+ "id": "source",
+ "title": "Sample source",
+ "colour": [
+  127,
+  102,
+  0
+ ],
+ "elements": {
+  "mode": {
+   "label": "Mode",
+   "kind": "stages",
+   "display": "select",
+   "note": "How the sample is played: once, on a grid or by slices"
+  },
+  "play": {
+   "label": "Play",
+   "kind": "stages",
+   "display": "select",
+   "note": "Playing direction and looping of the sample"
+  },
+  "tune": {
+   "label": "Tune",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "st",
+   "note": "Pitch of the sample in semitones; the main way to fit it to the key"
+  },
+  "fine": {
+   "label": "Fine",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "ct",
+   "note": "Fine pitch in cents; use it to tune the sample against the other voices"
+  },
+  "slice": {
+   "label": "Slice",
+   "kind": "stages",
+   "display": "knob",
+   "format": "raw",
+   "note": "Which slice of the sample plays; step through them for a different hit"
+  },
+  "repitch": {
+   "label": "Repitch",
+   "kind": "continuous",
+   "format": "raw",
+   "unit": "x",
+   "note": "Playback speed multiplier; changes length and pitch together"
+  },
+  "level": {
+   "label": "Level",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Level of the sample before the filter"
+  }
+ }
+}
