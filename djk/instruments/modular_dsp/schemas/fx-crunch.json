@@ -1,0 +1,115 @@
+{
+ "machine": "fx-crunch",
+ "schemas": {
+  "fx-crunch.band": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "hp": {
+     "label": "HP freq",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "HP FREQ",
+     "note": "Corner frequency of the high-pass in front of the drive; raise it to take weight out before the drive"
+    },
+    "hpq": {
+     "label": "HP reso",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "HP RESO",
+     "note": "Resonance of the high-pass in front of the drive; adds a bump at its corner"
+    },
+    "lp": {
+     "label": "LP freq",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "LP FREQ",
+     "note": "Corner frequency of the low-pass in front of the drive; lower it to tame the highs"
+    }
+   }
+  },
+  "fx-crunch.stage1": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "d1": {
+     "label": "Drive 1",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "DRIVE 1",
+     "note": "Input level of the first stage; more drive adds harmonics and compression"
+    },
+    "o1": {
+     "label": "Output 1",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "OUTPUT 1",
+     "note": "Level after the first drive stage; trims how hard the second stage is hit"
+    }
+   }
+  },
+  "fx-crunch.stage2": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "d2": {
+     "label": "Drive 2",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "DRIVE 2",
+     "note": "Input level of the second stage; more drive stacks further harmonics on the first"
+    },
+    "o2": {
+     "label": "Output 2",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "OUTPUT 2",
+     "note": "Level after the second drive stage; trims the output of the whole crunch"
+    }
+   }
+  },
+  "fx-crunch.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "MIX",
+     "note": "Balance between the dry and the crunched signal; zero is dry, full is all crunch"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "band": {
+   "schema": "fx-crunch.band"
+  },
+  "stage1": {
+   "schema": "fx-crunch.stage1"
+  },
+  "stage2": {
+   "schema": "fx-crunch.stage2"
+  },
+  "out": {
+   "schema": "fx-crunch.out"
+  }
+ }
+}

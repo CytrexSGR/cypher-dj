@@ -1,6 +1,7 @@
 // Wave edit core, extended ops: the two programs they render through (design docs/wave-editor-design.md §6.3, §6.4) and the audio they exchange with them.
 //   rubberband  time-stretch and pitch-shift (R3 engine), reads and writes a WAV file
 //   hall_render the hall of the studio (djk/instruments/reverb_dsp, src/bin/hall_render.rs), raw f32 stereo on stdin and stdout
+//   graph_render an effect graph over raw f32 stereo (djk/instruments/modular_dsp, src/bin/graph_render.rs), used by the riser sampler
 // Both run at the lowest priority (`nice -n 19`) with a time limit; a missing program is refused `<name>_fehlt` (503) with the way to get it.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,6 +18,13 @@ export function hallRenderPfad(): string {
   const env = process.env.CYPHERDJ_HALL_RENDER;
   if (env) return env;
   const kandidaten = [path.join(os.homedir(), '.local', 'lib', 'cypherdj', 'bin', 'hall_render'), path.join(REPO, 'djk', 'instruments', 'target', 'release', 'hall_render')];
+  return kandidaten.find((k) => fs.existsSync(k)) ?? kandidaten[0];
+}
+/** The graph_render binary (djk/instruments/modular_dsp, src/bin/graph_render.rs): CYPHERDJ_GRAPH_RENDER, else the installed one (djk/instruments/install.sh graph_render), else the cargo build of the checkout. */
+export function graphRenderPfad(): string {
+  const env = process.env.CYPHERDJ_GRAPH_RENDER;
+  if (env) return env;
+  const kandidaten = [path.join(os.homedir(), '.local', 'lib', 'cypherdj', 'bin', 'graph_render'), path.join(REPO, 'djk', 'instruments', 'target', 'release', 'graph_render')];
   return kandidaten.find((k) => fs.existsSync(k)) ?? kandidaten[0];
 }
 export const rubberbandPfad = (): string => process.env.CYPHERDJ_RUBBERBAND ?? 'rubberband';
@@ -36,7 +44,9 @@ export function lasse(name: string, programm: string, args: string[], stdin?: Bu
       const text = Buffer.concat(fehler).toString('utf8');
       if (code === 127 || /No such file or directory/.test(text) && code !== 0 && /nice:/.test(text)) {
         nein(new WaveFehler(503, `${name}_fehlt`, `${name} is not installed at ${programm}`
-          + (name === 'hall_render' ? ' (build it: djk/instruments/install.sh hall_render, or set CYPHERDJ_HALL_RENDER)' : ' (install the rubberband package, or set CYPHERDJ_RUBBERBAND)')));
+          + (name === 'hall_render' ? ' (build it: djk/instruments/install.sh hall_render, or set CYPHERDJ_HALL_RENDER)'
+            : name === 'graph_render' ? ' (build it: djk/instruments/install.sh graph_render, or set CYPHERDJ_GRAPH_RENDER)'
+            : ' (install the rubberband package, or set CYPHERDJ_RUBBERBAND)')));
       } else if (code !== 0) nein(new WaveFehler(500, 'programm_fehler', `${name} ended with code ${code}: ${text.slice(0, 300)}`));
       else ok(Buffer.concat(aus));
     }));

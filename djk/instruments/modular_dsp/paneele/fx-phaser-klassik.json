@@ -24,6 +24,7 @@
    "id": "srcsec",
    "title": "SOURCE",
    "cols": 2,
+   "schema": "fx-phaser-klassik.srcsec",
    "controls": [
     {
      "id": "src",
@@ -66,6 +67,7 @@
    "id": "oscsec",
    "title": "OSCILLATOR",
    "cols": 2,
+   "schema": "fx-phaser-klassik.oscsec",
    "controls": [
     {
      "id": "sync",
@@ -163,6 +165,7 @@
    "id": "envsec",
    "title": "ENVELOPE",
    "cols": 2,
+   "schema": "fx-phaser-klassik.envsec",
    "controls": [
     {
      "id": "thr",
@@ -208,6 +211,7 @@
    "id": "tonesec",
    "title": "PHASER",
    "cols": 3,
+   "schema": "fx-phaser-klassik.tonesec",
    "controls": [
     {
      "id": "depth",
@@ -260,6 +264,7 @@
    "id": "levelsec",
    "title": "LEVEL",
    "cols": 2,
+   "schema": "fx-phaser-klassik.levelsec",
    "controls": [
     {
      "id": "inp",

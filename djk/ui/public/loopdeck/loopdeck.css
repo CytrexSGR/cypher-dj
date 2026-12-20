@@ -29,7 +29,7 @@
 /* UI check M1: the rows scroll when the deck is lower than 8 rows, and the scrollbar is VISIBLE (4 px, only while something is cut; it was hidden before).
    view.js sets `ld-schnitt` on .ld-rumpf while rows are cut off below and removes it at the end of the scroll: the fade is the cut hint. */
 .ld-spur .zellen::-webkit-scrollbar, .ld-szenenzeilen::-webkit-scrollbar { width: 4px; }
-.ld-spur .zellen::-webkit-scrollbar-thumb, .ld-szenenzeilen::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+.ld-spur .zellen::-webkit-scrollbar-thumb, .ld-szenenzeilen::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; border: 0; min-height: 0; min-width: 0; }
 @supports not selector(::-webkit-scrollbar) { .ld-spur .zellen, .ld-szenenzeilen { scrollbar-width: thin; scrollbar-color: var(--dim) transparent; } }   /* not together with ::-webkit-scrollbar: Chrome then ignores the 4 px */
 .ld-rumpf.ld-schnitt .zellen, .ld-rumpf.ld-schnitt .ld-szenenzeilen { mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent); }
 .ld-szene { height: auto; min-height: 0; padding: 0; }   /* a master key (.tb) that fills its grid row */

@@ -84,6 +84,34 @@ test('boxen lists modules with a machine', async (t) => {
   assert.ok(z.bereich.routen().some((r) => r.methode === 'GET' && r.pfad === '/maschine/boxen' && r.schutz === 'offen'));
 });
 
+test('a module: neu with ersetzen swaps the machine of place 1 in ONE undo step; without it a second machine is platz_belegt', async (t) => {
+  const z = await aufbau(t);
+  // takt16 builds its 16 tracks on the graph takt-stimme
+  fs.copyFileSync(new URL('../../instruments/modular_dsp/demos/fm-bass.json', import.meta.url), path.join(process.env.CYPHERDJ_BK_ORDNER, 'takt-stimme.json'));
+  await modulOffen(z);
+  assert.equal((await z.bereich.neu({ platz: 1, typ: 'rb338' }, 'andreas')).code, 200);
+  assert.equal((await z.bereich.zelle({ platz: 1, spur: 1, slot: 1, zelle: Z() }, 'andreas')).code, 200);
+  const maschinen = () => z.projekt().gruppen.filter((x) => x.maschine);
+  const alt = maschinen()[0].id;
+  const b = await z.bereich.neu({ platz: 1, typ: 'takt16' }, 'andreas');
+  assert.equal([b.code, b.j.fehler].join(), '409,platz_belegt');
+  const vor = (await z.s.verlaufListe()).j.length;
+  const a = await z.bereich.neu({ platz: 1, typ: 'takt16', ersetzen: true }, 'andreas');
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.deepEqual(maschinen().map((g) => g.maschine.typ), ['takt16']);
+  assert.ok(!z.projekt().gruppen.some((g) => g.id === alt), 'the old machine is gone');
+  assert.equal(z.bereich.stand().j[1].typ, 'takt16');
+  assert.equal((await z.s.verlaufListe()).j.length, vor + 1, 'one undo step for the whole swap');
+  const u = await z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas');
+  assert.equal(u.code, 200, JSON.stringify(u.j));
+  assert.deepEqual(maschinen().map((g) => [g.id, g.maschine.typ]), [[alt, 'rb338']], 'one undo brings the old machine back');
+  assert.ok(z.projekt().spuren.some((s) => s.mzellen?.[0]), 'with its pattern');
+  // an empty module: ersetzen changes nothing
+  await modulOffen(z);
+  const c = await z.bereich.neu({ platz: 1, typ: 'rb338', ersetzen: true }, 'andreas');
+  assert.equal(c.code, 200, JSON.stringify(c.j));
+});
+
 test('modulLauf: null while nothing runs or outside a module; the running pattern from the mirror; a chain with its position', async (t) => {
   const z = await aufbau(t);
   assert.equal(z.bereich.modulLauf(), null, 'a live container is no module');

@@ -1,0 +1,129 @@
+{
+ "machine": "fx-dynamik-wende",
+ "schemas": {
+  "fx-dynamik-wende.kurve": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "funktion": {
+     "label": "Function",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FUNCTION",
+     "note": "Shape of the curve that turns loud parts down and quiet parts up, or the other way round"
+    },
+    "schwelle": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "THRESHOLD",
+     "note": "Level at which the curve turns; the part of the signal above it is treated the other way"
+    }
+   }
+  },
+  "fx-dynamik-wende.zeit": {
+   "extends": "envelope",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "attack": {
+     "label": "Attack",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "ATTACK",
+     "note": "How fast the effect reacts to a rising level; short is tight, long lets the start through"
+    },
+    "release": {
+     "label": "Release",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "RELEASE",
+     "note": "How fast the effect lets go after the level falls; short is lively, long is smooth"
+    }
+   }
+  },
+  "fx-dynamik-wende.grenzen": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "daempf_max": {
+     "label": "Atten limit",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "ATTEN LIMIT",
+     "note": "Hard limit of the gain reduction in dB; keeps the effect from ducking the signal further than you want"
+    },
+    "gain_max": {
+     "label": "Gain limit",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "GAIN LIMIT",
+     "note": "Hard limit of the gain increase in dB; keeps the effect from lifting the signal too far"
+    }
+   }
+  },
+  "fx-dynamik-wende.eich": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "incal": {
+     "label": "Input cal",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Calibration of the input level in front of the detector; set it so the signal sits in the useful range"
+    },
+    "outcal": {
+     "label": "Output cal",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Calibration of the output level after the detector; puts the processed signal back at the right level"
+    }
+   }
+  },
+  "fx-dynamik-wende.detektor": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "basscut": {
+     "label": "Bass cut",
+     "kind": "switch",
+     "note": "High-passes the detector so the bass does not trigger the effect; use it when kick or sub pumps the sound"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "kurve": {
+   "schema": "fx-dynamik-wende.kurve"
+  },
+  "zeit": {
+   "schema": "fx-dynamik-wende.zeit"
+  },
+  "grenzen": {
+   "schema": "fx-dynamik-wende.grenzen"
+  },
+  "eich": {
+   "schema": "fx-dynamik-wende.eich"
+  },
+  "detektor": {
+   "schema": "fx-dynamik-wende.detektor"
+  }
+ }
+}

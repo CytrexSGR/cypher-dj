@@ -9,6 +9,7 @@
 //   POST /wave/marker {quelle, arten?, empfindlichkeit?, pause_ms?, schwelle_db?, einheit?, transkript?}   Wave Editor extended: word, syllable, hit and pause markers (Befund 17: a file without transcript is transcribed first)
 //   POST /wave/scheiben {frames, marker, art | raster}                                      slices from (edited) markers or a grid, nothing read, nothing written
 //   POST /wave/stotter {rev, clip_id | pfad, bereich, wiederholungen, notenwert, rampe_db?, spur_id?, start_beat?, name?}   a range repeated n times at a note value, rendered, placed as a new clip
+//   POST /wave/riser {rev, clip_id | pfad, bereich, wort_beat, einstellung?, spur_id?, name?}   riser of a range as a clip that ENDS on wort_beat
 //   GET  /wave/huelle?clip_id= | ?pfad= | ?sha=&spalten=&von&bis                           min/max columns of the audio for the extended view
 //   GET  /wave/spektrum?clip_id= | ?pfad= | ?sha=&von&bis&breite&hoehe   the spectrogram of a range as `DJKS v1` binary (wave/spectrum.ts), at most 16 cached
 //   POST /wave/batch {quellen | {ordner, muster?}, ops, ziel_ordner, format?}     one op chain over many files, answers a job id at once (one job at a time)
@@ -24,6 +25,8 @@ import { KitFehler } from '../../project/kit_storage.ts';
 import type { PadLeger } from '../rack/pad_audio.ts';
 import { ImportFehler, erlaubteWurzeln, loeseAuf, type Wurzel } from '../../importe.ts';
 import { wavKopf } from '../../project/recording.ts';
+import { RISER_SR, RISER_VORGABE, RiserFehler, pruefeEinstellung } from '../../riser/model.ts';
+import { rendereRiser } from '../../riser/render.ts';
 import { sucheClip, type AudioClip, type Projekt } from '../../project/model.ts';
 import { clipBeatBeiSek, renderBpm } from '../../project/tempo_rechnung.ts';
 import { dekodiereDateiAsync } from '../../sampler/file.ts';
@@ -406,6 +409,54 @@ export function waveBereich(ctx: BereichKontext, opt: WaveOptionen): Bereich {
       text: `${neuClip?.id ?? 'clip'}: frames ${b.von}..${b.bis} of ${g.herkunft} repeated ${n}x at ${nw} (${laengeBeats} beats at ${tempo} BPM), rendered and placed at beat ${p.start} on ${p.spur.id}` } };
   };
 
+  /** The production riser (riser sampler): the riser of a range, rendered at the tempo of the word beat and placed so that it ENDS on `wort_beat`. */
+  const riserRoute = async (d: Koerper, quelle: 'andreas' | 'cypher'): Promise<Antwort> => {
+    nurSchluessel(d, 'rev', 'clip_id', 'pfad', 'bereich', 'wort_beat', 'einstellung', 'spur_id', 'name', 'label');
+    schreibGuard(quelle);
+    const o = offen(), r = rev(o, d.rev);
+    const g = await lade({ clip_id: d.clip_id, pfad: d.pfad });
+    const b = pruefeBereich(d.bereich, g.daten.length / 2);
+    const wortBeat = d.wort_beat;
+    if (typeof wortBeat !== 'number' || !Number.isFinite(wortBeat) || wortBeat < 0) throw arg('wort_beat: the beat of the word (from 0) expected');
+    if (d.einstellung !== undefined && (d.einstellung === null || typeof d.einstellung !== 'object' || Array.isArray(d.einstellung))) {
+      throw arg('einstellung: an object expected');
+    }
+    const bpm = renderBpm(o.projekt, wortBeat);
+    let e: ReturnType<typeof pruefeEinstellung>;
+    let audio: Float32Array | null;
+    try {
+      e = pruefeEinstellung({ ...RISER_VORGABE, ...(d.einstellung as object | undefined) });
+      audio = await rendereRiser(g.daten.slice(2 * b.von, 2 * b.bis), e, bpm);
+    } catch (x) { if (x instanceof RiserFehler) throw new WaveFehler(x.code, x.grund, x.text); throw x; }
+    if (audio === null) throw new WaveFehler(422, 'bereich_zu_kurz', 'the range is under 20 ms: a riser needs a word to swell into');
+    const frames = audio.length / 2;
+    const laenge = Math.round(frames / RISER_SR * bpm / 60 * 1e9) / 1e9;   // beats at the tempo of the word beat
+    const start = Math.round((wortBeat - laenge) * 1e9) / 1e9;
+    if (start < 0) {
+      throw new WaveFehler(422, 'kein_platz_vorne',
+        `the riser is ${laenge} beats long and would start at beat ${start}; give a wort_beat of at least ${laenge}`);
+    }
+    const spur = platz(o, { spur_id: d.spur_id, start_beat: start }, g, frames / SR).spur;
+    const im = spur.clips.find((c) => c.start_beat < wortBeat - 1e-9 && c.start_beat + c.laenge_beats > start + 1e-9);
+    if (im) {
+      throw new ProjFehler(409, 'ueberlappung', { text: `beat ${start}..${wortBeat} on ${spur.id} is taken by ${im.id}; give another wort_beat or track` });
+    }
+    const w = await schreibeWav(audio, path.join(o.ordner, 'edits'), 'riser');
+    await legeDekodiertAb(audio, w.sha256, zugang.arbeitsordner());
+    const name = typeof d.name === 'string' && d.name !== '' ? d.name.slice(0, 80) : `${g.name} riser`.slice(0, 80);
+    const vorher = new Set(spur.clips.map((c) => c.id));
+    const a = await zugang.aendern({ rev: r, label: typeof d.label === 'string' && d.label !== '' ? d.label.slice(0, 80) : 'Wave riser',
+      befehle: [{ befehl: 'clip_aus_bereich', spur_id: spur.id, art: 'audio', start_beat: start, laenge_beats: laenge, sha256: w.sha256, pfad_hinweis: w.pfad,
+        name, offset_s: 0 }] }, quelle);
+    if (a.code !== 200) return a;
+    const neuP = (a.j as { projekt?: Projekt }).projekt;
+    const neuClip = neuP?.spuren.find((s) => s.id === spur.id)?.clips.find((c) => !vorher.has(c.id));
+    const art = e.art === 'echo' ? 'Reverse Echo' : 'Pre-Verb';
+    return { code: 200, j: { rev: (a.j as { rev: number }).rev, clip_id: neuClip?.id ?? null, spur_id: spur.id, start_beat: start, laenge_beats: laenge,
+      sha256: w.sha256, frames, text: `${neuClip?.id ?? 'clip'}: ${art} riser of frames ${b.von}..${b.bis} of ${g.herkunft} (${laenge} beats at ${bpm} BPM), `
+        + `placed at beat ${start} on ${spur.id}, ends on beat ${wortBeat}` } };
+  };
+
   const HUELLE_MAX_SPALTEN = 4000;
   /** Min/max per column over a range, for the waveform of the extended view. */
   const huelle = async (url: URL): Promise<Antwort> => {
@@ -671,6 +722,8 @@ export function waveBereich(ctx: BereichKontext, opt: WaveOptionen): Bereich {
     schreib('/wave/marker', markerRoute),                              // may start the one transcript run (GPU): a POST, never a link that a page can be made to follow
     schreib('/wave/scheiben', async (d) => scheibenRoute(d)),
     schreib('/wave/stotter', stotterRoute),
+    { ...schreib('/wave/riser', riserRoute),
+      nurAgent: 'Absicht: the agent renders the riser of a word range into a production clip (hand tool riser); the wave editor shows the clip' },
     { methode: 'GET', pfad: '/wave/huelle', schutz: 'offen', handler: (_q, a, url) => antworte(a, () => huelle(url)) },
   ];
   return { name: 'wave', routen };

@@ -1,0 +1,52 @@
+/* RISER bar of a loop deck in riser layout (riser.js): between the head row and the tracks. Colour of the title and the rim: --riser-farbe, the colour
+   of the box family `vox_riser` that the stand gives (riser.js sets it). The pads are the 16 word cells of tracks 1 and 2; their cells show the same state. */
+.rs-leiste { --riser-farbe: var(--farbe); flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; padding: 4px 6px 5px; background: var(--panel);
+  border: 1px solid var(--line); border-left: 3px solid var(--riser-farbe); border-radius: 6px; min-width: 0; }
+.rs-leiste[hidden] { display: none; }
+.rs-kopf { display: flex; align-items: center; gap: 8px; min-height: 18px; }
+.rs-titel { appearance: none; background: none; border: 0; padding: 0 2px; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--riser-farbe); cursor: pointer; }
+.rs-titel::after { content: '\25BE'; margin-left: 5px; font-size: 9px; }
+.rs-leiste.zu .rs-titel::after { content: '\25B8'; }
+.rs-zaehler { font-size: 10px; color: var(--dim); }
+.rs-leiste.rendert .rs-zaehler { color: var(--warn); }
+.rs-leiste.mit-fehler .rs-zaehler { color: var(--gefahr); }
+.rs-mixfeld { margin-left: auto; }
+.rs-leiste.zu .rs-steuer, .rs-leiste.zu .rs-pads, .rs-leiste.zu .rs-mixfeld { display: none; }
+.rs-steuer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.rs-feld { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 10px; letter-spacing: .04em; font-weight: 400; }
+.rs-name { color: var(--dim); font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.rs-wahl { --feld-hoehe: 20px; --feld-pad-x: 4px; font-size: 11px; letter-spacing: 0; min-width: 0; }
+.rs-art { width: 104px; }
+.rs-charakter { width: 70px; }
+.rs-gefuehl { width: 82px; }
+.rs-raster { width: 56px; }
+.rs-knopf { --farbe: var(--riser-farbe); width: 26px; height: 26px; flex: 0 0 26px; }
+.rs-wert { min-width: 46px; font-size: 11px; color: var(--text); font-variant-numeric: tabular-nums; }
+.rs-bewegung { --tb-hoehe: 20px; min-width: 66px; white-space: nowrap; }
+.rs-leiste:not(.rs-echo) .rs-feld:has(.rs-raster), .rs-leiste:not(.rs-echo) .rs-feld:has(.rs-gefuehl) { opacity: .45; }
+.rs-pads { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+.rs-pad { appearance: none; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 12px 11px; column-gap: 3px; align-items: center; min-width: 0; height: 28px; padding: 1px 4px;
+  font: inherit; text-align: left; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 4px; cursor: pointer; overflow: hidden; }
+.rs-pad:disabled { cursor: default; opacity: .4; }
+.rs-pad:not(:disabled):hover { border-color: var(--riser-farbe); }
+.rs-pad:not(:disabled):active { background: color-mix(in srgb, var(--riser-farbe) 35%, var(--panel2)); }
+.rs-pad-nr { font-size: 10px; font-weight: 800; color: var(--riser-farbe); }
+.rs-pad-name, .rs-pad-lage { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; line-height: 11px; }
+.rs-pad-lage { grid-column: 1 / 3; color: var(--dim); }
+.rs-pad.bereit { border-bottom-color: var(--gut); }
+.rs-pad.rendert { border-bottom-color: var(--warn); animation: rs-puls 1s ease-in-out infinite alternate; }
+.rs-pad.veraltet { border-bottom-color: var(--warn); border-bottom-style: dashed; }
+.rs-pad.fehler { border-bottom-color: var(--gefahr); }
+.rs-pad.fehler .rs-pad-lage { color: var(--gefahr); }
+.rs-pad.keiner { border-bottom-color: var(--dim); }
+@keyframes rs-puls { from { opacity: .65; } to { opacity: 1; } }
+/* the word cell of a pad in the tracks below shows the same state as a line under its name */
+.spalte .zelle[data-riser="rendert"] { border-bottom: 2px solid var(--warn); }
+.spalte .zelle[data-riser="veraltet"] { border-bottom: 2px dashed var(--warn); }
+.spalte .zelle[data-riser="fehler"] { border-bottom: 2px solid var(--gefahr); }
+.spalte .zelle[data-riser="bereit"] { border-bottom: 2px solid var(--riser-farbe, var(--gut)); }
+@media (max-width: 1500px) {   /* 1366 px: only not broken; the pads take two rows of eight */
+  .rs-pads { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .rs-steuer { gap: 4px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .rs-pad.rendert { animation: none; } }

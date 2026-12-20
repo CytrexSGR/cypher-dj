@@ -1,0 +1,34 @@
+{
+ "machine": "fx-lofi-sp1200",
+ "schemas": {
+  "fx-lofi-sp1200.lofi": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "bits": {
+     "label": "Bit depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "BIT DEPTH",
+     "note": "Resolution of the signal in bits; fewer bits add stepped, gritty quantisation noise"
+    },
+    "rate": {
+     "label": "Sample rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "SAMPLE RATE",
+     "note": "Sample rate of the lo-fi stage; lower values add aliasing and a dated, metallic top"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "lofi": {
+   "schema": "fx-lofi-sp1200.lofi"
+  }
+ }
+}

@@ -114,6 +114,7 @@ Generated from djk/config/einstellungen.json, do not edit.
 | programme.pwcat | pw-cat program | The PipeWire player; an empty value counts as unset. | programm | `pw-cat` | `CYPHERDJ_PWCAT` | page restart |
 | programme.rubberband | rubberband program | The time-stretch program the wave editor calls. | programm | `rubberband` | `CYPHERDJ_RUBBERBAND` | page restart |
 | programme.hall_render | hall_render program | The reverb render program; without it the installed one is used, else the cargo build of the checkout. | programm | unset | `CYPHERDJ_HALL_RENDER` | page restart |
+| programme.graph_render | graph_render program | The effect graph render program of the riser sampler; without it the installed one is used, else the cargo build of the checkout. | programm | unset | `CYPHERDJ_GRAPH_RENDER` | page restart |
 | programme.node | Node program | Node binary used for the agent hand server; without it the one next to the install, else /usr/bin/node. | programm | unset | `CYPHERDJ_NODE` | studio restart |
 | programme.strudel | Strudel folder | Folder that holds the Strudel packages/ folder; it must exist. Without it the one next to the install or ~/strudel is used. | ordner | unset | `CYPHERDJ_STRUDEL` | studio restart |
 | programme.vst3_pfade | Extra VST3 folders | Further folders with your own VST3 bundles, ':' separated, added after ~/.local/lib/cypherdj/vst3. | text | unset | `CYPHERDJ_VST3_PFADE` | studio restart |

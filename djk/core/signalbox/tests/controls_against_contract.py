@@ -30,6 +30,7 @@ SPUREN = [0]   # E3: Zahl der Spur-Slots, aus dem Vertragstext gelesen (`spur/<n
 GRUPPEN = [0]   # 1.10: Zahl der Gruppen-Slots, aus dem Vertragstext gelesen (`grp/<n>/*` ... n = 1 bis N)
 RACKS = [0]   # 1.10 slice 4c: number of racks, read from the contract text (`rack/<k>/m<n>` (k = 1 to N; ...); 4 macro rows each
 INSERTS = {'komp': 0, 'eq': 0, 'saett': 0, 'lim': 0, 'host': 0, 'utility': 0, 'bk': 0, 'gate': 0, 'mb': 0, 'trans': 0, 'bild': 0}   # 1.10 slice 4a/4b: pool size per insert kind, read from the contract text (`ins/<art>/<n>/*` ... n = 1 to N)
+PLUGI = [0]   # ADR 052: plugin instrument knob rows `plugi/<s>/k<m>`, s = 1 to PLUGI[0] (m as PLUG[1]), read from the contract text
 PLUG = [0, 0]   # strand 2 slice 2: plugin knob rows `plug/<h>/k<m>`, h = 1 to PLUG[0], m = 1 to PLUG[1], read from the contract text
 RETURNS = [0]   # 1.10 Slice 3: Zahl der Returns, aus dem Vertragstext gelesen (`ret/<r>/*` ... r = 1 to N)
 BK_KNOEPFE = 64  # S14: graph knobs per channel / per send return (`regler nr 1..64` of the Baukasten library; 1..8, then 1..32 before 2026-11-11)
@@ -143,9 +144,9 @@ def bk_pfade(p, z):
         mk = re.search(r'n = 1 to (\d+), k = 1 to (\d+)', z[0])
         assert mk and int(mk.group(1)) == 16 and int(mk.group(2)) == BK_KNOEPFE, 'contract §1.5: row `strom/<n>/bk/<k>` without "n = 1 to 16, k = 1 to 64"'
         return [f'strom/{n}/bk/{k}' for n in range(1, int(mk.group(1)) + 1) for k in range(1, int(mk.group(2)) + 1)]
-    if p == 'spur/<s>/bk/<k>':   # production plan task 8 (slots 1 to 16 since 2026-11-21): slot s, knob k = 1 to 64 (the transient override rows)
+    if p == 'spur/<s>/bk/<k>':   # production plan task 8 (slots 1 to 16 since 2026-11-21, 1 to 32 since groove machines K5): slot s, knob k = 1 to 64 (the transient override rows)
         ms_ = re.search(r's = 1 to (\d+), k = 1 to (\d+)', z[0])
-        assert ms_ and int(ms_.group(1)) == 16 and int(ms_.group(2)) == 64, 'contract §1.5: row `spur/<s>/bk/<k>` without "s = 1 to 16, k = 1 to 64"'
+        assert ms_ and int(ms_.group(1)) == 32 and int(ms_.group(2)) == 64, 'contract §1.5: row `spur/<s>/bk/<k>` without "s = 1 to 32, k = 1 to 64"'
         return [f'spur/{s}/bk/{k}' for s in range(1, int(ms_.group(1)) + 1) for k in range(1, int(ms_.group(2)) + 1)]
     return None
 
@@ -225,6 +226,9 @@ def vertrag(text):
     mp = re.search(r'`plug/<h>/k<m>` \(h = 1 to (\d+), m = 1 to (\d+)', text[ab:bis])
     assert mp, 'contract §1.5: the sentence "`plug/<h>/k<m>` (h = 1 to N, m = 1 to M; ...)" is missing'
     PLUG[0], PLUG[1] = int(mp.group(1)), int(mp.group(2))
+    mq = re.search(r'`plugi/<s>/k<m>` \(s = 1 to (\d+), m = 1 to (\d+)', text[ab:bis])
+    assert mq and int(mq.group(2)) == PLUG[1], 'contract §1.5: the sentence "`plugi/<s>/k<m>` (s = 1 to N, m = 1 to M; ...)" is missing or has another M than `plug/<h>/k<m>`'
+    PLUGI[0] = int(mq.group(1))
     mk = re.search(r'`rack/<k>/m<n>` \(k = 1 to (\d+)', text[ab:bis])
     assert mk, 'Vertrag §1.5: der Satz "`rack/<k>/m<n>` (k = 1 to N; ...)" fehlt'
     RACKS[0] = int(mk.group(1))
@@ -243,6 +247,11 @@ def vertrag(text):
     for h in range(1, PLUG[0] + 1):   # strand 2 slice 2: the plugin knob rows are described in a paragraph, not in a table row: 0 to 1 linear, default 0, no ramp, everybody
         for k in range(1, PLUG[1] + 1):
             erg[f'plug/{h}/k{k}'] = (0.0, 1.0, 0.0, 0.0, 0)
+    for pl in range(1, 5):   # groove machines K4: maschine/<p>/fill, a switch (0 to 1, default 0, no ramp), described in a paragraph like the plugin rows
+        erg[f'maschine/{pl}/fill'] = (0.0, 1.0, 0.0, 0.0, 0)
+    for s in range(1, PLUGI[0] + 1):   # ADR 052: the same for the instrument hosts
+        for k in range(1, PLUG[1] + 1):
+            erg[f'plugi/{s}/k{k}'] = (0.0, 1.0, 0.0, 0.0, 0)
     return erg
 
 
@@ -300,8 +309,8 @@ def main():
     # was stale
     # loop deck K7a: + the filter row; loop deck channel strip KZ1: + the three eq rows; container core K7: + pfl, trim and the three kill rows; loop lane
     # strip K1: + the three fx rows
-    erwartet_acht = 120 * (16 + RETURNS[0])
-    print(f'Selbsttest Vertragstext n = 1 bis 8: {len(f_acht)} Abweichungen, erwartet {erwartet_acht} (Slots 9 bis 128 mal 16 Regler plus {RETURNS[0]} Sends)')
+    erwartet_acht = 120 * (17 + RETURNS[0])   # 17: + color/art per track
+    print(f'Selbsttest Vertragstext n = 1 bis 8: {len(f_acht)} Abweichungen, erwartet {erwartet_acht} (Slots 9 bis 128 mal 17 Regler plus {RETURNS[0]} Sends)')
     if len(f_acht) != erwartet_acht:
         print('FEHLER: der Abgleich liest den Bereich nicht aus dem Vertragstext')
         return 1

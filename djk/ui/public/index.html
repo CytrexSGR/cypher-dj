@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#0e0f12">
 <link rel="apple-touch-icon" href="tablet-icon-192.png">
 <link rel="stylesheet" href="bedien/theme.css">
+<link rel="stylesheet" href="bedien/scrollbalken.css">
 <link rel="stylesheet" href="bedien/meter.css">   <!-- before style.css: the place rules for .meter there must stay later -->
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="bedien/bedien.css">
@@ -16,16 +17,21 @@
 <link rel="stylesheet" href="bedien/schritt.css">
 <link rel="stylesheet" href="bedien/chip.css">
 <link rel="stylesheet" href="bedien/key.css">
+<link rel="stylesheet" href="bedien/deckkopf.css">
+<link rel="stylesheet" href="bedien/group.css">
+<link rel="stylesheet" href="bedien/menue.css">
 <link rel="stylesheet" href="bedien/pad.css">
 <link rel="stylesheet" href="production/production.css">
 <link rel="stylesheet" href="werkbank/werkbank.css">
 <link rel="stylesheet" href="dock/bestaetigen.css">
 <link rel="stylesheet" href="snap/snap.css">
+<link rel="stylesheet" href="anschluss/connection.css">
 <link rel="stylesheet" href="tracker/tracker.css">
 <link rel="stylesheet" href="browser/browser.css">
 <link rel="stylesheet" href="session/spalte.css">
 <link rel="stylesheet" href="graph/graph.css">
 <link rel="stylesheet" href="loopdeck/loopdeck.css">
+<link rel="stylesheet" href="loopdeck/riser.css">
 <link rel="stylesheet" href="loopdeck/gross.css">
 <link rel="stylesheet" href="loopdeck/szenen.css">
 <link rel="stylesheet" href="strudel_gross.css">
@@ -61,19 +67,19 @@
 <body>
 <header id="kopf">
   <div class="marke">djk <span>1.0</span></div>
-  <div class="ansicht" role="group" aria-label="View">
-    <button data-ansicht="dj" class="an" aria-pressed="true" title="DJ view: two decks, mixer, loops">DJ</button>
-    <button data-ansicht="werkbank" aria-pressed="false" title="Studio view: the loop workbench (tracks, notes, sound)">STUDIO</button>
-    <button data-ansicht="produktion" aria-pressed="false" title="Production view: arrangement, tracks, mixer">PRODUCTION</button>
-    <button data-ansicht="tracker" aria-pressed="false" title="Tracker view: the open project as rows, keyboard first">TRACKER</button>
-    <button data-ansicht="graph" aria-pressed="false" title="Graph view: the studio as a graph (console, module, device graph)">GRAPH</button>
+  <div class="ansicht chip-gruppe" role="group" aria-label="View">
+    <button data-ansicht="dj" class="chip an" aria-pressed="true" title="DJ view: two decks, mixer, loops">DJ</button>
+    <button data-ansicht="werkbank" class="chip" aria-pressed="false" title="Studio view: the loop workbench (tracks, notes, sound)">STUDIO</button>
+    <button data-ansicht="produktion" class="chip" aria-pressed="false" title="Production view: arrangement, tracks, mixer">PRODUCTION</button>
+    <button data-ansicht="tracker" class="chip" aria-pressed="false" title="Tracker view: the open project as rows, keyboard first">TRACKER</button>
+    <button data-ansicht="graph" class="chip" aria-pressed="false" title="Graph view: the studio as a graph (console, module, device graph)">GRAPH</button>
   </div>
   <button id="browser-knopf" class="kopplung-knopf tb" type="button" aria-pressed="false" title="Show or hide the browser (B)">BROWSER</button>
   <div class="uhr">
     <div class="feld"><label>BAR</label><b id="takt">–</b></div>
     <div class="schlaege" id="schlaege"><i></i><i></i><i></i><i></i></div>
     <div class="feld"><label>PHRASE</label><b id="phrase">–</b></div>
-    <div class="feld tempo"><label for="bpm">BPM</label><button id="bpm-minus" title="1 BPM slower (Shift: 0.1)" aria-label="Master tempo down">−</button><input id="bpm" value="–" inputmode="decimal" autocomplete="off" spellcheck="false" title="Master tempo: type a value, Enter sets it from the next bar" aria-label="Master tempo in BPM"><button id="bpm-plus" title="1 BPM faster (Shift: 0.1)" aria-label="Master tempo up">+</button><button id="keylock" class="an" aria-pressed="true" title="Keylock for all sources (decks and loop decks): pitch stays put at any tempo. Off: pitch follows the tempo (varispeed)" aria-label="Keylock for all sources">KEY</button><button id="link" class="fehlt" type="button" aria-pressed="false" title="Ableton Link: other Link programs on the network follow the studio's tempo and bar; the studio leads, their tempo changes are overwritten. The number counts the other participants." aria-label="Ableton Link">LINK –</button><button id="clock" class="unbekannt" type="button" aria-pressed="mixed" title="MIDI clock: 24 ticks per beat on the port cypherdj-kern:clock (connect it to your device with the audio server's patchbay, for example pw-link); switching on starts the device on the next bar one, switching off stops it. The studio leads." aria-label="MIDI clock">CLOCK ?</button></div>
+    <div class="feld tempo"><label for="bpm">BPM</label><button id="bpm-minus" class="tb tb-klein" title="1 BPM slower (Shift: 0.1)" aria-label="Master tempo down">−</button><input id="bpm" value="–" inputmode="decimal" autocomplete="off" spellcheck="false" title="Master tempo: type a value, Enter sets it from the next bar" aria-label="Master tempo in BPM"><button id="bpm-plus" class="tb tb-klein" title="1 BPM faster (Shift: 0.1)" aria-label="Master tempo up">+</button><button id="keylock" class="tb an" aria-pressed="true" title="Keylock for all sources (decks and loop decks): pitch stays put at any tempo. Off: pitch follows the tempo (varispeed)" aria-label="Keylock for all sources">KEY</button><button id="link" class="tb fehlt" type="button" aria-pressed="false" title="Ableton Link: other Link programs on the network follow the studio's tempo and bar; the studio leads, their tempo changes are overwritten. The number counts the other participants." aria-label="Ableton Link">LINK –</button><button id="clock" class="tb unbekannt" type="button" aria-pressed="mixed" title="MIDI clock: 24 ticks per beat on the port cypherdj-kern:clock (connect it to your device with the audio server's patchbay, for example pw-link); switching on starts the device on the next bar one, switching off stops it. The studio leads." aria-label="MIDI clock">CLOCK ?</button></div>
   </div>
   <button id="mitschnitt-knopf" class="kopplung-knopf mitschnitt-knopf tb tb-rec" type="button" aria-pressed="false" title="Record the master mix of the studio to a WAV file; click again to stop">REC MIX</button>
   <button id="mitschnitt-projekt-knopf" class="kopplung-knopf mitschnitt-knopf mitschnitt-projekt tb" type="button" hidden title="Turn the recorded set into a new project with tracks and sections; the open project stays open">TO PROJECT</button>
@@ -145,7 +151,7 @@
   <div class="ansage" id="ansage" title="Events reported by the control centre"></div>
   <div class="cypher" id="cypher">
     <span id="vorschlag" class="vorschlag" hidden></span>
-    <button id="t-annehmen" class="tb tb-play" hidden title="Accept Cypher's proposal (only you can start it)">Accept</button>
+    <button id="t-annehmen" class="tb tb-bestaetigen" hidden title="Accept Cypher's proposal (only you can start it)">Accept</button>
     <button id="t-verwerfen" class="tb" hidden title="Reject Cypher's proposal">Reject</button>
     <span id="hand-gestoppt" class="hand-gestoppt" hidden title="Every agent write is refused until you press Release">AGENTS STOPPED</span>
     <button id="t-stopp" class="tb tb-gefahr tb-bereich" title="Stop Cypher: no more proposals, loads or plans until released">Stop Cypher</button>
@@ -170,7 +176,7 @@
           <button data-recbeats="1" class="chip chip-klein">¼</button><button data-recbeats="2" class="chip chip-klein">½</button><button data-recbeats="4" class="chip chip-klein an">1</button>
           <button data-recbeats="8" class="chip chip-klein">2</button><button data-recbeats="16" class="chip chip-klein">4</button><button data-recbeats="32" class="chip chip-klein">8</button>
         </div>
-        <button id="rec-knopf" class="recknopf tb tb-rec" title="Record DRUMS (erz/1, pre-fader) into a new loop">REC</button>
+        <button id="rec-knopf" class="recknopf tb tb-rec tb-klein" title="Record DRUMS (erz/1, pre-fader) into a new loop">REC</button>
       </div>
       <button class="chip chip-schalter sg-gross" data-strudel-gross aria-pressed="false" title="Large view (Esc closes)">⤢</button>
     </div>
@@ -227,7 +233,7 @@
   <section id="platz-remix" class="deckflaeche" style="--farbe:var(--l2)" aria-label="Remix" hidden>
     <div class="remix-kopf">
       <div class="remix-ziele" role="group" aria-label="Remix target"></div>
-      <div class="remix-seiten" role="group" aria-label="Remix page" hidden><button type="button" data-remix-seite="0">FX</button><button type="button" data-remix-seite="1">PAD</button></div>
+      <div class="remix-seiten" role="group" aria-label="Remix page" hidden><button type="button" class="chip chip-klein" data-remix-seite="0">FX</button><button type="button" class="chip chip-klein" data-remix-seite="1">PAD</button></div>
     </div>
     <div class="remix-zeile" role="status"></div>
     <div class="remix-feld"></div>
@@ -270,9 +276,9 @@
 
 <section id="bestand">
   <div class="kopfzeile">
-    <button id="schublade" title="Show or hide the library (L)">▾</button>
-    <button id="gross" title="Big browser (G)" aria-pressed="false">⤢</button>
-    <div class="bereich" role="tablist" aria-label="Bottom panel"><button data-bereich="library" class="an" role="tab" title="Library: tracks, loops, sets">LIBRARY</button><button data-bereich="effekte" role="tab" title="Effects: the effect stages of every channel, the send returns and the master">EFFECTS</button><button data-bereich="instrumente" role="tab" title="Instruments: front panel of each instrument channel">INSTRUMENTS</button><button data-bereich="presets" role="tab" title="Presets: saved settings of instruments and effects">PRESETS</button><button data-bereich="controller" role="tab" title="Opens the controller list in its own window">CONTROLLERS ↗</button></div>
+    <button id="schublade" class="tb tb-klein" title="Show or hide the library (L)">▾</button>
+    <button id="gross" class="tb tb-klein" title="Big browser (G)" aria-pressed="false">⤢</button>
+    <div class="bereich chip-gruppe chip-reiter" role="tablist" aria-label="Bottom panel"><button data-bereich="library" class="chip chip-tab an" role="tab" title="Library: tracks, loops, sets">LIBRARY</button><button data-bereich="effekte" class="chip chip-tab" role="tab" title="Effects: the effect stages of every channel, the send returns and the master">EFFECTS</button><button data-bereich="instrumente" class="chip chip-tab" role="tab" title="Instruments: front panel of each instrument channel">INSTRUMENTS</button><button data-bereich="presets" class="chip chip-tab" role="tab" title="Presets: saved settings of instruments and effects">PRESETS</button><button data-bereich="controller" class="chip chip-tab" role="tab" title="Opens the controller list in its own window">CONTROLLERS ↗</button></div>
     <div class="reiter chip-gruppe chip-reiter" role="group" aria-label="Library view"><button class="chip chip-tab an" data-reiter="tracks">TRACKS</button><button class="chip chip-tab" data-reiter="loops">LOOPS</button><button class="chip chip-tab" data-reiter="library" title="Browse the whole library by folder, artist and tag">BROWSE</button><button class="chip chip-tab" data-reiter="sets">SETS</button><button class="chip chip-tab" data-reiter="module" title="Saved live modules: place one into the open project">MODULES</button></div>
     <input id="suche" type="search" placeholder="Search title or key" aria-label="Search title or key" autocomplete="off">
     <span id="bestand-info"></span>
@@ -318,6 +324,7 @@
             <input id="lib-bpm" placeholder="BPM 124-130" size="9" aria-label="BPM range, for example 124-130">
             <select id="lib-energie" title="Energy"><option value="">Energy</option><option value="0">low (1–5)</option><option value="1">mid (6–7)</option><option value="2">high (8–10)</option></select>
             <button type="button" id="lib-mehr" class="lib-mehr tb" aria-expanded="false" title="Key, BPM and energy filters">FILTER</button>
+          <button type="button" id="swap-chip" class="chip an swap-chip" hidden title="Swap mode is on: the next loop you select swaps into the playing loop deck cell. Click or press Esc to end it.">SWAP</button>
           </div>
         </div>
         <div class="st-liste">
@@ -384,6 +391,8 @@
     <button class="taste cue tb tb-gross tb-cue" data-pfad data-taste="cue">CUE</button>
     <button class="taste play tb tb-gross tb-play" data-pfad data-taste="play">PLAY</button>
     <button class="taste sync tb tb-gross tb-sync" data-sync title="Start this deck in phase with the master on the next bar, from the first downbeat">SYNC</button>
+    <button class="tb tb-klein" data-anschluss type="button" aria-expanded="false" title="NEXT TRACK: library tracks that fit after this one (tempo, genre, key move, energy), load one on the other deck">NEXT</button>
+    <div class="an-fenster" data-anschluss-fenster hidden></div>
     <div class="cuewahl" role="radiogroup" aria-label="Type of the next cue">
       <label>CUE</label><button data-cueart="shot" class="tb tb-klein an" title="Next empty pad sets a jump cue">SHOT</button><button data-cueart="loop" class="tb tb-klein tb-loop" title="Next empty pad sets a loop cue (length from 1 2 4 8 16 32 64; in a running loop: that loop)">LOOP</button>
       <button data-muell class="tb tb-klein tb-gefahr" title="Delete: press, then the pad to delete">🗑</button>

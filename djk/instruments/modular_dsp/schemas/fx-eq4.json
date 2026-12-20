@@ -1,0 +1,105 @@
+{
+ "machine": "fx-eq4",
+ "schemas": {
+  "fx-eq4.low": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "low_f": {
+     "label": "Freq",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of this band; low values act on the body, high values on the air"
+    },
+    "low_g": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of this band or stage in dB; zero leaves the level alone"
+    },
+    "low_q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of this band; high Q is narrow and surgical, low Q is broad and gentle"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "low": {
+   "schema": "fx-eq4.low",
+   "override": {
+    "low_f": {
+     "role": "play",
+     "prio": 5,
+     "short": "FREQ A"
+    },
+    "low_g": {
+     "role": "play",
+     "prio": 1,
+     "short": "GAIN A"
+    }
+   }
+  },
+  "lowmid": {
+   "schema": "fx-eq4.low",
+   "override": {
+    "low_f": {
+     "knob": "lowmid_f",
+     "role": "play",
+     "prio": 6,
+     "short": "FREQ B"
+    },
+    "low_g": {
+     "knob": "lowmid_g",
+     "role": "play",
+     "prio": 2,
+     "short": "GAIN B"
+    },
+    "low_q": {
+     "knob": "lowmid_q"
+    }
+   }
+  },
+  "highmid": {
+   "schema": "fx-eq4.low",
+   "override": {
+    "low_f": {
+     "knob": "highmid_f",
+     "role": "play",
+     "prio": 7,
+     "short": "FREQ C"
+    },
+    "low_g": {
+     "knob": "highmid_g",
+     "role": "play",
+     "prio": 3,
+     "short": "GAIN C"
+    },
+    "low_q": {
+     "knob": "highmid_q"
+    }
+   }
+  },
+  "high": {
+   "schema": "fx-eq4.low",
+   "override": {
+    "low_f": {
+     "knob": "high_f",
+     "role": "play",
+     "prio": 8,
+     "short": "FREQ D"
+    },
+    "low_g": {
+     "knob": "high_g",
+     "role": "play",
+     "prio": 4,
+     "short": "GAIN D"
+    },
+    "low_q": {
+     "knob": "high_q"
+    }
+   }
+  }
+ }
+}

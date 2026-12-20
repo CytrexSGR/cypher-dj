@@ -133,7 +133,7 @@ test('F7: the row check sees the final state of the list, so the batch order doe
 test('F9: track order is the order of p.spuren (the order the names M<platz>.<k> follow), also after a parked machine was reordered', () => {
   let { p, g, sp } = maschine();
   p = fuehreListeAus(p, [setze(sp, 0, Z({}, { bed: '1:2' })), setze(sp, 1, Z({}, { bed: 'nei' }))]).projekt;
-  p = fuehreListeAus(p, [{ befehl: 'platz_setzen', platz: 1, typ: 'leer' }]).projekt;
+  p = JSON.parse(JSON.stringify(p)); p.plaetze[0] = { typ: 'leer' };   // parked as a project from before the fix holds it (platz_setzen leer removes the machine now)
   p = fuehreListeAus(p, [{ befehl: 'spur_verschieben', spur_id: sp[0], index: p.spuren.length - 1 }]).projekt;
   p = fuehreListeAus(p, [{ befehl: 'platz_setzen', platz: 1, typ: 'maschine', gruppe_id: g.id }]).projekt;
   const namen = p.spuren.filter((s) => s.ausgang?.id === g.id).map((s) => s.id);

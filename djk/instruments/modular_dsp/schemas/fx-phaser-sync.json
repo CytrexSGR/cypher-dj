@@ -1,0 +1,108 @@
+{
+ "machine": "fx-phaser-sync",
+ "schemas": {
+  "fx-phaser-sync.ratesec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "rmode": {
+     "label": "Rate mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "role": "play",
+     "prio": 6,
+     "short": "RATE MODE",
+     "note": "Free sets the speed with the Rate knob, the note values lock it to the tempo"
+    },
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RATE",
+     "note": "Speed of the modulation; slow is a gentle drift, fast is a shimmer or vibrato"
+    }
+   }
+  },
+  "fx-phaser-sync.sweep": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "low": {
+     "label": "Low",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "LOW",
+     "note": "Level or frequency of the low end of this stage; raise it for weight, lower it to clear the bottom"
+    },
+    "range": {
+     "label": "Range",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "RANGE",
+     "note": "How far the sweep travels; a larger range sweeps across more of the spectrum"
+    },
+    "stereo": {
+     "label": "Stereo",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "How far the left and right sides move apart; zero is mono, high values move them against each other"
+    }
+   }
+  },
+  "fx-phaser-sync.tone": {
+   "extends": "unison",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  },
+  "fx-phaser-sync.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "ratesec": {
+   "schema": "fx-phaser-sync.ratesec"
+  },
+  "sweep": {
+   "schema": "fx-phaser-sync.sweep"
+  },
+  "tone": {
+   "schema": "fx-phaser-sync.tone"
+  },
+  "outsec": {
+   "schema": "fx-phaser-sync.outsec"
+  }
+ }
+}

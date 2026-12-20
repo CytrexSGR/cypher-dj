@@ -1,0 +1,92 @@
+{
+ "machine": "fx-tremolo",
+ "schemas": {
+  "fx-tremolo.ratesec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "rmode": {
+     "label": "Rate mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "role": "play",
+     "prio": 5,
+     "short": "RATE MODE",
+     "note": "Free sets the speed with the Rate knob, the note values lock it to the tempo"
+    },
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RATE",
+     "note": "Speed of the modulation; slow is a gentle drift, fast is a shimmer or vibrato"
+    }
+   }
+  },
+  "fx-tremolo.shapesec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "DEPTH",
+     "note": "How far the level moves; zero is static, full goes down to silence"
+    },
+    "form": {
+     "label": "Shape",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "SHAPE",
+     "note": "Shape of the tremolo wave, from smooth sine to hard square chop"
+    },
+    "pan": {
+     "label": "Mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 6,
+     "short": "MODE",
+     "note": "Tremolo moves the level, Pan moves the sound from left to right instead"
+    }
+   }
+  },
+  "fx-tremolo.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "ratesec": {
+   "schema": "fx-tremolo.ratesec"
+  },
+  "shapesec": {
+   "schema": "fx-tremolo.shapesec"
+  },
+  "outsec": {
+   "schema": "fx-tremolo.outsec"
+  }
+ }
+}

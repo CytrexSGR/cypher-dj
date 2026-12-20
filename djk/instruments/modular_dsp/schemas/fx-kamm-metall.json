@@ -1,0 +1,50 @@
+{
+ "machine": "fx-kamm-metall",
+ "schemas": {
+  "fx-kamm-metall.comb": {
+   "extends": "resonator",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "tune": {
+     "label": "Tuning",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "TUNING",
+     "note": "Pitch of the comb; set it to a note of the track so the metallic ring is in tune"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "fb": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "FEEDBACK",
+     "note": "How much of the comb is fed back; more feedback rings longer and sharper"
+    },
+    "damp": {
+     "label": "Damping",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "DAMPING",
+     "note": "Rolls the highs off the comb; more damping sounds duller and shorter"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "comb": {
+   "schema": "fx-kamm-metall.comb"
+  }
+ }
+}

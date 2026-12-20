@@ -1,0 +1,34 @@
+{
+ "machine": "fx-vocoder-robot",
+ "schemas": {
+  "fx-vocoder-robot.voc": {
+   "extends": "character",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "root": {
+     "label": "Root note",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "ROOT NOTE",
+     "note": "Pitch of the carrier the vocoder plays; sets the note the robot voice speaks on"
+    },
+    "hiss": {
+     "label": "Sibilance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "SIBILANCE",
+     "note": "Level of the noisy highs that carry the s and t sounds; raise it for a clearer, hissier speech"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "voc": {
+   "schema": "fx-vocoder-robot.voc"
+  }
+ }
+}

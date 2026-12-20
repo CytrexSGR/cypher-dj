@@ -72,6 +72,13 @@ test('C4: a Baukasten track row carries its owner T<nr>, except on the card in f
   assert.ok(Buffer.byteLength(mit) <= 18, mit);
 });
 
+test('C4: a track strip in front (base spur/<nr>/, the track NUMBER) is not the card of the Baukasten slot with the same figure', () => {
+  const c = { projekt };
+  const mit = anzeigeName(c, 'spur/1/bk/4', 'spur/2/bk/');
+  assert.equal(anzeigeName(c, 'spur/1/bk/4', 'spur/1/'), mit, 'an audio track number 1 in front: the knob of slot 1 keeps its owner');
+  assert.match(anzeigeName(c, 'spur/1/bk/4', 'spur/1/'), /^T5 \S/);
+});
+
 test('C4: two tracks with the same graph read differently when neither is in front', () => {
   const zwei = () => ({ spuren: [
     { id: 's1', nr: 1, name: 'A', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'synth-mono', parameter: {} } },

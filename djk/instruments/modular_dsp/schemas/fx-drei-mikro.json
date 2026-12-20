@@ -1,0 +1,187 @@
+{
+ "machine": "fx-drei-mikro",
+ "schemas": {
+  "fx-drei-mikro.mic2": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "d2": {
+     "label": "Mic 2 Distance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "MIC 2 DIST",
+     "note": "How far microphone 2 stands from the source; farther is more room and less direct sound"
+    },
+    "l2": {
+     "label": "Mic 2 Lateral",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "MIC 2 LAT",
+     "note": "Sideways position of microphone 2; moves its image across the stereo field"
+    }
+   }
+  },
+  "fx-drei-mikro.mic3": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "d3": {
+     "label": "Mic 3 Distance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "MIC 3 DIST",
+     "note": "How far microphone 3 stands from the source; farther is more room and less direct sound"
+    },
+    "l3": {
+     "label": "Mic 3 Lateral",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "MIC 3 LAT",
+     "note": "Sideways position of microphone 3; moves its image across the stereo field"
+    }
+   }
+  },
+  "fx-drei-mikro.tor": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "gth": {
+     "label": "Gate Threshold",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "GATE THRESH",
+     "note": "Level the signal must reach to open the gate; raise it to cut more bleed"
+    },
+    "grel": {
+     "label": "Gate Release",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "GATE RELEASE",
+     "note": "How fast the gate closes after the hold; short is tight, long is smooth"
+    },
+    "ghold": {
+     "label": "Gate Hold",
+     "kind": "continuous",
+     "note": "How long the gate stays open after the signal drops below the threshold"
+    },
+    "gpre": {
+     "label": "Gate Pre",
+     "kind": "switch",
+     "note": "Opens the gate slightly before the signal so the attack of a note is not clipped"
+    }
+   }
+  },
+  "fx-drei-mikro.komp": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cth": {
+     "label": "Comp Threshold",
+     "kind": "continuous",
+     "note": "Level above which the compressor works; lower it to catch more of the signal"
+    },
+    "crat": {
+     "label": "Comp Ratio",
+     "kind": "continuous",
+     "note": "How hard the compressor squeezes above its threshold; higher is firmer and flatter"
+    },
+    "crel": {
+     "label": "Comp Release",
+     "kind": "continuous",
+     "note": "How fast the compressor lets go after a peak; short is lively, long is smooth and glued"
+    },
+    "cg": {
+     "label": "Comp Gain",
+     "kind": "continuous",
+     "note": "Make-up gain after the compressor; bring the level back after it has pulled the signal down"
+    }
+   }
+  },
+  "fx-drei-mikro.raum": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decay": {
+     "label": "Room Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "ROOM DECAY",
+     "note": "How long the room tail rings out; short is a dry booth, long is a hall"
+    },
+    "dif": {
+     "label": "Diffusion",
+     "kind": "continuous",
+     "note": "How smeared the early reflections are; high is a smooth cloud, low keeps single, audible echoes"
+    },
+    "hg": {
+     "label": "High Frequency Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of the highs inside the room; cut them for a darker space"
+    },
+    "lg": {
+     "label": "Low Frequency Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of the lows inside the room; cut them to keep the bass clear"
+    }
+   }
+  },
+  "fx-drei-mikro.pegel": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "fad": {
+     "label": "Room Mic Fader",
+     "kind": "continuous",
+     "note": "Level of the room microphones in the mix; raise it for more space around the source"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "mic2": {
+   "schema": "fx-drei-mikro.mic2"
+  },
+  "mic3": {
+   "schema": "fx-drei-mikro.mic3"
+  },
+  "tor": {
+   "schema": "fx-drei-mikro.tor"
+  },
+  "komp": {
+   "schema": "fx-drei-mikro.komp"
+  },
+  "raum": {
+   "schema": "fx-drei-mikro.raum"
+  },
+  "pegel": {
+   "schema": "fx-drei-mikro.pegel"
+  }
+ }
+}

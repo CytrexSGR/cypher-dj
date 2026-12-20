@@ -1,0 +1,40 @@
+{
+ "id": "dynamics",
+ "title": "Dynamics",
+ "colour": [
+  127,
+  64,
+  64
+ ],
+ "elements": {
+  "threshold": {
+   "label": "Threshold",
+   "kind": "continuous",
+   "format": "db",
+   "note": "Level above which the processor starts to turn the signal down; lower it to catch more of the signal"
+  },
+  "ratio": {
+   "label": "Ratio",
+   "kind": "continuous",
+   "note": "How hard the signal is squeezed above the threshold; higher is firmer and flatter"
+  },
+  "attack": {
+   "label": "Attack",
+   "kind": "continuous",
+   "format": "ms",
+   "note": "How fast the processor reacts to a rising level; slower lets the start of a note through"
+  },
+  "release": {
+   "label": "Release",
+   "kind": "continuous",
+   "format": "ms",
+   "note": "How fast the processor lets go after the level falls; short is lively, long is smooth"
+  },
+  "makeup": {
+   "label": "Makeup",
+   "kind": "continuous",
+   "format": "db",
+   "note": "Gain after the processing; bring the level back up after it has pulled the signal down"
+  }
+ }
+}

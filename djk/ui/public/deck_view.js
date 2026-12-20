@@ -10,6 +10,8 @@ import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { zeigeExport } from './live_view.js';
 import { proTaktJetzt, zeigeSchlagPunkte } from './bar_live.js';
 import { pegelAnteil, setzeBalken } from './bedien/meter.js';
+import { bindeAnschluss } from './anschluss/connection_view.js';
+import { ANSCHLUSS_DECKS } from './anschluss/connection_model.js';
 const STATUS_TEXT = ['LOADED', 'LOADED', 'PLAYING', 'LOOP', 'ROLL', 'FALLBACK'];
 
 // ---------- Aufbau ----------
@@ -29,9 +31,24 @@ export function baueDecks() {
     $('.buchstabe', d).textContent = BUCHSTABE[n];
     $('.nr', d).textContent = n;
     $('[data-kanal]', d).dataset.kanal = playerKanal(n);
+    bindeAnschlussAmDeck(n, d);
     for (const t of $$('[data-taste]', d)) { t.dataset.pfad = `${playerKanal(n)}/${t.dataset.taste}`; t.disabled = true; }
   }
   for (const c of CONTAINER) baueZug($(`.zug[data-kanalzug="${c.pfad}"]`), c.pfad);   // the four container strips A..D, one per place
+}
+// NEXT TRACK key of a deck: only deck 1 and 2 can be ranked (the server knows their loaded track), the other decks drop key and window
+function bindeAnschlussAmDeck(n, d) {
+  const knopf = $('[data-anschluss]', d), fenster = $('[data-anschluss-fenster]', d);
+  if (!knopf || !fenster) return;
+  if (!ANSCHLUSS_DECKS.includes(n)) { knopf.remove(); fenster.remove(); return; }
+  bindeAnschluss({
+    knopf, fenster, deck: n, buchstabe: (x) => BUCHSTABE[x],
+    laden: async (ziel, id) => {
+      const e = eintragVon(id);
+      if (!e) return { ok: false, text: 'That track is not in the working set yet: prepare it in the library first.' };
+      return { ok: (await laden(ziel, e)) === true, text: '' };   // laden() reports the load and its refusal itself
+    },
+  });
 }
 // A channel strip from the template: the controls address `<kanal>/<teil>`; a strip the page does not carry is skipped
 export function baueZug(z, k) {

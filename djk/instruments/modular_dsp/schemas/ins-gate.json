@@ -1,0 +1,95 @@
+{
+ "machine": "ins-gate",
+ "schemas": {
+  "ins-gate.gate": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "schwelle": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "note": "Level below which the gate closes; raise it until the noise is gone but the notes stay",
+     "role": "play",
+     "prio": 1,
+     "short": "Thresh"
+    },
+    "hysterese": {
+     "label": "Hysteresis",
+     "kind": "continuous",
+     "note": "Gap between opening and closing level; stops the gate from chattering around the threshold"
+    },
+    "ratio": {
+     "label": "Ratio",
+     "kind": "continuous",
+     "note": "How strongly the signal below the threshold is turned down; 100 closes it like a real gate"
+    },
+    "bereich": {
+     "label": "Range",
+     "kind": "continuous",
+     "note": "How far the gate turns the signal down when it is closed; less than full leaves a little room tone",
+     "role": "play",
+     "prio": 2,
+     "short": "Range"
+    }
+   }
+  },
+  "ins-gate.timing": {
+   "extends": "envelope",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "attack": {
+     "label": "Attack",
+     "kind": "continuous",
+     "note": "How fast the gate opens once the signal crosses the threshold; short keeps the transient",
+     "role": "play",
+     "prio": 3,
+     "short": "Attack"
+    },
+    "hold": {
+     "label": "Hold",
+     "kind": "continuous",
+     "note": "How long the gate stays open after the signal drops below the threshold; bridges gaps in a sound",
+     "role": "play",
+     "prio": 4,
+     "short": "Hold"
+    },
+    "release": {
+     "label": "Release",
+     "kind": "continuous",
+     "note": "How fast the gate closes again; short is tight and rhythmic, long fades out a tail",
+     "role": "play",
+     "prio": 5,
+     "short": "Release"
+    }
+   }
+  },
+  "ins-gate.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "gate": {
+   "schema": "ins-gate.gate"
+  },
+  "timing": {
+   "schema": "ins-gate.timing"
+  },
+  "out": {
+   "schema": "ins-gate.out"
+  }
+ }
+}

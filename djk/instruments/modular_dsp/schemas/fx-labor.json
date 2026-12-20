@@ -1,0 +1,234 @@
+{
+ "machine": "fx-labor",
+ "schemas": {
+  "fx-labor.ch1": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "gain1": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of this band or stage in dB; zero leaves the level alone"
+    },
+    "cut1": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CH1 CUTOFF",
+     "note": "Corner frequency of the filter; the main tone control, low is dark and closed, high is open"
+    },
+    "res1": {
+     "label": "Reso",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "RESO",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    },
+    "typ1": {
+     "label": "Filter",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Choice of the filter shape of this channel or voice"
+    },
+    "dly1": {
+     "label": "Delay",
+     "kind": "switch",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "time1": {
+     "label": "Time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "CH1 TIME",
+     "note": "Delay or effect time; short values thicken the sound, longer ones become distinct repeats"
+    },
+    "fb1": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    },
+    "x1": {
+     "label": "Cross to ch2",
+     "kind": "continuous",
+     "note": "How much of this channel feeds the other one; cross-feeding makes the two lines interact"
+    },
+    "mg1": {
+     "label": "Mod to gain",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 3,
+     "note": "How much the modulator moves the gain of this channel"
+    },
+    "mt1": {
+     "label": "Mod to time",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 3,
+     "note": "How much the modulator moves the delay time of this channel"
+    },
+    "mc1": {
+     "label": "Mod to cutoff",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 3,
+     "note": "How much the modulator moves the cutoff of this channel"
+    },
+    "mix1": {
+     "label": "Dry / wet",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "CH1 DRY WET",
+     "note": "Balance between the untouched and the processed signal of this channel"
+    }
+   }
+  },
+  "fx-labor.mod": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "att": {
+     "label": "Attack",
+     "kind": "continuous",
+     "note": "How fast the modulator rises; short is a click, long is a slow swell"
+    },
+    "dec": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    },
+    "cyc": {
+     "label": "Cycle",
+     "kind": "switch",
+     "note": "Length of one cycle of the modulator; shorter is faster movement"
+    },
+    "amt": {
+     "label": "Amount",
+     "kind": "continuous",
+     "note": "How strongly the modulation or the effect is applied; zero leaves the sound alone"
+    },
+    "vol": {
+     "label": "Volume",
+     "kind": "continuous",
+     "note": "Overall level of the effect"
+    }
+   }
+  },
+  "fx-labor.ch2": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "gain2": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of this band or stage in dB; zero leaves the level alone"
+    },
+    "cut2": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "CUTOFF",
+     "note": "Corner frequency of the filter; the main tone control, low is dark and closed, high is open"
+    },
+    "res2": {
+     "label": "Reso",
+     "kind": "continuous",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    },
+    "typ2": {
+     "label": "Filter",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Choice of the filter shape of this channel or voice"
+    },
+    "dly2": {
+     "label": "Delay",
+     "kind": "switch",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "time2": {
+     "label": "Time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "TIME",
+     "note": "Delay or effect time; short values thicken the sound, longer ones become distinct repeats"
+    },
+    "fb2": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    },
+    "x2": {
+     "label": "Cross to ch1",
+     "kind": "continuous",
+     "note": "How much of this channel feeds the other one; cross-feeding makes the two lines interact"
+    },
+    "mg2": {
+     "label": "Mod to gain",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 3,
+     "note": "How much the modulator moves the gain of this channel"
+    },
+    "mt2": {
+     "label": "Mod to time",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 3,
+     "note": "How much the modulator moves the delay time of this channel"
+    },
+    "mc2": {
+     "label": "Mod to cutoff",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 3,
+     "note": "How much the modulator moves the cutoff of this channel"
+    },
+    "mix2": {
+     "label": "Dry / wet",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "DRY WET",
+     "note": "Balance between the untouched and the processed signal of this channel"
+    }
+   }
+  },
+  "fx-labor.hinweis": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ]
+  }
+ },
+ "boxes": {
+  "ch1": {
+   "schema": "fx-labor.ch1"
+  },
+  "mod": {
+   "schema": "fx-labor.mod"
+  },
+  "ch2": {
+   "schema": "fx-labor.ch2"
+  },
+  "hinweis": {
+   "schema": "fx-labor.hinweis"
+  }
+ }
+}

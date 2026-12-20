@@ -258,7 +258,86 @@ def _warnungen(z, zk, n_gesamt):
     return w
 
 
+GRUND_BEREICH_S = (0.25, 1.2)   # Grundperiode des Zwischenschlag-Auswegs: 50 bis 240 BPM
+GRUND_BIN_S = 0.02
+AUSDUENNEN_SUCHE = 12           # Schlaege nach dem aktuellen, in denen der naechste Pulsschlag gesucht wird
+AUSDUENNEN_START = 8            # so viele erste Schlaege kommen als Startphase in Frage; die mit der laengsten Kette gewinnt
+
+
+def _grundperioden(z, anzahl=3):
+    """Candidates for the pulse period of a beat list that holds intermediate beats: the highest peaks of the histogram of the inter-onset intervals
+    within GRUND_BEREICH_S (bins of GRUND_BIN_S, smoothed over the neighbours), each refined to the mean of the intervals within 15 % of it, the
+    highest first. The median interval fails here (with an off-beat between most pulse beats it lies at the short interval), and the single highest
+    peak can tie with the short interval, so `nummeriere` tries each. Empty if no interval lies in the range."""
+    ioi = np.diff(z)
+    ioi = ioi[(ioi >= GRUND_BEREICH_S[0]) & (ioi <= GRUND_BEREICH_S[1])]
+    if len(ioi) < 2:
+        return []
+    h, kanten = np.histogram(ioi, bins=np.arange(GRUND_BEREICH_S[0], GRUND_BEREICH_S[1] + GRUND_BIN_S, GRUND_BIN_S))
+    glatt = np.convolve(h, [1, 2, 1], "same")
+    gipfel = [i for i in range(len(glatt)) if glatt[i] > 0 and glatt[i] >= glatt[max(0, i - 1)] and glatt[i] > glatt[min(len(glatt) - 1, i + 1)]]
+    kandidaten: list[float] = []
+    for i in sorted(gipfel, key=lambda i: -glatt[i]):
+        modus = float(kanten[i] + GRUND_BIN_S / 2)
+        p = float(ioi[np.abs(ioi / modus - 1.0) < 0.15].mean())
+        if all(abs(p / q - 1.0) > 0.1 for q in kandidaten):
+            kandidaten.append(p)
+        if len(kandidaten) == anzahl:
+            break
+    return kandidaten
+
+
+def _ausduennen(z, p, toleranz=TOLERANZ):
+    """Keeps the beats that follow one another one period `p` apart (tolerance `toleranz` of a period, the period follows with weight 0.1) and drops
+    the ones between. Where no beat follows after `p`, the chain resumes at the first beat after the window (the chain splitter of `nummeriere`
+    separates it again). Of the first AUSDUENNEN_START start phases the longest chain wins (an off-beat phase gives the same period)."""
+    beste = []
+    for start in range(min(AUSDUENNEN_START, len(z))):
+        kette, i, pk = [start], start, p
+        while True:
+            kand = [j for j in range(i + 1, min(len(z), i + 1 + AUSDUENNEN_SUCHE)) if abs(z[j] - z[i] - pk) <= toleranz * pk]
+            if kand:
+                j = min(kand, key=lambda j: abs(z[j] - z[i] - pk))
+                pk = 0.9 * pk + 0.1 * (z[j] - z[i])
+            else:
+                weiter = np.where(z[i + 1:] - z[i] > pk * (1.0 + toleranz))[0]
+                if not len(weiter):
+                    break
+                j = i + 1 + int(weiter[0])
+            kette.append(j)
+            i = j
+        if len(kette) > len(beste):
+            beste = kette
+    return z[beste]
+
+
 def nummeriere(zeiten, toleranz=TOLERANZ, halb=HALBFENSTER):
+    """As `_nummeriere`; if that finds no beat (`OhneTakt`) and the beats hold intermediate ones (off-beats between the pulse beats: the median
+    interval is then shorter than the pulse), a second try runs on the beats thinned to the pulse period (`_grundperiode`, `_ausduennen`) and
+    reports `info["ausgeduennt"]` = how many beats were dropped. Without a pulse the first error stands. A result of the first path is never changed."""
+    try:
+        return _nummeriere(zeiten, toleranz, halb)
+    except OhneTakt as erste:
+        z = np.unique(np.asarray(zeiten, dtype=float))
+        beste = None
+        for p in _grundperioden(z) if len(z) >= MIN_SCHLAEGE else []:
+            duenn = _ausduennen(z, p, toleranz)
+            if len(duenn) < MIN_SCHLAEGE or len(duenn) == len(z):
+                continue
+            try:
+                zk, nummern, info = _nummeriere(duenn, toleranz, halb)
+            except OhneTakt:
+                continue
+            if beste is None or len(zk) > len(beste[0]):
+                info["roh"] = int(len(z))
+                info["ausgeduennt"] = int(len(z) - len(duenn))
+                beste = (zk, nummern, info)
+        if beste is None:
+            raise erste
+        return beste
+
+
+def _nummeriere(zeiten, toleranz=TOLERANZ, halb=HALBFENSTER):
     """Laengste Kette konsistenter Schlaege und ihre Nummern.
 
     Ketten, die nur ein einzelnes zu kurzes oder zu langes Intervall trennt, aber auf demselben Raster

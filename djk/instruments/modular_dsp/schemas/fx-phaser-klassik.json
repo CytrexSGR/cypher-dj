@@ -1,0 +1,163 @@
+{
+ "machine": "fx-phaser-klassik",
+ "schemas": {
+  "fx-phaser-klassik.srcsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "src": {
+     "label": "Source",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Which source the effect follows or listens to"
+    },
+    "manual": {
+     "label": "Manual",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "MANUAL",
+     "note": "Sets the position of the sweep by hand; turn it to hear the comb move"
+    }
+   }
+  },
+  "fx-phaser-klassik.oscsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "sync": {
+     "label": "Sync",
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "role": "play",
+     "prio": 10,
+     "short": "SYNC",
+     "note": "Locks the oscillator to the tempo, or lets it run free"
+    },
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RATE",
+     "note": "Speed of the modulation; slow is a gentle drift, fast is a shimmer or vibrato"
+    },
+    "retrig": {
+     "label": "Retrig",
+     "kind": "switch",
+     "note": "Restarts the oscillator at every note so each note sweeps the same way"
+    }
+   }
+  },
+  "fx-phaser-klassik.envsec": {
+   "extends": "envelope",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "thr": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "THRESHOLD",
+     "note": "Level at which the effect starts to work; lower it to catch more of the signal"
+    },
+    "rel": {
+     "label": "Release",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "RELEASE",
+     "note": "How fast the effect lets go after the signal falls; short is tight, long is smooth"
+    }
+   }
+  },
+  "fx-phaser-klassik.tonesec": {
+   "extends": "unison",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "DEPTH",
+     "note": "How far the modulation moves the sound; zero is static, high values sweep widely"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    },
+    "age": {
+     "label": "Age",
+     "kind": "continuous",
+     "note": "How worn the phaser stages are; higher values drift the notches apart for a looser, more vintage sweep"
+    },
+    "mode": {
+     "label": "Mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "role": "play",
+     "prio": 9,
+     "short": "MODE",
+     "note": "Operating mode of this stage; each setting changes the character of the effect"
+    }
+   }
+  },
+  "fx-phaser-klassik.levelsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "inp": {
+     "label": "Input",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "INPUT",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "outp": {
+     "label": "Output",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "OUTPUT",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "srcsec": {
+   "schema": "fx-phaser-klassik.srcsec"
+  },
+  "oscsec": {
+   "schema": "fx-phaser-klassik.oscsec"
+  },
+  "envsec": {
+   "schema": "fx-phaser-klassik.envsec"
+  },
+  "tonesec": {
+   "schema": "fx-phaser-klassik.tonesec"
+  },
+  "levelsec": {
+   "schema": "fx-phaser-klassik.levelsec"
+  }
+ }
+}

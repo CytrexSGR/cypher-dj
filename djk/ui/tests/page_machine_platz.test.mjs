@@ -474,13 +474,13 @@ const setzt = (k) => {
   return { j: { ok: true } };
 };
 
-test('the key on a machine place opens the menu too: TAKT-16 parks the RB-338 (EMPTY) and then creates the new machine', async () => {
+test('the key on a machine place opens the menu too: TAKT-16 replaces the RB-338 in ONE write (ersetzen), no EMPTY first, no undo of ours', async () => {
   attrappe.antworten['POST /plaetze'] = setzt;
   assert.ok(platz.geparkteMaschinen().every((g) => g.id !== 'g1'), 'a held group is not offered as parked');
   frisch(); taste(2, 'maschine').click(); await warte();
   assert.ok(menue() !== null);
   menue().querySelectorAll('[data-ma-typ="takt16"]')[0].click(); await warte();
-  assert.deepEqual(posts(), [['/plaetze', { platz: 2, typ: 'leer' }], ['/maschine/neu', { platz: 2, typ: 'takt16' }]]);
+  assert.deepEqual(posts(), [['/maschine/neu', { platz: 2, typ: 'takt16', ersetzen: true }]]);
   lagePlaetze = LEER; await ansicht.holeLage(); await warte();
 });
 
@@ -499,6 +499,19 @@ test('a refused machine puts the parked content back; an EMPTY place is not park
   frisch(); taste(1, 'maschine').click(); await warte();
   menue().querySelectorAll('[data-ma-typ="rb338"]')[0].click(); await warte();
   assert.deepEqual(posts(), [['/maschine/neu', { platz: 1, typ: 'rb338' }]]);
+  lagePlaetze = LEER; await ansicht.holeLage(); await warte();
+});
+
+test('a refused swap on a machine place sends one write with ersetzen and nothing else: no undo, no restore (the server kept the old machine)', async () => {
+  lagePlaetze = [{ typ: 'leer' }, { typ: 'maschine', gruppe: 'g1' }, { typ: 'leer' }, { typ: 'leer' }];
+  await ansicht.holeLage(); await warte();
+  const alt = attrappe.antworten['POST /maschine/neu'];
+  attrappe.antworten['POST /maschine/neu'] = { code: 409, j: { fehler: 'zu_viele_bk', text: 'a takt16 machine takes 16 Cypher Modular tracks' } };
+  frisch(); taste(2, 'maschine').click(); await warte();
+  menue().querySelectorAll('[data-ma-typ="takt16"]')[0].click(); await warte();
+  assert.deepEqual(posts(), [['/maschine/neu', { platz: 2, typ: 'takt16', ersetzen: true }]]);
+  assert.ok(!attrappe.anrufe.some((a) => a.url.includes('undo')), 'no undo call');
+  attrappe.antworten['POST /maschine/neu'] = alt;
   lagePlaetze = LEER; await ansicht.holeLage(); await warte();
 });
 

@@ -1,0 +1,613 @@
+{
+ "machine": "ins-eq",
+ "schemas": {
+  "ins-eq.band1": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b1/an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: turns band 1 of the equaliser on; a band that is off does nothing to the sound"
+    },
+    "b1/typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Shape of band 1: a bell, a shelf, a cut or a notch"
+    },
+    "b1/freq": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of band 1; sweep it to find the spot you want to change"
+    },
+    "b1/gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "How much band 1 boosts or cuts at its frequency; has no effect on the cut types"
+    },
+    "b1/q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of band 1; a high Q is a narrow surgical cut, a low one a broad musical lift"
+    },
+    "b1/steil": {
+     "label": "Slope",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Steepness of band 1 when it is a low or high cut"
+    },
+    "b1/platz": {
+     "label": "Placement",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Which part of the stereo image band 1 works on: both channels, the middle or the sides"
+    },
+    "d1/dyn": {
+     "label": "Dynamics",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Makes band 1 react to the level: it only works above or below its threshold, off keeps it static"
+    },
+    "d1/schwelle": {
+     "label": "Dynamic threshold",
+     "kind": "continuous",
+     "note": "Level at which the dynamic part of band 1 starts to act"
+    },
+    "d1/bereich": {
+     "label": "Dynamic range",
+     "kind": "continuous",
+     "note": "How far the dynamic part of band 1 may move the gain once the threshold is crossed"
+    }
+   }
+  },
+  "ins-eq.band2": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b2/an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: turns band 2 of the equaliser on; a band that is off does nothing to the sound"
+    },
+    "b2/typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Shape of band 2: a bell, a shelf, a cut or a notch"
+    },
+    "b2/freq": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of band 2; sweep it to find the spot you want to change"
+    },
+    "b2/gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "How much band 2 boosts or cuts at its frequency; has no effect on the cut types"
+    },
+    "b2/q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of band 2; a high Q is a narrow surgical cut, a low one a broad musical lift"
+    },
+    "b2/steil": {
+     "label": "Slope",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Steepness of band 2 when it is a low or high cut"
+    },
+    "b2/platz": {
+     "label": "Placement",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Which part of the stereo image band 2 works on: both channels, the middle or the sides"
+    },
+    "d2/dyn": {
+     "label": "Dynamics",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Makes band 2 react to the level: it only works above or below its threshold, off keeps it static"
+    },
+    "d2/schwelle": {
+     "label": "Dynamic threshold",
+     "kind": "continuous",
+     "note": "Level at which the dynamic part of band 2 starts to act"
+    },
+    "d2/bereich": {
+     "label": "Dynamic range",
+     "kind": "continuous",
+     "note": "How far the dynamic part of band 2 may move the gain once the threshold is crossed"
+    }
+   }
+  },
+  "ins-eq.band3": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b3/an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: turns band 3 of the equaliser on; a band that is off does nothing to the sound"
+    },
+    "b3/typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Shape of band 3: a bell, a shelf, a cut or a notch"
+    },
+    "b3/freq": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of band 3; sweep it to find the spot you want to change"
+    },
+    "b3/gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "How much band 3 boosts or cuts at its frequency; has no effect on the cut types"
+    },
+    "b3/q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of band 3; a high Q is a narrow surgical cut, a low one a broad musical lift"
+    },
+    "b3/steil": {
+     "label": "Slope",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Steepness of band 3 when it is a low or high cut"
+    },
+    "b3/platz": {
+     "label": "Placement",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Which part of the stereo image band 3 works on: both channels, the middle or the sides"
+    },
+    "d3/dyn": {
+     "label": "Dynamics",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Makes band 3 react to the level: it only works above or below its threshold, off keeps it static"
+    },
+    "d3/schwelle": {
+     "label": "Dynamic threshold",
+     "kind": "continuous",
+     "note": "Level at which the dynamic part of band 3 starts to act"
+    },
+    "d3/bereich": {
+     "label": "Dynamic range",
+     "kind": "continuous",
+     "note": "How far the dynamic part of band 3 may move the gain once the threshold is crossed"
+    }
+   }
+  },
+  "ins-eq.band4": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b4/an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: turns band 4 of the equaliser on; a band that is off does nothing to the sound"
+    },
+    "b4/typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Shape of band 4: a bell, a shelf, a cut or a notch"
+    },
+    "b4/freq": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of band 4; sweep it to find the spot you want to change"
+    },
+    "b4/gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "How much band 4 boosts or cuts at its frequency; has no effect on the cut types"
+    },
+    "b4/q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of band 4; a high Q is a narrow surgical cut, a low one a broad musical lift"
+    },
+    "b4/steil": {
+     "label": "Slope",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Steepness of band 4 when it is a low or high cut"
+    },
+    "b4/platz": {
+     "label": "Placement",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Which part of the stereo image band 4 works on: both channels, the middle or the sides"
+    },
+    "d4/dyn": {
+     "label": "Dynamics",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Makes band 4 react to the level: it only works above or below its threshold, off keeps it static"
+    },
+    "d4/schwelle": {
+     "label": "Dynamic threshold",
+     "kind": "continuous",
+     "note": "Level at which the dynamic part of band 4 starts to act"
+    },
+    "d4/bereich": {
+     "label": "Dynamic range",
+     "kind": "continuous",
+     "note": "How far the dynamic part of band 4 may move the gain once the threshold is crossed"
+    }
+   }
+  },
+  "ins-eq.band5": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b5/an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: turns band 5 of the equaliser on; a band that is off does nothing to the sound"
+    },
+    "b5/typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Shape of band 5: a bell, a shelf, a cut or a notch"
+    },
+    "b5/freq": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of band 5; sweep it to find the spot you want to change"
+    },
+    "b5/gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "How much band 5 boosts or cuts at its frequency; has no effect on the cut types"
+    },
+    "b5/q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of band 5; a high Q is a narrow surgical cut, a low one a broad musical lift"
+    },
+    "b5/steil": {
+     "label": "Slope",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Steepness of band 5 when it is a low or high cut"
+    },
+    "b5/platz": {
+     "label": "Placement",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Which part of the stereo image band 5 works on: both channels, the middle or the sides"
+    },
+    "d5/dyn": {
+     "label": "Dynamics",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Makes band 5 react to the level: it only works above or below its threshold, off keeps it static"
+    },
+    "d5/schwelle": {
+     "label": "Dynamic threshold",
+     "kind": "continuous",
+     "note": "Level at which the dynamic part of band 5 starts to act"
+    },
+    "d5/bereich": {
+     "label": "Dynamic range",
+     "kind": "continuous",
+     "note": "How far the dynamic part of band 5 may move the gain once the threshold is crossed"
+    }
+   }
+  },
+  "ins-eq.band6": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b6/an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: turns band 6 of the equaliser on; a band that is off does nothing to the sound"
+    },
+    "b6/typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Shape of band 6: a bell, a shelf, a cut or a notch"
+    },
+    "b6/freq": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of band 6; sweep it to find the spot you want to change"
+    },
+    "b6/gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "How much band 6 boosts or cuts at its frequency; has no effect on the cut types"
+    },
+    "b6/q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of band 6; a high Q is a narrow surgical cut, a low one a broad musical lift"
+    },
+    "b6/steil": {
+     "label": "Slope",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Steepness of band 6 when it is a low or high cut"
+    },
+    "b6/platz": {
+     "label": "Placement",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Which part of the stereo image band 6 works on: both channels, the middle or the sides"
+    },
+    "d6/dyn": {
+     "label": "Dynamics",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Makes band 6 react to the level: it only works above or below its threshold, off keeps it static"
+    },
+    "d6/schwelle": {
+     "label": "Dynamic threshold",
+     "kind": "continuous",
+     "note": "Level at which the dynamic part of band 6 starts to act"
+    },
+    "d6/bereich": {
+     "label": "Dynamic range",
+     "kind": "continuous",
+     "note": "How far the dynamic part of band 6 may move the gain once the threshold is crossed"
+    }
+   }
+  },
+  "ins-eq.band7": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b7/an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: turns band 7 of the equaliser on; a band that is off does nothing to the sound"
+    },
+    "b7/typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Shape of band 7: a bell, a shelf, a cut or a notch"
+    },
+    "b7/freq": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of band 7; sweep it to find the spot you want to change"
+    },
+    "b7/gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "How much band 7 boosts or cuts at its frequency; has no effect on the cut types"
+    },
+    "b7/q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of band 7; a high Q is a narrow surgical cut, a low one a broad musical lift"
+    },
+    "b7/steil": {
+     "label": "Slope",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Steepness of band 7 when it is a low or high cut"
+    },
+    "b7/platz": {
+     "label": "Placement",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Which part of the stereo image band 7 works on: both channels, the middle or the sides"
+    },
+    "d7/dyn": {
+     "label": "Dynamics",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Makes band 7 react to the level: it only works above or below its threshold, off keeps it static"
+    },
+    "d7/schwelle": {
+     "label": "Dynamic threshold",
+     "kind": "continuous",
+     "note": "Level at which the dynamic part of band 7 starts to act"
+    },
+    "d7/bereich": {
+     "label": "Dynamic range",
+     "kind": "continuous",
+     "note": "How far the dynamic part of band 7 may move the gain once the threshold is crossed"
+    }
+   }
+  },
+  "ins-eq.band8": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b8/an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: turns band 8 of the equaliser on; a band that is off does nothing to the sound"
+    },
+    "b8/typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Shape of band 8: a bell, a shelf, a cut or a notch"
+    },
+    "b8/freq": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of band 8; sweep it to find the spot you want to change"
+    },
+    "b8/gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "How much band 8 boosts or cuts at its frequency; has no effect on the cut types"
+    },
+    "b8/q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of band 8; a high Q is a narrow surgical cut, a low one a broad musical lift"
+    },
+    "b8/steil": {
+     "label": "Slope",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Steepness of band 8 when it is a low or high cut"
+    },
+    "b8/platz": {
+     "label": "Placement",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Which part of the stereo image band 8 works on: both channels, the middle or the sides"
+    },
+    "d8/dyn": {
+     "label": "Dynamics",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Makes band 8 react to the level: it only works above or below its threshold, off keeps it static"
+    },
+    "d8/schwelle": {
+     "label": "Dynamic threshold",
+     "kind": "continuous",
+     "note": "Level at which the dynamic part of band 8 starts to act"
+    },
+    "d8/bereich": {
+     "label": "Dynamic range",
+     "kind": "continuous",
+     "note": "How far the dynamic part of band 8 may move the gain once the threshold is crossed"
+    }
+   }
+  },
+  "ins-eq.dynamics": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "dyn_attack": {
+     "label": "Attack",
+     "kind": "continuous",
+     "note": "How fast the dynamic bands react once their threshold is crossed; short for transients, long for tone"
+    },
+    "dyn_release": {
+     "label": "Release",
+     "kind": "continuous",
+     "note": "How fast the dynamic bands let go again; match it to the tempo to avoid pumping"
+    },
+    "sc": {
+     "label": "Key source",
+     "kind": "stages",
+     "display": "select",
+     "steps": 129,
+     "note": "Which signal the dynamic bands in key mode listens to: 0 is the strip itself, 1 to 128 is the input of that track, for ducking against a kick"
+    }
+   }
+  },
+  "ins-eq.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    },
+    "out": {
+     "label": "Output",
+     "kind": "continuous",
+     "note": "Level after the equaliser; use it to match loudness before and after, so you judge the tone and not the volume"
+    },
+    "propq": {
+     "label": "Proportional Q",
+     "kind": "switch",
+     "note": "Switch: makes the Q of a band follow its gain, so bigger boosts get narrower the way an analogue desk does"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "band1": {
+   "schema": "ins-eq.band1"
+  },
+  "band2": {
+   "schema": "ins-eq.band2"
+  },
+  "band3": {
+   "schema": "ins-eq.band3"
+  },
+  "band4": {
+   "schema": "ins-eq.band4"
+  },
+  "band5": {
+   "schema": "ins-eq.band5"
+  },
+  "band6": {
+   "schema": "ins-eq.band6"
+  },
+  "band7": {
+   "schema": "ins-eq.band7"
+  },
+  "band8": {
+   "schema": "ins-eq.band8"
+  },
+  "dynamics": {
+   "schema": "ins-eq.dynamics"
+  },
+  "out": {
+   "schema": "ins-eq.out"
+  }
+ }
+}

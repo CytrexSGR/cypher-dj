@@ -1,0 +1,24 @@
+/* Master design of the element type "deck head": the letter badge and the title at the top of a place (deck A..D, SEQ, STEMS, STRUDEL, machine).
+   Components put the three classes below in a row and set --farbe of their area; where the head sits (grid cell, wrapping) is the owner's.
+   Another front-end style = another set of these variables on a container.
+
+     .deckkopf    the row: badge, title, then the owner's status items
+     .buchstabe   the badge: the place letter, filled with --farbe
+     .decktitel   the title next to it: dim, small, spaced */
+
+:root {
+  --deckkopf-abstand: 8px;
+  --deckkopf-buchstabe: 24px;
+  --deckkopf-radius: 5px;
+  --deckkopf-schrift: 15px;
+  --deckkopf-text: #0e0f12;
+  --deckkopf-titel-schrift: 10px;
+  --deckkopf-titel-farbe: var(--dim, #8a8f98);
+}
+
+.deckkopf { display: flex; align-items: center; gap: var(--deckkopf-abstand); }
+.buchstabe {
+  width: var(--deckkopf-buchstabe); height: var(--deckkopf-buchstabe); border-radius: var(--deckkopf-radius);
+  background: var(--farbe); color: var(--deckkopf-text); font-weight: 800; font-size: var(--deckkopf-schrift); display: grid; place-items: center;
+}
+.decktitel { color: var(--deckkopf-titel-farbe); font-size: var(--deckkopf-titel-schrift); letter-spacing: .18em; font-weight: 700; }

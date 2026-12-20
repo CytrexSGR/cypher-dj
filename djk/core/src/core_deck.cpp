@@ -622,6 +622,16 @@ void Kern::komp_zustand(int64_t n0, int n) {
     e.wert = mixer_->komp_gr_db(k);
     melde(e);
   }
+  // The live stream compressors (strom/<n>/komp/*, stream_comp.h): reported under the stream's channel name erz/<n>, the key the page reads for the stream's strip.
+  for (int s = 0; s < StromKomp::STROEME; ++s) {
+    if (!mixer_->strom_komp_lief(s)) continue;
+    Ereignis e{};
+    e.art = Ereignis::KOMP;
+    e.sample = n0;
+    std::snprintf(e.pfad, sizeof e.pfad, "erz/%d", s + 1);
+    e.wert = mixer_->strom_komp_gr_db(s);
+    melde(e);
+  }
 }
 
 // Keylock 6a (Plan Task 6, Detailschnitt 3.8): eine Rechnung für Plan und Ausführung des Starts. Frame, das bei der Aktion

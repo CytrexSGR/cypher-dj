@@ -6,8 +6,9 @@ commands are run by `kind.py` (one child process, one transient service per stag
 
 Order and dependencies: `pruefen` (decodable file, `pruefen.py`) first, then `analyse` (the analysis store), `eins` (bar one re-evaluation of an older analysis)
 and `inhalt` (the content layers) after it, the two waveform caches (which need only a decodable file), the structure suggestion `abschnitte`
-and finally `render`. `render` and `abschnitte` are never nightly (decision 3: 2.9 TB do not fit, and the quality of the sections is open),
-`eins` is switched on by one line once the per-track option of `werkstatt.lauf_eins_ablage` is merged (EINS_NACHTS).
+and finally `render`. `render` is never nightly (decision 3: the stems do not fit on the disks), `abschnitte` and `eins` are
+(ABSCHNITTE_NACHTS since 2026-12-16, EINS_NACHTS since 2026-12-19). A row that ended `fertig` is not looked at again:
+`python3 -m vorbereitung nachholen` opens the rows that lack such a stage.
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ MATERIAL_SCHEMA = 1
 WELLE_CUE_VERSION = 1       # djk/cues/wave.ts VERSION of the .welle header
 WELLE_SEITE_VERSION = 1     # djk/ui/waveform.py header "DJKW" version
 EINS_MARKE = "erste_eins_stimmen"   # field of `raster` that the bar one rule of 2026-12-02 writes; there is no version field
-EINS_NACHTS = False         # task 7a (`--nur` of lauf_eins_ablage) is the precondition for True
+EINS_NACHTS = True          # on since 2026-12-19: 50-track sample on a copy, 50 of 50 unchanged (~/messungen/2026-12-19-bibliothek/eins-probe/)
 ABSCHNITTE_NACHTS = True    # a config value, not code: the owner accepted the section detection on 2026-12-16
 FAEDEN = 4                  # torch threads of the analysis child: the measurements (store, 3 jobs) were made with 4
 
@@ -130,7 +131,28 @@ def _schicht_fertig(sha: str, art: str, ctx: Kontext) -> bool:
     return aktuell is None or aktuell == u["erzeuger"]["version"]
 
 
+def _eins_veraltet(sha: str, ctx: Kontext) -> bool:
+    """The bar line layer `takte` (made by the workshop chain) starts on another quarter than the bar one the material holds now. That happens when
+    the stage `eins` rewrote the material after the layers were made: `beats` (the bar one flags), `takte`, and what is derived from them (loudness
+    per bar, chords) belong to the old bar one. Without a material, without entries or from another producer nothing is compared."""
+    from inhalt import access as zugang
+    from inhalt.storage import InhaltFehler
+    m = _material(sha, ctx)
+    if m is None or not isinstance(m.get("raster"), dict):
+        return False
+    try:
+        u = zugang.lies(sha, "takte", schicht="erkannt", wurzel=ctx.inhalt)
+        eins = float(m["raster"].get("erste_eins_quell_beat") or 0)
+        if u is None or u["erzeuger"]["name"] not in _erzeuger()["takte"] or not u.get("eintraege"):
+            return False
+        return abs(float(u["eintraege"][0]["viertel"]) - eins) > 1e-6
+    except (InhaltFehler, KeyError, TypeError, ValueError):
+        return False
+
+
 def _fehlende_arten(sha: str, ctx: Kontext) -> list[str]:
+    if _eins_veraltet(sha, ctx):
+        return list(INHALT_ARTEN)
     return [a for a in INHALT_ARTEN if not _schicht_fertig(sha, a, ctx)]
 
 
@@ -181,14 +203,35 @@ def _analyse_befehl(sha: str, pfad: str, ctx: Kontext) -> list[str]:
             "--faeden", str(FAEDEN)]
 
 
+def _eins_log(sha: str, ctx: Kontext) -> Path:
+    return ctx.sicherung / f"{_mid(sha)}.jsonl"
+
+
+def _eins_handkorrektur(sha: str, ctx: Kontext) -> bool:
+    """`lauf_eins_ablage --nur` never touches a source corrected by hand, so it never writes the marker there; it logs `handkorrektur`."""
+    try:
+        zeilen = _eins_log(sha, ctx).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    for z in zeilen:
+        try:
+            if json.loads(z).get("status") == "handkorrektur":
+                return True
+        except (ValueError, AttributeError):
+            continue
+    return False
+
+
 def _eins_fertig(sha: str, pfad: str, ctx: Kontext) -> bool:
     m = _material(sha, ctx)
-    return m is not None and isinstance(m.get("raster"), dict) and EINS_MARKE in m["raster"]
+    if m is None:
+        return False
+    return (isinstance(m.get("raster"), dict) and EINS_MARKE in m["raster"]) or _eins_handkorrektur(sha, ctx)
 
 
 def _eins_befehl(sha: str, pfad: str, ctx: Kontext) -> list[str]:
     return [ctx.python, "-m", "werkstatt.run_one_storage", "--nur", _mid(sha), "--ablage", str(ctx.analyse), "--schreiben",
-            "--sicherung", str(ctx.sicherung), "--log", str(ctx.sicherung / f"{_mid(sha)}.jsonl")]
+            "--sicherung", str(ctx.sicherung), "--log", str(_eins_log(sha, ctx))]
 
 
 def _inhalt_fertig(sha: str, pfad: str, ctx: Kontext) -> bool:

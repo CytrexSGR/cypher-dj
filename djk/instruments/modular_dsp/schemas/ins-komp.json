@@ -1,0 +1,131 @@
+{
+ "machine": "ins-komp",
+ "schemas": {
+  "ins-komp.curve": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "schwelle": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "note": "Level above which the compressor starts to turn the signal down; lower catches more of the signal",
+     "role": "play",
+     "prio": 1,
+     "short": "Thresh"
+    },
+    "ratio": {
+     "label": "Ratio",
+     "kind": "continuous",
+     "note": "How hard the signal above the threshold is turned down; 2 is gentle glue, 10 and up is close to limiting",
+     "role": "play",
+     "prio": 2,
+     "short": "Ratio"
+    },
+    "knie": {
+     "label": "Knee",
+     "kind": "continuous",
+     "note": "How softly the compressor sets in around the threshold; 0 is abrupt, a wide knee is smooth and hard to hear"
+    },
+    "glue": {
+     "label": "Glue",
+     "kind": "switch",
+     "note": "Switch: gentle bus-glue behaviour of the detector; leave it off for punchy single sounds"
+    }
+   }
+  },
+  "ins-komp.timing": {
+   "extends": "envelope",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "attack": {
+     "label": "Attack",
+     "kind": "continuous",
+     "note": "How fast the compressor grabs after the signal crosses the threshold; slow lets the transient through",
+     "role": "play",
+     "prio": 3,
+     "short": "Attack"
+    },
+    "release": {
+     "label": "Release",
+     "kind": "continuous",
+     "note": "How fast the gain comes back after the signal falls; short pumps with the beat, long smooths",
+     "role": "play",
+     "prio": 4,
+     "short": "Release"
+    },
+    "auto": {
+     "label": "Auto release",
+     "kind": "switch",
+     "note": "Switch: lets the release follow the material; handy on a mix where one setting does not fit all"
+    }
+   }
+  },
+  "ins-komp.sidechain": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "schp": {
+     "label": "Key high-pass",
+     "kind": "continuous",
+     "note": "High-pass on the detector only; raise it so the bass does not trigger the compressor"
+    },
+    "sc": {
+     "label": "Key source",
+     "kind": "stages",
+     "display": "select",
+     "steps": 129,
+     "note": "Which signal the compressor listens to: 0 is the strip itself, 1 to 128 is the input of that track, for ducking against a kick"
+    }
+   }
+  },
+  "ins-komp.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    },
+    "makeup": {
+     "label": "Makeup",
+     "kind": "continuous",
+     "note": "Gain added after compression to bring back the level the compressor took away",
+     "role": "play",
+     "prio": 5,
+     "short": "Makeup"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "note": "Blend of compressed and dry signal; below full is parallel compression that keeps the punch",
+     "role": "play",
+     "prio": 6,
+     "short": "Mix"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "curve": {
+   "schema": "ins-komp.curve"
+  },
+  "timing": {
+   "schema": "ins-komp.timing"
+  },
+  "sidechain": {
+   "schema": "ins-komp.sidechain"
+  },
+  "out": {
+   "schema": "ins-komp.out"
+  }
+ }
+}

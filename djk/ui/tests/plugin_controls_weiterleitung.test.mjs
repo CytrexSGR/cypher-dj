@@ -239,3 +239,10 @@ test('parameter list carries knopf and gelernt per parameter', async () => {
   const l = (await g.insertParameter(id)).j.parameter;
   assert.deepEqual(l.map((q) => [q.index, q.knopf, q.gelernt]), [[7, undefined, undefined], [9, 1, false], [11, 2, true]]);
 });
+
+test('parameter list answers the panel the page shows (ADR 049): bound by index, one control per input row', async () => {
+  const { g, id } = lernSzenario();
+  const j = (await g.insertParameter(id)).j;
+  assert.equal(j.panel.format, 'cypherdj-panel/2');
+  assert.deepEqual(j.panel.sections.flatMap((s) => s.controls.map((c) => c.bind.param)), ['7', '9', '11']);
+});

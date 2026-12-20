@@ -1,0 +1,44 @@
+{
+ "machine": "fx-phaser",
+ "schemas": {
+  "fx-phaser.phaser": {
+   "extends": "unison",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RATE",
+     "note": "Speed of the modulation; slow is a gentle drift, fast is a shimmer or vibrato"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "fb": {
+     "label": "Feedback",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 3,
+     "role": "play",
+     "prio": 3,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "phaser": {
+   "schema": "fx-phaser.phaser"
+  }
+ }
+}

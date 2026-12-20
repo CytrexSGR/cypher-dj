@@ -1,0 +1,294 @@
+{
+ "plugin": {
+  "format": "clap",
+  "pfad": "com.example.synth",
+  "name": "CLAP (synthetic)"
+ },
+ "herkunft": "synthetic: the shape of a CLAP plugin (IS_ENUM with value_to_text as scale points, IS_STEPPED as integer, module path as group, IS_HIDDEN as no hints, an output) written as Carla's parameter calls; CLAP is not hosted by Carla 2.5.8, the fixture only feeds the description logic",
+ "parameter": [
+  {
+   "info": {
+    "name": "Osc Wave",
+    "symbol": "wave",
+    "unit": "",
+    "comment": "",
+    "groupName": "Osc",
+    "scalePointCount": 4
+   },
+   "data": {
+    "type": 1,
+    "hints": 546,
+    "index": 0,
+    "rindex": 1000
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0,
+    "max": 3,
+    "step": 1.0,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [
+    {
+     "value": 0,
+     "label": "Saw"
+    },
+    {
+     "value": 1,
+     "label": "Square"
+    },
+    {
+     "value": 2,
+     "label": "Triangle"
+    },
+    {
+     "value": 3,
+     "label": "Sine"
+    }
+   ],
+   "text": "Saw"
+  },
+  {
+   "info": {
+    "name": "Osc Fine",
+    "symbol": "fine",
+    "unit": "ct",
+    "comment": "",
+    "groupName": "Osc",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 1,
+    "rindex": 1007
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": -100,
+    "max": 100,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "0 ct"
+  },
+  {
+   "info": {
+    "name": "Filter Cutoff",
+    "symbol": "cutoff",
+    "unit": "Hz",
+    "comment": "",
+    "groupName": "Osc/Filter",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 2,
+    "rindex": 1014
+   },
+   "ranges": {
+    "def": 1000,
+    "min": 20,
+    "max": 20000,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1.0 kHz"
+  },
+  {
+   "info": {
+    "name": "Filter Drive",
+    "symbol": "drive",
+    "unit": "",
+    "comment": "",
+    "groupName": "Osc/Filter",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 3,
+    "rindex": 1021
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "Off"
+  },
+  {
+   "info": {
+    "name": "Steps",
+    "symbol": "steps",
+    "unit": "",
+    "comment": "",
+    "groupName": "Seq",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 34,
+    "index": 4,
+    "rindex": 1028
+   },
+   "ranges": {
+    "def": 16,
+    "min": 1,
+    "max": 32,
+    "step": 1.0,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "16"
+  },
+  {
+   "info": {
+    "name": "Hidden Mod",
+    "symbol": "hmod",
+    "unit": "",
+    "comment": "",
+    "groupName": "Seq",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 0,
+    "index": 5,
+    "rindex": 1035
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Voices Used",
+    "symbol": "vused",
+    "unit": "",
+    "comment": "",
+    "groupName": "Seq",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 0,
+    "index": 6,
+    "rindex": 1042
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "0"
+  }
+ ],
+ "zeilen": [
+  {
+   "index": 0,
+   "symbol": "wave",
+   "gruppe": "Osc",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable",
+    "scalepoints"
+   ],
+   "art": "liste",
+   "stufen": [
+    "Saw",
+    "Square",
+    "Triangle",
+    "Sine"
+   ],
+   "punkte": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "index": 1,
+   "symbol": "fine",
+   "gruppe": "Osc",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 2,
+   "symbol": "cutoff",
+   "gruppe": "Osc/Filter",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig",
+   "kurve": "log"
+  },
+  {
+   "index": 3,
+   "symbol": "drive",
+   "gruppe": "Osc/Filter",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 4,
+   "symbol": "steps",
+   "gruppe": "Seq",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable"
+   ],
+   "art": "ganzzahl",
+   "schritte": 32
+  },
+  {
+   "index": 5,
+   "symbol": "hmod",
+   "gruppe": "Seq",
+   "typ": "eingang",
+   "art": "stetig"
+  },
+  {
+   "index": 6,
+   "symbol": "vused",
+   "gruppe": "Seq",
+   "typ": "ausgang",
+   "art": "stetig"
+  }
+ ]
+}

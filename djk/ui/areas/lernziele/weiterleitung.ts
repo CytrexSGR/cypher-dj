@@ -6,7 +6,9 @@ import type { DeckBruecke } from '../../http/router.ts';
 import type { Slot } from '../../project/live.ts';
 import type { Stem } from '../../project/stems.ts';
 import { BLEND } from '../learn/targets.ts';
-import { AufnahmeAktionen, type AufnahmeZugang } from './recording.ts';
+import { AufnahmeAktionen, type AufnahmeZugang, type Ergebnis } from './recording.ts';
+import { RISER_PRAEFIX, RiserLernen, type RiserZugang } from './riser.ts';
+import { verhaltenZiel } from '../../verhalten/targets.ts';
 
 export const LOOP_BEATS = 4;     // the desk's default loop size (pult_bridge.py)
 export const SPRUNG_BEATS = 4;   // jump +/- in beats
@@ -23,6 +25,12 @@ export interface LernzielOptionen {
   rack?: () => { greife(ziel: string, wert: number): boolean | void } | undefined;
   /** The machine area (areas/live/machine.ts); without it an `aufnahme/<aktion>` target does nothing. */
   aufnahme?: () => AufnahmeZugang | undefined;
+  /** The behaviour layer of the Strudel streams (`modul/strudel/...`); without it such a target does nothing. */
+  verhalten?: () => { greife(ziel: string, wert: number): boolean | void } | undefined;
+  /** The riser sampler area (areas/riser/area.ts); without it a `modul/<X>/riser/...` target does nothing. */
+  riser?: () => RiserZugang | undefined;
+  /** Test hook: the quiet time that ends a riser knob gesture (default 600 ms). */
+  riserRuheMs?: number;
 }
 
 type Aktion = { deck: number; lauf: (b: DeckBruecke) => Promise<{ code: number; j: unknown }> };
@@ -34,13 +42,24 @@ export class LernzielWeiterleitung {
   private readonly griffZeit = new Map<string, number>();   // target -> time of its last blend value
   private readonly zahlen = { ausgefuehrt: 0, abgelehnt: 0, ohne_wirkung: 0 };
   private readonly rec: AufnahmeAktionen;
-  constructor(o: LernzielOptionen) { this.o = o; this.rec = new AufnahmeAktionen(() => o.aufnahme?.()); }
+  private readonly riser: RiserLernen;
+  constructor(o: LernzielOptionen) {
+    this.o = o; this.rec = new AufnahmeAktionen(() => o.aufnahme?.());
+    this.riser = new RiserLernen({
+      zugang: () => o.riser?.(), fertig: (z, e) => this.riserErgebnis(z, e), ...(o.riserRuheMs === undefined ? {} : { ruheMs: o.riserRuheMs }),
+    });
+  }
+
+  /** Resolves when every riser press and ended knob gesture so far has run (tests). */
+  riserLeer(): Promise<void> { return this.riser.leer(); }
 
   /** Counts since start: carried out, refused (answer >= 400, a throw, or a blend gesture greife() refused; a blend gesture counts once), and targets the page does not act on. */
   zaehler(): { ausgefuehrt: number; abgelehnt: number; ohne_wirkung: number } { return { ...this.zahlen }; }
 
   ereignis(adresse: string, f: Record<string, unknown>): void {
     if (adresse !== '/e/seitenziel' || typeof f.ziel !== 'string') return;
+    if (RISER_PRAEFIX.test(f.ziel)) { this.riser.behandle(f.ziel, Number(f.wert)); return; }
+    if (f.ziel.startsWith('modul/strudel/')) { this.verhaltenGriff(f.ziel, Number(f.wert)); return; }
     if (f.ziel.startsWith('modul/')) { this.blendGriff(f.ziel, Number(f.wert)); return; }
     if (f.ziel.startsWith('strom/')) { this.rackGriff(f.ziel, Number(f.wert)); return; }
     if (Number(f.wert) !== 1) return;
@@ -68,6 +87,25 @@ export class LernzielWeiterleitung {
     const neu = zuletzt === undefined || jetzt - zuletzt >= GRIFF_RUHE_MS;
     try {
       const ok = b.greife(m[1] as Slot, m[2] as Stem, Math.min(1, Math.max(0, wert / 127))) !== false;
+      if (neu) { if (ok) this.zahlen.ausgefuehrt++; else this.zahlen.abgelehnt++; }
+    } catch (e) {
+      if (neu) this.zahlen.abgelehnt++;
+      this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
+    }
+  }
+
+  // `modul/strudel/...`: the behaviour layer (verhalten/targets.ts). A knob (art absolut) gesture counts once like a blend gesture; a switch counts per press, a release is ignored.
+  private verhaltenGriff(ziel: string, wert: number): void {
+    const z = verhaltenZiel(ziel);
+    if (!z || !Number.isFinite(wert)) { this.ohneWirkung(ziel); return; }
+    if (z.art === 'taste' && wert !== 1) return;
+    const v = this.o.verhalten?.();
+    if (!v) return;
+    const jetzt = Date.now(), zuletzt = this.griffZeit.get(ziel);
+    this.griffZeit.set(ziel, jetzt);
+    const neu = z.art === 'taste' || zuletzt === undefined || jetzt - zuletzt >= GRIFF_RUHE_MS;
+    try {
+      const ok = v.greife(ziel, wert) !== false;
       if (neu) { if (ok) this.zahlen.ausgefuehrt++; else this.zahlen.abgelehnt++; }
     } catch (e) {
       if (neu) this.zahlen.abgelehnt++;
@@ -103,6 +141,13 @@ export class LernzielWeiterleitung {
       this.zahlen.abgelehnt++;
       this.o.log({ typ: 'lernziel_fehler', ziel, fehler: (e as Error)?.message ?? String(e) });
     }
+  }
+
+  // `modul/<X>/riser/...`: the riser sampler (riser.ts). A press counts once, a knob gesture counts once, when it has ended.
+  private riserErgebnis(ziel: string, e: Ergebnis): void {
+    if (e.stand === 'ausgefuehrt') this.zahlen.ausgefuehrt++;
+    else if (e.stand === 'ohne_wirkung') this.ohneWirkung(ziel);
+    else { this.zahlen.abgelehnt++; this.o.log({ typ: 'lernziel_abgelehnt', ziel, code: e.code, fehler: e.fehler }); }
   }
 
   private aktion(ziel: string): Aktion | null {

@@ -11,7 +11,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { Router } from '../../ui/http/router.ts';
 import { json, postAbgewiesen } from '../../ui/http/transport.ts';
 import { presetsBereich } from '../../ui/presets/area.ts';
-import { speicherMit, rendererAttrappe, ausgangAttrappe } from '../../ui/tests/support/hoerbank_attrappen.mjs';
+import { speicherMit, rendererAttrappe, ausgangAttrappe, entwurf, DEMO_GRAPHEN } from '../../ui/tests/support/hoerbank_attrappen.mjs';
 import { handQuelle } from './support/hand_source.mjs';
 
 const HAND = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hand.ts');
@@ -22,7 +22,7 @@ async function stapel(t) {
   const kopf = ausgangAttrappe('kopfhoerer'), laut = ausgangAttrappe('lautsprecher');
   const router = new Router();
   router.melde(presetsBereich({ log: () => {}, quelle: () => 'cypher' }, { werk: path.join(s.d, 'werk'), nutzer: path.join(s.d, 'nutzer'),
-    hoerbank: { kopfhoerer: kopf, lautsprecher: laut, klingt: () => false, renderer: rendererAttrappe() } }));
+    hoerbank: { kopfhoerer: kopf, lautsprecher: laut, klingt: () => false, renderer: rendererAttrappe(), graphenOrdner: DEMO_GRAPHEN } }));
   let port = 0;
   const server = http.createServer(async (q, a) => {
     const url = new URL(q.url ?? '/', 'http://127.0.0.1');
@@ -86,4 +86,22 @@ test('hoerbank_urteile reads the verdicts compactly, filtered', async (t) => {
   assert.equal(lies(await c.callTool({ name: 'hoerbank_urteile', arguments: { seit: '2999-01-01' } })).anzahl, 0);
   const falsch = await c.callTool({ name: 'hoerbank_urteile', arguments: { urteil: 'gut' } });
   assert.equal(falsch.isError, true);
+});
+
+test('entwurf builds drafts and queues them; entwuerfe lists them; a verdict of keep promotes one; refusals carry a reason', async (t) => {
+  const { c, url } = await stapel(t);
+  const a = lies(await c.callTool({ name: 'hoerbank', arguments: { aktion: 'entwurf', entwuerfe: [entwurf('Hand Draft'), { ...entwurf('Hand Bad'), graph: 'nope' }] } }));
+  assert.equal(a.ok, true); assert.equal(a.aktiv, true); assert.equal(a.aktuell.id, 'entwurf:baukasten/hand-draft');
+  assert.deepEqual(a.entwuerfe.angelegt, [{ id: 'entwurf:baukasten/hand-draft', name: 'Hand Draft' }]);
+  assert.equal(a.entwuerfe.abgelehnt[0].grund, 'graph_unbekannt');
+  const l = lies(await c.callTool({ name: 'hoerbank', arguments: { aktion: 'entwuerfe' } }));
+  assert.equal(l.anzahl, 1); assert.equal(l.entwuerfe[0].eingereiht, true);
+  const k = await (await fetch(`${url}/presets/hoerbank/urteil`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ urteil: 'behalten' }) })).json();
+  assert.equal(k.befoerdert.nach, 'nutzer:baukasten/hand-draft');
+  assert.equal(lies(await c.callTool({ name: 'hoerbank', arguments: { aktion: 'entwuerfe' } })).anzahl, 0);
+  const leer = await c.callTool({ name: 'hoerbank', arguments: { aktion: 'entwurf' } });
+  assert.equal(leer.isError, true); assert.equal(lies(leer).fehler, 'argument_fehlt');
+  const alle = await c.callTool({ name: 'hoerbank', arguments: { aktion: 'entwurf', entwuerfe: [{ ...entwurf('Only Bad'), graph: 'nope' }] } });
+  assert.equal(alle.isError, undefined);   // the call worked, the draft was refused in the answer
+  assert.equal(lies(alle).entwuerfe.abgelehnt.length, 1);
 });

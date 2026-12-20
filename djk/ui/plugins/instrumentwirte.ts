@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import type { HostPlugin, Projekt } from '../project/model.ts';
 import { hostSpec, sockAnfrage } from './hostverwaltung.ts';
 import { ZustandPlan, zustandDa, zustandDatei, zustandNeu, zustandOrdner, zustandUebernehmen, zustandVerwerfen, type SicherGrund } from './state.ts';
+import { parameterZeilen } from './parameter_lines.ts';
 
 export type InstrumentStatus = 'startet' | 'bereit' | 'fehlt' | 'ausfall';
 export interface InstrumentLage { spur_id: string; slot: number; status: InstrumentStatus; grund?: string; fenster: boolean; anzeige: boolean | null }
@@ -221,17 +222,20 @@ export class InstrumentWirte {
   // --- parameters and window --------------------------------------------------------------------------------------------------------
   private bereit(spurId: string): Wirt | null { const w = this.von(spurId); return w && w.status === 'bereit' ? w : null; }
 
-  async param(spurId: string, werte: Record<string, number>): Promise<{ ok: true; werte: Record<string, number> } | { ok: false; fehler: string }> {
+  /** `abbildung: 1`: positions of the described mapping (a panel's), else the older one: see HostVerwaltung.param */
+  async param(spurId: string, werte: Record<string, number>, abbildung: 0 | 1 = 0): Promise<{ ok: true; werte: Record<string, number> } | { ok: false; fehler: string }> {
     const w = this.bereit(spurId);
     if (!w) return { ok: false, fehler: 'host_fehlt' };
     const klemmt: Record<string, number> = {};
     for (const [k, v] of Object.entries(werte)) klemmt[k] = Math.min(1, Math.max(0, v));
     let r: Record<string, unknown>;
-    try { r = await this.rufe(w, 'params_setzen', { werte: klemmt }); } catch { return { ok: false, fehler: 'host_fehlt' }; }
+    try { r = await this.rufe(w, 'params_setzen', { werte: klemmt, ...(abbildung === 1 ? { abbildung: 1 } : {}) }); } catch { return { ok: false, fehler: 'host_fehlt' }; }
     if (!r.ok) return { ok: false, fehler: r.fehler === 'param_unbekannt' ? 'param_unbekannt' : r.fehler === 'wert_ungueltig' ? 'wert_ungueltig' : 'host_fehlt' };
     this.plan.param();
     return { ok: true, werte: klemmt };
   }
+
+  private beschrieben = new WeakMap<object, unknown>();
 
   async parameter(spurId: string): Promise<{ ok: true; parameter: Record<string, unknown>[] } | { ok: false; fehler: string }> {
     const w = this.bereit(spurId);
@@ -240,8 +244,14 @@ export class InstrumentWirte {
       const [info, werte] = [await this.rufe(w, 'info'), await this.rufe(w, 'params')];
       if (!info.ok || !werte.ok) return { ok: false, fehler: 'host_fehlt' };
       const wv = (werte.werte ?? {}) as Record<string, number>;
-      const liste = Array.isArray(info.parameter) ? info.parameter as Record<string, unknown>[] : [];
-      return { ok: true, parameter: liste.map((x) => ({ ...x, wert: wv[String(x.index)] ?? null })) };
+      let beschr = this.beschrieben.get(w);
+      if (beschr === undefined) {   // ADR 049: the kind of each parameter, asked once per host
+        try { const b = await this.rufe(w, 'beschreibung'); beschr = b.ok ? b.parameter : null; } catch { beschr = null; }
+        this.beschrieben.set(w, beschr);
+      }
+      let pos: Record<string, number> | null = null;   // the positions of the described mapping, for the page's panel
+      if (beschr) { try { const q = await this.rufe(w, 'params', { abbildung: 1 }); if (q.ok) pos = (q.werte ?? {}) as Record<string, number>; } catch { pos = null; } }
+      return { ok: true, parameter: parameterZeilen(info.parameter, beschr, wv, pos) };
     } catch { return { ok: false, fehler: 'host_fehlt' }; }
   }
 

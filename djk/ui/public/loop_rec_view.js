@@ -37,7 +37,7 @@ export function zeigeRec(beat) {
   const k = $('#rec-knopf');
   if (!recLaeuft || !recPlan || beat == null) return;
   const warten = beat < recPlan.start;
-  k.classList.toggle('wartet', warten);
+  k.classList.toggle('wartet', warten); k.classList.toggle('wartend', warten);
   k.classList.toggle('an', !warten);
   const lang = recPlan.ende - recPlan.start, n = proTaktJetzt();  // unter einem Takt zählt REC Beats herunter, sonst Takte
   k.textContent = warten ? `WAIT ${Math.ceil(recPlan.start - beat)}`
@@ -47,11 +47,11 @@ export function zeigeRec(beat) {
 export function recEnde(ok) {
   recLaeuft = false; recPlan = null;
   const k = $('#rec-knopf');
-  k.classList.remove('an', 'wartet');
+  k.classList.remove('an', 'wartet', 'wartend');
   clearTimeout(recFertigZeit);
   if (ok === true || ok === false) {  // Scheibe 3 (E4): auch das Scheitern steht am Knopf (Tempo, Überlappung)
-    k.classList.add(ok ? 'fertig' : 'gescheitert'); k.textContent = ok ? 'SAVED' : 'FAILED';
-    recFertigZeit = setTimeout(() => { k.classList.remove('fertig', 'gescheitert'); k.textContent = 'REC'; }, 4000);
+    k.classList.add(ok ? 'fertig' : 'gescheitert'); k.classList.toggle('an', ok === true); k.textContent = ok ? 'SAVED' : 'FAILED';
+    recFertigZeit = setTimeout(() => { k.classList.remove('fertig', 'gescheitert', 'an'); k.textContent = 'REC'; }, 4000);
   } else k.textContent = 'REC';
 }
 
@@ -84,13 +84,13 @@ async function starteRec() {
   if (recLaeuft) return;
   recLaeuft = true;
   clearTimeout(recFertigZeit);
-  $('#rec-knopf').classList.remove('fertig');
+  $('#rec-knopf').classList.remove('fertig', 'an');
   const beats = recBeats;
   if (letzterBeat != null) {
     const raster = beats, start = Math.ceil(letzterBeat / raster) * raster;
     recPlan = { start, ende: start + raster };
     zeigeRec(letzterBeat);
-  } else $('#rec-knopf').classList.add('wartet');
+  } else $('#rec-knopf').classList.add('wartet', 'wartend');
   const name = recName(beats);
   recAktiv = name;
   const koerper = { aktion: 'rec', beats, name };

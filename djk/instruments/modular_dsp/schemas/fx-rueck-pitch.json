@@ -1,0 +1,149 @@
+{
+ "machine": "fx-rueck-pitch",
+ "schemas": {
+  "fx-rueck-pitch.voice_a": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "pitch_a": {
+     "label": "Pitch",
+     "kind": "continuous",
+     "note": "Pitch shift of the effect in semitones; zero is unchanged, whole steps make intervals"
+    },
+    "delay_a": {
+     "label": "Delay",
+     "kind": "continuous",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "feedback_a": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  },
+  "fx-rueck-pitch.balsec": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "balance": {
+     "label": "Balance",
+     "kind": "continuous",
+     "note": "Weights the two voices or channels against each other; centre is an even blend"
+    },
+    "oktave": {
+     "label": "Octave up",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Adds an octave-up copy to the voices; leave it off for a plain interval"
+    }
+   }
+  },
+  "fx-rueck-pitch.hall": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "revmix": {
+     "label": "Reverb",
+     "kind": "continuous",
+     "note": "Level of the reverb on the shifted voices; adds space behind the shards"
+    },
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    }
+   }
+  },
+  "fx-rueck-pitch.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "in": {
+     "label": "In",
+     "kind": "continuous",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "out": {
+     "label": "Out",
+     "kind": "continuous",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "voice_a": {
+   "schema": "fx-rueck-pitch.voice_a",
+   "override": {
+    "pitch_a": {
+     "role": "play",
+     "prio": 5,
+     "short": "PITCH A"
+    },
+    "delay_a": {
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY A"
+    },
+    "feedback_a": {
+     "role": "play",
+     "prio": 7,
+     "short": "FEEDBACK A"
+    }
+   }
+  },
+  "voice_b": {
+   "schema": "fx-rueck-pitch.voice_a",
+   "override": {
+    "pitch_a": {
+     "knob": "pitch_b",
+     "role": "play",
+     "prio": 6,
+     "short": "PITCH B"
+    },
+    "delay_a": {
+     "knob": "delay_b",
+     "role": "play",
+     "prio": 2,
+     "short": "DELAY B"
+    },
+    "feedback_a": {
+     "knob": "feedback_b",
+     "role": "play",
+     "prio": 8,
+     "short": "FEEDBACK B"
+    }
+   }
+  },
+  "balsec": {
+   "schema": "fx-rueck-pitch.balsec"
+  },
+  "hall": {
+   "schema": "fx-rueck-pitch.hall"
+  },
+  "outsec": {
+   "schema": "fx-rueck-pitch.outsec"
+  }
+ }
+}

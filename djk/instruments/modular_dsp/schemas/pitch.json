@@ -1,0 +1,27 @@
+{
+ "id": "pitch",
+ "title": "Pitch",
+ "colour": [
+  64,
+  64,
+  127
+ ],
+ "elements": {
+  "shift": {
+   "label": "Shift",
+   "kind": "continuous",
+   "note": "Pitch shift in semitones; whole steps make intervals, small values detune"
+  },
+  "fine": {
+   "label": "Fine",
+   "kind": "continuous",
+   "note": "Fine tuning in cents on top of the shift; a few cents thicken, more sound out of tune"
+  },
+  "mix": {
+   "label": "Mix",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Level of the shifted signal against the dry signal; raise it for a clearer interval"
+  }
+ }
+}

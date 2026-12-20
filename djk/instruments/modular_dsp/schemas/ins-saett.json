@@ -1,0 +1,75 @@
+{
+ "machine": "ins-saett",
+ "schemas": {
+  "ins-saett.drive": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "note": "How hard the signal is pushed into the saturation; low warms, high grinds",
+     "role": "play",
+     "prio": 1,
+     "short": "Drive"
+    },
+    "kurve": {
+     "label": "Curve",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Character of the saturation: smooth tanh, soft clipping or hard clipping"
+    },
+    "decke": {
+     "label": "Ceiling",
+     "kind": "continuous",
+     "note": "Level at which the saturator stops the signal; lower it for a flatter, more squashed result"
+    },
+    "knie": {
+     "label": "Knee",
+     "kind": "continuous",
+     "note": "How softly the saturation sets in; 0 is abrupt, wider is smooth and warm"
+    }
+   }
+  },
+  "ins-saett.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    },
+    "out": {
+     "label": "Output",
+     "kind": "continuous",
+     "note": "Level after the saturation; pull it down as you add drive so the loudness stays put",
+     "role": "play",
+     "prio": 2,
+     "short": "Out"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "note": "Blend of saturated and dry signal; below full is parallel saturation that keeps the transients",
+     "role": "play",
+     "prio": 3,
+     "short": "Mix"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "drive": {
+   "schema": "ins-saett.drive"
+  },
+  "out": {
+   "schema": "ins-saett.out"
+  }
+ }
+}

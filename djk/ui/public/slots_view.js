@@ -186,12 +186,14 @@ async function wechsle(platz, typ) {
   if (!r.ok) { melde(`Place ${platz}: ${r.j.text ?? r.j.fehler ?? 'refused'}`, true); zeigePlaetze(); return; }   // no optimistic head: the server said no
   await holeLage();   // the head follows the next /lage, not the answer
 }
-// A new machine or box needs an EMPTY or TRACK place. Anything else (SEQ, LOOPS, STRUDEL, STEMS, a machine) is parked first, as the EMPTY key
-// would do (wechsle; whether it worked is read from the places after its /lage); the returned zurueck() brings that very group back when the
-// server then refuses the machine.
+// A new machine or box needs an EMPTY or TRACK place. SEQ, LOOPS, STRUDEL and STEMS are switched away first, as the EMPTY key would do (wechsle; whether it
+// worked is read from the places after its /lage); the returned zurueck() brings that group back by its id when the server then refuses the machine.
+// A machine on the place is not switched away here: the write carries `ersetzen`, so the server swaps old for new in ONE undo step and a refusal leaves
+// the old machine as it was (no undo of ours, nothing to bring back).
 async function machePlatzFrei(platz) {
   const typ = typVon(zustand.plaetze, platz), gruppe = gruppeVon(zustand.plaetze, platz);
   if (typ === 'leer' || typ === 'track') return { ok: true, zurueck: null };
+  if (typ === 'maschine') return { ok: true, zurueck: null, ersetzen: true };
   await wechsle(platz, 'leer');
   if (typVon(zustand.plaetze, platz) !== 'leer') return { ok: false };
   const koerper = gruppe ? { platz, typ, gruppe_id: gruppe } : { platz, typ };
@@ -209,7 +211,7 @@ export function bindePlaetze() {
     for (const b of $$('[data-platz-typ]', k)) b.addEventListener('click', () => {
       if (b.disabled) return;
       // MACHINE opens the choice (RB-338, TAKT-16, parked machines, boxes) instead of switching, on a machine place too: that is how a place
-      // changes from one machine to another (the old one is parked)
+      // changes from one machine to another (the old one goes with its tracks, a box keeps its patterns)
       if (b.dataset.platzTyp === 'maschine') { oeffneWahl(b, platz, holeLage, () => machePlatzFrei(platz)); return; }
       schliesseWahl();
       wechsle(platz, b.dataset.platzTyp);

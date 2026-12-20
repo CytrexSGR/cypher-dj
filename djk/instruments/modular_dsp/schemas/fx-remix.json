@@ -1,0 +1,219 @@
+{
+ "machine": "fx-remix",
+ "schemas": {
+  "fx-remix.scene": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "ab": {
+     "label": "Break down (left)",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Effect that takes the sound away on the left side of the scene control; pick the way the part breaks down"
+    },
+    "szene": {
+     "label": "Scene",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "SCENE",
+     "note": "Moves between the break-down effect on the left and the build-up effect on the right"
+    },
+    "sub1": {
+     "label": "Sub 1",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "SUB 1",
+     "note": "Level of the first sub layer that the scene adds underneath"
+    },
+    "sub2": {
+     "label": "Sub 2",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "SUB 2",
+     "note": "Level of the second sub layer that the scene adds underneath"
+    },
+    "pump": {
+     "label": "Pump",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "PUMP",
+     "note": "How hard the scene effect pumps with the beat; adds a rhythmic duck"
+    },
+    "bau": {
+     "label": "Build up (right)",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "note": "Effect that builds the sound up on the right side of the scene control; pick the way the part rises"
+    }
+   }
+  },
+  "fx-remix.iso": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "isotyp": {
+     "label": "Effect",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Which effect the isolator throws on the sound: cut, add, transition, roll, isolate or gate"
+    },
+    "low": {
+     "label": "Low",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "LOW",
+     "note": "Low band of the isolator; turn it down to cut the lows out"
+    },
+    "mid": {
+     "label": "Mid",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "MID",
+     "note": "Mid band of the isolator; turn it down to cut the mids out"
+    },
+    "hi": {
+     "label": "High",
+     "kind": "continuous",
+     "note": "High band of the isolator; turn it down to cut the highs out"
+    }
+   }
+  },
+  "fx-remix.pad": {
+   "extends": "source",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "roll": {
+     "label": "Roll",
+     "kind": "switch",
+     "note": "Rolls the pad hit into a fast repeat, like a snare roll"
+    },
+    "kick": {
+     "label": "Kick",
+     "kind": "switch",
+     "note": "Triggers the kick hit that is thrown into the effect"
+    },
+    "snare": {
+     "label": "Snare",
+     "kind": "switch",
+     "note": "Triggers the snare hit that is thrown into the effect"
+    },
+    "clap": {
+     "label": "Clap",
+     "kind": "switch",
+     "note": "Triggers the clap hit that is thrown into the effect"
+    },
+    "hat": {
+     "label": "Hi-hat",
+     "kind": "switch",
+     "note": "Triggers the hi-hat hit that is thrown into the effect"
+    },
+    "hold": {
+     "label": "Hold",
+     "kind": "switch",
+     "note": "Holds the pad effect on after you let go of the pad"
+    },
+    "overdub": {
+     "label": "Overdub",
+     "kind": "switch",
+     "note": "Layers each new hit on top of the pad pattern instead of replacing it"
+    },
+    "pitch": {
+     "label": "Pitch",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "PITCH",
+     "note": "Pitch of the pad hits in semitones; transposes the kick, snare, clap and hat"
+    },
+    "padlevel": {
+     "label": "Level",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "LEVEL",
+     "note": "Level of the pad hits that are thrown into the effect"
+    }
+   }
+  },
+  "fx-remix.rel": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "reltyp": {
+     "label": "Effect",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Effect that ends the hold: brake, echo or back spin"
+    },
+    "hebel": {
+     "label": "Lever",
+     "kind": "continuous",
+     "note": "Release lever: long, mid or short; picks how long the release effect runs after you let go"
+    },
+    "relhold": {
+     "label": "FX hold",
+     "kind": "switch",
+     "note": "Holds the release effect on after you let go of the lever"
+    }
+   }
+  },
+  "fx-remix.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "einfx": {
+     "label": "Input > FX",
+     "kind": "switch",
+     "note": "Sends the incoming signal through the effects"
+    },
+    "padfx": {
+     "label": "Pad > FX",
+     "kind": "switch",
+     "note": "Sends the pad hits through the effects"
+    },
+    "vol": {
+     "label": "Volume",
+     "kind": "continuous",
+     "note": "Overall volume of the effect section"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "scene": {
+   "schema": "fx-remix.scene"
+  },
+  "iso": {
+   "schema": "fx-remix.iso"
+  },
+  "pad": {
+   "schema": "fx-remix.pad"
+  },
+  "rel": {
+   "schema": "fx-remix.rel"
+  },
+  "out": {
+   "schema": "fx-remix.out"
+  }
+ }
+}

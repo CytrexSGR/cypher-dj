@@ -213,3 +213,88 @@ test('a place 2 module talks to slot B', async () => {
   await warte();
   assert.deepEqual(posts()[0], ['/modul/tonart', { slot: 'B' }]);
 });
+
+// ---------- BLEND (UI gap: POST /modul/blend, a slider per stem with a new instrument path) ----------
+const mitPfad = (blend = 0.25, extra = {}) => projekt({
+  gruppen: [modulGruppe,
+    { id: 'g_d', name: 'Drums', ausgang: { art: 'gruppe', id: 'g_m' }, blend },
+    { id: 'g_v', name: 'Vocals', ausgang: { art: 'gruppe', id: 'g_m' } }],
+  spuren: [
+    { id: 's_do', name: 'Drums', art: 'audio', ausgang: { art: 'gruppe', id: 'g_d' }, fader_db: 0 },
+    { id: 's_dn', name: 'Drums 909', art: 'instrument', ausgang: { art: 'gruppe', id: 'g_d' }, fader_db: -60 },
+    { id: 's_vo', name: 'Vocals', art: 'audio', ausgang: { art: 'gruppe', id: 'g_v' }, fader_db: 0 }],
+  ...extra,
+});
+const regler = (stem = 'drums', n = 1) => Z.$(`[data-st="blend"][data-stem="${stem}"]`, platz(n));
+
+test('stemsSteuerung: blend rows only for the stems that have a new path; a running ramp is marked', () => {
+  assert.deepEqual(M.stemsSteuerung(projekt(), stand(), null, 1).blend, [], 'no stem group: no rows');
+  const s = M.stemsSteuerung(mitPfad(), stand(), null, 1);
+  assert.deepEqual(s.blend, [{ stem: 'drums', name: 'Drums', wert: 0.25, laeuft: false }], 'Vocals has no new path: no row');
+  const l = M.stemsSteuerung(mitPfad(), stand({}, { blend: { A: { drums: { zustand: 'rampe', stem: 'drums', wert: 1, takte: 4 } } } }), null, 1);
+  assert.equal(l.blend[0].laeuft, true);
+  const fertig = M.stemsSteuerung(mitPfad(), stand({}, { blend: { A: { drums: { zustand: 'fertig' } } } }), null, 1);
+  assert.equal(fertig.blend[0].laeuft, false);
+});
+
+test('BLEND_TAKTE are the bar counts the server accepts', () => { assert.deepEqual(M.BLEND_TAKTE, [0, 1, 2, 4, 8, 16]); });
+
+test('setzeBlend: posts /modul/blend with the slot, the stem and the value; the bars only when there is a ramp', async () => {
+  const gesendet = [];
+  const hole = (antwort) => async (weg, d) => { gesendet.push([weg, d]); return antwort; };
+  assert.deepEqual(await M.setzeBlend(hole({ status: 200, j: { zustand: 'fertig', blend: 0.7 } }), 'A', 'drums', 0.7, 0), { ok: true, text: 'Drums of module A blended to 70% new' });
+  assert.deepEqual(await M.setzeBlend(hole({ status: 200, j: { zustand: 'rampe' } }), 'B', 'bass', 1, 4), { ok: true, text: 'Bass of module B blends to 100% new over 4 bars' });
+  assert.deepEqual(await M.setzeBlend(hole({ status: 409, j: { fehler: 'kein_neuer_pfad' } }), 'A', 'drums', 0.5, 0), { ok: false, text: 'BLEND refused: kein_neuer_pfad' });
+  assert.deepEqual(gesendet[0], ['/modul/blend', { slot: 'A', stem: 'drums', wert: 0.7 }]);
+  assert.deepEqual(gesendet[1], ['/modul/blend', { slot: 'B', stem: 'bass', wert: 1, takte: 4 }]);
+});
+
+test('BLEND view: a slider per stem with a new path, its position is the blend, nothing for a module without one', () => {
+  assert.equal(Z.$('[data-st="blend"]', platz()), null, 'no new path, no slider');
+  setze(mitPfad(0.25), stand());
+  assert.equal(regler().tagName, 'INPUT');
+  assert.equal(regler().value, '25');
+  assert.equal(Z.$('.st-blend-wert', platz()).textContent, '25%');
+  assert.equal(regler('vocals'), null);
+  setze(mitPfad(0.8), stand());
+  assert.equal(regler().value, '80', 'the slider follows the project');
+  assert.equal(Z.$('.st-blend', platz()).hidden, false);
+});
+
+test('BLEND: moving the slider posts /modul/blend once (at once, bars 0), the chips choose a ramp', async () => {
+  setze(mitPfad(0.25), stand());
+  attrappe.antworten['POST /modul/blend'] = { j: { zustand: 'fertig', blend: 0.6 } };
+  regler().value = '60'; regler().dispatch('change');
+  await warte();
+  assert.deepEqual(posts().find((p) => p[0] === '/modul/blend'), ['/modul/blend', { slot: 'A', stem: 'drums', wert: 0.6 }]);
+  assert.match(Z.$('#meldung').textContent, /Drums of module A blended to 60% new/);
+  attrappe.anrufe.length = 0;
+  Z.$('[data-st-blend-takte="4"]', platz()).click();
+  regler().value = '100'; regler().dispatch('change');
+  await warte();
+  assert.deepEqual(posts().find((p) => p[0] === '/modul/blend'), ['/modul/blend', { slot: 'A', stem: 'drums', wert: 1, takte: 4 }]);
+});
+
+test('BLEND: while a ramp runs the slider waits; a refusal is shown as a refusal', async () => {
+  setze(mitPfad(0.25), stand({}, { blend: { A: { drums: { zustand: 'rampe' } } } }));
+  assert.equal(regler().disabled, true);
+  setze(mitPfad(0.25), stand());
+  assert.equal(regler().disabled, false);
+  attrappe.antworten['POST /modul/blend'] = { code: 409, j: { fehler: 'rampe_laeuft' } };
+  Z.$('[data-st-blend-takte="0"]', platz()).click();
+  regler().value = '90'; regler().dispatch('change');
+  await warte();
+  assert.match(Z.$('#meldung').textContent, /BLEND refused: rampe_laeuft/);
+});
+
+test('modulStandNach: the blend events of the server join the stand (a ramp runs, then it is done)', async () => {
+  const { modulStandNach } = await import('../public/live_module.js');
+  const alt = stand({}, { blend: { A: { bass: { zustand: 'fertig' } } } });
+  const neu = modulStandNach(alt, { blend: { A: { drums: { zustand: 'rampe', takte: 4 } } } });
+  assert.equal(neu.blend.A.drums.zustand, 'rampe');
+  assert.equal(neu.blend.A.bass.zustand, 'fertig', 'another stem of the slot stays');
+  const ende = modulStandNach(neu, { blend: { A: { drums: { zustand: 'fertig' } } } });
+  assert.equal(ende.blend.A.drums.zustand, 'fertig');
+  assert.equal(ende.A.gruppe_id, 'g_m', 'the slots stay');
+  assert.equal(modulStandNach(undefined, { blend: { B: { bass: { zustand: 'rampe' } } } }).blend.B.bass.zustand, 'rampe');
+});

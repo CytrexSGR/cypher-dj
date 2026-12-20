@@ -155,6 +155,7 @@ export function bindeAusgabe(ctx) {
     letzter = schluessel;
     const o = $('ausgabe');
     o.textContent = e.text; o.title = e.titel; o.classList.toggle('warnung', e.warnung);
+    o.classList.toggle('laeuft', !!l); gruppe.classList.toggle('laeuft', !!l);   // the run label floats (production.css), so it coming and going never moves the keys of the bar
     const pf = $('ausgabe-pfad');   // where the file is: visible, wraps, selectable
     if (pf) { pf.textContent = e.pfad ?? ''; pf.hidden = !e.pfad; }
     const ob = $('ausgabe-ordner');   // SHOW FOLDER: only while the path line is shown and the result knows a folder

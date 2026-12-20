@@ -2,7 +2,7 @@
 // PERFORM, track select) and the face of its type, the same code the DJ pop-up uses (maschine/frame.js, rb338.js, bar.js). The machine of a module is
 // place 1 (D2): every write goes to /maschine/* with platz 1. The grid region (grid_view.js) switches to cell mode through ctx.zelle: the track list
 // is the machine tracks, the 1..16 pattern row picks the slot, and every gesture is ONE whole-cell write (zelle_grid.js). Also here: the shelf action
-// NEW MACHINE (ctx.neueMaschine) and TO DECK (the module's machine copied onto a place of the live container). UI texts English.
+// NEW MACHINE (ctx.neueMaschine: an element of the open module, a new module only when none is open) and TO DECK (the module's machine copied onto a place of the live container). UI texts English.
 import { el } from '../page_state.js';
 import { neueUhr, uhrMelde, beatJetzt } from '../loopdeck/model.js';
 import { maschineAnsicht, laufEreignis, TYP_WORT } from '../maschine/model.js';
@@ -21,7 +21,13 @@ import { clipAusZelle, zelleAusBefehlen } from './zelle_grid.js';
 export const MASCHINE_TEXT = {
   titel: 'MACHINE',
   neu: (typ) => `NEW MACHINE ${TYP_WORT[typ] ?? typ}`,
-  neuTitel: (typ) => `Makes a new module with an empty ${TYP_WORT[typ] ?? typ} machine`,
+  neuTitel: (typ, imModul = false) => (imModul ? `Adds an empty ${TYP_WORT[typ] ?? typ} machine to the open module`
+    : `Makes a new module with an empty ${TYP_WORT[typ] ?? typ} machine`),
+  neuZeile: (modulName) => (modulName ? `in ${modulName}` : 'new module'),
+  ersetzeFrage: (modulName, alt, neu) => `Replace the ${TYP_WORT[alt] ?? alt} machine of "${modulName}" with a new ${TYP_WORT[neu] ?? neu} machine? `
+    + 'A machine that holds patterns is kept as a box; Undo brings it back.',
+  ersetzeOk: 'REPLACE',
+  hinzu: (typ, modulName) => `${TYP_WORT[typ] ?? typ} machine added to ${modulName}`,
   deckKnopf: 'TO DECK',
   deckTitel: 'Open the live container and copy the machine of this module onto an empty or track place of the DJ view (the module stays as it is)',
   deckPlatz: 'Machine place',
@@ -102,6 +108,8 @@ export function bindeMaschine(ctx) {
   function baue() {
     if (rahmen) return;
     wurzelRahmen = el('div', 'w-ma-rahmen');
+    const zurueck = ctx.maschineZurueck?.();   // BACK to the module level (crumb.js)
+    if (zurueck) region.append(zurueck);
     region.append(wurzelRahmen);
     // a touch anywhere on the frame (head, pattern keys, face) reports the chosen track; a unit, a unit row and a track key report their own track
     wurzelRahmen.addEventListener('pointerdown', (e) => { if (e?.target?.closest?.('.rb-einheit, .ma-einheit, .ma-spuren')) return; meldeSpur(rahmen?.spur?.() ?? null); }, true);
@@ -191,10 +199,23 @@ export function bindeMaschine(ctx) {
   });
   ctx.beimSichtwechsel.push((sichtbar) => { if (sichtbar && st.projekt && maschinenGruppe(st.projekt)) ladeStand(); });
 
-  // ---------- NEW MACHINE (shelf): a new module, then its machine ----------
+  // ---------- NEW MACHINE (shelf, empty module): an element of the open module ----------
+  // A module is open: the machine becomes place 1 of THAT module (a module holds at most one machine: an existing one is replaced after a question,
+  // in one undo step). No module is open: a new module is made first (the usual confirmation of the live container), named by the caller.
+  async function maschineInsModul(typ) {
+    const slug = st.slug, name = st.projekt?.name ?? '';
+    const alt = maschinenGruppe(st.projekt)?.maschine?.typ ?? null;
+    if (alt && !(await ctx.frage(MASCHINE_TEXT.ersetzeFrage(name, alt, typ), MASCHINE_TEXT.ersetzeOk))) return false;
+    const r = await ctx.holeJson('/maschine/neu', { platz: PLATZ, typ, ...(alt ? { ersetzen: true } : {}) });
+    if (r.status !== 200 || r.j?.ok === false) { ctx.melde(`New machine refused: ${grundVon(r.j)}`, true); return false; }
+    await ctx.ladeAktuell?.();
+    if (st.slug === slug) { ctx.zeigeMaschine?.(); ctx.melde(MASCHINE_TEXT.hinzu(typ, name)); }
+    return true;
+  }
   ctx.neueMaschine = async ({ name, typ }) => {
     if (!MASCHINEN_TYPEN.includes(typ)) return false;
-    const ok = await ctx.neuesModul({ name });   // the usual confirmation of the live container, POST /proj/neu {name, werkbank: true}
+    if (st.projekt) return maschineInsModul(typ);
+    const ok = await ctx.neuesModul({ name });   // POST /proj/neu {name, werkbank: true}
     if (!ok) return false;
     const r = await ctx.holeJson('/maschine/neu', { platz: PLATZ, typ });
     if (r.status !== 200 || r.j?.ok === false) { ctx.melde(`New machine refused: ${grundVon(r.j)}`, true); await ctx.ladeAktuell?.(); return false; }

@@ -7,6 +7,7 @@ import type { Bereich, BereichKontext, Route } from '../../http/router.ts';
 import type { SicherGrund } from '../../plugins/state.ts';
 import { json, merkeKoerper } from '../../http/transport.ts';
 import { maschineArrangementRouten } from './machine_arrangement.ts';
+import { verwaistRouten } from './verwaist_route.ts';
 import { AblageFehler, type ProjektEintrag } from '../../project/storage.ts';
 import { BefehlFehler } from '../../project/commands.ts';
 import { KatalogFehler } from '../../catalog.ts';
@@ -29,6 +30,7 @@ import { MIDI_KOERPER_MAX, midiImport } from './midi_import.ts';
 import { steckfeldSicht } from './steckfeld.ts';
 import { jamRouten } from './jam_route.ts';
 import { trackerRouten } from './tracker_routes.ts';
+import type { PluginZugang } from '../controller/plugin_pages.ts';
 import { ProjFehler, ProjSitzung, steckfeldLookup, TRANSIENTEN_MAX, hkKurz, type Antwort, type AusgabeLauf, type ProjOptionen } from './session.ts';
 
 export type { AusgabeLauf, ProjOptionen };
@@ -81,6 +83,7 @@ export interface ProjZugang {
   maschinenWerte?: MaschinenWerte;
   beiNeustart?(f: () => void): void;   // f() at the start of the handling of a core restart (the core then gets the project's values anyway)
   hostZustandSichern?(grund: SicherGrund): Promise<void>;   // plan 1.11 D8: the plugin states are written (before an export), at most 3 s
+  pluginSeiten?: PluginZugang;   // ADR 049: the controller pages of a plugin on a host stage (areas/controller/plugin_pages.ts)
   hostLage?(): { insert_id: string; status: string; grund?: string }[];   // plan 1.11 T13: the host manager's states
   hostGesundAlterMs?(nur?: ReadonlySet<string>): number;   // plan 1.11 T13: ms since the last health rise of those hosts (export waits for 1.1 s)
   ladeEchtzeitSicht?(p: Projekt): Promise<{ nr: number; datei: string }>;   // plan 1.11 T13: write and load the project as an export playback
@@ -191,6 +194,16 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
     beiStand: (f) => s.beiStand(f), beiNeustart: (f) => s.beiNeustart(f),
     wirtSpiegel: () => s.wirtSpiegel(),
     hostZustandSichern: (grund) => s.hostZustandSichern(grund),
+    pluginSeiten: {
+      kennung: (id) => s.insertKennung(id), panel: (id) => s.insertSeitenPanel(id), zeilen: (id) => s.insertSeitenZeilen(id),
+      belegung: (slot, l, id) => { s.reglerWeiter.setzeSeitenbelegung(slot, l); if (l && id) void s.reglerWeiter.pickup(id).catch(() => undefined); },
+      // ADR 052: the plugin instrument of a track
+      kennungSpur: (id) => s.spurKennung(id), panelSpur: (id) => s.spurSeitenPanel(id), zeilenSpur: (id) => s.spurSeitenZeilen(id),
+      belegungSpur: (slot, l, spurId) => {
+        if (l === null) { if (spurId) s.reglerWeiter.setzeSeitenbelegungSpur(slot, spurId, null); return; }
+        if (spurId) { s.reglerWeiter.setzeSeitenbelegungSpur(slot, spurId, l); void s.reglerWeiter.pickupSpur(spurId).catch(() => undefined); }
+      },
+    },
     hostLage: () => s.hostLage(), hostGesundAlterMs: (nur) => s.hostGesundAlterMs(nur),
     ladeEchtzeitSicht: (p) => s.ladeEchtzeitSicht(p), ladeLiveNeu: () => s.ladeLiveNeu(),
     hoereBk: (spurId, werte, quelle, faderDb) => s.hoereBk(spurId, werte, quelle, faderDb),
@@ -244,6 +257,8 @@ export function projBereich(ctx: BereichKontext, opt: ProjOptionen = {}): Bereic
       lies('/proj/verlauf', () => s.verlaufListe()),
       // machine to arrangement (S6.7): the sources and the write (areas/proj/machine_arrangement.ts)
       ...maschineArrangementRouten({ zugang, lies, schreib }),
+      // the cleanup of leftover groups: the dry run and the real run (areas/proj/verwaist_route.ts)
+      ...verwaistRouten({ zugang, lies, schreib }),
       // 1.9 (L25): the kits the kit folder offers for a kit track (proj_kits and the picker of the page)
       lies('/proj/kits', () => ({ code: 200, j: { kits: listeKits() } })),
       // the Surge patch library (own sounds and factory patches, the names `klang liste` prints) for the patch picker of a Surge track; ?text=<part of a name>

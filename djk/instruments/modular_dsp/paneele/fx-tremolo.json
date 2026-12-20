@@ -20,6 +20,7 @@
    "id": "ratesec",
    "title": "RATE",
    "cols": 2,
+   "schema": "fx-tremolo.ratesec",
    "controls": [
     {
      "id": "rmode",
@@ -67,6 +68,7 @@
    "id": "shapesec",
    "title": "SHAPE",
    "cols": 2,
+   "schema": "fx-tremolo.shapesec",
    "controls": [
     {
      "id": "depth",
@@ -125,6 +127,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-tremolo.outsec",
    "controls": [
     {
      "id": "mix",

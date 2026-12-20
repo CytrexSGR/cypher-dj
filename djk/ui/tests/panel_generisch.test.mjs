@@ -28,7 +28,7 @@ test('the second golden file: labels, a fader, a lever, an own short and a bare 
 });
 
 test('the three voices and panels without schemas pass through unchanged (the very same object)', () => {
-  for (const g of ['rawline-stimme', 'lowline-stimme', 'takt-stimme', 'synth-mono', 'fx-delay-sync']) {
+  for (const g of ['rawline-stimme', 'lowline-stimme', 'takt-stimme', 'synth-mono', 'bass-acid']) {
     const p = lies(MODULAR, 'paneele', `${g}.json`);
     const q = beschreibePanel(p, g);
     assert.deepEqual(q, p, g);

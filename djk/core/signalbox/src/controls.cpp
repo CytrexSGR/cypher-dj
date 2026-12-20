@@ -504,6 +504,13 @@ ReglerTabelle::ReglerTabelle() {
     std::snprintf(p, sizeof p, "spur/%d/color/art", n);
     neu(p, -1, Rolle::color_art_spur, -1, 5, -1, 0, false, false, true, true, stufen(-1, 5));
   }
+  // ADR 052: knob rows of the plugin instrument hosts, plugi/<s>/k<m>, s = 1..REGLER_PLUGI_HOSTS (the production hosts arr<s>), m = 1..16. Like plug/<h>/k<m>: no consumer in the core,
+  // the page server forwards /e/hand moves to the plugin parameter the controller page assigns to the row. Appended at the very end: no index moves.
+  for (int s = 1; s <= REGLER_PLUGI_HOSTS; s++)
+    for (int m = 1; m <= REGLER_PLUG_KNOEPFE; m++) {
+      std::snprintf(p, sizeof p, "plugi/%d/k%d", s, m);
+      neu(p, -1, Rolle::plug_regler, 0, 1, 0, 0, false, false, false, false, linear(0, 1));
+    }
   for (int i = 0; i < n_; i++) sortiert_[i] = static_cast<int16_t>(i);
   std::sort(sortiert_, sortiert_ + n_, [&](int16_t a, int16_t b) { return std::strcmp(def_[a].pfad, def_[b].pfad) < 0; });
 }

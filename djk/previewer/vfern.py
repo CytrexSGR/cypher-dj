@@ -4,6 +4,7 @@ dazu ein Kommandozeilen-Werkzeug.
 
   vfern.py laden <pfad> [--warte]     /v/laden; mit --warte bis /v/geladen oder /v/fehler (Ausgabe als JSON-Zeile)
   vfern.py play | pause | loop_aus
+  vfern.py play_um <ns>               Start auf die CLOCK_MONOTONIC-Zeit <ns> (sample-genau im Zyklus); Antwort /v/gestartet soll ist
   vfern.py springe <s>
   vfern.py loop <a_s> <b_s>
   vfern.py blende 0|1
@@ -89,6 +90,7 @@ class Vorhoerer:
     def laden(self, pfad): return self.senden("/v/laden", "s", pfad)
     def play(self): return self.senden("/v/play")
     def pause(self): return self.senden("/v/pause")
+    def play_um(self, ziel_ns): return self.senden("/v/play_um", "h", int(ziel_ns))
     def springe(self, s): return self.senden("/v/springe", "d", float(s))
     def loop(self, a, b): return self.senden("/v/loop", "dd", float(a), float(b))
     def loop_aus(self): return self.senden("/v/loop_aus")
@@ -151,6 +153,8 @@ def main():
             return 0 if m and m[1] == "/v/geladen" else 1
     elif b in ("play", "pause", "loop_aus"):
         getattr(v, b)()
+    elif b == "play_um":
+        v.play_um(int(w[0]))
     elif b == "springe":
         v.springe(w[0])
     elif b == "loop":

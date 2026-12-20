@@ -1,6 +1,8 @@
 // Container commands (container core M3): which kind of thing sits in each of the four places of the live container (`plaetze`), the strom tracks of the
-// strudel module, and their sends. A place change is one command, so one undo step and one playback swap. Parking never deletes: a group that no
-// place holds stays in the project with its tracks and returns (silent), and a later platz_setzen brings the very same group back.
+// strudel module, and their sends. A place change is one command, so one undo step and one playback swap. A SEQ deck, a loop deck and the strudel module
+// are parked, never deleted: a group that no place holds stays with its tracks and returns (silent) and is reused by the next platz_setzen of its kind.
+// A machine has no reuse and no cap, so it is removed with its tracks and returns when it leaves its place (verwaist.ts says when something still uses
+// it: then it is parked as before). verwaist_raeumen removes the leftovers of projects from before.
 import {
   MAX_RETURNS, MAX_SPUREN, MAX_STROEME, PLATZ_TYPEN, FADER_MIN, SPUR_FARBEN, neueId, LOOP_SEND_MAX, loopDeckGruppe, platzVonGruppe, strudelGruppe, stromSpur,
   type Gruppe, type Platz, type PlatzTyp, type Projekt,
@@ -8,7 +10,8 @@ import {
 import { ab, erlaube, gruppeVon, idArg, PRO_BEFEHL, spurVon, text, zahl, type Handler } from './commands_helpers.ts';
 import { legeLoopdeckAn } from './commands_loopdeck.ts';
 import { legeSeqGruppeAn } from './commands_group.ts';
-import { benenneMaschine } from './commands_machine.ts';
+import { benenneMaschine, ersetzeMaschine } from './commands_machine.ts';
+import { verwaisteGruppen } from './verwaist.ts';
 
 // The HALL and DELAY return of the strudel module: the same room and dotted delay as a loop deck's (commands_loopdeck.ts), so one sound per kind
 const STROM_HALL = { decay: 0.25, groesse: 0.15, pre: 0, highcut: 0.7 } as const;
@@ -73,12 +76,44 @@ export const CONTAINER = {
     const gid = a.gruppe_id === undefined ? undefined : idArg(a, 'gruppe_id');
     if (typ === 'leer' || typ === 'track') {
       if (gid !== undefined) ab('argument_ungueltig', `gruppe_id: a ${typ} place holds no group`);
-      p.plaetze![platz - 1] = { typ };   // whatever sat here is parked, not deleted
+      ersetzeMaschine(p, platz, ctx);   // a machine that leaves goes with its tracks and returns, unless something still uses it (then it is parked)
+      p.plaetze![platz - 1] = { typ };   // any other deck that sat here is parked, not deleted (it has a reuse)
       return;
     }
+    // a machine that is replaced by something else goes in this command (the same group put on the same place again stays)
+    const bleibt = p.plaetze![platz - 1];
+    if (bleibt.typ === 'maschine' && !(typ === 'maschine' && gid === bleibt.gruppe)) ersetzeMaschine(p, platz, ctx);
     const g = gruppeFuer(p, platz, typ, gid, ctx);
     if (typ === 'maschine') benenneMaschine(p, g, platz);   // track names follow the place
     p.plaetze![platz - 1] = { typ, gruppe: g.id } as Platz;
+  },
+
+  // Removes the leftovers of places: top groups that no place holds, with their tracks, owned returns and sends in one command (one undo step). Without
+  // `gruppe_ids` every leftover whose verdict is entfernbar (project/verwaist.ts); with them exactly those, and a group that a place holds
+  // (nicht_verwaist), that is unknown (gruppe_unbekannt) or that something still uses (verwaist_behalten) refuses the whole command.
+  // The check runs on the draft, so a race is refused.
+  verwaist_raeumen(p, a, ctx) {
+    erlaube(a, 'gruppe_ids');
+    if (!p.live || !p.plaetze) ab('kein_liveprojekt', 'places belong to the live container');
+    const liste = verwaisteGruppen(p);
+    let ziel = liste.filter((v) => v.urteil === 'entfernbar');
+    if (a.gruppe_ids !== undefined) {
+      const ids = a.gruppe_ids;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.some((x) => typeof x !== 'string')) {
+        ab('argument_ungueltig', 'gruppe_ids: a non-empty list of group IDs expected');
+      }
+      ziel = (ids as string[]).map((id) => {
+        if (!(p.gruppen ?? []).some((g) => g.id === id)) return ab('gruppe_unbekannt', id);
+        const v = liste.find((x) => x.gruppe_id === id);
+        if (!v) return ab('nicht_verwaist', `${id} is held by place ${platzVonGruppe(p, id) ?? '-'} or is no top group`);
+        if (v.urteil === 'behalten') return ab('verwaist_behalten', `${id} stays: ${v.grund}`);
+        return v;
+      });
+    }
+    for (const v of ziel) {
+      for (const s of v.spuren) PRO_BEFEHL.spur_loeschen(p, { befehl: 'spur_loeschen', spur_id: s.id }, ctx);
+      for (const id of [...v.gruppen].reverse()) PRO_BEFEHL.gruppenspur_loeschen(p, { befehl: 'gruppenspur_loeschen', gruppe_id: id }, ctx);
+    }
   },
 
   // A strom track for stream `strom` in the strudel module: `STR <n>` unless named, no clips, plays into the strudel group.

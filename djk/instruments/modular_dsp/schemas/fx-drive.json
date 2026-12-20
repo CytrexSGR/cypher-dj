@@ -1,0 +1,147 @@
+{
+ "machine": "fx-drive",
+ "schemas": {
+  "fx-drive.curve": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "curve": {
+     "label": "Curve",
+     "kind": "stages",
+     "display": "select",
+     "steps": 6,
+     "role": "play",
+     "prio": 9,
+     "short": "CURVE",
+     "note": "Shape of the distortion: Tape and Tube are warm, Soft and Hard clip, Fold bends the wave back, Crush is digital"
+    }
+   }
+  },
+  "fx-drive.drive": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "input": {
+     "label": "Input",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "INPUT",
+     "note": "Input level into the drive; keep it high enough to drive, low enough not to clip"
+    },
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DRIVE",
+     "note": "How hard the signal is pushed into the distortion; more drive adds harmonics and compression"
+    },
+    "char": {
+     "label": "Character",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "CHARACTER",
+     "note": "Character of the curve, from soft and round to hard and edgy"
+    },
+    "rate": {
+     "label": "Crush rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "CRUSH RATE",
+     "note": "Sample-rate reduction of the Crush curve; lower rates add aliasing and a digital rasp"
+    }
+   }
+  },
+  "fx-drive.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "tone": {
+     "label": "Tone",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "TONE",
+     "note": "Tone after the drive, from dark to bright; trims the harsh top the distortion adds"
+    },
+    "output": {
+     "label": "Output",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "OUTPUT",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  },
+  "fx-drive.bands": {
+   "extends": "band_drive",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "bands": {
+     "label": "Bands",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Full runs the drive across the whole signal, Three bands drives low, mid and high with their own amounts"
+    },
+    "lomid": {
+     "label": "Low/Mid",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "LOW MID",
+     "note": "Crossover frequency between the low and mid band of the drive"
+    },
+    "midhi": {
+     "label": "Mid/High",
+     "kind": "continuous",
+     "note": "Crossover frequency between the mid and high band of the drive"
+    },
+    "lodrive": {
+     "label": "Low drive",
+     "kind": "continuous",
+     "note": "Amount of drive on the low band when the drive runs in three bands"
+    },
+    "hidrive": {
+     "label": "High drive",
+     "kind": "continuous",
+     "note": "Amount of drive on the high band when the drive runs in three bands"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "curve": {
+   "schema": "fx-drive.curve"
+  },
+  "drive": {
+   "schema": "fx-drive.drive"
+  },
+  "out": {
+   "schema": "fx-drive.out"
+  },
+  "bands": {
+   "schema": "fx-drive.bands"
+  }
+ }
+}

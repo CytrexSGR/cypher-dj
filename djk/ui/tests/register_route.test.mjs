@@ -10,6 +10,7 @@ import { Router } from '../http/router.ts';
 import { json } from '../http/transport.ts';
 import { registerBereich } from '../areas/controller/register.ts';
 import { REGLER } from '../../conductor/src/controls_info.ts';
+import { VERHALTEN_PFADE } from '../verhalten/targets.ts';
 
 const kern = (geraet, eintraege, leds = []) => JSON.stringify({ version: 1, geraet, quelle_port: 'x', eintraege, ...(leds.length ? { leds } : {}) });
 const cc = (kanal, nr, ziel, kurve) => ({ nachricht: { typ: 'cc', kanal, nr }, ziel, art: 'absolut', ...(kurve ? { kurve } : {}) });
@@ -163,7 +164,7 @@ test('register/ziele prefix: switches and deck actions come with their art, the 
   const alle = (await hole(url, '/register/ziele?prefix=')).j;
   assert.equal(alle.ziele.filter((z) => z.art === 'aktion').length, 78);
   assert.equal(alle.ziele.filter((z) => z.art === 'aktion').map((z) => z.pfad).slice(0, 3).join(), 'deck/1/play,deck/1/cue,deck/1/hotcue/1');
-  assert.equal(alle.gesamt, REGLER.size + 72 + 8 + 6, 'every control of the table plus the 18 deck actions of four decks plus the 8 blend targets plus the 6 live recorder actions');
+  assert.equal(alle.gesamt, REGLER.size + 72 + 8 + 6 + VERHALTEN_PFADE.length, 'every control of the table plus the 18 deck actions of four decks plus the 8 blend targets plus the 6 live recorder actions plus the behaviour targets');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=master')).j.ziele.filter((z) => z.art === 'schalter').map((z) => z.pfad), ['master/pfl']);
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2/pfl')).j.ziele.map((z) => [z.pfad, z.art]), [['deck/2/pfl', 'schalter']], 'a single switch is its own prefix');
   assert.deepEqual((await hole(url, '/register/ziele?prefix=deck/2&q=cue')).j.ziele.map((z) => z.pfad), ['deck/2/cue', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `deck/2/hotcue/${n}`)], 'q still filters inside a prefix');
@@ -171,8 +172,9 @@ test('register/ziele prefix: switches and deck actions come with their art, the 
 
 test('register/ziele prefix=modul lists the eight blend targets of Drums and Bass for places A..D, found by q too', async (t) => {
   const { url } = await stapel(t);
-  const z = (await hole(url, '/register/ziele?prefix=modul')).j;
-  assert.equal(z.gesamt, 8);
+  const roh = (await hole(url, '/register/ziele?prefix=modul')).j;
+  assert.equal(roh.gesamt, 8 + VERHALTEN_PFADE.length, 'the blend targets plus the behaviour layer under modul/strudel (verhalten_learn.test.mjs)');
+  const z = { ziele: roh.ziele.filter((x) => x.einheit === 'blend') };
   assert.deepEqual(z.ziele.map((x) => x.pfad), ['A', 'B', 'C', 'D'].flatMap((p) => ['drums', 'bass'].map((s) => `modul/${p}/blend/${s}`)));
   assert.deepEqual(z.ziele[0], { pfad: 'modul/A/blend/drums', einheit: 'blend', min: 0, max: 1, art: 'regler', name: 'Blend Drums, module A' });
   assert.equal(z.ziele[7].name, 'Blend Bass, module D');

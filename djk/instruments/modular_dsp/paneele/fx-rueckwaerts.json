@@ -19,6 +19,7 @@
    "id": "umkehr",
    "title": "REVERSE",
    "cols": 2,
+   "schema": "fx-rueckwaerts.umkehr",
    "controls": [
     {
      "id": "time",
@@ -46,6 +47,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-rueckwaerts.outsec",
    "controls": [
     {
      "id": "mix",

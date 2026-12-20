@@ -129,7 +129,7 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
   const int64_t d = sp.versatz;
   // An early offset (d < 0) pulls notes of the first logical d samples of the transport before its entry; they would fall out of every window. The window that holds the entry
   // takes them from the entry sample on (lo_l) and clamps them to the entry sample (below), so the first hit of a render or a play-from-start is never lost. Without a MIDI stage it plays exactly
-  // AT the entry sample; a groove stage then moves it by the swing / Humanise of its place (its pairs sit d behind the clamped sample), so it lands at or shortly after the entry, never before.
+  // AT the entry sample. A groove stage moves it by the swing / Humanise of the place it had BEFORE the clamp (`frueh` of note_raus: its pairs sit d behind the clamped sample), so a note on a pair start lands exactly at the entry, a note later in the pair at or after it, never before.
   const bool eintritt = d < 0 && von <= start_s_ && start_s_ < bis;
   const int64_t lo_l = eintritt ? std::min(von - d, start_s_) : von - d;
   double kb_lo = k.beat_at(static_cast<double>(lo_l) - 0.5);
@@ -198,7 +198,7 @@ void Arrangement::noten_fenster(const Karte& k, int spur, ArrSenke* se, int64_t 
       // Only a groove track is masked: without groove the full key keeps feeding chance and velocity random, so saved projects replay unchanged.
       uint64_t schl = n.id * 0x9e3779b97f4a7c15ull + dl;
       if (sp.midi.an && sp.midi.groove) schl &= ~(1ull << 63);
-      note_raus(spur, se, an, n.ton, n.vel, true, schl, lane ? harmonie_maske(*snap_, n.beat) : 0);
+      note_raus(spur, se, an, n.ton, n.vel, true, schl, lane ? harmonie_maske(*snap_, n.beat) : 0, eintritt ? std::max<int64_t>(start_s_ - (an_l + d), 0) : 0);   // frueh: the clamp's pull
     }
     if (!klammer || p_b <= bis_) break;
     kb_lo = bis_ + urs - start_beat_;   // der nächste Durchlauf beginnt auf der Naht mit p = von
@@ -371,13 +371,13 @@ void Arrangement::noten_block(const Karte& k, int64_t s0, int m) {
 
 // Strand 7 task 1.3: the one way a note leaves the Arrangement. A track with an active stage in the snapshot in force queues the note in its stage (the stage sends it,
 // or what it makes of it, to the sink named here in stufen_lauf); every other track sends to the sink at once, as before.
-void Arrangement::note_raus(int spur, ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske) noexcept {
+void Arrangement::note_raus(int spur, ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske, int64_t frueh) noexcept {
   if (spur >= 0 && spur < ARR_SPUREN && spur_halter_[spur] >= 0) {   // task 2.2: a gated track (also through a sink pointer kept from before the drop)
     spur_sperre_.note(spur, ziel, ton, vel, an);
     return;
   }
   if (snap_ && snap_->spur[spur].midi.an) {
-    stufen_->st[spur].ein(se, ziel, ton, vel, an, schluessel, maske);
+    stufen_->st[spur].ein(se, ziel, ton, vel, an, schluessel, maske, frueh);
     return;
   }
   se->note(spur, ziel, ton, vel, an);

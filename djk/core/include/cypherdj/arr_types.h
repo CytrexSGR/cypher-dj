@@ -226,9 +226,11 @@ inline constexpr int auto_spur_osc(int index) { return index + 1; }
 // Loop deck K2: the launcher plays cells (loops, one-shots) on its own voices, independent of the transport and of the clip pool.
 constexpr int ARR_LAUNCH_SPUREN = 8;      // 2 decks x 4 tracks
 // Loop lane strip K3/K4: the beat FX units of the launcher tracks. One BeatFx is about 5.6 MB resident (echo line 2.9 MB, Cypher Hall 2.6 MB, flanger), so the arrangement holds a POOL of ARR_FX_POOL instances per unit,
-// not one per track: a track gets a slot while it is a launcher track (it has cells); the pool is the 8 launcher tracks, 2 units x 8 = 16 instances. A track without a slot plays dry on spur/<n>/fx/1 and /2.
+// not one per track: a track gets a slot while it is a launcher track (it has cells) or a strom track (a Strudel stream: the studio has 8 of them); the pool is the 8 launcher tracks plus the 8 streams,
+// 2 units x 16 = 32 instances (the echo and flanger lines are calloc'd, so a slot that never rings costs mostly its Cypher Hall). A track without a slot plays dry on spur/<n>/fx/1 and /2.
 constexpr int ARR_FX_EINHEITEN = 2;       // beat FX unit 1 and 2 (the Mixer's FX_EINHEITEN)
-constexpr int ARR_FX_POOL = ARR_LAUNCH_SPUREN;
+constexpr int ARR_FX_STROM_SLOTS = 8;      // the studio's Strudel streams (1, 2, 3, 5, 6, 7, 9, 10)
+constexpr int ARR_FX_POOL = ARR_LAUNCH_SPUREN + ARR_FX_STROM_SLOTS;
 constexpr int ARR_FX3_BLENDE = 480;       // the assign / release blend of the FX 3 share, S-curve: the Mixer's MIX_ZIEL_BLENDE (static_assert in core_container.cpp)
 constexpr int ARR_LAUNCH_STIMMEN = 24;    // per track: playing + incoming + fading tails
 constexpr int ARR_LAUNCH_PAESSE = 48;     // K3: keylock passes (one werk voice each) shared by all launcher voices

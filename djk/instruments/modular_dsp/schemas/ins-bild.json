@@ -1,0 +1,93 @@
+{
+ "machine": "ins-bild",
+ "schemas": {
+  "ins-bild.crossover": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "grenze_tief": {
+     "label": "Low / Mid crossover",
+     "kind": "continuous",
+     "note": "Frequency where the low band ends and the mid band starts",
+     "role": "play",
+     "prio": 1,
+     "short": "Low split"
+    },
+    "grenze_hoch": {
+     "label": "Mid / High crossover",
+     "kind": "continuous",
+     "note": "Frequency where the mid band ends and the high band starts",
+     "role": "play",
+     "prio": 2,
+     "short": "High split"
+    }
+   }
+  },
+  "ins-bild.widths": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "breite_tief": {
+     "label": "Low width",
+     "kind": "continuous",
+     "note": "Stereo width of the low band; keep it near mono for a solid bass",
+     "role": "play",
+     "prio": 3,
+     "short": "Low width"
+    },
+    "breite_mitte": {
+     "label": "Mid width",
+     "kind": "continuous",
+     "note": "Stereo width of the mid band, where vocals and snares live",
+     "role": "play",
+     "prio": 4,
+     "short": "Mid width"
+    },
+    "breite_hoch": {
+     "label": "High width",
+     "kind": "continuous",
+     "note": "Stereo width of the high band; open it for air and shimmer",
+     "role": "play",
+     "prio": 5,
+     "short": "High width"
+    },
+    "mono_unter": {
+     "label": "Mono below",
+     "kind": "continuous",
+     "note": "Frequency below which everything is made mono; protects the low end on a club system",
+     "role": "play",
+     "prio": 6,
+     "short": "Mono below"
+    }
+   }
+  },
+  "ins-bild.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "crossover": {
+   "schema": "ins-bild.crossover"
+  },
+  "widths": {
+   "schema": "ins-bild.widths"
+  },
+  "out": {
+   "schema": "ins-bild.out"
+  }
+ }
+}

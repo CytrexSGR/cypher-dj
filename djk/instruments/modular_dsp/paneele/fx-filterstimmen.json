@@ -26,6 +26,7 @@
    "id": "v1",
    "title": "VOICE 1",
    "cols": 2,
+   "schema": "fx-filterstimmen.v1",
    "controls": [
     {
      "id": "t1",
@@ -74,6 +75,7 @@
    "id": "v2",
    "title": "VOICE 2",
    "cols": 2,
+   "schema": "fx-filterstimmen.v1",
    "controls": [
     {
      "id": "t2",
@@ -122,6 +124,7 @@
    "id": "v3",
    "title": "VOICE 3",
    "cols": 2,
+   "schema": "fx-filterstimmen.v1",
    "controls": [
     {
      "id": "t3",
@@ -170,6 +173,7 @@
    "id": "v4",
    "title": "VOICE 4",
    "cols": 2,
+   "schema": "fx-filterstimmen.v1",
    "controls": [
     {
      "id": "t4",
@@ -218,6 +222,7 @@
    "id": "global",
    "title": "ALL VOICES",
    "cols": 2,
+   "schema": "fx-filterstimmen.global",
    "controls": [
     {
      "id": "typ",
@@ -286,6 +291,7 @@
    "id": "feedback",
    "title": "FEEDBACK",
    "cols": 2,
+   "schema": "fx-filterstimmen.feedback",
    "controls": [
     {
      "id": "fbt",
@@ -313,6 +319,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 3,
+   "schema": "fx-filterstimmen.outsec",
    "controls": [
     {
      "id": "in",

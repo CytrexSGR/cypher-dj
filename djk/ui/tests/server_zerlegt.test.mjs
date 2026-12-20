@@ -56,6 +56,7 @@ const METHODEN = [
   'fragGraphen',
   'fx',
   'fxCypherAuslaufen',
+  'fxKanalMoeglich',
   'fxRiegel',
   'fxRoutingSenden',
   'fxVon',

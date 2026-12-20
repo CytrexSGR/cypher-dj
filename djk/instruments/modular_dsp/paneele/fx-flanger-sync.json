@@ -21,6 +21,7 @@
    "id": "ratesec",
    "title": "RATE",
    "cols": 2,
+   "schema": "fx-flanger-sync.ratesec",
    "controls": [
     {
      "id": "rmode",
@@ -68,6 +69,7 @@
    "id": "sweep",
    "title": "SWEEP",
    "cols": 2,
+   "schema": "fx-flanger-sync.sweep",
    "controls": [
     {
      "id": "depth",
@@ -95,6 +97,7 @@
    "id": "tone",
    "title": "TONE",
    "cols": 1,
+   "schema": "fx-flanger-sync.tone",
    "controls": [
     {
      "id": "feedback",
@@ -112,6 +115,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-flanger-sync.outsec",
    "controls": [
     {
      "id": "mix",

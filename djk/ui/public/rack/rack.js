@@ -93,7 +93,8 @@ export function baueRack(strom) {
   bindeGitter(gitter, sp);
   const gruppen = baueKnopfGruppen(w.querySelector('.rack-knoepfe'), sp);
   const einspiel = baueEinspiel(strom);   // the play-in bar (W3-D): pad hits become a take block in the stream text
-  w.insertBefore(einspiel.wurzel, w.querySelector('.rack-hinweis'));
+  // the bar sits right under the pads (above the knob groups): below the knobs it was out of sight at 1080 px and the raster could not be seen while playing in
+  w.insertBefore(einspiel.wurzel, w.querySelector('.rack-knoepfe'));
   let welleZeichen = '';
   const rf = bindeRackFokus({ wurzel: w, strom, pro: SEITE_PADS, seite: () => sp.seite, noten: () => sp.z?.pads });   // W3-C: the controller pads play the page shown here
 

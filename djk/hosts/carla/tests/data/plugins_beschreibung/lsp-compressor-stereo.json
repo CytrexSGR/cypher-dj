@@ -1,0 +1,2236 @@
+{
+ "plugin": {
+  "format": "lv2",
+  "pfad": "http://lsp-plug.in/plugins/lv2/compressor_stereo",
+  "name": "LSP Compressor Stereo"
+ },
+ "herkunft": "derived from the .ttl by plugin_ttl_fixture.py (Carla rules written down, not recorded)",
+ "parameter": [
+  {
+   "info": {
+    "name": "Enabled",
+    "symbol": "enabled",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 0,
+    "rindex": 4
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Input gain",
+    "symbol": "g_in",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 1,
+    "rindex": 5
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 10.0,
+    "stepSmall": 0.1,
+    "stepLarge": 100.0
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Output gain",
+    "symbol": "g_out",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 2,
+    "rindex": 6
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 10.0,
+    "stepSmall": 0.1,
+    "stepLarge": 100.0
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Pause graph analysis",
+    "symbol": "pause",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 3,
+    "rindex": 7
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Clear graph analysis",
+    "symbol": "clear",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 4,
+    "rindex": 8
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Stereo split",
+    "symbol": "ssplit",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 5,
+    "rindex": 9
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Split sidechain source",
+    "symbol": "sscs",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 6
+   },
+   "data": {
+    "type": 1,
+    "hints": 546,
+    "index": 6,
+    "rindex": 10
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 5.0,
+    "step": 1.0,
+    "stepSmall": 0.0005,
+    "stepLarge": 0.5
+   },
+   "scalepoints": [
+    {
+     "value": 0.0,
+     "label": "Left/Right"
+    },
+    {
+     "value": 1.0,
+     "label": "Right/Left"
+    },
+    {
+     "value": 2.0,
+     "label": "Mid/Side"
+    },
+    {
+     "value": 3.0,
+     "label": "Side/Mid"
+    },
+    {
+     "value": 4.0,
+     "label": "Min"
+    },
+    {
+     "value": 5.0,
+     "label": "Max"
+    }
+   ],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Sidechain type",
+    "symbol": "sct",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 2
+   },
+   "data": {
+    "type": 1,
+    "hints": 546,
+    "index": 7,
+    "rindex": 11
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 1.0,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [
+    {
+     "value": 0.0,
+     "label": "Feed-forward"
+    },
+    {
+     "value": 1.0,
+     "label": "Feed-back"
+    }
+   ],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Sidechain mode",
+    "symbol": "scm",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 4
+   },
+   "data": {
+    "type": 1,
+    "hints": 546,
+    "index": 8,
+    "rindex": 12
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 3.0,
+    "step": 1.0,
+    "stepSmall": 0.0003,
+    "stepLarge": 0.3
+   },
+   "scalepoints": [
+    {
+     "value": 0.0,
+     "label": "Peak"
+    },
+    {
+     "value": 1.0,
+     "label": "RMS"
+    },
+    {
+     "value": 2.0,
+     "label": "LPF"
+    },
+    {
+     "value": 3.0,
+     "label": "SMA"
+    }
+   ],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Sidechain lookahead",
+    "symbol": "sla",
+    "unit": "ms",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 9,
+    "rindex": 13
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 20.0,
+    "step": 0.2,
+    "stepSmall": 0.002,
+    "stepLarge": 2.0
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Sidechain listen",
+    "symbol": "scl",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 10,
+    "rindex": 14
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Sidechain source",
+    "symbol": "scs",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 6
+   },
+   "data": {
+    "type": 1,
+    "hints": 546,
+    "index": 11,
+    "rindex": 15
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 5.0,
+    "step": 1.0,
+    "stepSmall": 0.0005,
+    "stepLarge": 0.5
+   },
+   "scalepoints": [
+    {
+     "value": 0.0,
+     "label": "Middle"
+    },
+    {
+     "value": 1.0,
+     "label": "Side"
+    },
+    {
+     "value": 2.0,
+     "label": "Left"
+    },
+    {
+     "value": 3.0,
+     "label": "Right"
+    },
+    {
+     "value": 4.0,
+     "label": "Min"
+    },
+    {
+     "value": 5.0,
+     "label": "Max"
+    }
+   ],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Sidechain reactivity",
+    "symbol": "scr",
+    "unit": "ms",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 12,
+    "rindex": 16
+   },
+   "ranges": {
+    "def": 10.0,
+    "min": 0.0,
+    "max": 250.0,
+    "step": 2.5,
+    "stepSmall": 0.025,
+    "stepLarge": 25.0
+   },
+   "scalepoints": [],
+   "text": "10"
+  },
+  {
+   "info": {
+    "name": "Sidechain preamp",
+    "symbol": "scp",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 13,
+    "rindex": 17
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 100.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "High-pass filter mode",
+    "symbol": "shpm",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 4
+   },
+   "data": {
+    "type": 1,
+    "hints": 546,
+    "index": 14,
+    "rindex": 18
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 3.0,
+    "step": 1.0,
+    "stepSmall": 0.0003,
+    "stepLarge": 0.3
+   },
+   "scalepoints": [
+    {
+     "value": 0.0,
+     "label": "off"
+    },
+    {
+     "value": 1.0,
+     "label": "12 dB/oct"
+    },
+    {
+     "value": 2.0,
+     "label": "24 dB/oct"
+    },
+    {
+     "value": 3.0,
+     "label": "36 dB/oct"
+    }
+   ],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "High-pass filter frequency",
+    "symbol": "shpf",
+    "unit": "Hz",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 15,
+    "rindex": 19
+   },
+   "ranges": {
+    "def": 10.0,
+    "min": 10.0,
+    "max": 20000.0,
+    "step": 199.9,
+    "stepSmall": 1.999,
+    "stepLarge": 1999.0
+   },
+   "scalepoints": [],
+   "text": "10"
+  },
+  {
+   "info": {
+    "name": "Low-pass filter mode",
+    "symbol": "slpm",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 4
+   },
+   "data": {
+    "type": 1,
+    "hints": 546,
+    "index": 16,
+    "rindex": 20
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 3.0,
+    "step": 1.0,
+    "stepSmall": 0.0003,
+    "stepLarge": 0.3
+   },
+   "scalepoints": [
+    {
+     "value": 0.0,
+     "label": "off"
+    },
+    {
+     "value": 1.0,
+     "label": "12 dB/oct"
+    },
+    {
+     "value": 2.0,
+     "label": "24 dB/oct"
+    },
+    {
+     "value": 3.0,
+     "label": "36 dB/oct"
+    }
+   ],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Low-pass filter frequency",
+    "symbol": "slpf",
+    "unit": "Hz",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 17,
+    "rindex": 21
+   },
+   "ranges": {
+    "def": 20000.0,
+    "min": 10.0,
+    "max": 20000.0,
+    "step": 199.9,
+    "stepSmall": 1.999,
+    "stepLarge": 1999.0
+   },
+   "scalepoints": [],
+   "text": "20000"
+  },
+  {
+   "info": {
+    "name": "Compression mode",
+    "symbol": "cm",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 3
+   },
+   "data": {
+    "type": 1,
+    "hints": 546,
+    "index": 18,
+    "rindex": 22
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 2.0,
+    "step": 1.0,
+    "stepSmall": 0.0002,
+    "stepLarge": 0.2
+   },
+   "scalepoints": [
+    {
+     "value": 0.0,
+     "label": "Down"
+    },
+    {
+     "value": 1.0,
+     "label": "Up"
+    },
+    {
+     "value": 2.0,
+     "label": "Boot"
+    }
+   ],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Attack threshold",
+    "symbol": "al",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 19,
+    "rindex": 23
+   },
+   "ranges": {
+    "def": 0.25119,
+    "min": 0.001,
+    "max": 1.0,
+    "step": 0.00999,
+    "stepSmall": 9.99e-05,
+    "stepLarge": 0.0999
+   },
+   "scalepoints": [],
+   "text": "0.25119"
+  },
+  {
+   "info": {
+    "name": "Attack time",
+    "symbol": "at",
+    "unit": "ms",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 20,
+    "rindex": 24
+   },
+   "ranges": {
+    "def": 20.0,
+    "min": 0.0,
+    "max": 2000.0,
+    "step": 20.0,
+    "stepSmall": 0.2,
+    "stepLarge": 200.0
+   },
+   "scalepoints": [],
+   "text": "20"
+  },
+  {
+   "info": {
+    "name": "Release threshold",
+    "symbol": "rrl",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 21,
+    "rindex": 25
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Release time",
+    "symbol": "rt",
+    "unit": "ms",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 22,
+    "rindex": 26
+   },
+   "ranges": {
+    "def": 100.0,
+    "min": 0.0,
+    "max": 5000.0,
+    "step": 50.0,
+    "stepSmall": 0.5,
+    "stepLarge": 500.0
+   },
+   "scalepoints": [],
+   "text": "100"
+  },
+  {
+   "info": {
+    "name": "Hold time",
+    "symbol": "hold",
+    "unit": "ms",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 23,
+    "rindex": 27
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1000.0,
+    "step": 10.0,
+    "stepSmall": 0.1,
+    "stepLarge": 100.0
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Ratio",
+    "symbol": "cr",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 24,
+    "rindex": 28
+   },
+   "ranges": {
+    "def": 4.0,
+    "min": 1.0,
+    "max": 100.0,
+    "step": 0.99,
+    "stepSmall": 0.0099,
+    "stepLarge": 9.9
+   },
+   "scalepoints": [],
+   "text": "4"
+  },
+  {
+   "info": {
+    "name": "Knee",
+    "symbol": "kn",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 25,
+    "rindex": 29
+   },
+   "ranges": {
+    "def": 0.50118,
+    "min": 0.0631,
+    "max": 1.0,
+    "step": 0.009368999999999999,
+    "stepSmall": 9.368999999999999e-05,
+    "stepLarge": 0.09369
+   },
+   "scalepoints": [],
+   "text": "0.50118"
+  },
+  {
+   "info": {
+    "name": "Boost threshold",
+    "symbol": "bth",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 26,
+    "rindex": 30
+   },
+   "ranges": {
+    "def": 0.000251,
+    "min": 1e-06,
+    "max": 0.001,
+    "step": 9.990000000000001e-06,
+    "stepSmall": 9.990000000000001e-08,
+    "stepLarge": 9.990000000000002e-05
+   },
+   "scalepoints": [],
+   "text": "0.000251"
+  },
+  {
+   "info": {
+    "name": "Boost signal amount",
+    "symbol": "bsa",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 27,
+    "rindex": 31
+   },
+   "ranges": {
+    "def": 1.99526,
+    "min": 0.000251,
+    "max": 3981.072998,
+    "step": 39.81072747,
+    "stepSmall": 0.3981072747,
+    "stepLarge": 398.1072747
+   },
+   "scalepoints": [],
+   "text": "1.99526"
+  },
+  {
+   "info": {
+    "name": "Makeup gain",
+    "symbol": "mk",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 28,
+    "rindex": 32
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.001,
+    "max": 1000.0,
+    "step": 9.99999,
+    "stepSmall": 0.0999999,
+    "stepLarge": 99.9999
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Dry gain",
+    "symbol": "cdr",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 29,
+    "rindex": 33
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 10.0,
+    "step": 0.1,
+    "stepSmall": 0.001,
+    "stepLarge": 1.0
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Wet gain",
+    "symbol": "cwt",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 36,
+    "index": 30,
+    "rindex": 34
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 10.0,
+    "step": 0.1,
+    "stepSmall": 0.001,
+    "stepLarge": 1.0
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Dry/Wet balance",
+    "symbol": "cdw",
+    "unit": "%",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 31,
+    "rindex": 35
+   },
+   "ranges": {
+    "def": 100.0,
+    "min": 0.0,
+    "max": 100.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "100"
+  },
+  {
+   "info": {
+    "name": "Release level",
+    "symbol": "rl",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 32,
+    "rindex": 36
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 20.0,
+    "step": 0.2,
+    "stepSmall": 0.002,
+    "stepLarge": 2.0
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Sidechain level visibility Left",
+    "symbol": "slv_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 33,
+    "rindex": 37
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Envelope level visibility Left",
+    "symbol": "elv_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 34,
+    "rindex": 38
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Gain reduction visibility Left",
+    "symbol": "grv_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 35,
+    "rindex": 39
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Input level visibility Left",
+    "symbol": "ilv_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 36,
+    "rindex": 40
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Output level visibility Left",
+    "symbol": "olv_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 37,
+    "rindex": 41
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Sidechain level meter Left",
+    "symbol": "slm_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 38,
+    "rindex": 42
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Curve level meter Left",
+    "symbol": "clm_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 39,
+    "rindex": 43
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Envelope level meter Left",
+    "symbol": "elm_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 40,
+    "rindex": 44
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Reduction level meter Left",
+    "symbol": "rlm_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 41,
+    "rindex": 45
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 3981.072998,
+    "step": 39.81072998,
+    "stepSmall": 0.39810729980000004,
+    "stepLarge": 398.1072998
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Input level meter Left",
+    "symbol": "ilm_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 42,
+    "rindex": 46
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Output level meter Left",
+    "symbol": "olm_l",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 43,
+    "rindex": 47
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Sidechain level visibility Right",
+    "symbol": "slv_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 44,
+    "rindex": 48
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Envelope level visibility Right",
+    "symbol": "elv_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 45,
+    "rindex": 49
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Gain reduction visibility Right",
+    "symbol": "grv_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 46,
+    "rindex": 50
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Input level visibility Right",
+    "symbol": "ilv_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 47,
+    "rindex": 51
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Output level visibility Right",
+    "symbol": "olv_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 48,
+    "rindex": 52
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.0001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Sidechain level meter Right",
+    "symbol": "slm_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 49,
+    "rindex": 53
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Curve level meter Right",
+    "symbol": "clm_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 50,
+    "rindex": 54
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Envelope level meter Right",
+    "symbol": "elm_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 51,
+    "rindex": 55
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Reduction level meter Right",
+    "symbol": "rlm_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 52,
+    "rindex": 56
+   },
+   "ranges": {
+    "def": 1.0,
+    "min": 0.0,
+    "max": 3981.072998,
+    "step": 39.81072998,
+    "stepSmall": 0.39810729980000004,
+    "stepLarge": 398.1072998
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Input level meter Right",
+    "symbol": "ilm_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 53,
+    "rindex": 57
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Output level meter Right",
+    "symbol": "olm_r",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 4,
+    "index": 54,
+    "rindex": 58
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 63.095749,
+    "step": 0.63095749,
+    "stepSmall": 0.0063095749,
+    "stepLarge": 6.309574899999999
+   },
+   "scalepoints": [],
+   "text": "0"
+  },
+  {
+   "info": {
+    "name": "Latency OUT",
+    "symbol": "out_latency",
+    "unit": "",
+    "comment": "DSP -> Host latency report",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 2,
+    "index": 55,
+    "rindex": 61
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 384000.0,
+    "step": 1.0,
+    "stepSmall": 38.4,
+    "stepLarge": 38400.0
+   },
+   "scalepoints": [],
+   "text": "0"
+  }
+ ],
+ "zeilen": [
+  {
+   "index": 0,
+   "symbol": "enabled",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 1,
+   "symbol": "g_in",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 2,
+   "symbol": "g_out",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 3,
+   "symbol": "pause",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 4,
+   "symbol": "clear",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 5,
+   "symbol": "ssplit",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 6,
+   "symbol": "sscs",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable",
+    "scalepoints"
+   ],
+   "art": "liste",
+   "stufen": [
+    "Left/Right",
+    "Right/Left",
+    "Mid/Side",
+    "Side/Mid",
+    "Min",
+    "Max"
+   ],
+   "punkte": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ]
+  },
+  {
+   "index": 7,
+   "symbol": "sct",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable",
+    "scalepoints"
+   ],
+   "art": "liste",
+   "stufen": [
+    "Feed-forward",
+    "Feed-back"
+   ],
+   "punkte": [
+    0.0,
+    1.0
+   ]
+  },
+  {
+   "index": 8,
+   "symbol": "scm",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable",
+    "scalepoints"
+   ],
+   "art": "liste",
+   "stufen": [
+    "Peak",
+    "RMS",
+    "LPF",
+    "SMA"
+   ],
+   "punkte": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "index": 9,
+   "symbol": "sla",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 10,
+   "symbol": "scl",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 11,
+   "symbol": "scs",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable",
+    "scalepoints"
+   ],
+   "art": "liste",
+   "stufen": [
+    "Middle",
+    "Side",
+    "Left",
+    "Right",
+    "Min",
+    "Max"
+   ],
+   "punkte": [
+    0.0,
+    1.0,
+    2.0,
+    3.0,
+    4.0,
+    5.0
+   ]
+  },
+  {
+   "index": 12,
+   "symbol": "scr",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 13,
+   "symbol": "scp",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 14,
+   "symbol": "shpm",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable",
+    "scalepoints"
+   ],
+   "art": "liste",
+   "stufen": [
+    "off",
+    "12 dB/oct",
+    "24 dB/oct",
+    "36 dB/oct"
+   ],
+   "punkte": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "index": 15,
+   "symbol": "shpf",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig",
+   "kurve": "log"
+  },
+  {
+   "index": 16,
+   "symbol": "slpm",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable",
+    "scalepoints"
+   ],
+   "art": "liste",
+   "stufen": [
+    "off",
+    "12 dB/oct",
+    "24 dB/oct",
+    "36 dB/oct"
+   ],
+   "punkte": [
+    0.0,
+    1.0,
+    2.0,
+    3.0
+   ]
+  },
+  {
+   "index": 17,
+   "symbol": "slpf",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig",
+   "kurve": "log"
+  },
+  {
+   "index": 18,
+   "symbol": "cm",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable",
+    "scalepoints"
+   ],
+   "art": "liste",
+   "stufen": [
+    "Down",
+    "Up",
+    "Boot"
+   ],
+   "punkte": [
+    0.0,
+    1.0,
+    2.0
+   ]
+  },
+  {
+   "index": 19,
+   "symbol": "al",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig",
+   "kurve": "log"
+  },
+  {
+   "index": 20,
+   "symbol": "at",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 21,
+   "symbol": "rrl",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 22,
+   "symbol": "rt",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 23,
+   "symbol": "hold",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 24,
+   "symbol": "cr",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig",
+   "kurve": "log"
+  },
+  {
+   "index": 25,
+   "symbol": "kn",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig",
+   "kurve": "log"
+  },
+  {
+   "index": 26,
+   "symbol": "bth",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig",
+   "kurve": "log"
+  },
+  {
+   "index": 27,
+   "symbol": "bsa",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig",
+   "kurve": "log"
+  },
+  {
+   "index": 28,
+   "symbol": "mk",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig",
+   "kurve": "log"
+  },
+  {
+   "index": 29,
+   "symbol": "cdr",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 30,
+   "symbol": "cwt",
+   "typ": "eingang",
+   "hints": [
+    "logarithmic",
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 31,
+   "symbol": "cdw",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 32,
+   "symbol": "rl",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 33,
+   "symbol": "slv_l",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 34,
+   "symbol": "elv_l",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 35,
+   "symbol": "grv_l",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 36,
+   "symbol": "ilv_l",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 37,
+   "symbol": "olv_l",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 38,
+   "symbol": "slm_l",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 39,
+   "symbol": "clm_l",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 40,
+   "symbol": "elm_l",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 41,
+   "symbol": "rlm_l",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 42,
+   "symbol": "ilm_l",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 43,
+   "symbol": "olm_l",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 44,
+   "symbol": "slv_r",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 45,
+   "symbol": "elv_r",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 46,
+   "symbol": "grv_r",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 47,
+   "symbol": "ilv_r",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 48,
+   "symbol": "olv_r",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 49,
+   "symbol": "slm_r",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 50,
+   "symbol": "clm_r",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 51,
+   "symbol": "elm_r",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 52,
+   "symbol": "rlm_r",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 53,
+   "symbol": "ilm_r",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 54,
+   "symbol": "olm_r",
+   "typ": "ausgang",
+   "hints": [
+    "logarithmic"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 55,
+   "symbol": "out_latency",
+   "kommentar": "DSP -> Host latency report",
+   "typ": "ausgang",
+   "hints": [
+    "integer"
+   ],
+   "art": "stetig"
+  }
+ ]
+}

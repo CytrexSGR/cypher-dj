@@ -110,9 +110,9 @@ export function baueBaenderSeite(slot, kontext) {
 
   // knobs above the graph
   const regler = {};
-  const resonator = el('div', 'rl-sektion'); resonator.dataset.sektion = 'resonator';
+  const resonator = el('div', 'gruppe-box rl-sektion'); resonator.dataset.sektion = 'resonator';
   const resonatorReihe = el('div', 'rl-sektion-reihe');
-  resonator.append(el('span', 'rl-sektion-name', 'RESONATOR'), resonatorReihe); oben.append(resonator);
+  resonator.append(el('span', 'gruppe-name rl-sektion-name', 'RESONATOR'), resonatorReihe); oben.append(resonator);
   for (const nr of [52, 53, 54, 55]) { const r = baueRegler(nr, kVerlauf, { name: RAWLINE_K[nr].name.replace('Band ', '') });
     regler[nr] = r; resonatorReihe.append(r.box); }
 

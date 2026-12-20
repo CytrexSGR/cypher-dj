@@ -187,7 +187,7 @@ export function baueTaktFace(slot, ctx) {
   trigSeite.append(feld('NOTE', noteWahl), velBox, feld('LEN', laengeWahl), probBox, feld('COND', bedWahl), feld('RETRIG', retrigWahl), vfadBox);
   // The boxes: TRIG (defaults for new trigs) and one per parameter page (SRC FLTR AMP FX MOD), all visible at once and wrapping into more rows (like the
   // FILTER / TONE / ENVELOPE boxes of the RAWLINE housing). Live use: a knob never hides behind a tab.
-  const sektion = (name, id, inhalt) => { const k = el('div', 'tk-sektion'); k.dataset.pseite = id; k.append(el('span', 'tk-sektion-name', name), inhalt); return k; };
+  const sektion = (name, id, inhalt) => { const k = el('div', 'gruppe-box tk-sektion'); k.dataset.pseite = id; k.append(el('span', 'gruppe-name tk-sektion-name', name), inhalt); return k; };
   const trigBox = sektion('TRIG', 'trig', trigSeite);
   const leerFlaeche = el('div', 'tk-knoepfe');   // holds the boxes of the panel pages (display: contents, they join the row of `gruppen`)
   // ---------- parameter pages (SRC FLTR AMP FX MOD): built from the panel once it has arrived ----------

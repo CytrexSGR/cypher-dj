@@ -1,0 +1,43 @@
+{
+ "_zweck": "Suitability profiles of instruments that are not a graph of kategorien.json (same fields as the eignung of a graph). The soundfinder reads this next to kategorien.json. rb338 and the drum kits are built-in devices, surge is the hosted plugin, sampler plays any file the user cut.",
+ "rb338": {
+  "arten": ["bass", "lead"],
+  "kann": ["bass.acid", "bass.rolling", "bass.analog", "bass.sub", "bass.pluck", "lead.mono", "lead.acid"],
+  "genre": {
+   "stark": ["acid", "techno", "electro"],
+   "brauchbar": ["tech_house", "minimal", "idm", "trance"]
+  },
+  "nicht_fuer": ["pad.*", "keys.*", "drums.*", "percussion.*", "fx.*", "lead.supersaw"],
+  "quelle": ["doc", "presets", "hand"]
+ },
+ "surge": {
+  "arten": ["lead", "pad", "bass", "keys", "pluck", "fx"],
+  "kann": ["lead.mono", "lead.poly", "lead.supersaw", "lead.sync", "pad.analog", "pad.atmosphere", "pad.strings", "bass.sub", "bass.reese", "bass.analog", "bass.fm", "keys.electric_piano", "keys.organ", "keys.bell", "pluck.synth", "pluck.stab", "fx.riser", "fx.texture"],
+  "genre": {
+   "stark": [],
+   "brauchbar": ["techno", "house", "trance", "progressive", "ambient", "dnb", "dubstep", "electro", "downtempo"]
+  },
+  "nicht_fuer": ["drums.*", "percussion.*"],
+  "quelle": ["hand"]
+ },
+ "kits": {
+  "arten": ["drums", "percussion"],
+  "kann": ["drums.kit", "drums.kick", "drums.snare", "drums.clap", "drums.hihat", "drums.cymbal", "percussion.tom", "percussion.shaker", "percussion.conga", "percussion.rim", "percussion.metallic", "percussion.loop"],
+  "genre": {
+   "stark": ["techno", "house", "tech_house", "electro", "dnb", "breaks"],
+   "brauchbar": ["deep_house", "minimal", "trance", "disco", "garage", "hardstyle", "dubstep", "downtempo"]
+  },
+  "nicht_fuer": ["bass.*", "lead.*", "pad.*", "keys.*", "pluck.*"],
+  "quelle": ["hand"]
+ },
+ "sampler": {
+  "arten": ["drums", "percussion", "fx"],
+  "kann": ["drums.kit", "drums.hihat", "percussion.loop", "percussion.shaker", "fx.vocal", "fx.texture", "fx.impact", "fx.noise"],
+  "genre": {
+   "stark": [],
+   "brauchbar": ["breaks", "dnb", "house", "techno", "downtempo", "idm", "ambient"]
+  },
+  "nicht_fuer": ["bass.sub"],
+  "quelle": ["doc", "hand"]
+ }
+}

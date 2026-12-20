@@ -26,6 +26,7 @@
    "id": "lowcut",
    "title": "LOW CUT",
    "cols": 1,
+   "schema": "fx-eq-para.lowcut",
    "controls": [
     {
      "id": "lowcut",
@@ -43,6 +44,7 @@
    "id": "low",
    "title": "LOW BAND",
    "cols": 3,
+   "schema": "fx-eq-para.low",
    "controls": [
     {
      "id": "lowf",
@@ -81,6 +83,7 @@
    "id": "mid",
    "title": "MID BAND",
    "cols": 3,
+   "schema": "fx-eq-para.low",
    "controls": [
     {
      "id": "midf",
@@ -119,6 +122,7 @@
    "id": "high",
    "title": "HIGH BAND",
    "cols": 3,
+   "schema": "fx-eq-para.low",
    "controls": [
     {
      "id": "highf",
@@ -157,6 +161,7 @@
    "id": "multi",
    "title": "MULTI BAND",
    "cols": 3,
+   "schema": "fx-eq-para.low",
    "controls": [
     {
      "id": "multif",
@@ -195,6 +200,7 @@
    "id": "highcut",
    "title": "HIGH CUT",
    "cols": 1,
+   "schema": "fx-eq-para.highcut",
    "controls": [
     {
      "id": "highcut",
@@ -212,6 +218,7 @@
    "id": "io",
    "title": "BANDS",
    "cols": 1,
+   "schema": "fx-eq-para.io",
    "controls": [
     {
      "id": "io",

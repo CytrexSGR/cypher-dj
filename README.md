@@ -7,7 +7,7 @@ every change it makes to a project is one undo step. You keep the last word.
 Built in Germany by Andreas, a DJ, and Cypher, an AI agent (Claude models), since 19 September 2026. See
 [Who builds it](#who-builds-it).
 
-> **Status: 1.2.0** (19 December 2026). It runs on Linux with PipeWire. Before the release the package was installed from
+> **Status: 1.3.0** (20 December 2026). It runs on Linux with PipeWire. Before the release the package was installed from
 > scratch on a fresh machine of Ubuntu 24.04 and of 26.04 and started there: demo, sound from Strudel, RB-338 and a Baukasten
 > instrument, the tour through the agent tools, stop (without a real audio device). The studio itself is used on one machine.
 > Details and limits: [Known limits](#known-limits).
@@ -98,7 +98,7 @@ project.
 
 ![A device page](docs/screens/device-page-mono-synth.png)
 
-**Let an agent play the studio.** The studio is an MCP server with 155 tools, so nearly
+**Let an agent play the studio.** The studio is an MCP server with 158 tools, so nearly
 everything you can click, the agent can do too, and anything it does shows up on your page. When it cannot do something it answers
 with a reason instead of guessing, and when you grab a fader your hand wins over its automation. [Journey 5](docs/journeys/j5-agent.md):
 connect an agent, see what it can do, take a control back, Stop Cypher.

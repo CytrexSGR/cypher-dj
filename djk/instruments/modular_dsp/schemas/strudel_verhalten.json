@@ -1,0 +1,44 @@
+{
+ "id": "strudel_verhalten",
+ "title": "Stream behaviour",
+ "colour": [
+  127,
+  51,
+  127
+ ],
+ "elements": {
+  "kopplung": {
+   "label": "Coupling",
+   "kind": "continuous",
+   "format": "percent",
+   "role": "play",
+   "prio": 1,
+   "short": "COUPLE",
+   "note": "Lock the followers onto the anchor; turn it down over an outro and the groove falls apart"
+  },
+  "an": {
+   "label": "On",
+   "kind": "switch",
+   "role": "play",
+   "prio": 2,
+   "short": "ON",
+   "note": "Switch: the behaviour layer is on; off writes the original pattern back and keeps every setting"
+  },
+  "rolle": {
+   "label": "Role",
+   "kind": "stages",
+   "display": "select",
+   "steps": 4,
+   "role": "play",
+   "prio": 3,
+   "short": "ROLE",
+   "note": "Off leaves the stream alone, anchor holds the grid, follows locks onto it, free drifts on its own"
+  },
+  "eigensinn": {
+   "label": "Own way",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "How far the stream drifts from the others when it is not locked; a little makes it breathe, a lot makes it wander"
+  }
+ }
+}

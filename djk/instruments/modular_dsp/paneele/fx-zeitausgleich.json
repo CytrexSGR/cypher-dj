@@ -20,6 +20,7 @@
    "id": "adjust",
    "title": "ADJUST",
    "cols": 2,
+   "schema": "fx-zeitausgleich.adjust",
    "controls": [
     {
      "id": "coarse",
@@ -48,6 +49,7 @@
    "id": "entry",
    "title": "OTHER UNITS",
    "cols": 3,
+   "schema": "fx-zeitausgleich.entry",
    "controls": [
     {
      "id": "time",
@@ -87,6 +89,7 @@
    "id": "polar",
    "title": "POLARITY",
    "cols": 1,
+   "schema": "fx-zeitausgleich.polar",
    "controls": [
     {
      "id": "invert",

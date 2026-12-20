@@ -1,0 +1,88 @@
+{
+ "machine": "fx-space",
+ "schemas": {
+  "fx-space.space": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "MIX",
+     "note": "Level of the space against the dry signal"
+    },
+    "pre": {
+     "label": "Pre-delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "PRE-DELAY",
+     "note": "Gap between the dry sound and the start of the space; a little keeps the source in front"
+    }
+   }
+  },
+  "fx-space.ton": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lc": {
+     "label": "Low cut",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "LOW CUT",
+     "note": "Rolls the lows off the reverb; raise it to keep the bottom of the mix clear"
+    },
+    "hc": {
+     "label": "High cut",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "HIGH CUT",
+     "note": "Rolls the highs off the reverb; lower it for a darker, softer space"
+    },
+    "breite": {
+     "label": "Width",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "WIDTH",
+     "note": "Stereo width of the space; zero is mono, high values are wide"
+    }
+   }
+  },
+  "fx-space.blend": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "algo": {
+     "label": "Algo blend",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "ALGO BLEND",
+     "note": "Crossfades between the reverb algorithms of the space; the middle mixes them for the widest, least metallic tail"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "space": {
+   "schema": "fx-space.space"
+  },
+  "ton": {
+   "schema": "fx-space.ton"
+  },
+  "blend": {
+   "schema": "fx-space.blend"
+  }
+ }
+}

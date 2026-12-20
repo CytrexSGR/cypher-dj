@@ -83,6 +83,7 @@ export function zeigeRemix() {
   ziele.append(etikett);
   for (const k of fx3Kanaele()) {
     const b = document.createElement('button');
+    b.className = 'chip chip-schalter chip-klein';
     b.textContent = kurzName(k);
     b.classList.toggle('an', !!z[k]);
     b.setAttribute('aria-pressed', String(!!z[k]));
@@ -92,6 +93,7 @@ export function zeigeRemix() {
     ziele.append(b);
   }
   const lade = document.createElement('button');
+  lade.className = 'tb tb-klein';
   lade.textContent = da ? 'UNLOAD' : 'LOAD';
   lade.disabled = remixBusy;
   lade.title = da ? 'Take the Remix out of FX3 (the channels on 3 then play dry)' : 'Load the Remix into FX3';

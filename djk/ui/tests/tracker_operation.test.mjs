@@ -69,7 +69,7 @@ const meldung = () => $t('meldung');
 beforeEach(() => aufbau());
 
 test('BINDER has the keyboard binder after the grid; the bar items of this task are enabled (TICKS since task 17), SAVE MODULE is on with a project, TO DJ is on with a project', () => {
-  assert.equal(BINDER.length, 9);
+  assert.equal(BINDER.length, 10);
   assert.equal(BINDER[2], B.bindeBedienung);
   for (const n of ['play', 'stopp', 'modus', 'bpm', 'lpb', 'ticks', 'okt', 'schritt', 'edit']) assert.equal($t(n).disabled, false, n);
   assert.equal($t('speichern').disabled, false, 'SAVE MODULE (task 23) is enabled with an open project');

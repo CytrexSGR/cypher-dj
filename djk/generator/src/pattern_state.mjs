@@ -18,6 +18,7 @@ export function leseMusterStand(ordner) {
   const von = liesJson(path.join(ordner, 'strom1.von.json'));
   return { text: text === null ? '' : text.replace(/\n$/, ''), von: von?.von ?? null, zeit: von?.zeit ?? null,
     bezeichnung: typeof von?.bezeichnung === 'string' ? von.bezeichnung : null,
+    schreiber: typeof von?.schreiber === 'string' ? von.schreiber : null,   // own-write marker of the behaviour layer; any other write drops it
     status: liesJson(path.join(ordner, 'status.json')), autonom: autonomAn(ordner),
     ...(typeof von?.gehalten === 'string' && von.gehalten !== '' ? { gehalten: von.gehalten } : {}) };   // the text before a stop (silence), shown again in the field
 }

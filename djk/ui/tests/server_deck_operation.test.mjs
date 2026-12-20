@@ -980,8 +980,11 @@ test('Studio S1: /strudel mit strom 2 schreibt in <ordner>2, strom 1 unberührt;
   assert.equal((await fetch(`${url}/strudel?strom=0`)).status, 400);
 });
 
-test('Studio S1: /fx/zuweisung nimmt erz/2 und erz/3, nicht erz/4', async (t) => {
+test('Studio S1: /fx/zuweisung takes the streams as rows (erz/2 needs a live project with its track), refuses erz/4 and deck/3', async (t) => {
   const { url } = await stapel(t);
-  for (const kanal of ['erz/2', 'erz/3']) assert.equal((await postJson(url, '/fx/zuweisung', { einheit: 1, kanal, an: true })).code, 200, kanal);
-  assert.equal((await postJson(url, '/fx/zuweisung', { einheit: 1, kanal: 'erz/4', an: true })).code, 400);
+  for (const kanal of ['erz/2', 'erz/3']) {
+    const r = await postJson(url, '/fx/zuweisung', { einheit: 1, kanal, an: true });
+    assert.deepEqual([r.code, r.j.fehler], [409, 'kein_liveprojekt'], kanal);   // no core channel: the write is the alias row, which needs the stream's track
+  }
+  for (const kanal of ['erz/4', 'deck/3']) assert.equal((await postJson(url, '/fx/zuweisung', { einheit: 1, kanal, an: true })).code, 400, kanal);
 });

@@ -23,6 +23,7 @@
    "id": "unita",
    "title": "UNIT A",
    "cols": 3,
+   "schema": "fx-pitch-roh-dual.unita",
    "controls": [
     {
      "id": "inputa",
@@ -82,6 +83,7 @@
    "id": "unitb",
    "title": "UNIT B",
    "cols": 3,
+   "schema": "fx-pitch-roh-dual.unita",
    "controls": [
     {
      "id": "inputb",
@@ -177,6 +179,7 @@
    "id": "route",
    "title": "ROUTE",
    "cols": 2,
+   "schema": "fx-pitch-roh-dual.route",
    "controls": [
     {
      "id": "cross",
@@ -214,6 +217,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 2,
+   "schema": "fx-pitch-roh-dual.outsec",
    "controls": [
     {
      "id": "width",

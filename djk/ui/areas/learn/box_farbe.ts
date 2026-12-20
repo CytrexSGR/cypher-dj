@@ -8,7 +8,10 @@ import fs from 'node:fs';
 import { GRAPH_NAME, ladePanel, normalisierePanel, panelOrdner, graphenOrdner } from '../../graphs.ts';
 import path from 'node:path';
 import type { BereichKontext } from '../../http/router.ts';
-import { graphUndKnopf } from './beschriftung.ts';
+import { graphUndKnopf, stufeGraphUndKnopf } from './beschriftung.ts';
+import { pluginStelle } from './plugin_stellen.ts';
+import { streifenStelle } from './streifen_box.ts';
+import { einfuegeStelle } from './einfuege_box.ts';
 
 export type SchemaIndex = { shades: number[]; families: Record<string, { colour: number[]; title: string }>; schemas: Record<string, string> };
 
@@ -181,7 +184,13 @@ export function boxFarben(eintraege: FarbEingabe[], idx: SchemaIndex | null = sc
 
 /** The box schema and shade of the knob a path like erz/5/bk/3 or spur/2/bk/3 drives, with the graph it sits in, or undefined (not a graph knob, no panel, the section has no `schema`). */
 export function stelleVon(ctx: Pick<BereichKontext, 'baukasten' | 'projekt'>, pfad: string, ordner?: string): (Stelle & { graph: string }) | undefined {
-  const g = graphUndKnopf(ctx, pfad);
+  const ps = pluginStelle(pfad);   // a knob row of a plugin stage (ADR 049): a curated box has its schema, an unmapped one none (the rank colour of the box then)
+  if (ps) return ps.schema === undefined ? undefined : { schema: ps.schema, variante: ps.variante, graph: ps.graph };
+  const sz = streifenStelle(pfad);   // a row of a mixer strip (ADR 050): the box of the strip schema the row suffix names
+  if (sz) return sz;
+  const ez = einfuegeStelle(pfad);   // a row of a built-in insert stage (ADR 051): the box of the machine `ins-<kind>` that holds the row field
+  if (ez) return ez;
+  const g = graphUndKnopf(ctx, pfad) ?? stufeGraphUndKnopf(ctx, pfad);   // a knob of a track or channel graph, or a knob row of a Baukasten stage (the graph of the stage)
   const st = g ? panelStellen(g.graph, ordner)[g.knopf] : undefined;
   return g && st ? { ...st, graph: g.graph } : undefined;
 }

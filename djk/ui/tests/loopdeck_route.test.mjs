@@ -208,7 +208,7 @@ test('HTTP: the routes answer JSON with the same bodies', async (t) => {
   const z = await aufbau(t);
   z.uhr(10.3);
   const routen = z.bereich.routen();
-  assert.deepEqual(routen.map((r) => `${r.methode} ${r.pfad}`), ['GET /loopdeck/stand', 'POST /loopdeck/start', 'POST /loopdeck/sprung', 'POST /loopdeck/stopp', 'POST /loopdeck/szene',
+  assert.deepEqual(routen.map((r) => `${r.methode} ${r.pfad}`), ['GET /loopdeck/stand', 'POST /loopdeck/start', 'POST /loopdeck/sprung', 'POST /loopdeck/tausch', 'POST /loopdeck/stopp', 'POST /loopdeck/szene',
     'POST /loopdeck/laden', 'POST /loopdeck/zelle', 'POST /loopdeck/bewegen', 'POST /loopdeck/raster', 'POST /loopdeck/spur', 'POST /loopdeck/effekt', 'GET /loopdeck/effekte', 'POST /loopdeck/leeren', 'POST /loopdeck/neu', 'POST /loopdeck/mitschnitt', 'GET /loopdeck/mitschnitt']);
   assert.ok(routen.filter((r) => r.methode === 'POST').every((r) => r.schutz === 'fremdePost'));
   const ruf = async (r, body) => {

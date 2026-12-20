@@ -1,0 +1,88 @@
+{
+ "machine": "fx-zeitausgleich",
+ "schemas": {
+  "fx-zeitausgleich.adjust": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "coarse": {
+     "label": "Coarse",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "COARSE",
+     "note": "Delay in whole steps; set the bulk of the offset here, then trim it with Fine"
+    },
+    "fine": {
+     "label": "Fine",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "FINE",
+     "note": "Fine trim in small steps; use it to line a value up after the coarse setting"
+    }
+   }
+  },
+  "fx-zeitausgleich.entry": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "time": {
+     "label": "Time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "TIME",
+     "note": "Delay of the other unit in milliseconds; sets the offset that lines the two up"
+    },
+    "samples": {
+     "label": "Samples",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "SAMPLES",
+     "note": "Delay of the other unit in samples; one sample at 48 kHz is about 21 microseconds"
+    },
+    "distance": {
+     "label": "Distance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "DISTANCE",
+     "note": "Distance to the other unit in metres; the delay follows it so the two arrive together"
+    }
+   }
+  },
+  "fx-zeitausgleich.polar": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "invert": {
+     "label": "Invert",
+     "kind": "switch",
+     "role": "play",
+     "prio": 6,
+     "short": "INVERT",
+     "note": "Inverts the polarity of the signal; use it to fix phase problems between two sources"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "adjust": {
+   "schema": "fx-zeitausgleich.adjust"
+  },
+  "entry": {
+   "schema": "fx-zeitausgleich.entry"
+  },
+  "polar": {
+   "schema": "fx-zeitausgleich.polar"
+  }
+ }
+}

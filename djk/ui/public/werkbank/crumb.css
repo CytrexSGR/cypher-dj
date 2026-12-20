@@ -1,0 +1,9 @@
+/* Workbench breadcrumb module > machine (top bar) and the BACK key of the machine region. */
+#werkbank .w-krume { display: inline-flex; align-items: baseline; gap: 5px; max-width: 28ch; }
+#werkbank .w-krume[hidden], #werkbank .w-krume-knopf[hidden] { display: none; }
+#werkbank .w-krume-knopf { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--dim); font: inherit; font-size: 14px; font-weight: 700;
+  letter-spacing: 0; text-transform: none; cursor: pointer; padding: 0 1px; height: auto; min-height: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#werkbank .w-krume-knopf.an { color: var(--text); border-bottom-color: var(--accent, currentColor); cursor: default; }
+#werkbank .w-krume-trenner { color: var(--dim); font-size: 14px; }
+#werkbank .w-maschine.w-ma-zu { display: none; }
+#werkbank .w-ma-zurueck { align-self: flex-start; margin-bottom: 6px; }

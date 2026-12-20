@@ -25,6 +25,7 @@
    "id": "mic2",
    "title": "MIC 2",
    "cols": 2,
+   "schema": "fx-drei-mikro.mic2",
    "controls": [
     {
      "id": "d2",
@@ -53,6 +54,7 @@
    "id": "mic3",
    "title": "MIC 3",
    "cols": 2,
+   "schema": "fx-drei-mikro.mic3",
    "controls": [
     {
      "id": "d3",
@@ -81,6 +83,7 @@
    "id": "tor",
    "title": "GATE",
    "cols": 2,
+   "schema": "fx-drei-mikro.tor",
    "controls": [
     {
      "id": "gth",
@@ -127,6 +130,7 @@
    "id": "komp",
    "title": "MIC 1 COMPRESSOR",
    "cols": 2,
+   "schema": "fx-drei-mikro.komp",
    "controls": [
     {
      "id": "cth",
@@ -175,6 +179,7 @@
    "id": "raum",
    "title": "ROOM",
    "cols": 2,
+   "schema": "fx-drei-mikro.raum",
    "controls": [
     {
      "id": "decay",
@@ -223,6 +228,7 @@
    "id": "pegel",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-drei-mikro.pegel",
    "controls": [
     {
      "id": "fad",

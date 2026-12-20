@@ -1,0 +1,42 @@
+{
+ "machine": "fx-federhall",
+ "schemas": {
+  "fx-federhall.spring": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "spring": {
+     "label": "Spring level",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "SPRING LEVEL",
+     "note": "Level of the spring reverb that is added to the sound"
+    },
+    "tone": {
+     "label": "Tone",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "TONE",
+     "note": "Tone of the effect, from dark to bright; trims how much high end the result keeps"
+    },
+    "dwell": {
+     "label": "Dwell drive",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "DWELL DRIVE",
+     "note": "How hard the spring tank is driven; more dwell gives a thicker, splashier boing"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "spring": {
+   "schema": "fx-federhall.spring"
+  }
+ }
+}

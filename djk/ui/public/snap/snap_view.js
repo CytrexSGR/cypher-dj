@@ -119,7 +119,7 @@ export function bindeSnap({ knopf, fenster, ruf = standardRuf, lage = () => ({})
     if (zeilenListe) detail.append(zeilenElement(zeilenListe, 'snap-aenderungen'));
     if (notiz) detail.append(el('p', 'snap-notiz', notiz));
     const tasten = el('div', 'snap-frage-tasten');
-    const yes = knopfNeu(ja, 'bestaetigen', '', 'tb tb-klein tb-play'), nein = knopfNeu('CANCEL', 'abbrechen');
+    const yes = knopfNeu(ja, 'bestaetigen', '', 'tb tb-klein tb-bestaetigen'), nein = knopfNeu('CANCEL', 'abbrechen');
     yes.addEventListener('click', () => { leereDetail(); mitBusy(tun); });
     nein.addEventListener('click', () => leereDetail());
     tasten.append(yes, nein);

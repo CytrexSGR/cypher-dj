@@ -1,0 +1,67 @@
+{
+ "id": "send",
+ "title": "Send",
+ "colour": [
+  127,
+  127,
+  0
+ ],
+ "elements": {
+  "s1": {
+   "label": "Send 1",
+   "kind": "continuous",
+   "suffix": "1",
+   "format": "percent",
+   "note": "How much of this strip is sent to the return of that number; the send is post-fader, so the strip level scales it"
+  },
+  "s2": {
+   "label": "Send 2",
+   "kind": "continuous",
+   "suffix": "2",
+   "format": "percent",
+   "note": "How much of this strip is sent to the return of that number; the send is post-fader, so the strip level scales it"
+  },
+  "s3": {
+   "label": "Send 3",
+   "kind": "continuous",
+   "suffix": "3",
+   "format": "percent",
+   "note": "How much of this strip is sent to the return of that number; the send is post-fader, so the strip level scales it"
+  },
+  "s4": {
+   "label": "Send 4",
+   "kind": "continuous",
+   "suffix": "4",
+   "format": "percent",
+   "note": "How much of this strip is sent to the return of that number; the send is post-fader, so the strip level scales it"
+  },
+  "s5": {
+   "label": "Send 5",
+   "kind": "continuous",
+   "suffix": "5",
+   "format": "percent",
+   "note": "How much of this strip is sent to the return of that number; the send is post-fader, so the strip level scales it"
+  },
+  "s6": {
+   "label": "Send 6",
+   "kind": "continuous",
+   "suffix": "6",
+   "format": "percent",
+   "note": "How much of this strip is sent to the return of that number; the send is post-fader, so the strip level scales it"
+  },
+  "s7": {
+   "label": "Send 7",
+   "kind": "continuous",
+   "suffix": "7",
+   "format": "percent",
+   "note": "How much of this strip is sent to the return of that number; the send is post-fader, so the strip level scales it"
+  },
+  "s8": {
+   "label": "Send 8",
+   "kind": "continuous",
+   "suffix": "8",
+   "format": "percent",
+   "note": "How much of this strip is sent to the return of that number; the send is post-fader, so the strip level scales it"
+  }
+ }
+}

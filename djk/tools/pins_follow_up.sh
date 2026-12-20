@@ -23,10 +23,9 @@
 #   djk/instruments/modular_dsp/tests/common/ton-probe.json       sampler_tone_device.test.mjs. Was: TON_PROBE_SCHREIBEN=1
 # Regenerated here, other:
 #   djk/tools/ui_luecken.txt                       ui_aufrufer_pflicht.test.mjs: strikes the lines whose route got a UI caller (the list only shrinks;
-#                                                  new lines are never written here). The test reports a route without caller, mark or line, and fails
-#                                                  on it only when CYPHERDJ_UI_SPERRE_SCHARF=1 or SCHARF_VORGABE in the test is true (off until the
-#                                                  Strudel machine's rack routes have their callers). This script prints the test's [ui-sperre] report lines
-#                                                  (without failing) so the report is visible in pre-push and CI
+#                                                  new lines are never written here). The test fails on a route without caller, mark or line (SCHARF_VORGABE
+#                                                  in the test is true; CYPHERDJ_UI_SPERRE_SCHARF=0 forces report-only). This script prints the test's
+#                                                  [ui-sperre] report lines so they stay visible when the test is forced to report-only
 #   djk/tests/zaehlstaende.json                    node djk/tools/zaehlstaende.mjs --schreiben (command, tool and route counts)
 #   djk/contract/sequences/*.jsonl, INDEX.json     python3 djk/contract/generate_golden.py (compare: check_golden.py)
 # Needs a core build (listed in the output, never built here):
@@ -67,8 +66,8 @@ DRIFT=()
 FEHLER=0
 
 # sperre_bericht <test output>: print the "[ui-sperre]" report block of ui_aufrufer_pflicht.test.mjs (from its head line to the "Ways out" line), if any.
-# The test only REPORTS a route without caller while its SCHARF switch is off and exits 0, and node_test drops the output of a passing test; without
-# this the report would never reach pre-push or CI stage 1. It never changes the verdict. Written for the TAP reporter (node --test off a terminal; lines start with "# ").
+# With the SCHARF switch off (CYPHERDJ_UI_SPERRE_SCHARF=0) the test only REPORTS a route without caller and exits 0, and node_test drops the output of a
+# passing test; without this the report would never reach pre-push or CI stage 1. It never changes the verdict. Written for the TAP reporter (node --test off a terminal; lines start with "# ").
 sperre_bericht() {
   printf '%s\n' "$1" | sed -n '/\[ui-sperre\]/,/Ways out/p' | sed 's/^# \{0,1\}//'
 }

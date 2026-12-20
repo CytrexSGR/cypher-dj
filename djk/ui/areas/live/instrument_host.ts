@@ -91,7 +91,8 @@ export async function plaetzeSetzen(this: Oberflaeche, d: Record<string, unknown
   if (!o || o.projekt.live !== true || !o.projekt.plaetze) return this.json(a, 409, { fehler: 'kein_liveprojekt', text: 'places belong to the live container' });
   const aktuell = o.projekt.plaetze[platz - 1];
   if (aktuell.typ === typ && d.gruppe_id === undefined) return this.json(a, 200, { ok: true, plaetze: this.plaetzeLage(), rev: o.projekt.rev });
-  // a place that holds a SEQ deck, a loop deck or a machine is parked, not emptied: no still rule (the page mutes the group first)
+  // a place that holds a SEQ deck, a loop deck or a machine is switched away without the still rule (the page mutes the group first); a SEQ or loop deck is
+  // parked, a machine goes with its tracks (a box keeps its patterns)
   const parken = aktuell.typ === 'seq' || aktuell.typ === 'loops' || aktuell.typ === 'maschine';
   if (!parken) {
     const s = platzStill(platz, this.stand.regler);
@@ -125,7 +126,8 @@ export function handStand(this: Oberflaeche): { gestoppt: boolean; bremse: boole
 }
 export function nachKiWechsel(this: Oberflaeche, war: boolean): void {
   if (this.kiGestoppt && !war) this.fahrtEnde.clear();
-  if (this.kiGestoppt && !war) void this.cypherSpurenAbbrechen();   // Studio S6 F1: Stop Cypher hält auch Wirt und Muster
+  // Studio S6 F1: Stop Cypher hält auch Wirt und Muster; cypherSpurenAbbrechen also stops the pattern swarm (schwarmStopp) and the behaviour layer (verhaltenStopp, bases written back), nothing more is needed here
+  if (this.kiGestoppt && !war) void this.cypherSpurenAbbrechen();
   if (this.kiGestoppt && !war) this.proj.sitzung.beiKiStopp();   // Studio jam: what Cypher left waiting for its bar is dropped now
   this.verteile({ a: 'hand', f: this.handStand() });
 }

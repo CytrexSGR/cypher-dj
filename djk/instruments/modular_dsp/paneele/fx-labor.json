@@ -23,6 +23,7 @@
    "id": "ch1",
    "title": "CHANNEL 1",
    "cols": 4,
+   "schema": "fx-labor.ch1",
    "controls": [
     {
      "id": "fk1",
@@ -192,6 +193,7 @@
    "id": "mod",
    "title": "MODULATOR",
    "cols": 2,
+   "schema": "fx-labor.mod",
    "controls": [
     {
      "id": "hue",
@@ -262,6 +264,7 @@
    "id": "ch2",
    "title": "CHANNEL 2",
    "cols": 4,
+   "schema": "fx-labor.ch2",
    "controls": [
     {
      "id": "fk2",
@@ -431,6 +434,7 @@
    "id": "hinweis",
    "title": "HOW IT WORKS",
    "cols": 8,
+   "schema": "fx-labor.hinweis",
    "controls": [
     {
      "id": "h1",

@@ -1,0 +1,181 @@
+{
+ "machine": "fx-flanger-klassik",
+ "schemas": {
+  "fx-flanger-klassik.sweepsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "manual": {
+     "label": "Manual",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "MANUAL",
+     "note": "Sets the position of the sweep by hand; turn it to hear the comb move"
+    },
+    "bounce": {
+     "label": "Bounce",
+     "kind": "continuous",
+     "note": "Adds a second, faster movement to the manual sweep so the flange jumps instead of gliding"
+    }
+   }
+  },
+  "fx-flanger-klassik.oscsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "oscsw": {
+     "label": "Oscillator",
+     "kind": "switch",
+     "note": "Switches the oscillator in as the source of the sweep"
+    },
+    "sync": {
+     "label": "Sync",
+     "kind": "switch",
+     "role": "play",
+     "prio": 10,
+     "short": "SYNC",
+     "note": "Locks the oscillator to the tempo, or lets it run free"
+    },
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RATE",
+     "note": "Speed of the modulation; slow is a gentle drift, fast is a shimmer or vibrato"
+    },
+    "div": {
+     "label": "Division",
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "note": "Note length of one LFO cycle when the oscillator follows the tempo"
+    },
+    "retrig": {
+     "label": "Retrig",
+     "kind": "switch",
+     "note": "Restarts the oscillator at every note so each note sweeps the same way"
+    }
+   }
+  },
+  "fx-flanger-klassik.envsec": {
+   "extends": "envelope",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "envsw": {
+     "label": "Envelope",
+     "kind": "switch",
+     "note": "Shape of the envelope that sweeps the sound; draw it with the handles"
+    },
+    "thr": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "THRESHOLD",
+     "note": "Level at which the effect starts to work; lower it to catch more of the signal"
+    },
+    "rel": {
+     "label": "Release",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "RELEASE",
+     "note": "How fast the effect lets go after the signal falls; short is tight, long is smooth"
+    }
+   }
+  },
+  "fx-flanger-klassik.flangesec": {
+   "extends": "unison",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "DEPTH",
+     "note": "How far the modulation moves the sound; zero is static, high values sweep widely"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    },
+    "fbinv": {
+     "label": "Feedback Inv",
+     "kind": "switch",
+     "note": "Inverts the feedback; the repeats cancel instead of add, which gives a hollow, metallic flange"
+    },
+    "lowcut": {
+     "label": "Low Cut",
+     "kind": "continuous",
+     "note": "Rolls the lows off the sound below this frequency; raise it to keep the bottom clear"
+    },
+    "mode": {
+     "label": "Mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "role": "play",
+     "prio": 9,
+     "short": "MODE",
+     "note": "Operating mode of this stage; each setting changes the character of the effect"
+    }
+   }
+  },
+  "fx-flanger-klassik.levelsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "inp": {
+     "label": "Input",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "INPUT",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "outp": {
+     "label": "Output",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "OUTPUT",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "sweepsec": {
+   "schema": "fx-flanger-klassik.sweepsec"
+  },
+  "oscsec": {
+   "schema": "fx-flanger-klassik.oscsec"
+  },
+  "envsec": {
+   "schema": "fx-flanger-klassik.envsec"
+  },
+  "flangesec": {
+   "schema": "fx-flanger-klassik.flangesec"
+  },
+  "levelsec": {
+   "schema": "fx-flanger-klassik.levelsec"
+  }
+ }
+}

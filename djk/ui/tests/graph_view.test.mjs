@@ -163,7 +163,7 @@ test('polling: an unchanged answer leaves the drawing alone, a changed one redra
 test('wiring: the sixth view is pinned in the page files', () => {
   const lies = (n) => fs.readFileSync(path.join(UI, n), 'utf8');
   const html = lies('public/index.html');
-  assert.ok(html.includes('<button data-ansicht="graph" aria-pressed="false"'));
+  assert.ok(html.includes('<button data-ansicht="graph" class="chip" aria-pressed="false"'));
   assert.ok(html.indexOf('data-ansicht="graph"') > html.indexOf('data-ansicht="tracker"'));
   assert.ok(html.includes('<section id="graph" aria-label="Graph"></section>') && html.includes('href="graph/graph.css"'));
   const rahmen = lies('public/seitenrahmen.js');

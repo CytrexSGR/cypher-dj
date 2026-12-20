@@ -7,3 +7,9 @@
 .st-status { font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .st-status[data-art="fehler"] { color: var(--tb-gefahr, #ff5a5a); white-space: normal; }
 .st-status[data-art="trennt"] { color: var(--text, #e8e8ec); }
+.st-blend { display: flex; flex-direction: column; gap: 4px; }
+.st-blend[hidden] { display: none; }
+.st-blend-kopf { display: flex; align-items: center; gap: 6px; }
+.st-blend-liste { display: flex; flex-direction: column; gap: 4px; }
+.st-blend-zeile { display: grid; grid-template-columns: minmax(48px, 80px) auto minmax(80px, 1fr) auto 40px; align-items: center; gap: 8px; font-size: 11px; }
+.st-blend-wert { font-size: 10px; color: var(--dim); text-align: right; }

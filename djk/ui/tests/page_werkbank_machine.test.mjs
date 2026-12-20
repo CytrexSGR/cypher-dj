@@ -121,6 +121,46 @@ test('NEW MACHINE: a new module, then its machine on place 1', async () => {
   assert.deepEqual(POSTS('/maschine/neu')[0].koerper, { platz: 1, typ: 'takt16' });
 });
 
+test('NEW MACHINE with a module open: the machine goes into that module, no second module, no live-container question', async () => {
+  aufbau(ohneMaschine(), { 'POST /maschine/neu': { j: { ok: true } } });
+  await zeigen();
+  const karte = alle('neue-maschine').find((b) => b.dataset.typ === 'takt16');
+  assert.ok(karte, 'the shelf offers NEW MACHINE TAKT-16');
+  assert.match(karte.getAttribute('title'), /open module/, 'the card says it adds to the open module');
+  assert.match(karte.textContent, /in Plain/, 'the card names the module it goes into');
+  const fragen0 = [];
+  frageAntw = (t) => { fragen0.push(t); return true; };
+  karte.dispatch('click'); await ruhe();
+  assert.deepEqual(POSTS('/maschine/neu').map((a) => a.koerper), [{ platz: 1, typ: 'takt16' }]);
+  assert.equal(POSTS('/proj/neu').length, 0, 'no new module');
+  assert.equal(POSTS('/live/oeffnen').length, 0, 'the live container is not touched');
+  assert.deepEqual(fragen0, [], 'nothing to confirm on a module without a machine');
+});
+
+test('NEW MACHINE into a module that has a machine asks before it replaces it (one undo step, ersetzen)', async () => {
+  aufbau(modul(), { 'POST /maschine/neu': { j: { ok: true } } });
+  await zeigen();
+  const fragen0 = [];
+  frageAntw = (t) => { fragen0.push(t); return false; };
+  const karte = () => alle('neue-maschine').find((b) => b.dataset.typ === 'lowline');
+  karte().dispatch('click'); await ruhe();
+  assert.equal(fragen0.length, 1);
+  assert.match(fragen0[0], /Replace the RB-338 machine of "Mach" with a new LOWLINE machine\?/);
+  assert.equal(POSTS('/maschine/neu').length, 0, '"no" sends nothing');
+  frageAntw = () => true;
+  karte().dispatch('click'); await ruhe();
+  assert.deepEqual(POSTS('/maschine/neu').map((a) => a.koerper), [{ platz: 1, typ: 'lowline', ersetzen: true }]);
+  assert.equal(POSTS('/proj/neu').length, 0);
+});
+
+test('NEW MACHINE into the open module: a refusal of the server is shown and nothing else happens', async () => {
+  aufbau(ohneMaschine(), { 'POST /maschine/neu': { code: 409, j: { fehler: 'deck_laeuft', text: 'a deck is playing' } } });
+  await zeigen();
+  alle('neue-maschine').find((b) => b.dataset.typ === 'rb338').dispatch('click'); await ruhe();
+  assert.match($w('meldung').textContent, /New machine refused: a deck is playing/);
+  assert.ok($w('meldung').classList.contains('fehler'));
+});
+
 test('NEW MACHINE: "no" to the live-container confirmation sends nothing more', async () => {
   aufbau(null, { 'POST /proj/neu': { code: 409, j: { fehler: 'live_laeuft', text: 'live' } } });
   await zeigen();

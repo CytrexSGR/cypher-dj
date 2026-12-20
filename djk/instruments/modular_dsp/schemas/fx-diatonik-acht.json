@@ -1,0 +1,269 @@
+{
+ "machine": "fx-diatonik-acht",
+ "schemas": {
+  "fx-diatonik-acht.voice": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "interval1": {
+     "label": "Interval",
+     "kind": "continuous",
+     "note": "Interval of this voice against the played note, in scale steps; thirds and fifths make chords"
+    },
+    "level1": {
+     "label": "Level",
+     "kind": "continuous",
+     "note": "Loudness of this voice or stage in the blend; raise it to bring it forward"
+    },
+    "delay1": {
+     "label": "Delay",
+     "kind": "continuous",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "pan1": {
+     "label": "Pan",
+     "kind": "continuous",
+     "note": "Position of this voice in the stereo field; centre is mono, the sides are wide"
+    }
+   }
+  },
+  "fx-diatonik-acht.tonart": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "key": {
+     "label": "Key",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 12,
+     "note": "Root note of the scale the voices follow; set it to the key of the track"
+    },
+    "source": {
+     "label": "Source",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 12,
+     "note": "Where the harmony takes its notes from: the input pitch or the key set here"
+    },
+    "scale": {
+     "label": "Scale",
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "note": "Scale the voices follow; the intervals snap to its notes so the harmony stays in key"
+    }
+   }
+  },
+  "fx-diatonik-acht.loop": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "loopdelay": {
+     "label": "Loop Delay",
+     "kind": "continuous",
+     "note": "Delay time of the loop; short values add a doubling, longer ones separate echoes"
+    },
+    "loopfeedback": {
+     "label": "Loop Feedback",
+     "kind": "continuous",
+     "note": "How much of the loop is fed back; more feedback gives longer, building repeats"
+    },
+    "randomize": {
+     "label": "Randomize",
+     "kind": "continuous",
+     "note": "Randomises the intervals of the voices; use it to find a new chord, or leave it at zero"
+    }
+   }
+  },
+  "fx-diatonik-acht.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "in": {
+     "label": "Input",
+     "kind": "continuous",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "out": {
+     "label": "Output",
+     "kind": "continuous",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "voice1": {
+   "schema": "fx-diatonik-acht.voice",
+   "override": {
+    "delay1": {
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY 1"
+    }
+   }
+  },
+  "voice2": {
+   "schema": "fx-diatonik-acht.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval2"
+    },
+    "level1": {
+     "knob": "level2"
+    },
+    "delay1": {
+     "knob": "delay2",
+     "role": "play",
+     "prio": 2,
+     "short": "DELAY 2"
+    },
+    "pan1": {
+     "knob": "pan2"
+    }
+   }
+  },
+  "voice3": {
+   "schema": "fx-diatonik-acht.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval3"
+    },
+    "level1": {
+     "knob": "level3"
+    },
+    "delay1": {
+     "knob": "delay3",
+     "role": "play",
+     "prio": 3,
+     "short": "DELAY 3"
+    },
+    "pan1": {
+     "knob": "pan3"
+    }
+   }
+  },
+  "voice4": {
+   "schema": "fx-diatonik-acht.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval4"
+    },
+    "level1": {
+     "knob": "level4"
+    },
+    "delay1": {
+     "knob": "delay4",
+     "role": "play",
+     "prio": 4,
+     "short": "DELAY 4"
+    },
+    "pan1": {
+     "knob": "pan4"
+    }
+   }
+  },
+  "voice5": {
+   "schema": "fx-diatonik-acht.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval5"
+    },
+    "level1": {
+     "knob": "level5"
+    },
+    "delay1": {
+     "knob": "delay5",
+     "role": "play",
+     "prio": 5,
+     "short": "DELAY 5"
+    },
+    "pan1": {
+     "knob": "pan5"
+    }
+   }
+  },
+  "voice6": {
+   "schema": "fx-diatonik-acht.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval6"
+    },
+    "level1": {
+     "knob": "level6"
+    },
+    "delay1": {
+     "knob": "delay6",
+     "role": "play",
+     "prio": 6,
+     "short": "DELAY 6"
+    },
+    "pan1": {
+     "knob": "pan6"
+    }
+   }
+  },
+  "voice7": {
+   "schema": "fx-diatonik-acht.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval7"
+    },
+    "level1": {
+     "knob": "level7"
+    },
+    "delay1": {
+     "knob": "delay7",
+     "role": "play",
+     "prio": 7,
+     "short": "DELAY 7"
+    },
+    "pan1": {
+     "knob": "pan7"
+    }
+   }
+  },
+  "voice8": {
+   "schema": "fx-diatonik-acht.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval8"
+    },
+    "level1": {
+     "knob": "level8"
+    },
+    "delay1": {
+     "knob": "delay8",
+     "role": "play",
+     "prio": 8,
+     "short": "DELAY 8"
+    },
+    "pan1": {
+     "knob": "pan8"
+    }
+   }
+  },
+  "tonart": {
+   "schema": "fx-diatonik-acht.tonart"
+  },
+  "loop": {
+   "schema": "fx-diatonik-acht.loop"
+  },
+  "outsec": {
+   "schema": "fx-diatonik-acht.outsec"
+  }
+ }
+}

@@ -120,7 +120,7 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-verlauf .p-verlauf-undo, .p-verlauf .p-verlauf-redo { color: var(--dim); }
 
 /* Arrangement: Ecke | Lineal, darunter Köpfe | Spurfläche in EINEM senkrecht scrollenden Körper */
-.p-arr { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: 16px 16px auto 28px minmax(0, 1fr) 14px; min-height: 0;
+.p-arr { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: 16px 16px auto 28px minmax(0, 1fr) var(--sb-dicke, 16px); min-height: 0;
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: relative; }
 .p-ecke { grid-row: 1 / 5; display: flex; gap: 2px; align-items: center; padding: 0 3px; border-right: 1px solid var(--line); }
 .p-ecke .tb { --tb-hoehe: 18px; padding: 0 2px; font-size: 9px; letter-spacing: 0; }   /* six keys in the 264 px corner: size only, the look is the key master */
@@ -158,7 +158,7 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-marker-feld { position: absolute; top: 0; height: 15px; width: 140px; box-sizing: border-box; margin: 0; padding: 0 4px; font-size: 10px; z-index: 4; }
 .p-koerper { grid-column: 1 / -1; grid-row: 5; display: grid; grid-template-columns: 264px minmax(0, 1fr); overflow-y: auto; overflow-x: hidden; min-height: 0; }
 .p-koepfe { border-right: 1px solid var(--line); }
-.p-hleiste { grid-column: 2; grid-row: 6; overflow-x: auto; overflow-y: hidden; height: 14px; }   /* sichtbare Scrollleiste (Andreas 2026-10-30) */
+.p-hleiste { grid-column: 2; grid-row: 6; overflow-x: auto; overflow-y: hidden; height: var(--sb-dicke, 16px); }   /* sichtbare Scrollleiste (Andreas 2026-10-30) */
 .p-hleiste > div { height: 1px; }
 .p-flaeche { position: relative; min-height: 100%; }
 .p-flaeche canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
@@ -240,6 +240,11 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 @keyframes p-puls { from { opacity: 1; } to { opacity: .35; } }
 .p-ausgabe-text { font-size: 11px; color: var(--dim); max-width: min(76ch, 50vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .p-ausgabe-text.warnung { color: var(--kill); }
+/* t_b81cdd39: the run label ("Analysing · 12 s", "Exporting ...", changing every second) floats under its group instead of taking room in the row: a label that comes
+   and goes in the flow moved the keys behind it to another bar row at some widths (1501 px: 119 px high idle, 110 px running). It carries no click (pointer-events). */
+.p-ausgabe { position: relative; }
+.p-ausgabe.laeuft { padding-right: 4px; }   /* the empty label of the idle group still costs one flex gap; the floating one costs none, so the group keeps its width */
+.p-ausgabe-text.laeuft { position: absolute; top: calc(100% + 1px); left: 0; z-index: 6; pointer-events: none; padding: 1px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
 /* 1.10 Slice 2: eine Warnung (CLIPPING, ABOVE SET LIMITER CEILING) wird nie mit Auslassung gekürzt; die Zeile bricht lieber in die nächste Reihe der Leiste um */
 .p-ausgabe-text.warnung { max-width: none; }
 
@@ -292,14 +297,8 @@ body.produktion .preset-kopf select { max-width: 14ch; }
 .p-warp-editor-leiste { display: flex; gap: 12px; align-items: center; font-size: 11px; color: var(--dim); }
 .p-warp-canvas { width: 100%; height: 10vh; min-height: 72px; display: block; border-radius: 4px; touch-action: none; }
 .p-warp-canvas:focus { outline: 1px solid rgba(224, 168, 59, .5); outline-offset: -1px; }
-.p-menue { position: fixed; z-index: 1000; margin: 0; padding: 4px; list-style: none; min-width: 220px; background: var(--panel2); color: var(--text);
-  border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); font-size: 12px;
-  max-height: calc(100vh - 8px); overflow-y: auto; overscroll-behavior: contain; }
-.p-menue button { display: block; width: 100%; text-align: left; padding: 5px 8px; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.p-menue button:hover:not(:disabled), .p-menue button:focus-visible { background: #e0a83b; color: #0e0f12; outline: 0; }
-.p-menue button:disabled { opacity: .35; cursor: default; }
+.p-menue { position: fixed; z-index: 1000; min-width: 220px; }   /* the look is the menu master (bedien/menue.css) */
 /* 1.12 slice 4: a group label in a flat context menu (lane range menu: Insert shape) */
-.p-menue-gruppe { padding: 4px 8px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim, #8a8f98); }
 
 /* Note editor (slice 1, B7): DETECT NOTES with its bar, and the block with the render state, the analysis note and the note canvas. The canvas has no border and no
    padding: the surface reads offsetX and offsetY as canvas pixels. */

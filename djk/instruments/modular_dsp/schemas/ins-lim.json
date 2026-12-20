@@ -1,0 +1,50 @@
+{
+ "machine": "ins-lim",
+ "schemas": {
+  "ins-lim.limiter": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decke": {
+     "label": "Ceiling",
+     "kind": "continuous",
+     "note": "Highest level that leaves the limiter; set it just below full scale, for example 1 dB, to leave room for conversion",
+     "role": "play",
+     "prio": 1,
+     "short": "Ceiling"
+    },
+    "abklingen": {
+     "label": "Release",
+     "kind": "continuous",
+     "note": "How fast the limiter lets go after a peak; short is louder and harsher, long is smoother",
+     "role": "play",
+     "prio": 2,
+     "short": "Release"
+    }
+   }
+  },
+  "ins-lim.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "limiter": {
+   "schema": "ins-lim.limiter"
+  },
+  "out": {
+   "schema": "ins-lim.out"
+  }
+ }
+}

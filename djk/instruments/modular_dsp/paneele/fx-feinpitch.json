@@ -24,6 +24,7 @@
    "id": "pitch",
    "title": "PITCH",
    "cols": 4,
+   "schema": "fx-feinpitch.pitch",
    "controls": [
     {
      "id": "pitcha",
@@ -72,6 +73,7 @@
    "id": "delays",
    "title": "DELAY",
    "cols": 3,
+   "schema": "fx-feinpitch.delays",
    "controls": [
     {
      "id": "delaya",
@@ -112,6 +114,7 @@
    "id": "modsec",
    "title": "MOD",
    "cols": 2,
+   "schema": "fx-feinpitch.modsec",
    "controls": [
     {
      "id": "depth",
@@ -140,6 +143,7 @@
    "id": "loop",
    "title": "LOOP",
    "cols": 2,
+   "schema": "fx-feinpitch.loop",
    "controls": [
     {
      "id": "feedback",
@@ -167,6 +171,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-feinpitch.outsec",
    "controls": [
     {
      "id": "mix",

@@ -13,6 +13,7 @@
 106.0 controls_alias_route_zwei.test.mjs
 97.7 controls_alias_route.test.mjs
 61.0 controls_parallel.test.mjs
+56.8 schwarm_route.test.mjs
 30.0 ride_antworten.test.mjs
 90.3 sampler_route.test.mjs
 87.6 jam_route.test.mjs
@@ -25,6 +26,7 @@
 66.4 taktart_server.test.mjs
 65.1 jam_wait.test.mjs
 62.5 jam_szenen_route.test.mjs
+45.0 verhalten_route.test.mjs
 61.8 project_wieder_open.test.mjs
 61.4 proj_auto_overdriven.test.mjs
 58.0 graph_studio_route.test.mjs
@@ -238,3 +240,6 @@
 31.3 snap_plan_route.test.mjs
 6.3 rack_recording_server.test.mjs
 0.4 core_leben_gen0.test.mjs
+3.0 verhalten_learn.test.mjs
+80.0 fx_zuweisung_stream.test.mjs
+2.1 prelisten_im_bar.test.mjs

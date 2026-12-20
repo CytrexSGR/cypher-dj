@@ -688,3 +688,25 @@ ending belongs to the track, the loudness to the master chain: write the first, 
 **Check:** the last bar of the export file: no tail cut, and no silence of more than one bar after the music.
 
 **Pitfall:** a fade on the master to hide an ending that was never written (A5).
+
+## A24: Coupling as a form device
+
+**When:** an intro should come together, an outro should come apart, or a long loop needs life without a new part.
+
+**Play:** put the anchors (the kick stream) and the followers (hats, rims, percussion) under `verhalten` and let the one knob `kopplung` carry the
+form. Lock in over the intro: start with `kopplung` low and `ritt ziel 1` over 16 bars; the groove tightens bar by bar and the drop lands on a grid
+that has just clicked into place. Fall apart over the outro: `ritt ziel 0` over 16 bars; the followers loosen and drift while the kick holds the
+beat. Hats, rims and percussion follow, the kick anchors; bass and melodies stay `aus` or `folgt` at a high `kopplung`, because a one-bar melody
+that drifts through the half beat jumps by a whole beat. The unrest stays on the 16th grid, never free shifts: free shifts up to half a beat sounded
+like a mistake, whole 16th steps were liked.
+
+**Why it works:** a groove that locks over the intro sounds like a band finding each other; one that falls apart over the outro sounds like the end of
+a night. Both are one knob over bars, not a new pattern.
+
+**Vary:** a short ride (4 to 8 bars) into a break and back to 1 at the drop; a middle `kopplung` of 0.6 for a loose, living loop; `eigensinn` per
+stream so that the hats wander more than the rim.
+
+**Check:** `lage` shows `zustand: gekoppelt` for every follower at the end of the intro ride (locking can take a few bars after the ride ends); switch
+the main switch off once and hear that the original groove is back.
+
+**Pitfall:** `kopplung` left at 1 and the roles set: nothing moves, and the human hears no change. Turn it down first.

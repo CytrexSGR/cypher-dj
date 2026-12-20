@@ -7,6 +7,7 @@ import { SURGE_GRUPPE, baueHostBereich, baueKnobsNeu, feldModus, graphMitBereich
 import { $, $$, melde, postJson, zustand } from './page_state.js';
 import { platteBauen } from './effects_gemeinsam.js';
 import { faerbePlatte, faerbeGehaeuseAlle } from './ctl_farben_stream.js';
+import { faerbeKarten } from './dock/ctl_farben.js';
 // S19 (MIDI learn): the learn table as the page server reports it (GET /lernen); the buttons next to the graph knobs follow it
 export let lernen = { zuordnungen: [], wartet: null, midi: { port: null }, controller: [], datei: 'fehlt' };
 export const lernModus = new Set();   // channels whose panel has the LEARN toggle on
@@ -58,6 +59,7 @@ function zeigeLernen() {
     else if (liste._fp && liste._fpKanal) { liste._fp.setzeLernen(panelLernStand(liste._fpKanal)); faerbePlatte(liste, liste._fpKanal, lernen.zuordnungen); }
   }
   faerbeGehaeuseAlle(lernen.zuordnungen);   // the full view of a RAWLINE track follows the controller too
+  faerbeKarten(document, lernen.zuordnungen);   // the controls of the strip in front of the controller take its fixed colours on the cards of the dock
   for (const h of kopfHandles.values()) h.neu();   // the LEARN toggles (aria-pressed) follow lernModus, also when it changed outside the header
 }
 export async function holeLernen() {

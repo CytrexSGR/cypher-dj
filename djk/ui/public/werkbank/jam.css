@@ -41,9 +41,7 @@
 #werkbank .w-szene.wartet { color: var(--d3); border-color: var(--d3); animation: w-szene-blink 0.6s steps(2, start) infinite; }
 #werkbank .w-szene:disabled { opacity: .35; cursor: default; }
 #werkbank .w-szenenname { width: 12ch; --feld-hoehe: 20px; --feld-schrift: 11px; --feld-pad-x: 4px; --feld-rand: var(--d3); }
-#werkbank .w-szenenmenue { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 110px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
-#werkbank .w-szenenmenue button { text-align: left; padding: 4px 10px; font-size: 12px; color: var(--text); background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
-#werkbank .w-szenenmenue button:hover, #werkbank .w-szenenmenue button:focus { background: color-mix(in srgb, var(--d3) 18%, transparent); }
+#werkbank .w-szenenmenue { position: fixed; z-index: 20; --menue-hover-grund: color-mix(in srgb, var(--d3) 18%, transparent); --menue-hover-text: var(--text); }   /* the look is the menu master (bedien/menue.css) */
 @keyframes w-szene-blink { to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { #werkbank .w-szene.wartet { animation: none; } }
 /* Without a pattern field and/or without the bar the grid drops the row (no 8px gap left behind). */
@@ -69,3 +67,5 @@ body.werkbank #werkbank.ohne-jam .w-leer { grid-row: 3 / 5; }
 #werkbank .w-pop-zeile:hover, #werkbank .w-pop-zeile:focus, #werkbank .w-pop-knopf:hover, #werkbank .w-pop-knopf:focus { background: color-mix(in srgb, var(--d3) 18%, transparent); }
 #werkbank .w-pop-zeile:disabled { opacity: .4; cursor: default; }
 #werkbank .w-pop-text { padding: 5px 10px; font-size: 12px; color: var(--dim); }
+#werkbank .w-pop-zurueck { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-top: 1px solid var(--line); font-size: 11px; letter-spacing: .1em; color: var(--dim); }
+#werkbank .w-pop-zurueck input { width: 4.5em; }

@@ -100,9 +100,9 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
   this.pruefeSperre(o.projekt, probe.projekt, probe.betrifft_wiedergabe);
   // DJ view places (decision 10), by place (container core D3): every change of type or group at place N is refused with kanal_offen while the strip of
   // that container (pultContainerPfad) is open (trim + fader above -26 dB, a planned ramp, or PFL on), whoever sends it and whatever the new type is
-  // (strudel, loops, track, leer, stems, seq). One exception, parking: a place that holds a SEQ deck or a loop deck may be switched away (the deck stays
-  // in the project, silent; the page mutes it first), except that Cypher never takes a SEQ deck away from an open strip. Step edits, undo, redo and the
-  // open of a project are not gated (known limit, AUFRUF.md).
+  // (strudel, loops, track, leer, stems, seq, maschine). One exception, taking a deck away: a place that holds a SEQ deck, a loop deck or a machine may be
+  // switched away (a deck stays in the project, silent; a machine goes with its tracks; the page mutes it first), except that Cypher never takes a SEQ
+  // deck or a machine away from an open strip. Step edits, undo, redo and the open of a project are not gated (known limit, AUFRUF.md).
   if (probe.projekt.live) {
     for (const platz of [1, 2, 3, 4] as const) {
       const vor = o.projekt.plaetze?.[platz - 1], nach = probe.projekt.plaetze?.[platz - 1];
@@ -110,24 +110,30 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
       const gleich = vor.typ === nach.typ && ('gruppe' in vor ? 'gruppe' in nach && vor.gruppe === nach.gruppe : !('gruppe' in nach));
       if (gleich) continue;
       const kanal = pultContainerPfad[platz - 1];
-      const parken = vor.typ === 'seq' || vor.typ === 'loops';
-      if (parken && !(vor.typ === 'seq' && quelle === 'cypher')) continue;
+      const parken = vor.typ === 'seq' || vor.typ === 'loops' || vor.typ === 'maschine';
+      if (parken && !((vor.typ === 'seq' || vor.typ === 'maschine') && quelle === 'cypher')) continue;
       if (!this.kanalBelegtGesehen(kanal)) continue;
       if (parken) throw new ProjFehler(409, 'kanal_offen', { platz, kanal,
-        text: `the channel ${kanal} of place ${platz} is open; Cypher does not remove a SEQ deck that is playing` });
+        text: `the channel ${kanal} of place ${platz} is open; Cypher does not remove a ${vor.typ === 'seq' ? 'SEQ deck' : 'machine'} that is playing` });
       throw new ProjFehler(409, 'kanal_offen', { platz, kanal,
         text: `the channel ${kanal} of place ${platz} is open; close it (fader down, PFL off) before the place changes to ${nach.typ}` });
     }
   }
+  // a machine that this change takes away from the live container is kept as a box first (like Clear module): the patterns are not lost with it
+  const gesichert = probe.projekt.live && this.maschinenSichern ? this.maschinenSichern(o.projekt, probe.projekt, quelle) : [];
   // Spec 6.31 (Leistung): die Probe IST die Ausführung; aendere rechnet sie nicht noch einmal. Gültig, weil vollziehe nach dem Warten auf die
   // Quittungen prüft, dass o.projekt noch genau der Stand ist, gegen den sie gerechnet wurde (sonst 409 rev_veraltet).
   const projekt = o.projekt;
   const lief = transportLaeuft(this.lage.arr);   // P2: the transport state at the time of the change
   // task 8: the value before a page write of a gesture (not for the take's own write)
   if (erwartet === undefined && quelle === 'andreas') this.aufAuto.merkeBasen(projekt, probe.projekt);
+  // a change that is refused or fails after the backup was made (rev_veraltet, a refused playback) takes the boxes back that this call made:
+  // a retry would make them again
+  const verwerfen = (): void => { if (gesichert.length) this.maschinenSichernVerwerfen?.(gesichert); };
   const antwort = await this.vollziehe(o, quelle, probe.regler_aenderungen,
     (h) => aendere(o.verlauf, projekt, befehle as never, meta, h, { ergebnis: probe }), quellen, probe.betrifft_wiedergabe,
-      probe.stift_aenderungen ?? [], probe.projekt);
+      probe.stift_aenderungen ?? [], probe.projekt).catch((e: unknown) => { verwerfen(); throw e; });
+  if (antwort.code !== 200) verwerfen();
   if (antwort.code === 200) this.starteAnalysen(o, quelle, wuensche, alt);
   const stufen = antwort.code === 200 ? await this.stromKompLiveAus(alt, o.projekt) : [];
   // E5: the core refused the playback of this revision (or of an earlier one this change inherits): say it, with the revision and the likely cause
@@ -139,7 +145,7 @@ export async function aendernImLauf(this: ProjSitzung, d: Koerper, quelle: Quell
   const kernAntwort = (antwort.j as { kern?: unknown }).kern;
   const neuGeladen = antwort.code === 200 && quelle === 'cypher' ? wiedergabeNeuHinweis(lief, kernAntwort, o.projekt.wiedergabe_rev) : null;
   const alle = antwort.code === 200
-    ? [...hinweise, ...(probe.hinweise ?? []), ...this.einsRueckweg(o, d.befehle, quelle), ...stufen, ...geladen, ...ueberlappt,
+    ? [...hinweise, ...(probe.hinweise ?? []), ...gesichert, ...this.einsRueckweg(o, d.befehle, quelle), ...stufen, ...geladen, ...ueberlappt,
       ...(neuGeladen ? [neuGeladen] : [])] : hinweise;
   // strudel-clip: one report per generated clip (muster); noten_auslagern: one report per new clip (clips)
   const neu = antwort.code === 200 ? neueLanes(alt, o.projekt, befehle as { befehl?: string; strang_id?: string; spur_id?: string; ziel?: string }[]) : [];

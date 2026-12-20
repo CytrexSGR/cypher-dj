@@ -1,0 +1,104 @@
+{
+ "machine": "fx-eq-pult",
+ "schemas": {
+  "fx-eq-pult.low": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lf": {
+     "label": "Freq",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "LOW FREQ",
+     "note": "Corner frequency of the low shelf; sets where the bass boost or cut begins"
+    },
+    "lb": {
+     "label": "Boost",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "LOW BOOST",
+     "note": "Amount of the low boost; turn it up for weight"
+    },
+    "lc": {
+     "label": "Cut",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "LOW CUT",
+     "note": "Amount of the low cut; turn it up to clear the bottom"
+    }
+   }
+  },
+  "fx-eq-pult.high": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "hf": {
+     "label": "Freq",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "HIGH FREQ",
+     "note": "Corner frequency of the high boost; sets where the presence lift begins"
+    },
+    "hb": {
+     "label": "Boost",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "BOOST",
+     "note": "Amount of the high boost; turn it up for presence and air"
+    },
+    "bw": {
+     "label": "Bandwidth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "BANDWIDTH",
+     "note": "Width of the high boost; narrow is a pointed lift, wide is a broad tilt"
+    }
+   }
+  },
+  "fx-eq-pult.cut": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cf": {
+     "label": "Freq",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "FREQ",
+     "note": "Corner frequency of the high cut; lower it for a darker result"
+    },
+    "hc": {
+     "label": "Cut",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "CUT",
+     "note": "Amount of the high cut; turn it up to tame harshness"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "low": {
+   "schema": "fx-eq-pult.low"
+  },
+  "high": {
+   "schema": "fx-eq-pult.high"
+  },
+  "cut": {
+   "schema": "fx-eq-pult.cut"
+  }
+ }
+}

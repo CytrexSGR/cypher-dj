@@ -196,7 +196,7 @@ for (const { pfad, kanal, einheit, min, max, vorgabe, nurHand } of reglerZeilen(
 // §1.5 (container core): 64 graph knobs <container>/bk/<1..64> on the four containers (effect graph on the strip)
 export const BK_REGLER_N = pultBkN;   // knobs per strip: <k>/bk/1..64
 export const BK_KANAELE = [...pultContainerPfad];
-export { BK_SEND_KANAELE, PLUG_HOSTS, PLUG_KNOEPFE } from '../controls_lines.ts';   // S14 send graph channels; plug rows plug/<h>/k<m>
+export { BK_SEND_KANAELE, PLUG_HOSTS, PLUG_KNOEPFE, PLUGI_HOSTS } from '../controls_lines.ts';   // S14 send graph channels; plug rows plug/<h>/k<m>
 
 export const kanalVon = (pfad) => REGLER.get(pfad)?.kanal ?? null;
 export const istDeck = (k) => typeof k === 'string' && /^deck\/[1-4]$/.test(k);

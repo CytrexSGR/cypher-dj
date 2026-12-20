@@ -24,6 +24,7 @@
    "id": "inp",
    "title": "IN",
    "cols": 1,
+   "schema": "fx-pitch-glatt.inp",
    "controls": [
     {
      "id": "input",
@@ -54,6 +55,7 @@
    "id": "shift",
    "title": "SHIFT",
    "cols": 2,
+   "schema": "fx-pitch-glatt.shift",
    "controls": [
     {
      "id": "mode",
@@ -104,6 +106,7 @@
    "id": "delays",
    "title": "DELAY",
    "cols": 3,
+   "schema": "fx-pitch-glatt.delays",
    "controls": [
     {
      "id": "delay",
@@ -154,6 +157,7 @@
    "id": "fbsec",
    "title": "FEEDBACK",
    "cols": 4,
+   "schema": "fx-pitch-glatt.fbsec",
    "controls": [
     {
      "id": "feedback",
@@ -203,6 +207,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 3,
+   "schema": "fx-pitch-glatt.outsec",
    "controls": [
     {
      "id": "taplevel",

@@ -83,3 +83,14 @@ export function laufEreignis(stand, f) {
   s.lauf = l;
   return true;
 }
+
+// B5: the track a hot swap from the library hits. `ziele` = the selected cell per deck ({spur, zelle} or none), `letztes` = the deck selected last.
+// The selected cell of a playing track wins (the deck selected last first); else the one track that plays in both decks; else null (the caller asks).
+// A track whose stop is pending does not count: the server refuses a swap there (spur_still).
+export function tauschZiel(decks, ziele, letztes) {
+  const spielt = (nr, s) => { const l = decks?.[nr]?.spuren?.[s - 1]?.lauf; return !!l?.zelle && !(l.wartend && l.wartend.zelle === null); };
+  for (const nr of letztes === 2 ? [2, 1] : [1, 2]) { const z = ziele?.[nr]; if (z && spielt(nr, z.spur)) return { deck: nr, spur: z.spur }; }
+  const alle = [];
+  for (const nr of [1, 2]) for (let s = 1; s <= SPUREN; s++) if (spielt(nr, s)) alle.push({ deck: nr, spur: s });
+  return alle.length === 1 ? alle[0] : null;
+}

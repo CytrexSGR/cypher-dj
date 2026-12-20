@@ -1,0 +1,69 @@
+{
+ "machine": "fx-downlifter",
+ "schemas": {
+  "fx-downlifter.sweep": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cutoff": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Cutoff the downlifter starts from before it falls; the main tone of the drop"
+    },
+    "time": {
+     "label": "Fall time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "FALL TIME",
+     "note": "How long the sweep takes to fall; longer is a slower, more dramatic downlift"
+    },
+    "env": {
+     "label": "Env amount",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "ENV AMOUNT",
+     "note": "How far the envelope opens the filter; zero is a static cutoff, high is a long sweep"
+    }
+   }
+  },
+  "fx-downlifter.out": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "hall": {
+     "label": "Hall mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "HALL MIX",
+     "note": "Level of the reverb that is added to the effect; adds space behind the sound"
+    },
+    "delay": {
+     "label": "Delay mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "DELAY MIX",
+     "note": "Level of the delay that is added to the sweep; adds repeats behind the sound"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "sweep": {
+   "schema": "fx-downlifter.sweep"
+  },
+  "out": {
+   "schema": "fx-downlifter.out"
+  }
+ }
+}

@@ -190,6 +190,9 @@ class Mixer {
   void strom_stufen(float* const* l, float* const* r, int n) noexcept;
   float strom_komp_gr_db(int s) const noexcept { return strom_komp_ ? strom_komp_->gr_db(s) : 0.0f; }
   bool strom_komp_lief(int s) const noexcept { return strom_komp_ && strom_komp_->lief(s); }
+  // Stage levels of stream s + 1 (input and output peak since the last reading, dBFS, -200 for silence), read AND RESET; callback thread, like komp_ein_db.
+  float strom_komp_ein_db(int s) noexcept { return strom_komp_ ? strom_komp_->ein_db(s) : -200.0f; }
+  float strom_komp_aus_db(int s) noexcept { return strom_komp_ ? strom_komp_->aus_db(s) : -200.0f; }
   // Container core K3 (F3): the previewer service. The preview pair goes into the PFL sum only (never master, bus, send or beat FX), raw: no strip.
   void vorhoer_eingang(const float* l, const float* r, int n) noexcept;
   // Container core K3 (F3, D-K5): the production service. The sum of the arrangement goes into a hidden strip that is always neutral (fader 0 dB, every other

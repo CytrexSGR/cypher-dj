@@ -8,6 +8,8 @@ import { gruppeVon } from './slots.js';
 export const FADE_TAKTE = Object.freeze([0, 1, 2, 4, 8, 16]);
 /** The length the FADE OUT chips start on. */
 export const FADE_VORGABE = 4;
+/** The bar counts POST /modul/blend accepts (the same list as the fade-out); 0 blends at once. */
+export const BLEND_TAKTE = FADE_TAKTE;
 
 const MINUS = '−';
 const vorzeichen = (n) => (n > 0 ? `+${n}` : n < 0 ? `${MINUS}${Math.abs(n)}` : '0');
@@ -32,6 +34,8 @@ export function stemsSteuerung(projekt, stand, stems, n) {
     slot, gruppeId, titel: g.modul.titel, key: tonartAnsicht(stand?.[slot]), zustand: z, status,
     leeren: { laeuft, takte: laeuft ? fade.takte : null },
     neuTrennen: { sichtbar: z.art === 'fehler', text: z.text },
+    // BLEND: one row per stem that has a new instrument path (Drums, Bass); wert 0 = the original, 1 = the new path
+    blend: ansicht.stems.filter((x) => x.neu).map((x) => ({ stem: x.stem, name: x.name, wert: x.blend ?? 0, laeuft: stand?.blend?.[slot]?.[x.stem]?.zustand === 'rampe' })),
   };
 }
 
@@ -66,4 +70,12 @@ export async function sichereModul(holeJson, gruppeId) {
 export async function trenneNeu(holeJson, slot) {
   const r = await holeJson('/modul/stems', { slot });
   return r.status === 200 ? { ok: true, text: `Separating the stems of module ${slot} again` } : abgelehnt('SEPARATE AGAIN', r);
+}
+
+/** BLEND: sets the blend of one stem between the original (0) and its new instrument path (1), at once or as a ramp over `takte` bars (POST /modul/blend). */
+export async function setzeBlend(holeJson, slot, stem, wert, takte) {
+  const name = `${stem.charAt(0).toUpperCase()}${stem.slice(1)}`, prozent = Math.round(wert * 100);
+  const r = await holeJson('/modul/blend', { slot, stem, wert, ...(takte > 0 ? { takte } : {}) });
+  if (r.status !== 200) return abgelehnt('BLEND', r);
+  return { ok: true, text: takte > 0 ? `${name} of module ${slot} blends to ${prozent}% new over ${takte} bar${takte === 1 ? '' : 's'}` : `${name} of module ${slot} blended to ${prozent}% new` };
 }

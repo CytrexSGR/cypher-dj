@@ -24,6 +24,7 @@
    "id": "voice_a",
    "title": "VOICE A",
    "cols": 1,
+   "schema": "fx-rueck-pitch.voice_a",
    "controls": [
     {
      "id": "pitch_a",
@@ -62,6 +63,7 @@
    "id": "voice_b",
    "title": "VOICE B",
    "cols": 1,
+   "schema": "fx-rueck-pitch.voice_a",
    "controls": [
     {
      "id": "pitch_b",
@@ -100,6 +102,7 @@
    "id": "balsec",
    "title": "VOICES",
    "cols": 1,
+   "schema": "fx-rueck-pitch.balsec",
    "controls": [
     {
      "id": "balance",
@@ -131,6 +134,7 @@
    "id": "hall",
    "title": "REVERB",
    "cols": 2,
+   "schema": "fx-rueck-pitch.hall",
    "controls": [
     {
      "id": "revmix",
@@ -159,6 +163,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 3,
+   "schema": "fx-rueck-pitch.outsec",
    "controls": [
     {
      "id": "in",

@@ -30,7 +30,8 @@ test('with every machine on a place the page slot equals the core slot', () => {
 });
 
 test('a parked machine in front: the page slot of a placed track is the core slot, not the project number', () => {
-  const p = lauf(zwei(), { befehl: 'platz_setzen', platz: 1, typ: 'leer' });   // the first machine is parked: its tracks leave the playback
+  // the first machine is parked as projects from before 2026-12-19 left it (a place change now removes the machine): its tracks leave the playback
+  const p = zwei(); p.plaetze[0] = { typ: 'leer' };
   const platz2 = p.gruppen.find((g) => g.maschine && p.plaetze[1].gruppe === g.id);
   assert.ok(platz2, 'the machine of place 2 is placed');
   const placed = p.spuren.filter((s) => istBk(s) && s.ausgang?.id === platz2.id);

@@ -1,0 +1,283 @@
+{
+ "machine": "fx-pitch-glatt-dual",
+ "schemas": {
+  "fx-pitch-glatt-dual.ina": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "inputa": {
+     "label": "Input",
+     "kind": "continuous",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "repeata": {
+     "label": "Repeat",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Repeats the shifted signal back into the shifter for a rising or falling stack of notes"
+    }
+   }
+  },
+  "fx-pitch-glatt-dual.shifta": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "modea": {
+     "label": "Mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "note": "Operating mode of this stage; each setting changes the character of the effect"
+    },
+    "pitcha": {
+     "label": "Pitch",
+     "kind": "continuous",
+     "note": "Pitch shift of the effect in semitones; zero is unchanged, whole steps make intervals"
+    },
+    "algorithma": {
+     "label": "Algorithm",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Pitch-shift method: Simple is the raw, grainy shift, Smooth is the cleaner overlapped one"
+    }
+   }
+  },
+  "fx-pitch-glatt-dual.delaysa": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "delaya": {
+     "label": "Delay",
+     "kind": "continuous",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "tapdelaya": {
+     "label": "Tap Delay",
+     "kind": "continuous",
+     "note": "Delay time of the tap; sets where the extra repeat falls against the main delay"
+    },
+    "outdelaya": {
+     "label": "Out Delay",
+     "kind": "continuous",
+     "note": "Delay time at the output of the shifter; short values thicken, longer ones separate into repeats"
+    }
+   }
+  },
+  "fx-pitch-glatt-dual.fba": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "feedbacka": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    },
+    "tapfeedbacka": {
+     "label": "Tap Feedback",
+     "kind": "continuous",
+     "note": "How much of the tap is fed back; more feedback gives more repeats"
+    },
+    "fblowa": {
+     "label": "FB Low",
+     "kind": "continuous",
+     "note": "Rolls the lows off the feedback path so the repeats get thinner"
+    },
+    "fbhigha": {
+     "label": "FB High",
+     "kind": "continuous",
+     "note": "Rolls the highs off the feedback path so the repeats get darker"
+    }
+   }
+  },
+  "fx-pitch-glatt-dual.outa": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "taplevela": {
+     "label": "Tap Level",
+     "kind": "continuous",
+     "note": "Level of the tap repeat against the main output"
+    },
+    "levela": {
+     "label": "Level",
+     "kind": "continuous",
+     "note": "Loudness of this voice or stage in the blend; raise it to bring it forward"
+    },
+    "mixa": {
+     "label": "Mix",
+     "kind": "continuous",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  },
+  "fx-pitch-glatt-dual.route": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cross": {
+     "label": "Cross",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "How the two units share the stereo image: both mono, both stereo, or one on each side"
+    },
+    "link": {
+     "label": "Link",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Ties the two shifters together: reversed, independent or linked"
+    },
+    "width": {
+     "label": "Width",
+     "kind": "continuous",
+     "note": "Stereo width of the effect; zero is mono, high values are wide"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "ina": {
+   "schema": "fx-pitch-glatt-dual.ina"
+  },
+  "shifta": {
+   "schema": "fx-pitch-glatt-dual.shifta",
+   "override": {
+    "pitcha": {
+     "role": "play",
+     "prio": 5,
+     "short": "PITCH A"
+    }
+   }
+  },
+  "delaysa": {
+   "schema": "fx-pitch-glatt-dual.delaysa",
+   "override": {
+    "delaya": {
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY A"
+    }
+   }
+  },
+  "fba": {
+   "schema": "fx-pitch-glatt-dual.fba",
+   "override": {
+    "feedbacka": {
+     "role": "play",
+     "prio": 7,
+     "short": "FEEDBACK A"
+    }
+   }
+  },
+  "outa": {
+   "schema": "fx-pitch-glatt-dual.outa",
+   "override": {
+    "mixa": {
+     "role": "play",
+     "prio": 3,
+     "short": "MIX A"
+    }
+   }
+  },
+  "inb": {
+   "schema": "fx-pitch-glatt-dual.ina",
+   "override": {
+    "inputa": {
+     "knob": "inputb"
+    },
+    "repeata": {
+     "knob": "repeatb"
+    }
+   }
+  },
+  "shiftb": {
+   "schema": "fx-pitch-glatt-dual.shifta",
+   "override": {
+    "modea": {
+     "knob": "modeb"
+    },
+    "pitcha": {
+     "knob": "pitchb",
+     "role": "play",
+     "prio": 6,
+     "short": "PITCH B"
+    },
+    "algorithma": {
+     "knob": "algorithmb"
+    }
+   }
+  },
+  "delaysb": {
+   "schema": "fx-pitch-glatt-dual.delaysa",
+   "override": {
+    "delaya": {
+     "knob": "delayb",
+     "role": "play",
+     "prio": 2,
+     "short": "DELAY B"
+    },
+    "tapdelaya": {
+     "knob": "tapdelayb"
+    },
+    "outdelaya": {
+     "knob": "outdelayb"
+    }
+   }
+  },
+  "fbb": {
+   "schema": "fx-pitch-glatt-dual.fba",
+   "override": {
+    "feedbacka": {
+     "knob": "feedbackb",
+     "role": "play",
+     "prio": 8,
+     "short": "FEEDBACK B"
+    },
+    "tapfeedbacka": {
+     "knob": "tapfeedbackb"
+    },
+    "fblowa": {
+     "knob": "fblowb"
+    },
+    "fbhigha": {
+     "knob": "fbhighb"
+    }
+   }
+  },
+  "outb": {
+   "schema": "fx-pitch-glatt-dual.outa",
+   "override": {
+    "taplevela": {
+     "knob": "taplevelb"
+    },
+    "levela": {
+     "knob": "levelb"
+    },
+    "mixa": {
+     "knob": "mixb",
+     "role": "play",
+     "prio": 4,
+     "short": "MIX B"
+    }
+   }
+  },
+  "route": {
+   "schema": "fx-pitch-glatt-dual.route"
+  }
+ }
+}

@@ -7,7 +7,7 @@ import http from 'node:http';
 import { Router } from '../http/router.ts';
 import { json, postAbgewiesen } from '../http/transport.ts';
 import { presetsBereich } from '../presets/area.ts';
-import { speicherMit, rendererAttrappe, ausgangAttrappe } from './support/hoerbank_attrappen.mjs';
+import { speicherMit, rendererAttrappe, ausgangAttrappe, entwurf, DEMO_GRAPHEN } from './support/hoerbank_attrappen.mjs';
 
 async function stapel(t, o = {}) {
   const s = speicherMit(t);
@@ -16,7 +16,7 @@ async function stapel(t, o = {}) {
   const renderer = rendererAttrappe();
   const router = new Router();
   const bereich = presetsBereich({ log: () => {}, quelle: () => 'cypher' }, { werk: path.join(s.d, 'werk'), nutzer: path.join(s.d, 'nutzer'), vorhoerer: { pruefe: () => {}, vorhoer: async () => ({}) },
-    ...(o.ohne ? {} : { hoerbank: { kopfhoerer: kopf, lautsprecher: laut, klingt: () => live.an, renderer, wache_ms: 20 } }) });
+    ...(o.ohne ? {} : { hoerbank: { kopfhoerer: kopf, lautsprecher: laut, klingt: () => live.an, renderer, wache_ms: 20, graphenOrdner: DEMO_GRAPHEN } }) });
   router.melde(bereich);
   let port = 0;
   const server = http.createServer(async (q, a) => {
@@ -148,4 +148,50 @@ test('without a bench wiring there are no bench routes (404 from the catch-all)'
   const s = await stapel(t, { ohne: true });
   const r = await hole(s.url, '/presets/hoerbank/stand');
   assert.equal(r.code, 404);
+});
+
+test('POST entwurf builds drafts, queues them and answers the state with what was made, doubled and refused; the library stays untouched', async (t) => {
+  const s = await stapel(t);
+  const a = await post(s.url, '/presets/hoerbank/entwurf', { entwuerfe: [entwurf('Route Draft'), entwurf('Route Twin'), { ...entwurf('Broken'), graph: 'nope' }] });
+  assert.equal(a.code, 200); assert.equal(a.j.ok, true);
+  assert.deepEqual(a.j.entwuerfe.angelegt, [{ id: 'entwurf:baukasten/route-draft', name: 'Route Draft' }]);
+  assert.equal(a.j.entwuerfe.doppelt.length, 1); assert.equal(a.j.entwuerfe.abgelehnt[0].grund, 'graph_unbekannt');
+  assert.equal(a.j.aktiv, true); assert.equal(a.j.aktuell.id, 'entwurf:baukasten/route-draft'); assert.equal(a.j.aktuell.herkunft, 'entwurf'); assert.equal(a.j.spielt, true);
+  const liste = await hole(s.url, '/presets/hoerbank/entwuerfe');
+  assert.equal(liste.j.anzahl, 1); assert.equal(liste.j.ungehoert, 1);
+  assert.deepEqual({ id: liste.j.entwuerfe[0].id, eingereiht: liste.j.entwuerfe[0].eingereiht, urteil: liste.j.entwuerfe[0].urteil }, { id: 'entwurf:baukasten/route-draft', eingereiht: true, urteil: null });
+  const lib = await hole(s.url, '/presets?geraet=baukasten');
+  assert.equal(JSON.stringify(lib.j).includes('route-draft'), false, 'the library list does not show a draft');
+  const u = await hole(s.url, '/presets/hoerbank/urteile');
+  assert.equal(u.j.anzahl, 0);
+  const k = await post(s.url, '/presets/hoerbank/urteil', { urteil: 'ueberarbeiten', notiz: 'softer', id: 'entwurf:baukasten/route-draft' });
+  assert.equal(k.j.ok, true);
+  const u2 = await hole(s.url, '/presets/hoerbank/urteile');
+  assert.deepEqual(u2.j.urteile.map((x) => [x.id, x.urteil, x.veraltet]), [['entwurf:baukasten/route-draft', 'ueberarbeiten', undefined]]);
+  const l2 = await hole(s.url, '/presets/hoerbank/entwuerfe');
+  assert.equal(l2.j.ungehoert, 0); assert.equal(l2.j.entwuerfe[0].urteil.urteil, 'ueberarbeiten');
+  const z = await post(s.url, '/presets/hoerbank/zuruecknehmen', { id: 'entwurf:baukasten/route-draft' });
+  assert.equal(z.j.entfernt, true);
+});
+
+test('POST entwurf: a kept draft shows up in the library list and the answer names the promotion; bad bodies are refused in the contract shape', async (t) => {
+  const s = await stapel(t);
+  await post(s.url, '/presets/hoerbank/entwurf', { entwuerfe: [entwurf('Promote Me')] });
+  const k = await post(s.url, '/presets/hoerbank/urteil', { urteil: 'behalten' });
+  assert.deepEqual(k.j.befoerdert, { von: 'entwurf:baukasten/promote-me', nach: 'nutzer:baukasten/promote-me' });
+  const lib = await hole(s.url, '/presets?geraet=baukasten');
+  assert.ok(JSON.stringify(lib.j).includes('promote-me'));
+  assert.equal((await hole(s.url, '/presets/hoerbank/entwuerfe')).j.anzahl, 0);
+  const leer = await post(s.url, '/presets/hoerbank/entwurf', { entwuerfe: [] });
+  assert.equal(leer.code, 400); assert.equal(leer.j.ok, false); assert.equal(leer.j.grund, 'entwuerfe_ungueltig'); assert.ok(leer.j.text);
+  const nichts = await post(s.url, '/presets/hoerbank/entwurf', {});
+  assert.equal(nichts.code, 400);
+  const aus = await post(s.url, '/presets/hoerbank/entwurf', { entwuerfe: [entwurf('X')], ausgang: 5 });
+  assert.equal(aus.code, 400); assert.equal(aus.j.grund, 'ausgang_unbekannt');
+});
+
+test('without a bench there are no draft routes', async (t) => {
+  const s = await stapel(t, { ohne: true });
+  const r = await post(s.url, '/presets/hoerbank/entwurf', { entwuerfe: [entwurf('Nope')] });
+  assert.notEqual(r.code, 200);
 });

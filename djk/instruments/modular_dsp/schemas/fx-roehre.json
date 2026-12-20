@@ -1,0 +1,34 @@
+{
+ "machine": "fx-roehre",
+ "schemas": {
+  "fx-roehre.tube": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DRIVE",
+     "note": "How hard the signal is pushed into the tube; more drive adds warm harmonics and compression"
+    },
+    "bias": {
+     "label": "Bias",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "BIAS",
+     "note": "Moves the working point of the tube; away from the centre adds even harmonics and a rougher edge"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "tube": {
+   "schema": "fx-roehre.tube"
+  }
+ }
+}

@@ -112,6 +112,10 @@ export class ProjSitzung {
   offen: Offen | null = null;
   // machine offline render (R1): what the machine of the open module runs in the Studio; set by the server wiring (areas/server/areas.ts), null = pattern 1
   maschinenLauf: (() => StartLauf | null) | null = null;
+  // a box backup of every machine a change takes away from the live container (areas/live/machine_sichern.ts); set by the server wiring, null in tests
+  maschinenSichern: ((alt: Projekt, neu: Projekt, quelle: Quelle) => Hinweis[]) | null = null;
+  // takes the boxes back that a refused or failed change made (the hints `maschine_gesichert` of maschinenSichern)
+  maschinenSichernVerwerfen: ((hinweise: Hinweis[]) => void) | null = null;
   readonly geraet: SitzungGeraet;
   readonly quellen: SitzungQuellen;
   readonly vorhoeren: SitzungVorhoeren;
@@ -213,8 +217,12 @@ export class ProjSitzung {
     });
     this.reglerWeiter = new ReglerWeiterleitung({
       projekt: () => this.offen?.projekt ?? null,
-      param: (id, w) => { this.laneSpieler.basisSetzen(id, w); return this.hosts.param(id, w); },   // a knob move is the new centre of the modulation
+      // a knob move is the new centre of the modulation; the base of a modulator is a position of the older mapping,
+      // a page's knob (abbildung 1) sends the described one and sets none
+      param: (id, w, abbildung) => { if (abbildung !== 1) this.laneSpieler.basisSetzen(id, w); return this.hosts.param(id, w, abbildung === 1 ? 1 : 0); },
       parameter: (id) => this.hosts.parameter(id),
+      paramSpur: (id, w, abbildung) => this.instrumente.param(id, w, abbildung === 1 ? 1 : 0),   // ADR 052: the plugin instrument of a track
+      parameterSpur: (id) => this.instrumente.parameter(id),
       setzeRegler: (pfad, wert) => this.kern.setzeRegler([{ pfad, wert }], 'andreas'),
       spielt: () => this.laneSpieler.spielt(),
       log: (z) => ctx.log(z),
@@ -372,6 +380,12 @@ export class ProjSitzung {
   // plugin and device parameter calls: see session_device.ts
   insertParam(insertId: string, d: Koerper, quelle: Quelle): Promise<Antwort> { return this.geraet.insertParam(insertId, d, quelle); }
   insertParameter(insertId: string): Promise<Antwort> { return this.geraet.insertParameter(insertId); }
+  insertKennung(insertId: string): ReturnType<SitzungGeraet['insertKennung']> { return this.geraet.insertKennung(insertId); }
+  insertSeitenPanel(insertId: string): ReturnType<SitzungGeraet['insertSeitenPanel']> { return this.geraet.insertSeitenPanel(insertId); }
+  insertSeitenZeilen(insertId: string): ReturnType<SitzungGeraet['insertSeitenZeilen']> { return this.geraet.insertSeitenZeilen(insertId); }
+  spurKennung(spurId: string): ReturnType<SitzungGeraet['spurKennung']> { return this.geraet.spurKennung(spurId); }
+  spurSeitenPanel(spurId: string): ReturnType<SitzungGeraet['spurSeitenPanel']> { return this.geraet.spurSeitenPanel(spurId); }
+  spurSeitenZeilen(spurId: string): ReturnType<SitzungGeraet['spurSeitenZeilen']> { return this.geraet.spurSeitenZeilen(spurId); }
   insertFenster(insertId: string, d: Koerper, quelle: Quelle): Promise<Antwort> { return this.geraet.insertFenster(insertId, d, quelle); }
   insertLernen(insertId: string, d: Koerper, quelle: Quelle): Promise<Antwort> { return this.geraet.insertLernen(insertId, d, quelle); }
   insertLernenLoeschen(insertId: string, d: Koerper, quelle: Quelle): Promise<Antwort> { return this.geraet.insertLernenLoeschen(insertId, d, quelle); }

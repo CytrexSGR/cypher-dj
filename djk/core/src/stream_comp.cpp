@@ -12,6 +12,22 @@ StromKomp::StromKomp(int sr) {
   for (auto& k : komp_) k = std::make_unique<Komp>(sr);
 }
 
+float StromKomp::spitze_db(std::atomic<float>& a) noexcept {
+  const float v = a.exchange(0.0f, std::memory_order_relaxed);
+  return v > 1e-10f ? 20.0f * std::log10(v) : -200.0f;
+}
+
+// Folds the peak of max(|l|, |r|) of n samples into a (a non-finite or absurd sample is ignored, like the channel compressor's peak).
+void StromKomp::spitze_falten(std::atomic<float>& a, const float* l, const float* r, int n) noexcept {
+  float p = a.load(std::memory_order_relaxed);
+  for (int i = 0; i < n; ++i) {
+    const float x = std::fabs(l[i]), y = std::fabs(r[i]);
+    const float v = x > y ? x : y;
+    if (v > p && v < 1e9f) p = v;
+  }
+  a.store(p, std::memory_order_relaxed);
+}
+
 void StromKomp::block(float* const* l, float* const* r, int n, const Einstellung* e) noexcept {
   if (n <= 0) return;
   n = std::min(n, MAX_BLOCK);
@@ -46,6 +62,7 @@ void StromKomp::block(float* const* l, float* const* r, int n, const Einstellung
     float* const sr = r[s];
     std::memcpy(trocken_l_, sl, b);
     std::memcpy(trocken_r_, sr, b);
+    spitze_falten(ein_[s], sl, sr, n);
     const int c = w.sc - 1;
     if (c >= 0 && c < STROEME && c != s) k.block_sc(sl, sr, schl_l_[c], schl_r_[c], n);
     else k.block(sl, sr, n);
@@ -69,6 +86,7 @@ void StromKomp::block(float* const* l, float* const* r, int n, const Einstellung
       pos_[s] = p;
     }
     gr_[s].store(k.gr_db(), std::memory_order_relaxed);
+    spitze_falten(aus_[s], sl, sr, n);
     if (!w.an && pos_[s] == 0) {   // faded out: stop computing, clear
       k.leeren();
       lief_[s] = false;

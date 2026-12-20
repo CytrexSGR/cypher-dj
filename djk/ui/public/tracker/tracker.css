@@ -197,3 +197,12 @@ body.tracker:not(.djfx-auf) #kopf > #fx, body.tracker:not(.djfx-auf) #kopf > #se
 #tracker .t-eingabe, #tracker .t-lied-muster { min-height: 20px; }
 #tracker .t-knopf, #tracker .t-eingabe, #tracker .t-lied-muster, #tracker .t-kopf-spur button { box-sizing: border-box; }   /* keys take the master height (--tb-hoehe) from the base rule in style.css */
 #tracker .t-slot { min-height: 20px; box-sizing: border-box; align-items: center; }
+
+/* TEXT window of the bar (text.js): a floating window under the bar, the text of the section in a monospace field */
+#tracker .t-text-fenster { position: absolute; z-index: 40; top: 44px; right: 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: min(640px, calc(100% - 24px));
+  padding: 8px 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); }
+#tracker .t-text-fenster[hidden] { display: none; }
+#tracker .t-text-feld { box-sizing: border-box; width: 100%; height: 40vh; min-height: 140px; resize: vertical; font-family: ui-monospace, monospace; font-size: 12px; padding: 6px; white-space: pre; overflow: auto; }
+#tracker .t-text-tasten { display: flex; gap: 6px; }
+#tracker .t-text-meldung { font-size: 12px; color: var(--dim); min-height: 1.4em; }
+#tracker .t-text-meldung.fehler { color: var(--kill); }

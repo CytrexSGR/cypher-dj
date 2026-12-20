@@ -69,7 +69,7 @@ if __name__ == '__main__':
     ziel = sys.argv[1] if len(sys.argv) > 1 else os.path.join(MOD, 'kategorien.json')
     kat = json.load(open(ziel))
     # dict.update keeps the place of an existing key and appends new ones; fields set by hand in the file (search tags, picker name) survive the rebuild
-    HAND = ('tags', 'anzeige', 'sample', 'verborgen', 'stufe')
+    HAND = ('tags', 'anzeige', 'sample', 'verborgen', 'stufe', 'eignung')   # eignung comes from tools/eignung_build.py and stays the last key
     for n, neu in eintraege().items():
         kat[n] = {**neu, **{f: kat[n][f] for f in HAND if n in kat and f in kat[n]}}
     open(ziel, 'w').write(json.dumps(kat, indent=1, ensure_ascii=False) + '\n')

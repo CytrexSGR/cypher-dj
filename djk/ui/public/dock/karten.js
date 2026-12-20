@@ -17,6 +17,7 @@ import { mk, knopfEl, frontKnoepfe, MAX_FRONT, farbFeld, meterEl, aufKnopf } fro
 import { teilChip } from './parts.js';
 import { plusKnopf, masterClipZustand, masterGlueZustand } from './plus.js';
 import { sendKnoepfe } from './sends.js';
+import { streifenPfad, hallPfad, stufenPfad, faerbeKarten, MASTER_PFAD } from './ctl_farben.js';
 import { masterLevelSchreiben } from './model.js';
 import { mischerKopf, mischerZeile, untertitelEl, levelStand } from './mischer.js';
 import { bindeKartenGesten } from './menue.js';
@@ -27,8 +28,8 @@ import { MAX_GRUPPEN } from '../production/limits.js';
 const HALL_FRONT = [['groesse', 'Size'], ['decay', 'Decay'], ['highcut', 'High cut'], ['pre', 'Pre-delay']];
 const MASTER_FARBE = 'var(--farbe-master, #c9ccd6)';
 
-// front knobs of a panel on a card; `adapter` reads and writes like the full panel
-export function panelKnoepfe(werk, ziel, info, adapter, farbe, max, meine) {
+// front knobs of a panel on a card; `adapter` reads and writes like the full panel. `pfadVon(param)`: the controller row of a knob (ctl_farben.js), or null
+export function panelKnoepfe(werk, ziel, info, adapter, farbe, max, meine, pfadVon = null) {
   if (meine !== werk.gen) return;
   for (const c of frontKnoepfe(info.panel, max)) {
     const param = c.bind.param;
@@ -39,8 +40,10 @@ export function panelKnoepfe(werk, ziel, info, adapter, farbe, max, meine) {
       text: (v) => wertText(c, param, v, info.regler, info.parameter), vorgabe: vorgabeK(c),
     });
     k.setAttribute('data-param', param);
+    const pfad = pfadVon?.(param); if (pfad) k.setAttribute('data-ctl-pfad', pfad);
     werk.frisch.push(k.frisch); k.frisch(); ziel.append(k);
   }
+  if (pfadVon) faerbeKarten(ziel);   // the knobs come late (the panel loads): paint them from the last learn table
 }
 export function hallKnoepfe(werk, ziel, r, farbe) {
   const q = returnQuelleHall(werk.host.adapterCtx, r);
@@ -51,6 +54,7 @@ export function hallKnoepfe(werk, ziel, r, farbe) {
       setze: (v) => { q.set(feld, v); }, text: (v) => hallText(feld, v), vorgabe: HALL_NORM_VORGABE[feld],
     });
     k.setAttribute('data-param', feld);
+    const pfad = hallPfad(r.nr, feld); if (pfad) k.setAttribute('data-ctl-pfad', pfad);
     werk.frisch.push(k.frisch); k.frisch(); ziel.append(k);
   }
 }
@@ -60,12 +64,13 @@ export function stufenKnoepfe(werk, ziel, strangId, insert, farbe, meine) {
   werk.quelle.panelVon(insert.graph).then((info) => {
     const s = werk.strangVon(strangId);
     if (meine !== werk.gen || !s) return;
-    panelKnoepfe(werk, ziel, info, baueInsertAdapter(werk.host.adapterCtx, { id: s.id, name: s.name }, insert.id), farbe, MAX_STUFE, meine);
+    panelKnoepfe(werk, ziel, info, baueInsertAdapter(werk.host.adapterCtx, { id: s.id, name: s.name }, insert.id), farbe, MAX_STUFE, meine, (param) => stufenPfad(insert.slot, param));
   });
 }
 // the LEVEL fader: the master fader look on the taper of the fader, written like the fader of the strip (werkbank/tracks.js)
-export function levelKnopf(werk, titel, lies, schreibe, farbe) {
+export function levelKnopf(werk, titel, lies, schreibe, farbe, pfad = null) {
   const k = neuerLevelFader({ w: 'karte-level', name: werk.T.level, titel, farbe, lies, schreibe });
+  if (pfad) k.setAttribute('data-ctl-pfad', pfad);   // the row a controller drives through it (ctl_farben.js)
   werk.frisch.push(k.frisch);
   return k;
 }
@@ -160,7 +165,7 @@ export function gruppenKarte(werk, g, meine) {
   const zeile = mk('div', 'w-karte-zeile');
   const knoepfe = mk('div', 'w-karte-knoepfe', 'karte-knoepfe');
   zeile.append(knoepfe, ...sendKnoepfe(host, g, werk.frisch), ...mischerZeile(host, g, werk.frisch), levelKnopf(werk, `Level of ${g.name}`, () => (gruppe() ? levelStand(host, karte() ?? g).db ?? 0 : null),
-    (db) => { const x = gruppe(); if (x) host.aendere(`Volume group ${x.name}`, [{ befehl: 'gruppenspur_aendern', gruppe_id: g.id, fader_db: db }], `${g.id}:fader_db`, { wiederhole: true }); }, g.farbe), meterEl(`grp/${g.nr}`));
+    (db) => { const x = gruppe(); if (x) host.aendere(`Volume group ${x.name}`, [{ befehl: 'gruppenspur_aendern', gruppe_id: g.id, fader_db: db }], `${g.id}:fader_db`, { wiederhole: true }); }, g.farbe, streifenPfad('grp', g.nr, 'fader')), meterEl(`grp/${g.nr}`));
   e.append(kopf, zeile);
   vornKlick(werk, e, g.id, 'grp');
   bindeKartenGesten(host, g, { el: e, nameEl: kopf.querySelector?.('.w-karte-name') ?? null, farbEl: b });
@@ -206,7 +211,7 @@ export function fxKarte(werk, r, meine) {
   const zeile = mk('div', 'w-karte-zeile');
   const knoepfe = mk('div', 'w-karte-knoepfe', 'karte-knoepfe');
   zeile.append(knoepfe, ...(karte() ? sendKnoepfe(host, karte(), werk.frisch) : []), ...(karte() ? mischerZeile(host, karte(), werk.frisch) : []), levelKnopf(werk, `Level of ${r.name}`, () => (ret() ? levelStand(host, karte() ?? r).db ?? null : null),
-    (db) => { const x = ret(); if (x) host.aendere(`Volume return ${x.name}`, [{ befehl: 'return_aendern', return_id: r.id, fader_db: db }], `${r.id}:fader_db`, { wiederhole: true }); }, r.farbe), meterEl(`ret/${r.nr}`));
+    (db) => { const x = ret(); if (x) host.aendere(`Volume return ${x.name}`, [{ befehl: 'return_aendern', return_id: r.id, fader_db: db }], `${r.id}:fader_db`, { wiederhole: true }); }, r.farbe, streifenPfad('ret', r.nr, 'fader')), meterEl(`ret/${r.nr}`));
   e.append(kopf, zeile);
   if (haupt?.teil === 'hall') hallKnoepfe(werk, knoepfe, r, r.farbe);
   else if (hauptInsert?.art === 'bk') stufenKnoepfe(werk, knoepfe, r.id, hauptInsert, r.farbe, meine);
@@ -276,7 +281,7 @@ export function masterKarte(werk, meine) {
   const zeile = mk('div', 'w-karte-zeile');
   const knoepfe = mk('div', 'w-karte-knoepfe', 'karte-knoepfe');
   zeile.append(knoepfe, ...(karte() ? mischerZeile(host, karte(), werk.frisch) : []), levelKnopf(werk, 'Master volume', () => (host.projekt() ? levelStand(host, karte() ?? { fader_db: 0 }).db ?? 0 : null),
-    (db) => { const m = masterLevelSchreiben(host.schalter); host.aendere(m.label, [{ befehl: 'master_aendern', fader_db: db }], m.schluessel, { wiederhole: true }); }, MASTER_FARBE), meterEl('pm'));
+    (db) => { const m = masterLevelSchreiben(host.schalter); host.aendere(m.label, [{ befehl: 'master_aendern', fader_db: db }], m.schluessel, { wiederhole: true }); }, MASTER_FARBE, host.schalter.mischer ? MASTER_PFAD : null), meterEl('pm'));
   e.append(kopf, zeile);
   if (erstes) stufenKnoepfe(werk, knoepfe, 'master', erstes, MASTER_FARBE, meine);
   vornKlick(werk, e, 'master', 'master');

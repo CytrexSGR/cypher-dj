@@ -4,7 +4,7 @@
   "title": "Synced Delay",
   "akzent": "tuerkis",
   "sections": [
-    { "id": "delay", "title": "DELAY", "cols": 2, "controls": [
+    { "id": "delay", "title": "DELAY", "cols": 2, "schema": "fx-delay-sync.delay", "controls": [
       {"id": "level", "type": "knob", "label": "Echo level", "bind": {"param": "k2"}, "format": "raw", "unit": "x", "default": 0.5},
       {"id": "fb", "type": "knob", "label": "Feedback", "bind": {"param": "k1"}, "format": "percent", "default": 0.5, "wirkt": {"ueber": ["level", 0.02]}, "wirkt_text": "Silent: turn up Level"},
       {"id": "l1", "type": "label", "span": 2, "text": "Dotted eighth, ping-pong, follows tempo"},

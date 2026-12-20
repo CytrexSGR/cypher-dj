@@ -11,13 +11,14 @@ import { bindeFxZuweisung } from './beat_fx_view.js';
 import { baueSoundStimme, auffrischeSound, meldeStimme } from './strudel_sound.js';
 import { live } from './live_view.js';
 import { bindeSpurbandZeile } from './track_tape_view.js';
-import { oeffneGeraetFenster, GERAET_FENSTER_TEXT } from './device_open.js';
+import { oeffneGeraetFenster, kannGeraetFenster, GERAET_FENSTER_TEXT } from './device_open.js';
 import { baueGrossKlang, auffrischeGrossKlang } from './strudel_gross_sound.js';
 import { baueGrossHilfe, auffrischeGrossHilfe } from './strudel_gross_help.js';
 import { baueEreignisStreifen, auffrischeStreifen } from './strudel_gross_streifen.js';
 import { strudelGrossOffen, bindeStrudelGross, zeigeGrossJetzt } from './strudel_gross.js';
 import { baueSchrittekarte, auffrischeSchrittekarte } from './schritte_map.js';
 import { gewissenMarkeHtml, bindeGewissenMarke, auffrischeGewissen, starteGewissen } from './strudel_gewissen.js';
+import { baueVerhaltenBereich, bindeBasis, bindeVerhalten } from './strudel_verhalten.js';
 import { taktSichtbar } from './sichtbar_bar.js';
 import { neuerMeter } from './bedien/meter.js';
 import { zeigeKurzName } from './kanalband.js';
@@ -62,7 +63,7 @@ function zeilenHtml(n) {
     + gewissenMarkeHtml(n)
     + `<span class="sg-zustand"></span><div class="meter waagrecht" data-kanal="${stromKanal(n)}"><i></i></div><span class="sg-landung"></span>`
     + '<span class="erzeuger-hinweis" hidden>no generator</span>'
-    + `<button class="strom-geraete" data-strom-geraete="${n}" title="Effects and device of this stream's track in its own window" hidden>${GERAET_FENSTER_TEXT.knopf}</button></div>`
+    + `<button class="strom-geraete tb tb-klein" data-strom-geraete="${n}" title="Effects and device of this stream's track in its own window" hidden>${GERAET_FENSTER_TEXT.knopf}</button></div>`
     + '<div class="instanz-koerper"><div class="instanz-editor">'
     + musterEditorHtml(n)
     + '<div class="spurbaender" aria-label="Automation lanes"></div></div></div>';
@@ -76,6 +77,7 @@ export function baueStromZeile(n) {
   const koerper = $('.instanz-koerper', z);
   $('.instanz-editor', z).append(baueGrossHilfe(n));   // large view only: kit chips and saved patterns
   $('.instanz-editor', z).append(baueEreignisStreifen(n));   // large view only: one bar of what the stream plays
+  $('.instanz-editor', z).append(baueVerhaltenBereich(n));   // behaviour layer: switch, role, own way, offset (POST /verhalten)
   koerper.append(baueSoundStimme(n));
   z.addEventListener('pointerdown', () => meldeStimme(stromKanal(n)), true);   // touching the row (editor, knobs, picker) puts its instrument in front for the controller keys
   koerper.append(baueGrossKlang(n));
@@ -87,8 +89,8 @@ export function baueStromZeile(n) {
   koerper.append(zug);
   baueZug(zug, stromKanal(n));
   for (const x of $$('.xzuweisung', zug)) x.remove();   // the crossfader side is not a row of the alias
-  // Beat FX 1/2 take only the decks, the places and the master in the core (osc_adressen fx/zuweisung): on a stream they lit up and did nothing
-  // (2026-12-18). The stream gets the FX of its place: assign place C on its own strip.
+  // The strip's FX buttons assign a CORE channel (/fx/zuweisung), and a stream is none: on a stream they lit up and did nothing (2026-12-18).
+  // The stream's own switches are the row buttons 1, 2, 3 of zeigeSlotRegler (spur/<nr>/fx/<u>, the beat FX of its strom track).
   for (const x of $$('[data-fxzuweisung]', zug)) x.remove();
   if (!STROEME.includes(n)) {   // a stream without alias rows: the strip shows, nothing is bound (the server would refuse every path)
     zug.dataset.ohneAlias = '1';
@@ -98,6 +100,7 @@ export function baueStromZeile(n) {
   const nach = $$('.instanz', w).find((x) => Number(x.dataset.strom) > n);
   if (nach) w.insertBefore(z, nach); else w.append(z);
   instanzen.set(n, neueInstanz(z));
+  bindeBasis(n, instanzen.get(n));   // with a role the editor shows the base, not the layer's wrapper
   $('[data-strom-geraete]', z).addEventListener('click', () => { const spur = stromSpur(live.projekt, n); if (spur) oeffneGeraetFenster(spur.id, melde); });
   bindeGewissenMarke(z, n);
   bindeKnoepfe(z); bindeFxZuweisung(z);
@@ -108,7 +111,7 @@ export function baueStromZeile(n) {
   return z;
 }
 
-// pan, mute and the two sends to the module returns bind to the native rows of the track; without the track (no slot) they are not rendered
+// pan, mute, the beat FX 1 to 3 and the two sends to the module returns bind to the native rows of the track; without the track (no slot) they are not rendered
 function zeigeSlotRegler(z, n) {
   const zug = $('.zug', z), spur = stromSpur(live.projekt, n);
   const rets = spur ? (live.projekt?.returns ?? []).filter((r) => r.strudel) : [];
@@ -122,7 +125,8 @@ function zeigeSlotRegler(z, n) {
   s.className = 'slotzeile';
   s.innerHTML = knopf(`spur/${spur.nr}/pan`, 'PAN')
     + rets.map((r) => knopf(`spur/${spur.nr}/send/${r.nr}`, r.strudel.art === 'hall' ? 'HALL' : 'DELAY')).join('')
-    + `<button class="schalter" data-pfad="spur/${spur.nr}/mute" title="Mute this stream">M</button>`;
+    + `<button class="schalter tb tb-mute tb-klein" data-pfad="spur/${spur.nr}/mute" title="Mute this stream">M</button>`
+    + [1, 2, 3].map((u) => `<button class="schalter fx-schalter" data-pfad="spur/${spur.nr}/fx/${u}" title="Beat FX ${u} on this stream">${u}</button>`).join('');
   zug.append(s);
   bindeKnoepfe(s);
   for (const o of $$('[data-wert]', s)) zeigeWert(o.dataset.wert);
@@ -241,7 +245,7 @@ function abgleich(w) {
     if (!soll.includes(n)) { z.remove(); instanzen.delete(n); continue; }
     const hinweis = $('.erzeuger-hinweis', z);
     hinweis.hidden = hatErzeuger(zustand.regler, n);
-    $('[data-strom-geraete]', z).hidden = !stromSpur(live.projekt, n);   // per-stream effects live in the device window of the track; no track, nothing to open
+    $('[data-strom-geraete]', z).hidden = !kannGeraetFenster(stromSpur(live.projekt, n));   // the device window of the track: no track or a track without a device view (a stream track has geraet null), nothing to open
     zeigeSlotRegler(z, n);
     z.dataset.ruht = zeigtStrom(n) ? '0' : '1';
   }
@@ -268,6 +272,7 @@ export function bindeStromZeilen() {
   bindeStrudelGross();
   baueSchrittekarte();
   starteGewissen();
+  bindeVerhalten();   // the global strip (main switch, coupling, ride) and the first read of GET /verhalten
   const auffrischen = () => { auffrischeSound(); auffrischeGrossKlang(); auffrischeGrossHilfe(); auffrischeStreifen(); auffrischeGewissen(); auffrischeSchrittekarte(); zeigeGrossJetzt(); for (const z of $$('.instanz', wurzel())) $('.erzeuger-hinweis', z).hidden = hatErzeuger(zustand.regler, Number(z.dataset.strom)); zeigeMarken(); };
   taktSichtbar(auffrischen, 250);   // quiet while the tab is hidden, one refresh when it comes back
 }

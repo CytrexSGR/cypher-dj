@@ -1,0 +1,16 @@
+{
+  "format": "cypherdj-panel/2",
+  "geraet": {"art": "bk", "graph": "vox-riser"},
+  "title": "Voice riser",
+  "sections": [
+    { "id": "riser", "title": "RISER", "cols": 2, "schema": "vox_riser", "controls": [
+      {"id": "menge", "type": "knob", "label": "Amount", "bind": {"param": "menge"}, "format": "percent", "default": 0.5},
+      {"id": "art", "type": "selector", "label": "Type", "bind": {"param": "art"}, "options": ["Pre-Verb", "Reverse Echo"], "default": 0},
+      {"id": "charakter", "type": "selector", "label": "Character", "bind": {"param": "charakter"}, "options": ["Full", "Narrow", "Wide"], "default": 0},
+      {"id": "bewegung", "type": "switch", "label": "Motion", "bind": {"param": "bewegung"}, "default": 0},
+      {"id": "raster", "type": "selector", "label": "Grid", "bind": {"param": "raster"}, "options": ["1/2", "1/4", "1/8", "1/16", "1/32", "1/64"], "default": 3},
+      {"id": "gefuehl", "type": "selector", "label": "Feel", "bind": {"param": "gefuehl"}, "options": ["Straight", "Dotted", "Triplet"], "default": 0},
+      {"id": "mix", "type": "knob", "label": "Mix", "bind": {"param": "mix"}, "format": "percent", "default": 0.7}
+    ]}
+  ]
+}

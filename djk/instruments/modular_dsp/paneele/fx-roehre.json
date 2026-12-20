@@ -4,7 +4,7 @@
   "title": "Tube",
   "akzent": "tuerkis",
   "sections": [
-    { "id": "tube", "title": "TUBE", "cols": 2, "controls": [
+    { "id": "tube", "title": "TUBE", "cols": 2, "schema": "fx-roehre.tube", "controls": [
       {"id": "drive", "type": "knob", "label": "Drive", "bind": {"param": "k1"}, "format": "db", "default": 0.5},
       {"id": "bias", "type": "knob", "label": "Bias", "bind": {"param": "k2"}, "format": "raw", "unit": "V", "default": 0.5},
       {"id": "l1", "type": "label", "span": 2, "text": "Output level follows Drive"}

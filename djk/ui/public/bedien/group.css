@@ -1,0 +1,23 @@
+/* Master design of the element type "group box": a titled box around a few controls (a section of a machine housing, a band of a device).
+   Components set the classes below; they never draw a box. Another front-end style = another set of these variables on a container.
+
+     .gruppe-box    the box: a column of title and content, sunk one step from the page
+     .gruppe-name   its title: small, spaced, in the colour of the area (--farbe) or --gruppe-name-farbe
+   The content (a row of knobs, a grid of keys) is laid out by the owner inside the box. */
+
+:root {
+  --gruppe-grund: var(--panel2, #1c1f27);
+  --gruppe-rand: color-mix(in srgb, var(--line, #2a2d36) 70%, var(--dim, #8a8d98));
+  --gruppe-radius: 6px;
+  --gruppe-pad: 6px 8px 7px;
+  --gruppe-abstand: 5px;
+  --gruppe-name-schrift: 10px;
+  --gruppe-name-spur: .12em;
+}
+
+.gruppe-box {
+  display: flex; flex-direction: column; gap: var(--gruppe-abstand); min-width: 0; padding: var(--gruppe-pad);
+  background: var(--gruppe-grund); border: 1px solid var(--gruppe-rand); border-radius: var(--gruppe-radius);
+}
+.gruppe-box[hidden] { display: none; }
+.gruppe-name { font-size: var(--gruppe-name-schrift); font-weight: 700; letter-spacing: var(--gruppe-name-spur); color: var(--gruppe-name-farbe, var(--farbe, var(--a))); }

@@ -25,6 +25,7 @@
    "id": "scene",
    "title": "SCENE",
    "cols": 5,
+   "schema": "fx-remix.scene",
    "controls": [
     {
      "id": "ab",
@@ -107,6 +108,7 @@
    "id": "iso",
    "title": "ISOLATE",
    "cols": 3,
+   "schema": "fx-remix.iso",
    "controls": [
     {
      "id": "isotyp",
@@ -166,6 +168,7 @@
    "id": "pad",
    "title": "PAD",
    "cols": 5,
+   "schema": "fx-remix.pad",
    "controls": [
     {
      "id": "xpad",
@@ -282,6 +285,7 @@
    "id": "rel",
    "title": "RELEASE",
    "cols": 2,
+   "schema": "fx-remix.rel",
    "controls": [
     {
      "id": "reltyp",
@@ -328,6 +332,7 @@
    "id": "out",
    "title": "SOURCE / OUT",
    "cols": 1,
+   "schema": "fx-remix.out",
    "controls": [
     {
      "id": "einfx",

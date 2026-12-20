@@ -25,14 +25,14 @@ const ERZ = /^erz\/\d+\//;
 
 /** Resolves every erz/<n>/<suffix> target of a map file. An entry that resolves onto a plain core row keeps all its fields with the new target; one that
  *  does not (no module, no strom track yet, an insert value) is left out. Pure. */
-export function loeseKarte(quelle: unknown, p: Projekt | null, graphKind: (kanal: string) => 'instrument' | 'effekt' | null): Aufgeloest {
+export function loeseKarte(quelle: unknown, p: Projekt | null, graphKind: (kanal: string) => 'instrument' | 'effekt' | null, hostSlot?: (erzPfad: string) => boolean): Aufgeloest {
   const k = quelle as Karte;
   const eintraege: Eintrag[] = [];
   let aufgeloest = 0, verworfen = 0;
   for (const e of Array.isArray(k.eintraege) ? k.eintraege : []) {
     const ziel = typeof e?.ziel === 'string' ? e.ziel : '';
     if (!ERZ.test(ziel)) { eintraege.push(e); continue; }
-    const a = loeseAlias(p, ziel, graphKind);
+    const a = loeseAlias(p, ziel, graphKind, hostSlot);
     if (a.art === 'zeile') { eintraege.push({ ...e, ziel: a.pfad }); aufgeloest++; } else verworfen++;
   }
   return { karte: { ...k, eintraege }, aufgeloest, verworfen };
@@ -46,6 +46,7 @@ export interface PultKarteOptionen {
   ordner: string;                                                       // the controller folder of the core (the core reads <ordner>/<device>.json)
   pult: () => string | null;                                            // the device of kern.toml controller_geraet
   graphArt: (kanal: string) => 'instrument' | 'effekt' | null;
+  hostSlot?: (erzPfad: string) => boolean;                              // the slot has a host mapping (host learn): resolves without a graph
 }
 
 export class PultKarte {
@@ -76,7 +77,7 @@ export class PultKarte {
     const p = this.ctx.projekt?.() ?? null;
     if (!modulPlatziert(p)) return name;
     try {
-      const r = loeseKarte(JSON.parse(fs.readFileSync(path.join(this.opt.ordner, `${name}.json`), 'utf8')), p, this.opt.graphArt);
+      const r = loeseKarte(JSON.parse(fs.readFileSync(path.join(this.opt.ordner, `${name}.json`), 'utf8')), p, this.opt.graphArt, this.opt.hostSlot);
       if (r.aufgeloest === 0) return name;
       schreibeAtomar(path.join(this.opt.ordner, `${name}${AUFGELOEST}.json`), JSON.stringify(r.karte));
       return name + AUFGELOEST;
@@ -109,7 +110,7 @@ export class PultKarte {
     let quelle: unknown = null;
     if (modulPlatziert(this.ctx.projekt?.() ?? null)) {
       try { quelle = JSON.parse(fs.readFileSync(path.join(this.opt.ordner, `${geraet}.json`), 'utf8')); } catch (e) { this.ctx.log({ typ: 'pult_karte', geraet, fehler: (e as Error).message }); return null; }
-      const r = loeseKarte(quelle, this.ctx.projekt?.() ?? null, this.opt.graphArt);
+      const r = loeseKarte(quelle, this.ctx.projekt?.() ?? null, this.opt.graphArt, this.opt.hostSlot);
       if (r.aufgeloest > 0) { text = JSON.stringify(r.karte); name = geraet + AUFGELOEST; }
     }
     if (!basis && text === 'einfach' && bisher === 'einfach') return null;

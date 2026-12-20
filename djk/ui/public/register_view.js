@@ -282,7 +282,7 @@ const GRUND_FOLGEN = {
   kein_graph: (ort) => `${ort} has no graph loaded`,
   kein_bk: (ort) => `${ort} is not a Cypher Modular synth`,
   ziel_weg: () => 'the card in front is gone',   // the answer names no place at all (sequences.ts), so `ort` is not used
-  slot_ohne_zeile: (ort) => `${ort} has no controller row (its Cypher Modular slot is beyond the controller rows)`,
+  slot_ohne_zeile: (ort) => `${ort} has no controller row (parked, or its Cypher Modular slot is beyond the controller rows)`,
 };
 const presetName = (id, liste) => (liste ?? []).find((p) => p.id === id)?.name ?? String(id).split('/').pop();
 /**
@@ -301,6 +301,7 @@ export function folgenAnsicht(stand, platz, opt = {}) {
   const ort = f.grund === 'ziel_weg' ? '' : f.ziel ? (f.ziel_name ?? f.ziel) : f.kanal ? (opt.kanalName?.(f.kanal) ?? f.kanal) : (opt.spurName?.(f.spur_id) ?? `track ${f.spur_id}`);
   if (!f.basis) return { verfuegbar: true, folgt: true, text: `follows: ${(GRUND_FOLGEN[f.grund] ?? ((o) => `${o} cannot be followed`))(ort)}`, titel };
   const dazu = p.preset ? ` · ${p.preset === 'bank' ? 'default bank' : `preset ${presetName(p.preset, opt.presets)}`}` : '';
+  if (f.spur_id && Array.isArray(f.zeilen)) return { verfuegbar: true, folgt: true, text: `follows ${ort} strip${f.grund === 'geparkt' ? ' (parked: it does not sound)' : ''}${dazu}`, titel };   // a track without instrument pages: its mixer strip
   return { verfuegbar: true, folgt: true, text: `follows ${f.ziel ? ort : `${f.graph} on ${ort}`}${dazu}`, titel };
 }
 const GRUND_TASTEN = {

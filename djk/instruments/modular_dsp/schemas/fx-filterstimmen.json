@@ -1,0 +1,205 @@
+{
+ "machine": "fx-filterstimmen",
+ "schemas": {
+  "fx-filterstimmen.v1": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "t1": {
+     "label": "Time",
+     "kind": "continuous",
+     "note": "Delay or effect time; short values thicken the sound, longer ones become distinct repeats"
+    },
+    "f1": {
+     "label": "Freq",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of this band; low values act on the body, high values on the air"
+    },
+    "q1": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of this band; high Q is narrow and surgical, low Q is broad and gentle"
+    },
+    "l1": {
+     "label": "Level",
+     "kind": "continuous",
+     "note": "Loudness of this voice or stage in the blend; raise it to bring it forward"
+    }
+   }
+  },
+  "fx-filterstimmen.global": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "typ": {
+     "label": "Filter type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "role": "play",
+     "prio": 9,
+     "short": "FILTER TYPE",
+     "note": "Shape of the filter of all voices: band pass, low pass, high pass, all pass or notch"
+    },
+    "dsc": {
+     "label": "Delay x",
+     "kind": "continuous",
+     "note": "Scales all delay times of the voices together; turn it up to spread the voices further apart"
+    },
+    "foff": {
+     "label": "Freq offset",
+     "kind": "continuous",
+     "note": "Shifts the frequencies of all voices up or down together"
+    },
+    "qsc": {
+     "label": "Q x",
+     "kind": "continuous",
+     "note": "Scales the Q of all voices together; high values ring more narrowly"
+    },
+    "pan": {
+     "label": "Pan",
+     "kind": "continuous",
+     "note": "Position of this voice in the stereo field; centre is mono, the sides are wide"
+    }
+   }
+  },
+  "fx-filterstimmen.feedback": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "fbt": {
+     "label": "Time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "TIME",
+     "note": "Delay or effect time; short values thicken the sound, longer ones become distinct repeats"
+    },
+    "fb": {
+     "label": "Amount",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "AMOUNT",
+     "note": "How strongly the modulation or the effect is applied; zero leaves the sound alone"
+    }
+   }
+  },
+  "fx-filterstimmen.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "in": {
+     "label": "Input",
+     "kind": "continuous",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "out": {
+     "label": "Output",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "OUTPUT",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "v1": {
+   "schema": "fx-filterstimmen.v1",
+   "override": {
+    "t1": {
+     "role": "play",
+     "prio": 1,
+     "short": "TIME 1"
+    }
+   }
+  },
+  "v2": {
+   "schema": "fx-filterstimmen.v1",
+   "override": {
+    "t1": {
+     "knob": "t2",
+     "role": "play",
+     "prio": 2,
+     "short": "TIME 2"
+    },
+    "f1": {
+     "knob": "f2"
+    },
+    "q1": {
+     "knob": "q2"
+    },
+    "l1": {
+     "knob": "l2"
+    }
+   }
+  },
+  "v3": {
+   "schema": "fx-filterstimmen.v1",
+   "override": {
+    "t1": {
+     "knob": "t3",
+     "role": "play",
+     "prio": 3,
+     "short": "TIME 3"
+    },
+    "f1": {
+     "knob": "f3"
+    },
+    "q1": {
+     "knob": "q3"
+    },
+    "l1": {
+     "knob": "l3"
+    }
+   }
+  },
+  "v4": {
+   "schema": "fx-filterstimmen.v1",
+   "override": {
+    "t1": {
+     "knob": "t4",
+     "role": "play",
+     "prio": 4,
+     "short": "TIME 4"
+    },
+    "f1": {
+     "knob": "f4"
+    },
+    "q1": {
+     "knob": "q4"
+    },
+    "l1": {
+     "knob": "l4"
+    }
+   }
+  },
+  "global": {
+   "schema": "fx-filterstimmen.global"
+  },
+  "feedback": {
+   "schema": "fx-filterstimmen.feedback"
+  },
+  "outsec": {
+   "schema": "fx-filterstimmen.outsec"
+  }
+ }
+}

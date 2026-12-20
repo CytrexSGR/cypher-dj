@@ -132,6 +132,9 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   ueberblick: { ...L, aktionen: { liste: L }, lesendePost: ['/klang', '/presets/suche'] },
   // wave 26: the step map evaluates patterns and writes nothing; its POST only reads
   schritte: { ...L, lesendePost: ['/schritte'] },
+  // pattern swarm: start/setze/heim/zurueck write patterns (transient), stopp leaves the patterns playing, lage only reads
+  schwarm: { ...S, aktionen: { lage: L } },
+  verhalten: { ...S, aktionen: { lage: L } },
   klang_runde: { ...S, aktionen: { lage: L } },
   mix_runde: { ...S, aktionen: { lage: L, noten_vorschlag: L } },
   proj_transport: { ...S, aktionen: { stopp: stoppt('stops the transport of the open project') } },
@@ -144,6 +147,8 @@ export const HAND_KLASSEN: Readonly<Record<string, Eintrag>> = {
   },
   // wave: reading and listening change nothing; the edit actions write the project or a kit copy (never delete)
   wave: { ...S, aktionen: { lies: L } },
+  // riser: stand only reads; laden, einstellen, rendern and clip write the project or the sidecar (undoable), spielen starts two cells
+  riser: { ...S, aktionen: { stand: L } },
   steckfeld: { ...S, aktionen: { zeige: L } },
   modulation: { ...ueberschreibt('replaces the modulation slots in a graph file of the graph folder, no undo (als writes a copy)'), aktionen: { zeige: L } },
   tags: { ...S, aktionen: { lesen: L, suchen: L, vokabular: L, gespeichert: L } },

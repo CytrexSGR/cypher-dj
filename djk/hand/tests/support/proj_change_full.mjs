@@ -12,6 +12,8 @@ import '../../hand_proj.ts';
 import '../../hand_live.ts';
 import '../../hand_machine.ts';
 import '../../hand_gewissen.ts';
+import '../../hand_schwarm.ts';
+import '../../hand_verhalten.ts';
 import '../../hand_jam.ts';
 import '../../hand_proj_clips.ts';
 import '../../hand_sendung.ts';

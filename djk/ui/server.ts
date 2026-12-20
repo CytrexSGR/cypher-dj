@@ -96,6 +96,10 @@ import { handOrdnerVon, handLogOrdnerVon, kopplungPfadVon, pythonVorgabe, STROM_
 import type { ServerOptionen, Pruefmodus, SpurLauf } from './server_kopf.ts';
 import * as ST from './areas/bibliothek/browse.ts';
 import * as SL from './areas/spur/run.ts';
+import * as SW from './areas/live/schwarm.ts';
+import * as VH from './areas/live/verhalten.ts';
+import type { VerhaltenStand } from './areas/live/verhalten.ts';
+import type { SchwarmLauf } from './areas/live/schwarm.ts';
 import * as SZ from './areas/spur/szene.ts';
 import * as KL from './areas/spur/sound.ts';
 import * as SC from './areas/spur/schleifen.ts';
@@ -139,6 +143,7 @@ export class Oberflaeche {
   readonly kopplung: Kopplung;
   readonly seitenfehler: Seitenfehler;
   readonly link: LinkBruecke;   // LINK: the talk to the Link bridge (areas/live/link_bridge.ts)
+  hostSlot: (erzPfad: string) => boolean = () => false;   // host learn: the slot erz/2|3/bk/<k> has a host mapping (set in verdrahteBereiche), the alias resolves it without a graph
   readonly stroeme = new Set<http.ServerResponse>();
   readonly letzte = new Map<string, number>();
   readonly bewegung = new BewegungsBuch(Date.now());   // standstill reading (GET /bewegung)
@@ -454,10 +459,11 @@ export class Oberflaeche {
     return (ALLE_STROEME as readonly number[]).includes(n) ? n : null;   // S18: the stream table (1, 2, 3, 5, 6, 7, 9, 10)
   }
 
-  // AUFTRAG 2026-09-28: zwei Beat-FX-Einheiten, drei Parameter; assignable are the decks, erz/1..3, the pads and the master.
-  // FX3 (the remix insert on fx/3) takes every source channel of the mixer and never the master.
-  static readonly FX_ZUWEISUNG_KANAL = ['deck/1', 'deck/2', 'deck/3', 'deck/4', 'erz/1', 'erz/2', 'erz/3', 'pad/1', 'pad/2', 'master'];
-  static readonly FX3_ZUWEISUNG_KANAL = ['deck/1', 'deck/2', 'deck/3', 'deck/4', 'erz/1', 'erz/2', 'erz/3', 'erz/4', 'erz/5', 'erz/6', 'erz/7', 'erz/8', 'pad/1', 'pad/2'];
+  // AUFTRAG 2026-09-28: zwei Beat-FX-Einheiten, drei Parameter. The CORE channels of /k/fx/zuweisung, exactly osc.json fx_kanal_12 (units 1 and 2) and
+  // fx_kanal_3 (FX3: the remix insert on fx/3, never the master); a test pins the equality. A stream (erz/<n>) is no core channel: fxZuweisung writes
+  // its row erz/<n>/fx/<u> instead.
+  static readonly FX_ZUWEISUNG_KANAL = ['deck/1', 'deck/2', 'pad/1', 'pad/2', 'master'];
+  static readonly FX3_ZUWEISUNG_KANAL = ['deck/1', 'deck/2', 'pad/1', 'pad/2'];
   kernWegInstanz: KernWeg | null = null;
   readonly einsCache = new Map<string, { eins: number; erster: number }>();
 
@@ -576,6 +582,8 @@ export class Oberflaeche {
 
   // Studio S6: laufende Automationsspuren (Name → Lauf) und die fahrbaren Surge-Parameter (surge_bereiche.json)
   readonly spuren = new Map<string, SpurLauf>();
+  schwarm: SchwarmLauf | null = null;   // the pattern swarm (areas/live/schwarm.ts), at most one
+  verhalten: VerhaltenStand = VH.leererStand();   // the channel behaviour layer (areas/live/verhalten.ts); settings persist while it is off
   readonly fahrbar: Set<string> = (() => {
     try { return new Set(Object.keys(JSON.parse(fs.readFileSync(REPO_PFADE.surgeBereiche, 'utf8')).parameter)); }
     catch { return new Set<string>(); }
@@ -751,7 +759,7 @@ export class Oberflaeche {
 
 // Methods of Oberflaeche: per area module the names of its `this: Oberflaeche` functions, installed on the prototype below.
 // The interface merge keeps the typing of this.<name>.
-const BEREICHE = { ST, SL, SZ, KL, SC, DK, SH, AB, GF, NS, TS, SD, RS, RG, WI, WT, LW, LB, AN, KX };
+const BEREICHE = { ST, SL, SW, VH, SZ, KL, SC, DK, SH, AB, GF, NS, TS, SD, RS, RG, WI, WT, LW, LB, AN, KX };
 const METHODEN = {
   ST: [
     'katalogEintrag', 'katalogFehler', 'klaengeKarte', 'klaengeSuche', 'kollektionSpeicher', 'laden', 'mediathekFehler', 'mediathekSuche',
@@ -763,6 +771,8 @@ const METHODEN = {
     'aktionPasst', 'bogenInfo', 'bogenStart', 'cypherSpurenAbbrechen', 'innenAntwort', 'musterTimer', 'spurAbbrechen', 'spurAbgelehnt',
     'spurAendern', 'spurListe', 'spurMuster', 'spurStart', 'spurStopp', 'spurenAufraeumen', 'spurenLaden', 'spurenSichern'
   ],
+  SW: ['schwarmAntwort', 'schwarmLage', 'schwarmLaden', 'schwarmSichern', 'schwarmStopp'],
+  VH: ['verhaltenAntwort', 'verhaltenGreife', 'verhaltenLage', 'verhaltenLaden', 'verhaltenRolle', 'verhaltenSetze', 'verhaltenSichern', 'verhaltenStopp'],
   SZ: ['aufbau', 'aufbauLaden', 'szene', 'szeneAnkerTakt', 'szeneFxLaden', 'szeneLaden', 'szenePlan', 'szeneSammeln'],
   KL: ['klang', 'klangSperre', 'reglerNamen'],
   SC: [
@@ -778,7 +788,7 @@ const METHODEN = {
   SH: ['schussSchneiden', 'schussSpielen'],
   AB: ['abschnittLage', 'deckAbschnitteAus', 'deckCuesUebernehmen'],
   GF: [
-    'bkInsertVonStrom', 'fragGraphen', 'fx', 'fxCypherAuslaufen', 'fxRiegel', 'fxRoutingSenden', 'fxVon', 'fxZuweisung', 'graphAlsInsert',
+    'bkInsertVonStrom', 'fragGraphen', 'fx', 'fxCypherAuslaufen', 'fxKanalMoeglich', 'fxRiegel', 'fxRoutingSenden', 'fxVon', 'fxZuweisung', 'graphAlsInsert',
     'graphLaden', 'graphPlaetze', 'graphPlatzSetzen', 'graphSetzen', 'kernWeg', 'merkeGraph', 'schiebeVorgaben', 'setzeGraphenGeladen',
     'stromSpurDa'
   ],
@@ -813,7 +823,7 @@ type Bereichsmethoden<K extends keyof typeof METHODEN> = {
   [N in (typeof METHODEN)[K][number]]: N extends keyof (typeof BEREICHE)[K] ? (typeof BEREICHE)[K][N] : never;
 };
 export interface Oberflaeche extends
-  Bereichsmethoden<'ST'>, Bereichsmethoden<'SL'>, Bereichsmethoden<'SZ'>, Bereichsmethoden<'KL'>, Bereichsmethoden<'SC'>,
+  Bereichsmethoden<'ST'>, Bereichsmethoden<'SL'>, Bereichsmethoden<'SW'>, Bereichsmethoden<'VH'>, Bereichsmethoden<'SZ'>, Bereichsmethoden<'KL'>, Bereichsmethoden<'SC'>,
   Bereichsmethoden<'DK'>, Bereichsmethoden<'SH'>, Bereichsmethoden<'AB'>, Bereichsmethoden<'GF'>, Bereichsmethoden<'NS'>, Bereichsmethoden<'TS'>,
   Bereichsmethoden<'SD'>, Bereichsmethoden<'RS'>, Bereichsmethoden<'RG'>, Bereichsmethoden<'WI'>, Bereichsmethoden<'WT'>,
   Bereichsmethoden<'LW'>, Bereichsmethoden<'LB'>, Bereichsmethoden<'AN'>, Bereichsmethoden<'KX'> {}

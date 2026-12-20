@@ -165,8 +165,8 @@ export function baueLowlineGehaeuse(slot, ctx) {
     const { panel } = daten;
     const titelText = new Map((panel.sections ?? []).map((s) => [s.id, s.title ?? s.id]));
     for (const s of panel.sections ?? []) {
-      const sek = el('div', 'll-sektion'); sek.dataset.sektion = s.id;
-      sek.append(el('span', 'll-sektion-name', String(titelText.get(s.id)).toUpperCase()));
+      const sek = el('div', 'gruppe-box ll-sektion'); sek.dataset.sektion = s.id;
+      sek.append(el('span', 'gruppe-name ll-sektion-name', String(titelText.get(s.id)).toUpperCase()));
       const reihe = el('div', 'll-sektion-reihe');
       for (const c of steuerungen({ sections: [s] })) {
         const param = parameterVon(c)[0];

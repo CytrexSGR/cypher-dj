@@ -1,0 +1,153 @@
+{
+ "machine": "fx-eq-para",
+ "schemas": {
+  "fx-eq-para.lowcut": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lowcut": {
+     "label": "Freq",
+     "kind": "continuous",
+     "note": "Rolls the lows off below this frequency; raise it to keep the bottom of the mix clear"
+    }
+   }
+  },
+  "fx-eq-para.low": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lowf": {
+     "label": "Freq",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of this band; low values act on the body, high values on the air"
+    },
+    "loww": {
+     "label": "Width",
+     "kind": "continuous",
+     "note": "Stereo width of the effect; zero is mono, high values are wide"
+    },
+    "lowg": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of this band or stage in dB; zero leaves the level alone"
+    }
+   }
+  },
+  "fx-eq-para.highcut": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "highcut": {
+     "label": "Freq",
+     "kind": "continuous",
+     "note": "Rolls the highs off above this frequency; lower it for a darker result"
+    }
+   }
+  },
+  "fx-eq-para.io": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "io": {
+     "label": "EQ in",
+     "kind": "switch",
+     "note": "Switches all EQ bands in or out of the signal path to compare with the dry sound"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "lowcut": {
+   "schema": "fx-eq-para.lowcut"
+  },
+  "low": {
+   "schema": "fx-eq-para.low",
+   "override": {
+    "loww": {
+     "role": "play",
+     "prio": 1,
+     "short": "WIDTH A"
+    },
+    "lowg": {
+     "role": "play",
+     "prio": 5,
+     "short": "GAIN A"
+    }
+   }
+  },
+  "mid": {
+   "schema": "fx-eq-para.low",
+   "override": {
+    "lowf": {
+     "knob": "midf"
+    },
+    "loww": {
+     "knob": "midw",
+     "role": "play",
+     "prio": 2,
+     "short": "WIDTH B"
+    },
+    "lowg": {
+     "knob": "midg",
+     "role": "play",
+     "prio": 6,
+     "short": "GAIN B"
+    }
+   }
+  },
+  "high": {
+   "schema": "fx-eq-para.low",
+   "override": {
+    "lowf": {
+     "knob": "highf"
+    },
+    "loww": {
+     "knob": "highw",
+     "role": "play",
+     "prio": 3,
+     "short": "WIDTH C"
+    },
+    "lowg": {
+     "knob": "highg",
+     "role": "play",
+     "prio": 7,
+     "short": "GAIN C"
+    }
+   }
+  },
+  "multi": {
+   "schema": "fx-eq-para.low",
+   "override": {
+    "lowf": {
+     "knob": "multif"
+    },
+    "loww": {
+     "knob": "multiw",
+     "role": "play",
+     "prio": 4,
+     "short": "WIDTH D"
+    },
+    "lowg": {
+     "knob": "multig",
+     "role": "play",
+     "prio": 8,
+     "short": "GAIN D"
+    }
+   }
+  },
+  "highcut": {
+   "schema": "fx-eq-para.highcut"
+  },
+  "io": {
+   "schema": "fx-eq-para.io"
+  }
+ }
+}

@@ -1,0 +1,332 @@
+{
+ "plugin": {
+  "format": "vst3",
+  "pfad": "/x/Synth.vst3",
+  "name": "VST3 (synthetic)"
+ },
+ "herkunft": "synthetic: the shape of a VST3 plugin (stepCount 1 as a boolean, a stepped list as an integer range, units as groups, a read-only program number, an output meter) written as Carla's parameter calls; NOT recorded",
+ "parameter": [
+  {
+   "info": {
+    "name": "Bypass",
+    "symbol": "",
+    "unit": "",
+    "comment": "",
+    "groupName": "Root",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 33,
+    "index": 0,
+    "rindex": 1000
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "Off"
+  },
+  {
+   "info": {
+    "name": "Cutoff",
+    "symbol": "",
+    "unit": "",
+    "comment": "",
+    "groupName": "Filter",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 1,
+    "rindex": 1007
+   },
+   "ranges": {
+    "def": 0.5,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1.20 kHz"
+  },
+  {
+   "info": {
+    "name": "Resonance",
+    "symbol": "",
+    "unit": "",
+    "comment": "",
+    "groupName": "Filter",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 2,
+    "rindex": 1014
+   },
+   "ranges": {
+    "def": 0.2,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "20 %"
+  },
+  {
+   "info": {
+    "name": "Filter Type",
+    "symbol": "",
+    "unit": "",
+    "comment": "",
+    "groupName": "Filter",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 34,
+    "index": 3,
+    "rindex": 1021
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0,
+    "max": 3,
+    "step": 1.0,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "Low Pass"
+  },
+  {
+   "info": {
+    "name": "Attack",
+    "symbol": "",
+    "unit": "",
+    "comment": "",
+    "groupName": "Amp",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 4,
+    "rindex": 1028
+   },
+   "ranges": {
+    "def": 0.1,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "12.0 ms"
+  },
+  {
+   "info": {
+    "name": "Release",
+    "symbol": "",
+    "unit": "",
+    "comment": "",
+    "groupName": "Amp",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 5,
+    "rindex": 1035
+   },
+   "ranges": {
+    "def": 0.3,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "350 ms"
+  },
+  {
+   "info": {
+    "name": "Program",
+    "symbol": "",
+    "unit": "",
+    "comment": "",
+    "groupName": "Root",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 98,
+    "index": 6,
+    "rindex": 1042
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0,
+    "max": 127,
+    "step": 1.0,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "1"
+  },
+  {
+   "info": {
+    "name": "Output Level",
+    "symbol": "",
+    "unit": "",
+    "comment": "",
+    "groupName": "Root",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 2,
+    "hints": 0,
+    "index": 7,
+    "rindex": 1049
+   },
+   "ranges": {
+    "def": 0.0,
+    "min": 0.0,
+    "max": 1.0,
+    "step": 0.01,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "-12.0 dB"
+  },
+  {
+   "info": {
+    "name": "Voices",
+    "symbol": "",
+    "unit": "",
+    "comment": "",
+    "groupName": "Amp",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 34,
+    "index": 8,
+    "rindex": 1056
+   },
+   "ranges": {
+    "def": 8,
+    "min": 1,
+    "max": 16,
+    "step": 1.0,
+    "stepSmall": 0.001,
+    "stepLarge": 0.1
+   },
+   "scalepoints": [],
+   "text": "8"
+  }
+ ],
+ "zeilen": [
+  {
+   "index": 0,
+   "gruppe": "Root",
+   "typ": "eingang",
+   "hints": [
+    "boolean",
+    "automatable"
+   ],
+   "art": "schalter"
+  },
+  {
+   "index": 1,
+   "gruppe": "Filter",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 2,
+   "gruppe": "Filter",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 3,
+   "gruppe": "Filter",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable"
+   ],
+   "art": "ganzzahl",
+   "schritte": 4
+  },
+  {
+   "index": 4,
+   "gruppe": "Amp",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 5,
+   "gruppe": "Amp",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 6,
+   "gruppe": "Root",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable",
+    "read_only"
+   ],
+   "art": "ganzzahl",
+   "schritte": 128
+  },
+  {
+   "index": 7,
+   "gruppe": "Root",
+   "typ": "ausgang",
+   "art": "stetig"
+  },
+  {
+   "index": 8,
+   "gruppe": "Amp",
+   "typ": "eingang",
+   "hints": [
+    "integer",
+    "automatable"
+   ],
+   "art": "ganzzahl",
+   "schritte": 16
+  }
+ ]
+}

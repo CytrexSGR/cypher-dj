@@ -54,6 +54,7 @@ export function baueLaengen(n = proTaktJetzt()) {
   for (const w of $$('[data-kx-laengen]')) {
     w.replaceChildren(...liste.map((b) => {
       const k = document.createElement('button');
+      k.className = 'chip chip-klein';
       k.dataset.kxBeats = String(b);
       k.textContent = recLaengeText(b, n);
       k.title = `${b} beat${b > 1 ? 's' : ''}`;

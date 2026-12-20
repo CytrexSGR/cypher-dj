@@ -14,6 +14,8 @@ import { PFAD } from '../../hand_operation.ts';
 import { STEMS } from '../../project/stems.ts';
 import { ueberProjekt } from '../../server_kopf.ts';
 import { rackLernziel } from '../rack/lernziel.ts';
+import { verhaltenZiel } from '../../verhalten/targets.ts';
+import { riserLernziel } from '../lernziele/riser.ts';
 
 export type ZielArt = 'regler' | 'schalter' | 'aktion';
 export type NachrichtTyp = 'cc' | 'note';
@@ -65,6 +67,10 @@ export function zielArt(p: unknown): ZielArt | null {
   if (PFAD.test(p) && KNOPF.test(p)) return 'regler';
   if (BLEND.test(p)) return 'regler';
   if (rackLernziel(p)) return 'regler';   // W1-F: a knob of the selected drum rack pad, run by the page server (areas/rack/learn.ts)
+  const v = verhaltenZiel(p);   // the stream behaviour layer: knobs are continuous, `an` and `rolle` are pressed
+  if (v) return v.art === 'absolut' ? 'regler' : 'schalter';
+  const rz = riserLernziel(p);   // riser sampler (areas/lernziele/riser.ts): a pad is a press, a setting a knob; both run on the page server
+  if (rz) return rz.pad !== null ? 'aktion' : 'regler';
   const i = reglerInfo(p);
   if (i) return i.einheit === 'schalter' ? 'schalter' : 'regler';
   return AKTIONS_MENGE.has(p) || AUFNAHME_MENGE.has(p) ? 'aktion' : null;

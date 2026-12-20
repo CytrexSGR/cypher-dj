@@ -806,7 +806,7 @@ void t_breitband_tp() {
     }
   std::printf("T: noise (uniform and triangular, 4 seeds, 3 windows of 10000, 256-tap 16x reference), ceiling -3 dB: worst true peak with echtspitze 1: %+.3f dB over the ceiling (limit +2.0); echtspitze 0: lowest %+.3f dB over\n",
               schlimmster + 3.0, kontroll_min + 3.0);
-  PRUEF(schlimmster <= -3.0 + 2.0);   // worst +1.82 dB since card t_dfe62705 (the neutral strip bypasses the isolator, so the noise reaches the limiter unrotated; was +1.44 through the all-pass, limit +1.6) plus margin; the review measured +0.35 to +1.37 dB with other windows
+  PRUEF(schlimmster <= -3.0 + 2.0);   // worst +1.82 dB since card t_dfe62705 (the neutral strip bypasses the isolator, so the noise reaches the limiter unrotated; was +1.44 through the all-pass, limit +1.6). The limiter is unchanged: the all-pass only changed which noise realisation the four fixed seeds produce. Checked with 80 other seeds (40 per noise kind, same windows): worst +1.76, mean +0.91 dB, so the limit +2.0 holds as an envelope; the review measured +0.35 to +1.37 dB with other windows
   PRUEF(kontroll_min > -3.0 + 1.0);   // positive control: in sample peak mode the same reference reads over +1 dB, so the measure sees inter-sample peaks
 }
 

@@ -1,0 +1,106 @@
+{
+ "machine": "fx-pitch-roh",
+ "schemas": {
+  "fx-pitch-roh.inp": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "input": {
+     "label": "Input",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "INPUT",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    }
+   }
+  },
+  "fx-pitch-roh.shift": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "control": {
+     "label": "Control",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Who steers the pitch: the Manual knob, the Sweep, or both together"
+    },
+    "pitch": {
+     "label": "Pitch",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "PITCH",
+     "note": "Pitch shift of the effect in semitones; zero is unchanged, whole steps make intervals"
+    },
+    "sweep": {
+     "label": "Sweep",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "SWEEP",
+     "note": "How far and how quickly the pitch or the filter sweeps; larger values travel further"
+    }
+   }
+  },
+  "fx-pitch-roh.loop": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "delay": {
+     "label": "Delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  },
+  "fx-pitch-roh.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "inp": {
+   "schema": "fx-pitch-roh.inp"
+  },
+  "shift": {
+   "schema": "fx-pitch-roh.shift"
+  },
+  "loop": {
+   "schema": "fx-pitch-roh.loop"
+  },
+  "outsec": {
+   "schema": "fx-pitch-roh.outsec"
+  }
+ }
+}

@@ -20,6 +20,7 @@ import { GRAPH_ABGELEHNT } from '../../server_kopf.ts';
 import { Oberflaeche } from '../../server.ts';
 import { FX_BEATS_KERN } from '../../project/taktart_live.ts';
 import { autoAusText } from '../../auto_off_text.ts';
+import { PULT_ALIAS_STROEME } from '../../../contract/pult.ts';
 import { kernAblehnungText, latenzAblehnung } from '../../graph_latency.ts';   // D4: latency of a graph against the place
 
 export function fx(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
@@ -245,17 +246,36 @@ export function fxRoutingSenden(this: Oberflaeche, routing: 'post_fader' | 'inse
   this.gesendet++;
   return felder;
 }
-export function fxZuweisung(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): void {
+// May unit `einheit` (1..3) take the channel at all: a core channel of its list, or a stream erz/<n> (its row erz/<n>/fx/<u>).
+// The check of fxZuweisung, also asked by scenes.
+export function fxKanalMoeglich(this: Oberflaeche, einheit: number, kanal: string): boolean {
+  const strom = /^erz\/([1-9][0-9]?)$/.exec(kanal);
+  if (strom) return (PULT_ALIAS_STROEME as readonly number[]).includes(Number(strom[1]));
+  return (einheit === 3 ? Oberflaeche.FX3_ZUWEISUNG_KANAL : Oberflaeche.FX_ZUWEISUNG_KANAL).includes(kanal);
+}
+// POST /fx/zuweisung {einheit 1..3, kanal, an}. A core channel (the containers, the master for units 1 and 2) goes to the core as
+// /k/fx/zuweisung and the answer waits for the receipt: a refusal is a 409 with the core's reason, never ok. A stream channel erz/<n>
+// is no core channel (the core has no stream channels): its FX 1 to 3 are the rows spur/<nr>/fx/<u> of its strom track, so the call
+// is the write of the alias row erz/<n>/fx/<u> (AUTO, project follow and receipt as for any alias row).
+export async function fxZuweisung(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
   if (d.einheit !== 1 && d.einheit !== 2 && d.einheit !== 3) return this.json(a, 400, { fehler: 'einheit' });
-  const erlaubt = d.einheit === 3 ? Oberflaeche.FX3_ZUWEISUNG_KANAL : Oberflaeche.FX_ZUWEISUNG_KANAL;
-  if (typeof d.kanal !== 'string' || !erlaubt.includes(d.kanal)) return this.json(a, 400, { fehler: 'kanal' });
+  if (typeof d.kanal !== 'string' || !this.fxKanalMoeglich(d.einheit, d.kanal)) return this.json(a, 400, { fehler: 'kanal' });
   if (typeof d.an !== 'boolean') return this.json(a, 400, { fehler: 'an' });
+  if (d.kanal.startsWith('erz/')) {
+    const fang = this.innenAntwort();
+    await this.regler({ pfad: `${d.kanal}/fx/${d.einheit}`, nach: d.an ? 1 : 0, takte: 0 }, fang as unknown as http.ServerResponse);
+    const q = fang.j().quittung as { status: number; grund: string } | null | undefined;
+    if (fang.code === 200 && q?.status === 6) return this.json(a, 409, { fehler: q.grund || 'abgelehnt', kanal: d.kanal, einheit: d.einheit });
+    return this.json(a, fang.code, fang.j());
+  }
   const felder = { id: Number(++this.id), quelle: this.quelle(), einheit: d.einheit, kanal: d.kanal, an: d.an ? 1 : 0 };
   this.kern.sende('/k/fx/zuweisung', felder);
   this.angefasst.add(`fx:${d.einheit}`);
-  this.fxVon(d.einheit as 1 | 2 | 3, this.quelle() as 'andreas' | 'cypher');
   this.gesendet++;
-  this.json(a, 200, { ok: true, felder });
+  const quittung = await this.warteQuittung(felder.id);
+  if (quittung?.status === 6) return this.json(a, 409, { fehler: quittung.grund || 'abgelehnt', kanal: d.kanal, einheit: d.einheit, quittung });
+  this.fxVon(d.einheit as 1 | 2 | 3, this.quelle() as 'andreas' | 'cypher');
+  this.json(a, 200, { ok: true, felder, quittung });
 }
 // Wer eine Einheit zuletzt gesetzt hat (fx_von.json im Muster-Ordner, je Einheit ein Schlüssel "1"/"2"): die
 // Seite schreibt andreas, djk-fx (Slice 4) cypher.

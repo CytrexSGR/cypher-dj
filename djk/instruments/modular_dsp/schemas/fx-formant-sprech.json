@@ -1,0 +1,46 @@
+{
+ "machine": "fx-formant-sprech",
+ "schemas": {
+  "fx-formant-sprech.vowel": {
+   "extends": "character",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "vowel": {
+     "label": "Vowel",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 5,
+     "role": "play",
+     "prio": 2,
+     "short": "VOWEL",
+     "note": "Vowel the formant filter says; sweep it for talking sounds"
+    },
+    "shift": {
+     "label": "Shift",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 3,
+     "role": "play",
+     "prio": 1,
+     "short": "SHIFT",
+     "note": "Shifts all vowel peaks up or down; turns a male voice into a female one and back"
+    },
+    "sharp": {
+     "label": "Sharpness",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "SHARPNESS",
+     "note": "How narrow the vowel peaks are; sharp is clear and robotic, soft is vague"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "vowel": {
+   "schema": "fx-formant-sprech.vowel"
+  }
+ }
+}

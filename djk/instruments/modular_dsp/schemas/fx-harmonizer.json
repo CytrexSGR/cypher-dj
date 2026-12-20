@@ -1,0 +1,88 @@
+{
+ "machine": "fx-harmonizer",
+ "schemas": {
+  "fx-harmonizer.interval": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "pitch": {
+     "label": "Pitch",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "PITCH",
+     "note": "Pitch shift of the effect in semitones; zero is unchanged, whole steps make intervals"
+    },
+    "fine": {
+     "label": "Fine",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "FINE",
+     "note": "Fine trim in small steps; use it to line a value up after the coarse setting"
+    },
+    "window": {
+     "label": "Window",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "WINDOW",
+     "note": "Size of the grains the shifter works with; short is tight but grainy, long is smooth but smeared"
+    }
+   }
+  },
+  "fx-harmonizer.loop": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "delay": {
+     "label": "Delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  },
+  "fx-harmonizer.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "interval": {
+   "schema": "fx-harmonizer.interval"
+  },
+  "loop": {
+   "schema": "fx-harmonizer.loop"
+  },
+  "outsec": {
+   "schema": "fx-harmonizer.outsec"
+  }
+ }
+}

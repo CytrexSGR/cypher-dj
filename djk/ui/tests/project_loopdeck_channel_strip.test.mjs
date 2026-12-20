@@ -384,3 +384,20 @@ test('fx rows: 0/1 on spur/<n>/fx/<u>, only on change, a deleted deck track rese
   assert.deepEqual(zeile(u, 'spur/2/fx/2'), [{ pfad: 'spur/2/fx/2', wert: 0 }]);
   assert.ok(u.projekt.spuren[1].fx === undefined);
 });
+
+test('a strom track takes the beat FX switches: spur_aendern fx, the project row follows a live write, undo restores', (t) => {
+  const p0 = lauf(live(), { befehl: 'platz_setzen', platz: 3, typ: 'strudel' }, { befehl: 'strom_spur_neu', strom: 2 });
+  const s = p0.spuren.find((x) => x.art === 'strom');
+  const an = fuehreListeAus(p0, [{ befehl: 'spur_aendern', spur_id: s.id, fx: { 1: true, 3: true } }]);
+  assert.deepEqual(an.projekt.spuren.find((x) => x.art === 'strom').fx, { 1: true, 3: true });
+  assert.deepEqual(an.regler_aenderungen.filter((x) => /\/fx\//.test(x.pfad)), [{ pfad: `spur/${s.nr}/fx/1`, wert: 1 }, { pfad: `spur/${s.nr}/fx/3`, wert: 1 }]);
+  assert.ok(pruefeProjekt(JSON.parse(JSON.stringify(an.projekt))), 'the saved project stays valid');
+  assert.deepEqual(reglerZuBefehl(p0, `spur/${s.nr}/fx/2`, 1).befehl, { befehl: 'spur_aendern', spur_id: s.id, fx: { 2: true } });
+  assert.equal(reglerZuBefehl(an.projekt, `spur/${s.nr}/fx/1`, 1), null, 'already on');
+  const v = new Verlauf(path.join(tmpOrdner(t), 'undo.jsonl'), { jetzt: () => 0, zeitgeber: false });
+  const r = aendere(v, p0, [{ befehl: 'spur_aendern', spur_id: s.id, fx: { 2: true } }], A);
+  assert.deepEqual(zeile(r, `spur/${s.nr}/fx/2`), [{ pfad: `spur/${s.nr}/fx/2`, wert: 1 }]);
+  const u = rueckgaengig(v, r.projekt, { quelle: 'andreas' });
+  assert.deepEqual(zeile(u, `spur/${s.nr}/fx/2`), [{ pfad: `spur/${s.nr}/fx/2`, wert: 0 }]);
+  assert.equal(fehler(p0, { befehl: 'spur_aendern', spur_id: s.id, filter: 0.5 }).grund, 'argument_ungueltig', 'filter stays a loop deck field');
+});

@@ -87,7 +87,9 @@ class MidiStufe {
   void setze_spur(int spur) noexcept;                 // the track number passed to ArrSenke::note
   // queue one input; any order between runs. schluessel: a key stable between play and render (D6), used for chance and random. maske: the scale mask
   // of this input (slice 5: the harmony lane's mask at the input's project beat), 0 = ArrMidiParam::skala_maske.
-  void ein(ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske = 0) noexcept;
+  // frueh (ON only): samples that a role offset (versatz_ms < 0) clamped this note forward to the transport entry; the groove warp and the Humanise key
+  // work on the place the note had BEFORE the clamp (ziel - frueh), so a clamped first hit lands at the entry and not stretched behind it under swing.
+  void ein(ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske = 0, int64_t frueh = 0) noexcept;
   // apply queued inputs with ziel < bis and grid points r (all < bis) in time order; send outputs with ziel < bis; keep the rest
   // g: the groove pairs of this run, read only while p.groove is set and only during this call (nullptr: no pair, no swing)
   void lauf(const ArrMidiParam& p, const MidiRaster& r, int64_t bis, const MidiGroove* g = nullptr) noexcept;
@@ -106,6 +108,7 @@ class MidiStufe {
     ArrSenke* se;
     uint64_t schluessel;
     uint64_t folge;   // arrival order, keeps the sort stable
+    int64_t frueh;    // samples the entry clamp moved this ON forward (0 = not clamped); see ein()
     uint16_t maske;   // scale mask of this input, 0 = ArrMidiParam::skala_maske (slice 5 hands in the lane's mask here)
     uint8_t ton, vel;
     bool an;
@@ -182,6 +185,7 @@ class MidiStufe {
 
   // output bookkeeping per pitch
   ArrSenke* raus_se_[128];
+  int64_t frueh_ = 0;   // frueh of the input ON being applied (pass-through only, 0 otherwise): read by raus_an for the groove place
   int64_t raus_an_t_[128];
   int64_t raus_aus_t_[128];    // pending off: KEIN = none (pass-through, ends with its input), AM_NAECHSTEN, or the sample
   bool klingt_[128];

@@ -62,6 +62,7 @@ The TAKT table gets a stage column, so the panel can say what is stepped. A stag
 | amp_envelope | 127, 0, 51 | RAWLINE Amp, LOWLINE Amp, TAKT Amp |
 | eq | 127, 127, 127 | RAWLINE EQ |
 | pan_steps | 50, 50, 50 | RAWLINE Pan and steps |
+| vox_riser | 124, 124, 64 | Riser sampler (voice riser) |
 
 The hues are spaced so that the families that meet in one controller program differ by at least 51 in one channel; a test checks every Launch Control 3 program of the three voices.
 
@@ -82,3 +83,9 @@ The colour reaches the page through `GET /lernen` for a box that a controller pl
 - **A colour no longer depends on what else is on the page.** The Filter is red everywhere. The price is that two different families can look alike on a small LED; the distance test limits that for the programs that exist.
 - **The page, the LEDs and the housing show the same colour** because all three read `farbe` from `GET /lernen`.
 - **What Andreas sees differently:** the colours of every box of the three voices change once (they are no longer rank colours), and RAWLINE Wave and Filter type are marked `play` in the panel, so the audit and the generated pages count them with the other play controls; the hand-kept RAWLINE controller presets are byte-identical to before and do not change.
+
+## Follow-up
+
+The mixer strips (Sends, Hall, Level of a group, return, master and track) are a machine of box schemas too, with the new family `send` (yellow `[127, 127, 0]`): ADR 050.
+
+The 80 other effect panels and the built-in inserts (`ins/komp`, `ins/eq` ...) are machines of box schemas too, with the new families `dynamics`, `pitch` and `stereo`: ADR 051.

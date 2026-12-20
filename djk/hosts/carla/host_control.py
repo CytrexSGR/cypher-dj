@@ -21,6 +21,7 @@ import sys
 import time
 
 import surge_sound as klang
+import parameter_description as pb
 
 sys.path.insert(0, "/usr/share/carla")
 from carla_backend import BINARY_NATIVE, PLUGIN_HAS_CUSTOM_UI, PLUGIN_LV2, PLUGIN_VST3  # noqa: E402
@@ -614,6 +615,9 @@ class EffektSteuerung:
         self.zaehler = 0
         self.letzter_puls = None
         self.bereiche = {}  # index -> (min, max)
+        self.abbildung = {}  # index -> pb.abbildung_von (a stage list, an integer, a log curve); read at the first call that asks for it, not at load
+        self.abbildung_da = False
+        self.beschrieben = None  # the rows of the `beschreibung` command, read once
 
     def _scheitern(self, grund: str, detail: str) -> dict:
         self.ende, self.grund, self.detail = 2, grund, detail
@@ -699,18 +703,30 @@ class EffektSteuerung:
         """Task 15: see fenster_zeigen."""
         return fenster_zeigen(self.host, an)
 
-    def _aus_norm(self, i: int, x: float) -> float:
-        x = min(max(float(x), 0.0), 1.0)
-        if self.format != "lv2":
-            return x
-        lo, hi = self.bereiche[i]
-        return lo + x * (hi - lo)
+    def _abbildung_lesen(self, h) -> None:
+        """ADR 049: the described mapping of a parameter (stage list, integer, log curve). It is used ONLY when a call asks for it (`abbildung: 1`): everything
+        stored (lanes, modulators, learned knobs, agents) holds positions of the older mapping. Read once, at the first call that asks (not at load)."""
+        if self.abbildung_da:
+            return
+        self.abbildung_da = True
+        try:
+            if self.beschrieben is None:
+                self.beschrieben = pb.beschreibung(h)
+        except (AttributeError, KeyError, TypeError, OSError):
+            self.beschrieben = None   # a host without the description calls (a test double): no described mapping
+            return
+        self.abbildung = pb.abbildungen(self.beschrieben, self.bereiche, self.format == "lv2")
 
-    def _nach_norm(self, i: int, v: float) -> float:
-        if self.format != "lv2":
-            return v
+    def _aus_norm(self, i: int, x: float, neu: bool = False) -> float:
+        x = min(max(float(x), 0.0), 1.0)
         lo, hi = self.bereiche[i]
-        return 0.0 if hi == lo else min(max((v - lo) / (hi - lo), 0.0), 1.0)
+        abb = self.abbildung.get(i) if neu else None
+        return pb.aus_position(abb, lo, hi, x) if abb is not None or self.format == "lv2" else x   # the older mapping: LV2 linear over min..max, others the position
+
+    def _nach_norm(self, i: int, v: float, neu: bool = False) -> float:
+        lo, hi = self.bereiche[i]
+        abb = self.abbildung.get(i) if neu else None
+        return pb.nach_position(abb, lo, hi, v) if abb is not None or self.format == "lv2" else v
 
     def _zustand_passt(self, pfad: str) -> bool:
         """The file's <Info> must describe this plugin: Name, plus Label (VST3) or URI (LV2) and UniqueID where present."""
@@ -735,7 +751,7 @@ class EffektSteuerung:
             art = befehl.get("befehl")
             if art == "lade":
                 return self.lade()
-            if art in ("info", "params", "params_setzen", "aktiv", "latenz", "zustand_holen", "zustand_setzen", "fenster"):
+            if art in ("info", "beschreibung", "texte", "params", "params_setzen", "aktiv", "latenz", "zustand_holen", "zustand_setzen", "fenster"):
                 if self.status != "geladen":
                     return {"ok": False, "fehler": "leer"}
             h = self.host
@@ -749,13 +765,25 @@ class EffektSteuerung:
                                       "vorgabe": r["def"], "einheit": h.get_parameter_info(0, i).get("unit", "")})
                 return {"ok": True, "name": pi["name"], "hersteller": pi["maker"], "audio_ein": ports["ins"],
                         "audio_aus": ports["outs"], "latenz": int(self.latenz_fn()), "parameter": parameter}
+            if art == "beschreibung":  # ADR 049: kind, stages, curve, group, symbol of every parameter (additive to `info`)
+                if self.beschrieben is None:
+                    self.beschrieben = pb.beschreibung(h)
+                return {"ok": True, "parameter": self.beschrieben}
+            if art == "texte":  # the plugin's own text of the current value of the given parameters
+                return {"ok": True, "texte": pb.texte(h, befehl.get("indizes", []))}
             if art == "params":
-                return {"ok": True, "werte": {str(i): self._nach_norm(i, h.get_current_parameter_value(0, i))
+                neu = befehl.get("abbildung") == 1   # ADR 049: the described mapping (stages, curve) instead of the older one
+                if neu:
+                    self._abbildung_lesen(h)
+                return {"ok": True, "werte": {str(i): self._nach_norm(i, h.get_current_parameter_value(0, i), neu)
                                               for i in self.bereiche}}
             if art == "params_setzen":
                 werte = befehl["werte"]
                 if not isinstance(werte, dict):
                     raise ValueError("werte: an object {index: 0..1}")
+                neu = befehl.get("abbildung") == 1   # ADR 049: positions of the described mapping; without the flag the older mapping (stored lanes, learned knobs, agents)
+                if neu:
+                    self._abbildung_lesen(h)
                 setzen = []
                 for k, x in werte.items():  # validate everything first: a rejected batch changes nothing
                     try:
@@ -770,7 +798,7 @@ class EffektSteuerung:
                         x = float("nan")
                     if not math.isfinite(x):
                         return {"ok": False, "fehler": "wert_ungueltig", "index": k}
-                    setzen.append((i, self._aus_norm(i, x)))
+                    setzen.append((i, self._aus_norm(i, x, neu)))
                 for i, v in setzen:
                     h.set_parameter_value(0, i, v)
                 return {"ok": True}

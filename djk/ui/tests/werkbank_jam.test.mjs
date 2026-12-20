@@ -973,3 +973,41 @@ test('E5 Escape and a click beside the list close it; a click inside does not; a
   doc('keydown', { key: 'Escape' }); await ruhe();
   assert.equal(pop(), null, 'Escape closes');
 });
+
+// ----- BACK: the bar field under the take list (POST /proj/jam/zurueck) -----
+const { zurueckTakt, zurueckAntwort } = await import('../public/werkbank/jam_logic.js');
+
+test('zurueckTakt: a whole bar number from 1, nothing else; zurueckAntwort says where it goes back to and when it lands', () => {
+  assert.deepEqual(['3', ' 12 ', '0', '', 'x', '2.5', '-1', null].map(zurueckTakt), [3, 12, null, null, null, null, null, null]);
+  assert.equal(zurueckAntwort({ takt: 5, take: 2, takt_ab: 9 }), 'Back to bar 5 of take 2: lands at bar 9');
+  assert.equal(zurueckAntwort({ takt: 5, take: 2, sofort: true, takt_ab: 7 }), 'Back to bar 5 of take 2: plays now');
+  assert.equal(zurueckAntwort({ takt: 5, take: 2, takt_ab: null, hinweis: 'nothing differs from what plays now' }), 'Back to bar 5 of take 2: nothing differs from what plays now');
+});
+
+test('BACK sits under the take list only when takes exist; a bar and the key send {takt}, the answer is told and the list closes', async () => {
+  bauAufbau({ 'POST /proj/jam/zurueck': { j: { ok: true, takt: 5, take: 3, takt_ab: 9, spuren: ['s1'] } } });
+  await zeigen();
+  knopf().dispatch('click'); await ruhe();
+  const feld = $w('jam-zurueck-takt');
+  assert.ok(feld && $w('jam-zurueck-los').textContent === 'BACK');
+  feld.value = '5';
+  $w('jam-zurueck-los').dispatch('click'); await ruhe();
+  assert.deepEqual(POSTS('/proj/jam/zurueck').map((a) => a.koerper), [{ takt: 5 }]);
+  assert.equal(pop(), null, 'the list closes after the launch');
+  bauAufbau({}, []);
+  await zeigen();
+  knopf().dispatch('click'); await ruhe();
+  assert.equal($w('jam-zurueck-takt'), null, 'no takes: no BACK row');
+});
+
+test('BACK with an empty or wrong bar sends nothing; a refusal of the server is shown and the list stays', async () => {
+  bauAufbau({ 'POST /proj/jam/zurueck': { code: 400, j: { fehler: 'takt_ungueltig', text: 'bar out of the take' } } });
+  await zeigen();
+  knopf().dispatch('click'); await ruhe();
+  $w('jam-zurueck-los').dispatch('click'); await ruhe();
+  assert.equal(POSTS('/proj/jam/zurueck').length, 0);
+  $w('jam-zurueck-takt').value = '99';
+  $w('jam-zurueck-los').dispatch('click'); await ruhe();
+  assert.equal(POSTS('/proj/jam/zurueck').length, 1);
+  assert.ok(pop(), 'a refusal leaves the list open');
+});

@@ -840,6 +840,23 @@
   "sicht": "experte"
  },
  {
+  "id": "programme.graph_render",
+  "gruppe": "programme",
+  "titel": "graph_render program",
+  "hilfe": "The effect graph render program of the riser sampler; without it the installed one is used, else the cargo build of the checkout.",
+  "typ": "programm",
+  "vorgabe": null,
+  "speicher": {
+   "art": "env",
+   "name": "CYPHERDJ_GRAPH_RENDER"
+  },
+  "leser": [
+   "seite"
+  ],
+  "wirkung": "neustart_seite",
+  "sicht": "experte"
+ },
+ {
   "id": "programme.node",
   "gruppe": "programme",
   "titel": "Node program",

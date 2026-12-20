@@ -1,0 +1,77 @@
+{
+ "machine": "fx-texture",
+ "schemas": {
+  "fx-texture.filter": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cutoff": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Corner frequency of the filter; the main tone control, low is dark and closed, high is open"
+    },
+    "reso": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    },
+    "rnd": {
+     "label": "Cutoff random",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "CUTOFF RND",
+     "note": "Random jitter of the cutoff from note to note; adds life and unevenness"
+    }
+   }
+  },
+  "fx-texture.fx": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "pmix": {
+     "label": "Phaser mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "PHASER MIX",
+     "note": "Level of the phaser that is added to the texture"
+    },
+    "dmix": {
+     "label": "Delay mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "DELAY MIX",
+     "note": "Level of the delay that is added to the texture"
+    },
+    "smix": {
+     "label": "Spring reverb mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "SPR REV MIX",
+     "note": "Level of the spring reverb that is added to the texture"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "filter": {
+   "schema": "fx-texture.filter"
+  },
+  "fx": {
+   "schema": "fx-texture.fx"
+  }
+ }
+}

@@ -2,7 +2,8 @@
 import { ScrubZieher } from './scrub.js';
 import { laengeFrames } from './wave.js';
 import { $, $$, deckAnsicht, melde, zustand } from './page_state.js';
-import { exportTaste } from './live_view.js';
+import { exportTaste, holeJson } from './live_view.js';
+import { sichernTaste } from './deck_loop_sichern.js';
 import { uhrKopf } from './loop_rec_view.js';
 import { holeAbschnitte, padTitel } from './deck_abschnitte.js';
 const LOOP_LAENGEN = [1, 2, 4, 8, 16, 32, 64];                      // Plan E9: Loop-Reihe (Beats)
@@ -197,6 +198,7 @@ export function bindeDeckBedienung(n, d) {
     loops.append(m);
   }
   loops.append(exportTaste(n));   // live modules task 4
+  loops.append(sichernTaste(n, holeJson, melde));   // SAVE: the loop into the library (POST /deck/loop/sichern)
   bindeRoll(n, d);
   // Springen in der Übersicht: Klick → Quell-Beat, der Server rastet ein (stehend) bzw. hält die Phase (laufend)
   $('[data-ueber]', d).addEventListener('click', (e) => {

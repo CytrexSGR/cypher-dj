@@ -20,6 +20,7 @@
    "id": "ratesec",
    "title": "RATE",
    "cols": 2,
+   "schema": "fx-chorus.ratesec",
    "controls": [
     {
      "id": "rmode",
@@ -67,6 +68,7 @@
    "id": "voice",
    "title": "VOICE",
    "cols": 2,
+   "schema": "fx-chorus.voice",
    "controls": [
     {
      "id": "depth",
@@ -105,6 +107,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-chorus.outsec",
    "controls": [
     {
      "id": "mix",

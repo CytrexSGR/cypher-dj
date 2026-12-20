@@ -1,0 +1,50 @@
+{
+ "machine": "fx-filter-fahrt",
+ "schemas": {
+  "fx-filter-fahrt.ride": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "start": {
+     "label": "Cutoff start",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF START",
+     "note": "Frequency the filter starts the ride from; the sweep moves away from here"
+    },
+    "depth": {
+     "label": "Ride depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "RIDE DEPTH",
+     "note": "How far the cutoff rides away from its start; larger values sweep across more of the spectrum"
+    },
+    "reso": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    },
+    "hp": {
+     "label": "HP cut",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "HP CUT",
+     "note": "High-pass in front of the filter; raise it to thin out the low end before it is swept"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "ride": {
+   "schema": "fx-filter-fahrt.ride"
+  }
+ }
+}

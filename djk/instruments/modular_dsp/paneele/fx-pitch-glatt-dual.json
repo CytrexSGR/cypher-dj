@@ -36,6 +36,7 @@
    "id": "ina",
    "title": "A IN",
    "cols": 2,
+   "schema": "fx-pitch-glatt-dual.ina",
    "controls": [
     {
      "id": "inputa",
@@ -66,6 +67,7 @@
    "id": "shifta",
    "title": "A SHIFT",
    "cols": 3,
+   "schema": "fx-pitch-glatt-dual.shifta",
    "controls": [
     {
      "id": "modea",
@@ -116,6 +118,7 @@
    "id": "delaysa",
    "title": "A DELAY",
    "cols": 3,
+   "schema": "fx-pitch-glatt-dual.delaysa",
    "controls": [
     {
      "id": "delaya",
@@ -153,6 +156,7 @@
    "id": "fba",
    "title": "A FEEDBACK",
    "cols": 4,
+   "schema": "fx-pitch-glatt-dual.fba",
    "controls": [
     {
      "id": "feedbacka",
@@ -202,6 +206,7 @@
    "id": "outa",
    "title": "A OUT",
    "cols": 3,
+   "schema": "fx-pitch-glatt-dual.outa",
    "controls": [
     {
      "id": "taplevela",
@@ -239,6 +244,7 @@
    "id": "inb",
    "title": "B IN",
    "cols": 2,
+   "schema": "fx-pitch-glatt-dual.ina",
    "controls": [
     {
      "id": "inputb",
@@ -278,6 +284,7 @@
    "id": "shiftb",
    "title": "B SHIFT",
    "cols": 3,
+   "schema": "fx-pitch-glatt-dual.shifta",
    "controls": [
     {
      "id": "modeb",
@@ -346,6 +353,7 @@
    "id": "delaysb",
    "title": "B DELAY",
    "cols": 3,
+   "schema": "fx-pitch-glatt-dual.delaysa",
    "controls": [
     {
      "id": "delayb",
@@ -410,6 +418,7 @@
    "id": "fbb",
    "title": "B FEEDBACK",
    "cols": 4,
+   "schema": "fx-pitch-glatt-dual.fba",
    "controls": [
     {
      "id": "feedbackb",
@@ -495,6 +504,7 @@
    "id": "outb",
    "title": "B OUT",
    "cols": 3,
+   "schema": "fx-pitch-glatt-dual.outa",
    "controls": [
     {
      "id": "taplevelb",
@@ -559,6 +569,7 @@
    "id": "route",
    "title": "ROUTE",
    "cols": 3,
+   "schema": "fx-pitch-glatt-dual.route",
    "controls": [
     {
      "id": "cross",

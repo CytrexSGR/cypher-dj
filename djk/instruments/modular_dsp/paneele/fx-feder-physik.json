@@ -23,6 +23,7 @@
    "id": "tank",
    "title": "TANK",
    "cols": 3,
+   "schema": "fx-feder-physik.tank",
    "controls": [
     {
      "id": "decay",
@@ -90,6 +91,7 @@
    "id": "damp",
    "title": "DAMPING",
    "cols": 3,
+   "schema": "fx-feder-physik.damp",
    "controls": [
     {
      "id": "low",
@@ -127,6 +129,7 @@
    "id": "trem",
    "title": "TREMOLO",
    "cols": 3,
+   "schema": "fx-feder-physik.trem",
    "controls": [
     {
      "id": "depth",
@@ -181,6 +184,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-feder-physik.outsec",
    "controls": [
     {
      "id": "mix",

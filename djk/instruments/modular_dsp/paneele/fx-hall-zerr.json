@@ -23,6 +23,7 @@
    "id": "hall",
    "title": "HALL",
    "cols": 3,
+   "schema": "fx-hall-zerr.hall",
    "controls": [
     {
      "id": "decay",
@@ -86,6 +87,7 @@
    "id": "ton",
    "title": "TONE",
    "cols": 2,
+   "schema": "fx-hall-zerr.ton",
    "controls": [
     {
      "id": "lows",
@@ -133,6 +135,7 @@
    "id": "zerr",
    "title": "TEAR",
    "cols": 2,
+   "schema": "fx-hall-zerr.zerr",
    "controls": [
     {
      "id": "drive",
@@ -160,6 +163,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-hall-zerr.outsec",
    "controls": [
     {
      "id": "mix",

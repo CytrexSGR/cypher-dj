@@ -1,0 +1,159 @@
+{
+ "machine": "fx-rotor",
+ "schemas": {
+  "fx-rotor.speedsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "rotor": {
+     "label": "Rotor Speed",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "ROTOR SPEED",
+     "note": "Speed of the bass rotor; slow is a gentle swirl, fast is a fast tremolo"
+    },
+    "horn": {
+     "label": "Horn Speed",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "HORN SPEED",
+     "note": "Speed of the horn rotor, which carries the highs; faster gives a wilder, fluttering shimmer"
+    },
+    "balance": {
+     "label": "Balance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "BALANCE",
+     "note": "Balance between the horn rotor and the bass rotor; centre is even"
+    }
+   }
+  },
+  "fx-rotor.cabsec": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 9,
+     "short": "TYPE",
+     "note": "Cabinet: Standard is the usual cabinet, Giant is a bigger, slower-sounding one"
+    },
+    "hicut": {
+     "label": "Hicut",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "HICUT",
+     "note": "Rolls the highs off the cabinet; lower it for a darker, more enclosed speaker sound"
+    }
+   }
+  },
+  "fx-rotor.modsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "modamount": {
+     "label": "Mod Amount",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "MOD AMOUNT",
+     "note": "How far the modulation source moves the rotor speed"
+    },
+    "modrate": {
+     "label": "Mod Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "MOD RATE",
+     "note": "Speed of the modulation of the rotor speed"
+    },
+    "modsource": {
+     "label": "Mod Source",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 9,
+     "role": "play",
+     "prio": 8,
+     "short": "MOD SOURCE",
+     "note": "What moves the rotor speed: the choice of the modulation source"
+    }
+   }
+  },
+  "fx-rotor.motionsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "slow": {
+     "label": "Slow",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Slows the rotors down; release it to spin up again"
+    },
+    "brake": {
+     "label": "Brake",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Slows the rotors down to a stop like a lever; release it to spin up again"
+    },
+    "retrigger": {
+     "label": "Retrigger",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Restarts the rotors at every note so each note spins up the same way"
+    }
+   }
+  },
+  "fx-rotor.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "speedsec": {
+   "schema": "fx-rotor.speedsec"
+  },
+  "cabsec": {
+   "schema": "fx-rotor.cabsec"
+  },
+  "modsec": {
+   "schema": "fx-rotor.modsec"
+  },
+  "motionsec": {
+   "schema": "fx-rotor.motionsec"
+  },
+  "outsec": {
+   "schema": "fx-rotor.outsec"
+  }
+ }
+}

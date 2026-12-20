@@ -1,11 +1,11 @@
-// Host learn: the forwarding. A slot row `erz/2|3/bk/<n>` that has a host mapping and moves by CC (/e/hand: first and last event of a gesture, at most 20 Hz in
+// Host learn: the forwarding. A slot row `erz/2|3/bk/<n>` (the kern reports it as `strom/2|3/bk/<n>`) that has a host mapping and moves by CC (/e/hand: first and last event of a gesture, at most 20 Hz in
 // between) moves the host parameter instead of a graph knob. Not while a Baukasten graph is loaded on the channel (then the row belongs to the graph).
 // Surge takes display values: `fahre {name, bis, von, dauer 0.05}`; `von` is ALWAYS sent (without it the wirt reads the whole plug-in state and blocks its loop).
 // RB-338 and other VST3 hosts take the normalised value: `param {name, wert}`. Per parameter at most one command is in flight; what arrives meanwhile
 // replaces the waiting value (the latest wins), so a burst costs the first and the last value only.
 import type { HostBruecke } from '../../http/router.ts';
 import { anzeigeWert, type Parameter } from '../../devices_parameter.ts';
-import { slotKanal, type HostZiel } from './store.ts';
+import { erzSlot, slotKanal, type HostZiel } from './store.ts';
 
 export const FAHRT_DAUER_S = 0.05;   // one hand event interval (20 Hz): the ramp bridges the steps of the throttled stream
 
@@ -51,17 +51,18 @@ export class Weiterleitung {
 
   ereignis(adresse: string, f: Record<string, unknown>): void {
     if (adresse !== '/e/hand' || typeof f.pfad !== 'string') return;
-    const kanal = slotKanal(f.pfad);
-    if (kanal === null) return;
-    const ziel = this.o.ziele()[f.pfad];
+    const pfad = erzSlot(f.pfad);   // the kern reports strom/<n>/bk/<k> (the row the learn table resolved to); the host mapping and the state sit under erz/<n>/bk/<k>
+    const kanal = pfad === null ? null : slotKanal(pfad);
+    if (pfad === null || kanal === null) return;
+    const ziel = this.o.ziele()[pfad];
     if (!ziel) return;
     const wert = Number(f.wert);
     if (!Number.isFinite(wert)) return;
     if ((this.o.geladen()[kanal] ?? '') !== '') return;   // a graph is loaded: the row belongs to its knob
-    const s = this.zustand(f.pfad);
+    const s = this.zustand(pfad);
     if (s.laeuft) { s.neu = klemme(wert); return; }   // coalesce: the running command is followed by the latest value
     s.laeuft = true;
-    void this.lauf(f.pfad, ziel, s, klemme(wert));
+    void this.lauf(pfad, ziel, s, klemme(wert));
   }
 
   private async lauf(pfad: string, ziel: HostZiel, s: Stand, erst: number): Promise<void> {

@@ -1,0 +1,30 @@
+{
+ "format": "cypherdj-panel/2",
+ "geraet": "strudel-verhalten",
+ "title": "Stream behaviour",
+ "layout": { "rows": [["verhalten"], ["strom"]] },
+ "sections": [
+  {
+   "id": "verhalten",
+   "title": "BEHAVIOUR",
+   "cols": 2,
+   "schema": "strudel_verhalten",
+   "controls": [
+    { "id": "an", "type": "switch", "label": "All on", "bind": { "ziel": "modul/strudel/verhalten/an" }, "steps": 2, "display": "select", "role": "play", "prio": 2, "short": "ALL ON", "note": "Switch the whole behaviour layer on or off at once; the settings stay" },
+    { "id": "kopplung", "type": "knob", "label": "Coupling", "bind": { "ziel": "modul/strudel/verhalten/kopplung" }, "format": "percent", "readout": "percent", "steps": 128, "display": "knob", "role": "play", "prio": 1, "short": "COUPLE", "note": "Lock the followers onto the anchor; turn it down over an outro and the groove falls apart" }
+   ]
+  },
+  {
+   "id": "strom",
+   "title": "STREAM {strom}",
+   "cols": 3,
+   "schema": "strudel_verhalten",
+   "stroeme": [1, 2, 3, 5, 6, 7, 9, 10],
+   "controls": [
+    { "id": "an", "type": "switch", "label": "On", "bind": { "ziel": "modul/strudel/{strom}/verhalten/an" }, "steps": 2, "display": "select", "role": "play", "prio": 2, "short": "ON", "note": "Switch this stream's behaviour on or off; off plays the original pattern and keeps the settings" },
+    { "id": "rolle", "type": "selector", "label": "Role", "bind": { "ziel": "modul/strudel/{strom}/verhalten/rolle" }, "options": ["Off", "Anchor", "Follows", "Free"], "steps": 4, "display": "select", "role": "play", "prio": 3, "short": "ROLE", "note": "Off leaves the stream alone, anchor holds the grid, follows locks onto it, free drifts on its own" },
+    { "id": "eigensinn", "type": "knob", "label": "Own way", "bind": { "ziel": "modul/strudel/{strom}/verhalten/eigensinn" }, "format": "percent", "readout": "percent", "steps": 128, "display": "knob", "role": "setup", "note": "How far the stream drifts from the others when it is not locked; a little makes it breathe, a lot makes it wander" }
+   ]
+  }
+ ]
+}

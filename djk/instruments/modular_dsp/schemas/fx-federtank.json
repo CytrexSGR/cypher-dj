@@ -1,0 +1,69 @@
+{
+ "machine": "fx-federtank",
+ "schemas": {
+  "fx-federtank.tank": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    }
+   }
+  },
+  "fx-federtank.spring": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "spannung": {
+     "label": "Tension",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "TENSION",
+     "note": "Tension of the springs; tight springs ring higher and shorter, loose ones are deeper and longer"
+    },
+    "federn": {
+     "label": "Springs",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "SPRINGS",
+     "note": "Number of springs in the tank; more springs make a denser, more complex splash"
+    },
+    "hoch": {
+     "label": "Damp",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "DAMP",
+     "note": "Rolls the highs off the tail as it decays; more damping sounds darker and softer"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "tank": {
+   "schema": "fx-federtank.tank"
+  },
+  "spring": {
+   "schema": "fx-federtank.spring"
+  }
+ }
+}

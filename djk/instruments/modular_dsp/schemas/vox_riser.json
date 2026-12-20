@@ -1,0 +1,58 @@
+{
+ "id": "vox_riser",
+ "title": "Voice riser",
+ "colour": [124, 124, 64],
+ "elements": {
+  "menge": {
+   "label": "Amount",
+   "kind": "continuous",
+   "format": "percent",
+   "role": "play",
+   "prio": 1,
+   "short": "AMOUNT",
+   "note": "Pre-Verb: swell length 0.5 to 5 s; Reverse Echo: 2 to 14 repeats on the grid"
+  },
+  "art": {
+   "label": "Type",
+   "kind": "stages",
+   "display": "select",
+   "steps": 2,
+   "note": "Pre-Verb swells a reversed room in front of the word; Reverse Echo builds reversed repeats on the grid"
+  },
+  "charakter": {
+   "label": "Character",
+   "kind": "stages",
+   "display": "select",
+   "steps": 3,
+   "note": "Full keeps the whole word; Narrow thins it to a band that tightens; Wide spreads it with a chorus"
+  },
+  "bewegung": {
+   "label": "Motion",
+   "kind": "switch",
+   "note": "Adds a tremolo that runs on the tempo and speeds up towards the word"
+  },
+  "raster": {
+   "label": "Grid",
+   "kind": "stages",
+   "display": "select",
+   "steps": 6,
+   "note": "Spacing of the Reverse Echo repeats, from 1/2 down to 1/64; shorter steps sound denser"
+  },
+  "gefuehl": {
+   "label": "Feel",
+   "kind": "stages",
+   "display": "select",
+   "steps": 3,
+   "note": "Straight keeps the grid even; Dotted lengthens each step by half; Triplet divides it in three"
+  },
+  "mix": {
+   "label": "Mix",
+   "kind": "continuous",
+   "format": "percent",
+   "role": "play",
+   "prio": 2,
+   "short": "MIX",
+   "note": "Level of the riser against the word; raise it until the build is felt before the word lands"
+  }
+ }
+}

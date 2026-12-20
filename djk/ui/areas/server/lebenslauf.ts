@@ -52,6 +52,8 @@ export async function starte(this: Oberflaeche): Promise<void> {
   // otherwise running n/4 generators would see "missing = 4" and flip to 4 in between; if the reopen fails, projektWiederOeffnen makes the call.
   if (gemerkt === null) this.meldeTaktart();
   this.spurenLaden();   // Studio S6 F2
+  this.schwarmLaden();   // pattern swarm: resumes at its next boundary
+  this.verhaltenLaden();   // channel behaviour layer: settings and phases, resumes when it was on
   this.ladeAktiveLoops();   // gemerkter Deck-Loop von vor dem Neustart
   this.graphGedaechtnis.lade();   // t_383b9499: the instrument graphs of before a deliberate stop (restored at the first word of the kern)
   this.ladeNeustartStand();   // t_7f487235: FX, Boxen, Graphen und ihre Besitzer von vor dem Neustart
@@ -229,6 +231,8 @@ export async function stoppe(this: Oberflaeche): Promise<void> {
   await this.proj.sitzung.beende();   // plan 1.11 D8: the plugin states first (at most 3 s)
   this.proj.sitzung.schliesse();   // D1 S2: ausstehenden Mixer-Eintrag schreiben, Projekt-Sperre frei
   for (const l of this.spuren.values()) for (const t of l.timer) clearTimeout(t);
+  if (this.verhalten.timer) { clearInterval(this.verhalten.timer); this.verhalten.timer = null; }   // the state file stays
+  if (this.schwarm?.timer) { clearInterval(this.schwarm.timer); this.schwarm.timer = null; }   // the state file stays: a restart resumes the swarm
   for (const s of this.stroeme) s.end();
   for (const t of this.wartend.values()) clearTimeout(t);
   if (this.ohrTakt) { clearInterval(this.ohrTakt); this.ohrTakt = null; }

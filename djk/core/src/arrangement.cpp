@@ -51,15 +51,25 @@ void Arrangement::fx_einheit_setze(int einheit, int art, double beats, float wet
 
 // Loop lane strip K3: the slots follow the track identity (kennung) among the tracks with cells, like the launcher: the order of the tracks may change, a slot (and so its tail) stays with its track. A slot that
 // changes hands, or loses its track, closes its inputs and is cleared if it still rings (callback thread, rare).
+// A strom track (a Strudel stream, no cells, no kennung) holds a slot too: its identity is the stream number, so the slot stays with the stream when the track moves. The two identities cannot meet: a kennung is a
+// 64 bit hash, the stream identity carries the tag STROM_KENNUNG_TAG in its high bytes.
 void Arrangement::fx_slots_tauschen(const ArrSnapshot* neu) noexcept {
   int8_t neu_slot[ARR_SPUREN];
   bool belegt[ARR_FX_POOL] = {};
   for (int8_t& s : neu_slot) s = -1;
-  const auto launcher = [&](int i) { return neu && neu->spur[i].n_zellen > 0 && neu->spur[i].kennung != 0; };
+  constexpr uint64_t STROM_KENNUNG_TAG = 0x5354524f4d000000ull;   // "STROM" in the high bytes, the stream number (1..16) in the low byte
+  const auto ident = [&](int i) -> uint64_t {   // 0 = the track holds no slot
+    if (!neu) return 0;
+    const ArrSpur& sp = neu->spur[i];
+    if (sp.n_zellen > 0 && sp.kennung != 0) return sp.kennung;
+    if (sp.art == ArrArt::strom && sp.strom >= 1) return STROM_KENNUNG_TAG + static_cast<uint64_t>(sp.strom);
+    return 0;
+  };
+  const auto launcher = [&](int i) { return ident(i) != 0; };
   for (int i = 0; i < ARR_SPUREN; ++i) {
     if (!launcher(i)) continue;
     for (int s = 0; s < ARR_FX_POOL; ++s)
-      if (!belegt[s] && fx_slot_kennung_[s] == neu->spur[i].kennung) {
+      if (!belegt[s] && fx_slot_kennung_[s] == ident(i)) {
         neu_slot[i] = static_cast<int8_t>(s);
         belegt[s] = true;
         break;
@@ -75,7 +85,7 @@ void Arrangement::fx_slots_tauschen(const ArrSnapshot* neu) noexcept {
     if (best < 0) break;   // more launcher tracks than slots: the rest plays dry
     belegt[best] = true;
     neu_slot[i] = static_cast<int8_t>(best);
-    fx_slot_kennung_[best] = neu->spur[i].kennung;
+    fx_slot_kennung_[best] = ident(i);
     for (int u = 0; u < ARR_FX_EINHEITEN; ++u) {   // a new owner: input closed, the old tail does not leak into the new track
       cdj::BeatFx& b = fx_pool_[u * ARR_FX_POOL + best];
       fx_auf_[u][best] = false;

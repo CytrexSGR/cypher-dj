@@ -1,0 +1,237 @@
+{
+ "machine": "fx-werkbank",
+ "schemas": {
+  "fx-werkbank.delay": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "d1": {
+     "label": "Time",
+     "kind": "continuous",
+     "note": "Delay or effect time; short values thicken the sound, longer ones become distinct repeats"
+    },
+    "fb1": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  },
+  "fx-werkbank.pitch": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "p1": {
+     "label": "Shift",
+     "kind": "continuous",
+     "note": "Pitch shift in semitones; whole steps make intervals, small values detune"
+    },
+    "pd1": {
+     "label": "Delay",
+     "kind": "continuous",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    }
+   }
+  },
+  "fx-werkbank.filter1": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "f1t": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "role": "play",
+     "prio": 9,
+     "short": "FILT1 TYPE",
+     "note": "Type of this stage; each setting changes the character of the effect"
+    },
+    "f1": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Cutoff or centre frequency of this filter"
+    },
+    "fq": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of this band; high Q is narrow and surgical, low Q is broad and gentle"
+    }
+   }
+  },
+  "fx-werkbank.filter2": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "f2t": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "role": "play",
+     "prio": 10,
+     "short": "TYPE",
+     "note": "Type of this stage; each setting changes the character of the effect"
+    },
+    "f2": {
+     "label": "Frequency",
+     "kind": "continuous",
+     "note": "Cutoff or centre frequency of this filter"
+    }
+   }
+  },
+  "fx-werkbank.route": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "route": {
+     "label": "Routing",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "How the two filters are wired: in series, or split so each gets a half of the signal"
+    },
+    "hc": {
+     "label": "High Cut",
+     "kind": "continuous",
+     "note": "Rolls the highs off the sound from this frequency down; lower it for a darker result"
+    }
+   }
+  },
+  "fx-werkbank.mod": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lrate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RATE",
+     "note": "Speed of the modulation; slow is a gentle drift, fast is a shimmer or vibrato"
+    },
+    "ldepth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "note": "How far the modulation moves the sound; zero is static, high values sweep widely"
+    },
+    "amod": {
+     "label": "Amp Mod",
+     "kind": "continuous",
+     "note": "How far the LFO also moves the level, so the movement is heard as pulse as well as colour"
+    }
+   }
+  },
+  "fx-werkbank.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "in": {
+     "label": "In",
+     "kind": "continuous",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "out": {
+     "label": "Out",
+     "kind": "continuous",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "delay1": {
+   "schema": "fx-werkbank.delay",
+   "override": {
+    "d1": {
+     "role": "play",
+     "prio": 2,
+     "short": "TIME 1"
+    }
+   }
+  },
+  "delay2": {
+   "schema": "fx-werkbank.delay",
+   "override": {
+    "d1": {
+     "knob": "d2",
+     "role": "play",
+     "prio": 3,
+     "short": "TIME 2"
+    },
+    "fb1": {
+     "knob": "fb2"
+    }
+   }
+  },
+  "pitch1": {
+   "schema": "fx-werkbank.pitch",
+   "override": {
+    "p1": {
+     "role": "play",
+     "prio": 7,
+     "short": "SHIFT 1"
+    },
+    "pd1": {
+     "role": "play",
+     "prio": 4,
+     "short": "DELAY 1"
+    }
+   }
+  },
+  "pitch2": {
+   "schema": "fx-werkbank.pitch",
+   "override": {
+    "p1": {
+     "knob": "p2",
+     "role": "play",
+     "prio": 8,
+     "short": "SHIFT 2"
+    },
+    "pd1": {
+     "knob": "pd2",
+     "role": "play",
+     "prio": 5,
+     "short": "DELAY 2"
+    }
+   }
+  },
+  "filter1": {
+   "schema": "fx-werkbank.filter1"
+  },
+  "filter2": {
+   "schema": "fx-werkbank.filter2"
+  },
+  "route": {
+   "schema": "fx-werkbank.route"
+  },
+  "mod": {
+   "schema": "fx-werkbank.mod"
+  },
+  "outsec": {
+   "schema": "fx-werkbank.outsec"
+  }
+ }
+}

@@ -847,3 +847,25 @@ test('zufall and mutiere write one cell each (slim answer, one undo step each, l
   assert.equal(fehler(await z.bereich.mutiere({ platz: 1, spur: 1, slot: 4, seed: 1 }, 'andreas')), 'muster_leer');
   assert.equal(fehler(await z.bereich.zufall({ platz: 1, spur: 2, slot: 1, seed: 1, modus: 'alles' }, 'andreas')), 'argument_ungueltig');
 });
+
+test('neu and modul with ersetzen swap the machine of a place in ONE undo step; without it a machine place is still platz_belegt; the old patterns are boxed', async (t) => {
+  const z = await aufbau(t);
+  await z.neu(1, 'rb338');
+  await z.zelle(1, 1, 1);
+  const alt = z.projekt().gruppen.find((x) => x.maschine).id;
+  assert.equal(fehler(await z.bereich.neu({ platz: 1, typ: 'takt16' }, 'andreas')), 'platz_belegt');
+  assert.equal(fehler(await z.bereich.neu({ platz: 1, typ: 'takt16', ersetzen: 'ja' }, 'andreas')), 'argument_ungueltig');
+  const vor = (await z.s.verlaufListe()).j.length;
+  const a = await z.bereich.neu({ platz: 1, typ: 'takt16', ersetzen: true }, 'andreas');
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  const maschinen = () => z.projekt().gruppen.filter((x) => x.maschine);
+  assert.deepEqual(maschinen().map((g) => g.maschine.typ), ['takt16']);
+  assert.ok(!z.projekt().gruppen.some((g) => g.id === alt), 'the old machine is gone, not parked');
+  assert.equal((await z.s.verlaufListe()).j.length, vor + 1, 'one undo step for the whole swap');
+  const u = await z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas');
+  assert.equal(u.code, 200);
+  assert.deepEqual(maschinen().map((g) => [g.id, g.maschine.typ]), [[alt, 'rb338']], 'one undo brings the old machine back');
+  // an empty place: ersetzen changes nothing
+  const b = await z.bereich.neu({ platz: 2, typ: 'rb338', ersetzen: true }, 'andreas');
+  assert.equal(b.code, 200, JSON.stringify(b.j));
+});

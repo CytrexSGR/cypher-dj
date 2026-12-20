@@ -3,13 +3,13 @@
 //   Space play / stop · → ↓ next · ← ↑ previous · 1 keep · 2 rework · 3 discard (the next one starts at once) · U take the verdict back · N note, Enter saves it with the verdict · Esc close
 // U on the shown preset takes ITS verdict back and stays on it; right after a verdict the shown preset is already the next one, so U then takes back the LAST verdict and jumps to that preset.
 // A click on a place of the queue chips jumps there.
-import { karteHtml, ausgangHtml, tasteAktion, notizTaste, notizUrteil, startKoerper, URTEIL_TEXT } from './hoerbank_logic.js';
+import { karteHtml, ausgangHtml, tasteAktion, notizTaste, notizUrteil, startKoerper, befoerdertText, URTEIL_TEXT } from './hoerbank_logic.js';
 
 const API = '/presets/hoerbank';
 const FEHLER = (r) => r.j?.text || r.j?.fehler || `The request failed (${r.code || 'no connection'})`;
 
-/** Opens the bench for `ids`. host = {holen(pfad), senden(pfad, daten)} answering {code, j}. Returns {schliesse, taste, notizTaste, stand, element}. */
-export function oeffneHoerbank(host, { ids, nurUngehoert = false, ausgang, doc = globalThis.document, pollMs = 800, beiZu = () => {} } = {}) {
+/** Opens the bench for `ids`. anhaengen: a bench that is already running (the hand queued drafts on it) is joined as it is; only without one the bench starts with `ids`. host = {holen(pfad), senden(pfad, daten)} answering {code, j}. Returns {schliesse, taste, notizTaste, stand, element}. */
+export function oeffneHoerbank(host, { ids, nurUngehoert = false, anhaengen = false, ausgang, doc = globalThis.document, pollMs = 800, beiZu = () => {} } = {}) {
   const mk = (tag, klasse, text) => { const e = doc.createElement(tag); e.className = klasse; if (text !== undefined) e.textContent = text; return e; };
   const huelle = mk('div', 'hb-huelle'), dlg = mk('div', 'hb');
   dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'Listening bench');
@@ -23,9 +23,9 @@ export function oeffneHoerbank(host, { ids, nurUngehoert = false, ausgang, doc =
   const tasten = mk('div', 'hb-tasten', 'Space play/stop · ← → previous/next · 1 keep · 2 rework · 3 discard · U take back · N note · Esc close');
   dlg.append(kopf, karte, notizZeile, tasten); huelle.append(dlg);
 
-  const z = { s: null, zuletzt: null, gewaehlt: null, notizOffen: false, fehler: '', busy: false, offen: true, zeit: null, vorher: doc.activeElement };
+  const z = { s: null, zuletzt: null, gewaehlt: null, notizOffen: false, fehler: '', hinweis: '', busy: false, offen: true, zeit: null, vorher: doc.activeElement };
   const zeige = () => {
-    karte.innerHTML = karteHtml(z.s, { gewaehlt: z.gewaehlt, notizOffen: z.notizOffen, fehler: z.fehler, busy: z.busy });
+    karte.innerHTML = karteHtml(z.s, { gewaehlt: z.gewaehlt, notizOffen: z.notizOffen, fehler: z.fehler, hinweis: z.hinweis, busy: z.busy });
     ausgangFeld.innerHTML = ausgangHtml(z.s);
     if (z.notizOffen) notizHinweis.textContent = `Enter saves the note as ${URTEIL_TEXT[notizUrteil(z.s, z.gewaehlt)]} and goes on · 1 2 3 pick another verdict · Esc cancels`;
   };
@@ -42,8 +42,10 @@ export function oeffneHoerbank(host, { ids, nurUngehoert = false, ausgang, doc =
     z.busy = true; z.gewaehlt = null; schliesseNotiz(); zeige();
     const id = z.s.aktuell.id, platz = z.s.index;   // the server refuses the verdict when it has moved on since this card was drawn (a key pressed right after an arrow)
     try {
+      z.hinweis = '';
       const r = await aktion('urteil', { urteil: v, id, ...(notiz === '' ? {} : { notiz }) });
-      if (r.code === 200 && r.j?.ok !== false && r.j?.grund == null) z.zuletzt = { id, index: platz };   // U can take this one back although the card has moved on
+      z.hinweis = befoerdertText(r.j);
+      if (r.code === 200 && r.j?.ok !== false && r.j?.grund == null) z.zuletzt = { id: r.j?.befoerdert?.nach ?? id, index: platz };   // U can take this one back although the card has moved on (a kept draft: the verdict now sits on the new library preset)
       if (r.j?.grund === 'preset_gewechselt') { z.fehler = ''; const g = await host.holen(`${API}/stand`); if (z.offen && g.code === 200) z.s = g.j; }
     } finally { z.busy = false; zeige(); }
   }
@@ -146,7 +148,8 @@ export function oeffneHoerbank(host, { ids, nurUngehoert = false, ausgang, doc =
   zeige();
 
   (async () => {
-    const r = await host.senden(`${API}/start`, { ...startKoerper(ids, nurUngehoert), ...(ausgang ? { ausgang } : {}) });
+    let r = anhaengen ? await host.holen(`${API}/stand`) : null;
+    if (!(r && r.code === 200 && r.j?.aktiv === true)) r = await host.senden(`${API}/start`, { ...startKoerper(ids, nurUngehoert), ...(ausgang ? { ausgang } : {}) });
     if (!z.offen) return;
     if (r.code === 200 && r.j?.ok !== false) { z.s = r.j; zeige(); }
     else { z.fehler = FEHLER(r); zeige(); return; }

@@ -1,0 +1,17 @@
+/* NEXT TRACK window at a deck (connection_view.js): placement and sizing only. Keys and chips come from the bedien masters (key.css, chip.css). */
+.an-fenster { position: fixed; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: min(520px, calc(100vw - 16px));
+  max-height: calc(100vh - 90px); overflow: auto; padding: 8px 10px; font-size: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .5); }
+.an-fenster[hidden] { display: none; }   /* the flex display above beats the hidden attribute */
+.an-fenster p, .an-fenster ul { margin: 0; padding: 0; }
+.an-kopf { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-kopf:empty { display: none; }
+.an-liste { list-style: none; display: flex; flex-direction: column; max-height: 50vh; overflow: auto; }
+.an-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid var(--line); }
+.an-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.an-meta { color: var(--dim); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.an-leer { color: var(--dim); padding: 6px 0; }
+.an-meldung { line-height: 1.35; }
+.an-meldung:empty { display: none; }
+.an-meldung.fehler { color: var(--warn); }
+@media (max-width: 600px) { .an-zeile { grid-template-columns: minmax(0, 1fr) auto; } .an-meta { grid-column: 1 / -1; } }

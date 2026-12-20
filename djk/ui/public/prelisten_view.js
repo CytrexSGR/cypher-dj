@@ -11,7 +11,7 @@ const VORHOER_TEXT = { kein_kopfhoerer: 'Headphones not connected — plug in th
 export const hoerId = (t) => t.sha ?? t.material_id;                  // Listen-Zeilen tragen bei Tracks nur material_id (Review S7 m3)
 export function zeigeHoert() {
   const t = stz.treffer[stz.wahl];
-  for (const b of $$('.st-vorhoeren')) { const an = !!t && stz.hoert === hoerId(t); b.textContent = an ? '■' : '▶'; b.classList.toggle('an', an); }
+  for (const b of $$('.st-vorhoeren')) { const an = !!t && stz.hoert === hoerId(t); b.textContent = an ? '■' : '▶'; b.classList.toggle('an', an); b.classList.toggle('im-takt', an && Date.now() < (stz.imTaktBis ?? 0)); }
 }
 let vorhoerNr = 0;                                             // Laufnummer je Anfrage (Review S7 B1): eine überholte Antwort fasst weder Poll noch Zustand der neuesten an
 export async function vorhoeren(t) {
@@ -19,7 +19,7 @@ export async function vorhoeren(t) {
   const nr = ++vorhoerNr;
   stz.wartet = hoerId(t);                                      // F1: bis zur Antwort gilt die Anfrage in der Luft als „aktiv“, ↓ lenkt sie um
   let r;
-  try { r = await postJson('/vorhoeren', t.sha ? { sha: t.sha } : { mid: t.material_id }); }
+  try { r = await postJson('/vorhoeren', { ...(t.sha ? { sha: t.sha } : { mid: t.material_id }), ...(t.typ === 'loop' ? { im_takt: true } : {}) }); }
   catch (e) { if (nr === vorhoerNr) { stz.wartet = null; melde(`Preview: ${e.message}`, true); } return; }
   if (nr !== vorhoerNr) return;
   stz.wartet = null;
@@ -27,7 +27,10 @@ export async function vorhoeren(t) {
     clearInterval(vorhoerUhr); stz.hoert = null; zeigeHoert();
     return melde(VORHOER_TEXT[r.j.fehler] ?? (r.j.fehler?.startsWith('format:') ? `Cannot play this file (${r.j.fehler.slice(8)})` : `Preview: ${r.j.fehler}`), true);
   }
-  stz.hoert = hoerId(t); zeigeHoert();
+  stz.hoert = hoerId(t);
+  stz.imTaktBis = r.j.im_takt?.in_ms ? Date.now() + r.j.im_takt.in_ms : 0;   // B5: a loop starts on the next bar; the button pulses until then
+  zeigeHoert();
+  if (stz.imTaktBis) setTimeout(zeigeHoert, r.j.im_takt.in_ms + 20);
   if (r.j.gekuerzt) melde('Long file: the preview covers the first 30 minutes only', false);
   clearInterval(vorhoerUhr);
   vorhoerUhr = setInterval(async () => {
@@ -46,7 +49,7 @@ export function vorhoerKnoepfe(t) {
   const sp = el('span', 'st-vorhoer-knoepfe');
   const mk = (text, titel, f, klasse = '') => { const b = el('button', `laden tb tb-klein ${klasse}`.trim(), text); b.title = titel; b.addEventListener('click', (e) => { e.stopPropagation(); f(); }); sp.append(b); return b; };
   mk('◀◀', 'Jump back (←)', () => { if (stz.hoert) vorhoerenSpringe(-1); });
-  mk('▶', 'Preview on headphones (Space)', () => (stz.hoert === hoerId(t) ? vorhoerenStopp() : vorhoeren(t)), 'st-vorhoeren');
+  mk('▶', t.typ === 'loop' ? 'Preview on headphones (Space). A loop starts on the next bar line.' : 'Preview on headphones (Space)', () => (stz.hoert === hoerId(t) ? vorhoerenStopp() : vorhoeren(t)), 'st-vorhoeren');
   mk('▶▶', 'Jump forward (→)', () => { if (stz.hoert) vorhoerenSpringe(1); });
   return sp;
 }

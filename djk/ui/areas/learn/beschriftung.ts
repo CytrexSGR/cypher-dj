@@ -9,12 +9,14 @@ import { alleInserts, alleRacks } from '../../project/model_ids.ts';
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
 import { KOPF, EQ_BAND_PARAMETER } from '../../public/production/inserts.js';
 import { rackName } from '../rack/lernziel.ts';
+import { riserName } from '../lernziele/riser.ts';
 import { aufnahmeName, blendName } from './targets.ts';
 
 type Kontext = Pick<BereichKontext, 'baukasten' | 'projekt'>;
 const RACK_MAKRO = /^rack\/([1-9][0-9]?)\/m([1-4])$/;
 const INS_ZEILE = /^ins\/([a-z]+)\/([1-9][0-9]*)\/(.+)$/;
 const GRP_ZEILE = /^grp\/([1-9][0-9]*)\/(fader|send\/([1-9][0-9]*))$/;
+const SPUR_STREIFEN = /^spur\/([1-9][0-9]*)\/(fader|send\/([1-9][0-9]*))$/;   // a project track's strip row, by the track NUMBER (spur/<nr>/bk/<k> is the slot's knob, SPUR_KNOPF)
 const RET_ZEILE = /^ret\/([1-9][0-9]*)\/(fader|hall\/(pre|groesse|decay|tief|highcut|fahne))$/;
 const HALL_NAME: Readonly<Record<string, string>> = {
   pre: 'Pre-delay', groesse: 'Size', decay: 'Decay', tief: 'Low decay', highcut: 'High cut', fahne: 'Level',
@@ -86,6 +88,18 @@ export function graphUndKnopf(ctx: Kontext, pfad: string): { graph: string; knop
   return graph ? { graph, knopf: m[2] } : null;
 }
 
+const INS_BK_KNOPF = /^ins\/bk\/([1-9][0-9]*)\/k([1-9][0-9]*)$/;
+/** The graph and knob number a knob row of a Baukasten effect stage ins/bk/<slot>/k<n> points at (the graph of the stage on that slot of the open project), or null. Apart from
+ *  graphUndKnopf on purpose: the value and the text of such a row come from the stage (insertZeileVon), only the box and its colour come from the panel of the graph. */
+export function stufeGraphUndKnopf(ctx: Pick<BereichKontext, 'projekt'>, pfad: string): { graph: string; knopf: string } | null {
+  const m = INS_BK_KNOPF.exec(pfad);
+  if (!m) return null;
+  let projekt = null;
+  try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
+  const x = projekt ? alleInserts(projekt).find((i) => i.insert.art === 'bk' && i.insert.slot === Number(m[1])) : undefined;
+  return x?.insert.graph ? { graph: x.insert.graph, knopf: m[2] } : null;
+}
+
 /**
  * The knob name of `pfad` (<kanal>/bk/<n>) from the graph loaded on that channel; null for any other path or when no graph or name is known.
  * For spur/<slot>/bk/<k>: "<knob name> (<track name>)" from the project track on that slot.
@@ -109,7 +123,7 @@ export function knopfName(ctx: Kontext, pfad: string): string | null {
 
 /** What a learned target is called on a controller display: "<channel> <knob name>" for a graph knob with a name ("<track name> <knob name>" for a track knob), else the path. */
 export function beschriftung(ctx: Kontext, pfad: string): string {
-  const b = blendName(pfad) ?? aufnahmeName(pfad) ?? rackName(pfad);
+  const b = blendName(pfad) ?? aufnahmeName(pfad) ?? rackName(pfad) ?? riserName(pfad);
   if (b) return b;
   const sz = streifenZeileVon(ctx, pfad);
   if (sz) return `${sz.strang} ${sz.label}`;
@@ -127,10 +141,10 @@ export function beschriftung(ctx: Kontext, pfad: string): string {
 /** What a controller display shows for a learned target (it holds 18 characters): a knob of a graph by its parameter name alone ("Cutoff", the graph name
  *  would eat most of the 18); every other row keeps a short owner first ("G1 Level", "R2 Level", "Master Level", "T5 Cutoff"), so rows of different
  *  strips, tracks or racks do not read the same. A knob row of a Baukasten track gets the owner "T<nr>" too, unless its track is the card in front of the place
- *  (`vorn`: the base of that card, "spur/<slot>/bk/"; null or absent: no card in front, so every track row carries its owner). null where the target has no
+ *  (`vorn`: the base of that card, "spur/<slot>/bk/"; any other base, such as the track strip "spur/<nr>/" which counts tracks by number, is no card of a slot; null or absent: no card in front, so every track row carries its owner). null where the target has no
  *  such name (the path stays the text). */
 export function anzeigeName(ctx: Kontext, pfad: string, vorn: string | null = null): string | null {
-  if (blendName(pfad) || aufnahmeName(pfad) || rackName(pfad)) return null;
+  if (blendName(pfad) || aufnahmeName(pfad) || rackName(pfad) || riserName(pfad)) return null;
   const sz = streifenZeileVon(ctx, pfad);
   if (sz) return mitBesitzer(sz.kurz, sz.label);
   const r = rackMakroVon(ctx, pfad);
@@ -138,7 +152,7 @@ export function anzeigeName(ctx: Kontext, pfad: string, vorn: string | null = nu
   const iz = insertZeileVon(ctx, pfad);
   if (iz) return mitBesitzer(iz.kurz, insertAnzeige(iz));
   const s = spurKnopf(ctx, pfad);
-  if (s) return vorn !== null && pfad.startsWith(vorn) ? s.knopf : mitBesitzer(`T${s.nr}`, s.knopf);
+  if (s) return vorn !== null && vorn.endsWith('/bk/') && pfad.startsWith(vorn) ? s.knopf : mitBesitzer(`T${s.nr}`, s.knopf);
   return /^(.+)\/bk\/\d+$/.test(pfad) && !SPUR_KNOPF.test(pfad) ? knopfName(ctx, pfad) : null;
 }
 
@@ -183,7 +197,7 @@ export function insertZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: strin
  * grp/<n>/send/<r> (dB), ret/<n>/fader (dB), ret/<n>/hall/<field> (0..1), pm/fader (dB). `db` rows are the core's fader curve (`dbZuX` in value.ts).
  */
 export function streifenZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: string): { strang: string; kurz: string; label: string; wert: number; db: boolean } | null {
-  const g = GRP_ZEILE.exec(pfad), r = RET_ZEILE.exec(pfad), master = pfad === 'pm/fader';
+  const g = GRP_ZEILE.exec(pfad) ?? SPUR_STREIFEN.exec(pfad), r = RET_ZEILE.exec(pfad), master = pfad === 'pm/fader';
   if (!g && !r && !master) return null;
   let projekt = null;
   try { projekt = ctx.projekt?.() ?? null; } catch { /* no project known */ }
@@ -195,12 +209,14 @@ export function streifenZeileVon(ctx: Pick<BereichKontext, 'projekt'>, pfad: str
   };
   if (master) return { strang: 'Master', kurz: 'Master', label: 'Level', wert: zahl(projekt.master?.fader_db, 0), db: true };
   if (g) {
-    const grp = (projekt.gruppen ?? []).find((x) => x.nr === Number(g[1]));
+    const spur = pfad.startsWith('spur/');   // a track and a group have the same rows (fader, a send per return): one rule, the owner is "T<nr>" or "G<nr>"
+    const grp = spur ? projekt.spuren.find((x) => x.nr === Number(g[1])) : (projekt.gruppen ?? []).find((x) => x.nr === Number(g[1]));
     if (!grp) return null;
-    if (g[2] === 'fader') return { strang: grp.name, kurz: `G${grp.nr}`, label: 'Level', wert: zahl(grp.fader_db, 0), db: true };
+    const kurz = `${spur ? 'T' : 'G'}${grp.nr}`;
+    if (g[2] === 'fader') return { strang: grp.name, kurz, label: 'Level', wert: zahl(grp.fader_db, 0), db: true };
     const db = sendDb(grp.sends, Number(g[3]));
     const ret = (projekt.returns ?? []).find((x) => x.nr === Number(g[3]));
-    return db === null || !ret ? null : { strang: grp.name, kurz: `G${grp.nr}`, label: `Send ${ret.name}`, wert: db, db: true };
+    return db === null || !ret ? null : { strang: grp.name, kurz, label: `Send ${ret.name}`, wert: db, db: true };
   }
   const ret = (projekt.returns ?? []).find((x) => x.nr === Number(r![1]));
   if (!ret) return null;

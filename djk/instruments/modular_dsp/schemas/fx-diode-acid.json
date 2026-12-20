@@ -1,0 +1,42 @@
+{
+ "machine": "fx-diode-acid",
+ "schemas": {
+  "fx-diode-acid.filter": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cutoff": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Corner frequency of the filter; the main tone control, low is dark and closed, high is open"
+    },
+    "reso": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    },
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "DRIVE",
+     "note": "How hard the signal is pushed into the distortion; more drive adds harmonics and compression"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "filter": {
+   "schema": "fx-diode-acid.filter"
+  }
+ }
+}

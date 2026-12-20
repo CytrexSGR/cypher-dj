@@ -52,6 +52,7 @@ and start. A neutral start gives you no measure for the next decision.
 | the groove machines as the sound source: acid with slide and accent (RAWLINE), a mono sub line (LOWLINE), a 16-track drum box (TAKT-16), polymeter by cell length, a drawn or mutated pattern | `references/machines.md` N1 |
 | the eight streams are taken and a part still has to play: merge, SEQ deck, loop deck, session rows | `references/machines.md` N2 |
 | a track that goes out as a release: how it ends, the tail, the loudness posture | `references/arrangement.md` A23 |
+| lock a groove in over an intro or let it fall apart over an outro with the coupling knob | `references/arrangement.md` A24 |
 | a named instrument for a job (a reese, a jittering pad, a plucked string, a wavetable lead, a sampled piano) | `references/sound.md` K23 |
 | choosing and shaping a sound (patch, envelope, filter, saturation) | `references/sound.md` |
 | which of the newer instruments and effects fits a sound (resynthesis, FM, grains, reverbs, EQs, detune), or a dub chord found by ear | `references/sound.md` K23, K24 |

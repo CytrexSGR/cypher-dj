@@ -2,7 +2,7 @@
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock { display: flex; flex-direction: column; gap: 6px; max-height: 44vh; overflow: auto; padding: 8px; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-zeile { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; align-items: stretch; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-etikett { display: flex; align-items: center; justify-content: center; border-right: 1px solid var(--line); font-size: 10px; letter-spacing: .14em; font-weight: 700; color: var(--dim); }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-karten { display: flex; gap: 6px; overflow-x: auto; scrollbar-color: var(--line) transparent; }
+:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-karten { display: flex; gap: 6px; overflow-x: auto; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock {
   --farbe: var(--d3); flex: none; display: flex; flex-direction: column; gap: 5px; padding: 5px 8px 6px; border: 1px solid var(--line); border-top: 3px solid var(--farbe);
   border-radius: 6px; background: var(--panel2); cursor: default; position: relative;   /* the CTL mark of a track card sits on its corner */
@@ -45,7 +45,10 @@
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-master .w-karte-master { margin-left: 0; }
 /* the rows scroll sideways under a fading edge, so a card cut at the MASTER column reads as "more to the right", not as covered by it */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-geteilt .w-dock-karten { padding-right: 48px;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+  /* two mask layers: the fade over the cards, and a solid strip as high as the scrollbar (bedien/scrollbalken.css) so the fade does not hide the end of the bar */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent), linear-gradient(#000, #000); mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent), linear-gradient(#000, #000);
+  -webkit-mask-size: 100% calc(100% - var(--sb-dicke, 16px)), 100% var(--sb-dicke, 16px); mask-size: 100% calc(100% - var(--sb-dicke, 16px)), 100% var(--sb-dicke, 16px);
+  -webkit-mask-position: top, bottom; mask-position: top, bottom; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock-geteilt .w-dock-master { border-left: 1px solid var(--line); padding-left: 8px; }
 /* The knob (dock/drehknopf.js neuerDrehknopf) is the MASTER knob: bedien/bedien.css draws it from the tokens (--knopf-*, --farbe). Only size and place of its readout are set here.
    The colour is --farbe of the card (inline when a card names one), the master card is master light. */
@@ -92,7 +95,6 @@
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-karte-dock .w-karte-name { display: inline; margin: 0; width: auto; }
 /* a window leaves the dock visible below it, so the cards stay in reach while a device is open */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster { max-height: calc(100% - 230px); }
-:is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster-koerper, :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-dock { scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-fenster { width: fit-content; min-width: 420px; max-width: min(980px, calc(100% - 40px)); }
 /* the FROM chip keeps its width, so a card does not change size while a send is turned */
 :is(#werkbank, #produktion, #effekte, #live-fenster, #geraet-fenster, #session-unten) .w-chip-teil[data-w="karte-von"] { min-width: 92px; text-align: center; justify-content: center; box-sizing: border-box; }

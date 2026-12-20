@@ -24,6 +24,7 @@
    "id": "taps",
    "title": "TAPS",
    "cols": 3,
+   "schema": "fx-taps.taps",
    "controls": [
     {
      "id": "taps",
@@ -62,6 +63,7 @@
    "id": "shape",
    "title": "SHAPE",
    "cols": 3,
+   "schema": "fx-taps.shape",
    "controls": [
     {
      "id": "spread",
@@ -102,6 +104,7 @@
    "id": "color",
    "title": "COLOR",
    "cols": 2,
+   "schema": "fx-taps.color",
    "controls": [
     {
      "id": "tone",
@@ -130,6 +133,7 @@
    "id": "chop",
    "title": "CHOP",
    "cols": 2,
+   "schema": "fx-taps.chop",
    "controls": [
     {
      "id": "mode",
@@ -191,6 +195,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-taps.outsec",
    "controls": [
     {
      "id": "mix",

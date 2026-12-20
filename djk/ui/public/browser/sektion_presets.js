@@ -4,6 +4,7 @@ import { baueAbschnitt } from './abschnitt.js';
 import { bestaetige } from '../dock/bestaetigen.js';
 import { PresetPanel, registerId, presetId, filtere } from '../presets.js';
 import { oeffneHoerbank } from './hoerbank.js';
+import { entwurfIds } from './hoerbank_logic.js';
 import { FAVORITEN_SLUG } from '../usage.js';
 import { postenVonPreset } from '../collections.js';
 import { zeigeKollektionsMenue } from './kollektion_menue.js';
@@ -123,7 +124,20 @@ export function bauePresetsAbschnitt(host) {
     oeffneHoerbank({ holen, senden }, { ids, nurUngehoert: ungehoert.checked, beiZu: () => { void panel.lade(); } });
   });
   verworfene.addEventListener('change', async () => { zeigeVerworfene = verworfene.checked; await panel.lade(); });
-  kopf.append(bankKnopf, ungehoertText, verworfeneText);
+  // DRAFTS: sounds Cypher built on request wait on the bench before they are in the library. A bench the hand already started is joined as it is.
+  const entwurfKnopf = el('button', 'b-taste tb tb-klein', 'DRAFTS');
+  entwurfKnopf.type = 'button'; entwurfKnopf.title = 'Sounds built on request that are not in the library yet: listen, 1 keeps one as a preset';
+  entwurfKnopf.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const r = await holen('/presets/hoerbank/entwuerfe');
+    if (r.code === 404) { entwurfKnopf.disabled = true; entwurfKnopf.title = NICHT_DA; return; }
+    const ids = entwurfIds(r.j);
+    entwurfKnopf.textContent = r.j?.anzahl ? `DRAFTS (${r.j.ungehoert ?? 0} new)` : 'DRAFTS';
+    const stand = await holen('/presets/hoerbank/stand');
+    if (!ids.length && stand.j?.aktiv !== true) { host.melde('No drafts waiting to be heard', false); return; }
+    oeffneHoerbank({ holen, senden }, { ids, anhaengen: true, beiZu: () => { void panel.lade(); } });
+  });
+  kopf.append(bankKnopf, ungehoertText, verworfeneText, entwurfKnopf);
 
   async function ladeSterne() {
     const ids = await ladeFavoritenIds(host);

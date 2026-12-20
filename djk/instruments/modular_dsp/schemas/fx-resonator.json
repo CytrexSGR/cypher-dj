@@ -1,0 +1,60 @@
+{
+ "machine": "fx-resonator",
+ "schemas": {
+  "fx-resonator.res": {
+   "extends": "resonator",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "tune": {
+     "label": "Tune",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "TUNE",
+     "note": "Pitch of the resonator; set it to a note of the track so the ring is in tune"
+    },
+    "wet": {
+     "label": "Wet",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "WET",
+     "note": "Level of the resonator against the dry signal"
+    },
+    "material": {
+     "label": "Material",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 2,
+     "role": "play",
+     "prio": 3,
+     "short": "MATERIAL",
+     "note": "Material of the resonating body, from soft and woody to hard and glassy"
+    },
+    "bright": {
+     "label": "Brightness",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "BRIGHTNESS",
+     "note": "Brightness of the resonances; high values ring with more air, low values stay dark and woody"
+    },
+    "inh": {
+     "label": "Inharmonic",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "INHARMONIC",
+     "note": "Detunes the overtones of the resonator away from a harmonic series; high values sound bell-like"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "res": {
+   "schema": "fx-resonator.res"
+  }
+ }
+}

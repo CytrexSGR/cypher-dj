@@ -41,6 +41,10 @@ export const JAM_TEXT = {
   fertig: (n) => `Draft "${n}" is ready`,
   oeffnen: 'OPEN',
   bleiben: 'STAY',
+  zurueck: 'BACK',
+  zurueckLabel: 'BAR',
+  zurueckTitel: 'Play again what every track played at this bar of the take (the running take, else the last one); it starts at the next bar line',
+  zurueckZahl: 'Type the bar to go back to (1 or more)',
   takeBar: (n) => (n === 1 ? '1 bar' : `${n} bars`),
 };
 
@@ -114,4 +118,18 @@ export function zeitKurz(iso) {
 export function takeZeile(t) {
   const wer = ['andreas', 'cypher'].filter((a) => (t.wer ?? []).includes(a)).map((a) => AUTOR[a]).join(' + ');
   return [`TAKE ${t.take}`, JAM_TEXT.takeBar(t.takte), zeitKurz(t.zeit), wer, t.laeuft ? JAM_TEXT.laeuftNoch : ''].filter((x) => x !== '').join(' \u00b7 ');
+}
+
+/** The bar field of BACK: a whole number from 1, else null. */
+export function zurueckTakt(text) {
+  const t = String(text ?? '').trim();
+  if (!/^\d{1,5}$/.test(t)) return null;
+  const n = Number(t);
+  return n >= 1 ? n : null;
+}
+/** One line for the answer of POST /proj/jam/zurueck {takt, take}: where the tracks go back to and when it lands. */
+export function zurueckAntwort(j) {
+  const wo = `Back to bar ${j?.takt} of take ${j?.take}`;
+  if (j?.hinweis) return `${wo}: ${j.hinweis}`;
+  return istZahl(j?.takt_ab) && j.sofort !== true ? `${wo}: lands at bar ${j.takt_ab}` : `${wo}: plays now`;
 }

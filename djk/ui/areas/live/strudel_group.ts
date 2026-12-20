@@ -73,7 +73,7 @@ export function pruefeAlle(this: Oberflaeche, liste: Eintrag[]): Promise<{ ms: R
 }
 
 // Validation and guards before any compile; the refusal texts are those of strudelEins.
-function vorpruefung(this: Oberflaeche, d: Record<string, unknown>): { liste: Eintrag[]; von: 'andreas' | 'cypher' } | Abweisung {
+function vorpruefung(this: Oberflaeche, d: Record<string, unknown>): { liste: Eintrag[]; von: 'andreas' | 'cypher'; schreiber: 'verhalten' | null } | Abweisung {
   const roh = d.muster;
   if (!Array.isArray(roh) || roh.length < 1 || roh.length > 8) return { code: 400, j: { fehler: 'gruppe', text: 'muster: 1..8 entries' } };
   const liste: Eintrag[] = [];
@@ -89,6 +89,8 @@ function vorpruefung(this: Oberflaeche, d: Record<string, unknown>): { liste: Ei
     if (liste.some((x) => x.strom === strom)) return { code: 400, j: { fehler: 'gruppe', strom, text: 'a stream may appear once' } };
     liste.push({ strom, text: eintrag.text, bezeichnung: typeof b === 'string' ? b : null });
   }
+  if (d.schreiber !== undefined && d.schreiber !== 'verhalten') return { code: 400, j: { fehler: 'gruppe', text: 'schreiber: only verhalten' } };
+  const schreiber = d.schreiber === 'verhalten' ? 'verhalten' : null;
   const von = this.quelle() === 'cypher' ? 'cypher' : 'andreas';
   if (von === 'cypher' && this.kiGestoppt) return { code: 409, j: { fehler: 'ki_gestoppt' } };
   const offen = this.proj.zugang.offen();
@@ -102,7 +104,7 @@ function vorpruefung(this: Oberflaeche, d: Record<string, unknown>): { liste: Ei
     if (aus) return { code: 409, j: { fehler: 'auto_aus', strom: aus.strom, text: autoAusText(aus.strom) } };
   }
   if (!this.kern.uhr) return { code: 409, j: { fehler: 'keine_uhr', text: 'no clock from the core yet: no bar can be picked' } };
-  return { liste, von };
+  return { liste, von, schreiber };
 }
 
 export function strudelGruppe(this: Oberflaeche, d: Record<string, unknown>, a: http.ServerResponse): Promise<void> {
@@ -119,13 +121,13 @@ function inKette<T>(o: Oberflaeche, fn: () => Promise<T>): Promise<T> {
 async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>): Promise<Antwort> {
   const v = vorpruefung.call(this, d);
   if ('code' in v) return v;
-  const { liste, von } = v;
+  const { liste, von, schreiber } = v;
   const pr = await pruefeAlle.call(this, liste);
   if ('code' in pr) return pr;
   this.gewissenSehen(null);   // the counter of material age sees the streams as they are before this group replaces them
   const gruppe = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   if (!GRUPPE_MUSTER.test(gruppe)) return { code: 500, j: { fehler: 'intern' } };
-  type Erinnert = { text: string | null; von: unknown; zeit: unknown; bezeichnung: string | null; versatz: number; anker: number | undefined };
+  type Erinnert = { text: string | null; von: unknown; zeit: unknown; bezeichnung: string | null; versatz: number; schreiber: string | null; anker: number | undefined };
   const vorher: Record<number, any> = {}, erinnert: Record<number, Erinnert> = {};
   const geschrieben = await inKette(this, async (): Promise<Antwort | { ab: number; proTakt: number }> => {
     // AUTO asked again right before writing (AUTO can go off while the check ran)
@@ -152,8 +154,8 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
       const hatText = fs.existsSync(path.join(ordner, 'strom1.js'));
       vorher[x.strom] = liesJson(path.join(ordner, 'status.json'));
       const alterText = hatText ? fs.readFileSync(path.join(ordner, 'strom1.js'), 'utf8') : null;
-      erinnert[x.strom] = { text: alterText, von: stand.von, zeit: stand.zeit, bezeichnung: stand.bezeichnung, versatz: leseVersatz(ordner), anker: this.musterAnkerTakt.get(x.strom) };
-      legeGruppeAb(ordner, { text: x.text, von, zeit: jetzt, bezeichnung: x.bezeichnung, ziel_beat: ab, gruppe });
+      erinnert[x.strom] = { text: alterText, von: stand.von, zeit: stand.zeit, bezeichnung: stand.bezeichnung, versatz: leseVersatz(ordner), schreiber: stand.schreiber, anker: this.musterAnkerTakt.get(x.strom) };
+      legeGruppeAb(ordner, { text: x.text, von, zeit: jetzt, bezeichnung: x.bezeichnung, ziel_beat: ab, gruppe, schreiber });
       this.musterAnkerTakt.set(x.strom, ab / proTakt + 1);
     }
     this.felderDatei.veroeffentliche();   // spec stromfilter: a stream folder made just now gets its felder.json before its process reads the pattern
@@ -183,7 +185,7 @@ async function strudelGruppeLauf(this: Oberflaeche, d: Record<string, unknown>):
         if (heute !== `${x.text.trim()}\n`) continue;
         const nr = liesJson(path.join(ordner, 'status.json'))?.nr;
         const bleibt_nr = Number.isInteger(nr) ? nr : 0;
-        stellWiederHer(ordner, { text: alt.text, von: alt.von, zeit: alt.zeit, bezeichnung: alt.bezeichnung, versatz: alt.versatz, bleibt_nr });
+        stellWiederHer(ordner, { text: alt.text, von: alt.von, zeit: alt.zeit, bezeichnung: alt.bezeichnung, versatz: alt.versatz, bleibt_nr, schreiber: alt.schreiber });
         if (alt.anker === undefined) this.musterAnkerTakt.delete(x.strom); else this.musterAnkerTakt.set(x.strom, alt.anker);
       }
     });

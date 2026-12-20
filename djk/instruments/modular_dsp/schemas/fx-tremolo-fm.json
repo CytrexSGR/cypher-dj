@@ -1,0 +1,154 @@
+{
+ "machine": "fx-tremolo-fm",
+ "schemas": {
+  "fx-tremolo-fm.tremsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "DEPTH",
+     "note": "How far the level moves; zero is static, full goes down to silence"
+    },
+    "speed": {
+     "label": "Speed",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "SPEED",
+     "note": "Speed of the tremolo; slow is a gentle swell, fast is a flutter"
+    },
+    "shape": {
+     "label": "Shape",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 9,
+     "role": "play",
+     "prio": 5,
+     "short": "SHAPE",
+     "note": "Shape of the tremolo wave, from smooth sine to hard square chop"
+    }
+   }
+  },
+  "fx-tremolo-fm.modsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "moddepth": {
+     "label": "Mod Depth Amount",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "MOD DEPTH",
+     "note": "How far the modulation source moves the tremolo depth"
+    },
+    "modspeed": {
+     "label": "Mod Speed Amount",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "MOD SPEED",
+     "note": "How far the modulation source moves the tremolo speed"
+    },
+    "modrate": {
+     "label": "Mod Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "MOD RATE",
+     "note": "Speed of the modulation of the tail; slow is a gentle drift, fast is a chorus-like shimmer"
+    },
+    "modsource": {
+     "label": "Mod Source",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 9,
+     "note": "What moves the modulation: the choice of the modulation source"
+    }
+   }
+  },
+  "fx-tremolo-fm.delaysec": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    },
+    "spread": {
+     "label": "Spread",
+     "kind": "continuous",
+     "note": "How far the voices or taps are spread across the stereo field or in time"
+    }
+   }
+  },
+  "fx-tremolo-fm.motionsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "slow": {
+     "label": "Slow",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Slows the rotors down; release it to spin up again"
+    },
+    "brake": {
+     "label": "Brake",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Slows the rotors down to a stop like a lever; release it to spin up again"
+    }
+   }
+  },
+  "fx-tremolo-fm.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "tremsec": {
+   "schema": "fx-tremolo-fm.tremsec"
+  },
+  "modsec": {
+   "schema": "fx-tremolo-fm.modsec"
+  },
+  "delaysec": {
+   "schema": "fx-tremolo-fm.delaysec"
+  },
+  "motionsec": {
+   "schema": "fx-tremolo-fm.motionsec"
+  },
+  "outsec": {
+   "schema": "fx-tremolo-fm.outsec"
+  }
+ }
+}

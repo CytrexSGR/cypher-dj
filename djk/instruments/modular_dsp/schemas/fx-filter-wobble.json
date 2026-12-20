@@ -1,0 +1,51 @@
+{
+ "machine": "fx-filter-wobble",
+ "schemas": {
+  "fx-filter-wobble.filter": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "centre": {
+     "label": "Centre",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CENTRE",
+     "note": "Centre frequency of the wobble; the filter swings around this point"
+    },
+    "depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "DEPTH",
+     "note": "How far the wobble swings the filter around its centre"
+    },
+    "reso": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    }
+   }
+  },
+  "fx-filter-wobble.sweep": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ]
+  }
+ },
+ "boxes": {
+  "filter": {
+   "schema": "fx-filter-wobble.filter"
+  },
+  "sweep": {
+   "schema": "fx-filter-wobble.sweep"
+  }
+ }
+}

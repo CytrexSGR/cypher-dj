@@ -14,7 +14,8 @@ import { deckle } from '../project/cache_deckel.ts';
 import { neuesProjekt, type Projekt } from '../project/model.ts';
 import { rendereProjektDatei, RenderDateiFehler, rmsDb } from '../project/render_file.ts';
 import { planeAnwendung } from './apply.ts';
-import { PresetFehler, PRESET_ID } from './model.ts';
+import { PresetFehler } from './model.ts';
+import { BANK_ID, PRESET_ID } from './preset_id.ts';
 import { effektEingang, phraseFuer, rolleVon, transponiereFuer, vorhoerSchluessel, type LoopsDatei, type Phrase, type Rolle } from './prelisten_source.ts';
 import { genreVon, hoerbankPhrase, istTonRolle } from './hoerbank_phrasen.ts';
 import { normalisiereLautheit, type Messe } from './hoerbank_loudness.ts';
@@ -24,6 +25,9 @@ import type { Herkunft } from './model.ts';
 export const PRESET_VORHOER_DECKEL = 200 * 1024 ** 2;
 export const BANK_DECKEL = 2 * 1024 ** 3;   // the Hoerbank keeps hundreds of 3 MB phrases: its own folder and cap, so the library cache is not squeezed
 const SPUR_NAME = 'preview';
+// The throwaway project writes the preset id into its device and the project command check knows register ids only: a draft of the bench
+// ("entwurf:") is heard as if it were a user preset of the same device and slug.
+const registerId = (id: string): string => id.replace(/^entwurf:/, 'nutzer:');
 const BEATS = 8;
 
 export type VorhoerGrund = 'preset_unbekannt' | 'preset_unlesbar' | 'vorhoeren_nicht_moeglich' | 'graph_fehlt' | 'vorhoeren_stumm' | 'starter_fehlt' | 'ueberholt' | 'render_fehlt' | 'render_fehlgeschlagen';
@@ -38,6 +42,7 @@ export interface VorhoerErgebnis { schluessel: string; datei: string; aus_cache:
 export interface VorhoererOptionen {
   speicher: PresetSpeicher; cacheOrdner: string; loopsDatei: string; starterWavOrdner: string; graphenOrdner: string; kitOrdner: string;
   render?: typeof rendereProjektDatei; deckel?: number; limitMs?: number; rendererVersion?: () => string; log?: (z: Record<string, unknown>) => void;
+  entwuerfe?: PresetSpeicher;   // the Hoerbank's draft store: only a bank preview may name a draft (entwurf:<device>/<slug>)
   messe?: Messe; ffmpeg?: string[];   // Hoerbank previews: the loudness meter (default ffmpeg ebur128) and the ffmpeg command
 }
 interface Seite { schluessel?: string; gain_db?: number; id: string; rolle: string; loop: string; dauer_s: number; spitze_db: number; rms_db: number; render_ms: number; erzeugt: string;
@@ -48,7 +53,7 @@ export const ZIEL_RMS_DB = -18, SPITZE_MAX_DB = -1, GAIN_MAX_DB = 30;
 const LIMIT_MS = 20_000;
 const EFFEKT_GERAETE = ['eq', 'komp', 'saett'];
 const STARTER_FEHLT = 'the starter loops are not installed yet; run djk-starter once';
-interface Plan { id: string; schluessel: string; preset: ReturnType<PresetSpeicher['lies']>; rolle: Rolle | null; loops: LoopsDatei; loop: string; herkunft: Herkunft; bank: boolean; phrase: Phrase | null; genre?: string }
+interface Plan { id: string; schluessel: string; preset: ReturnType<PresetSpeicher['lies']>; rolle: Rolle | null; loops: LoopsDatei; loop: string; herkunft: Herkunft | 'entwurf'; bank: boolean; phrase: Phrase | null; genre?: string }
 export interface StarterWav { daten: Buffer; frames: number }
 
 // A starter loop WAV as djk-starter writes it: 32-bit float, stereo, 48 kHz. Anything else (or a truncated file) is null.
@@ -135,14 +140,16 @@ export class PresetVorhoerer {
   }
 
   /** A second service on the same inputs with its own cache folder and cap (the Hoerbank's: renders run there, never in the library's single-flight queue). */
-  fuerBank(deckel = BANK_DECKEL): PresetVorhoerer { return new PresetVorhoerer({ ...this.o, cacheOrdner: path.join(this.o.cacheOrdner, 'bank'), deckel }); }
+  fuerBank(deckel = BANK_DECKEL, entwuerfe?: PresetSpeicher): PresetVorhoerer {
+    return new PresetVorhoerer({ ...this.o, cacheOrdner: path.join(this.o.cacheOrdner, 'bank'), deckel, ...(entwuerfe ? { entwuerfe } : {}) });
+  }
 
   private log(z: Record<string, unknown>): void { try { this.o.log?.(z); } catch { /* a logger never breaks a preview */ } }
   private datei(key: string): string { return path.join(this.o.cacheOrdner, `${key}.wav`); }
   private seite(key: string): string { return path.join(this.o.cacheOrdner, `${key}.json`); }
 
   /** Throws the refusal a preview of this preset would get before any render (unknown, damaged, hall, graph or starter missing); changes nothing. */
-  pruefe(id: string): void { this.plane(id); }
+  pruefe(id: string): void { this.plane(id, id.startsWith('entwurf:')); }
 
   /** bank: the Hoerbank preview (genre phrase of 4 or 8 bars, loudness matched in LUFS); without it the short library preview. The two have different cache keys. */
   async vorhoer(id: string, opt: { bank?: boolean } = {}): Promise<VorhoerErgebnis> {
@@ -197,10 +204,11 @@ export class PresetVorhoerer {
 
   // Everything that can be refused before a render starts. Pure reading: preset, graph folder, starter loops.
   private plane(id: string, bank = false): Plan {
-    const m = PRESET_ID.test(id) ? /^(werk|nutzer):([a-z0-9-]+)\/(.+)$/.exec(id) : null;
+    const erlaubt = bank && this.o.entwuerfe !== undefined ? BANK_ID : PRESET_ID;   // a draft can be heard on the bench only
+    const m = erlaubt.test(id) ? /^(werk|nutzer|entwurf):([a-z0-9-]+)\/(.+)$/.exec(id) : null;
     if (!m) throw new PresetVorhoerFehler(404, 'preset_unbekannt', 'no such preset');
     let preset: ReturnType<PresetSpeicher['lies']>;
-    try { preset = this.o.speicher.lies(m[1] as Herkunft, m[2], m[3]); } catch (e) {
+    try { preset = m[1] === 'entwurf' ? (this.o.entwuerfe as PresetSpeicher).lies('nutzer', m[2], m[3]) : this.o.speicher.lies(m[1] as Herkunft, m[2], m[3]); } catch (e) {
       if (e instanceof PresetFehler && e.code === 404) throw new PresetVorhoerFehler(404, 'preset_unbekannt', 'no such preset');
       if (e instanceof PresetFehler && (e.code === 409 || e.code === 400)) {
         throw new PresetVorhoerFehler(e.fehler === 'geraet_unbekannt' ? 404 : 409, e.fehler === 'geraet_unbekannt' ? 'preset_unbekannt' : 'preset_unlesbar',
@@ -221,7 +229,7 @@ export class PresetVorhoerer {
       // a hall preset has no apply target (kein_ziel): only the insert devices and Baukasten effect graphs can be heard
       if (preset.geraet !== 'baukasten' && !EFFEKT_GERAETE.includes(preset.geraet)) throw nichtMoeglich();
       const loop = effektEingang(preset).loop;
-      return { id, schluessel: vorhoerSchluessel(preset, { loop, renderer: this.rendererVersion(), starter: this.starterHash(loop), kit: this.o.kitOrdner, ...(bank ? { modus: 'bank' as const } : {}) }, graphHashe), preset, rolle: null, loops: [], loop, herkunft: m[1] as Herkunft, bank, phrase: null };
+      return { id, schluessel: vorhoerSchluessel(preset, { loop, renderer: this.rendererVersion(), starter: this.starterHash(loop), kit: this.o.kitOrdner, ...(bank ? { modus: 'bank' as const } : {}) }, graphHashe), preset, rolle: null, loops: [], loop, herkunft: m[1] as Plan['herkunft'], bank, phrase: null };
     }
     const rolle = rolleVon(preset);
     if (rolle === null || (preset.geraet !== 'rb338' && preset.geraet !== 'baukasten')) throw nichtMoeglich();
@@ -233,7 +241,7 @@ export class PresetVorhoerer {
     if (bank && istTonRolle(rolle)) { genre = genreVon(preset); phrase = hoerbankPhrase(genre, rolle); loop = phrase.loop; }   // drums, percussion and fx keep the starter-loop phrase
     else { try { loop = phraseFuer(rolle, loops).loop; } catch { throw new PresetVorhoerFehler(503, 'starter_fehlt', 'the starter material for previews is missing'); } }
     return { id, schluessel: vorhoerSchluessel(preset, { loop, transponiere: phrase ? 0 : transponiereFuer(rolle), loopsHash, renderer: this.rendererVersion(), kit: this.o.kitOrdner, ...(bank ? { modus: 'bank' as const } : {}) }, graphHashe),
-      preset, rolle, loops, loop, herkunft: m[1] as Herkunft, bank, phrase, ...(genre ? { genre } : {}) };
+      preset, rolle, loops, loop, herkunft: m[1] as Plan['herkunft'], bank, phrase, ...(genre ? { genre } : {}) };
   }
 
   // A cached preview plays only when the WAV has an intact header with all its data and the sidecar of this key is there; anything else is
@@ -265,7 +273,7 @@ export class PresetVorhoerer {
     if (!spur) throw new Error('preview track was not created');
     const r2 = fuehreListeAus(r1.projekt, [{ befehl: 'clip_neu', spur_id: spur.id, art: 'midi', start_beat: 0, laenge_beats: phrase.beats,
       noten: phrase.noten.map((n) => ({ beat: n.beat, laenge: n.laenge_beats, ton: n.ton, vel: n.vel })) }]);
-    const anwenden = planeAnwendung({ id: plan.id, name: preset.name, geraet: preset.geraet, ...(preset.graph ? { graph: preset.graph } : {}), werte: preset.werte,
+    const anwenden = planeAnwendung({ id: registerId(plan.id), name: preset.name, geraet: preset.geraet, ...(preset.graph ? { graph: preset.graph } : {}), werte: preset.werte,
       ...(preset.stifte ? { stifte: preset.stifte } : {}), ...(preset.modulation ? { modulation: preset.modulation } : {}) }, { art: 'spur', spur_id: spur.id }, r2.projekt);
     if (anwenden.weg !== 'proj') throw new Error('the apply plan of a track is not a project edit');
     if (anwenden.uebersprungen.length) this.log({ id: plan.id, uebersprungen: anwenden.uebersprungen });
@@ -286,7 +294,7 @@ export class PresetVorhoerer {
     if (!spur) throw new Error('preview track was not created');
     const laenge = Math.min(BEATS, wav.frames * 128 / (48000 * 60));
     const r2 = fuehreListeAus(r1.projekt, [{ befehl: 'clip_neu', spur_id: spur.id, art: 'audio', start_beat: 0, laenge_beats: laenge, sha256: sha, name: plan.loop }]);
-    const anwenden = planeAnwendung({ id: plan.id, name: preset.name, geraet: preset.geraet, ...(preset.graph ? { graph: preset.graph } : {}), werte: preset.werte,
+    const anwenden = planeAnwendung({ id: registerId(plan.id), name: preset.name, geraet: preset.geraet, ...(preset.graph ? { graph: preset.graph } : {}), werte: preset.werte,
       ...(preset.stifte ? { stifte: preset.stifte } : {}) }, { art: 'insert_neu', strang_id: spur.id }, r2.projekt);
     if (anwenden.weg !== 'proj') throw new Error('the apply plan of an insert is not a project edit');
     if (anwenden.uebersprungen.length) this.log({ id: plan.id, uebersprungen: anwenden.uebersprungen });

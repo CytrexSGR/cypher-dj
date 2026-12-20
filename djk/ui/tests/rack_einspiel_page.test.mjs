@@ -1,4 +1,4 @@
-// The play-in bar of the drum rack in the large Strudel view, in a real Chrome (the DOM stand-in has no layout): the bar sits in the kit column below the knobs, shows REC, ODUB,
+// The play-in bar of the drum rack in the large Strudel view, in a real Chrome (the DOM stand-in has no layout): the bar sits in the kit column between the pads and the knobs, shows REC, ODUB,
 // UNDO PASS, QUANT LAST and the chips, asks GET /rack/aufnahme about once a second, a REC click posts {strom, aktion: 'start'} and the answer lights the key. At 1920, 2560 and 1366
 // px wide the bar stays inside the column (no horizontal overflow, nothing wider than its container). The server answer is a stand in the page (fetch is replaced for /rack/aufnahme);
 // the server side has its own tests (rack_recording.test.mjs). Without google-chrome the browser tests are skipped.
@@ -55,12 +55,14 @@ test('the play-in bar is part of the rack, asks the page server and REC posts an
   const m = await s.w(`(() => {
     const r = document.querySelector('#deck-c.gross .rack'), l = r.querySelector('.re-leiste');
     const tasten = [...l.querySelectorAll('button.tb')].map((b) => b.textContent);
-    return { tasten, nachKnoepfen: !!(r.querySelector('.rack-knoepfe').compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING), chips: l.querySelectorAll('.chip').length,
+    return { tasten, vorKnoepfen: !!(r.querySelector('.rack-knoepfe').compareDocumentPosition(l) & Node.DOCUMENT_POSITION_PRECEDING), nachPads: !!(r.querySelector('.rack-mitte').compareDocumentPosition(l) & Node.DOCUMENT_POSITION_FOLLOWING), chips: l.querySelectorAll('.chip').length,
       raster: [...l.querySelectorAll('.chip[data-raster]')].map((c) => c.textContent) };
   })()`);
   assert.deepEqual(m.tasten, ['REC', 'ODUB', 'UNDO PASS', 'QUANT LAST']);
-  assert.ok(m.nachKnoepfen, 'the bar sits below the knobs of the pad');
+  assert.ok(m.vorKnoepfen && m.nachPads, 'the bar sits between the pads and the knobs of the pad, so the raster is in sight while playing in');
   assert.deepEqual(m.raster, ['1/4', '1/8', '1/8T', '1/16', '1/16T', '1/32']);
+  const sicht = await s.w(`(() => { const c = document.querySelector('#deck-c.gross .re-leiste .chip[data-raster="1/16"]').getBoundingClientRect(); return { unten: c.bottom, hoch: window.innerHeight, breit: c.width }; })()`);
+  assert.ok(sicht.breit > 0 && sicht.unten <= sicht.hoch, `the raster chips are on screen without scrolling (bottom ${sicht.unten} of ${sicht.hoch})`);
   await bis(s, `window.__aufn.some((x) => x.methode === 'GET' && x.pfad === '/rack/aufnahme?strom=1')`);
   await s.b.klick('#deck-c.gross .re-leiste .re-rec');
   await bis(s, `document.querySelector('#deck-c.gross .re-rec').classList.contains('an')`);

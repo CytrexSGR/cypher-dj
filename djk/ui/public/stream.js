@@ -34,6 +34,7 @@ import { instrumenteAnsicht } from './effects_bindung.js';
 import { proTaktJetzt, setzeProTakt, takteProLive, zaehlerVon } from './bar_live.js';
 import { zeichneSeq } from './seq_view.js';
 import { holeLage } from './slots_view.js';
+import { zeigeVerhalten } from './strudel_verhalten.js';
 
 // Demo overlay: the line "what Cypher is doing now" (POST /ansage). It stays while the text is new and fades after a
 // reading time (4 s plus 60 ms per character); an empty line (f null) hides it at once.
@@ -101,6 +102,7 @@ export function strom() {
         zeigePruefmodus(f.pruefmodus);
         holeTaktart();   // the page may load after a meter change: /lage carries `taktart` only when it is not 4/4
         break;
+      case 'verhalten': zeigeVerhalten(f); break;   // behaviour layer state (areas/live/verhalten.ts): strip and stream blocks of the Strudel view
       case 'taktart': uebernimmTaktart(f.proTakt); break;   // studio-taktart: the open project's meter changed (only sent when it is not 4/4 or leaves it)
       case 'hand': handLage = handAnzeige(f); zeigeCypher(); break;   // agent stop switch of the page server
       case 'ansage': zeigeAnsage(f); break;   // demo overlay (POST /ansage)

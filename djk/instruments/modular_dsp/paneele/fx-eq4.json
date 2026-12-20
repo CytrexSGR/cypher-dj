@@ -21,6 +21,7 @@
    "id": "low",
    "title": "LOW",
    "cols": 1,
+   "schema": "fx-eq4.low",
    "controls": [
     {
      "id": "low_f",
@@ -59,6 +60,7 @@
    "id": "lowmid",
    "title": "LOW MID",
    "cols": 1,
+   "schema": "fx-eq4.low",
    "controls": [
     {
      "id": "lowmid_f",
@@ -97,6 +99,7 @@
    "id": "highmid",
    "title": "HIGH MID",
    "cols": 1,
+   "schema": "fx-eq4.low",
    "controls": [
     {
      "id": "highmid_f",
@@ -135,6 +138,7 @@
    "id": "high",
    "title": "HIGH",
    "cols": 1,
+   "schema": "fx-eq4.low",
    "controls": [
     {
      "id": "high_f",

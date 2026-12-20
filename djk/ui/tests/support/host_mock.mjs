@@ -65,7 +65,7 @@ export function hostAttrappe({ ordner } = {}) {
   A.sock = async (pfad, befehl, timeoutMs) => {
     const h = Number(/ins-(\d)\.sock$/.exec(pfad)?.[1]);
     const x = A.hosts.get(h);
-    aufruf({ art: 'sock', befehl: befehl.befehl, h, werte: befehl.werte, pfad: befehl.pfad, an: befehl.an });
+    aufruf({ art: 'sock', befehl: befehl.befehl, h, werte: befehl.werte, pfad: befehl.pfad, an: befehl.an, abbildung: befehl.abbildung });
     if (!x || !x.laeuft) throw new Error('sock_verbindung');
     if (x.haengt) { await schlaf(timeoutMs); throw new Error('sock_timeout'); }
     const ms = A.sockMs[befehl.befehl] ?? 0;

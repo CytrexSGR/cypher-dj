@@ -17,11 +17,11 @@ export const ALIAS_SUFFIXE: readonly string[] = PULT_ALIAS_SUFFIXE;
 /** The core has the rows spur/<nr>/pfl, trim and kill/* since K7, so the three suffixes resolve onto them (R4). */
 export const ALIAS_ZEILEN_K = true;
 /** The rows of a strom track that take direct writes and ramps (the carve-out of `ueber_projekt`, D-M1). Whether the track is a strom track is a project question: istStromZeile. */
-export const STROM_LIVE_ZEILEN = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan|mute|solo|filter|color\/art|pfl|trim|eq\/(tief|mitte|hoch)|kill\/(tief|mitte|hoch)|send\/[1-8]|bk\/([1-9]|[1-5][0-9]|6[0-4]))$/;
+export const STROM_LIVE_ZEILEN = /^spur\/([1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])\/(fader|pan|mute|solo|filter|color\/art|pfl|trim|eq\/(tief|mitte|hoch)|kill\/(tief|mitte|hoch)|send\/[1-8]|fx\/[123]|bk\/([1-9]|[1-5][0-9]|6[0-4]))$/;
 
 const ALIAS = /^erz\/([1-9]|1[0-6])\/(.+)$/;
 const BAND = /^(tief|mitte|hoch)$/;
-const ZEILE_DIREKT = /^(fader|pan|mute|solo|filter|color\/art|eq\/(tief|mitte|hoch))$/;
+const ZEILE_DIREKT = /^(fader|pan|mute|solo|filter|color\/art|eq\/(tief|mitte|hoch)|fx\/[123])$/;
 const KOMP = /^komp\/(an|schwelle|ratio|attack|release|makeup|mix|sc)$/;
 const BK = /^bk\/(\d+)$/;
 const fehler = (code: AliasFehlerCode, text: string): AliasErgebnis => ({ art: 'fehler', code, text });
@@ -33,7 +33,9 @@ function stromUnterModul(p: Projekt | null): AliasErgebnis | null {
   return null;
 }
 
-export function loeseAlias(p: Projekt | null, pfad: string, graphKind: (kanal: string) => 'instrument' | 'effekt' | null): AliasErgebnis {
+/** `hostSlot(erz/<n>/bk/<k>)`: the slot has a host mapping (areas/hostlernen): without a graph it still resolves onto the stream row strom/<n>/bk/<k>, so a
+ *  CC learned on it reaches the page server as /e/hand and moves the instrument host (host learn on bass and melody without a graph). */
+export function loeseAlias(p: Projekt | null, pfad: string, graphKind: (kanal: string) => 'instrument' | 'effekt' | null, hostSlot?: (erzPfad: string) => boolean): AliasErgebnis {
   const m = ALIAS.exec(pfad);
   if (!m) return { art: 'keiner' };
   const n = Number(m[1]), suffix = m[2];
@@ -64,6 +66,7 @@ export function loeseAlias(p: Projekt | null, pfad: string, graphKind: (kanal: s
     const art = graphKind(`erz/${n}`);
     if (art === 'instrument') return zeile(`strom/${n}/bk/${k}`);
     if (art === 'effekt' && (spur.inserts ?? []).some((i) => i.art === 'bk')) return { art: 'insert', strom: n, spur_id: spur.id, insert: 'bk', param: `k${k}` };
+    if (art === null && hostSlot?.(`erz/${n}/bk/${k}`) === true) return zeile(`strom/${n}/bk/${k}`);
     return fehler('kein_graph', `no graph is loaded on stream ${n}`);
   }
   return fehler('kein_alias_ziel', `erz/<n>/${suffix} has no equivalent on a strom track`);

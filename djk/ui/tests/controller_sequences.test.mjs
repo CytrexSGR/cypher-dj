@@ -101,17 +101,18 @@ test('focus: an instrument channel gives graph and base; a channel without bk ro
   assert.deepEqual((await x.fokus({})).j.fokus, null);
 });
 
-test('focus: a project track gives the slot of its Cypher Modular order as base; every bk slot up to BK_LIVE_SLOTS has rows; a track that is no Cypher Modular track or no track at all gives kein_bk', async (t) => {
+test('focus: a project track gives the slot of its Cypher Modular order as base; every bk slot up to BK_LIVE_SLOTS has rows; a track without such pages gives its mixer strip; an unknown track or no project gives kein_bk', async (t) => {
   const spuren = [...Array.from({ length: 10 }, (_, i) => bk(`s${i + 1}`, i + 1)), { id: 'k1', nr: 20, name: 'Kit', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit: 'k' } },
     { id: 'a1', nr: 21, name: 'Audio', art: 'audio', clips: [] }, bk('leer', 30, '')];
   const x = await aufbau(t, { stand: { projekt: { spuren } } });
   assert.deepEqual((await x.fokus({ spur_id: 's3' })).j.fokus, { spur_id: 's3', graph: 'synth-poly', basis: 'spur/3/bk/' });
   assert.deepEqual((await x.fokus({ spur_id: 's8' })).j.fokus, { spur_id: 's8', graph: 'synth-poly', basis: 'spur/8/bk/' });
   assert.deepEqual((await x.fokus({ spur_id: 's9' })).j.fokus, { spur_id: 's9', graph: 'synth-poly', basis: 'spur/9/bk/' });
-  assert.deepEqual((await x.fokus({ spur_id: 'k1' })).j.fokus, { spur_id: 'k1', graph: null, basis: null, grund: 'kein_bk' });
-  assert.deepEqual((await x.fokus({ spur_id: 'a1' })).j.fokus, { spur_id: 'a1', graph: null, basis: null, grund: 'kein_bk' });
+  // a track without instrument pages (a kit, audio, a Baukasten track without a graph) has its mixer strip in front: no send (no return in this project), the level
+  assert.deepEqual((await x.fokus({ spur_id: 'k1' })).j.fokus, { spur_id: 'k1', ziel_name: 'Track Kit', zeilen: ['spur/20/fader'], basis: 'spur/20/', graph: 'strip:spur:1' });
+  assert.deepEqual((await x.fokus({ spur_id: 'a1' })).j.fokus, { spur_id: 'a1', ziel_name: 'Track Audio', zeilen: ['spur/21/fader'], basis: 'spur/21/', graph: 'strip:spur:1' });
   assert.deepEqual((await x.fokus({ spur_id: 'nope' })).j.fokus, { spur_id: 'nope', graph: null, basis: null, grund: 'kein_bk' });
-  assert.deepEqual((await x.fokus({ spur_id: 'leer' })).j.fokus, { spur_id: 'leer', graph: null, basis: null, grund: 'kein_graph' });
+  assert.deepEqual((await x.fokus({ spur_id: 'leer' })).j.fokus, { spur_id: 'leer', ziel_name: 'Track Track 30', zeilen: ['spur/30/fader'], basis: 'spur/30/', graph: 'strip:spur:1' });
   x.st.projekt = null;
   assert.equal((await x.fokus({ spur_id: 's3' })).j.fokus.grund, 'kein_bk', 'no project open');
   for (const b of [{ kanal: 'x' }, { kanal: 5 }, { spur_id: 'a b' }, { spur_id: 7 }, { kanal: 'erz/5', spur_id: 's1' }]) assert.deepEqual([(await x.fokus(b)).code, (await x.fokus(b)).j.fehler], [400, 'argument_ungueltig'], JSON.stringify(b));
@@ -614,12 +615,12 @@ test('follow rack: a place that does not follow keeps its learned rack/3/m1; the
   assert.equal(x.fokusEreignisse().length, e);
 });
 
-test('follow rack: a focus without base and without rack changes nothing; a LPD8 place uses K5..K8', async (t) => {
+test('follow rack: an audio track without a rack gets its strip (no returns: the level); the next one with a rack drops it for the macros; a LPD8 place uses K5..K8', async (t) => {
   const x = await aufbau(t, { stand: { projekt: { spuren: [rackSpur('a1', 1, 0), rackSpur('a2', 2, 2)] } },
     konfig: (k) => { k.midi.port = 'Midi-Bridge:Other: MIDI 1 (capture)'; k.controller = [{ platz: 2, port: LPD, folgen: true }]; } });
   await x.fokus({ spur_id: 'a1' });
-  assert.deepEqual(x.ziele(2), []);
-  assert.equal(x.mappings().length, 0);
+  assert.deepEqual(x.ziele(2), ['spur/1/fader']);
+  assert.equal(x.mappings().length, 1);
   await x.fokus({ spur_id: 'a2' });
   const e = abbild(x, 2);
   assert.deepEqual(e, { 'rack/2/m1': 5, 'rack/2/m2': 6, 'rack/2/m3': 7, 'rack/2/m4': 8 });
@@ -874,9 +875,9 @@ test('live focus: a hand entry on the master stays; only the exact text master i
 });
 
 // ---- dock stage 3 fix round: one rule for what FOLLOW wrote ----
-const mitAllem = () => { const p = mitStreifen(); p.spuren[0].inserts.push({ id: 'i8', art: 'lim', slot: 4, an: true, werte: {} }); return p; };
+const mitAllem = () => { const p = mitStreifen(); p.spuren[0].inserts.push({ id: 'i8', art: 'lim', slot: 4, an: true, werte: {} }); p.spuren.push({ id: 'a1', nr: 7, name: 'Vox', art: 'audio', clips: [] }); return p; };
 const ARTEN = { synth: { spur_id: 's1' }, komp: { ziel: 'ins:i7' }, lim: { ziel: 'ins:i8' }, grp: { ziel: 'grp:g1' }, ret: { ziel: 'ret:r1' }, projmaster: { ziel: 'master' },
-  livemaster: { kanal: 'master' }, kanal: { kanal: 'erz/5' } };
+  livemaster: { kanal: 'master' }, kanal: { kanal: 'erz/5' }, spurstreifen: { spur_id: 'a1' } };
 const LAYOUTS = { lpd8: (k) => { k.midi.port = 'Midi-Bridge:Other: MIDI 1 (capture)'; k.controller = [{ platz: 2, port: LPD, folgen: true }]; }, lpd8p1: (k) => { k.midi.folgen = true; k.controller = []; }, lc3: undefined };
 const tabelle = (x, platz = 2) => x.lern.speicher.lies().zuordnungen.filter((z) => z.platz === platz).map((z) => [z.pfad, z.kanal, z.nr, z.typ ?? 'cc']).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
 
@@ -927,7 +928,7 @@ test('fix 3: an effect removed from the project while in front: the next pass cl
   assert.equal(x.ziele(2).length, 8);
 });
 
-test('fix 2: a kit track (kein_bk) after an effect in front clears the knobs; the keys follow as before', async (t) => {
+test('fix 2: a kit track after an effect in front replaces the effect rows by its strip rows; the keys follow as before', async (t) => {
   const proj = mitAllem();
   proj.spuren.push({ id: 'k1', nr: 20, name: 'Kit', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit: 'k' } });
   const x = await aufbau(t, { stand: { projekt: proj }, konfig: LAYOUTS.lpd8 });
@@ -935,8 +936,8 @@ test('fix 2: a kit track (kein_bk) after an effect in front clears the knobs; th
   assert.equal(x.ziele(2).length, 8);
   x.lern.speicher.zuordne({ pfad: 'deck/1/fader', kanal: 0, nr: 120, platz: 2 });
   const f = (await x.fokus({ spur_id: 'k1' })).j.fokus;
-  assert.equal(f.grund, 'kein_bk');
-  assert.deepEqual(x.ziele(2), ['deck/1/fader']);
+  assert.deepEqual(f.zeilen, ['spur/20/send/1', 'spur/20/fader'], 'a kit track has its strip, no synth rows');
+  assert.deepEqual(x.ziele(2), ['deck/1/fader', 'spur/20/fader', 'spur/20/send/1'], 'the effect rows are gone, the hand-learned entry stays, the strip rows are in');
 });
 
 // ---- point A: what the follow wrote survives a restart of the page server ----
@@ -1290,4 +1291,143 @@ test('rack follow: another synth in front (erz/2 with a graph) gives the synth r
   // the rack page without the rack seite id (no page told) is no rack focus
   await x.fokus({ kanal: 'erz/1' });
   assert.deepEqual(x.ziele(2), []);
+});
+
+// ---- a project track without instrument pages: its mixer strip is in front (sends and level, like a group) ----
+const BK_SPUR_NR5 = { id: 's1', nr: 5, name: 'Lead', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'synth-poly', parameter: {} } };   // slot 1, number 5
+const mitSpurStreifen = (extra = {}) => ({
+  gruppen: [{ id: 'g1', nr: 2, name: 'Drums' }], master: { fader_db: 0 },
+  returns: [{ id: 'r2', nr: 2, name: 'Delay', hall: { an: false } }, { id: 'r1', nr: 1, name: 'Rev A', hall: { an: true } }],
+  spuren: [BK_SPUR_NR5, { id: 'a1', nr: 1, name: 'Vox', art: 'audio', clips: [] }, { id: 'a2', nr: 9, name: 'STR 1', art: 'audio', clips: [] },
+    { id: 'rb', nr: 12, name: 'Groove', art: 'instrument', geraet: { art: 'intern', name: 'rb338' } },
+    { id: 'pl', nr: 13, name: 'Plug', art: 'instrument', geraet: { art: 'plugin', plugin: 'x' } }], ...extra,
+});
+const spurZiele = (x, platz) => x.ziele(platz).filter((p) => /^spur\//.test(p));
+
+test('track strip: every track kind without instrument pages puts its sends and level on the knobs; the answer keeps spur_id and names no ziel', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitSpurStreifen() } });
+  for (const [id, nr] of [['a1', 1], ['a2', 9], ['rb', 12], ['pl', 13]]) {
+    const a = await x.fokus({ spur_id: id });
+    assert.equal(a.code, 200, id);
+    const f = a.j.fokus;
+    assert.equal(f.spur_id, id);
+    assert.equal(f.ziel, undefined, 'a spur_id focus: the keys, the ring, the pad map and the CTL mark stay on the track (no ziel)');
+    assert.deepEqual([f.basis, f.graph, f.zeilen], [`spur/${nr}/`, 'strip:spur:3', [`spur/${nr}/send/1`, `spur/${nr}/send/2`, `spur/${nr}/fader`]], id);
+    assert.deepEqual(spurZiele(x, 2), [...f.zeilen].sort(), `${id}: exactly its rows are on the knobs of the Launch Control 3`);
+  }
+});
+
+test('track strip: knob 1, 2, 3 are the rows in order on the Launch Control 3, the Launchkey follows with the same rows (place 3)', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitSpurStreifen() }, konfig: (k) => { k.controller = [{ platz: 2, port: LC3, folgen: true }, { platz: 3, port: LK_PORT, folgen: true }]; } });
+  await x.fokus({ spur_id: 'a1' });
+  const e = abbild(x, 2), l = abbild(x, 3);
+  assert.deepEqual([e['spur/1/send/1'], e['spur/1/send/2'], e['spur/1/fader']], [13, 14, 15], 'Enc 1, 2, 3');
+  assert.deepEqual(Object.keys(l).filter((p) => p.startsWith('spur/')).sort(), ['spur/1/fader', 'spur/1/send/1', 'spur/1/send/2']);
+  assert.ok(Object.keys(e).every((p) => p.startsWith('spur/1/')), 'nothing else on the knobs');
+});
+
+test('track strip: a Baukasten track with pages keeps them and gets no strip rows (preset rows byte for byte as before)', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitSpurStreifen() } });
+  const f = (await x.fokus({ spur_id: 's1' })).j.fokus;
+  assert.deepEqual(f, { spur_id: 's1', graph: 'synth-poly', basis: 'spur/1/bk/' });
+  assert.deepEqual(x.ziele(2), knoepfe('spur/1/bk/', 16));
+});
+
+test('track strip: slot and number do not mix; Baukasten track (slot 1, number 5) -> strip of the track with number 1 -> back: exactly the rows of the one in front', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitSpurStreifen() } });
+  await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(x.ziele(2), knoepfe('spur/1/bk/', 16));
+  await x.fokus({ spur_id: 'a1' });
+  assert.deepEqual(x.ziele(2), ['spur/1/fader', 'spur/1/send/1', 'spur/1/send/2'], 'the bk rows of slot 1 are gone, the strip rows of number 1 are in');
+  await x.fokus({ spur_id: 's1' });
+  assert.deepEqual(x.ziele(2), knoepfe('spur/1/bk/', 16), 'and back');
+  await x.fokus({ spur_id: 'a2' });
+  await x.fokus({ ziel: 'grp:g1' });
+  assert.deepEqual(spurZiele(x, 2), [], 'a group in front takes the track rows off');
+  await x.fokus({ spur_id: 'a1' });
+  await x.fokus({ ziel: 'master' });
+  assert.deepEqual(spurZiele(x, 2), []);
+});
+
+test('track strip: the same focus twice writes once; another project track with the same shape rewrites the rows once', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitSpurStreifen() } });
+  await x.fokus({ spur_id: 'a1' });
+  const n = x.mappings().length;
+  await x.fokus({ spur_id: 'a1' });
+  assert.equal(x.mappings().length, n, 'the same signature is not applied twice');
+  await x.fokus({ spur_id: 'a2' });
+  assert.equal(x.mappings().length, n + 1);
+  assert.deepEqual(spurZiele(x, 2), ['spur/9/fader', 'spur/9/send/1', 'spur/9/send/2']);
+});
+
+test('track strip: a track with a rack keeps its macros (no strip); a Baukasten track with a rack is untouched', async (t) => {
+  const spuren = [rackSpur('s1', 1, 0, { bk: true }), rackSpur('a1', 2, 1)];
+  const x = await aufbau(t, { stand: { projekt: { spuren } } });
+  assert.deepEqual((await x.fokus({ spur_id: 'a1' })).j.fokus, { spur_id: 'a1', graph: null, basis: null, grund: 'kein_bk', rack: 1 });
+});
+
+test('track strip: a track of a parked group is offered the strip and says it is parked; a placed one says nothing', async (t) => {
+  const proj = mitSpurStreifen({ live: true, plaetze: [{ gruppe: 'gp' }],
+    gruppen: [{ id: 'gp', nr: 3, name: 'Placed' }, { id: 'gx', nr: 4, name: 'Parked' }] });
+  proj.spuren.push({ id: 'p1', nr: 20, name: 'On', art: 'audio', clips: [], ausgang: { id: 'gp' } },
+    { id: 'p2', nr: 21, name: 'Off', art: 'audio', clips: [], ausgang: { id: 'gx' } },
+    { id: 'p3', nr: 22, name: 'OffLead', art: 'instrument', geraet: { art: 'intern', name: 'bk', graph: 'synth-poly', parameter: {} }, ausgang: { id: 'gx' } });
+  const x = await aufbau(t, { stand: { projekt: proj } });
+  assert.equal((await x.fokus({ spur_id: 'p1' })).j.fokus.grund, undefined);
+  const a = (await x.fokus({ spur_id: 'p2' })).j.fokus;
+  assert.deepEqual([a.grund, a.zeilen], ['geparkt', ['spur/21/send/1', 'spur/21/send/2', 'spur/21/fader']]);
+  const b = (await x.fokus({ spur_id: 'p3' })).j.fokus;   // a Baukasten track with a graph, but no slot (the core does not count it): the strip, marked
+  assert.deepEqual([b.grund, b.basis, b.zeilen.at(-1)], ['geparkt', 'spur/22/', 'spur/22/fader']);
+  assert.deepEqual(spurZiele(x, 2), ['spur/22/fader', 'spur/22/send/1', 'spur/22/send/2']);
+});
+
+test('track strip: the keys, the arm and the ring behave as before (an audio track takes no keys, a kit track does; none of them enters the ring)', async (t) => {
+  const proj = mitSpurStreifen();
+  proj.spuren.push({ id: 'k1', nr: 20, name: 'Kit', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit: 'k' } });
+  const x = await aufbau(t, { stand: { projekt: proj } });
+  assert.deepEqual((await x.fokus({ spur_id: 's1' })).j.tasten, { an: true, ziel: { spur_id: 's1' } });
+  assert.deepEqual((await x.fokus({ spur_id: 'a1' })).j.tasten, { an: true, ziel: null, grund: 'kein_instrument' });
+  assert.equal(x.tastenArm.spur(), null);
+  assert.deepEqual((await x.fokus({ spur_id: 'k1' })).j.tasten, { an: true, ziel: { spur_id: 'k1' } });
+  assert.equal(x.tastenArm.spur(), 'k1');
+  const ring = (await x.get('/controller/fokus/ring')).j.ring;
+  assert.deepEqual(ring.map((r) => r.eingabe.spur_id), ['s1'], 'only the synth with pages is in the ring');
+});
+
+test('track strip: the answer of GET /controller/fokus and the event carry spur_id, so the CTL mark and the APC20 track step still find the track', async (t) => {
+  const { ctlMarkeSpur } = await import('../public/ctl_track_marker.js');
+  const x = await aufbau(t, { stand: { projekt: mitSpurStreifen() } });
+  const a = await x.fokus({ spur_id: 'a1' });
+  assert.equal(ctlMarkeSpur(a.j), 'a1');
+  assert.equal((await x.get('/controller/fokus')).j.fokus.spur_id, 'a1');
+  assert.equal(x.fokusEreignisse().at(-1).f.fokus.spur_id, 'a1');
+});
+
+test('track strip: a track removed while in front clears its rows at the next pass; a return added changes the rows', async (t) => {
+  const proj = mitSpurStreifen();
+  const x = await aufbau(t, { stand: { projekt: proj } });
+  await x.fokus({ spur_id: 'a1' });
+  assert.equal(spurZiele(x, 2).length, 3);
+  proj.returns.push({ id: 'r3', nr: 3, name: 'Echo', hall: { an: false } });
+  await x.cb.anstoss();
+  assert.deepEqual(spurZiele(x, 2), ['spur/1/fader', 'spur/1/send/1', 'spur/1/send/2', 'spur/1/send/3'], 'the new send is on a knob');
+  proj.spuren.splice(proj.spuren.findIndex((s) => s.id === 'a1'), 1);
+  await x.cb.anstoss();
+  assert.deepEqual(spurZiele(x, 2), [], 'the track is gone: nothing of it stays on the knobs');
+  assert.equal((await x.get('/controller/fokus')).j.fokus.grund, 'kein_bk');
+});
+
+test('track strip: SAVE FOR a track strip saves the mapping under the kind strip:spur:<rows>; the next track with the same rows takes it', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitSpurStreifen() } });
+  await x.fokus({ spur_id: 'a1' });
+  const r = await x.post('/controller/presets/speichern', { platz: 2, art: 'instrument' });
+  assert.equal(r.code, 200, JSON.stringify(r.j));
+  assert.equal(r.j.preset.graph, 'strip:spur:3');
+});
+
+test('track strip: a place that does not follow keeps its own entries on spur rows', async (t) => {
+  const x = await aufbau(t, { stand: { projekt: mitSpurStreifen() } });
+  await x.lern.ersetze(1, [{ pfad: 'spur/1/fader', kanal: 1, nr: 1 }]);
+  await x.fokus({ spur_id: 'a2' });
+  assert.deepEqual(x.ziele(1), ['spur/1/fader']);
 });

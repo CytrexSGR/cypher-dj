@@ -8,6 +8,7 @@
 import { KATALOG } from '../controller/catalog.ts';
 import { reglerInfo } from '../../../conductor/src/controls_info.ts';
 import { rackLernziel } from '../rack/lernziel.ts';
+import { riserLernziel } from '../lernziele/riser.ts';
 import { encoderFaktorEigen, controllerPlaetze, type Konfig } from '../devices/store.ts';
 import { BLEND, zielArt } from './targets.ts';
 import type { EncoderFelder, Eintrag } from './store.ts';
@@ -29,7 +30,7 @@ export function platzEndlos(k: Konfig, platz: number): boolean { return modellVo
 const ERZ_BK = /^erz\/\d+\/bk\/\d+$/;
 export function faktorZiel(pfad: string): boolean {
   if (ERZ_BK.test(pfad)) return true;
-  if (zielArt(pfad) !== 'regler' || pfad.startsWith('erz/') || BLEND.test(pfad) || rackLernziel(pfad)) return false;
+  if (zielArt(pfad) !== 'regler' || pfad.startsWith('erz/') || BLEND.test(pfad) || rackLernziel(pfad) || riserLernziel(pfad)) return false;
   const i = reglerInfo(pfad);
   return i === null || (i.einheit !== 'schalter' && i.einheit !== 'stufe');
 }

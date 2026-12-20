@@ -78,10 +78,13 @@ export interface RackAufStand {
 }
 
 const STUFEN_MAX = 16, PEND_MAX = 4096;
+// The host stores a pattern as `text.trim() + "\n"` and its reader takes one closing newline off again (pattern_storage.mjs, pattern_state.mjs), so a block that ends the
+// text reads back without its last newline. A block and a text are compared without it (a closing newline is no hand edit).
+const ohneEnde = (t: string | null): string | null => (t === null ? null : t.replace(/\n+$/, ''));
 type Tor = { ab: number | null; zaehlt: boolean; klick: { an: 1; ab_beat: number; takte: number } | null };
 interface Letzter { roh: RohEreignis[]; vorher: string | null; art: EinspielArt }
 interface StromAuf {
-  an: boolean; art: EinspielArt; raster: string; vel: VelArt; takte: number; start: StartArt; ab: number | null; zaehlt: boolean; quelle: Quelle;
+  an: boolean; art: EinspielArt; raster: string; vel: VelArt; takte: number; start: StartArt; ab: number | null; zaehlt: boolean;
   pend: RohEreignis[];            // the hits heard (latency taken off) and not written yet
   geflusht: number;               // the last pass whose flush point went by
   stufen: (string | null)[];      // the block text before each written pass (UNDO PASS), newest last
@@ -90,14 +93,15 @@ interface StromAuf {
   fehler: string | null;
   kette: Promise<void>;
 }
-const neuerStrom = (): StromAuf => ({ an: false, art: 'odub', raster: '1/16', vel: 'roh', takte: 1, start: 'sofort', ab: null, zaehlt: false, quelle: 'andreas', pend: [], geflusht: -Infinity,
+const neuerStrom = (): StromAuf => ({ an: false, art: 'odub', raster: '1/16', vel: 'roh', takte: 1, start: 'sofort', ab: null, zaehlt: false, pend: [], geflusht: -Infinity,
   stufen: [], letzter: null, zuletzt: null, fehler: null, kette: Promise.resolve() });
 
 export class RackAufnahme {
   private readonly s = new Map<number, StromAuf>();
   private uhr: { beat: number; bpm: number; ms: number } | null = null;
   private vorhalt: number | null = null;   // ausgang_vorhalt of the last /zustand/rec (samples)
-  private klickAn = false;
+  private klickAn = false;      // the CLICK setting (what the chip shows; kept from take to take)
+  private klickKlingt = false;  // the continuous click is on in the core: the setting while a stream is armed, never after the take
   private generation: number | null = null;
   private readonly h: RackAufHost;
   constructor(h: RackAufHost) { this.h = h; }
@@ -134,7 +138,14 @@ export class RackAufnahme {
 
   private setzeKlick(an: boolean, quelle: Quelle): void {
     this.klickAn = an;
-    try { this.h.klick?.({ an: an ? 1 : 0, ab_beat: this.beatJetzt() ?? 0, takte: 0 }, quelle); } catch (e) { this.h.log({ ereignis: 'rack_klick_fehler', text: String(e) }); }
+    this.gleicheKlick(quelle);
+  }
+  // the one continuous click of the core: on while the setting is on and a stream is armed (REC), off with the last take; /k/live/klick has one click for all streams
+  private gleicheKlick(quelle: Quelle): void {
+    const soll = this.klickAn && [...this.s.values()].some((x) => x.an);
+    if (soll === this.klickKlingt) return;
+    this.klickKlingt = soll;
+    try { this.h.klick?.({ an: soll ? 1 : 0, ab_beat: this.beatJetzt() ?? 0, takte: 0 }, quelle); } catch (e) { this.h.log({ ereignis: 'rack_klick_fehler', text: String(e) }); }
   }
 
   // the start gate: SOFORT from the next hit; LOOP the next pass start; VORZ a count-in of at least one bar, then the next pass start
@@ -157,6 +168,7 @@ export class RackAufnahme {
     if (!an) {
       if (teil.klick !== undefined) this.einstellen(strom, { klick: teil.klick }, quelle);
       if (x.an) { x.an = false; this.einreihen(x, strom, Infinity); }
+      this.gleicheKlick(quelle);
       await x.kette;
       return this.stand(strom);
     }
@@ -164,9 +176,10 @@ export class RackAufnahme {
     this.einstellen(strom, { ...teil, ...(teil.start === undefined ? { start: x.start } : {}) }, quelle);   // every check of the setting first
     try {
       const p = this.tor(x);
-      x.an = true; x.quelle = quelle; x.geflusht = -Infinity; x.fehler = null;
+      x.an = true; x.geflusht = -Infinity; x.fehler = null;
       this.setzeTor(x, p, quelle);
     } catch (e) { Object.assign(x, alt); if (this.klickAn !== klickAlt) this.setzeKlick(klickAlt, quelle); throw e; }   // a refused start leaves the click as it was
+    this.gleicheKlick(quelle);
     return this.stand(strom);
   }
 
@@ -216,7 +229,7 @@ export class RackAufnahme {
   }
 
   /** A new core generation knows nothing of the old clock: the hits are dropped, the undo levels stay (they are text). */
-  vergiss(): void { this.uhr = null; for (const x of this.s.values()) { x.pend = []; x.ab = null; x.zaehlt = false; x.geflusht = -Infinity; } }
+  vergiss(): void { this.uhr = null; this.klickKlingt = false; for (const x of this.s.values()) { x.pend = []; x.ab = null; x.zaehlt = false; x.geflusht = -Infinity; } }
 
   // ---- writes ----------------------------------------------------------------------------------------------------------------------------
 
@@ -239,7 +252,7 @@ export class RackAufnahme {
 
   // the block the rack wrote last must still be the block in the text, or UNDO / QUANT LAST would take a hand edit away
   private pruefeBlock(x: StromAuf, text: string): void {
-    if (teileText(text).block !== x.zuletzt) throw new TakeFehler('block_veraendert', 'the rack-take block was changed since the rack wrote it; undo would lose that change (edit it back, or delete the block to start over)');
+    if (ohneEnde(teileText(text).block) !== ohneEnde(x.zuletzt)) throw new TakeFehler('block_veraendert', 'the rack-take block was changed since the rack wrote it; undo would lose that change (edit it back, or delete the block to start over)');
   }
 
   // the grid of the text now (a new one when there is no block yet), on the pass length and the meter of the setting
@@ -265,10 +278,10 @@ export class RackAufnahme {
       const warten = spaeter.map((t) => lot[t.i]);
       if (jetzt.length === 0) { x.pend = warten.concat(x.pend); x.fehler = hinweis; return; }
       const neu = schreibeBlock(text, mischeTreffer(gitter, jetzt, x.art));
-      const r = neu === text ? { ok: true as const } : await this.h.schreibe(strom, neu, x.quelle);
+      const r = ohneEnde(neu) === ohneEnde(text) ? { ok: true as const } : await this.h.schreibe(strom, neu, 'andreas');   // the pad hits are the player's own hands (/e/pad is no agent path): whoever armed the take, AUTO off does not refuse them
       if ('fehler' in r) { x.fehler = r.fehler; x.pend = lot.concat(x.pend); return; }
       x.fehler = hinweis;
-      if (neu !== text) {
+      if (ohneEnde(neu) !== ohneEnde(text)) {
         x.zuletzt = teileText(neu).block;
         x.stufen.push(z.block); if (x.stufen.length > STUFEN_MAX) x.stufen.shift();
         x.letzter = { roh: jetzt.map((t) => lot[t.i]), vorher: z.block, art: x.art };
@@ -288,14 +301,14 @@ export class RackAufnahme {
   }
 
   /** UNDO PASS: the block of before the last written pass comes back byte for byte; the text around it stays as it is now. */
-  zurueck(strom: number): Promise<RackAufStand> {
+  zurueck(strom: number, quelle: Quelle = 'andreas'): Promise<RackAufStand> {
     const x = this.st(strom);
     return this.serie(x, async () => {
       if (x.stufen.length === 0) throw new RackAufFehler(409, 'nichts_zurueck', 'no written pass to take back');
       const text = this.h.lese(strom), vorher = x.stufen[x.stufen.length - 1];
       let neu: string;
       try { this.pruefeBlock(x, text); neu = ersetzeBlockText(text, vorher); } catch (e) { if (e instanceof TakeFehler) throw new RackAufFehler(409, e.grund, e.message); throw e; }
-      const r = await this.h.schreibe(strom, neu, x.quelle);
+      const r = await this.h.schreibe(strom, neu, quelle);   // the caller's own write: AUTO off refuses the agent here, not the player
       if ('fehler' in r) throw new RackAufFehler(409, 'schreiben_abgelehnt', r.fehler);
       x.stufen.pop(); x.letzter = null; x.fehler = null; x.zuletzt = teileText(neu).block;
       return this.stand(strom);
@@ -303,7 +316,7 @@ export class RackAufnahme {
   }
 
   /** QUANT LAST: the raw hits of the last written pass, quantised again with the setting now in force, as the SAME undo level. */
-  nachquant(strom: number): Promise<RackAufStand> {
+  nachquant(strom: number, quelle: Quelle = 'andreas'): Promise<RackAufStand> {
     const x = this.st(strom);
     return this.serie(x, async () => {
       const l = x.letzter;
@@ -314,7 +327,7 @@ export class RackAufnahme {
         const zurueck = ersetzeBlockText(text, l.vorher), { g } = this.gitter(x, zurueck);
         const { gitter, treffer } = rohZuTreffern(l.roh, g, this.einst(x), { anker: 0, name: this.name(strom) });
         const neu = schreibeBlock(zurueck, mischeTreffer(gitter, treffer, l.art));
-        const r = await this.h.schreibe(strom, neu, x.quelle);
+        const r = await this.h.schreibe(strom, neu, quelle);
         if ('fehler' in r) throw new RackAufFehler(409, 'schreiben_abgelehnt', r.fehler);
         x.zuletzt = teileText(neu).block;
       } catch (e) { if (e instanceof TakeFehler) throw new RackAufFehler(409, e.grund, e.message); throw e; }
@@ -359,8 +372,8 @@ export function rackAufnahmeBereich(ctx: Pick<BereichKontext, 'log' | 'quelle' |
       case 'start': return { ok: true, ...(await aufn.schalte(strom, true, teil, quelle)) };
       case 'stopp': return { ok: true, ...(await aufn.schalte(strom, false, teil, quelle)) };
       case 'einstellen': return { ok: true, ...aufn.einstellen(strom, teil, quelle) };
-      case 'zurueck': return { ok: true, ...(await aufn.zurueck(strom)) };
-      case 'nachquant': return { ok: true, ...(await aufn.nachquant(strom)) };
+      case 'zurueck': return { ok: true, ...(await aufn.zurueck(strom, quelle)) };
+      case 'nachquant': return { ok: true, ...(await aufn.nachquant(strom, quelle)) };
       default: throw new RackAufFehler(400, 'argument_ungueltig', 'aktion: start | stopp | einstellen | zurueck | nachquant expected');
     }
   };

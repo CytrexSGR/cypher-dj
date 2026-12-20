@@ -213,12 +213,25 @@ test('without a slot the strip omits pan, mute and sends; with the slot of the t
   assert.deepEqual(leer(3), [], 'the controls leave with the track');
 });
 
-test('the stream strip offers the device window of its track: a button only where the stream has a track, it opens #geraet=<track id>', async () => {
+const MIT_ANSICHT = { art: 'intern', name: 'rb338' };   // a device the window has a view for (device_view.js geraetSchluessel)
+const stromMitGeraet = (n) => projekt([], { spuren: [strom(n, { geraet: MIT_ANSICHT })] });
+
+test('OPEN of the stream strip hides while the track has no device view: the window would only say "This device has no panel"', async () => {
+  await zeige(PLATZ_C, projekt([5]));   // a stream track as the studio makes them: geraet null
+  const knopf = (n) => q(zeile(n), '[data-strom-geraete]');
+  assert.equal(knopf(5).hidden, true, 'a track without a device has nothing to open');
+  await zeige(PLATZ_C, stromMitGeraet(5), true);
+  assert.equal(knopf(5).hidden, false, 'the same track with a device that has a view shows it');
+  await zeige(PLATZ_C, projekt([5]), true);
+  assert.equal(knopf(5).hidden, true, 'and hides again when the device leaves');
+});
+
+test('the stream strip offers the device window of its track: a button only where the stream has a track with a device view, it opens #geraet=<track id>', async () => {
   const geoeffnet = [];
   const alt = globalThis.window.open;
   globalThis.window.open = (adresse, name) => { geoeffnet.push([adresse, name]); return { focus() {} }; };
   try {
-    await zeige(PLATZ_C, projekt([5]));
+    await zeige(PLATZ_C, stromMitGeraet(5));
     const knopf = (n) => q(zeile(n), '[data-strom-geraete]');
     assert.ok(knopf(5), 'the stream with a track has the button');
     assert.equal(knopf(5).hidden, false);

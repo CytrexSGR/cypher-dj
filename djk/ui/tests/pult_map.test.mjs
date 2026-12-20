@@ -173,3 +173,12 @@ test('PultKarte.lernName: resolves the table fresh on every call (a rewritten ta
     assert.equal(t.pk.lernName('lernen'), 'lernen');
   } finally { t.ende(); }
 });
+
+test('loeseKarte: a learned host slot (erz/2/bk/3, no graph) resolves onto strom/2/bk/3 so its CC reaches the page server', () => {
+  const k = { version: 1, eintraege: [
+    { nachricht: { typ: 'cc', kanal: 1, nr: 20 }, ziel: 'erz/2/bk/3', art: 'absolut' },
+    { nachricht: { typ: 'cc', kanal: 1, nr: 21 }, ziel: 'erz/2/bk/4', art: 'absolut' }] };
+  const r = loeseKarte(k, mitModul(), keinGraph, (pfad) => pfad === 'erz/2/bk/3');
+  assert.deepEqual(r.karte.eintraege.map((e) => e.ziel), ['strom/2/bk/3']);
+  assert.ok(r.aufgeloest === 1 && r.verworfen === 1);
+});

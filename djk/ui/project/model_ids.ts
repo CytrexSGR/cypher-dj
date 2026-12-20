@@ -145,10 +145,10 @@ export function ersterFreierPlatz(p: Projekt): 1 | 2 | 3 | 4 | null {
 export const strudelGruppe = (p: Projekt): Gruppe | null => (p.gruppen ?? []).find((g) => g.strudel !== undefined && !g.ausgang) ?? null;
 // The strom track that reads stream `strom`, if any
 export const stromSpur = (p: Projekt, strom: number): Spur | null => p.spuren.find((s) => s.art === 'strom' && s.strom === strom) ?? null;
-// Live top groups that hold a deck, a module or the strudel marker but sit in no place (parked: silent, nothing deleted)
+// Live top groups that hold a deck, a machine, a module or the strudel marker but sit in no place (parked: silent, nothing deleted)
 export function geparkteGruppen(p: Projekt): Gruppe[] {
   if (p.live !== true) return [];
-  return (p.gruppen ?? []).filter((g) => !g.ausgang && (g.seq || g.loopdeck || g.modul || g.strudel) && platzVonGruppe(p, g.id) === null);
+  return (p.gruppen ?? []).filter((g) => !g.ausgang && (g.seq || g.loopdeck || g.modul || g.strudel || g.maschine) && platzVonGruppe(p, g.id) === null);
 }
 // The 4 tracks of a loop deck group in member order (the order of the track list)
 export function loopDeckSpuren(p: Projekt, g: Gruppe): Spur[] {

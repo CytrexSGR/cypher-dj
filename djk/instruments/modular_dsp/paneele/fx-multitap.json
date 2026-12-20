@@ -20,6 +20,7 @@
    "id": "taps",
    "title": "TAPS",
    "cols": 2,
+   "schema": "fx-multitap.taps",
    "controls": [
     {
      "id": "taps",
@@ -48,6 +49,7 @@
    "id": "shape",
    "title": "SHAPE",
    "cols": 2,
+   "schema": "fx-multitap.shape",
    "controls": [
     {
      "id": "spread",
@@ -77,6 +79,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 2,
+   "schema": "fx-multitap.outsec",
    "controls": [
     {
      "id": "fb",

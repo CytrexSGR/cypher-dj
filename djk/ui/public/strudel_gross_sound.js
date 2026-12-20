@@ -73,7 +73,7 @@ export function baueGrossKlang(n) {
   const s = document.createElement('div');
   s.className = 'sg-klang'; s.dataset.klang = k; s.setAttribute('aria-label', `Sound of ${stromName(n)}`);
   s.innerHTML = '<div class="sg-klang-kopf"><span class="sg-klang-name"></span>'
-    + `<button type="button" data-synth-oeffnen="${k}" title="Open the full panel of this instrument in its own window">OPEN ↗</button>`   // hidden by baue() while the column plays a kit
+    + `<button type="button" class="tb tb-klein" data-synth-oeffnen="${k}" title="Open the full panel of this instrument in its own window">OPEN ↗</button>`   // hidden by baue() while the column plays a kit
     + '</div>'
     // Andreas 2026-12-18: pick the instrument and its preset right here, not only in the instrument view. The picker is the shared one of the small deck
     // (a [data-graphplatz] element, filled by zeigeGraphWahl), the preset head is the one of the instrument panel (panelKopf: list, steps, SAVE).

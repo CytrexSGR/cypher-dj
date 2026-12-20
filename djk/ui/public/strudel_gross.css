@@ -200,3 +200,26 @@
 #deck-c .ma-bereich { display: none; }
 #deck-c.deckflaeche.gross .ma-bereich:not([hidden]) { display: inline-flex; }
 #deck-c.deckflaeche.gross .sg-takt { stroke: var(--dim); stroke-width: 1.5; stroke-opacity: .7; vector-effect: non-scaling-stroke; }
+
+/* Behaviour layer (strudel_verhalten.js): the block of a stream sits under the editor, the strip of all streams under the tab bar. */
+#deck-c .vh-zeile, #deck-c .vh-streifen { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: 11px; }
+#deck-c .vh-zeile button, #deck-c .vh-streifen button { height: 22px; padding: 0 8px; }
+#deck-c .vh-zeile select, #deck-c .vh-streifen select { height: 22px; font-size: 11px; }
+#deck-c .vh-an[aria-pressed="false"], #deck-c .vh-haupt[aria-pressed="false"] { color: var(--dim); }
+#deck-c .vh-an.an, #deck-c .vh-haupt.an { border-color: var(--farbe, var(--a)); color: var(--fg, inherit); }
+#deck-c .vh-eigen, #deck-c .vh-kopplung { width: 110px; min-width: 60px; flex: 0 1 110px; }
+#deck-c .vh-stufe { font-variant-numeric: tabular-nums; font-weight: 800; min-width: 2ch; color: var(--farbe, var(--a)); }
+#deck-c .vh-zustand { font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+#deck-c .vh-zeile[data-zustand="pausiert"] .vh-zustand { color: var(--kill); }
+#deck-c .vh-zeile[data-zustand="gekoppelt"] .vh-zustand { color: var(--gut); }
+#deck-c .vh-kopplung-wert { min-width: 4ch; font-variant-numeric: tabular-nums; }
+#deck-c .vh-ritt { display: inline-flex; gap: 4px; align-items: center; }
+#deck-c .vh-fehler { color: var(--kill); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 8ch; }
+#deck-c .vh-zeile:not([data-rolle="aus"]) { opacity: 1; }
+#deck-c .vh-zeile[data-rolle="aus"] .vh-eigen-name, #deck-c .vh-zeile[data-rolle="aus"] .vh-eigen { opacity: .45; }
+/* large view: the block is the last row of the editor grid, across the column */
+#deck-c.deckflaeche.gross .instanz-editor > .vh-zeile { grid-row: 8; grid-column: 1 / -1; }
+/* the strip of all streams is a narrow first column (the columns of the streams are a row of flex items) */
+#deck-c.deckflaeche.gross > .instanzen > .vh-streifen { order: -1; flex: 0 0 150px; flex-direction: column; align-items: stretch; align-self: flex-start; flex-wrap: nowrap; border-top: 2px solid var(--line); padding-top: 6px; }
+#deck-c.deckflaeche.gross .vh-streifen .vh-kopplung { width: auto; flex: none; }
+#deck-c.deckflaeche.gross .vh-streifen .vh-ritt { flex-wrap: wrap; }

@@ -211,6 +211,10 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
       return url.pathname === '/spur' ? await this.spurStart(d, a) : await this.spurStopp(d, a);
     } },
     { methode: 'POST', pfad: '/bogen', schutz: F, nurAgent: 'Absicht: plays an arc, writes patterns of several streams ahead of the beat; the agent plays it, the page has no arc editor', handler: async (q, a) => await this.bogenStart(await this.koerper(q), a) },   // strand 11 task 7.5
+    { methode: 'POST', pfad: '/schwarm', schutz: F, nurAgent: 'Absicht: the agent starts and steers a pattern swarm; the page has no swarm controls yet (ADR 046 later)', handler: async (q, a) => await this.schwarmAntwort(await this.koerper(q), a) },   // pattern swarm
+    { methode: 'GET', pfad: '/schwarm', schutz: O, nurAgent: 'Lesedoppel: read-back of the swarm the agent steers', handler: (_q, a) => this.json(a, 200, this.schwarmLage()) },
+    { methode: 'POST', pfad: '/verhalten', schutz: F, handler: async (q, a) => await this.verhaltenAntwort(await this.koerper(q), a) },   // channel behaviour layer
+    { methode: 'GET', pfad: '/verhalten', schutz: O, handler: (_q, a) => this.json(a, 200, this.verhaltenLage()) },
     { methode: 'POST', pfad: '/spur/aendern', schutz: F, handler: async (q, a) => await this.spurAendern(await this.koerper(q), a) },   // 1.12 S7
     { methode: 'POST', pfad: '/regler', schutz: F, handler: async (q, a) => await this.regler(await this.koerper(q), a, kopfWert(q.headers['x-djk-werkzeug'])) },   // Plan Hand
     { methode: 'POST', pfad: '/taste', schutz: F, handler: async (q, a) => this.taste(await this.koerper(q), a) },   // Riegel 2026-09-30
@@ -365,7 +369,10 @@ export function routenOberflaeche(this: Oberflaeche): Route[] {
     } },
     { methode: 'POST', pfad: '/schritte', schutz: F, nurAgent: 'Diagnose: the step map with a candidate pattern that is not written; the page draws the map from /strom', handler: async (q, a) => schritteAntwort.call(this, await this.koerper(q), a) },   // same map, with a candidate pattern that is not written
     { methode: 'POST', pfad: ['/strudel', '/strudel/autonom', '/strudel/gruppe'], schutz: F, handler: async (q, a, url) => {
-      if (url.pathname === '/strudel/gruppe') return await strudelGruppe.call(this, await this.koerper(q), a);
+      if (url.pathname === '/strudel/gruppe') {
+        const { schreiber: _intern, ...koerper } = (await this.koerper(q)) as Record<string, unknown>;   // the own-write marker is set by internal calls only
+        return await strudelGruppe.call(this, koerper, a);
+      }
       if (url.pathname === '/strudel/autonom') {
         if (this.quelle() === 'cypher') return this.json(a, 403, { fehler: 'nur_andreas' });   // sein AUTO-Schalter (Review M5)
         const d = await this.koerper(q);
@@ -424,7 +431,7 @@ export function griff(this: Oberflaeche, d: Record<string, unknown>, a: http.Ser
   if (pfad.length > 47) return this.json(a, 400, { fehler: 'unbekanntes_ziel', pfad });
   // The strip of a Strudel row is bound to erz/<n>/<suffix>; the core has no erz rows (container core K1), so the grip goes to the strom row of the
   // stream, resolved like POST /regler does (Andreas 2026-12-18: the drums fader had no effect, the core dropped the unknown row in silence).
-  const alias = loeseAlias(this.proj.zugang.offen()?.projekt ?? null, pfad, (k) => this.graphArt(k));
+  const alias = loeseAlias(this.proj.zugang.offen()?.projekt ?? null, pfad, (k) => this.graphArt(k), (z) => this.hostSlot(z));
   if (alias.art === 'fehler') return this.json(a, 409, { fehler: alias.code, text: alias.text, pfad, ...(alias.code === 'kein_strudel_modul' ? { strom: Number(/^erz\/(\d+)\//.exec(pfad)?.[1]) } : {}) });
   if (alias.art === 'insert') return this.json(a, 409, { fehler: 'griff_ueber_projekt', pfad, text: 'this control is a project value (compressor or graph knob): it is set through POST /regler, not as a hand grip' });
   const kernPfad = alias.art === 'zeile' ? alias.pfad : pfad;

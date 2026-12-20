@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { boxVon } from '../areas/learn/box.ts';
 import { schemaIndex, schattiert, schemaIndexe, variantenIndexe, boxFarben, familieVon, schemaVon, stelleVon, panelSchemata } from '../areas/learn/box_farbe.ts';
 
 const IDX = { shades: [1, 0.5, 0.25], families: { filter: { colour: [127, 0, 0], title: 'Filter' }, source: { colour: [127, 102, 0], title: 'Source' }, eq: { colour: [127, 127, 127], title: 'EQ' } }, schemas: { filter: 'filter', 'rawline.filter': 'filter', 'rawline.tone': 'source', eq: 'eq' } };
@@ -165,4 +166,81 @@ test('stelleVon + boxFarben as GET /lernen composes them: Mod 2 of the shipped R
   assert.deepEqual(alleine[0].farbe, [26, 64, 0]);
   assert.deepEqual(zusammen[1], alleine[0], 'one box, one colour');
   assert.deepEqual(zusammen[0].farbe, [51, 127, 0]);
+});
+
+// ---- the rows of a mixer strip (ADR 050) ------------------------------------------------------------------------------------------------------------------
+import { streifenStelle } from '../areas/learn/streifen_box.ts';
+
+const TAFEL = { schemas: {}, machines: { strip: {
+  sends: { schema: 'strip.sends', with: [], elements: [{ id: 'send/1', kind: 'continuous', role: 'setup' }, { id: 'send/2', kind: 'continuous', role: 'setup' }] },
+  hall: { schema: 'strip.hall', with: [], elements: [{ id: 'hall/decay', kind: 'continuous', role: 'setup' }] },
+  level: { schema: 'strip.level', with: [], elements: [{ id: 'fader', kind: 'continuous', role: 'setup' }, { id: 'mute', kind: 'switch', role: 'setup' }] },
+} } };
+
+test('streifenStelle: the row suffix names the element, the position of its box in the machine is the box index, the variant is 0, the graph is strip', () => {
+  assert.deepEqual(streifenStelle('grp/1/send/2', TAFEL), { schema: 'strip.sends', variante: 0, box: 0, graph: 'strip' });
+  assert.deepEqual(streifenStelle('ret/3/hall/decay', TAFEL), { schema: 'strip.hall', variante: 0, box: 1, graph: 'strip' });
+  assert.deepEqual(streifenStelle('spur/12/mute', TAFEL), { schema: 'strip.level', variante: 0, box: 2, graph: 'strip' });
+  assert.deepEqual(streifenStelle('ret/3/fader', TAFEL), { schema: 'strip.level', variante: 0, box: 2, graph: 'strip' });
+  assert.equal(streifenStelle('pm/fader', TAFEL)?.schema, 'strip.level', 'the project master fader');
+  assert.equal(streifenStelle('master/pegel', TAFEL), undefined, 'not an element of this table');
+});
+
+test('streifenStelle: anything that is not a strip row gives none (graph knobs of a track, stages, decks, unknown suffixes, no table)', () => {
+  for (const p of ['spur/1/bk/3', 'ins/bk/3/k1', 'deck/1/filter', 'grp/0/fader', 'grp/x/fader', 'grp/1/nope', 'ret/1/hall/nope', 'pm/nope', 'grp/1/', 'xgrp/1/fader', 'grp/1/fader/x']) {
+    assert.equal(streifenStelle(p, TAFEL), undefined, p);
+  }
+  assert.equal(streifenStelle('grp/1/fader', null), undefined);
+  assert.equal(streifenStelle('grp/1/fader', { schemas: {}, machines: {} }), undefined);
+});
+
+test('streifenStelle with the shipped library: every row suffix of a group, return, track and the master has a box; the families are send, echo and output', () => {
+  const ST = (p) => streifenStelle(p);
+  for (let r = 1; r <= 8; r++) assert.equal(ST(`grp/2/send/${r}`)?.schema, 'strip.sends', `send ${r}`);
+  for (const f of ['pre', 'groesse', 'decay', 'tief', 'highcut', 'fahne', 'an']) assert.equal(ST(`ret/1/hall/${f}`)?.schema, 'strip.hall', f);
+  for (const f of ['fader', 'pan', 'mute', 'solo', 'cue']) for (const art of ['spur', 'grp', 'ret']) assert.equal(ST(`${art}/4/${f}`)?.schema, 'strip.level', `${art} ${f}`);
+  assert.equal(ST('spur/1/send/8')?.schema, 'strip.sends', 'a track send');
+  const idx = schemaIndex();
+  assert.deepEqual(['grp/1/send/1', 'ret/1/hall/pre', 'pm/fader'].map((p) => idx.schemas[ST(p).schema]), ['send', 'echo', 'output']);
+});
+
+test('stelleVon + boxFarben: the rows of a group strip in front get the fixed colours of their families, the sends yellow and the level the output teal', () => {
+  const ctx = { baukasten: { geladen: () => ({}) }, projekt: () => ({ spuren: [] }) };
+  const pfade = ['grp/1/send/1', 'grp/1/send/7', 'grp/1/fader', 'ret/2/hall/decay', 'ret/2/fader', 'pm/fader', 'spur/3/send/2', 'spur/3/mute'];
+  const farben = boxFarben(pfade.map((p) => { const st = stelleVon(ctx, p); return { platz: 1, box: streifenStelle(p)?.box, schema: st?.schema, variante: st?.variante, graph: st?.graph }; }));
+  assert.deepEqual(farben.map((f) => f?.familie), ['send', 'send', 'output', 'echo', 'output', 'output', 'send', 'output']);
+  assert.deepEqual(farben[0].farbe, [127, 127, 0]);
+  assert.deepEqual(farben[0], farben[1], 'the sends are one box, one colour');
+  assert.deepEqual(farben[2].farbe, [0, 102, 127]);
+  assert.deepEqual(farben[3].farbe, [0, 0, 127]);
+});
+
+test('stelleVon: a knob of a track graph (spur/<n>/bk/<k>) and a plain channel path are still read from the panel, not from the strip table', (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-farbe-sp-'));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(d, 'panels'));
+  fs.writeFileSync(path.join(d, 'g.json'), JSON.stringify({ format: 'baukasten/2', name: 'g', stimmen: 1, regler_namen: { 1: 'A' }, knoten: [{ id: 'n', art: 'note' }, { id: 'r1', art: 'regler', nr: 1, min: 0, max: 1 }, { id: 'o', art: 'ausgang' }], kanten: [] }));
+  fs.writeFileSync(path.join(d, 'panels', 'g.json'), JSON.stringify({ format: 'cypherdj-panel/2', geraet: { art: 'bk', graph: 'g' }, sections: [{ id: 'a', schema: 'rawline.filter', controls: [{ id: 'c1', type: 'knob', bind: { param: 'k1' } }] }] }));
+  const ctx = { baukasten: { geladen: () => ({}) }, projekt: () => ({ spuren: [{ id: 's1', name: 'Lead', nr: 1, geraet: { art: 'intern', name: 'bk', graph: 'g' } }] }) };
+  assert.equal(stelleVon(ctx, 'spur/1/bk/1', d)?.schema, 'rawline.filter');
+});
+
+test('stelleVon: a Baukasten stage row ins/bk/<slot>/k<n> of an effect on a strip reads the panel of the stage graph, so fx-echo gets its fixed colours', (t) => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'djk-farbe-ins-'));
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(d, 'panels'));
+  const mod = new URL('../../instruments/modular_dsp/', import.meta.url);
+  fs.writeFileSync(path.join(d, 'fx-echo.json'), fs.readFileSync(new URL('demos/fx-echo.json', mod)));
+  fs.writeFileSync(path.join(d, 'panels', 'fx-echo.json'), fs.readFileSync(new URL('paneele/fx-echo.json', mod)));
+  const panel = JSON.parse(fs.readFileSync(new URL('paneele/fx-echo.json', mod), 'utf8'));
+  const sek = panel.sections.find((s) => s.schema === 'fx-echo.time');
+  const k = /^k(\d+)$/.exec(sek.controls.find((c) => c.bind?.param).bind.param)[1];
+  const projekt = { spuren: [], returns: [{ id: 'r1', nr: 1, inserts: [{ id: 'i1', art: 'bk', slot: 3, graph: 'fx-echo' }] }], master: { inserts: [{ id: 'i2', art: 'bk', slot: 4, graph: 'fx-echo' }] } };
+  const ctx = { baukasten: { geladen: () => ({}) }, projekt: () => projekt };
+  assert.equal(stelleVon(ctx, `ins/bk/3/k${k}`, d)?.schema, 'fx-echo.time');
+  assert.equal(stelleVon(ctx, `ins/bk/3/k${k}`, d)?.graph, 'fx-echo');
+  assert.equal(stelleVon(ctx, `ins/bk/4/k${k}`, d)?.schema, 'fx-echo.time', 'a stage on the master strip as well');
+  assert.equal(stelleVon(ctx, `ins/bk/9/k${k}`, d), undefined, 'no stage on that slot');
+  assert.equal(stelleVon(ctx, 'ins/komp/3/thresh', d), undefined, 'built-in stages have no panel');
+  assert.equal(typeof boxVon(ctx, `ins/bk/3/k${k}`, d), 'number');
 });

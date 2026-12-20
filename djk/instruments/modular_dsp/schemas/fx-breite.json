@@ -1,0 +1,34 @@
+{
+ "machine": "fx-breite",
+ "schemas": {
+  "fx-breite.stereo": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "pan": {
+     "label": "Pan",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "PAN",
+     "note": "Position of the sound in the stereo field; centre is mono, the sides are wide"
+    },
+    "width": {
+     "label": "Width",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "WIDTH",
+     "note": "Stereo width; zero is mono, one leaves the signal as it is, more is wider"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "stereo": {
+   "schema": "fx-breite.stereo"
+  }
+ }
+}

@@ -19,6 +19,7 @@
    "id": "raum",
    "title": "ROOM",
    "cols": 3,
+   "schema": "fx-fdn.raum",
    "controls": [
     {
      "id": "decay",
@@ -78,6 +79,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-fdn.outsec",
    "controls": [
     {
      "id": "mix",

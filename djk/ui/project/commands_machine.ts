@@ -16,6 +16,7 @@ import { AKZENT_VEL, bassProfilOderLowline, gleicheBassBahnenAb, setzeAkzentBahn
 import { mutierteZelle, zufallsZelle, ZUFALL_D20, ZUFALL_MODI, type ZufallsKontext, type ZufallsModus } from './machine_random.ts';
 import { midiNotenZuZelle, MIDI_NOTEN_MAX } from './machine_midi_zelle.ts';
 import { LOWLINE_GRAPH, MASCHINE_SPUREN_MAX, RAWLINE_GRAPH } from './model_types.ts';
+import { behaltenGrund } from './verwaist.ts';
 
 // What holds the Cypher Modular tracks of the pool: one entry per machine, one per track outside a machine (at most 8 named, then "...").
 function bkBelegung(p: Projekt): string {
@@ -111,6 +112,26 @@ export function legeMaschineAn(p: Projekt, platz: 1 | 2 | 3 | 4, typ: MaschinenT
   return g;
 }
 
+// Removes a machine group with its tracks (the cells go with them) and the returns it owns; the place that held it becomes a track place.
+export function entferneMaschinenBaum(p: Projekt, g: Gruppe, ctx: Kontext): void {
+  for (const s of mitglieder(p, g)) PRO_BEFEHL.spur_loeschen(p, { befehl: 'spur_loeschen', spur_id: s.id }, ctx);
+  PRO_BEFEHL.gruppenspur_loeschen(p, { befehl: 'gruppenspur_loeschen', gruppe_id: g.id }, ctx);
+}
+
+// The machine on `platz` leaves the place (a swap or a removal): its group and tracks go in the same command, so one undo step brings them back and nothing
+// is left over in the pools. Returns null when it went, else the reason it stays (a scene, a clip or a send from outside uses it): then the caller
+// parks it as before. A place that holds no machine returns null as well.
+export function ersetzeMaschine(p: Projekt, platz: 1 | 2 | 3 | 4, ctx: Kontext): string | null {
+  const e = p.plaetze?.[platz - 1];
+  const g = e && e.typ === 'maschine' ? (p.gruppen ?? []).find((x) => x.id === e.gruppe) : undefined;
+  if (!g) return null;
+  const grund = behaltenGrund(p, g);
+  if (grund !== null) return grund;
+  entferneMaschinenBaum(p, g, ctx);
+  p.plaetze![platz - 1] = { typ: 'leer' };
+  return null;
+}
+
 function slotArg(x: unknown): number {
   if (typeof x !== 'number' || !Number.isInteger(x) || x < 1 || x > MASCHINEN_ZELLEN) ab('argument_ungueltig', `slot: integer 1..${MASCHINEN_ZELLEN} expected`);
   return x as number;
@@ -202,7 +223,10 @@ export const MASCHINE = {
       if ((p.gruppen ?? []).some((x) => x.maschine)) ab('platz_belegt', 'a module holds at most one machine');
     } else {
       const aktuell = p.plaetze![platz - 1];
-      if (aktuell.typ !== 'leer' && aktuell.typ !== 'track') ab('platz_belegt', `place ${platz} already holds a ${aktuell.typ}`);
+      // an occupied place is refused, a machine place too: it is switched to empty first (platz_setzen leer removes the machine with its tracks)
+      if (aktuell.typ !== 'leer' && aktuell.typ !== 'track') {
+        ab('platz_belegt', `place ${platz} already holds a ${aktuell.typ}${aktuell.typ === 'maschine' ? '; switch the place to empty first' : ''}`);
+      }
     }
     // the bk tracks the new machine adds count against MAX_BK_SPUREN (takt16: all 16, lowline and rawline: their one, frei: its bk entries)
     const dazu = typ === 'takt16' ? MASCHINEN_ZELLEN : typ === 'lowline' || typ === 'rawline' ? 1
@@ -237,8 +261,7 @@ export const MASCHINE = {
     erlaube(a, 'platz');
     const platz = platzArg(a);
     const g = maschineAmPlatz(p, platz);
-    for (const s of mitglieder(p, g)) PRO_BEFEHL.spur_loeschen(p, { befehl: 'spur_loeschen', spur_id: s.id }, ctx);
-    PRO_BEFEHL.gruppenspur_loeschen(p, { befehl: 'gruppenspur_loeschen', gruppe_id: g.id }, ctx);
+    entferneMaschinenBaum(p, g, ctx);
     if (p.plaetze) p.plaetze[platz - 1] = { typ: 'leer' };   // a module has no places
   },
 

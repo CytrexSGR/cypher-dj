@@ -1,0 +1,452 @@
+{
+ "format": "baukasten/2",
+ "name": "riser-farbe",
+ "stimmen": 1,
+ "regler_namen": {
+  "1": "High-pass Hz",
+  "2": "Low-pass Hz",
+  "3": "Chorus mix",
+  "4": "Tremolo depth"
+ },
+ "knoten": [
+  {
+   "id": "ein",
+   "art": "eingang"
+  },
+  {
+   "id": "hp",
+   "art": "regler",
+   "nr": 1,
+   "min": 100,
+   "max": 1000,
+   "log": 1
+  },
+  {
+   "id": "lp",
+   "art": "regler",
+   "nr": 2,
+   "min": 1000,
+   "max": 12000,
+   "log": 1
+  },
+  {
+   "id": "chmix",
+   "art": "regler",
+   "nr": 3,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "tiefe",
+   "art": "regler",
+   "nr": 4,
+   "min": 0,
+   "max": 1
+  },
+  {
+   "id": "aus",
+   "art": "ausgang"
+  },
+  {
+   "id": "q",
+   "art": "eq",
+   "t1": 5,
+   "s1": 1,
+   "t2": 6,
+   "s2": 1
+  },
+  {
+   "id": "cl",
+   "art": "lfo",
+   "form": 0,
+   "rate": 0.4
+  },
+  {
+   "id": "cr",
+   "art": "lfo",
+   "form": 1,
+   "rate": 0.4
+  },
+  {
+   "id": "dl",
+   "art": "mul",
+   "b": 3
+  },
+  {
+   "id": "nl",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "zal",
+   "art": "add",
+   "a": 14
+  },
+  {
+   "id": "zbl",
+   "art": "add",
+   "a": 14
+  },
+  {
+   "id": "tal",
+   "art": "leitung",
+   "max": 40
+  },
+  {
+   "id": "tbl",
+   "art": "leitung",
+   "max": 40
+  },
+  {
+   "id": "sul",
+   "art": "add"
+  },
+  {
+   "id": "wel",
+   "art": "mul",
+   "b": 0.7071
+  },
+  {
+   "id": "dr",
+   "art": "mul",
+   "b": 3
+  },
+  {
+   "id": "nr",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "zar",
+   "art": "add",
+   "a": 14
+  },
+  {
+   "id": "zbr",
+   "art": "add",
+   "a": 14
+  },
+  {
+   "id": "tar",
+   "art": "leitung",
+   "max": 40
+  },
+  {
+   "id": "tbr",
+   "art": "leitung",
+   "max": 40
+  },
+  {
+   "id": "sur",
+   "art": "add"
+  },
+  {
+   "id": "wer",
+   "art": "mul",
+   "b": 0.7071
+  },
+  {
+   "id": "nmx",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "imx",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "drl",
+   "art": "mul"
+  },
+  {
+   "id": "nwl",
+   "art": "mul"
+  },
+  {
+   "id": "ol",
+   "art": "add"
+  },
+  {
+   "id": "drr",
+   "art": "mul"
+  },
+  {
+   "id": "nwr",
+   "art": "mul"
+  },
+  {
+   "id": "or",
+   "art": "add"
+  },
+  {
+   "id": "trem",
+   "art": "lfo",
+   "form": 0,
+   "takt": 0.25
+  },
+  {
+   "id": "h",
+   "art": "mul",
+   "b": 0.5
+  },
+  {
+   "id": "nh",
+   "art": "mul",
+   "b": -1
+  },
+  {
+   "id": "eins",
+   "art": "add",
+   "b": 1
+  },
+  {
+   "id": "vl",
+   "art": "mul",
+   "b": 1.3
+  },
+  {
+   "id": "sa",
+   "art": "saett",
+   "antrieb": 12
+  },
+  {
+   "id": "hm",
+   "art": "mul"
+  },
+  {
+   "id": "g",
+   "art": "add"
+  },
+  {
+   "id": "al",
+   "art": "mul"
+  },
+  {
+   "id": "ar",
+   "art": "mul"
+  }
+ ],
+ "kanten": [
+  {
+   "von": "ein.l",
+   "nach": "q.l"
+  },
+  {
+   "von": "ein.r",
+   "nach": "q.r"
+  },
+  {
+   "von": "hp.aus",
+   "nach": "q.f1"
+  },
+  {
+   "von": "lp.aus",
+   "nach": "q.f2"
+  },
+  {
+   "von": "cl.aus",
+   "nach": "dl.a"
+  },
+  {
+   "von": "dl.aus",
+   "nach": "nl.a"
+  },
+  {
+   "von": "dl.aus",
+   "nach": "zal.b"
+  },
+  {
+   "von": "nl.aus",
+   "nach": "zbl.b"
+  },
+  {
+   "von": "q.l",
+   "nach": "tal.x"
+  },
+  {
+   "von": "zal.aus",
+   "nach": "tal.zeit"
+  },
+  {
+   "von": "q.l",
+   "nach": "tbl.x"
+  },
+  {
+   "von": "zbl.aus",
+   "nach": "tbl.zeit"
+  },
+  {
+   "von": "tal.aus",
+   "nach": "sul.a"
+  },
+  {
+   "von": "tbl.aus",
+   "nach": "sul.b"
+  },
+  {
+   "von": "sul.aus",
+   "nach": "wel.a"
+  },
+  {
+   "von": "cr.aus",
+   "nach": "dr.a"
+  },
+  {
+   "von": "dr.aus",
+   "nach": "nr.a"
+  },
+  {
+   "von": "dr.aus",
+   "nach": "zar.b"
+  },
+  {
+   "von": "nr.aus",
+   "nach": "zbr.b"
+  },
+  {
+   "von": "q.r",
+   "nach": "tar.x"
+  },
+  {
+   "von": "zar.aus",
+   "nach": "tar.zeit"
+  },
+  {
+   "von": "q.r",
+   "nach": "tbr.x"
+  },
+  {
+   "von": "zbr.aus",
+   "nach": "tbr.zeit"
+  },
+  {
+   "von": "tar.aus",
+   "nach": "sur.a"
+  },
+  {
+   "von": "tbr.aus",
+   "nach": "sur.b"
+  },
+  {
+   "von": "sur.aus",
+   "nach": "wer.a"
+  },
+  {
+   "von": "chmix.aus",
+   "nach": "nmx.a"
+  },
+  {
+   "von": "nmx.aus",
+   "nach": "imx.a"
+  },
+  {
+   "von": "q.l",
+   "nach": "drl.a"
+  },
+  {
+   "von": "imx.aus",
+   "nach": "drl.b"
+  },
+  {
+   "von": "wel.aus",
+   "nach": "nwl.a"
+  },
+  {
+   "von": "chmix.aus",
+   "nach": "nwl.b"
+  },
+  {
+   "von": "drl.aus",
+   "nach": "ol.a"
+  },
+  {
+   "von": "nwl.aus",
+   "nach": "ol.b"
+  },
+  {
+   "von": "q.r",
+   "nach": "drr.a"
+  },
+  {
+   "von": "imx.aus",
+   "nach": "drr.b"
+  },
+  {
+   "von": "wer.aus",
+   "nach": "nwr.a"
+  },
+  {
+   "von": "chmix.aus",
+   "nach": "nwr.b"
+  },
+  {
+   "von": "drr.aus",
+   "nach": "or.a"
+  },
+  {
+   "von": "nwr.aus",
+   "nach": "or.b"
+  },
+  {
+   "von": "tiefe.aus",
+   "nach": "h.a"
+  },
+  {
+   "von": "h.aus",
+   "nach": "nh.a"
+  },
+  {
+   "von": "nh.aus",
+   "nach": "eins.a"
+  },
+  {
+   "von": "trem.aus",
+   "nach": "vl.a"
+  },
+  {
+   "von": "vl.aus",
+   "nach": "sa.x"
+  },
+  {
+   "von": "sa.aus",
+   "nach": "hm.a"
+  },
+  {
+   "von": "h.aus",
+   "nach": "hm.b"
+  },
+  {
+   "von": "hm.aus",
+   "nach": "g.a"
+  },
+  {
+   "von": "eins.aus",
+   "nach": "g.b"
+  },
+  {
+   "von": "ol.aus",
+   "nach": "al.a"
+  },
+  {
+   "von": "g.aus",
+   "nach": "al.b"
+  },
+  {
+   "von": "al.aus",
+   "nach": "aus.l"
+  },
+  {
+   "von": "or.aus",
+   "nach": "ar.a"
+  },
+  {
+   "von": "g.aus",
+   "nach": "ar.b"
+  },
+  {
+   "von": "ar.aus",
+   "nach": "aus.r"
+  }
+ ]
+}

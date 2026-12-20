@@ -1,0 +1,16 @@
+{
+ "machine": "fx-bandecho",
+ "schemas": {
+  "fx-bandecho.echo": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ]
+  }
+ },
+ "boxes": {
+  "echo": {
+   "schema": "fx-bandecho.echo"
+  }
+ }
+}

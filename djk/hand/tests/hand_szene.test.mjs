@@ -81,7 +81,7 @@ test('stille: sends the _vor_stille snapshot before the first silence', async (t
   assert.ok(!r.isError, r.content[0].text);
   const posts = gesehen.filter((x) => x.methode === 'POST');
   assert.deepEqual(posts[0], { methode: 'POST', pfad: '/szene', quelle: 'cypher', koerper: { aktion: 'sichern', name: '_vor_stille' } });
-  assert.ok(posts.slice(1).every((x) => x.pfad === '/strudel'));
+  assert.ok(posts.slice(1).every((x) => x.pfad === '/strudel' || x.pfad === '/schwarm' || x.pfad === '/verhalten'));   // /schwarm: the swarm stop between snapshot and silence
   assert.ok(posts.length >= 2);
   assert.match(r.content[0].text, /_vor_stille/);
 });

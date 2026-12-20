@@ -238,7 +238,7 @@ export function reglerZuBefehl(p: Projekt, pfad: string, wert: number): { befehl
   if (fm) {                                                              // loop deck FX 1 2 3 key: a switch
     const s = p.spuren.find((x) => x.nr === Number(fm[1]));
     const u = fm[2] as FxNr;
-    if (!s || s.zellen === undefined || !Number.isFinite(wert)) return null;
+    if (!s || (s.zellen === undefined && s.art !== 'strom') || !Number.isFinite(wert)) return null;   // a loop deck track or a stream
     const an = wert >= 0.5;
     return !!s.fx?.[u] === an ? null : { befehl: { befehl: 'spur_aendern', spur_id: s.id, fx: { [u]: an } }, label: `Mixer: ${s.name} fx ${u}` };
   }

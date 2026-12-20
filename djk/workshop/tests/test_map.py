@@ -1,6 +1,6 @@
 import numpy as np
 import pytest
-from werkstatt.map import nummeriere, karte_aus_schlaegen, karte_fest, rest_gegen_wahrheit, vergleiche
+from werkstatt.map import OhneTakt, nummeriere, karte_aus_schlaegen, karte_fest, rest_gegen_wahrheit, vergleiche
 
 
 # beat_this 1.1.0 (Checkpoint final0, CPU) an proben/07-werkstatt-zerleger/b_out/konst134_quelle.wav:
@@ -421,3 +421,54 @@ def test_too_few_beats_and_too_short_a_chain_are_no_beat_but_still_a_value_error
     unregelmaessig = np.cumsum([0.4, 0.9, 0.31, 1.3, 0.55, 0.77, 1.1, 0.2, 0.66, 1.45, 0.38])   # every interval different: no chain of 8
     with pytest.raises(OhneTakt, match="Kette"):
         nummeriere(unregelmaessig)
+
+
+# --- intermediate beats: the detector marks off-beat positions between the pulse beats (2026-12 stock tracks) ---
+
+def _pulse_with_intermediates(n=160, periode=0.42, vor=0.12, jitter=0.006, jede=2, seed=7):
+    """Pulse beats every `periode` s; before every `jede`-th one an extra beat `vor` s early. Inter-onset intervals: 0.30 / 0.12 / 0.42, so the median
+    (0.30 s) is not the pulse period."""
+    rng = np.random.default_rng(seed)
+    puls = np.arange(n) * periode + 1.0
+    extra = puls[1::jede] - vor
+    return np.sort(np.concatenate([puls, extra]) + rng.normal(0.0, jitter, len(puls) + len(extra)))
+
+
+def test_intermediate_beats_between_the_pulse_beats_do_not_hide_the_pulse():
+    z = _pulse_with_intermediates()
+    zk, n, info = nummeriere(z)
+    assert len(zk) >= 0.8 * 160
+    assert info["periode_s"] == pytest.approx(0.42, abs=0.01)
+    assert info["ausgeduennt"] > 0
+    assert np.all(np.diff(n) >= 1)
+    assert np.median(np.diff(zk)) == pytest.approx(0.42, abs=0.02)
+    # the numbers count pulse beats: the chain spans the whole track
+    assert n[-1] == pytest.approx((zk[-1] - zk[0]) / 0.42, abs=1.0)
+
+
+def test_the_intermediate_beat_fallback_keeps_a_clean_pulse_unchanged():
+    z = np.arange(100) * 0.5
+    zk, n, info = nummeriere(z)
+    assert "ausgeduennt" not in info
+    assert len(zk) == 100
+
+
+def test_beats_without_any_pulse_still_have_no_bar():
+    rng = np.random.default_rng(3)
+    z = np.sort(rng.uniform(0.0, 80.0, 90))
+    with pytest.raises(OhneTakt):
+        nummeriere(z)
+
+
+def test_the_fallback_does_not_turn_a_double_time_pulse_into_half_time():
+    # 0.21 s beats everywhere with one extra beat now and then: the first path takes it, the fallback is not needed
+    z = np.arange(300) * 0.21
+    zk, n, info = nummeriere(z)
+    assert info["periode_s"] == pytest.approx(0.21, abs=0.002)
+
+
+def test_intermediate_beats_on_every_third_pulse_beat_the_most_common_interval_is_the_pulse():
+    z = _pulse_with_intermediates(jede=3, vor=0.15)
+    zk, n, info = nummeriere(z)
+    assert info["periode_s"] == pytest.approx(0.42, abs=0.01)
+    assert len(zk) >= 0.8 * 160

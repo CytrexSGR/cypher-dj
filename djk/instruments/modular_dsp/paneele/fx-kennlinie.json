@@ -20,6 +20,7 @@
    "id": "kurve",
    "title": "CURVE",
    "cols": 2,
+   "schema": "fx-kennlinie.kurve",
    "controls": [
     {
      "id": "funktion",
@@ -48,6 +49,7 @@
    "id": "zeit",
    "title": "TIME",
    "cols": 2,
+   "schema": "fx-kennlinie.zeit",
    "controls": [
     {
      "id": "attack",
@@ -75,6 +77,7 @@
    "id": "grenzen",
    "title": "LIMITS",
    "cols": 2,
+   "schema": "fx-kennlinie.grenzen",
    "controls": [
     {
      "id": "daempf_max",

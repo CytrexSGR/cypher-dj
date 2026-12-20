@@ -57,7 +57,7 @@ test('with 2 sets both keys are enabled again and the table shows; a single trac
 test('the inner tab for the whole library reads BROWSE with its title, the controllers tab says it opens a window, the search fields have names', () => {
   const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
   assert.match(html, /<button class="chip chip-tab" data-reiter="library" title="Browse the whole library by folder, artist and tag">BROWSE<\/button>/);
-  assert.match(html, /<button data-bereich="library" class="an" role="tab"[^>]*>LIBRARY<\/button>/, 'the outer LIBRARY stays');
-  assert.match(html, /data-bereich="controller" role="tab" title="Opens the controller list in its own window">CONTROLLERS ↗<\/button>/);
+  assert.match(html, /<button data-bereich="library" class="chip chip-tab an" role="tab"[^>]*>LIBRARY<\/button>/, 'the outer LIBRARY stays');
+  assert.match(html, /<button data-bereich="controller" class="chip chip-tab" role="tab" title="Opens the controller list in its own window">CONTROLLERS ↗<\/button>/);
   assert.match(html, /<input id="suche"[^>]*aria-label="Search title or key"/);
 });

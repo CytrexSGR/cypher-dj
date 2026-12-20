@@ -1,0 +1,349 @@
+{
+ "_zweck": "Hand corrections of the derived suitability profile (djk/tools/eignung_build.py). Fields: arten (replaces), kann (adds), ohne_kann (removes), genre_stark (replaces), genre_brauchbar (adds), ohne_genre (removes), nicht_fuer (adds), ohne_nicht_fuer (removes), quelle (adds, e.g. gemessen once the ear has judged). Only where the sentences, the name and the presets cannot say it. Read from the device documents in docs/presets/devices.",
+ "falter-demo": {
+  "kann": [
+   "fx.texture"
+  ]
+ },
+ "fm-epiano": {
+  "ohne_kann": [
+   "keys.piano"
+  ],
+  "genre_brauchbar": [
+   "deep_house",
+   "disco",
+   "house",
+   "downtempo"
+  ]
+ },
+ "gated-hall-snare": {
+  "genre_brauchbar": [
+   "electro",
+   "disco"
+  ]
+ },
+ "goa-blubber-lead": {
+  "kann": [
+   "lead.acid",
+   "lead.arp"
+  ]
+ },
+ "granular-drone": {
+  "kann": [
+   "pad.drone"
+  ],
+  "arten": [
+   "fx",
+   "pad"
+  ]
+ },
+ "hartsync-bass": {
+  "kann": [
+   "bass.analog"
+  ],
+  "genre_brauchbar": [
+   "dubstep",
+   "dnb",
+   "electro"
+  ]
+ },
+ "hartsync-lead": {
+  "genre_brauchbar": [
+   "electro",
+   "dnb",
+   "breaks",
+   "trance"
+  ]
+ },
+ "kamm-goa-zupf": {
+  "kann": [
+   "pluck.synth"
+  ],
+  "arten": [
+   "pluck"
+  ]
+ },
+ "labor": {
+  "ohne_kann": [
+   "drums.kick",
+   "pad.drone"
+  ],
+  "kann": [
+   "pluck.synth"
+  ],
+  "arten": [
+   "fx",
+   "pluck"
+  ]
+ },
+ "ms20-bass": {
+  "kann": [
+   "bass.analog"
+  ],
+  "genre_brauchbar": [
+   "techno",
+   "electro",
+   "acid"
+  ]
+ },
+ "ms20-goa-lead": {
+  "kann": [
+   "lead.mono",
+   "lead.acid"
+  ]
+ },
+ "resonator-conga": {
+  "arten": [
+   "percussion"
+  ],
+  "kann": [
+   "percussion.conga"
+  ]
+ },
+ "resonator-marimba": {
+  "kann": [
+   "pluck.mallet"
+  ]
+ },
+ "resonator-metall": {
+  "kann": [
+   "keys.bell",
+   "percussion.metallic"
+  ]
+ },
+ "roehre-lead": {
+  "kann": [
+   "lead.mono",
+   "lead.poly"
+  ]
+ },
+ "rueckkopplung": {
+  "kann": [
+   "bass.analog"
+  ]
+ },
+ "saite": {
+  "kann": [
+   "pluck.string"
+  ],
+  "arten": [
+   "pluck"
+  ]
+ },
+ "saite-gitarre": {
+  "kann": [
+   "pluck.string"
+  ],
+  "arten": [
+   "pluck"
+  ]
+ },
+ "saite-harfe": {
+  "kann": [
+   "pluck.string"
+  ],
+  "arten": [
+   "pluck"
+  ]
+ },
+ "saite-karplus": {
+  "kann": [
+   "pluck.string"
+  ],
+  "arten": [
+   "pluck"
+  ]
+ },
+ "saite-klavier": {
+  "arten": [
+   "keys"
+  ]
+ },
+ "sampler-fairlight": {
+  "kann": [
+   "fx.impact"
+  ],
+  "arten": [
+   "fx"
+  ],
+  "genre_brauchbar": [
+   "electro",
+   "breaks",
+   "downtempo"
+  ]
+ },
+ "sem-house-akkord": {
+  "kann": [
+   "keys.chord",
+   "pluck.stab"
+  ],
+  "genre_stark": [
+   "house",
+   "deep_house"
+  ],
+  "genre_brauchbar": [
+   "tech_house",
+   "techno"
+  ]
+ },
+ "synth-golem": {
+  "ohne_kann": [
+   "pad.strings",
+   "pad.analog",
+   "lead.mono",
+   "pad.atmosphere",
+   "bass.pluck",
+   "pluck.synth",
+   "percussion.tom"
+  ],
+  "kann": [
+   "pad.drone",
+   "percussion.tom"
+  ],
+  "arten": [
+   "pluck",
+   "keys",
+   "percussion",
+   "pad"
+  ],
+  "nicht_fuer": [
+   "keys.organ",
+   "pluck.stab"
+  ]
+ },
+ "synth-greif": {
+  "ohne_kann": [
+   "bass.wobble"
+  ],
+  "nicht_fuer": [
+   "lead.acid",
+   "bass.acid"
+  ]
+ },
+ "synth-greif2": {
+  "ohne_kann": [
+   "bass.wobble"
+  ],
+  "nicht_fuer": [
+   "lead.acid",
+   "bass.acid"
+  ]
+ },
+ "synth-hydra": {
+  "ohne_kann": [
+   "lead.acid",
+   "pad.drone"
+  ],
+  "kann": [
+   "percussion.metallic"
+  ],
+  "nicht_fuer": [
+   "lead.acid",
+   "pad.choir"
+  ]
+ },
+ "synth-kraken": {
+  "nicht_fuer": [
+   "keys.piano",
+   "keys.organ"
+  ]
+ },
+ "synth-phoenix": {
+  "ohne_kann": [
+   "keys.electric_piano"
+  ],
+  "kann": [
+   "pad.drone"
+  ],
+  "nicht_fuer": [
+   "pluck.stab"
+  ]
+ },
+ "synth-sylphe": {
+  "ohne_kann": [
+   "pad.analog",
+   "pluck.synth",
+   "pad.drone"
+  ],
+  "kann": [
+   "pad.drone",
+   "fx.texture"
+  ],
+  "arten": [
+   "pad",
+   "fx"
+  ],
+  "nicht_fuer": [
+   "pad.strings"
+  ]
+ },
+ "takt-stimme": {
+  "arten": [
+   "drums",
+   "percussion"
+  ],
+  "kann": [
+   "drums.kit",
+   "percussion.loop"
+  ],
+  "genre_brauchbar": [
+   "techno",
+   "house",
+   "breaks",
+   "electro"
+  ]
+ },
+ "amiga": {
+  "ohne_kann": [
+   "lead.poly"
+  ],
+  "kann": [
+   "percussion.loop",
+   "fx.texture"
+  ],
+  "arten": [
+   "fx",
+   "percussion"
+  ]
+ },
+ "chip-puls": {
+  "kann": [
+   "lead.arp"
+  ]
+ },
+ "synth-mono": {
+  "nicht_fuer": [
+   "pad.*",
+   "keys.*"
+  ]
+ },
+ "synth-neuro": {
+  "nicht_fuer": [
+   "lead.*",
+   "pad.*",
+   "keys.*"
+  ]
+ },
+ "synth-poly": {
+  "ohne_kann": [
+   "lead.acid"
+  ],
+  "nicht_fuer": [
+   "drums.*",
+   "percussion.*"
+  ]
+ },
+ "wavetable-supersaw": {
+  "arten": [
+   "lead",
+   "pad"
+  ]
+ },
+ "bass-banddrive": {
+  "genre_stark": [
+   "dnb",
+   "dubstep",
+   "techno"
+  ]
+ }
+}

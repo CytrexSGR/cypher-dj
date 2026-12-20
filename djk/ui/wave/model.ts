@@ -38,7 +38,7 @@ export type EditOp =
   | { op: 'preverb'; einsatz: number; vorlauf_ms: number; hall: PreverbHall };   // reverse reverb that swells into frame `einsatz`
 
 /** The hall of a pre-verb: size = early reflection range, decay = reverb time; the wet signal is scaled by `mix`. */
-export type PreverbHall = { groesse_ms: number; decay_s: number; mix: number; highcut_hz?: number };
+export type PreverbHall = { groesse_ms: number; decay_s: number; mix: number; highcut_hz?: number; pre_ms?: number };
 
 export type OpName = EditOp['op'];
 export const OP_NAMEN: readonly OpName[] = ['trim', 'loeschen', 'stille', 'fade', 'gain', 'normalisieren', 'umkehren', 'dehnen', 'tonhoehe', 'preverb'];

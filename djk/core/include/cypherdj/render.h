@@ -36,8 +36,9 @@ struct SpurRegler {
 // 1.10 Slice 2 (E2): welches Signal der Export trägt. produktion: der PM-Ausgang des Kerns (Kern::pm_abgriff_*), vor erz/4, Kleber, master/pegel und
 // Set-Limiter; l[0] klingt am Kern-Sample start_sample. set: der Master hinter dem Set-Limiter wie bisher; l[0] klingt am Kern-Sample start_sample +
 // vorhalt. Der Ring-Master liegt in beiden Fällen um den Vorhalt hinter dem PM: für den Null-Test gegen den Live-Mitschnitt gilt dieselbe Ausrichtung.
-// Nachzug N7: der Ring-Master ist der PM durch den Isolator von erz/4 (Allpass, Betrag flach, Phase gedreht); ein Sample-Vergleich produktion gegen set
-// ist darum nie null, die Referenz ist der Abgriff durch cypherdj::dsp::Isolator mit Gains 1,0.
+// Follow-up N7: the ring master is the PM through the channel strip of erz/4. Since the isolator bypass (f1531d6f7, 50381c15f) the isolator there is
+// bypassed at neutral EQ and kill 0 (bit-identical), so a sample comparison of produktion against set is zero at neutral controls. Once a band is touched
+// the all-pass runs (flat magnitude, rotated phase) and the comparison is not zero any more: the reference is then the tap through cypherdj::dsp::Isolator with gains 1,0.
 enum class RenderAbgriff { set, produktion };
 
 struct RenderAuftrag {

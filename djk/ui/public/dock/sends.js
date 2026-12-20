@@ -1,6 +1,7 @@
 // The send knobs of a card: one small knob per return on every track and group card (switch `sends`, PRODUCTION only).
 // The model gives `karte.sends` empty without returns or with the switch off, so no knob appears then.
 import { neuerDrehknopf, sendPos, sendDb, sendText } from './drehknopf.js';
+import { sendPfad } from './ctl_farben.js';
 import { sendWert, sendBefehl, sendLabel } from '../production/routing.js';
 
 /** The send knobs of a track or group card: nothing, or ONE container `karte-sends` (a single row) with one column per return: the small knob and
@@ -22,6 +23,8 @@ export function sendKnoepfe(host, karte, frisch) {
       text: (pos) => sendText(sendDb(pos)),
     });
     k.setAttribute('data-return-id', send.return_id);
+    const pfad = sendPfad(karte.art, karte.nr, send.ret_nr);   // the row a controller drives through it: the strip in front paints its colour (ctl_farben.js)
+    if (pfad) k.setAttribute('data-ctl-pfad', pfad);
     k.frisch(); frisch.push(k.frisch);
     const spalte = document.createElement('div'), nm = document.createElement('span');
     spalte.className = 'w-karte-sendspalte';

@@ -1,0 +1,55 @@
+{
+ "machine": "plugin-ace-delay",
+ "plugin": {
+  "match": {"format": "lv2", "pfad": "urn:ardour:a-delay"},
+  "parameter": {
+   "div": {"box": "time", "element": "time"},
+   "time": {"box": "time", "element": "free"},
+   "sync": {"box": "time", "element": "sync"},
+   "dot": {"box": "time", "element": "dotted"},
+   "feedback": {"box": "feedback", "element": "feedback"},
+   "lpf": {"box": "feedback", "element": "high_cut"},
+   "drywet": {"box": "out", "element": "mix"},
+   "gain": {"box": "out", "element": "gain"},
+   "inv": {"box": "out", "element": "invert"},
+   "enable": {"box": "out", "element": "enable"}
+  }
+ },
+ "schemas": {
+  "plugin-ace-delay.time": {
+   "extends": "echo",
+   "hide": ["mix", "feedback", "low_cut", "width", "high_cut"],
+   "override": {
+    "time": {"label": "Divisor", "steps": 10, "role": "play", "prio": 1, "short": "TIME", "note": "Delay time as a note division of the host tempo; pick a division that sits against the groove, only heard with Sync on"}
+   },
+   "add": {
+    "free": {"label": "Time", "kind": "continuous", "format": "ms", "note": "Delay time in milliseconds; only heard with Sync off"},
+    "sync": {"label": "Sync", "kind": "switch", "note": "Switch: on follows the host tempo through the divisor, off uses the time in milliseconds"},
+    "dotted": {"label": "Dotted", "kind": "switch", "note": "Switch: lengthens the chosen division by half"}
+   }
+  },
+  "plugin-ace-delay.feedback": {
+   "extends": "echo",
+   "hide": ["time", "mix", "low_cut", "width"],
+   "override": {
+    "feedback": {"label": "Feedback", "role": "play", "prio": 2, "short": "FEEDBACK"},
+    "high_cut": {"label": "Low-pass", "role": "play", "prio": 4, "short": "LOW-PASS"}
+   }
+  },
+  "plugin-ace-delay.out": {
+   "extends": "output",
+   "hide": ["volume", "pan"],
+   "add": {
+    "mix": {"label": "Dry/Wet", "kind": "continuous", "format": "percent", "role": "play", "prio": 3, "short": "DRY/WET", "note": "Wet level of the echo against the dry signal; raise it before the feedback"},
+    "gain": {"label": "Output gain", "kind": "continuous", "format": "db", "note": "Level after the delay; leave at 0 dB unless the echo needs lifting"},
+    "invert": {"label": "Invert", "kind": "switch", "note": "Switch: inverts the phase of the wet signal"},
+    "enable": {"label": "Enable", "kind": "switch", "note": "Switch: turns the effect on; off passes the dry signal"}
+   }
+  }
+ },
+ "boxes": {
+  "time": {"schema": "plugin-ace-delay.time", "with": ["feedback"]},
+  "feedback": {"schema": "plugin-ace-delay.feedback", "with": ["time"]},
+  "out": {"schema": "plugin-ace-delay.out"}
+ }
+}

@@ -1,0 +1,34 @@
+{
+ "machine": "fx-flanger",
+ "schemas": {
+  "fx-flanger.flanger": {
+   "extends": "unison",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RATE",
+     "note": "Speed of the modulation; slow is a gentle drift, fast is a shimmer or vibrato"
+    },
+    "fb": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "flanger": {
+   "schema": "fx-flanger.flanger"
+  }
+ }
+}

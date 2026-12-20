@@ -21,6 +21,7 @@
    "id": "inp",
    "title": "IN",
    "cols": 1,
+   "schema": "fx-pitch-roh.inp",
    "controls": [
     {
      "id": "input",
@@ -38,6 +39,7 @@
    "id": "shift",
    "title": "SHIFT",
    "cols": 2,
+   "schema": "fx-pitch-roh.shift",
    "controls": [
     {
      "id": "control",
@@ -102,6 +104,7 @@
    "id": "loop",
    "title": "DELAY",
    "cols": 2,
+   "schema": "fx-pitch-roh.loop",
    "controls": [
     {
      "id": "delay",
@@ -129,6 +132,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-pitch-roh.outsec",
    "controls": [
     {
      "id": "mix",

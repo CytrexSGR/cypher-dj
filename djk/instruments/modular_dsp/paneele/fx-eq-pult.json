@@ -20,6 +20,7 @@
    "id": "low",
    "title": "LOW",
    "cols": 3,
+   "schema": "fx-eq-pult.low",
    "controls": [
     {
      "id": "lf",
@@ -57,6 +58,7 @@
    "id": "high",
    "title": "HIGH BOOST",
    "cols": 3,
+   "schema": "fx-eq-pult.high",
    "controls": [
     {
      "id": "hf",
@@ -95,6 +97,7 @@
    "id": "cut",
    "title": "HIGH CUT",
    "cols": 2,
+   "schema": "fx-eq-pult.cut",
    "controls": [
     {
      "id": "cf",

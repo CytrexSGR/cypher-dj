@@ -24,6 +24,7 @@
    "id": "sweepsec",
    "title": "SWEEP",
    "cols": 2,
+   "schema": "fx-flanger-klassik.sweepsec",
    "controls": [
     {
      "id": "manual",
@@ -51,6 +52,7 @@
    "id": "oscsec",
    "title": "OSCILLATOR",
    "cols": 2,
+   "schema": "fx-flanger-klassik.oscsec",
    "controls": [
     {
      "id": "oscsw",
@@ -172,6 +174,7 @@
    "id": "envsec",
    "title": "ENVELOPE",
    "cols": 2,
+   "schema": "fx-flanger-klassik.envsec",
    "controls": [
     {
      "id": "envsw",
@@ -223,6 +226,7 @@
    "id": "flangesec",
    "title": "FLANGER",
    "cols": 3,
+   "schema": "fx-flanger-klassik.flangesec",
    "controls": [
     {
      "id": "depth",
@@ -291,6 +295,7 @@
    "id": "levelsec",
    "title": "LEVEL",
    "cols": 2,
+   "schema": "fx-flanger-klassik.levelsec",
    "controls": [
     {
      "id": "inp",

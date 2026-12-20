@@ -1,0 +1,284 @@
+{
+ "machine": "fx-kanalzug",
+ "schemas": {
+  "fx-kanalzug.input": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "in_gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "IN GAIN",
+     "note": "Boost or cut of this band or stage in dB; zero leaves the level alone"
+    },
+    "in_pol": {
+     "label": "Invert",
+     "kind": "switch",
+     "role": "play",
+     "prio": 9,
+     "short": "INVERT",
+     "note": "Inverts the polarity of the signal; use it to fix phase problems between two sources"
+    }
+   }
+  },
+  "fx-kanalzug.gate": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "g_on": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switches the noise gate of the channel strip in or out"
+    },
+    "g_th": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "GATE THRESH",
+     "note": "Level at which the effect starts to work; lower it to catch more of the signal"
+    },
+    "g_rel": {
+     "label": "Release",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "RELEASE",
+     "note": "How fast the effect lets go after the signal falls; short is tight, long is smooth"
+    }
+   }
+  },
+  "fx-kanalzug.comp": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "c_on": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switches the compressor of the channel strip in or out"
+    },
+    "c_th": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "THRESHOLD",
+     "note": "Level at which the effect starts to work; lower it to catch more of the signal"
+    },
+    "c_ratio": {
+     "label": "Ratio",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "RATIO",
+     "note": "How hard the signal is squeezed above the threshold; higher is firmer and flatter"
+    },
+    "c_make": {
+     "label": "Makeup",
+     "kind": "continuous",
+     "note": "Gain after the compression; bring the level back up after it has pulled the signal down"
+    },
+    "c_att": {
+     "label": "Attack",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "ATTACK",
+     "note": "How fast the effect reacts to a rising level; short is tight, long lets the start of a note through"
+    },
+    "c_rel": {
+     "label": "Release",
+     "kind": "continuous",
+     "note": "How fast the effect lets go after the signal falls; short is tight, long is smooth"
+    },
+    "c_sat": {
+     "label": "Saturate",
+     "kind": "switch",
+     "note": "Adds soft saturation after the stage; thickens the sound and rounds the peaks"
+    }
+   }
+  },
+  "fx-kanalzug.deess": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "d_on": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switches the de-esser in or out; it turns down harsh s sounds"
+    },
+    "d_freq": {
+     "label": "Freq",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "FREQ",
+     "note": "Centre or corner frequency of this band; low values act on the body, high values on the air"
+    }
+   }
+  },
+  "fx-kanalzug.eq": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "e_on": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switches the whole equaliser in or out to compare with the dry sound"
+    }
+   }
+  },
+  "fx-kanalzug.b1": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b1_on": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switches this band of the equaliser in or out; an unused band costs nothing"
+    },
+    "b1_f": {
+     "label": "Freq",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of this band; low values act on the body, high values on the air"
+    },
+    "b1_g": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of this band or stage in dB; zero leaves the level alone"
+    },
+    "b1_q": {
+     "label": "Q",
+     "kind": "continuous",
+     "note": "Width of this band; high Q is narrow and surgical, low Q is broad and gentle"
+    }
+   }
+  },
+  "fx-kanalzug.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "o_gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "GAIN",
+     "note": "Boost or cut of this band or stage in dB; zero leaves the level alone"
+    },
+    "o_trafo": {
+     "label": "Transformer",
+     "kind": "continuous",
+     "note": "Adds the colour of an output transformer: a little weight and soft saturation on loud signals"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "input": {
+   "schema": "fx-kanalzug.input"
+  },
+  "gate": {
+   "schema": "fx-kanalzug.gate"
+  },
+  "comp": {
+   "schema": "fx-kanalzug.comp"
+  },
+  "deess": {
+   "schema": "fx-kanalzug.deess"
+  },
+  "eq": {
+   "schema": "fx-kanalzug.eq"
+  },
+  "b1": {
+   "schema": "fx-kanalzug.b1"
+  },
+  "b2": {
+   "schema": "fx-kanalzug.b1",
+   "override": {
+    "b1_on": {
+     "knob": "b2_on"
+    },
+    "b1_f": {
+     "knob": "b2_f"
+    },
+    "b1_g": {
+     "knob": "b2_g"
+    },
+    "b1_q": {
+     "knob": "b2_q"
+    }
+   }
+  },
+  "b3": {
+   "schema": "fx-kanalzug.b1",
+   "override": {
+    "b1_on": {
+     "knob": "b3_on"
+    },
+    "b1_f": {
+     "knob": "b3_f"
+    },
+    "b1_g": {
+     "knob": "b3_g"
+    },
+    "b1_q": {
+     "knob": "b3_q"
+    }
+   }
+  },
+  "b4": {
+   "schema": "fx-kanalzug.b1",
+   "override": {
+    "b1_on": {
+     "knob": "b4_on"
+    },
+    "b1_f": {
+     "knob": "b4_f"
+    },
+    "b1_g": {
+     "knob": "b4_g"
+    },
+    "b1_q": {
+     "knob": "b4_q"
+    }
+   }
+  },
+  "b5": {
+   "schema": "fx-kanalzug.b1",
+   "override": {
+    "b1_on": {
+     "knob": "b5_on"
+    },
+    "b1_f": {
+     "knob": "b5_f"
+    },
+    "b1_g": {
+     "knob": "b5_g"
+    },
+    "b1_q": {
+     "knob": "b5_q"
+    }
+   }
+  },
+  "out": {
+   "schema": "fx-kanalzug.out"
+  }
+ }
+}

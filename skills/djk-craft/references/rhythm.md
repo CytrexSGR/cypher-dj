@@ -983,3 +983,17 @@ Measured amounts from the trial run: TODO(measured amounts): the numbers from th
 **Check:** `proj_lage` shows `versatz_ms` on the track and `groove` with `art` and `vel` on the stage. Render a bounce (`proj_bounce`) and listen to it against the straight version: the difference should be felt in the body first. Before the take goes to the human, ask Astra (the listening instance) one question: "too smooth or too chaotic?" Too smooth: raise `humanise` or `vel` by one step, or add the deviation. Too chaotic: take the pink draw down first, then the offsets, never the kick.
 
 **Pitfall:** humanising everything with the same amount. The roles differ: if every part wanders equally, the band wanders as one block and the groove is gone. Also: the export to a MIDI file does not apply `groove.humanise` or `groove.vel` (it names them as not applied); the render does.
+
+## R33: A swarm of voices that drifts around the human's groove
+
+**When:** A groove runs for a long time and should move without turning into another groove: hats, rims, conga or a bass that answers the kick, in a long hypnotic piece. Also when the human plays drums and the layers around them should follow what they play.
+
+**Play:** `schwarm {aktion: start, fuehrer: <the human's drum stream>, stimmen: [...]}` with one voice per layer, each with a 16-step `heim` (see `djk-live`, `references/hand-tools.md`, Pattern swarm). Each voice makes at most one small move per generation: it fills holes in what plays, keeps its distance to the kick hits and stays near its home. `dichte`, `ferne` and `unruhe` are the three dials. A melody gets `unruhe: 0` and wanders in tones only (`tonart` on the swarm, `tonweite` 2 to 3 on the voice): frozen rhythm with wandering tones fitted, a wandering rhythm did not.
+
+**Why it works:** A loop that never changes is boring and a random one is noise. A swarm changes by small steps in reaction to the other parts, so the groove always sounds related to the last bar and to what the human is playing.
+
+**Good for:** percussion, hats, rims, conga, a bass that answers the kick (`meidet_fuehrer: true`), long hypnotic grooves that drift.
+
+**Not for:** the rhythm of a melody (a melody whose rhythm wandered sounded bad; freeze it with `unruhe: 0`), a hook that must stay as it is, a break or a fill that is meant to happen on one bar.
+
+**Check:** `lage` shows `fern` and `neu` per voice; `schritte` shows the whole groove and its findings (`tief_auf_tief`, `ohne_loch`, `oben_dicht`). Say "keep that" with `heim` when the human likes the moment.

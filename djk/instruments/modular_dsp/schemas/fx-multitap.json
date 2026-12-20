@@ -1,0 +1,88 @@
+{
+ "machine": "fx-multitap",
+ "schemas": {
+  "fx-multitap.taps": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "taps": {
+     "label": "Taps",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "TAPS",
+     "note": "Number of taps; more taps give a denser pattern of repeats"
+    },
+    "laenge": {
+     "label": "Length",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "LENGTH",
+     "note": "Total length of the tap pattern; longer spreads the repeats over more time"
+    }
+   }
+  },
+  "fx-multitap.shape": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "spread": {
+     "label": "Spread",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "SPREAD",
+     "note": "How far the taps are spread across the stereo field"
+    },
+    "taper": {
+     "label": "Taper",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "TAPER",
+     "note": "How the level of the taps falls off; a steep taper fades quickly, a flat one stays even"
+    }
+   }
+  },
+  "fx-multitap.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "fb": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "FEEDBACK",
+     "note": "How much of the taps is fed back; more feedback gives more repeats"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "taps": {
+   "schema": "fx-multitap.taps"
+  },
+  "shape": {
+   "schema": "fx-multitap.shape"
+  },
+  "outsec": {
+   "schema": "fx-multitap.outsec"
+  }
+ }
+}

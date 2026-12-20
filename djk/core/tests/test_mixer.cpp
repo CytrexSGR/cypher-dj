@@ -75,6 +75,7 @@ int main() {
           (sw::RET_REGLER_RETURNS - sw::RET_REGLER_RETURNS_ALT) * (sw::SPUR_REGLER_SPUREN_ALT + sw::GRP_REGLER_GRUPPEN_ALLE + 11) +
           (sw::SPUR_REGLER_SPUREN - sw::SPUR_REGLER_SPUREN_ALT) * 24 +
           sw::REGLER_PLUG_HOSTS * sw::REGLER_PLUG_KNOEPFE +   // strand 2 slice 2: plug/<h>/k<m>, global, no consumer in the core
+          sw::REGLER_PLUGI_HOSTS * sw::REGLER_PLUG_KNOEPFE +   // ADR 052: plugi/<s>/k<m> (the same role, so the same class)
           sw::MASCHINE_PLAETZE +   // groove machines K4: maschine/<platz>/fill (spur/17..32/bk/* of K5 are inside SPUR_BK_SLOTS above)
           1 +   // link and clock task 6: the clock switch (Rolle::clock falls into spaeter)
           sw::SPUR_REGLER_SPUREN);   // colour type per track: spur/<n>/color/art (Rolle::color_art_spur falls into spaeter; the 8 strip rows have their own role color_art_kanal)

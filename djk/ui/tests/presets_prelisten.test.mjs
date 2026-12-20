@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PresetVorhoerer, PresetVorhoerFehler, PRESET_VORHOER_DECKEL, normalisiere } from '../presets/prelisten.ts';
+import { EntwurfLager } from '../presets/hoerbank_entwuerfe.ts';
 import { vorhoerSchluessel } from '../presets/prelisten_source.ts';
 import { PresetSpeicher } from '../presets/store.ts';
 import { RenderDateiFehler, rmsDb } from '../project/render_file.ts';
@@ -399,4 +400,18 @@ test('review fixes: pruefe refuses what cannot be previewed and changes nothing'
   assert.throws(() => v.pruefe('nutzer:rb338/gibtsnicht'), (e) => e.grund === 'preset_unbekannt');
   v.pruefe('nutzer:rb338/acid-one');
   assert.equal(aufrufe.length, 0);
+});
+
+// The bench previews a draft with the REAL service: the throwaway project must pass the project command check, which knows register ids only
+// ("entwurf:" is a bench place, not a register id), so the preset id written into the track device has to be library shaped.
+test('a draft renders with the real service: the throwaway project passes the command check', async (t) => {
+  const { v, speicher, aufrufe } = aufbau(t);
+  const lager = new EntwurfLager({ speicher, pruefe: (id) => v.pruefe(id) });
+  const bank = v.fuerBank(undefined, lager.speicher);
+  lager.speicher.speichere({ name: 'Dusty Square', geraet: 'baukasten', graph: 'synth-test', werte: { knob1: 0.4 }, beschreibung: BESCHR });   // intake itself checks the graph against the installed ones
+  bank.pruefe('entwurf:baukasten/dusty-square');
+  const e = await bank.vorhoer('entwurf:baukasten/dusty-square', { bank: true });
+  assert.equal(e.aus_cache, false);
+  const geraet = aufrufe.at(-1).projekt.spuren[0].geraet;
+  assert.match(geraet.preset, /^nutzer:baukasten\/dusty-square$/);
 });

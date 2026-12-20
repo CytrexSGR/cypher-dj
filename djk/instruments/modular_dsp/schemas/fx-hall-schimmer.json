@@ -1,0 +1,149 @@
+{
+ "machine": "fx-hall-schimmer",
+ "schemas": {
+  "fx-hall-schimmer.hall": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    },
+    "size": {
+     "label": "Size",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "SIZE",
+     "note": "Size of the room; small is a booth, large is a hall"
+    }
+   }
+  },
+  "fx-hall-schimmer.pitch": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "pitch_a": {
+     "label": "Pitch A",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 11,
+     "role": "play",
+     "prio": 5,
+     "short": "PITCH A",
+     "note": "Pitch of the first shimmer voice in semitones; an octave up is the classic shimmer"
+    },
+    "pitch_b": {
+     "label": "Pitch B",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 11,
+     "role": "play",
+     "prio": 7,
+     "short": "PITCH B",
+     "note": "Pitch of the second shimmer voice in semitones; a fifth or octave adds a second layer"
+    }
+   }
+  },
+  "fx-hall-schimmer.loop": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "FEEDBACK",
+     "note": "How much of the shimmer is fed back into the hall; more feedback builds an ever rising wash"
+    },
+    "low": {
+     "label": "Low Level",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "LOW LEVEL",
+     "note": "Level of the low band of the feedback loop; sets how heavy the repeats are"
+    },
+    "mid": {
+     "label": "Mid Level",
+     "kind": "continuous",
+     "note": "Level of the mid band of the feedback loop; sets how full the repeats are"
+    },
+    "high": {
+     "label": "High Level",
+     "kind": "continuous",
+     "note": "Level of the high band of the feedback loop; sets how bright the repeats get"
+    },
+    "delay": {
+     "label": "Delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY",
+     "note": "Delay in the shimmer loop; short blends, longer separates into rising echoes"
+    },
+    "sync": {
+     "label": "Tempo Sync",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 10,
+     "short": "TEMPO SYNC",
+     "note": "Locks the delay of the shimmer loop to the tempo, or lets it run free"
+    }
+   }
+  },
+  "fx-hall-schimmer.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "freeze": {
+     "label": "Freeze",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 9,
+     "short": "FREEZE",
+     "note": "Holds the shimmer so it rings on endlessly; release it to let it decay"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "hall": {
+   "schema": "fx-hall-schimmer.hall"
+  },
+  "pitch": {
+   "schema": "fx-hall-schimmer.pitch"
+  },
+  "loop": {
+   "schema": "fx-hall-schimmer.loop"
+  },
+  "outsec": {
+   "schema": "fx-hall-schimmer.outsec"
+  }
+ }
+}

@@ -24,6 +24,7 @@
    "id": "speedsec",
    "title": "SPEED",
    "cols": 3,
+   "schema": "fx-rotor.speedsec",
    "controls": [
     {
      "id": "rotor",
@@ -62,6 +63,7 @@
    "id": "cabsec",
    "title": "CABINET",
    "cols": 2,
+   "schema": "fx-rotor.cabsec",
    "controls": [
     {
      "id": "typ",
@@ -92,6 +94,7 @@
    "id": "modsec",
    "title": "MODULATION",
    "cols": 3,
+   "schema": "fx-rotor.modsec",
    "controls": [
     {
      "id": "modamount",
@@ -144,6 +147,7 @@
    "id": "motionsec",
    "title": "MOTION",
    "cols": 3,
+   "schema": "fx-rotor.motionsec",
    "controls": [
     {
      "id": "slow",
@@ -190,6 +194,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-rotor.outsec",
    "controls": [
     {
      "id": "mix",

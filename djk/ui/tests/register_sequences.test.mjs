@@ -258,3 +258,26 @@ test('stufenVorn: the rows of fokus.zeilen come first in knob order, the rest ke
   assert.equal(stufenVorn(l, poly), l);
   assert.equal(stufenVorn(l, null), l);
 });
+
+// ---- a project track without instrument pages: its strip is in front ({ spur_id, ziel_name, zeilen, basis, graph }, no ziel) ----
+const streifenSpur = { spur_id: 's3', ziel_name: 'Track Vocals', zeilen: ['spur/3/send/1', 'spur/3/fader'], basis: 'spur/3/', graph: 'strip:spur:2' };
+test('folgenAnsicht: a track strip in front reads like a strip card, named by the track, and says when the track is parked', () => {
+  const o = { ...opt, spurName: (id) => (id === 's3' ? 'Vocals' : null) };
+  assert.equal(folgenAnsicht(stand(streifenSpur), 2, o).text, 'follows Vocals strip');
+  assert.equal(folgenAnsicht(stand(streifenSpur, plaetze({ preset: 'bank' })), 2, o).text, 'follows Vocals strip · default bank');
+  assert.equal(folgenAnsicht(stand({ ...streifenSpur, grund: 'geparkt' }), 2, o).text, 'follows Vocals strip (parked: it does not sound)');
+  assert.equal(folgenAnsicht(stand(streifenSpur), 2, opt).text, 'follows track s3 strip', 'no name: the id');
+});
+test('folgenAnsicht: a rack-only or parked-with-rack track still reads "beyond the controller rows" or its reason', () => {
+  const grund = folgenAnsicht(stand({ spur_id: 's9', graph: 'synth-poly', basis: null, grund: 'slot_ohne_zeile' }), 2, opt).text;
+  assert.match(grund, /parked, or .*beyond the controller rows/);
+});
+test('speicherAngebot / the controller window rows: a track strip in front is a target, SAVE FOR names the strip kind', async () => {
+  const { stufenSpeicherAngebot, stufenVorn } = await import('../public/register_stufe.js');
+  const a = stufenSpeicherAngebot(stand(streifenSpur));
+  assert.deepEqual([a.an, a.graph, a.text], [true, 'strip:spur:2', 'SAVE FOR Track Vocals']);
+  assert.equal(stufenSpeicherAngebot(stand({ spur_id: 's1', graph: 'synth-poly', basis: 'spur/1/bk/' })), null, 'a synth track with pages is no target');
+  const zeilen = [{ pfad: 'spur/3/fader' }, { pfad: 'x/y' }, { pfad: 'spur/3/send/1' }];
+  assert.deepEqual(stufenVorn(zeilen, streifenSpur).map((r) => r.pfad), ['spur/3/send/1', 'spur/3/fader', 'x/y']);
+  assert.deepEqual(stufenVorn(zeilen, { spur_id: 's1', graph: 'g', basis: 'spur/1/bk/' }), zeilen, 'a synth track with pages: the rows keep their order');
+});

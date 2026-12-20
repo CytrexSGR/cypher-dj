@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { kollektionenHtml, loesePosten, bindeKollektionen } from '../public/collections.js';
 import { zeigeKollektionsMenue } from '../public/browser/kollektion_menue.js';
-import { boxenZeilen, ladeBoxen, ladeBox, LADE_PLAETZE } from '../public/browser/sektion_boxes.js';
+import { boxenZeilen, ladeBoxen, ladeBox, LADE_PLAETZE, werkboxenText, legeWerkboxen } from '../public/browser/sektion_boxes.js';
 
 const host = (antworten = {}) => {
   const g = { posts: [], meldungen: [], gets: [] };
@@ -92,4 +92,23 @@ test('right click on a box adds {art: box, slug}; a collection that holds it is 
   assert.deepEqual(punkte.slice(0, 2).map((p) => [p.text, p.aus]), [['Add to A', true], ['Add to B', false]]);
   await punkte[1].aktion();
   assert.deepEqual(h.posts.at(-1), ['/kollektionen/b/posten', { hinzu: [{ art: 'box', slug: 'acid' }] }]);
+});
+
+// ---- factory boxes (POST /maschine/werkboxen) ----
+test('werkboxenText: made, there already, nothing', () => {
+  assert.equal(werkboxenText({ angelegt: [{}, {}], vorhanden: [{}] }), 'Made 2 factory boxes, 1 were there already');
+  assert.equal(werkboxenText({ angelegt: [{}], vorhanden: [] }), 'Made 1 factory box');
+  assert.equal(werkboxenText({ angelegt: [], vorhanden: [{}, {}] }), 'All 2 factory boxes are there already');
+  assert.equal(werkboxenText({ angelegt: [], vorhanden: [] }), 'No factory boxes found for RAWLINE');
+});
+
+test('legeWerkboxen posts the voice type and tells the result; a refusal shows its text', async () => {
+  let h = host({ '/maschine/werkboxen': { status: 200, j: { angelegt: [{ slug: 'a', name: 'A' }], vorhanden: [] } } });
+  const r = await legeWerkboxen(h);
+  assert.deepEqual([r.status, r.angelegt], ['ok', 1]);
+  assert.deepEqual(h.posts, [['/maschine/werkboxen', { typ: 'rawline' }]]);
+  assert.deepEqual(h.meldungen, [['Made 1 factory box', false]]);
+  h = host({ '/maschine/werkboxen': { status: 409, j: { fehler: 'ki_gestoppt', text: 'the agent is stopped' } } });
+  assert.equal((await legeWerkboxen(h)).status, 'fehler');
+  assert.deepEqual(h.meldungen, [['the agent is stopped', true]]);
 });

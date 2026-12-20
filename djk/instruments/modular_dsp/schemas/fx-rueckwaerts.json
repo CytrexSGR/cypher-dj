@@ -1,0 +1,53 @@
+{
+ "machine": "fx-rueckwaerts",
+ "schemas": {
+  "fx-rueckwaerts.umkehr": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "time": {
+     "label": "Time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "TIME",
+     "note": "Delay or effect time; short values thicken the sound, longer ones become distinct repeats"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  },
+  "fx-rueckwaerts.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "umkehr": {
+   "schema": "fx-rueckwaerts.umkehr"
+  },
+  "outsec": {
+   "schema": "fx-rueckwaerts.outsec"
+  }
+ }
+}

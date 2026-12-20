@@ -9,6 +9,7 @@ Read this when you need a tool that `SKILL.md` does not list, or the exact argum
 | Set a pattern (from the next bar) | `strudel {strom: 1 DRUMS · 2 BASS · 3 MELODY, code}`; the streams 5, 6, 7, 9, 10 too, but they sound only through a Baukasten graph (`graph`) and need the extra generator, see `references/modular-stream.md` |
 | Read patterns and AUTO | `studio` (or `lage.studio`); `status.taub` lists Strudel fields that do not sound in this studio, with its reason in `status.taub_gruende` (`kein_knopf`, `nur_kit`, `nur_instrument`, `nur_strom_fx` or `kein_weg`; a lower bound, valid once `taub_muster` equals `nr`): do not rely on them |
 | Baukasten instrument or effect | `graphen` (read) · `graph {kanal, name}` (`name: ""` takes it off): see `references/modular-stream.md` |
+| Drifting voices around the human's drums | `schwarm {aktion: start \| setze \| heim \| zurueck \| stopp \| lage, ...}`: see Pattern swarm below |
 | Surge sound (BASS, MELODY) | `klang {gruppe: bass\|melodie, aktion: liste\|lade\|setze\|fahre\|zeige\|speichere\|hoere}`, e.g. `fahre parameter:"volume" ziel:-16 sekunden:15 von:-40` |
 | Add instruments while running | `instrumente` (`melodie: surge\|fluegel\|plugin`, `bass: surge\|plugin`; `plugin` plays a foreign VST3 or LV2 instrument and takes a `plugin_id` from `plugins {aktion: liste, art: instrument}`; only that host is swapped, the pattern keeps playing from the next bar, say so first; `klang` does not work on a plugin host, its knobs are `plugins param {gruppe, werte}`). `instrumente {produktion: [1\|2]}` starts the Surge hosts a production project needs for freeze, export and loudness; nothing live is touched |
 | RB-338 on BASS, Cypher Modular on MELODY | `djk/start/djk-instrumente --bass rb338` / `--melodie baukasten` (swaps only that host). Their knobs go through `klang … param` / `params`; RB-338 names: `Volume`, `Square`, `Cutoff`, `Resonance`, `Env Mod`, `Decay`, `Accent`, `Tune` (0..1). Surge names (`a_filter1_*`) do not apply. A smooth ride: 8 steps per bar |
@@ -74,6 +75,84 @@ once per evening. It needs a prepared set (`set_vorbereiten` before the evening)
 - A refusal is one sentence with the way out. `kein_anschluss`: offer `wahl` or a wider `fenster`. `kein_freies_deck`: wait
   until the human takes a deck out.
 - Everything else he says about the journey stays conversation, not a tool call. The stop key stays the stop.
+
+## Pattern swarm
+
+`schwarm` lets a few voices drift around the human's groove. Each voice holds a 16-step bar. Every generation (`takte` bars, default 4)
+it makes at most one small move by three rules: do not strike where the others strike, keep the distance to the leader hits that its
+home pattern has, stay near home. A hit that arrived in this generation plays softer until the next one. The rhythm wanders; the tones
+stay fixed unless the swarm has a `tonart` and a voice a `tonweite` (see Wandering tones below).
+
+**Start it over the human's groove.**
+
+1. `schritte` first: read which stream holds their drums and where the kick strikes. That stream is the `fuehrer`; the swarm never
+   writes to it.
+2. Take free streams that you own (AUTO on, no pattern the human cares about) and give each voice a `heim` of 16 characters, `x` for a
+   hit: `schwarm {aktion: start, fuehrer: 1, takte: 4, stimmen: [{name: "hat", strom: 5, heim: "..x...x...x...x.", note: "c3"}, {name: "rim", strom: 6, heim: "....x.......x...", unruhe: 2}]}`.
+   A voice needs `note` (one tone for every hit) or `toene` (one per home hit); for wandering tones they must be note names or MIDI numbers. Voices and instruments of those streams must already
+   sound (`graph`, `klang`): read `pegel` after the start.
+3. `lage` shows what plays: per voice `raster`, `heim`, `fern` (moved hits from home) and `neu` (the steps that arrived this
+   generation), and `naechste_in_takten`.
+
+**Steer it by the human's word.**
+
+- "more" or "less" is `setze {stimme, dichte}` (hits per bar); "calmer" or "busier" is `unruhe` (0 still, up to 3) or `unruhe_alle`;
+  "closer to what it was" or "freer" is `ferne`. These apply from the next generation: say so, and do not call again to hurry it.
+- "keep that" is `heim`: what plays now becomes the new home, so the flock stays there. "Back" or "that was better a while ago" is
+  `zurueck {generation}` with a number from `verlauf` (the last 32 generations are kept).
+- When they change their drums, the flock re-forms by itself within a generation or two; `lage.fuehrer` shows the leader it read.
+  A silent leader (`fuehrer.still`) is not an error, the voices then only keep clear of each other.
+- `stopp` ends the swarm and leaves the streams with their last pattern; `stille` stops the swarm first and then silences. A stream the
+  human writes to is let go (`losgelassen`), one with AUTO off pauses (`pausiert`): do not write over either.
+
+**Wandering tones.** Give the swarm a `tonart` (`"F:minor"`, `"C:major"`) and a voice a `tonweite` (scale degrees it may wander from its
+home line, 2 to 3 is usual). Then every generation at most one tone of that voice moves by one scale degree: chord tones on strong
+steps, no seconds or tritones against the other wandering voice, no unison, no wide leaps. Rhythm and tones are independent. The tones
+then play as MIDI numbers and `lage` shows them per voice as `toene`. `tonvorrat` (a closed set of degrees, for a bass) narrows where a
+voice may go; `setze {stimme, tonweite}` changes it later (0 freezes the tones again). A refused key says `tonart_ungueltig`.
+
+`schwarm {aktion: start, fuehrer: 1, tonart: "F:minor", stimmen: [{name: "melodie", strom: 10, heim: "x.x.x.x.x.x.x.x.", toene: ["f3", "ab3", "c4", "ab3", "f3", "ab3", "c4", "eb4"], unruhe: 0, tonweite: 3}, {name: "bass", strom: 9, heim: "..x...x..x....x.", note: "f1", meidet_fuehrer: true, tonweite: 2}]}`
+
+**Rules from listening tests (2026-12-19).** The human found wandering drums, conga and bass good. A melody whose rhythm wandered
+sounded bad to them; the same melody with the rhythm frozen and the tones wandering fitted. So the melody default is `unruhe: 0` with
+`tonweite` 2 to 3: the rhythm stays exactly as written, only the tones move. A bass under a kick gets `meidet_fuehrer: true`, so it
+never strikes on a leader step, and a bass (`meidet_fuehrer` or `tonvorrat`) keeps the root on the first hit of the bar: it never drifts
+away from degree 0. Refusals name the way out: `schwarm_laeuft` (stopp first, or setze), `auto_aus` (names the stream),
+`strom_ist_fuehrer`, `raster_ungueltig`, `taktart_nicht_4_4`, `tonart_ungueltig`.
+
+## Channel behaviour
+
+`verhalten` is a layer over the patterns of the Strudel streams: the pattern of a stream stays the **base** (the human's text or yours) and the layer
+writes it back as `(<base>).late(<cycles>)`, a small shift in time. The streams drift against each other and lock in again, and the groove stays the
+same groove. It is a layer, not a rewrite: whoever writes to a stream after that makes the new text the new base, and the layer shifts that.
+
+**Roles** (`setze {strom, rolle}` or `{stroeme: [{strom, rolle}]}` to set several at once):
+
+- `anker`: holds the grid, the others are pulled to it. The kick stream is the anchor; read `schritte` to find it.
+- `folgt`: follows the anchors and the other followers, as tightly as `kopplung` says. Hats, rims and percussion are followers.
+- `frei`: drifts on its own by `eigensinn` (0 to 1, default 0.6) and does not lock in.
+- `aus`: the stream is left alone (the default).
+
+**The knob.** `kopplung` 0 to 1 (default 1) is the one knob for all followers: at 1 they lock to the anchors, turned down they fall apart
+by their `eigensinn`. With the default 1 setting roles changes nothing you can hear; the groove loosens when `kopplung` goes down. Locking from a
+loose start takes a few bars after the knob is up. `ritt {ziel, takte}` rides the knob over 1 to 64 bars: lock in over an intro (`ritt ziel 1`),
+fall apart over an outro (`ritt ziel 0`). A `setze` with a `kopplung` cancels a running ride. See `djk-craft` `arrangement.md` A24.
+
+**On and off, always.** `an` is a switch per stream (`setze {strom, an}`) and one main switch (`setze {an}` without `strom`). Off plays the
+original: the base is written back once and every setting stays (role, `eigensinn`, `kopplung`); on again continues from them. The main switch
+off does the same for every stream and leaves the per-stream switches as they were. `stopp` is the main switch off with the bases written back.
+Say it to the human in one sentence when you switch it off: "the original plays again".
+
+**Unrest on the grid, never free shifts.** The shift is a whole 16th step (at most two either way) plus a tiny micro part of at most 1/8 step.
+Listening tests (2026-12-19): free shifts up to half a beat sounded like a mistake; whole 16th steps were liked. So never ask for more drift than
+the grid offers, and let the human turn `kopplung` instead of making a stream wander further.
+
+**Rules.** `setze` and `ritt` apply from the next bar: say so and do not call again to hurry them. A stream with AUTO off pauses, one the
+human writes to gets that text as its new base, and `stille`, `abbrechen` and Stop Cypher stop the layer. `lage` shows `an`, `kopplung`, the
+ride (`ritt` with `takte_rest`), and per stream `rolle`, `stufe`, `mikro`, `zustand` (`aus`, `anker`, `laeuft`, `gekoppelt`, `pausiert`) and the
+`basis`. Refusals name the way out: `strom_im_schwarm` (stop the swarm or pick another stream), `ki_gestoppt` (the layer writes as Cypher),
+`taktart_nicht_4_4`, `nicht_umhuellbar` (write the pattern as one expression, so that it can be shifted), `aktion` (names the field).
+A melody of one bar that drifts through the half beat can jump by a whole beat: keep melodies as `aus` or at a high `kopplung`.
 
 ## Mixing layer
 

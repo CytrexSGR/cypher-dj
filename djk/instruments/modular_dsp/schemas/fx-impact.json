@@ -1,0 +1,77 @@
+{
+ "machine": "fx-impact",
+ "schemas": {
+  "fx-impact.body": {
+   "extends": "oscillator",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "tune": {
+     "label": "Tune",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "TUNE",
+     "note": "Pitch of the impact body; set it to the key of the track so the hit sits in tune"
+    },
+    "drop": {
+     "label": "Pitch drop",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "PITCH DROP",
+     "note": "How far the pitch falls during the hit; a big drop is a heavy impact, a small one a thud"
+    },
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DECAY",
+     "note": "How long the body of the impact rings out; short is a thud, long is a boom"
+    }
+   }
+  },
+  "fx-impact.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "debris": {
+     "label": "Debris",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "DEBRIS",
+     "note": "Amount of noisy debris thrown out with the hit; adds rubble and air to the impact"
+    },
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "DRIVE",
+     "note": "How hard the debris and the body are driven; adds weight and grit"
+    },
+    "hall": {
+     "label": "Hall mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "HALL MIX",
+     "note": "Level of the reverb that is added to the impact"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "body": {
+   "schema": "fx-impact.body"
+  },
+  "out": {
+   "schema": "fx-impact.out"
+  }
+ }
+}

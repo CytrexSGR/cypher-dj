@@ -21,6 +21,7 @@
    "id": "filter",
    "title": "FILTER",
    "cols": 3,
+   "schema": "fx-filter-chaos.filter",
    "controls": [
     {
      "id": "fk",
@@ -73,6 +74,7 @@
    "id": "chaos",
    "title": "CHAOS",
    "cols": 3,
+   "schema": "fx-filter-chaos.chaos",
    "controls": [
     {
      "id": "rate",

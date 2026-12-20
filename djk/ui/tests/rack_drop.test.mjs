@@ -73,11 +73,12 @@ async function seite(t) {
 const mitteVon = (s, sel) => s.w(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
 const ziehe = async (s, von, nach) => { const m = await mitteVon(s, nach); return s.b.zieheDnD(von, m.x, m.y); };
 const T = { skip: CHROME ? false : 'no Chrome on this machine' };
+// the drag starts from the actions cell: the row centre can fall into a gap of the unstyled fixture table when a row grows a button
 
 test('a one-shot row of the LIBRARY list dragged onto pad 3 posts the sha and the note, and the kit event follows', T, async (t) => {
   const s = await seite(t);
   assert.equal(await s.w(`document.querySelector('#zeile-0').draggable`), true, 'a one-shot with its file is draggable');
-  assert.equal(await ziehe(s, '#zeile-0', '.rack-pad[data-note="39"]'), true, 'the browser started a drag');
+  assert.equal(await ziehe(s, '#zeile-0 td.aktion', '.rack-pad[data-note="39"]'), true, 'the browser started a drag');
   await bis(s, `window.__posts.length > 0`);
   assert.deepEqual(await s.w(`window.__posts`), [{ strom: 1, note: 39, sha: SHA }]);
   await bis(s, `window.__kit.length > 0`);
@@ -95,8 +96,8 @@ test('a row of the browser section (LIBRARY, ONE-SHOTS) drags the same payload',
 test('a loop, a one-shot whose file is missing, and a drop outside the pads post nothing', T, async (t) => {
   const s = await seite(t);
   assert.equal(await s.w(`document.querySelector('#zeile-2').draggable`), false, 'a one-shot without its file is not draggable');
-  await ziehe(s, '#zeile-1', '.rack-pad[data-note="40"]');   // a loop row is a drag source of the loop deck, but carries no one-shot
-  await ziehe(s, '#zeile-0', '#test-tabelle');
+  await ziehe(s, '#zeile-1 td.aktion', '.rack-pad[data-note="40"]');   // a loop row is a drag source of the loop deck, but carries no one-shot
+  await ziehe(s, '#zeile-0 td.aktion', '#test-tabelle');
   await new Promise((r) => setTimeout(r, 200));
   assert.deepEqual(await s.w(`window.__posts`), [], 'a loop on a pad and a one-shot beside the pads post nothing');
 });
@@ -104,7 +105,7 @@ test('a loop, a one-shot whose file is missing, and a drop outside the pads post
 test('a refusal (kit_voll) shows its text, posts once and sends no kit event', T, async (t) => {
   const s = await seite(t);
   await s.w(`window.__nein = 'kit_voll'`);
-  assert.equal(await ziehe(s, '#zeile-0', '.rack-pad[data-note="51"]'), true);
+  assert.equal(await ziehe(s, '#zeile-0 td.aktion', '.rack-pad[data-note="51"]'), true);
   await bis(s, `window.__meldungen.length > 0`);
   assert.equal((await s.w(`window.__posts`)).length, 1);
   assert.deepEqual(await s.w(`window.__meldungen`), [{ t: 'The kit has no free pad', fehler: true }]);
@@ -119,7 +120,7 @@ test('the chip hh:3 appears in the open large view without reopening it, and an 
   const chips = `[...document.querySelectorAll('#deck-c .instanz[data-strom="1"] .sg-chip')].map((c) => c.textContent)`;
   const vorher = await bis(s, chips, (c) => c.length > 0);
   assert.deepEqual(vorher, ['bd', 'hh:0', 'hh:1', 'hh:2']);
-  assert.equal(await ziehe(s, '#zeile-0', '.rack-pad[data-note="45"]'), true);
+  assert.equal(await ziehe(s, '#zeile-0 td.aktion', '.rack-pad[data-note="45"]'), true);
   const nachher = await bis(s, chips, (c) => c.includes('hh:3'));
   assert.deepEqual(nachher, ['bd', 'hh:0', 'hh:1', 'hh:2', 'hh:3']);
   const hinweis = await bis(s, `document.querySelector('#deck-c .instanz[data-strom="1"] .muster-hinweis').textContent`, (x) => x !== '');

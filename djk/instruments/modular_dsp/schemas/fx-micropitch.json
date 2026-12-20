@@ -1,0 +1,69 @@
+{
+ "machine": "fx-micropitch",
+ "schemas": {
+  "fx-micropitch.voice": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "detune": {
+     "label": "Detune",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "DETUNE",
+     "note": "Detuning of the voices against each other; a few cents widen and thicken, more sounds out of tune"
+    },
+    "delay": {
+     "label": "Delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "window": {
+     "label": "Window",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "WINDOW",
+     "note": "Size of the grains the shifter works with; short is tight but grainy, long is smooth but smeared"
+    },
+    "wobble": {
+     "label": "Wobble",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "WOBBLE",
+     "note": "Slow random drift of the delay time; adds a living, tape-like instability"
+    }
+   }
+  },
+  "fx-micropitch.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "voice": {
+   "schema": "fx-micropitch.voice"
+  },
+  "outsec": {
+   "schema": "fx-micropitch.outsec"
+  }
+ }
+}

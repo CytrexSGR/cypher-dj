@@ -18,7 +18,7 @@ export function bindeStromFeld(leiste, ansicht) {
   if (!leiste) return null;
   const schluessel = `djk-strom-feld-${ansicht}`;
   const taste = document.createElement('button');
-  taste.type = 'button'; taste.className = 'strom-feld-taste'; taste.dataset.stromFeldTaste = '1';
+  taste.type = 'button'; taste.className = 'strom-feld-taste tb'; taste.dataset.stromFeldTaste = '1';
   taste.title = 'Fold the Strudel field in or out: the pattern of a stream, as in the DJ view';
   const feld = document.createElement('div');
   feld.className = 'strom-feld'; feld.dataset.stromFeld = '1'; feld.hidden = true; feld.setAttribute('aria-label', 'Strudel');

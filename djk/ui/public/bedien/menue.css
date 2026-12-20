@@ -1,0 +1,36 @@
+/* Master design of the element type "popup menu": the ONE look of every floating list of entries (context menu, scene menu, ...).
+   Components set the classes below and, for the position, left/top and z-index of their own container; they never draw a menu.
+   Another front-end style = another set of these variables on a container.
+
+     .menue          the panel (a <ul> or <div>, role="menu"), position: fixed or absolute by the owner
+     .menue-punkt    one entry (a <button>, role="menuitem"); [disabled] is dimmed, :hover / :focus-visible light it in the area colour
+     .menue-gruppe   a label between entries (not pressable)
+   Colour: the lit entry takes --farbe of the area (fallback amber, the colour of the production desk). */
+
+:root {
+  --menue-grund: var(--panel2, #1c1f27);
+  --menue-rand: var(--line, #2a2d36);
+  --menue-text: var(--text, #e6e6e6);
+  --menue-radius: 6px;
+  --menue-schatten: 0 6px 18px rgba(0, 0, 0, .5);
+  --menue-schrift: 12px;
+  --menue-hover-grund: var(--farbe, #e0a83b);
+  --menue-hover-text: #0e0f12;
+  --menue-gruppe-text: var(--dim, #8a8f98);
+}
+
+.menue {
+  margin: 0; padding: 4px; list-style: none; min-width: 110px; display: flex; flex-direction: column;
+  background: var(--menue-grund); color: var(--menue-text); border: 1px solid var(--menue-rand); border-radius: var(--menue-radius);
+  box-shadow: var(--menue-schatten); font-size: var(--menue-schrift);
+  max-height: calc(100vh - 8px); overflow-y: auto; overscroll-behavior: contain;
+}
+.menue[hidden] { display: none; }
+.menue > li { display: block; }
+.menue-punkt {
+  display: block; width: 100%; box-sizing: border-box; text-align: left; padding: 5px 10px; border: 0; border-radius: 4px;
+  background: transparent; color: inherit; font: inherit; text-transform: none; letter-spacing: normal; cursor: pointer;
+}
+.menue-punkt:hover:not(:disabled), .menue-punkt:focus-visible { background: var(--menue-hover-grund); color: var(--menue-hover-text); outline: 0; border-color: transparent; }
+.menue-punkt:disabled { opacity: .35; cursor: default; }
+.menue-gruppe { padding: 4px 8px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--menue-gruppe-text); }

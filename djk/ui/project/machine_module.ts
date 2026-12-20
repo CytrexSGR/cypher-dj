@@ -122,11 +122,12 @@ function kopiere(p0: Projekt, von: Projekt, vonPlatz: Platz, platz: Platz, o: { 
 
 /** TO DECK (D3): the machine of the workbench module `modul` copied onto place `platz` of the live container `live`. Refuses `maschine_fehlt` (the
  *  module holds no machine), `platz_belegt`, `zu_viele_bk`, `kein_liveprojekt`. The module is not changed. */
-export function maschineInsLive(live: Projekt, modul: Projekt, platz: number, o: { kontext?: BefehlsKontext; quelle?: Herkunft } = {}):
+export function maschineInsLive(live: Projekt, modul: Projekt, platz: number,
+  o: { kontext?: BefehlsKontext; quelle?: Herkunft; vorher?: Record<string, unknown>[] } = {}):
   { projekt: Projekt; bericht: MaschineInsLiveBericht } {
   const pl = platzOk(platz);
   const g = maschineAmPlatz(modul, 1);                 // maschine_fehlt for a module without a machine
-  const r = kopiere(live, modul, 1, pl, o);
+  const r = kopiere(live, modul, 1, pl, o, o.vorher);   // `vorher`: commands in the same list before the new machine (the swap empties the place first)
   const uebrige = modul.spuren.length - mitglieder(modul, g).length;
   const abgelehnt = r.abgelehnt.length > 0 ? { abgelehnt: r.abgelehnt } : {};
   return { projekt: r.projekt, bericht: { gruppe_id: r.gruppe_id, zellen: r.zellen, uebrige_spuren: uebrige, ...abgelehnt } };

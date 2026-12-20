@@ -3,6 +3,7 @@
 //   GET  /loopdeck/stand                                  {decks: {"1": Deck | null, "2": Deck | null}, beat, bpm}; beat and bpm are null without a core clock
 //   POST /loopdeck/start {deck, spur: 1..4, zelle: 1..8, versatz_beats?, raster?}   -> {ok, ab_beat, status}
 //   POST /loopdeck/sprung {deck, spur: 1..4, slice: 1..8}   -> {ok, ab_beat, zelle, versatz_beats}   (the playing or last cell again, at slice * beats / 8)
+//   POST /loopdeck/tausch {deck, spur: 1..4, quelle, raster?}   -> {ok, ab_beat, spur, zelle, zelle_id, versatz_beats}   (hot swap, see tausch())
 //   POST /loopdeck/stopp {deck, spur?: 1..4}              -> {ok, ab_beat}; without `spur` four stops share one ab_beat
 //   POST /loopdeck/szene {deck, zeile: 1..8}              -> {ok, ab_beat, gestartet, gestoppt}; row `zeile` of the 4 tracks: a filled cell starts, an empty one stops
 // Every launch is aimed at a grid point of the core beat (loopZielBeat): the last /uhr extrapolated to now, plus the lead, rounded up to the raster of the
@@ -41,13 +42,14 @@ import { listeGraphen, type GraphEintrag } from '../../graphs.ts';
 import { ladeQuelle, LadenFehler, pruefeQuelle, type LadeAbhaengig, type Quelle as LadeQuelle } from './loopdeck_load.ts';
 import { KanalExport, KanalFehler } from './channel_export.ts';
 import { takteProLive } from '../../project/taktart_live.ts';
-import { KeineUhrFehler, loopBeatJetzt, loopZielBeat, type UhrStand } from './loopdeck_bar.ts';
+import { KeineUhrFehler, loopBeatJetzt, loopZielBeat, phaseBei, tauschVersatz, type UhrStand } from './loopdeck_bar.ts';
 import { KernLeben } from './core_leben.ts';
 
 type Quelle = 'andreas' | 'cypher';
 type Antwort = { code: number; j: unknown };
 export type Lauf = { zelle: number | null; verwaist: boolean; ab_beat: number; versatz_beats: number;
   wartend: { zelle: number | null; ab_beat: number } | null; zuletzt: number | null };
+type Start = { zelle: number; ab: number; versatz: number; beats: number; loop: boolean };
 export type ZelleSicht = Zelle & { frames: number | null };
 export type DeckSpur = { spur_id: string; nr: number; name: string; fader_db: number; mute: boolean; filter: number;
   eq: Record<EqBand, number>; kill: Record<EqBand, boolean>; fx: Record<FxNr, boolean>; send: { hall: number; delay: number };
@@ -65,12 +67,15 @@ export interface LoopdeckOptionen {
   katalogLoop?(sha: string): Promise<{ name: string }>;   // sources: the catalogue import (server.ts, the code behind POST /loops/aus-katalog)
   deckLoop?: LadeAbhaengig['deckLoop'];  // sources: the active loop of a DJ deck (server.ts)
   seqRender?: LadeAbhaengig['seqRender'];   // sources: the offline render of a SEQ deck; absent = the render library
+  tauschWarteMs?: number;                // hot swap: how long a swapped cell may take to be decoded for the core (default 2000)
   graphen?(): GraphEintrag[];            // the Baukasten graph listing for the effect slot; absent = listeGraphen() of the default graph folder (the one GET /graphen reads)
 }
 export const AUDIO_BUDGET_BYTES = 512 * 1024 * 1024;   // index 2.3: half of the core's 1024 MiB, so the old and the new snapshot fit during a swap
 
 const TEXTE: Record<string, string> = {
-  kein_loopdeck: 'No loop deck on that place.', zelle_leer: 'That cell is empty.', zelle_laedt: 'That cell is still loading.', nichts_gespielt: 'Nothing played on that track yet.', nur_loop: 'A one-shot has no slices to jump to.', keine_uhr: 'No core clock yet.', ki_gestoppt: 'Stop Cypher is on.',
+  kein_loopdeck: 'No loop deck on that place.', zelle_leer: 'That cell is empty.', zelle_laedt: 'That cell is still loading.',
+  nichts_gespielt: 'Nothing played on that track yet.', nur_loop: 'A one-shot has no slices to jump to.',
+  spur_still: 'Nothing plays on that track, so there is nothing to swap.', keine_uhr: 'No core clock yet.', ki_gestoppt: 'Stop Cypher is on.',
   kein_platz: 'No room left in the live container.', graph_unbekannt: 'That graph is not an effect for the loop deck.',
   deck_voll: 'No empty cell in that deck.', audio_budget: 'The distinct audio of the live project would exceed 512 MiB.',
   zu_lang: 'A cell holds at most 60 s of audio.', quelle_unbekannt: 'The source was not found.',
@@ -157,6 +162,10 @@ export class LoopdeckBereich {
   private neueGeneration = false;   // /k/willkommen announced another generation; the /e/neustart behind it consumes this
   private readonly spiegel = new Map<string, Lauf>();   // track id -> mirror of /zustand/zelle
   private readonly zuletzt = new Map<string, number>();  // track id -> last cell that played
+  // track id -> the last starts this server sent, with the length of the audio they play: the mirror knows no offset of a waiting
+  // start, and the model no longer knows the length of a voice whose cell was swapped under it
+  private readonly starts = new Map<string, Start[]>();
+  private readonly tauschKette = new Map<string, Promise<unknown>>();   // track id -> the swap in flight
   private readonly lauscher: ((spurId: string, lauf: Lauf | null) => void)[] = [];
   private readonly ctx: BereichKontext;
   private readonly zugang: ProjZugang;
@@ -237,7 +246,7 @@ export class LoopdeckBereich {
       if (ort) this.ctx.verteile({ a: 'loopdeck', f: { deck: ort.deck, spur: ort.spur, lauf: null } });
       this.meldeLauf(id, null);
     }
-    this.spiegel.clear(); this.zuletzt.clear(); this.uhr = null;   // the old clock is not the new core's clock
+    this.spiegel.clear(); this.zuletzt.clear(); this.starts.clear(); this.uhr = null;   // the old clock is not the new core's clock
     this.kanalExport.neustart();   // its recordings are gone with the old core
   }
 
@@ -289,7 +298,13 @@ export class LoopdeckBereich {
   // a cell the decode bookkeeping does not know yet (frames null); without bookkeeping (no `frames` option) nothing is held back
   private laedt(z: ZelleSicht): boolean { return this.o.frames !== undefined && z.frames === null; }
   private sendeStart(quelle: Quelle, s: Spur, zelle: number, ab: number, versatz: number): number {
+    const z = this.zugang.offen()?.projekt.spuren.find((x) => x.id === s.id)?.zellen?.[zelle - 1];
+    this.merkeStart(s.id, { zelle, ab, versatz, beats: z && !istHalten(z) ? z.beats ?? 0 : 0, loop: !z || istHalten(z) || z.art === 'loop' });
     return this.ctx.sende('/k/arr/zelle_start', { quelle, spur: s.id, zelle, ab_beat: ab, versatz_beats: versatz });
+  }
+  private merkeStart(spurId: string, st: Start): void { this.starts.set(spurId, [...(this.starts.get(spurId) ?? []), st].slice(-8)); }
+  private findeStart(spurId: string, zelle: number, ab: number): Start | undefined {
+    return this.starts.get(spurId)?.findLast((x) => x.zelle === zelle && Math.abs(x.ab - ab) < 1e-6);
   }
   private sendeStopp(quelle: Quelle, s: Spur, ab: number): number {
     return this.ctx.sende('/k/arr/zelle_stopp', { quelle, spur: s.id, ab_beat: ab });
@@ -316,13 +331,27 @@ export class LoopdeckBereich {
   }
   // One track, one cell, at the next grid point of `raster`: zelle_leer / zelle_laedt (nothing sent), keine_uhr, or the core's refusal. Throws LoopFehler.
   async spurStarten(s: Spur, zelle: number, raster: LoopRaster, quelle: Quelle, versatz = 0): Promise<{ ab_beat: number; status: number }> {
-    const z = s.zellen?.[zelle - 1];
-    if (!z || istHalten(z)) throw new LoopFehler(409, 'zelle_leer');
-    if (this.laedt(this.sicht(z))) throw new LoopFehler(409, 'zelle_laedt');   // in the model, not yet decoded for the core: not sent
+    this.startPruefen(s, zelle);
     const ab = this.zielBeat(raster);
     const status = await this.quittung(this.sendeStart(quelle, s, zelle, ab, versatz));
     return { ab_beat: ab, status };
   }
+  // The checks of a start before anything is sent: zelle_leer (empty or hold slot), zelle_laedt (in the model, not yet decoded
+  // for the core). Throws LoopFehler.
+  startPruefen(s: Spur, zelle: number): void {
+    const z = s.zellen?.[zelle - 1];
+    if (!z || istHalten(z)) throw new LoopFehler(409, 'zelle_leer');
+    if (this.laedt(this.sicht(z))) throw new LoopFehler(409, 'zelle_laedt');
+  }
+  // The same start at a beat the caller computed (the riser sampler aims two cells at two beats of one grid point). The checks and refusals are those of
+  // spurStarten; the part up to the first await (checks, send) runs synchronously, so two calls in a row put both commands on the
+  // wire at once. Returns the receipt status.
+  async spurStartenAb(s: Spur, zelle: number, ab: number, quelle: Quelle): Promise<number> {
+    this.startPruefen(s, zelle);
+    return this.quittung(this.sendeStart(quelle, s, zelle, ab, 0));
+  }
+  // the clock as the last /uhr and the wall time now (one reading of both), for a caller that works out several beats of one moment; null uhr = no clock yet
+  uhrStand(): { uhr: UhrStand | null; jetztMs: number } { return { uhr: this.uhr, jetztMs: this.jetzt() }; }
   private sicht(z: Zelle): ZelleSicht { return { ...z, frames: this.o.frames?.(z.sha256) ?? null }; }
 
   sprung(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> { return this.antwort(() => this.sprungSicher(d, quelle)); }
@@ -341,6 +370,66 @@ export class LoopdeckBereich {
     const ab = this.zielBeat(deck.raster);
     await this.quittung(this.sendeStart(quelle, spuren[spur - 1], nr, ab, versatz));
     return { code: 200, j: { ok: true, ab_beat: ab, zelle: nr, versatz_beats: versatz } };
+  }
+
+  // Hot swap (media browser B5): the audio of the cell that plays on the track is replaced and the cell starts again on the next grid point at the phase the
+  // old voice has there, so the loop goes on in the same place of the bar. The core crossfades a new start over the old voice
+  // (arr_launcher, ARR_NAHT), so no gap. The cell that sounds at that point is the one of the swap: the waiting start when it comes first, else the playing one. A silent track (or a stop that
+  // waits) is spur_still, before anything is loaded. Swaps of one track run one after the other.
+  tausch(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
+    return this.antwort(async () => {
+      nurFelder(d, ['deck', 'spur', 'quelle', 'raster']);
+      this.riegel(quelle);
+      const { deck, spuren } = this.brauche(d);
+      const spur = ganz(d, 'spur', 1, LOOP_SPUREN);
+      const q = pruefeQuelle(d.quelle);
+      const raster = this.rasterArg(d, deck);
+      const s = spuren[spur - 1];
+      const vor = this.tauschKette.get(s.id) ?? Promise.resolve();
+      const dran = vor.catch(() => undefined).then(() => this.tauschSicher(deck.platz, spur, s, q, raster, quelle));
+      this.tauschKette.set(s.id, dran);
+      try { return { code: 200, j: await dran }; } finally { if (this.tauschKette.get(s.id) === dran) this.tauschKette.delete(s.id); }
+    });
+  }
+  private async tauschSicher(platz: 1 | 2, spur: number, s: Spur, q: LadeQuelle, raster: LoopRaster, wer: Quelle): Promise<Record<string, unknown>> {
+    this.riegel(wer);
+    const ab0 = this.zielBeat(raster);   // keine_uhr before anything is touched; the real point is taken after the load
+    const lauf = this.lauf(s);
+    const wart = lauf.wartend;
+    const alt = this.brauche({ deck: platz }).deck.spuren[spur - 1].zellen;
+    let von: Start | null = null;
+    if (wart && wart.ab_beat <= ab0) {   // what waits is what sounds at the swap (a stop that waits leaves nothing to swap)
+      if (wart.zelle === null) throw new LoopFehler(409, 'spur_still');
+      von = this.findeStart(s.id, wart.zelle, wart.ab_beat) ?? { zelle: wart.zelle, ab: wart.ab_beat, versatz: 0, beats: 0, loop: true };
+    } else if (lauf.zelle !== null) {
+      von = { zelle: lauf.zelle, ab: lauf.ab_beat, versatz: lauf.versatz_beats, beats: 0, loop: true, ...this.findeStart(s.id, lauf.zelle, lauf.ab_beat) };
+      const z = alt[lauf.zelle - 1];
+      // a voice this server did not start: its audio is the cell's, as long as no swap has replaced it (verwaist)
+      if (!this.findeStart(s.id, lauf.zelle, lauf.ab_beat) && z && !lauf.verwaist) {
+        von = { ...von, versatz: lauf.versatz_beats, beats: z.beats ?? 0, loop: z.art === 'loop' };
+        this.merkeStart(s.id, von);   // the swap below replaces the audio under it; the length of this voice is kept here
+      }
+    }
+    if (!von) throw new LoopFehler(409, 'spur_still');
+    const geladen = await this.ladeZelle(platz, { spur, zelle: von.zelle }, q, wer);
+    // the decode for the core follows the model change; the start of a cell the core does not hold would be refused
+    const ende = Date.now() + (this.o.tauschWarteMs ?? 2000);
+    for (;;) {
+      const z = this.brauche({ deck: platz }).deck.spuren[spur - 1].zellen[von.zelle - 1];
+      if (!z) throw new LoopFehler(409, 'zelle_leer');
+      if (!this.laedt(z)) break;
+      if (Date.now() >= ende) throw new LoopFehler(409, 'zelle_laedt');
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    const neu = this.brauche({ deck: platz }).deck.spuren[spur - 1].zellen[von.zelle - 1]!;
+    const ab = this.zielBeat(raster);
+    const phase = von.beats > 0 || !von.loop ? phaseBei(ab, von.ab, von.versatz, von.beats, von.loop) : 0;   // a voice of unknown length: phase 0
+    const versatz = tauschVersatz(phase, neu);
+    await this.quittung(this.sendeStart(wer, s, von.zelle, ab, versatz));
+    return {
+      ok: true, ab_beat: ab, spur, zelle: von.zelle, zelle_id: geladen.zelle_id, versatz_beats: versatz,
+      ...(geladen.hinweis ? { hinweis: geladen.hinweis } : {}),
+    };
   }
 
   stopp(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> { return this.antwort(() => this.stoppSicher(d, quelle)); }
@@ -708,6 +797,7 @@ export class LoopdeckBereich {
       { methode: 'GET', pfad: '/loopdeck/stand', schutz: 'offen', handler: async (_q, r) => antworte(r, () => this.stand()) },
       post('/loopdeck/start', (d, q) => this.start(d, q)),
       post('/loopdeck/sprung', (d, q) => this.sprung(d, q)),
+      post('/loopdeck/tausch', (d, q) => this.tausch(d, q)),
       post('/loopdeck/stopp', (d, q) => this.stopp(d, q)),
       post('/loopdeck/szene', (d, q) => this.szene(d, q)),
       post('/loopdeck/laden', (d, q, a) => this.laden(d, q, a)),

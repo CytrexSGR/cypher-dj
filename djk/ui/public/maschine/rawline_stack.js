@@ -51,8 +51,8 @@ export function baueStackSeite(slot, kontext) {
   slot.append(wurzel);
   const regler = {};
   const sektion = (id, titel) => {
-    const s = el('div', 'rl-sektion'); s.dataset.sektion = id;
-    s.append(el('span', 'rl-sektion-name', titel));
+    const s = el('div', 'gruppe-box rl-sektion'); s.dataset.sektion = id;
+    s.append(el('span', 'gruppe-name rl-sektion-name', titel));
     const reihe = el('div', 'rl-sektion-reihe'); s.append(reihe); wurzel.append(s);
     return [reihe, s];
   };

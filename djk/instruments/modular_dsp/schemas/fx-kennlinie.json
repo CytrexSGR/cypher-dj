@@ -1,0 +1,88 @@
+{
+ "machine": "fx-kennlinie",
+ "schemas": {
+  "fx-kennlinie.kurve": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "funktion": {
+     "label": "Function",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FUNCTION",
+     "note": "Shape of the curve that turns loud parts down and quiet parts up, or the other way round"
+    },
+    "schwelle": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "THRESHOLD",
+     "note": "Level at which the curve turns; the part of the signal above it is treated the other way"
+    }
+   }
+  },
+  "fx-kennlinie.zeit": {
+   "extends": "envelope",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "attack": {
+     "label": "Attack",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "ATTACK",
+     "note": "How fast the effect reacts to a rising level; short is tight, long lets the start through"
+    },
+    "release": {
+     "label": "Release",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "RELEASE",
+     "note": "How fast the effect lets go after the level falls; short is lively, long is smooth"
+    }
+   }
+  },
+  "fx-kennlinie.grenzen": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "daempf_max": {
+     "label": "Atten limit",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "ATTEN LIMIT",
+     "note": "Hard limit of the gain reduction in dB; keeps the effect from ducking the signal further than you want"
+    },
+    "gain_max": {
+     "label": "Gain limit",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "GAIN LIMIT",
+     "note": "Hard limit of the gain increase in dB; keeps the effect from lifting the signal too far"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "kurve": {
+   "schema": "fx-kennlinie.kurve"
+  },
+  "zeit": {
+   "schema": "fx-kennlinie.zeit"
+  },
+  "grenzen": {
+   "schema": "fx-kennlinie.grenzen"
+  }
+ }
+}

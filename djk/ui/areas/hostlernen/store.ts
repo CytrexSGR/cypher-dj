@@ -14,6 +14,8 @@ export const SLOTS = 64;
 const istObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const SLOT = /^(erz\/[23])\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/;
 export const slotKanal = (pfad: string): string | null => SLOT.exec(pfad)?.[1] ?? null;
+/** The slot row of a row the kern reports: `erz/2|3/bk/<n>` itself, or the stream row `strom/2|3/bk/<n>` that the learn table resolves it to (no graph, stream_alias.ts). */
+export const erzSlot = (pfad: string): string | null => SLOT.test(pfad) ? pfad : /^strom\/([23])\/bk\/([1-9]|[1-5][0-9]|6[0-4])$/.test(pfad) ? pfad.replace('strom/', 'erz/') : null;
 export const slotNr = (pfad: string): number | null => { const m = SLOT.exec(pfad); return m ? Number(m[2]) : null; };
 
 export class HostSpeicher {

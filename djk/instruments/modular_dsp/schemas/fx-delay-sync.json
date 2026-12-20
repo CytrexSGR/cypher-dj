@@ -1,0 +1,34 @@
+{
+ "machine": "fx-delay-sync",
+ "schemas": {
+  "fx-delay-sync.delay": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "level": {
+     "label": "Echo level",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "ECHO LEVEL",
+     "note": "Level of the echo repeats against the dry signal"
+    },
+    "fb": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "delay": {
+   "schema": "fx-delay-sync.delay"
+  }
+ }
+}

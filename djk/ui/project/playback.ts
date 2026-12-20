@@ -538,7 +538,7 @@ export function uebersetze(p: Projekt, opt: UebersetzOptionen): Wiedergabe {
   try { return uebersetzeIntern(p, opt); } finally { hostHaken = {}; }
 }
 // The top group (no `ausgang`) a group id leads up to; undefined for an unknown id or none
-function spitze(p: Projekt, id: string | undefined): string | undefined {
+export function spitze(p: Projekt, id: string | undefined): string | undefined {
   const gl = p.gruppen ?? [];
   for (let g = gl.find((x) => x.id === id), n = 0; g && n <= gl.length; n++) {
     if (!g.ausgang) return g.id;
@@ -562,7 +562,7 @@ export function containerQuellen(p: Projekt): [0 | 1 | 2, 0 | 1 | 2, 0 | 1 | 2, 
 }
 
 // The top group that owns a return of a live project: its stored owner, else the deck or the strudel module it belongs to
-function returnEigner(p: Projekt, r: NonNullable<Projekt['returns']>[number]): string | undefined {
+export function returnEigner(p: Projekt, r: NonNullable<Projekt['returns']>[number]): string | undefined {
   if (r.gruppe !== undefined) return r.gruppe;
   if (r.loopdeck) return loopDeckGruppe(p, r.loopdeck.platz)?.id;
   if (r.strudel) return strudelGruppe(p)?.id;

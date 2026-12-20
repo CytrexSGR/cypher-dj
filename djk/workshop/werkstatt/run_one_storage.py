@@ -14,8 +14,9 @@ je geaenderter Quelle unter --sicherung/<sha16>/, dann atomar ersetzen. --bis HH
 --nur SHA16[,SHA16...] (task 7a of the preparation): only the named sources of this store, one run per source. A source carrying the mark
 `erste_eins_stimmen` (rule of 2026-12-02) is skipped (`schon_bewertet`), and so is one corrected by hand (`handkorrektur`: a line with
 art=eins in korrekturen.jsonl next to the material, or a grid file under --raster-ordner, rule of lauf_eins.hand_grund). With
---schreiben the mark is always present in both files afterwards, even when the downbeat stayed the same (otherwise the source would never
-count as done). Exit code 0; 1 if a source could not be measured (`fehler`, `quelle_fehlt`, `zu_lang`: the log does not remember these as
+--schreiben the mark is present in both files afterwards of every source that was measured, even when the downbeat stayed the same
+(otherwise it would never count as done). A source skipped as `handkorrektur` gets no mark (its data stays untouched); the stage reads
+the log line `handkorrektur` instead (vorbereitung.stufen._eins_fertig). Exit code 0; 1 if a source could not be measured (`fehler`, `quelle_fehlt`, `zu_lang`: the log does not remember these as
 done); 2 for a name without a source in the store (nothing is logged). Without --nur nothing changes.
 
 Aufruf (aus djk/workshop):

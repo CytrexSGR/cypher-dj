@@ -1,0 +1,135 @@
+{
+ "machine": "fx-hall-stereoraum",
+ "schemas": {
+  "fx-hall-stereoraum.raum": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    },
+    "pre": {
+     "label": "Predelay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "PREDELAY",
+     "note": "Gap between the dry sound and the start of the tail; a little keeps the source in front of the room"
+    },
+    "pos": {
+     "label": "Position",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "POSITION",
+     "note": "Position of the source in the room; moves the reflections across the stereo field"
+    },
+    "dif": {
+     "label": "Diffusion",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "DIFFUSION",
+     "note": "How smeared the early reflections are; high is a smooth cloud, low keeps single, audible echoes"
+    }
+   }
+  },
+  "fx-hall-stereoraum.ton": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lf": {
+     "label": "Low Frequency",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "LOW FREQ",
+     "note": "Corner frequency of the low shelf of the room"
+    },
+    "lg": {
+     "label": "Low Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of the lows inside the room; cut them to keep the bass clear"
+    },
+    "hf": {
+     "label": "High Frequency",
+     "kind": "continuous",
+     "note": "Corner frequency of the high shelf of the room"
+    },
+    "hg": {
+     "label": "High Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of the highs inside the room; cut them for a darker space"
+    }
+   }
+  },
+  "fx-hall-stereoraum.pegel": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "inp": {
+     "label": "Input",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "INPUT",
+     "note": "Input level into the room; keep it high enough to excite it, low enough not to clip"
+    },
+    "kill": {
+     "label": "Kill",
+     "kind": "switch",
+     "note": "Cuts the input into the room so the tail rings out without new sound"
+    }
+   }
+  },
+  "fx-hall-stereoraum.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "out": {
+     "label": "Output",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "OUTPUT",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "raum": {
+   "schema": "fx-hall-stereoraum.raum"
+  },
+  "ton": {
+   "schema": "fx-hall-stereoraum.ton"
+  },
+  "pegel": {
+   "schema": "fx-hall-stereoraum.pegel"
+  },
+  "outsec": {
+   "schema": "fx-hall-stereoraum.outsec"
+  }
+ }
+}

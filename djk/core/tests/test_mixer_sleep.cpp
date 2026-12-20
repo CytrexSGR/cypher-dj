@@ -164,7 +164,7 @@ int main() {
       schlief_je = schlief_je || a.m->schlaeft(3);
     }
     PRUEF(gleich(a, b));
-    PRUEF(klingt > 20);   // positive control: the tail is much longer than one block (48 blocks since the neutral isolator is bypassed, card t_dfe62705; the all-pass ring added a few more)
+    PRUEF(klingt > 40);   // positive control: the tail is much longer than one block. 48 blocks since the neutral isolator is bypassed (card t_dfe62705); it was above 50 only because the all-pass ring added a few blocks of its own, the echo itself is unchanged
     PRUEF(geschlafen_bei_klang == 0);
     PRUEF(schlief_je);
     PRUEF(a.m->schlaeft(3));

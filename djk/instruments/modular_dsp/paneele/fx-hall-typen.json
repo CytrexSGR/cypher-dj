@@ -26,6 +26,7 @@
    "id": "typ",
    "title": "TYPE",
    "cols": 2,
+   "schema": "fx-hall-typen.typ",
    "controls": [
     {
      "id": "fam",
@@ -64,6 +65,7 @@
    "id": "raum",
    "title": "ROOM",
    "cols": 3,
+   "schema": "fx-hall-typen.raum",
    "controls": [
     {
      "id": "decay",
@@ -160,6 +162,7 @@
    "id": "mod",
    "title": "MOTION",
    "cols": 3,
+   "schema": "fx-hall-typen.mod",
    "controls": [
     {
      "id": "mdep",
@@ -197,6 +200,7 @@
    "id": "echo",
    "title": "DELAY",
    "cols": 3,
+   "schema": "fx-hall-typen.echo",
    "controls": [
     {
      "id": "dtl",
@@ -260,6 +264,7 @@
    "id": "komp",
    "title": "COMPRESSOR",
    "cols": 3,
+   "schema": "fx-hall-typen.komp",
    "controls": [
     {
      "id": "cth",
@@ -333,6 +338,7 @@
    "id": "ton",
    "title": "EQ",
    "cols": 3,
+   "schema": "fx-hall-typen.ton",
    "controls": [
     {
      "id": "lg",
@@ -411,6 +417,7 @@
    "id": "pegel",
    "title": "LEVELS",
    "cols": 1,
+   "schema": "fx-hall-typen.pegel",
    "controls": [
     {
      "id": "inp",

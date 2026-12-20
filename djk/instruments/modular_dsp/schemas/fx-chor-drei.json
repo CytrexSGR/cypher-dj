@@ -1,0 +1,163 @@
+{
+ "machine": "fx-chor-drei",
+ "schemas": {
+  "fx-chor-drei.chorussec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Level of the chorus against the dry signal"
+    },
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RATE",
+     "note": "Speed of the chorus movement"
+    },
+    "delay": {
+     "label": "Delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "DELAY",
+     "note": "Base delay of the chorus voices; short is a thin shimmer, longer is a deep wash"
+    },
+    "mode": {
+     "label": "Mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 9,
+     "short": "MODE",
+     "note": "Chorus is the classic smooth movement, Chorale adds a slower, vocal-like swirl"
+    }
+   }
+  },
+  "fx-chor-drei.voicesec": {
+   "extends": "unison",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "dl": {
+     "label": "Depth L",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "DEPTH L",
+     "note": "Depth of the modulation of the left voice; set it apart from the centre for a wider chorus"
+    },
+    "dc": {
+     "label": "Depth C",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "DEPTH C",
+     "note": "Depth of the modulation of the centre voice; set it apart from the sides for a wider chorus"
+    },
+    "dr": {
+     "label": "Depth R",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "DEPTH R",
+     "note": "Depth of the modulation of the right voice; set it apart from the centre for a wider chorus"
+    }
+   }
+  },
+  "fx-chor-drei.detunesec": {
+   "extends": "unison",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "dmix": {
+     "label": "Detune Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "DETUNE MIX",
+     "note": "Level of the detuned voices against the straight signal"
+    },
+    "detune": {
+     "label": "Detune",
+     "kind": "continuous",
+     "note": "Detuning of the voices against each other; a few cents widen and thicken, more sounds out of tune"
+    },
+    "swirl": {
+     "label": "Swirl",
+     "kind": "continuous",
+     "note": "Amount of rotating movement between the detuned voices; adds a slow, circling shimmer"
+    }
+   }
+  },
+  "fx-chor-drei.envsec": {
+   "extends": "envelope",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "envmix": {
+     "label": "Env Mix",
+     "kind": "continuous",
+     "note": "Level of the envelope-driven chorus voices against the others"
+    },
+    "envrate": {
+     "label": "Env Rate",
+     "kind": "continuous",
+     "note": "Speed of the envelope-driven chorus movement"
+    }
+   }
+  },
+  "fx-chor-drei.tonesec": {
+   "extends": "character",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "tone": {
+     "label": "Tone",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "TONE",
+     "note": "Tone of the effect, from dark to bright; trims how much high end the result keeps"
+    },
+    "source": {
+     "label": "Source",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "note": "Kind of source the chorus is voiced for: general, synth, bass or guitar"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "chorussec": {
+   "schema": "fx-chor-drei.chorussec"
+  },
+  "voicesec": {
+   "schema": "fx-chor-drei.voicesec"
+  },
+  "detunesec": {
+   "schema": "fx-chor-drei.detunesec"
+  },
+  "envsec": {
+   "schema": "fx-chor-drei.envsec"
+  },
+  "tonesec": {
+   "schema": "fx-chor-drei.tonesec"
+  }
+ }
+}

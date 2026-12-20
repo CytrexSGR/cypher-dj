@@ -1,0 +1,15 @@
+/* THE SCROLLBAR of the page: one master for every scrolling container (rule 1 of README.md).
+   Andreas 2026-12-19, PRODUCTION view: "es ist mir sehr schwer gefallen die scrollbalken die die jeweilige ebene scrollen zu bewegen".
+   Measured before (Chrome, 2560 wide): thumb #2a2d36 on #16181e = 1.29:1, 9 px high, no hover state, 118 px long on the TRACKS row.
+   Now: 16 px thick, thumb 3:1 or more against the track and the panel, lighter on hover, accent while dragged, never shorter than 48 px.
+   Loads straight after theme.css (it reads --bg and --a). The look is the tokens below; a container may set them on itself for another style.
+   DO NOT set scrollbar-width or scrollbar-color anywhere else: Chrome then ignores ::-webkit-scrollbar for that element (tests/bedien_scrollbalken.test.mjs).
+   Only "scrollbar-width: none" (a hidden bar on purpose) is allowed elsewhere. Firefox has no ::-webkit-scrollbar: it gets the standard properties in the @supports branch. */
+:root { --sb-dicke: 16px; --sb-feld: var(--bg); --sb-daumen: #6b7388; --sb-hover: #9aa3bd; --sb-zieh: var(--a); }
+*::-webkit-scrollbar { width: var(--sb-dicke); height: var(--sb-dicke); }
+*::-webkit-scrollbar-track { background: var(--sb-feld); }
+*::-webkit-scrollbar-thumb { background: var(--sb-daumen); border: 3px solid var(--sb-feld); border-radius: 8px; min-width: 48px; min-height: 48px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--sb-hover); }
+*::-webkit-scrollbar-thumb:active { background: var(--sb-zieh); }
+*::-webkit-scrollbar-corner { background: var(--sb-feld); }
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: auto; scrollbar-color: var(--sb-daumen) var(--sb-feld); } }

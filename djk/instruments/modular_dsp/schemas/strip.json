@@ -1,0 +1,199 @@
+{
+ "machine": "strip",
+ "schemas": {
+  "strip.sends": {
+   "extends": "send",
+   "prefix": "send/"
+  },
+  "strip.hall": {
+   "extends": "echo",
+   "hide": [
+    "time",
+    "mix",
+    "feedback",
+    "low_cut",
+    "width",
+    "high_cut"
+   ],
+   "add": {
+    "pre": {
+     "label": "Pre-delay",
+     "kind": "continuous",
+     "format": "ms",
+     "knob": "hall/pre",
+     "note": "Gap between the dry signal and the start of the reverb; a little keeps a vocal or snare in front of the room"
+    },
+    "groesse": {
+     "label": "Size",
+     "kind": "continuous",
+     "format": "percent",
+     "knob": "hall/groesse",
+     "note": "Size of the room the reverb simulates; small is a booth, large is a hall"
+    },
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "format": "percent",
+     "knob": "hall/decay",
+     "note": "How long the reverb tail rings out; short for a tight room, long for a wash"
+    },
+    "tief": {
+     "label": "Low decay",
+     "kind": "continuous",
+     "format": "percent",
+     "knob": "hall/tief",
+     "note": "How long the low end of the tail rings against the mids; lower it to keep the bass out of the wash"
+    },
+    "highcut": {
+     "label": "High cut",
+     "kind": "continuous",
+     "format": "hz",
+     "knob": "hall/highcut",
+     "note": "Low-pass on the tail; darker values push the reverb back behind the dry sound"
+    },
+    "fahne": {
+     "label": "Tail level",
+     "kind": "continuous",
+     "format": "percent",
+     "knob": "hall/fahne",
+     "note": "Level of the reverb tail itself against the early reflections; raise it for a bigger tail"
+    },
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "knob": "hall/an",
+     "note": "Switch: turns the return's own reverb on; off frees the strip for a stage of your own"
+    }
+   }
+  },
+  "strip.level": {
+   "extends": "output",
+   "override": {
+    "volume": {
+     "knob": "fader",
+     "label": "Level",
+     "role": "setup",
+     "note": "Fader of the strip after all its stages; the last thing that sets how loud it is in the mix"
+    },
+    "pan": {
+     "label": "Pan"
+    }
+   },
+   "add": {
+    "mute": {
+     "label": "Mute",
+     "kind": "switch",
+     "note": "Switch: silences the strip without touching its fader or sends"
+    },
+    "solo": {
+     "label": "Solo",
+     "kind": "switch",
+     "note": "Switch: plays only the soloed strips so one part can be heard alone"
+    },
+    "cue": {
+     "label": "Cue",
+     "kind": "switch",
+     "note": "Switch: sends the strip to the headphone cue before the main mix"
+    },
+    "pfl": {
+     "label": "Cue",
+     "kind": "switch",
+     "note": "Switch: the track goes to the headphone cue before its fader and pan; the same function as the cue of a group, under the row name of a track"
+    },
+    "trim": {
+     "label": "Trim",
+     "kind": "continuous",
+     "format": "db",
+     "knob": "trim",
+     "note": "Gain in front of the track strip, before its stages; set it so a loud and a quiet source meet the fader at the same level"
+    }
+   }
+  },
+  "strip.filter": {
+   "extends": "filter",
+   "hide": [
+    "cutoff",
+    "resonance",
+    "type"
+   ],
+   "add": {
+    "filter": {
+     "label": "Filter",
+     "kind": "continuous",
+     "format": "percent",
+     "knob": "filter",
+     "note": "One knob DJ filter of the track: left of the middle closes a low-pass, right of the middle opens a high-pass, the middle is off"
+    }
+   }
+  },
+  "strip.eq": {
+   "extends": "eq",
+   "hide": [
+    "low_gain",
+    "mid_gain",
+    "high_gain",
+    "split_low",
+    "split_high",
+    "solo"
+   ],
+   "add": {
+    "tief": {
+     "label": "Low",
+     "kind": "continuous",
+     "format": "db",
+     "knob": "eq/tief",
+     "note": "Level of the low band of the track, down to a kill; cut it to open the mix, lift it for weight"
+    },
+    "mitte": {
+     "label": "Mid",
+     "kind": "continuous",
+     "format": "db",
+     "knob": "eq/mitte",
+     "note": "Level of the mid band of the track, down to a kill; the body and the honk"
+    },
+    "hoch": {
+     "label": "High",
+     "kind": "continuous",
+     "format": "db",
+     "knob": "eq/hoch",
+     "note": "Level of the high band of the track, down to a kill; air and edge"
+    },
+    "kill_tief": {
+     "label": "Low kill",
+     "kind": "switch",
+     "knob": "kill/tief",
+     "note": "Switch: silences the low band while it is on; the band returns to its set level on release"
+    },
+    "kill_mitte": {
+     "label": "Mid kill",
+     "kind": "switch",
+     "knob": "kill/mitte",
+     "note": "Switch: silences the mid band while it is on; the band returns to its set level on release"
+    },
+    "kill_hoch": {
+     "label": "High kill",
+     "kind": "switch",
+     "knob": "kill/hoch",
+     "note": "Switch: silences the high band while it is on; the band returns to its set level on release"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "sends": {
+   "schema": "strip.sends"
+  },
+  "hall": {
+   "schema": "strip.hall"
+  },
+  "level": {
+   "schema": "strip.level"
+  },
+  "filter": {
+   "schema": "strip.filter"
+  },
+  "eq": {
+   "schema": "strip.eq"
+  }
+ }
+}

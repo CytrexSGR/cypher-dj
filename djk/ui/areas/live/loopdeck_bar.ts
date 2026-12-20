@@ -23,3 +23,21 @@ export function loopZielBeat(uhr: UhrStand | null | undefined, rasterBeats: numb
   // the tolerance keeps a point that is exactly at the lead from being pushed a whole grid step by float noise
   return Math.ceil(fruehestens / rasterBeats - 1e-9) * rasterBeats;
 }
+
+// Hot swap: the phase (beats inside the cell) a voice has at the beat `ab`, when it was started at `ab0` with the offset `versatz0`. Same arithmetic as the
+// core's phase(): a loop wraps at its length, a one-shot has only the time that passed. A phase that rounds up to the length is the wrap.
+export function phaseBei(ab: number, ab0: number, versatz0: number, beats: number, loop: boolean): number {
+  const x = ab - ab0 + versatz0;
+  if (!loop) return Math.max(x, 0);
+  if (!(beats > 0)) return 0;
+  const p = x - Math.floor(x / beats) * beats;
+  return beats - p < 1e-9 ? 0 : p;
+}
+
+// The offset the new cell starts at, so that the swap keeps the place in the bar: the phase carried over, wrapped into the new length. A one-shot (or a loop
+// without a length) starts at its beginning; the core refuses an offset >= the length of a loop and any offset on a one-shot.
+export function tauschVersatz(phase: number, neu: { art: 'loop' | 'einmal'; beats?: number }): number {
+  if (neu.art !== 'loop' || !(neu.beats && neu.beats > 0)) return 0;
+  const p = phase - Math.floor(phase / neu.beats) * neu.beats;
+  return neu.beats - p < 1e-9 ? 0 : Math.round(p * 1e6) / 1e6;
+}

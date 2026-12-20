@@ -1,0 +1,140 @@
+{
+ "machine": "fx-hall-zerr",
+ "schemas": {
+  "fx-hall-zerr.hall": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    },
+    "size": {
+     "label": "Size",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "SIZE",
+     "note": "Size of the room; small is a booth, large is a hall"
+    },
+    "wobble": {
+     "label": "Wobble",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "WOBBLE",
+     "note": "Slow random drift of the delay time; adds a living, tape-like instability"
+    },
+    "predelay": {
+     "label": "Pre-Delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "PRE-DELAY",
+     "note": "Gap between the dry sound and the start of the tail; a little keeps the source in front of the room"
+    },
+    "sync": {
+     "label": "Tempo Sync",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 9,
+     "short": "TEMPO SYNC",
+     "note": "Locks the delay or the modulation to the tempo, or lets it run free"
+    }
+   }
+  },
+  "fx-hall-zerr.ton": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lows": {
+     "label": "Lows",
+     "kind": "continuous",
+     "note": "Level of the lows of the tail; cut them to keep the bass clear"
+    },
+    "highs": {
+     "label": "Highs",
+     "kind": "continuous",
+     "note": "Level of the highs of the tail; cut them for a darker space"
+    },
+    "mids": {
+     "label": "Mids",
+     "kind": "continuous",
+     "note": "Level of the mids of the tail; cut them for a scooped, hollow space"
+    },
+    "freq": {
+     "label": "Freq",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "FREQ",
+     "note": "Centre frequency of the mid band of the tone control"
+    }
+   }
+  },
+  "fx-hall-zerr.zerr": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "DRIVE",
+     "note": "How hard the tail is torn up; more drive adds grit and harmonics to the reverb"
+    },
+    "level": {
+     "label": "Level",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "LEVEL",
+     "note": "Level of the torn tail that is added to the hall"
+    }
+   }
+  },
+  "fx-hall-zerr.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "hall": {
+   "schema": "fx-hall-zerr.hall"
+  },
+  "ton": {
+   "schema": "fx-hall-zerr.ton"
+  },
+  "zerr": {
+   "schema": "fx-hall-zerr.zerr"
+  },
+  "outsec": {
+   "schema": "fx-hall-zerr.outsec"
+  }
+ }
+}

@@ -181,7 +181,8 @@ async function boxenLaden() {
 }
 /** Opens (or closes, when already open for this key) the menu under `anker` for `platz`. `nachher()` re-reads the places after a successful write.
  *  `freimachen()` (optional) parks what the place holds before a new machine or a box is created there, since both need an EMPTY or TRACK place;
- *  it resolves `{ ok, zurueck }`, and `zurueck()` puts the parked content back when the server refuses the machine. */
+ *  it resolves `{ ok, zurueck, ersetzen? }`: `zurueck()` puts the parked content back when the server refuses the machine, `ersetzen` has the write take over
+ *  the machine that sits there (one undo step, nothing is parked). */
 export function oeffneWahl(anker, platz, nachher, freimachen) {
   const war = offen?.anker === anker;
   schliesseWahl();
@@ -197,7 +198,7 @@ export function oeffneWahl(anker, platz, nachher, freimachen) {
       schliesseWahl();
       const f = frei && freimachen ? await freimachen() : { ok: true, zurueck: null };
       if (!f.ok) return;   // the place could not be parked; freimachen said why
-      const r = await sende(pfad, daten);
+      const r = await sende(pfad, f.ersetzen ? { ...daten, ersetzen: true } : daten);   // ersetzen: the server swaps the machine of the place in one undo step
       if (!r.ok && f.zurueck) await f.zurueck();
       if (r.ok || f.zurueck) await nachher?.();
     });

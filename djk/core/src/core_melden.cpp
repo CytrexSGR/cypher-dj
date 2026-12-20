@@ -202,6 +202,25 @@ void Kern::pegel_melden(int64_t n0, int n) {
     p.pegel[1] = mixer_->komp_aus_db(k);
     melde(p);
   }
+  for (int s = 0; s < StromKomp::STROEME; ++s) {   // the live stream compressors: komp/erz/<n>, input and output peak, like the channel compressors above
+    if (!mixer_->strom_komp_lief(s)) {              // not running: drop the peaks (an off stage keeps none, the next start begins clear)
+      mixer_->strom_komp_ein_db(s);
+      mixer_->strom_komp_aus_db(s);
+      continue;
+    }
+    Ereignis p{};
+    p.art = Ereignis::STUFE_PEGEL;
+    p.sample = n0;
+    std::memcpy(p.pfad, "komp/erz/", 9);
+    const int n = s + 1;
+    size_t i = 9;
+    if (n >= 10) p.pfad[i++] = static_cast<char>('0' + n / 10);   // by hand, no snprintf in the callback
+    p.pfad[i++] = static_cast<char>('0' + n % 10);
+    p.pfad[i] = '\0';
+    p.pegel[0] = mixer_->strom_komp_ein_db(s);
+    p.pegel[1] = mixer_->strom_komp_aus_db(s);
+    melde(p);
+  }
   melden("master", Mixer::PEGEL_MASTER);
   melden("cue", Mixer::PEGEL_CUE);
   for (int k = 1; k <= EIN_PAARE; ++k) {  // I08: ein/<k>, immer (ohne Verbindung −200)

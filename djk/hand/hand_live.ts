@@ -71,7 +71,6 @@ export function graphenForm(r: { code: number; j: Json }, p: Json): { code: numb
   return { code: 200, j: { ...rest, graphen, zahl: graphen.length, gesamt: alle.length } };
 }
 
-
 // mischung je_takt: the samples of the observation grouped into bars (k * 0.5 s of real time, `proTaktProbe` = bars per sample), one verdict line each
 function jeTakt(proben: { k: number; db: number[]; tp: number | null }[], proTaktProbe: number, zielDb: number[] | undefined, ziel: string | undefined): Json {
   const gruppen = new Map<number, typeof proben>();
@@ -327,20 +326,20 @@ const TABELLE_LIVE: Werkzeug[] = [
   // plan 1.11 tasks 8 and 10: the foreign plugins. Cypher may list, look at, read and set parameters; the scan and the plugin window are Andreas' hand only.
   // loop deck H1: the loop decks (2 decks x 4 tracks x 8 cells); routes /loopdeck/* and /loopset*
   { name: 'loopdeck', description: langText('loopdeck',
-      'The loop decks (deck 1 or 2: 4 tracks of 8 cells, each cell holds a loop or a one-shot). A deck sounds through the container strip of the place that shows it (place N = strip N: A deck/1, B deck/2, C pad/1, D pad/2); the page shows it from the places, nothing to set. aktion: stand | laden | start | stopp | szene | sprung | raster | zelle | set_speichern | set_laden | sets | spur | effekt | effekte.',
+      'The loop decks (deck 1 or 2: 4 tracks of 8 cells, each cell holds a loop or a one-shot). A deck sounds through the container strip of the place that shows it (place N = strip N: A deck/1, B deck/2, C pad/1, D pad/2); the page shows it from the places, nothing to set. aktion: stand | laden | start | stopp | szene | sprung | tausch | raster | zelle | set_speichern | set_laden | sets | spur | effekt | effekte.',
       'The loop decks (deck 1 or 2: 4 tracks of 8 cells, each cell holds a loop or a one-shot). A deck sounds through the container strip of the place that shows it (place N = strip N: A deck/1, B deck/2, C pad/1, D pad/2); the page shows it from the places, nothing to set. aktion: stand (both decks, beat, bpm), laden {deck, spur?, zelle?, quelle} (quelle is {loop: name}, {sha}, {modul: id, stem?}, {von_deck: 1..4} or {von_seq: 1..4} (renders the SEQ deck of place 1..4 offline, one pass of its instruments and own inserts; the answer carries `hinweis` when patterns of different lengths were capped to one loop); without spur and zelle the first empty cell), '
-    + 'start {deck, spur, zelle, versatz_beats?, raster?} (quantised to the grid), stopp {deck, spur?} (one track or the whole deck), szene {deck, zeile} (row 1..8 starts, others stop), sprung {deck, spur, slice 1..8} (jump inside the playing cell), raster {deck, raster}, '
+    + 'start {deck, spur, zelle, versatz_beats?, raster?} (quantised to the grid), stopp {deck, spur?} (one track or the whole deck), szene {deck, zeile} (row 1..8 starts, others stop), sprung {deck, spur, slice 1..8} (jump inside the playing cell), tausch {deck, spur, quelle, raster?} (hot swap: loads the source into the cell that plays on that track and restarts it on the grid at the phase the old audio has, without a gap; answers ab_beat, zelle, versatz_beats), raster {deck, raster}, '
     + 'zelle {deck, spur, zelle, name?, farbe?, art?, gain_db?, beats?, leeren?: true}, '
     + 'spur {deck, spur, fader_db? (-200..6), mute?, filter? (-1..1), eq? {tief, mitte, hoch} (dB -200..6; tief is LO, mitte is MID, hoch is HI), kill? {tief, mitte, hoch} booleans (a kill keeps the knob value), fx? {"1", "2", "3"} booleans (the FX 1 2 3 assignment of the track, like the 1 2 3 keys of a mixer channel; 3 sends the track into the Remix bus), send? {hall, delay} (dB -200..0; the first send opens the deck own HALL or DELAY return)} sets the channel strip of one track, '
     + 'effekt {deck, spur, graph?: name or \'\' to remove, an?: boolean} puts a Baukasten graph into the track effect slot or switches it, effekte lists the qualifying graphs {name, kurz, latenz}, set_speichern {deck, name}, set_laden {deck, name}, sets (the saved loop sets). '
-    + 'Refused with 409 or 400: ki_gestoppt (Stop Cypher), zelle_leer, deck_voll (no empty cell), audio_budget (512 MiB of distinct audio), zu_lang (cell audio over 60 s), quelle_unbekannt, kein_loopdeck (that deck does not exist), nichts_gespielt (sprung on a track that never played), nur_loop (sprung on a one-shot cell), set_unbekannt, kein_platz (the 8 Baukasten stages, the 5 stages of the chain or the 4 returns are full), graph_unbekannt (not a qualifying graph), seq_leer (von_seq: no pattern plays), seq_wirt (a pattern plays a host instrument, frozen or not), seq_still (the render is silent), render_fehlt, render_fehlgeschlagen. '
+    + 'Refused with 409 or 400: ki_gestoppt (Stop Cypher), zelle_leer, deck_voll (no empty cell), audio_budget (512 MiB of distinct audio), zu_lang (cell audio over 60 s), quelle_unbekannt, kein_loopdeck (that deck does not exist), nichts_gespielt (sprung on a track that never played), spur_still (tausch on a track that plays nothing), nur_loop (sprung on a one-shot cell), set_unbekannt, kein_platz (the 8 Baukasten stages, the 5 stages of the chain or the 4 returns are full), graph_unbekannt (not a qualifying graph), seq_leer (von_seq: no pattern plays), seq_wirt (a pattern plays a host instrument, frozen or not), seq_still (the render is silent), render_fehlt, render_fehlgeschlagen. '
     + 'Also: projekt_offen, modul_nicht_umwandelbar, set_defekt, audio_fehlt, keine_uhr, zelle_laedt (the cell is still loading). szene and stopp may answer ok with abgelehnt [{spur, grund}]: tracks that refused, the rest went through. zelle leeren: true is sent alone.'),
     inputSchema: { type: 'object', required: ['aktion'], properties: {
-      aktion: { type: 'string', enum: ['stand', 'laden', 'start', 'stopp', 'szene', 'sprung', 'raster', 'zelle', 'set_speichern', 'set_laden', 'sets', 'spur', 'effekt', 'effekte'] },
+      aktion: { type: 'string', enum: ['stand', 'laden', 'start', 'stopp', 'szene', 'sprung', 'tausch', 'raster', 'zelle', 'set_speichern', 'set_laden', 'sets', 'spur', 'effekt', 'effekte'] },
       deck: { type: 'integer', enum: [1, 2], description: 'loop deck 1 or 2' },
       spur: { type: 'integer', minimum: 1, maximum: 4 }, zelle: { type: 'integer', minimum: 1, maximum: 8 }, zeile: { type: 'integer', minimum: 1, maximum: 8 }, slice: { type: 'integer', minimum: 1, maximum: 8 },
-      quelle: { type: 'object', description: 'laden: {loop: name} | {sha} | {modul: id, stem?: name} | {von_deck: 1..4} | {von_seq: 1..4}' },
-      versatz_beats: { type: 'number' }, raster: { type: 'string', enum: ['1/4', '1/2', '1', 'takt', '4takte'], description: 'grid (start: for this start only; raster: the new deck grid)' },
+      quelle: { type: 'object', description: 'laden, tausch: {loop: name} | {sha} | {modul: id, stem?: name} | {von_deck: 1..4} | {von_seq: 1..4}' },
+      versatz_beats: { type: 'number' }, raster: { type: 'string', enum: ['1/4', '1/2', '1', 'takt', '4takte'], description: 'grid (start, tausch: for this start only; raster: the new deck grid)' },
       name: { type: 'string', description: 'zelle: cell name; set_speichern and set_laden: loop set name' }, farbe: { type: 'integer', minimum: 0, maximum: 15, description: 'cell colour 0..15' }, art: { type: 'string', enum: ['loop', 'einmal'] },
       gain_db: { type: 'number', minimum: -60, maximum: 12 }, beats: { type: 'number', minimum: 0.25, maximum: 64, description: 'a multiple of 0.25' }, leeren: { type: 'boolean' },
       fader_db: { type: 'number', minimum: -200, maximum: 6, description: 'spur: track fader in dB' }, mute: { type: 'boolean' }, filter: { type: 'number', minimum: -1, maximum: 1, description: 'spur: filter -1..1' },
@@ -357,6 +356,7 @@ const TABELLE_LIVE: Werkzeug[] = [
         stopp: ['/loopdeck/stopp', ['deck', 'spur']],
         szene: ['/loopdeck/szene', ['deck', 'zeile']],
         sprung: ['/loopdeck/sprung', ['deck', 'spur', 'slice']],
+        tausch: ['/loopdeck/tausch', ['deck', 'spur', 'quelle', 'raster']],
         raster: ['/loopdeck/raster', ['deck', 'raster']],
         zelle: ['/loopdeck/zelle', ['deck', 'spur', 'zelle', 'name', 'farbe', 'art', 'gain_db', 'beats', 'leeren']],
         set_speichern: ['/loopset/speichern', ['deck', 'name']],
@@ -457,7 +457,7 @@ const TABELLE_LIVE: Werkzeug[] = [
     inputSchema: { type: 'object', required: ['einheit', 'art', 'beats', 'wet', 'an'], properties: { einheit: { type: 'integer', enum: [1, 2] },
       art: { type: 'integer', enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] }, beats: { type: 'number', enum: [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16] }, wet: zahl('0..1'), param1: zahl('0..1'), param2: zahl('0..1'), param3: zahl('0..1'), an: { type: 'boolean' } } },
     lauf: (p) => http('POST', '/fx', { param1: 0.5, param2: 0.5, param3: 0.5, ...p }) },
-  { name: 'fx_zuweisung', description: 'Assign a channel to Beat FX 1 or 2 (kanal like deck/1, pad/1, erz/1, master), or to unit 3, the insert on fx/3 that carries the remix graph (any source channel such as deck/1|2, pad/1|2, erz/1..8, never master).',
+  { name: 'fx_zuweisung', description: 'Assign a channel to Beat FX 1 or 2 (kanal deck/1|2, pad/1|2, master), or to unit 3, the insert on fx/3 that carries the remix graph (deck/1|2, pad/1|2, never master). A stream is assigned too: kanal erz/<n> (n of a stream that exists: 1, 2, 3, 5, 6, 7, 9, 10) switches the beat FX 1, 2 or 3 of the stream track, the same as regler on erz/<n>/fx/<einheit> with 1 or 0 (a stream without a track gets one). The answer waits for the core: a refusal is a 409 with its reason, ok only when the core took it.',
     inputSchema: { type: 'object', required: ['einheit', 'kanal', 'an'], properties: { einheit: { type: 'integer', enum: [1, 2, 3] }, kanal: { type: 'string' }, an: { type: 'boolean' } } },
     lauf: (p) => http('POST', '/fx/zuweisung', p) },
   { name: 'graphen', description: langText('graphen',
@@ -820,7 +820,7 @@ const TABELLE_LIVE: Werkzeug[] = [
       if (p.name !== undefined) d.name = p.name;
       return http('POST', '/aufbau', d);
     } },
-  { name: 'stille', description: 'Silence all Strudel instances from the next bar (tails ring for about 10 s; a note that is still held at that bar line, e.g. a long note on an instrument graph, is released there too, with a kern that knows the cut, otherwise it rings to its own end): the three studio streams and every Baukasten stream (5, 6, 7, 9, 10) whose erzeuger runs. All of them are always sent; if AUTO is off on one, the others still go silent and the refusal carries detail.gesperrt [{strom, muster, spielt, streifen?}] and a text that says which stream plays on and what is left to do (close the container strip in streifen with regler, tell the human); with alles its gestoppt, nicht_gestoppt and master_pegel are in detail too. alles true: also stops what I may stop, running track decks, groove machines, loop decks and the arrangement transport (SEQ decks, jam tracks); a transport the human started is refused. Answer adds gestoppt [{art, nr?}] (names only what was running: the transport is listed when it was waiting or playing, or when its state could not be read, and not when it stood), nicht_gestoppt [{art, nr?, grund}] and master_pegel (the master level after it). Without alles the answer is as before.',
+  { name: 'stille', description: 'Silence all Strudel instances from the next bar (tails ring for about 10 s; a note that is still held at that bar line, e.g. a long note on an instrument graph, is released there too, with a kern that knows the cut, otherwise it rings to its own end): the three studio streams and every Baukasten stream (5, 6, 7, 9, 10) whose erzeuger runs. All of them are always sent; if AUTO is off on one, the others still go silent and the refusal carries detail.gesperrt [{strom, muster, spielt, streifen?}] and a text that says which stream plays on and what is left to do (close the container strip in streifen with regler, tell the human); with alles its gestoppt, nicht_gestoppt and master_pegel are in detail too. alles true: also stops what I may stop, running track decks, groove machines, loop decks and the arrangement transport (SEQ decks, jam tracks); a transport the human started is refused. Answer adds gestoppt [{art, nr?}] (names only what was running: the transport is listed when it was waiting or playing, or when its state could not be read, and not when it stood), nicht_gestoppt [{art, nr?, grund}] and master_pegel (the master level after it). Without alles the answer is as before. A running pattern swarm (tool schwarm) is stopped right after the snapshot and before the first silence, so it cannot write over it (schwarm_gestoppt true in the answer). A running behaviour layer (tool verhalten) is stopped right after the swarm, without writing the bases back (verhalten_gestoppt true in the answer).',
     inputSchema: { type: 'object', properties: { alles: { type: 'boolean' } } },
     lauf: async (p) => {
       const stroeme: Json[] = [], fehler: string[] = [];
@@ -833,13 +833,19 @@ const TABELLE_LIVE: Werkzeug[] = [
         sicherung = sich.code >= 400 ? { fehler: String(sich.j.fehler ?? `http ${sich.code}`) }
           : sich.j.grund === 'schon_still' ? 'schon_still' : { name: '_vor_stille' };
       } catch (e) { sicherung = { fehler: (e as Error).name === 'TimeoutError' ? 'zeitlimit' : String((e as Error).message) }; }
+      // a running pattern swarm stops before the first silence, so that it cannot write a pattern over it (after the snapshot, which keeps its
+      // patterns for `szene laden _vor_stille`); any answer (also 404 of an older server) is ignored
+      const schwarm = await http('POST', '/schwarm', { aktion: 'stopp' }).catch(() => null);
+      const verhalten = await http('POST', '/verhalten', { aktion: 'stopp', basis_zurueck: false }).catch(() => null);   // the behaviour layer next, no write-back (it would race the silence)
       for (const strom of await stroemeListe()) {
         const r = await http('POST', '/strudel', { text: 'silence', strom });
         code = Math.max(code, r.code);
         stroeme.push({ strom, code: r.code, ...r.j });
         if (r.code >= 400) fehler.push(`strom ${strom}: ${String(r.j.fehler ?? `http ${r.code}`)}`);
       }
-      return stilleAntwort(code, stroeme, sicherung, fehler, p.alles === true);
+      const antwort = await stilleAntwort(code, stroeme, sicherung, fehler, p.alles === true);
+      if (schwarm?.code === 200 && schwarm.j.gestoppt === true) antwort.j.schwarm_gestoppt = true; if (verhalten?.code === 200 && verhalten.j.gestoppt === true) antwort.j.verhalten_gestoppt = true;
+      return antwort;
     } },
   { name: 'mischung', description: langText('mischung',
       'Mix check of the master over N bars (live): samples the live analysis every 500 ms for the length of takte bars (at the bpm of lage), drops samples where the engine stands (steht) or the window is silent (stumm), averages the 1/12 octave spectrum by power.',

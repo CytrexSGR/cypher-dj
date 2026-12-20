@@ -18,7 +18,8 @@ export function oeffnePluginGeraet(ctx, s, wurzel = document, bau = { liste: bau
   // ui-ruft: GET /proj/spur/:spur/geraet/parameter
   // ui-ruft: POST /proj/spur/:spur/geraet/param
   const holeListe = async () => alsListe(await ctx.holeGet(`${weg}/parameter`));
-  const sende = (w) => ctx.holeJson(`${weg}/param`, { werte: w });
+  const sende = (w) => ctx.holeJson(`${weg}/param`, { werte: w });                       // the list: positions of the older mapping (its text and its lanes)
+  const sendePanel = (w) => ctx.holeJson(`${weg}/param`, { werte: w, abbildung: 1 });   // the panel: stage selectors and log knobs send the positions of the described mapping (ADR 049)
   const fehler = (r) => ctx.melde(ctx.antwortText(r), true);
   const d = wurzel.createElement ? wurzel : document;
   let listeAn = false, platte = null, stand = 0;
@@ -45,7 +46,9 @@ export function oeffnePluginGeraet(ctx, s, wurzel = document, bau = { liste: bau
     if (mein !== stand) return;   // toggled meanwhile
     if (r.status !== 200 || !Array.isArray(r.j)) { fehler(r); zeile(`The plugin parameters could not be read: ${GERAET_FENSTER_TEXT[r.j?.fehler] ?? ctx.antwortText(r)}`); return; }
     const titel = String(s.name ?? 'Plugin');
-    platte = bau.platte(inhalt, { panel: autoPanelAusListe(r.j, titel), parameter: parameterAusListe(r.j), adapter: pluginAdapter(r.j, { sende, fehler }) });
+    // ADR 049: the page server builds the panel (the curated one for a plugin the schema library knows); the page's own automatic panel is the fallback
+    const dasPanel = Array.isArray(r.panel?.sections) && r.panel.sections.length ? r.panel : autoPanelAusListe(r.j, titel);
+    platte = bau.platte(inhalt, { panel: dasPanel, parameter: parameterAusListe(r.j), adapter: pluginAdapter(r.j, { sende: sendePanel, fehler }) });
   };
   umschalter.addEventListener('click', () => { listeAn = !listeAn; zeige(); });
   // a fixed overlay: a close button as first child and Esc close it; the Esc listener leaves together with the element

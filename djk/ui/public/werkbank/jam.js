@@ -3,7 +3,7 @@
 // Ctrl+Enter sends the text to POST /proj/jam/muster; the server answers with the bar the change lands on, the project change itself arrives
 // through the usual project stream. An evaluation error leaves the old pattern playing and the typed text in the field. UI texts English.
 import { nurJuengste } from '../production/load.js';
-import { JAM_TEXT, jamQuelle, jamClip, statusZeile, musterKoerper, kopfText, ruheText, naechsterName, szenenAnzeige, fehlerMeldung, takeZeile } from './jam_logic.js';
+import { JAM_TEXT, jamQuelle, jamClip, statusZeile, musterKoerper, zurueckTakt, zurueckAntwort, kopfText, ruheText, naechsterName, szenenAnzeige, fehlerMeldung, takeZeile } from './jam_logic.js';
 
 const fehlerText = (r) => ({ fehler: r.j?.fehler ?? 'fehler', text: r.j?.text ?? String(r.j?.fehler ?? r.status), ...(r.j?.detail ? { detail: r.j.detail } : {}) });
 
@@ -251,11 +251,11 @@ export function bindeJam(ctx) {
   function zeigeMenue(s, e) {
     menueZu();
     const m = document.createElement('div');
-    m.className = 'w-szenenmenue'; m.setAttribute('data-w', 'jam-szene-menue'); m.setAttribute('role', 'menu');
+    m.className = 'menue w-szenenmenue'; m.setAttribute('data-w', 'jam-szene-menue'); m.setAttribute('role', 'menu');
     m.style.left = `${e.clientX ?? 0}px`; m.style.top = `${e.clientY ?? 0}px`;
     const punkt = (w, t, f) => {
       const k = document.createElement('button');
-      k.type = 'button'; k.setAttribute('data-w', w); k.setAttribute('role', 'menuitem'); k.textContent = t;
+      k.type = 'button'; k.className = 'menue-punkt'; k.setAttribute('data-w', w); k.setAttribute('role', 'menuitem'); k.textContent = t;
       k.addEventListener('click', () => { menueZu(); f(); });
       m.append(k);
     };
@@ -340,9 +340,31 @@ export function bindeJam(ctx) {
       for (const t of [...pop.takes].reverse()) kinder.push(zeile(`take:${t.take}`, takeZeile(t), 'jam-produktion-zeile'));
       if (pop.takes.length === 0) { const t = document.createElement('span'); t.className = 'w-pop-text'; t.textContent = JAM_TEXT.keineTakes; kinder.push(t); }
       if (pop.szenen.length > 0) kinder.push(zeile('szenen', JAM_TEXT.ausSzenen, 'jam-produktion-szenen', JAM_TEXT.ausSzenenTitel));
+      if (pop.takes.length > 0) kinder.push(pop.zurueck);
     }
     pop.el.replaceChildren(...kinder);
   }
+  // BACK: the bar field and key under the take list (POST /proj/jam/zurueck); built once per opening so the typed bar survives a redraw
+  function popZurueckBauen() {
+    const z = document.createElement('div');
+    z.className = 'w-pop-zurueck'; z.setAttribute('data-w', 'jam-zurueck');
+    const l = document.createElement('label'); l.textContent = JAM_TEXT.zurueckLabel;
+    const f = document.createElement('input');
+    f.type = 'text'; f.setAttribute('inputmode', 'numeric'); f.setAttribute('data-w', 'jam-zurueck-takt'); f.setAttribute('aria-label', JAM_TEXT.zurueckZahl); f.setAttribute('placeholder', '1');
+    const k = popKnopf('jam-zurueck-los', JAM_TEXT.zurueck, () => popZurueck(f), 'w-pop-knopf');
+    k.setAttribute('title', JAM_TEXT.zurueckTitel);
+    f.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault?.(); popZurueck(f); } });
+    z.append(l, f, k);
+    return z;
+  }
+  const popZurueck = (feld) => einmal('zurueck', async () => {
+    const takt = zurueckTakt(feld.value);
+    if (takt === null) { ctx.melde(JAM_TEXT.zurueckZahl, true); return; }
+    const r = await ctx.holeJson('/proj/jam/zurueck', { takt });
+    if (r.status !== 200) { ctx.melde(fehlerMeldung(fehlerText(r)), true); return; }
+    ctx.melde(zurueckAntwort(r.j));
+    popZu();
+  });
   const popBauen = (key) => einmal('produktion', async () => {
     if (!pop || pop.baut !== null) return;
     const mein = pop;
@@ -372,7 +394,8 @@ export function bindeJam(ctx) {
     const r = produktionEl.getBoundingClientRect?.() ?? { bottom: 32, right: 0 };
     el.style.top = `${Math.round(r.bottom + 4)}px`; el.style.right = `${Math.max(0, Math.round((globalThis.innerWidth ?? r.right) - r.right))}px`;
     const takes = t.j.takes, szenenNamen = (l?.szenen ?? ctx.jamLage?.szenen ?? []).map((s) => s.name);
-    pop = { el, takes, szenen: szenenNamen, wahl: takes.length ? `take:${takes[takes.length - 1].take}` : (szenenNamen.length ? 'szenen' : null), baut: null, fertig: null };
+    pop = { el, takes, szenen: szenenNamen, wahl: takes.length ? `take:${takes[takes.length - 1].take}` : (szenenNamen.length ? 'szenen' : null), baut: null, fertig: null, zurueck: null };
+    pop.zurueck = popZurueckBauen();
     ctx.wurzel.append(el);
     popZeichne();
     el.querySelector('button')?.focus?.();

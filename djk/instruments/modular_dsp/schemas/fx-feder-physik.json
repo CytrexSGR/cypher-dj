@@ -1,0 +1,151 @@
+{
+ "machine": "fx-feder-physik",
+ "schemas": {
+  "fx-feder-physik.tank": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    },
+    "tension": {
+     "label": "Tension",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "TENSION",
+     "note": "Tension of the springs; tight springs ring higher and shorter, loose ones are deeper and longer"
+    },
+    "modulation": {
+     "label": "Modulation",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "MODULATION",
+     "note": "Amount of movement added by the modulation; zero is static"
+    },
+    "springs": {
+     "label": "Springs",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Number of springs in the tank; more springs make a denser, more complex splash"
+    },
+    "tanksize": {
+     "label": "Tank",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Size of the spring tank: a small one is short and bright, a large one long and deep"
+    }
+   }
+  },
+  "fx-feder-physik.damp": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "low": {
+     "label": "Low Damp",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "LOW DAMP",
+     "note": "How fast the lows die in the tank; more damping is thinner and shorter"
+    },
+    "high": {
+     "label": "High Damp",
+     "kind": "continuous",
+     "note": "How fast the highs die in the tank; more damping is darker and shorter"
+    },
+    "res": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    }
+   }
+  },
+  "fx-feder-physik.trem": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "DEPTH",
+     "note": "How far the modulation moves the sound; zero is static, high values sweep widely"
+    },
+    "speed": {
+     "label": "Speed",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "SPEED",
+     "note": "Speed of the movement; slow is a gentle swell, fast is a flutter"
+    },
+    "tsync": {
+     "label": "Tempo Sync",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 9,
+     "short": "TEMPO SYNC",
+     "note": "Locks the delay or the modulation to the tempo, or lets it run free"
+    },
+    "tpos": {
+     "label": "Position",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Where in the chain or in the stereo field this stage sits"
+    }
+   }
+  },
+  "fx-feder-physik.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "tank": {
+   "schema": "fx-feder-physik.tank"
+  },
+  "damp": {
+   "schema": "fx-feder-physik.damp"
+  },
+  "trem": {
+   "schema": "fx-feder-physik.trem"
+  },
+  "outsec": {
+   "schema": "fx-feder-physik.outsec"
+  }
+ }
+}

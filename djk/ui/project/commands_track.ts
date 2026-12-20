@@ -126,7 +126,8 @@ export const SPUR = {
     if (eq !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'eq: only for a track of a loop deck');
     if (kill !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'kill: only for a track of a loop deck');
     const fx = a.fx === undefined ? undefined : fxArg(a.fx);
-    if (fx !== undefined && s.zellen === undefined) ab('argument_ungueltig', 'fx: only for a track of a loop deck');
+    // a stream has beat FX 1..3 too (core pool slot)
+    if (fx !== undefined && s.zellen === undefined && s.art !== 'strom') ab('argument_ungueltig', 'fx: only for a track of a loop deck or a strom track');
     const mute = flagge(a, 'mute', true), solo = flagge(a, 'solo', true);
     // role offset: ms of the notes off the grid, -50..50 (0 or null removes it); only the notes of an instrument track move
     const versatz = a.versatz_ms === null ? 0 : zahl(a, 'versatz_ms', -50, 50, { opt: true });

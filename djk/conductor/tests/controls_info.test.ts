@@ -86,11 +86,11 @@ test('1.15 A2: the table holds exactly the 201 tool paths of section 3 (containe
   // Note: the 201 "tool paths" of this test are the gate/util/mb/lim control rows of section 3, not the hand (MCP) tools; the hand tool count is unrelated.
   // + 338 rows: strand 1 slice 4 (gate, multiband, limiters 2 -> 8); + 572 rows: strand 1 slice 1, 10 more compressors (10 rows each) and 8 more EQs
   // (59 rows each); + 9876 rows: strand 1 slice 3b, 138 more compressors and 144 more EQs (slice 3: 74 and 80); + 2304 rows: strand 1 slice 6.1,
-  // tracks 33..128 (96 x 24); + 128 rows: strand 2 slice 2, plug/<h>/k<m> (8 x 16)
+  // tracks 33..128 (96 x 24); + 128 rows: strand 2 slice 2, plug/<h>/k<m> (8 x 16); + 32 rows plugi/<s>/k<m> (2 x 16, ADR 052)
   // strand 5: the 4048 of the 13-channel table held 1178 ins/ rows (the first 8 compressors and EQs, 4 saturators, ...); every ins/ row is now counted
   // by kind in one sum (INS_ZEILEN, pinned per kind above), so the base is taken without them
   const INS_ZEILEN = insZeilen();
-  assert.equal(REGLER.size, 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + 16 * 64 + INS_ZEILEN + 8 + 128 + 8);   // + 8 strip, 128 spur and 8 erz alias rows color/art (colour type per channel); + 1024 rows spur/17..32/bk/1..64 (groove machines K5, the core slots 16 -> 32)
+  assert.equal(REGLER.size, 4048 - 1178 + 512 - 432 - 688 + 224 + 712 + 1024 + 128 + 160 + 128 + 64 + 44 + 32 * 3 + 96 * 24 + 8 * 16 + 16 * 64 + INS_ZEILEN + 8 + 128 + 8 + 2 * 16 + 8 * 3);   // + 24 erz/<n>/fx/1..3 alias rows (beat FX on streams, 8 streams x 3); + 32 plugi rows (ADR 052); + 8 strip, 128 spur and 8 erz alias rows color/art (colour type per channel); + 1024 rows spur/17..32/bk/1..64 (groove machines K5, the core slots 16 -> 32)
   for (const p of soll) assert.equal(muster.test(p), true, `schema takes ${p}`);
 });
 
@@ -244,4 +244,15 @@ test('strand 2 slice 2: plug/<h>/k<m>, hosts 1..8 x knobs 1..16, linear 0..1, de
   assert.equal(machtLeiser('plug/1/k1', 0.9, 0.1), false);
   assert.equal(imBereich(reglerInfo('plug/1/k1')!, 0.5, 100), true);
   assert.equal(imBereich(reglerInfo('plug/1/k1')!, 1.5, 0), false);
+});
+
+test('ADR 052: plugi/<s>/k<m>, instrument hosts 1..2 x knobs 1..16, linear 0..1, default 0, no channel, everybody may', () => {
+  const plugi = [...REGLER.keys()].filter((p) => p.startsWith('plugi/'));
+  assert.equal(plugi.length, 32);
+  for (let s = 1; s <= 2; s++) for (let m = 1; m <= 16; m++) {
+    assert.deepEqual(reglerInfo(`plugi/${s}/k${m}`), { pfad: `plugi/${s}/k${m}`, kanal: null, einheit: 'linear', min: 0, max: 1, vorgabe: 0, nurHand: false });
+  }
+  for (const p of ['plugi/0/k1', 'plugi/3/k1', 'plugi/1/k0', 'plugi/1/k17', 'plugi/1/k01', 'plugi/01/k1', 'plugi/1/1', 'plugi/1']) assert.equal(reglerInfo(p), null, p);
+  assert.equal(kanalVon('plugi/1/k1'), null);
+  assert.equal(machtLeiser('plugi/1/k1', 0.9, 0.1), false);
 });

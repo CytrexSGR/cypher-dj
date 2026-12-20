@@ -20,6 +20,7 @@
    "id": "interval",
    "title": "INTERVAL",
    "cols": 2,
+   "schema": "fx-harmonizer.interval",
    "controls": [
     {
      "id": "pitch",
@@ -60,6 +61,7 @@
    "id": "loop",
    "title": "DELAY",
    "cols": 2,
+   "schema": "fx-harmonizer.loop",
    "controls": [
     {
      "id": "delay",
@@ -87,6 +89,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-harmonizer.outsec",
    "controls": [
     {
      "id": "mix",

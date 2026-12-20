@@ -46,12 +46,12 @@ export function unbekanntVon(status) {
 export function musterEditorHtml(n) {
   return `<textarea class="muster-feld" spellcheck="false" autocomplete="off" placeholder='${PLATZHALTER[n] ?? 's("bd*4")'}' aria-label="${stromName(n)} pattern (Ctrl+Enter plays from the next bar)"></textarea>`
     + '<div class="musterzeile">'
-    + '<button class="muster-auto an" aria-pressed="true" title="AUTO on: Cypher plays on its own. Off: the last pattern keeps playing until you send one.">AUTO</button>'
-    + '<span class="muster-hinweis" hidden></span><span class="muster-stand">–</span><span class="muster-fehler" role="status"></span><button class="muster-uebernehmen" hidden>take over</button>'
-    + '<button class="muster-senden" title="Play from the next bar (Ctrl+Enter)">PLAY ⏎</button>'
-    + '<button class="muster-stopp" title="Stop from the next bar, your text stays (Ctrl+Backspace)">STOP</button>'
-    + '<button class="muster-zurueck" title="Back to what is playing (Ctrl+.)">REVERT</button>'
-    + '<button class="muster-sichern" title="Save the pattern that is playing now (not the text in the box) to the library">SAVE</button>'
+    + '<button class="muster-auto tb an" aria-pressed="true" title="AUTO on: Cypher plays on its own. Off: the last pattern keeps playing until you send one.">AUTO</button>'
+    + '<span class="muster-hinweis" hidden></span><span class="muster-stand">–</span><span class="muster-fehler" role="status"></span><button class="muster-uebernehmen tb" hidden>take over</button>'
+    + '<button class="muster-senden tb tb-play" title="Play from the next bar (Ctrl+Enter)">PLAY ⏎</button>'
+    + '<button class="muster-stopp tb tb-stop" title="Stop from the next bar, your text stays (Ctrl+Backspace)">STOP</button>'
+    + '<button class="muster-zurueck tb" title="Back to what is playing (Ctrl+.)">REVERT</button>'
+    + '<button class="muster-sichern tb" title="Save the pattern that is playing now (not the text in the box) to the library">SAVE</button>'
     + '<input class="muster-name" placeholder="name" size="12" maxlength="48" aria-label="Pattern name" hidden></div>';
 }
 export function neueInstanz(w) {

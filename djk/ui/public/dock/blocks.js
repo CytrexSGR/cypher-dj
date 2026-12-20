@@ -52,6 +52,28 @@ export function chipEl({ teil, text, an, titel }, { klick, menue }) {
   return b;
 }
 
+const RAD_ZEILE_PX = 40;   // one wheel "line" in pixels (Firefox reports deltaMode 1)
+
+/** The wheel over a dock row (Andreas 2026-12-19: the row bars are hard to grab, and the wheel did nothing): a plain wheel or Shift+wheel moves the row sideways.
+ *  It does nothing, and leaves the event to the browser (the dock or the page scrolls on), when a knob or fader has taken the wheel already (`defaultPrevented`, the knob's listener
+ *  runs first), with Ctrl, for a sideways gesture (the browser scrolls those itself), for a row that does not overflow, and at the end of the row in the wheel direction.
+ *  A PLAIN wheel also leaves the event alone while the dock itself scrolls vertically (`dock` overflows its height, e.g. 1366x768): the wheel is then the way down to the next row,
+ *  and only Shift+wheel moves the row. `reihe` is the scroll container; returns whether it took the event. */
+export function radSchiebtReihe(ev, reihe, dock) {
+  if (ev.defaultPrevented || ev.ctrlKey || ev.altKey || ev.metaKey) return false;
+  if (!ev.shiftKey && dock && dock.scrollHeight - dock.clientHeight > 1) return false;
+  const max = reihe.scrollWidth - reihe.clientWidth;
+  if (!(max > 0)) return false;
+  const dx = ev.deltaX || 0;
+  const dy = ev.deltaY || (ev.shiftKey ? dx : 0);   // Shift+wheel arrives as deltaX on some systems
+  if (!dy || (!ev.shiftKey && Math.abs(dx) > Math.abs(dy))) return false;
+  const px = dy * (ev.deltaMode === 1 ? RAD_ZEILE_PX : ev.deltaMode === 2 ? reihe.clientWidth : 1);
+  if ((px > 0 && reihe.scrollLeft >= max - 0.5) || (px < 0 && reihe.scrollLeft <= 0)) return false;
+  reihe.scrollLeft = Math.min(max, Math.max(0, reihe.scrollLeft + px));
+  ev.preventDefault?.();
+  return true;
+}
+
 /** The row frame of a dock: `zeilen = [{ key, titel, w }]` become `div.w-dock-zeile` rows; with `masterSpalte` the rows sit in `div.w-dock-reihen` beside the column
  *  `div.w-dock-master[data-w="dock-master"]` and `dockEl` gets `w-dock-geteilt`. Returns the row containers by key and the master column (or null). */
 export function baueReihen(dockEl, zeilen, masterSpalte) {
@@ -61,6 +83,7 @@ export function baueReihen(dockEl, zeilen, masterSpalte) {
     zeile.append(mk('span', 'w-dock-etikett', null, z.titel));
     const karten = mk('div', 'w-dock-karten', z.w);
     zeile.append(karten);
+    zeile.addEventListener('wheel', (ev) => radSchiebtReihe(ev, karten, dockEl), { passive: false });   // on the zeile: the label, the cards and the gaps; a knob's own wheel runs first and wins
     reihen[z.key] = karten;
     return zeile;
   });

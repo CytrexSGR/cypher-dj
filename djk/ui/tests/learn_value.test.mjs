@@ -108,3 +108,36 @@ test('names: no two rows of one return focus share a name; an effect knob called
   assert.equal(new Set(z.zeilen.map((p) => knopfName(ctx, p))).size, z.zeilen.length);
   assert.equal(beschriftung(ctx, 'ins/bk/1/k2'), 'Lead Level', 'on a track there is no strip row of that name: unchanged');
 });
+
+// ---- a project track's strip rows (spur/<nr>/fader, spur/<nr>/send/<r>): the same dB rows as a group's, keyed by the track NUMBER (not the Baukasten slot) ----
+const spurStreifenProjekt = () => ({
+  master: { fader_db: 0 }, gruppen: [],
+  returns: [{ id: 'r1', nr: 1, name: 'Rev A', fader_db: 0, hall: { an: true } }],
+  spuren: [{ id: 'a1', nr: 21, name: 'Vocals', art: 'audio', fader_db: 0, sends: [{ id: 'r1', db: 6 }] },
+    { id: 'a2', nr: 22, name: 'Pad', art: 'audio', fader_db: -200 },
+    { id: 's1', nr: 5, name: 'Lead', art: 'instrument', fader_db: -6, geraet: { art: 'intern', name: 'bk', graph: 'g', parameter: { k1: 0.25 } } }],
+});
+
+test('wertVon: a track strip row goes back through the core fader curve like a group row; a Baukasten knob row of the same number is a different row', () => {
+  const ctx = { projekt: spurStreifenProjekt };
+  const n = (p) => wertVon(ctx, p, new Map());
+  assert.ok(Math.abs(n('spur/21/fader') - 0.501) < 0.001, '0 dB');
+  assert.equal(n('spur/21/send/1'), 1, '+6 dB is the top');
+  assert.equal(n('spur/22/send/1'), 0, 'a send the track does not have is -200 dB: silent');
+  assert.equal(n('spur/22/fader'), 0);
+  assert.equal(n('spur/21/send/2'), undefined, 'no return 2');
+  assert.equal(n('spur/99/fader'), undefined, 'no track with that number');
+  assert.ok(Math.abs(n('spur/5/fader') - 10 ** (-12 / 20)) < 1e-12, 'the track with number 5 (slot 1)');
+  assert.equal(n('spur/1/bk/1'), 0.25, 'the Baukasten knob row of slot 1 is untouched by the strip rule');
+});
+
+test('names: a track strip row is "<track> Level" and "<track> Send <return>", on a display "T<nr> Level"', async () => {
+  const { beschriftung, knopfName, anzeigeName } = await import('../areas/learn/beschriftung.ts');
+  const ctx = { projekt: spurStreifenProjekt };
+  assert.equal(beschriftung(ctx, 'spur/21/fader'), 'Vocals Level');
+  assert.equal(beschriftung(ctx, 'spur/21/send/1'), 'Vocals Send Rev A');
+  assert.equal(knopfName(ctx, 'spur/21/fader'), 'Level (Vocals)');
+  assert.equal(anzeigeName(ctx, 'spur/21/fader'), 'T21 Level');
+  assert.equal(anzeigeName(ctx, 'spur/21/send/1'), 'T21 Send Rev A');
+  assert.equal(beschriftung(ctx, 'spur/99/fader'), 'spur/99/fader', 'no such track: the path');
+});

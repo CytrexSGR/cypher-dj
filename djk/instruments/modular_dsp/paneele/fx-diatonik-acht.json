@@ -32,6 +32,7 @@
    "id": "voice1",
    "title": "VOICE 1",
    "cols": 2,
+   "schema": "fx-diatonik-acht.voice",
    "controls": [
     {
      "id": "interval1",
@@ -84,6 +85,7 @@
    "id": "voice2",
    "title": "VOICE 2",
    "cols": 2,
+   "schema": "fx-diatonik-acht.voice",
    "controls": [
     {
      "id": "interval2",
@@ -136,6 +138,7 @@
    "id": "voice3",
    "title": "VOICE 3",
    "cols": 2,
+   "schema": "fx-diatonik-acht.voice",
    "controls": [
     {
      "id": "interval3",
@@ -188,6 +191,7 @@
    "id": "voice4",
    "title": "VOICE 4",
    "cols": 2,
+   "schema": "fx-diatonik-acht.voice",
    "controls": [
     {
      "id": "interval4",
@@ -240,6 +244,7 @@
    "id": "voice5",
    "title": "VOICE 5",
    "cols": 2,
+   "schema": "fx-diatonik-acht.voice",
    "controls": [
     {
      "id": "interval5",
@@ -292,6 +297,7 @@
    "id": "voice6",
    "title": "VOICE 6",
    "cols": 2,
+   "schema": "fx-diatonik-acht.voice",
    "controls": [
     {
      "id": "interval6",
@@ -344,6 +350,7 @@
    "id": "voice7",
    "title": "VOICE 7",
    "cols": 2,
+   "schema": "fx-diatonik-acht.voice",
    "controls": [
     {
      "id": "interval7",
@@ -396,6 +403,7 @@
    "id": "voice8",
    "title": "VOICE 8",
    "cols": 2,
+   "schema": "fx-diatonik-acht.voice",
    "controls": [
     {
      "id": "interval8",
@@ -448,6 +456,7 @@
    "id": "tonart",
    "title": "KEY AND SCALE",
    "cols": 3,
+   "schema": "fx-diatonik-acht.tonart",
    "controls": [
     {
      "id": "key",
@@ -529,6 +538,7 @@
    "id": "loop",
    "title": "LOOP",
    "cols": 3,
+   "schema": "fx-diatonik-acht.loop",
    "controls": [
     {
      "id": "loopdelay",
@@ -566,6 +576,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 3,
+   "schema": "fx-diatonik-acht.outsec",
    "controls": [
     {
      "id": "in",

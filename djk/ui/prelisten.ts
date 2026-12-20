@@ -42,9 +42,22 @@ export function kantenZeilen(i: string): string[] {
 }
 
 interface Klient {
-  starte(): Promise<void>; laden(p: string): void; play(): void; pause(): void; springe(s: number): void; loop(a: number, b: number): void; loopAus(): void;
+  starte(): Promise<void>; laden(p: string): void; play(): void; playUm(monoNs: number): void; pause(): void; springe(s: number): void; loop(a: number, b: number): void; loopAus(): void;
   geschaetztePosition(): number | null; spielt: boolean;
   on(e: string, f: (...a: unknown[]) => void): unknown; once(e: string, f: (...a: unknown[]) => void): unknown; off(e: string, f: (...a: unknown[]) => void): unknown; removeAllListeners(e: string): unknown;
+}
+/** B5: the CLOCK_MONOTONIC ns of the next bar line on the core clock line (/uhr, section 5.2: beat and mono_ns at a block start, extrapolated at the
+ *  tempo), at least `vorlaufS` after `jetztNs`. This is a start time for the previewer's own JACK cycle, not a core command. null = no usable clock
+ *  (none yet, older than 3 s, no tempo) or a bar line further away than the previewer takes (10 s): the caller then starts at once. */
+export function taktZiel(u: { beat: number; bpm: number; mono_ns: number | bigint } | null | undefined, proTakt: number, jetztNs: number, vorlaufS = 0.08): number | null {
+  if (!u) return null;
+  const beat = Number(u.beat), bpm = Number(u.bpm), mono = Number(u.mono_ns);
+  if (!(bpm > 0) || !Number.isFinite(beat) || !Number.isFinite(mono) || !(proTakt >= 1)) return null;
+  if (jetztNs - mono > 3e9) return null;
+  const beatJetzt = beat + ((jetztNs - mono) / 1e9) * bpm / 60;
+  const ziel = Math.ceil((beatJetzt + vorlaufS * bpm / 60) / proTakt - 1e-9) * proTakt;
+  const ns = Math.round(mono + ((ziel - beat) * 60 / bpm) * 1e9);
+  return ns - jetztNs > 9.5e9 ? null : ns;
 }
 export interface Element { pfad: string; typ: 'track' | 'loop' | 'oneshot'; sha: string; bpm?: number | null }
 
@@ -118,7 +131,9 @@ export class Vorhoeren {
    *  when its request arrives and hands it to spiele(); if any newer click or stop came in meanwhile, spiele refuses it as ueberholt and nothing plays. */
   neuerKlick(): number { return ++this.nr; }
 
-  async spiele(e: Element, klick?: number): Promise<void> {
+  /** `ziel` (B5, preview in time): evaluated after the load, right before the start; a number starts the preview on that CLOCK_MONOTONIC ns (play_um),
+   *  null or no function starts at once. The answer says which one happened. */
+  async spiele(e: Element, klick?: number, ziel?: () => number | null): Promise<{ ziel_ns: number | null }> {
     const ueberholt = (): VorhoerFehler => new VorhoerFehler(409, 'ueberholt');
     if (klick !== undefined && klick !== this.nr) throw ueberholt();
     const nr = klick ?? ++this.nr;
@@ -161,8 +176,10 @@ export class Vorhoeren {
       this.el = { ...e, dauer_s: g.dauer_s };
       if (e.typ === 'loop') k.loop(0, g.dauer_s);
       else { k.loopAus(); if (e.typ === 'track') k.springe(Math.round(g.dauer_s * 0.25 * 1000) / 1000); }
-      k.play();
+      const zns = ziel ? ziel() : null;
+      if (zns === null) k.play(); else k.playUm(zns);
       this.laeuft = true;
+      return { ziel_ns: zns };
     } finally { frei(); }
   }
 

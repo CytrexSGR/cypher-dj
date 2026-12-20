@@ -19,6 +19,7 @@
    "id": "voice",
    "title": "VOICES",
    "cols": 2,
+   "schema": "fx-micropitch.voice",
    "controls": [
     {
      "id": "detune",
@@ -68,6 +69,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-micropitch.outsec",
    "controls": [
     {
      "id": "mix",

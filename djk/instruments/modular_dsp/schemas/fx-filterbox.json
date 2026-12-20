@@ -1,0 +1,105 @@
+{
+ "machine": "fx-filterbox",
+ "schemas": {
+  "fx-filterbox.filter": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "typ": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 6,
+     "role": "play",
+     "prio": 7,
+     "short": "TYPE",
+     "note": "Filter model: Ladder, MS-20, Diode, SEM, Comb or Vowel; each has its own bite and resonance"
+    },
+    "cutoff": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Corner frequency of the filter; the main tone control, low is dark and closed, high is open"
+    },
+    "reso": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    },
+    "farbe": {
+     "label": "Colour",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "COLOUR",
+     "note": "Tone colour of the filter, from dark to bright; it changes the character, not just the cutoff"
+    }
+   }
+  },
+  "fx-filterbox.mod": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "quelle": {
+     "label": "Source",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "What moves the filter: the LFO, sample and hold, or the level of the playing"
+    },
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "RATE",
+     "note": "Speed of the filter movement"
+    },
+    "tiefe": {
+     "label": "Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "DEPTH",
+     "note": "How far the modulation moves the cutoff; zero is static"
+    }
+   }
+  },
+  "fx-filterbox.aus": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "filter": {
+   "schema": "fx-filterbox.filter"
+  },
+  "mod": {
+   "schema": "fx-filterbox.mod"
+  },
+  "aus": {
+   "schema": "fx-filterbox.aus"
+  }
+ }
+}

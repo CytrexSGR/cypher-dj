@@ -83,7 +83,7 @@ void Kern::einsortieren25(const Befehl& c) {
     }
     case Befehl::FX_ZUWEISUNG: {  // §4.10: Kanal an/ab einer Einheit, am Blockanfang; das Netz hat schon geprüft
       const int einheit = c.deck;
-      // Units 1 and 2 (Beat FX) take the channels of fx_kanal_12 (decks, erz/1..3, pads, master), unit 3 (FX3, insert on fx/3) every source
+      // Units 1 and 2 (Beat FX) take the channels of fx_kanal_12 (decks, pads, master; a stream has no channel in the core: its FX 1 and 2 are the rows spur/<n>/fx/1 and 2, see Arrangement::fx_slots_tauschen), unit 3 (FX3, insert on fx/3) every source
       // channel of fx_kanal_3 and never the master. Checked here as well, past the network layer.
       const bool fx3 = einheit == Mixer::FX3_EINHEIT + 1;
       bool erlaubt = false;

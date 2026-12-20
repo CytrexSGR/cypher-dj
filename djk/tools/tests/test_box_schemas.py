@@ -50,6 +50,22 @@ def test_an_instance_overrides_prefix_box_word_and_an_element(tmp_path):
     assert list(b.box("m", "two").schema.elemente) == ["x"] and b.box("m", "two").element("t_y") is None
 
 
+def test_hide_star_keeps_the_family_and_drops_every_inherited_element_before_the_schema_adds_its_own(tmp_path):
+    """A one-off box of a known family (a Filter box of an effect that has nothing of the base) says `hide: ["*"]` instead of listing every inherited element."""
+    ordner = mini(tmp_path, {"m.a": {"extends": "b", "hide": ["*"], "add": {"z": dict(E_, label="Z")}}, "m.n": {"extends": "b", "hide": ["*"]}},
+                  {"s": {"schema": "m.a"}})
+    b = sb.Bibliothek.lade(ordner)
+    r = b.box("m", "s").schema
+    assert list(r.elemente) == ["z"] and r.familie == "b" and r.farbe == [1, 2, 3]
+    assert list(b.schema("m.n").elemente) == [] and b.schema("m.n").familie == "b"
+    assert list(b.schema("b").elemente) == ["x", "y"], "the base keeps its elements"
+
+
+def test_hide_star_cannot_be_combined_with_an_override_of_an_inherited_element(tmp_path):
+    with pytest.raises(sb.SchemaFehler, match="override of missing element 'x'"):
+        sb.Bibliothek.lade(mini(tmp_path, {"m.a": {"extends": "b", "hide": ["*"], "override": {"x": {"label": "X"}}}}))
+
+
 def test_the_family_is_the_nearest_ancestor_with_a_colour(tmp_path):
     ordner = mini(tmp_path, {"m.a": {"extends": "b"}, "m.c": {"extends": "m.a"}, "m.d": {"extends": "m.c", "colour": [9, 9, 9]}})
     b = sb.Bibliothek.lade(ordner)
@@ -87,7 +103,10 @@ def test_the_loader_refuses_a_bad_element_a_bad_box_and_a_double_knob(tmp_path):
 def test_the_shipped_library_loads_and_its_index_is_current():
     b = sb.bibliothek()
     assert (sb.SCHEMAS / "index.json").read_text() == sb.index_text(b), "run `python3 schema_library.py --index`"
-    assert sorted(b.maschinen) == ["fx-echo", "lowline", "rawline", "takt"]
+    fx = sorted(f.stem for f in (sb.HIER / "paneele").glob("fx-*.json"))
+    INS = [f"ins-{a}" for a in ("bild", "eq", "gate", "host", "komp", "lim", "mb", "saett", "trans", "utility")]
+    assert sorted(b.maschinen) == sorted(fx + INS + ["lowline", "plugin-ace-delay", "rawline", "strip", "takt"]), "one machine per effect panel and per built-in insert kind (ADR 051)"
+    assert len(fx) == 81
 
 
 def test_every_section_of_every_panel_is_an_instance_of_a_schema_and_every_element_has_a_template():
@@ -171,9 +190,18 @@ def abstand(a, b):
     return max(abs(x - y) for x, y in zip(a, b))
 
 
+def test_the_distance_helper_names_the_nearest_family_colours_and_shades_and_the_reserved_colour():
+    fam = sb.bibliothek().familien()
+    assert sb.abstand([0, 0, 0], [127, 5, 0]) == 127 and sb.abstand([1, 2, 3], [1, 2, 3]) == 0
+    nah = sb.naechste_farben([127, 0, 0], fam, 3)
+    assert nah[0] == (0, "filter", [127, 0, 0]) and len(nah) == 3 and nah == sorted(nah)
+    assert any(n == "filter#1" for _d, n, _c in sb.naechste_farben([64, 0, 0], fam, 2)), "the shades of a family are candidates too"
+    assert sb.naechste_farben([127, 51, 127], fam, 1)[0][:2] == (0, "reserved")
+
+
 def test_every_family_has_one_fixed_colour_and_the_colours_are_far_apart():
     fam = sb.bibliothek().familien()
-    assert len(fam) == 17
+    assert len(fam) == 23 and {"dynamics", "pitch", "stereo"} <= set(fam), "ADR 051 added three families, the riser sampler vox_riser"
     for f in fam.values():
         assert len(f["colour"]) == 3 and all(0 <= c <= 127 for c in f["colour"])
     for (a, fa), (c, fc) in itertools.combinations(fam.items(), 2):
@@ -267,3 +295,82 @@ def test_every_control_of_the_described_panels_carries_the_note_of_its_schema_el
             for c in s["controls"]:
                 assert isinstance(c.get("note"), str) and 20 <= len(c["note"]) <= 160, (voice, c["id"])
         assert all("note" not in c for s in bau.panel(felder=False)["sections"] for c in s["controls"]), voice
+
+
+# ---- plugin machine files (ADR 049) -------------------------------------------------------------------------------------------------------------------
+def mit_plugin(tmp_path, plugin):
+    ordner = mini(tmp_path, {"m.a": {"extends": "b"}}, {"s": {"schema": "m.a", "box": "S"}})
+    d = json.loads((ordner / "m.json").read_text())
+    d["plugin"] = plugin
+    schreibe(ordner, "m", d)
+    return ordner
+
+
+def test_a_plugin_machine_maps_parameter_symbols_to_the_elements_of_its_boxes(tmp_path):
+    ordner = mit_plugin(tmp_path, {"match": {"format": "lv2", "pfad": "urn:x"}, "parameter": {"a": {"box": "s", "element": "x"}, "b": {"box": "s", "element": "y"}}})
+    b = sb.Bibliothek.lade(ordner)
+    assert b.elemente()["plugins"]["m"]["match"] == {"format": "lv2", "pfad": "urn:x"}
+
+
+@pytest.mark.parametrize("plugin, text", [
+    ({"match": {"format": "lv2"}, "parameter": {}}, "needs `format` and `uid` or `pfad`"),
+    ({"match": {"format": "lv2", "pfad": "u"}, "parameter": {"a": {"box": "nope", "element": "x"}}}, "unknown box"),
+    ({"match": {"format": "lv2", "pfad": "u"}, "parameter": {"a": {"box": "s", "element": "nope"}}}, "has no element"),
+    ({"match": {"format": "lv2", "pfad": "u"}, "parameter": {"a": {"box": "s", "element": "x", "extra": 1}}}, "unknown"),
+])
+def test_a_plugin_machine_with_a_broken_mapping_fails_at_load(tmp_path, plugin, text):
+    with pytest.raises(sb.SchemaFehler, match=text):
+        sb.Bibliothek.lade(mit_plugin(tmp_path, plugin))
+
+
+def test_the_shipped_ace_delay_mapping_binds_every_input_of_the_recorded_plugin():
+    """Every input parameter of the recorded ACE Delay is mapped; only the Delaytime output is not."""
+    b = sb.bibliothek()
+    p = b.maschinen["plugin-ace-delay"]["plugin"]
+    fixture = json.loads((Path(__file__).resolve().parents[2] / "hosts" / "carla" / "tests" / "data" / "plugins_beschreibung" / "ace-delay.json").read_text())
+    assert p["match"] == {"format": "lv2", "pfad": fixture["plugin"]["pfad"]}
+    eingaenge = {z["symbol"] for z in fixture["zeilen"] if z["typ"] == "eingang"}
+    assert eingaenge == set(p["parameter"])
+
+
+# ---- the strips of the mixer (ADR 050) -----------------------------------------------------------------------------------------------------------------
+STREIFEN_ZEILEN = [f"send/{n}" for n in range(1, 9)] + ["hall/pre", "hall/groesse", "hall/decay", "hall/tief", "hall/highcut", "hall/fahne", "hall/an",
+                                                         "fader", "pan", "mute", "solo", "cue", "pfl", "trim", "filter",
+                                                         "eq/tief", "eq/mitte", "eq/hoch", "kill/tief", "kill/mitte", "kill/hoch"]
+
+
+def test_the_strip_machine_has_a_box_for_sends_hall_and_level_and_an_element_per_row_suffix():
+    """The knob id of a strip element is the row suffix (grp/1/send/2 -> send/2, ret/1/hall/decay -> hall/decay, pm/fader -> fader); the box order is the box index."""
+    b = sb.bibliothek()
+    assert b.sektionen("strip") == ["sends", "hall", "level", "filter", "eq"], "ADR 052: the filter and the isolator of a track come after the three boxes of ADR 050, so their indices stay"
+    ids = {s: [e["knob_id"] for e in b.box("strip", s).schema.elemente.values()] for s in b.sektionen("strip")}
+    assert sorted(i for v in ids.values() for i in v) == sorted(STREIFEN_ZEILEN)
+    assert [b.box("strip", s).familie for s in b.sektionen("strip")] == ["send", "echo", "output", "filter", "eq"], "level and hall extend the output and echo families, the sends have their own"
+    assert all(e.get("role", "setup") == "setup" for s in b.sektionen("strip") for e in b.box("strip", s).schema.elemente.values())
+    assert "trim" in ids["level"] and ids["filter"] == ["filter"] and ids["eq"] == ["eq/tief", "eq/mitte", "eq/hoch", "kill/tief", "kill/mitte", "kill/hoch"]
+
+
+def test_a_strip_card_never_looks_alike_the_boxes_on_it():
+    """A card is [sends, level], [hall, level] or [the stages of an effect, level]. The families of the strip boxes are at least 51 apart, the new family `send` is at
+    least 51 from every family of the effect stages it can meet (fx-echo, plugin-ace-delay), and Level at the half shade (the bump next to an effect's output box) keeps 32."""
+    b = sb.bibliothek()
+    fam = b.familien()
+    f = {s: b.box("strip", s).familie for s in b.sektionen("strip")}
+    for x, y in itertools.combinations(["sends", "hall", "level", "filter", "eq"], 2):
+        assert abstand(fam[f[x]]["colour"], fam[f[y]]["colour"]) >= 51, (x, y)
+    stufen = {b.box(m, s).familie for m in ("fx-echo", "plugin-ace-delay") for s in b.sektionen(m)}
+    for g in stufen:
+        assert abstand(fam["send"]["colour"], fam[g]["colour"]) >= 51, ("send", g)
+    halb = sb.farbe_schattiert(fam["output"]["colour"], 1)
+    for g in ("echo", "send"):
+        assert abstand(halb, fam[g]["colour"]) >= 32, ("output half shade", g)
+
+
+def test_the_reserved_behaviour_colour_belongs_to_the_behaviour_family_alone():
+    fam = sb.bibliothek().familien()
+    assert fam["strudel_verhalten"]["colour"] == [127, 51, 127]
+    for n, f in fam.items():
+        if n == "strudel_verhalten":
+            continue
+        for i in range(len(sb.SHADES)):
+            assert sb.farbe_schattiert(f["colour"], i) != [127, 51, 127], (n, i)

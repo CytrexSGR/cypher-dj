@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { graphenOrdner, ladePanel, normalisierePanel, panelOrdner, GRAPH_NAME } from '../../graphs.ts';
 import type { BereichKontext } from '../../http/router.ts';
-import { graphUndKnopf } from './beschriftung.ts';
+import { graphUndKnopf, stufeGraphUndKnopf } from './beschriftung.ts';
+import { pluginStelle } from './plugin_stellen.ts';
+import { streifenStelle } from './streifen_box.ts';
+import { einfuegeStelle } from './einfuege_box.ts';
 import { rackLernziel } from '../rack/lernziel.ts';
 import { GRUPPEN } from '../../public/rack/rack_model.js';
 
@@ -55,10 +58,16 @@ export function panelBoxen(name: string, ordner: string = graphenOrdner()): Reco
   return boxen;
 }
 
-/** The box index of the knob a path like erz/5/bk/3, spur/2/bk/3 or strom/1/rack/cutoff drives, or undefined (not a graph knob, no panel, knob on no control). */
+/** The box index of the knob a path like erz/5/bk/3, spur/2/bk/3, ins/bk/3/k2, grp/1/fader or strom/1/rack/cutoff drives, or undefined (not a graph knob, no panel, knob on no control). */
 export function boxVon(ctx: Pick<BereichKontext, 'baukasten' | 'projekt'>, pfad: string, ordner?: string): number | undefined {
   const rz = rackLernziel(pfad);   // a knob of the drum rack: the index of its group (GRUPPEN order: source, filter, drive, amp ...); the pad select has none
   if (rz) { const i = (GRUPPEN as { knoepfe: { schluessel: string }[] }[]).findIndex((g) => g.knoepfe.some((k) => k.schluessel === rz.schluessel)); return i < 0 ? undefined : i; }
-  const g = graphUndKnopf(ctx, pfad);
+  const ps = pluginStelle(pfad);   // a knob row of a plugin stage: the box of the parameter the page in front puts on it
+  if (ps) return ps.box;
+  const sz = streifenStelle(pfad);   // a row of a mixer strip (ADR 050): the position of its box in the machine `strip` (sends 0, hall 1, level 2)
+  if (sz) return sz.box;
+  const ez = einfuegeStelle(pfad);   // a row of a built-in insert stage (ADR 051): the position of its box in the machine `ins-<kind>`
+  if (ez) return ez.box;
+  const g = graphUndKnopf(ctx, pfad) ?? stufeGraphUndKnopf(ctx, pfad);
   return g ? panelBoxen(g.graph, ordner)[g.knopf] : undefined;
 }

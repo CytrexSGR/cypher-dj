@@ -50,7 +50,7 @@ beforeEach(() => aufbau());
 
 test('nothing is fetched before the view is shown; the binder order is the contract', () => {
   assert.equal(attrappe.anrufe.length, 0);
-  assert.equal(BINDER.length, 9);   // bar, grid, keyboard, SONG, TO DJ, shelf, NEW MODULE
+  assert.equal(BINDER.length, 10);   // bar, grid, keyboard, SONG, TO DJ, shelf, instruments, IMPORT MOD, NEW MODULE, TEXT
   assert.ok(TRACKER_TEXT.keinProjekt.length > 0);
 });
 
@@ -310,7 +310,7 @@ test('pure helpers: row numbers, row classes, cursor movement', () => {
 
 test('the wiring of the fifth view is pinned in the page files', () => {
   const html = lies('public/index.html');
-  assert.ok(html.includes('<button data-ansicht="tracker" aria-pressed="false" title="Tracker view: the open project as rows, keyboard first">TRACKER</button>'));
+  assert.ok(html.includes('<button data-ansicht="tracker" class="chip" aria-pressed="false" title="Tracker view: the open project as rows, keyboard first">TRACKER</button>'));
   assert.ok(html.indexOf('data-ansicht="tracker"') > html.indexOf('data-ansicht="produktion"'), 'after PRODUCTION');
   assert.ok(html.includes('<section id="tracker" class="sz-vars" aria-label="Tracker"></section>'));
   assert.ok(html.includes('<link rel="stylesheet" href="tracker/tracker.css">'));

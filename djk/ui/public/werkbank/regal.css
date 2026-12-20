@@ -57,7 +57,7 @@
 /* the search field leads the header: a folder can hold thousands of files */
 #werkbank .w-smp-suche { order: -1; width: 340px; --feld-hoehe: 26px; --feld-schrift: 13px; --feld-pad-x: 10px; --feld-eingabe-pad-x: 10px; }
 #werkbank .w-smp-suche:focus { border-color: var(--accent, currentColor); }
-#werkbank .w-smp-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-color: var(--line) transparent; scrollbar-width: thin; outline: none; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); }
+#werkbank .w-smp-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; outline: none; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); }
 #werkbank .w-smp-liste:focus-visible { border-color: var(--accent, currentColor); }
 #werkbank .w-smp-zeile { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; box-sizing: border-box; font-size: 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
 #werkbank .w-smp-zeile:hover, #werkbank .w-smp-zeile.cursor { background: rgba(255, 255, 255, .06); }
@@ -79,7 +79,7 @@
 #werkbank .w-smp-instrument-text { flex: 1 1 auto; min-width: 0; font-weight: 700; }
 #werkbank .w-smp-instrument-varianten, #werkbank .w-smp-instrument-lauf { color: var(--dim); font-size: 11px; }
 #werkbank .w-ins { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-#werkbank .w-ins-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-color: var(--line) transparent; scrollbar-width: thin; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); }
+#werkbank .w-ins-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); }
 #werkbank .w-ins-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 26px; padding: 0 8px; box-sizing: border-box; font-size: 12px; border-bottom: 1px solid var(--line); }
 #werkbank .w-ins-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 #werkbank .w-ins-info, #werkbank .w-ins-groesse { flex: none; color: var(--dim); font-size: 11px; white-space: nowrap; }
@@ -109,7 +109,7 @@
 #werkbank .w-kat-knopf.an { color: inherit; border-color: var(--accent, currentColor); }
 #werkbank .w-kat-platten:empty { display: none; }
 #werkbank .w-kat-platte { padding: 2px 8px; font-size: 11px; color: var(--dim); border-left: 2px solid var(--accent, currentColor); }
-#werkbank .w-kat-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-color: var(--line) transparent; scrollbar-width: thin; outline: none; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); }
+#werkbank .w-kat-liste { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; outline: none; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); }
 #werkbank .w-kat-liste:focus-visible { border-color: var(--accent, currentColor); }
 #werkbank .w-kat-zeile { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; box-sizing: border-box; font-size: 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
 #werkbank .w-kat-zeile:hover, #werkbank .w-kat-zeile.cursor { background: rgba(255, 255, 255, .06); }
@@ -163,7 +163,7 @@
 #werkbank .w-such-passt { --farbe: var(--accent, #2fd6c3); }   /* the look is the key master (.tb); only its area colour is set */
 #werkbank .w-such-passt:disabled { cursor: not-allowed; border-style: dashed; }
 #werkbank .w-karten[hidden], #werkbank .w-such-host[hidden] { display: none; }
-#werkbank .w-such-host { max-height: 260px; overflow-y: auto; overflow-x: hidden; scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
+#werkbank .w-such-host { max-height: 260px; overflow-y: auto; overflow-x: hidden; }
 #werkbank .w-such-host.w-such-innen { flex: 1 1 auto; min-height: 0; max-height: none; }
 #werkbank .w-regal.w-smp-an .w-such-kopf { flex: none; }
 #werkbank .w-such-gruppe { margin-bottom: 8px; }

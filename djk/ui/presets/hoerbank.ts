@@ -9,6 +9,7 @@ import type { Element } from '../prelisten.ts';
 import { VorhoerFehler } from '../prelisten.ts';
 import type { Ausgang, AusgangName } from '../hoerbank_output.ts';
 import { PresetFehler, type Filter, type Herkunft } from './model.ts';
+import type { EntwurfLager } from './hoerbank_entwuerfe.ts';
 import type { PresetSpeicher } from './store.ts';
 import { PresetVorhoerFehler, type VorhoerErgebnis } from './prelisten.ts';
 import { klangHash, istUrteil, type HoerbankUrteile, type Urteil, type UrteilEintrag } from './hoerbank_urteile.ts';
@@ -25,7 +26,7 @@ export const HOERBANK_TEXTE: Readonly<Record<string, string>> = {
   ausgang_unbekannt: 'output must be kopfhoerer or lautsprecher',
   keine_sitzung: 'the listening bench is not running: start it first',
   leere_liste: 'no preset matches: nothing to listen to',
-  ids_ungueltig: 'ids must be a list of preset ids <werk|nutzer>:<device>/<slug>',
+  ids_ungueltig: 'ids must be a list of preset ids <werk|nutzer|entwurf>:<device>/<slug>',
   urteil_ungueltig: 'urteil must be behalten, ueberarbeiten or verwerfen',
   preset_gewechselt: 'the bench moved to another preset meanwhile: the verdict was not stored, rate the one that is showing now',
   index_ungueltig: 'index is outside the queue',
@@ -37,6 +38,7 @@ export interface BankRenderer {
 }
 export interface HoerbankOptionen {
   speicher: PresetSpeicher; urteile: HoerbankUrteile; renderer: BankRenderer;
+  entwuerfe?: EntwurfLager;              // drafts that can be queued before they are kept (hoerbank_entwuerfe.ts); absent = the bench knows only the library
   kopfhoerer: Ausgang; lautsprecher: Ausgang | null;
   klingt: () => boolean;                 // the master carries a live set (musikKlingt of the wirt)
   voraus?: number;                       // previews rendered ahead of the current one (default 3)
@@ -45,11 +47,11 @@ export interface HoerbankOptionen {
 }
 export interface StartAuftrag { ids?: string[]; filter?: Filter; nur_ungehoert?: boolean; ausgang?: string }
 
-interface Posten { id: string; herkunft: Herkunft; geraet: string; slug: string }
+interface Posten { id: string; herkunft: Herkunft | 'entwurf'; geraet: string; slug: string }
 type Fertig = { ok: VorhoerErgebnis } | { fehler: string };
 const WARTESCHLANGE_VOR = 3, WARTESCHLANGE_FENSTER = 15;   // places listed before the current one, and in all
-const ID = /^(werk|nutzer):([a-z0-9-]+)\/(.+)$/;
-const postenVon = (id: string): Posten | null => { const m = ID.exec(id); return m ? { id, herkunft: m[1] as Herkunft, geraet: m[2], slug: m[3] } : null; };
+const ID = /^(werk|nutzer|entwurf):([a-z0-9-]+)\/(.+)$/;
+const postenVon = (id: string): Posten | null => { const m = ID.exec(id); return m ? { id, herkunft: m[1] as Posten['herkunft'], geraet: m[2], slug: m[3] } : null; };
 
 export class Hoerbank {
   private readonly o: HoerbankOptionen;
@@ -75,8 +77,14 @@ export class Hoerbank {
 
   // ---- queue ---------------------------------------------------------------------------------------------------------------------
 
+  // a draft is read from the draft store, everything else from the library
+  private lies(p: Posten): ReturnType<PresetSpeicher['lies']> {
+    if (p.herkunft !== 'entwurf') return this.o.speicher.lies(p.herkunft, p.geraet, p.slug);
+    if (!this.o.entwuerfe) throw new PresetFehler(404, 'unbekannt');
+    return this.o.entwuerfe.speicher.lies('nutzer', p.geraet, p.slug);
+  }
   private klang(p: Posten): string | null {
-    try { return klangHash(this.o.speicher.lies(p.herkunft, p.geraet, p.slug)); } catch { return null; }
+    try { return klangHash(this.lies(p)); } catch { return null; }
   }
   private aktuellesUrteil(p: Posten): UrteilEintrag | null { const k = this.klang(p); return k === null ? null : this.o.urteile.aktuell(p.id, k); }
 
@@ -306,7 +314,59 @@ export class Hoerbank {
     this.o.urteile.setze(p.id, k, urteil as Urteil, notiz);
     this.log({ aktion: 'urteil', id: p.id, urteil, notiz: notiz !== '' });
     this.wunsch = true; this.grund = null;
-    return this.weiterNachUrteil();
+    const befoerdert = p.herkunft === 'entwurf' && urteil === 'behalten' ? this.befoerdere(p, k, notiz) : null;
+    const stand = await this.weiterNachUrteil();
+    return befoerdert ? { ...stand, befoerdert } : stand;
+  }
+
+  /** A kept draft becomes a user preset (autor cypher, a taken name gets " 2", " 3", ...): its verdict moves to the new id, the draft goes to the
+   *  draft store's trash, and the place in the queue now names the library preset. Ratings of other drafts and the render cache are untouched
+   *  (the cache key follows the sound, so the kept preset plays from the same render). */
+  private befoerdere(p: Posten, klang: string, notiz: string): { von: string; nach: string } | null {
+    const lager = this.o.entwuerfe;
+    if (!lager) return null;
+    const g = lager.speicher.lies('nutzer', p.geraet, p.slug);
+    const eingabe = { geraet: g.geraet, graph: g.graph, werte: g.werte, stifte: g.stifte, modulation: g.modulation, beschreibung: g.beschreibung, tags: g.tags, notiz: g.notiz };
+    let r: ReturnType<PresetSpeicher['speichere']> | null = null;
+    for (let i = 1; r === null; i++) {
+      try { r = this.o.speicher.speichere({ ...eingabe, name: i === 1 ? g.name : `${g.name} ${i}` }, { quelle: 'cypher' }); }
+      catch (e) { if (!(e instanceof PresetFehler) || e.fehler !== 'name_vergeben' || i >= 50) throw e; }
+    }
+    const nach = `nutzer:${p.geraet}/${r.slug}`;
+    this.o.urteile.setze(nach, klang, 'behalten', notiz);
+    try { lager.speicher.loesche(p.geraet, p.slug, 'cypher'); } catch { /* the draft file is gone already */ }
+    this.o.urteile.loesche(p.id);
+    const f = this.fertig.get(p.id);
+    if (f) { this.fertig.set(nach, f); this.fertig.delete(p.id); }
+    const i = this.liste.findIndex((x) => x.id === p.id);
+    if (i >= 0) this.liste[i] = { id: nach, herkunft: 'nutzer', geraet: p.geraet, slug: r.slug };
+    this.log({ aktion: 'befoerdert', von: p.id, nach });
+    return { von: p.id, nach };
+  }
+
+  /** Puts drafts (ids "entwurf:<device>/<slug>") at the end of the queue. A bench that is not running starts with them; a running one keeps its
+   *  place and keeps playing, and a bench that had reached the end of its queue moves on to the first new place. Ids already queued are not added twice. */
+  async entwurfEinreihen(ids: string[], ausgang?: string): Promise<Record<string, unknown>> {
+    if (!this.o.entwuerfe) throw new HoerbankFehler(404, 'keine_entwuerfe', 'this bench holds no drafts');
+    if (!Array.isArray(ids) || ids.length === 0 || ids.some((x) => typeof x !== 'string' || !x.startsWith('entwurf:') || postenVon(x) === null)) {
+      throw new HoerbankFehler(400, 'ids_ungueltig', 'ids must be a list of draft ids entwurf:<device>/<slug>');
+    }
+    if (!this.aktiv) return this.start({ ids, ...(ausgang !== undefined ? { ausgang } : {}) });
+    const da = new Set(this.liste.map((x) => x.id));
+    const neu: Posten[] = [];
+    for (const id of new Set(ids)) {
+      const x = postenVon(id) as Posten;
+      if (da.has(id)) continue;
+      if (this.klang(x) === null) { this.uebersprungen.push({ id, grund: 'preset_unbekannt' }); continue; }
+      neu.push(x);
+    }
+    if (neu.length === 0) return this.stand();
+    const amEnde = this.fertigeListe;
+    this.liste.push(...neu);
+    if (amEnde) { this.index = this.liste.length - neu.length; this.fertigeListe = false; }
+    this.log({ aktion: 'entwurf_eingereiht', anzahl: neu.length });
+    if (amEnde) { this.wunsch = true; this.grund = null; await this.spieleAktuell(); } else this.pumpe();
+    return this.stand();
   }
   private async weiterNachUrteil(): Promise<Record<string, unknown>> {
     if (this.index >= this.liste.length - 1) { this.nr++; this.index = this.liste.length; this.fertigeListe = true; await this.stoppeAusgaenge(); return this.stand(); }
@@ -355,7 +415,7 @@ export class Hoerbank {
     let aktuell: Record<string, unknown> | null = null;
     if (p) {
       try {
-        const g = this.o.speicher.lies(p.herkunft, p.geraet, p.slug);
+        const g = this.lies(p);
         const b = g.beschreibung, k = klangHash(g);
         const u = this.o.urteile.roh(p.id);
         const f = this.fertig.get(p.id);

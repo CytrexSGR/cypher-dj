@@ -1,0 +1,22 @@
+{
+ "id": "stereo",
+ "title": "Stereo",
+ "colour": [
+  64,
+  127,
+  127
+ ],
+ "elements": {
+  "width": {
+   "label": "Width",
+   "kind": "continuous",
+   "format": "percent",
+   "note": "Stereo width; zero is mono, one leaves the signal as it is, more is wider"
+  },
+  "balance": {
+   "label": "Balance",
+   "kind": "continuous",
+   "note": "Weights the left against the right channel; centre leaves both even"
+  }
+ }
+}

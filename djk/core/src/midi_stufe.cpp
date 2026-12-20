@@ -185,8 +185,8 @@ void MidiStufe::rate_folgen(const ArrMidiParam& neu) noexcept {
 
 void MidiStufe::setze_spur(int spur) noexcept { spur_ = spur; }
 
-void MidiStufe::ein(ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske) noexcept {
-  const Ereignis e{ziel, se, schluessel, folge_++, static_cast<uint16_t>(maske & 0x0fffu), static_cast<uint8_t>(ton & 127), vel, an};
+void MidiStufe::ein(ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske, int64_t frueh) noexcept {
+  const Ereignis e{ziel, se, schluessel, folge_++, frueh > 0 ? frueh : 0, static_cast<uint16_t>(maske & 0x0fffu), static_cast<uint8_t>(ton & 127), vel, an};
   if (an) ++ein_noten_;
   if (qn_ == MIDI_EIN_MAX) {   // full: an ON is lost, an OFF is applied at once so no note hangs
     if (an) ++verloren_;
@@ -244,7 +244,9 @@ void MidiStufe::raus_an(ArrSenke* se, int64_t t, uint8_t ton, uint8_t vel, bool 
       ++verschluckt_;
       return;
     }
-    raus_on(se, t, versatz(t, ton, live), ton, groove_vel(t, ton, vel, live));
+    // the groove place of a note the entry clamp moved forward is the place it had before (frueh_); an output is never moved to before t
+    const int64_t m = versatz(t - frueh_, ton, live);
+    raus_on(se, t, m < t ? t : m, ton, groove_vel(t - frueh_, ton, vel, live));
   } else {
     se->note(spur_, t, ton, vel, true);
   }
@@ -547,8 +549,10 @@ void MidiStufe::anwenden(const Ereignis& e) noexcept {
     return;
   }
   if (!arp_an()) {   // without arp: chord, scale, velocity, chance per input ON
+    frueh_ = e.frueh;
     if (!halte(e)) {   // held set full (counted in verloren): the input goes on unchanged, its OFF ends it as an unowned output
       raus_an(e.se, e.ziel, e.ton, e.vel);
+      frueh_ = 0;
       return;
     }
     for (int i = 0; i < gn_; ++i)
@@ -556,6 +560,7 @@ void MidiStufe::anwenden(const Ereignis& e) noexcept {
         eingang_an(i, e.ziel);
         break;
       }
+    frueh_ = 0;
     return;
   }
   {

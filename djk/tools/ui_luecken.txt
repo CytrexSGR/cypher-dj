@@ -12,8 +12,6 @@
 POST /kits/stimmen # NUTZER # tune a kit to the project key (after Strudel W4-A)
 GET /harmonie # NUTZER # chord track: current chord (after Strudel R1)
 POST /harmonie # NUTZER # chord track: text field, bars per chord, key, start on bar or phrase (after Strudel R1)
-POST /modul/blend # NUTZER # blend slider per stem, also as a ramp (stems_view.js)
-GET /mediathek/anschluss # NUTZER # next track panel at the deck with an energy switch
 POST /kits/klang_einstellen # NUTZER # kit sound per pad: the Strudel machine builds it (W1-C, W1-D), not built twice
 POST /kits/pad_bearbeiten # NUTZER # cut a kit pad: behaviour changes in Strudel W1-C, decide after W1-D
 POST /proj/mix/noten_vorschlag # NUTZER # note variants key on MIDI tracks, the candidates run into the mix round
@@ -24,11 +22,6 @@ POST /schuss/schneiden # NUTZER # pad shot from the running track: cut key at th
 POST /schuss/spielen # NUTZER # pad shot: two fire keys, the receipt (kein_hoerschein, tempo_passt_nicht) must show
 GET /hoeren # NUTZER # level matching: key at the trim knob with an EQ and bass swap hint
 POST /kits/aus_dateien # NUTZER # kit from files: part of Strudel W4-A
-GET /tracker/text # NUTZER # pattern as text in the tracker: show and copy
-POST /tracker/text # NUTZER # pattern as text in the tracker: apply
-POST /maschine/werkboxen # NUTZER # create the factory boxes of the machine (menu item in platz.js)
-POST /deck/loop/sichern # NUTZER # save a deck loop into the loop library (deck_griffe.js)
-POST /proj/jam/zurueck # NUTZER # jam: back from bar N in the take list (werkbank/jam.js)
 POST /bibliothek/quellen/weg # NUTZER # remove a sample source with a question (after Strudel W1-E)
 POST /vox/loop # NUTZER # build a loop from words
 POST /seq/text # NUTZER # pattern as text in the SEQ deck
@@ -49,7 +42,6 @@ GET /proj/jam/schritte # ERGEBNIS # step map with findings (deep on deep, no hol
 GET /inhalt/analyse # ERGEBNIS # analysis row in the track detail: tempo, beats, key, sections (browse_detail.js)
 GET /inhalt/:x # ERGEBNIS # analysis row in the track detail
 GET /inhalt/:x/:x # ERGEBNIS # analysis row in the track detail
-GET /klaenge/karte # ERGEBNIS # counts per type and pack on the browser tabs
 GET /oszi # ERGEBNIS # click suspicion and pump depth as a warning in the mixer
 
 # UNKLAR

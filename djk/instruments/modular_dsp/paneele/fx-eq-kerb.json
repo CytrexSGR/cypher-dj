@@ -21,6 +21,7 @@
    "id": "lowcut",
    "title": "LOW CUT",
    "cols": 1,
+   "schema": "fx-eq-kerb.lowcut",
    "controls": [
     {
      "id": "lowcut",
@@ -38,6 +39,7 @@
    "id": "b1",
    "title": "BAND 1",
    "cols": 3,
+   "schema": "fx-eq-kerb.b1",
    "controls": [
     {
      "id": "b1_f",
@@ -114,6 +116,7 @@
    "id": "b2",
    "title": "BAND 2",
    "cols": 3,
+   "schema": "fx-eq-kerb.b1",
    "controls": [
     {
      "id": "b2_f",
@@ -190,6 +193,7 @@
    "id": "highcut",
    "title": "HIGH CUT",
    "cols": 1,
+   "schema": "fx-eq-kerb.highcut",
    "controls": [
     {
      "id": "highcut",

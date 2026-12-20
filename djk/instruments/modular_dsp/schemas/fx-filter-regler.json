@@ -1,0 +1,16 @@
+{
+ "machine": "fx-filter-regler",
+ "schemas": {
+  "fx-filter-regler.pad": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ]
+  }
+ },
+ "boxes": {
+  "pad": {
+   "schema": "fx-filter-regler.pad"
+  }
+ }
+}

@@ -30,6 +30,7 @@
    "id": "delay1",
    "title": "DELAY 1",
    "cols": 2,
+   "schema": "fx-werkbank.delay",
    "controls": [
     {
      "id": "d1",
@@ -57,6 +58,7 @@
    "id": "delay2",
    "title": "DELAY 2",
    "cols": 2,
+   "schema": "fx-werkbank.delay",
    "controls": [
     {
      "id": "d2",
@@ -84,6 +86,7 @@
    "id": "pitch1",
    "title": "PITCH 1",
    "cols": 2,
+   "schema": "fx-werkbank.pitch",
    "controls": [
     {
      "id": "p1",
@@ -112,6 +115,7 @@
    "id": "pitch2",
    "title": "PITCH 2",
    "cols": 2,
+   "schema": "fx-werkbank.pitch",
    "controls": [
     {
      "id": "p2",
@@ -140,6 +144,7 @@
    "id": "filter1",
    "title": "FILTER 1",
    "cols": 2,
+   "schema": "fx-werkbank.filter1",
    "controls": [
     {
      "id": "f1t",
@@ -183,6 +188,7 @@
    "id": "filter2",
    "title": "FILTER 2",
    "cols": 2,
+   "schema": "fx-werkbank.filter2",
    "controls": [
     {
      "id": "f2t",
@@ -215,6 +221,7 @@
    "id": "route",
    "title": "PATCH",
    "cols": 2,
+   "schema": "fx-werkbank.route",
    "controls": [
     {
      "id": "route",
@@ -246,6 +253,7 @@
    "id": "mod",
    "title": "LFO",
    "cols": 3,
+   "schema": "fx-werkbank.mod",
    "controls": [
     {
      "id": "lrate",
@@ -283,6 +291,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 3,
+   "schema": "fx-werkbank.outsec",
    "controls": [
     {
      "id": "in",

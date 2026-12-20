@@ -118,3 +118,10 @@ project tempo from the file, all in one undo step.
 - `verwandt {item}` answers what an item was made from and where it is used. Empty lists mean nothing is known, not that nothing exists.
 - `proj_dateien {}` lists the files of the open project and `fehlend` the audio that is gone. `finden {sha256}` copies a file back from the catalogue, `relink {sha256, pfad}` from a path (its
   hash must match). `aufraeumen {nur_zeigen: true}` first: it moves unused files into the project's `.papierkorb`, it deletes nothing.
+
+## A riser that ends on the word
+
+`riser` turns voice slices into pads of a loop deck. Each slice gets a swell rendered in the background and a press plays the word on the next grid point with the swell starting exactly its own length earlier,
+so it ends on the word. Pre-Verb (`art verb`) is the start of the slice reversed through the hall and back, one knob `menge` from 0.5 s to 5 s; Reverse Echo (`art echo`) is repeats of the slice on a grid
+(`raster`, `gefuehl`) that get quieter away from the word. A press that comes too late for the whole swell enters it mid-way and still ends on the word. `riser {aktion: "clip"}` places the same swell as a clip
+in the arrangement in front of a word beat. Read `stand` for the state of every pad before you play.

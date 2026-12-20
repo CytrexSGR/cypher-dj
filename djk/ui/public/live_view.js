@@ -6,6 +6,7 @@ import { kopfImLoop } from './production/timeline.js';
 import { DECKS } from './curves.js';
 import { $$, melde, zustand } from './page_state.js';
 import { loopAktiv } from './deck_griffe.js';
+import { zeigeSichern } from './deck_loop_sichern.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { uhrKopf } from './loop_rec_view.js';
 import { zeichneSeq } from './seq_view.js';
@@ -39,6 +40,7 @@ export function zeigeExport(n) {
   sorgeFuerStand();   // once: without a loop place nobody else reads the loop deck stand
   const laeuft = exportBusy(n), aus = !loopAktiv(zustand.decks[n]) || laeuft;
   const ziel = exportZiel().deck;
+  zeigeSichern($$(`[data-loopsichern="${n}"]`), loopAktiv(zustand.decks[n]));
   const titel = laeuft ? 'Exporting ...' : aus ? 'Needs a running loop: set a loop on this deck first' : null;
   for (const b of $$(`[data-exportloop="${n}"]`)) { b.disabled = aus; b.title = titel ?? `Export the running loop into the first empty cell of loop deck L${ziel}`; }
 }

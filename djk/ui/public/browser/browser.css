@@ -189,7 +189,8 @@ body.produktion #browser { position: relative; }
 .hb .hb-platz .hb-v { font-style: normal; font-size: 9px; margin-left: 3px; opacity: .9; }
 .hb .hb-v-behalten { color: #4caf7d; } .hb .hb-v-ueberarbeiten { color: #d9a441; } .hb .hb-v-verwerfen { color: #d9684f; }
 .hb .hb-platz.an .hb-v { color: inherit; }
-.hb-hinweis { font-size: 12px; opacity: .8; } .hb-warn, .hb-fehler { color: #e8806a; opacity: 1; }
+.hb-hinweis { font-size: 12px; opacity: .8; } .hb-warn, .hb-fehler { color: #e8806a; opacity: 1; } .hb-gut { color: #4caf7d; opacity: 1; }
+.hb-entwurf { display: inline-block; vertical-align: middle; margin-right: 6px; padding: 1px 6px; border: 1px solid var(--akzent, #2fd6c0); border-radius: 3px; font-size: 10px; font-weight: 600; letter-spacing: .08em; }
 ul.hb-skip { margin: 2px 0 0; padding-left: 16px; }
 .hb-ende { padding: 16px 0; line-height: 1.5; }
 .hb-leer { padding: 16px 0; opacity: .7; }

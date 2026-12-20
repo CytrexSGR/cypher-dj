@@ -51,12 +51,12 @@ export function dockModell(p, { zuege, kurz = produktionKurz, schalter = {}, hos
   const wirken = alleReturns ? returnListe(p, { mitLoopdeck: true }) : returns;   // the EFFECTS row: with `alleReturns` the loop deck returns too
   const spurVon = new Map((p?.spuren ?? []).map((s) => [s.id, s]));
   const gruppeVon = new Map((p?.gruppen ?? []).map((g) => [g.id, g]));
-  const sendsVon = (strang) => (schalter.sends ? returns.map((r) => ({ return_id: r.id, name: r.name, kurz: sendKurz(r.name), db: sendWert(strang, r.id) })) : []);
+  const sendsVon = (strang) => (schalter.sends ? returns.map((r) => ({ return_id: r.id, ret_nr: r.nr, name: r.name, kurz: sendKurz(r.name), db: sendWert(strang, r.id) })) : []);
 
   const zl = zuege(p);
   const spuren = zl.map((z) => {
     const s = spurVon.get(z.id) ?? {};
-    return { art: 'spur', id: z.id, kurz: z.kurz, name: z.name, farbe: z.farbe, audio: s.art === 'audio', untertitel: s.art === 'audio' ? 'Audio' : geraetText(s),
+    return { art: 'spur', id: z.id, nr: s.nr, kurz: z.kurz, name: z.name, farbe: z.farbe, audio: s.art === 'audio', untertitel: s.art === 'audio' ? 'Audio' : geraetText(s),
       teile: insertTeile(s), sends: sendsVon(s), latenz: latenzVon(pdc, z.id) };
   });
 

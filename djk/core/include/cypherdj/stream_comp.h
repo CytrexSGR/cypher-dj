@@ -40,6 +40,10 @@ class StromKomp {
   bool lief(int s) const noexcept { return s >= 0 && s < STROEME && lief_[s]; }
   int blende(int s) const noexcept { return s >= 0 && s < STROEME ? pos_[s] : 0; }
   float gr_db(int s) const noexcept { return s >= 0 && s < STROEME ? gr_[s].load(std::memory_order_relaxed) : 0.0f; }
+  // Input and output peak of stream s + 1 since the last reading, dBFS (-200 for silence), read AND RESET (the stage-level report /e/stufe_pegel, like Mixer::komp_ein_db).
+  // The callback thread writes and reads; the atomics keep a reading from another thread well defined. Output = after the dry/wet blend of the switch.
+  float ein_db(int s) noexcept { return s >= 0 && s < STROEME ? spitze_db(ein_[s]) : -200.0f; }
+  float aus_db(int s) noexcept { return s >= 0 && s < STROEME ? spitze_db(aus_[s]) : -200.0f; }
   int nicht_endlich() const noexcept { return nicht_endlich_; }   // blocks whose compressor output was not finite (replaced by the dry signal)
 
  private:
@@ -47,6 +51,9 @@ class StromKomp {
   int pos_[STROEME] = {};                 // blend position 0..BLENDE (0 = dry, BLENDE = fully wet)
   bool lief_[STROEME] = {};               // the compressor holds state (ran since it was last cleared)
   std::atomic<float> gr_[STROEME] = {};
+  std::atomic<float> ein_[STROEME] = {}, aus_[STROEME] = {};   // linear peak of max(|l|, |r|) at the input and at the output since the last reading
+  static float spitze_db(std::atomic<float>& a) noexcept;
+  static void spitze_falten(std::atomic<float>& a, const float* l, const float* r, int n) noexcept;
   int nicht_endlich_ = 0;
   bool braucht_[STROEME] = {};
   float trocken_l_[MAX_BLOCK] = {}, trocken_r_[MAX_BLOCK] = {};

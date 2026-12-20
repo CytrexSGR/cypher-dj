@@ -1,0 +1,34 @@
+{
+ "machine": "fx-echo-achtel",
+ "schemas": {
+  "fx-echo-achtel.echo": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Echo mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "ECHO MIX",
+     "note": "Level of the echo against the dry signal"
+    },
+    "fb": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "echo": {
+   "schema": "fx-echo-achtel.echo"
+  }
+ }
+}

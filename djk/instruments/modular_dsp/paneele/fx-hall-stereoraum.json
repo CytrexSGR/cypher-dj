@@ -21,6 +21,7 @@
    "id": "raum",
    "title": "ROOM",
    "cols": 2,
+   "schema": "fx-hall-stereoraum.raum",
    "controls": [
     {
      "id": "decay",
@@ -69,6 +70,7 @@
    "id": "ton",
    "title": "EQ",
    "cols": 2,
+   "schema": "fx-hall-stereoraum.ton",
    "controls": [
     {
      "id": "lf",
@@ -116,6 +118,7 @@
    "id": "pegel",
    "title": "LEVELS",
    "cols": 2,
+   "schema": "fx-hall-stereoraum.pegel",
    "controls": [
     {
      "id": "inp",
@@ -142,6 +145,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-hall-stereoraum.outsec",
    "controls": [
     {
      "id": "mix",

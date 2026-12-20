@@ -19,6 +19,7 @@
    "id": "tank",
    "title": "TANK",
    "cols": 2,
+   "schema": "fx-federtank.tank",
    "controls": [
     {
      "id": "mix",
@@ -47,6 +48,7 @@
    "id": "spring",
    "title": "SPRING",
    "cols": 3,
+   "schema": "fx-federtank.spring",
    "controls": [
     {
      "id": "spannung",

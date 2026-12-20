@@ -21,6 +21,7 @@
    "id": "ratesec",
    "title": "RATE",
    "cols": 2,
+   "schema": "fx-phaser-sync.ratesec",
    "controls": [
     {
      "id": "rmode",
@@ -68,6 +69,7 @@
    "id": "sweep",
    "title": "SWEEP",
    "cols": 2,
+   "schema": "fx-phaser-sync.sweep",
    "controls": [
     {
      "id": "low",
@@ -109,6 +111,7 @@
    "id": "tone",
    "title": "TONE",
    "cols": 1,
+   "schema": "fx-phaser-sync.tone",
    "controls": [
     {
      "id": "feedback",
@@ -126,6 +129,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-phaser-sync.outsec",
    "controls": [
     {
      "id": "mix",

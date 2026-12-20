@@ -1,0 +1,168 @@
+{
+ "machine": "fx-zerrstufe",
+ "schemas": {
+  "fx-zerrstufe.kern": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "drive": {
+     "label": "Drive",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DRIVE",
+     "note": "How hard the signal is pushed into the distortion; more drive adds harmonics and compression"
+    },
+    "sus": {
+     "label": "Sustain",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "SUSTAIN",
+     "note": "How long the distortion holds the note; more sustain compresses the tail and lets it ring"
+    },
+    "sag": {
+     "label": "Sag",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "SAG",
+     "note": "How much the supply sags under load; adds a soft compression and spitting on hard hits"
+    }
+   }
+  },
+  "fx-zerrstufe.zufuhr": {
+   "extends": "crush",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "odn": {
+     "label": "Octave down",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "OCTAVE DOWN",
+     "note": "Level of the octave-down voice fed into the drive; adds weight and a fuzzier low end"
+    },
+    "oup": {
+     "label": "Octave up",
+     "kind": "continuous",
+     "note": "Level of the octave-up voice fed into the drive; adds a ringing, harmonic top"
+    },
+    "grit": {
+     "label": "Grit",
+     "kind": "continuous",
+     "note": "Amount of gritty fuzz mixed into the drive; adds bite without changing the level much"
+    }
+   }
+  },
+  "fx-zerrstufe.ton": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "bass": {
+     "label": "Bass",
+     "kind": "continuous",
+     "note": "Low shelf of the tone stack; raise it for weight, cut it to clear the low end"
+    },
+    "mids": {
+     "label": "Mids",
+     "kind": "continuous",
+     "note": "Level of the mid band of the tone stack; cut it for a scooped sound"
+    },
+    "midf": {
+     "label": "Mids freq",
+     "kind": "continuous",
+     "note": "Centre frequency of the mid band of the tone stack"
+    },
+    "treb": {
+     "label": "Treble",
+     "kind": "continuous",
+     "note": "High shelf of the tone stack; raise it for presence and air"
+    }
+   }
+  },
+  "fx-zerrstufe.tor": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "gate": {
+     "label": "Gate",
+     "kind": "switch",
+     "note": "Switches the noise gate in; it shuts the stage between notes and cuts fuzz hiss"
+    },
+    "gatt": {
+     "label": "Attack",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Attack of the noise gate: Slow lets the start of a note through, Fast opens at once"
+    },
+    "thr": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "THRESHOLD",
+     "note": "Level the signal must reach to open the noise gate; raise it to cut more hiss"
+    }
+   }
+  },
+  "fx-zerrstufe.pegel": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "ein": {
+     "label": "In",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "IN",
+     "note": "Input level into the drive; keep it high enough to drive, low enough not to clip"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "aus": {
+     "label": "Out",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "OUT",
+     "note": "Output level of the drive stage; trim it to match the dry level"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "kern": {
+   "schema": "fx-zerrstufe.kern"
+  },
+  "zufuhr": {
+   "schema": "fx-zerrstufe.zufuhr"
+  },
+  "ton": {
+   "schema": "fx-zerrstufe.ton"
+  },
+  "tor": {
+   "schema": "fx-zerrstufe.tor"
+  },
+  "pegel": {
+   "schema": "fx-zerrstufe.pegel"
+  }
+ }
+}

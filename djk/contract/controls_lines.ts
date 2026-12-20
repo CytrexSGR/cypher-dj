@@ -25,6 +25,7 @@ export const SPUR_BK_SLOTS = 32;   // 16 until groove machines K5 (slots 17..32 
 export const BK_SEND_KANAELE: readonly string[] = ['fx/3', 'fx/4'];   // S14: the send returns that take a graph
 export const PLUG_HOSTS = 8;
 export const PLUG_KNOEPFE = 16;
+export const PLUGI_HOSTS = 2;   // ADR 052: the plugin instrument hosts arr1 and arr2 (WIRT_SLOTS of the project model)
 
 const r = (einheit: ZeilenEinheit, min: number, max: number, vorgabe: number, nurHand = false): Eintrag => ({ einheit, min, max, vorgabe, nurHand });
 const z = (pfad: string, kanal: string | null, e: Eintrag, alias?: true): Zeile => (alias ? { pfad, kanal, ...e, alias } : { pfad, kanal, ...e });
@@ -152,12 +153,15 @@ const BLOECKE: Record<string, Block> = {
   plug: function* () {   // plug/<h>/k<m>: knob m of effect host h, appended last as in the core table; 0..1, default 0
     for (const h of bis(PLUG_HOSTS)) for (const m of bis(PLUG_KNOEPFE)) yield z(`plug/${h}/k${m}`, null, r('linear', 0, 1, 0));
   },
+  plugi: function* () {   // plugi/<s>/k<m> (ADR 052): knob m of plugin instrument host s, appended at the very end of the core table; 0..1, default 0
+    for (const s of bis(PLUGI_HOSTS)) for (const m of bis(PLUG_KNOEPFE)) yield z(`plugi/${s}/k${m}`, null, r('linear', 0, 1, 0));
+  },
 };
 const REIHENFOLGE: Record<Ziel, readonly string[]> = {
   attrappe: ['stem', 'zugContainer', 'zugBus', 'global', 'spur', 'grp', 'ret', 'ins', 'bkContainer', 'bkStrom', 'kompStrom', 'bkSend', 'bkMaster',
-    'werkzeug', 'spektrum', 'plug'],
+    'werkzeug', 'spektrum', 'plug', 'plugi'],
   info: ['zugContainer', 'zugBus', 'stem', 'alias', 'global', 'spur', 'grp', 'ret', 'bkContainer', 'bkAlias', 'bkStrom', 'kompStrom', 'bkSend',
-    'bkMaster', 'bkSpur', 'werkzeug', 'spektrum', 'ins', 'plug'],
+    'bkMaster', 'bkSpur', 'werkzeug', 'spektrum', 'ins', 'plug', 'plugi'],
 };
 
 /** All rows of one mirror in its insertion order. `ins` are the insert rows of that mirror's generated file. */

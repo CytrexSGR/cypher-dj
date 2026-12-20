@@ -19,6 +19,7 @@
    "id": "shim",
    "title": "SHIMMER",
    "cols": 2,
+   "schema": "fx-shimmer.shim",
    "controls": [
     {
      "id": "shift",
@@ -67,6 +68,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-shimmer.outsec",
    "controls": [
     {
      "id": "mix",

@@ -23,6 +23,8 @@ import { bindeDock } from './dock.js';
 import { bindeExport } from './export.js';
 import { bindeZuSeq } from './zu_seq.js';
 import { bindeMaschine } from './machine.js';
+import { bindeStart } from './start.js';
+import { bindeKrume } from './crumb.js';
 import { bindeAnalyse } from './analysis.js';
 import { bindeKlangRunde } from './sound_runde.js';
 import { bindeMixRunde } from './mix_runde.js';
@@ -43,13 +45,14 @@ export const istModul = (p) => p?.werkbank?.schema === 1;
 
 // The order is the contract (D15): top bar, shelf, tracks, notes, sound plumbing (panel source, faces, cut strip), the cut/kit dialog, the windows, the dock.
 // EXPORT, then TO SEQ DECK, then TO DECK (machine), then ANALYZE, then FIND SOUND, then the SHELF button append their controls to the top bar in this order (the dock and the windows use what sound.js puts on ctx).
-const BINDER = [bindeKopf, bindeRegal, bindeSpuren, bindeRaster, bindeKlang, bindeSchnittKit, bindeFenster, bindeDock, bindeExport, bindeZuSeq, bindeMaschine, bindeAnalyse, bindeKlangRunde, bindeMixRunde, bindeRegalSchublade, bindeJam];
+const BINDER = [bindeKopf, bindeRegal, bindeSpuren, bindeRaster, bindeKlang, bindeSchnittKit, bindeFenster, bindeDock, bindeExport, bindeZuSeq, bindeMaschine, bindeAnalyse, bindeKlangRunde, bindeMixRunde, bindeRegalSchublade, bindeJam, bindeStart, bindeKrume];
 
 const GERUEST = `
 <div class="w-kopf" data-w="kopf" role="toolbar" aria-label="Workbench"></div>
 <div class="w-pan w-spuren" data-w="spuren" aria-label="Tracks"></div>
 <div class="w-pan w-jam" data-w="jam-feld" aria-label="Pattern" hidden></div>
 <div class="w-pan w-maschine" data-w="maschine" aria-label="Machine" hidden></div>
+<div class="w-pan w-start" data-w="start" aria-label="First step" hidden></div>
 <div class="w-pan w-noten" data-w="noten" aria-label="Notes"></div>
 <div class="w-pan w-dock" data-w="dock" aria-label="Device dock"></div>
 <div class="w-klang" data-w="klang" aria-label="Sound" hidden></div>

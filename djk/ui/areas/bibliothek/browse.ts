@@ -17,7 +17,7 @@ import { Katalog, KatalogFehler, KATALOG_TYPEN, SORT_VORGABE, SEITE_VORGABE, SEI
 import { ERREICHBAR_TTL_MS, quellenLage } from '../../erreichbar.ts';
 import { leseWurzeln } from '../../sampler/file.ts';
 import { vorbereitQuelle } from '../../vorbereit_source.ts';
-import { VorhoerFehler } from '../../prelisten.ts';
+import { VorhoerFehler, taktZiel } from '../../prelisten.ts';
 import { Mediathek, Vorbereiter, MediathekFehler, KLANG_TYPEN, type KlangTreffer, bestandIds, parseBpm, parseLimit } from '../../media_library.ts';
 import { leseMusterStand } from '../../../generator/src/pattern_state.mjs';
 import { leseBestand, istOffenesDeck } from '../../server_kopf.ts';
@@ -258,8 +258,14 @@ export async function vorhoerenAus(this: Oberflaeche, d: Record<string, unknown>
     if (!z) throw new KatalogFehler(404, 'unbekannt');
     if (z.schutz === 'ableton') throw new KatalogFehler(409, 'nur_live');
     if (!z.pfad || !fs.existsSync(z.pfad)) throw new KatalogFehler(409, 'datei_fehlt');
-    await this.vorhoeren.spiele({ pfad: z.pfad, typ: z.typ, sha: z.sha, bpm: z.bpm });
-    this.json(a, 200, { ok: true, ...(await this.vorhoeren.stand()) });
+    // B5: im_takt starts the preview on the next bar line of the core clock (no clock: at once, im_takt null)
+    if (d.im_takt !== undefined && typeof d.im_takt !== 'boolean') return this.json(a, 400, { fehler: 'im_takt' });
+    const jetztNs = (): number => Number(process.hrtime.bigint());   // libuv's hrtime is CLOCK_MONOTONIC, the core's mono_ns clock
+    const uhr = (): { beat: number; bpm: number; mono_ns: number } | null => this.kern.uhr as unknown as { beat: number; bpm: number; mono_ns: number } | null;
+    const ziel = d.im_takt === true ? () => taktZiel(uhr(), this.proTakt(), jetztNs()) : undefined;
+    const r = await this.vorhoeren.spiele({ pfad: z.pfad, typ: z.typ, sha: z.sha, bpm: z.bpm }, undefined, ziel);
+    const imTakt = d.im_takt === true ? { im_takt: r.ziel_ns === null ? null : { in_ms: Math.max(0, Math.round((r.ziel_ns - jetztNs()) / 1e6)) } } : {};
+    this.json(a, 200, { ok: true, ...(await this.vorhoeren.stand()), ...imTakt });
   } catch (e) {
     if (e instanceof VorhoerFehler) return this.json(a, e.code, { fehler: e.fehler });
     this.katalogFehler(e, a);

@@ -7,6 +7,7 @@ import { GRAPH_NAME, ladePanel, panelOrdner, graphenOrdner, type PanelAntwort } 
 import type { BereichKontext } from '../../http/router.ts';
 import { wertAlsText } from '../../public/value_text.js';
 import { graphUndKnopf } from './beschriftung.ts';
+import { pluginStelle, pluginText } from './plugin_stellen.ts';
 import { autoPanel, parameterTabelle } from '../../devices_parameter.ts';
 
 type Steuerung = Record<string, unknown>;
@@ -70,6 +71,8 @@ export function knopfText(graph: string, knopf: string, wert: number | undefined
  *  `wertVon(pfad)` gives the value of another knob of the same device (a path of the same shape): the LFO rate prints a division name while its sync switch is on, as the STACK page does. */
 export function zuordnungsText(ctx: Pick<BereichKontext, 'baukasten' | 'projekt'>, pfad: string, wert: number | undefined, ordner?: string, wertVon?: (pfad: string) => number | undefined): string | undefined {
   if (wert === undefined) return undefined;
+  const ps = pluginStelle(pfad);   // a knob row of a plugin stage: the position as the plugin's parameter prints it (ADR 049)
+  if (ps) return ps.lesung ? pluginText(ps.lesung, wert) : undefined;
   const gk = graphUndKnopf(ctx, pfad);
   const nachbar = wertVon ? (param: string) => wertVon(pfad.replace(/\/bk\/\d+$/, `/bk/${param.slice(1)}`)) : null;
   return gk ? knopfText(gk.graph, gk.knopf, wert, ordner, nachbar) : undefined;

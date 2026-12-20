@@ -1,0 +1,139 @@
+{
+ "machine": "fx-eq-kerb",
+ "schemas": {
+  "fx-eq-kerb.lowcut": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lowcut": {
+     "label": "Freq",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "LOW FREQ",
+     "note": "Rolls the lows off below this frequency; raise it to keep the bottom of the mix clear"
+    }
+   }
+  },
+  "fx-eq-kerb.b1": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b1_f": {
+     "label": "Freq",
+     "kind": "continuous",
+     "note": "Centre or corner frequency of this band; low values act on the body, high values on the air"
+    },
+    "b1_fine": {
+     "label": "Fine",
+     "kind": "continuous",
+     "note": "Fine trim in small steps; use it to line a value up after the coarse setting"
+    },
+    "b1_depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "note": "How far the modulation moves the sound; zero is static, high values sweep widely"
+    },
+    "b1_width": {
+     "label": "Width",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Stereo width of the effect; zero is mono, high values are wide"
+    },
+    "b1_in": {
+     "label": "In",
+     "kind": "switch",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "b1_type": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Type of this stage; each setting changes the character of the effect"
+    }
+   }
+  },
+  "fx-eq-kerb.highcut": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "highcut": {
+     "label": "Freq",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "FREQ",
+     "note": "Rolls the highs off above this frequency; lower it for a darker result"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "lowcut": {
+   "schema": "fx-eq-kerb.lowcut"
+  },
+  "b1": {
+   "schema": "fx-eq-kerb.b1",
+   "override": {
+    "b1_f": {
+     "role": "play",
+     "prio": 4,
+     "short": "FREQ 1"
+    },
+    "b1_fine": {
+     "role": "play",
+     "prio": 7,
+     "short": "FINE 1"
+    },
+    "b1_depth": {
+     "role": "play",
+     "prio": 1,
+     "short": "DEPTH 1"
+    }
+   }
+  },
+  "b2": {
+   "schema": "fx-eq-kerb.b1",
+   "override": {
+    "b1_f": {
+     "knob": "b2_f",
+     "role": "play",
+     "prio": 5,
+     "short": "FREQ 2"
+    },
+    "b1_fine": {
+     "knob": "b2_fine",
+     "role": "play",
+     "prio": 8,
+     "short": "FINE 2"
+    },
+    "b1_depth": {
+     "knob": "b2_depth",
+     "role": "play",
+     "prio": 2,
+     "short": "DEPTH 2"
+    },
+    "b1_width": {
+     "knob": "b2_width"
+    },
+    "b1_in": {
+     "knob": "b2_in"
+    },
+    "b1_type": {
+     "knob": "b2_type"
+    }
+   }
+  },
+  "highcut": {
+   "schema": "fx-eq-kerb.highcut"
+  }
+ }
+}

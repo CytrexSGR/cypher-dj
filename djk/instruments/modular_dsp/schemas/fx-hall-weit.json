@@ -1,0 +1,149 @@
+{
+ "machine": "fx-hall-weit",
+ "schemas": {
+  "fx-hall-weit.raum": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    },
+    "size": {
+     "label": "Size",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "SIZE",
+     "note": "Size of the room; small is a booth, large is a hall"
+    },
+    "pre": {
+     "label": "Predelay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "PREDELAY",
+     "note": "Gap between the dry sound and the start of the tail; a little keeps the source in front of the room"
+    }
+   }
+  },
+  "fx-hall-weit.ton": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "low": {
+     "label": "Low",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "LOW",
+     "note": "Level of the lows of the tail; cut them to keep the bass clear"
+    },
+    "high": {
+     "label": "High",
+     "kind": "continuous",
+     "note": "Level of the highs of the tail; cut them for a darker space"
+    },
+    "res": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    }
+   }
+  },
+  "fx-hall-weit.fahne": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Mod depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "MOD DEPTH",
+     "note": "How far the modulation moves the tail or the delay time; adds slow, lush movement"
+    },
+    "rate": {
+     "label": "Mod rate",
+     "kind": "continuous",
+     "note": "Speed of the modulation of the tail; slow is a gentle drift, fast is a chorus-like shimmer"
+    },
+    "fb": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  },
+  "fx-hall-weit.halt": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "freeze": {
+     "label": "Freeze",
+     "kind": "switch",
+     "role": "play",
+     "prio": 9,
+     "short": "FREEZE",
+     "note": "Holds the tail so it rings on endlessly; release it to let it decay"
+    },
+    "kill": {
+     "label": "Kill",
+     "kind": "switch",
+     "note": "Cuts the input into the tail so the reverb rings out without new sound"
+    }
+   }
+  },
+  "fx-hall-weit.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "raum": {
+   "schema": "fx-hall-weit.raum"
+  },
+  "ton": {
+   "schema": "fx-hall-weit.ton"
+  },
+  "fahne": {
+   "schema": "fx-hall-weit.fahne"
+  },
+  "halt": {
+   "schema": "fx-hall-weit.halt"
+  },
+  "outsec": {
+   "schema": "fx-hall-weit.outsec"
+  }
+ }
+}

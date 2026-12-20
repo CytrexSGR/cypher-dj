@@ -7,6 +7,7 @@ import { datumText } from './format_text.js';
 import { LOOPDECKS } from './curves.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { ladeInDeck } from './loopdeck/view.js';
+import { baueSwapKnopf } from './swap_view.js';
 import { quelleZiehbar } from './loopdeck/drag.js';
 import { oneshotZiehbar } from './rack/rack_storage.js';
 import { instanzen } from './instanzen.js';
@@ -110,6 +111,7 @@ function loopBoxKnoepfe(td, t) {
     b.addEventListener('click', (e) => { e.stopPropagation(); loopInDeck(t, n); });
     sp.append(b);
   }
+  if (t.typ === 'loop' && s.aktiv) baueSwapKnopf(sp, t);
   if (s.grund) sp.append(el('span', 'loopbox-grund', s.grund));
   td.append(sp);
 }

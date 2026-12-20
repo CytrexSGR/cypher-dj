@@ -1,0 +1,77 @@
+{
+ "machine": "fx-fdn",
+ "schemas": {
+  "fx-fdn.raum": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    },
+    "size": {
+     "label": "Size",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "SIZE",
+     "note": "Size of the room; small is a booth, large is a hall"
+    },
+    "damp": {
+     "label": "Damp",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "DAMP",
+     "note": "Rolls the highs off the tail as it decays; more damping sounds darker and softer"
+    },
+    "mod": {
+     "label": "Mod",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "MOD",
+     "note": "Amount of modulation of the tail; adds slow movement that keeps the reverb from sounding static"
+    },
+    "predelay": {
+     "label": "Predelay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "PREDELAY",
+     "note": "Gap between the dry sound and the start of the tail; a little keeps the source in front of the room"
+    }
+   }
+  },
+  "fx-fdn.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "raum": {
+   "schema": "fx-fdn.raum"
+  },
+  "outsec": {
+   "schema": "fx-fdn.outsec"
+  }
+ }
+}

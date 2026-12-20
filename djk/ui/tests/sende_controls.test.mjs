@@ -75,6 +75,7 @@ test('arrangement and unknown paths', () => {
   assert.equal(reglerInfo('grp/2/fader').name, 'Group 2 · Fader');
   assert.equal(reglerInfo('ret/1/hall/an').schalter, true);
   assert.equal(reglerInfo('plug/2/k5').name, 'Plugin 2 · Knob 5');
+  assert.equal(reglerInfo('plugi/2/k5').name, 'Plugin instrument 2 · Knob 5');
   assert.equal(reglerInfo('unsinn/x'), null);
   assert.equal(reglerInfo(null), null);
 });

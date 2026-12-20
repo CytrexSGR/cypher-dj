@@ -1,0 +1,154 @@
+{
+ "machine": "fx-taps",
+ "schemas": {
+  "fx-taps.taps": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "taps": {
+     "label": "Taps",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "TAPS",
+     "note": "Number of taps; more taps give a denser pattern of repeats"
+    },
+    "laenge": {
+     "label": "Length",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "LENGTH",
+     "note": "Total length of the tap pattern; longer spreads the repeats over more time"
+    },
+    "pre": {
+     "label": "Pre-delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "PRE-DELAY",
+     "note": "Gap before the first tap; a little keeps the source in front of the repeats"
+    }
+   }
+  },
+  "fx-taps.shape": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "spread": {
+     "label": "Spread",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "SPREAD",
+     "note": "How far the voices or taps are spread across the stereo field or in time"
+    },
+    "taper": {
+     "label": "Taper",
+     "kind": "continuous",
+     "note": "How the level of the taps falls off; a steep taper fades quickly, a flat one stays even"
+    },
+    "width": {
+     "label": "Width",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "WIDTH",
+     "note": "Stereo width of the taps; zero is mono, high values are wide"
+    }
+   }
+  },
+  "fx-taps.color": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "tone": {
+     "label": "Tone",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "TONE",
+     "note": "Tone of the taps, from dark to bright; trims how much high end the repeats keep"
+    },
+    "slurm": {
+     "label": "Slurm",
+     "kind": "continuous",
+     "note": "Smears the repeats into each other; adds a blurred, soft-focus colour"
+    }
+   }
+  },
+  "fx-taps.chop": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mode": {
+     "label": "Mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "role": "play",
+     "prio": 9,
+     "short": "MODE",
+     "note": "Shape of the chop that cuts the taps: off, a wave shape, random, swell or trigger"
+    },
+    "zeit": {
+     "label": "Time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "TIME",
+     "note": "Speed of the chop; sets how fast the taps are cut"
+    },
+    "sync": {
+     "label": "Tempo sync",
+     "kind": "switch",
+     "role": "play",
+     "prio": 10,
+     "short": "TEMPO SYNC",
+     "note": "Locks the chop to the tempo, or lets it run free"
+    }
+   }
+  },
+  "fx-taps.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "taps": {
+   "schema": "fx-taps.taps"
+  },
+  "shape": {
+   "schema": "fx-taps.shape"
+  },
+  "color": {
+   "schema": "fx-taps.color"
+  },
+  "chop": {
+   "schema": "fx-taps.chop"
+  },
+  "outsec": {
+   "schema": "fx-taps.outsec"
+  }
+ }
+}

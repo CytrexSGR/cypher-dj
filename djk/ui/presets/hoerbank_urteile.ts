@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { schreibeAtomar } from '../atomar.ts';
 import { nimmSperre, SperreBelegt } from '../lock.ts';
-import { PresetFehler, PRESET_ID, type Preset } from './model.ts';
+import { PresetFehler, type Preset } from './model.ts';
+import { BANK_ID } from './preset_id.ts';
 import { kanonisch, sha256 } from './vocabulary.ts';
 
 export const URTEILE = ['behalten', 'ueberarbeiten', 'verwerfen'] as const;
@@ -48,7 +49,7 @@ export class HoerbankUrteile {
     if (j !== null && typeof j === 'object' && !Array.isArray(j)) {
       for (const [id, e] of Object.entries(j as Record<string, unknown>)) {
         const z = e as Partial<UrteilEintrag> | null;
-        if (!PRESET_ID.test(id) || z === null || typeof z !== 'object' || !istUrteil(z.urteil)) continue;   // a foreign or damaged entry is skipped, never repaired
+        if (!BANK_ID.test(id) || z === null || typeof z !== 'object' || !istUrteil(z.urteil)) continue;   // a foreign or damaged entry is skipped, never repaired
         inhalt[id] = { urteil: z.urteil, notiz: typeof z.notiz === 'string' ? z.notiz : '', wann: typeof z.wann === 'string' ? z.wann : '', klang_hash: typeof z.klang_hash === 'string' ? z.klang_hash : '' };
       }
     }
@@ -80,7 +81,7 @@ export class HoerbankUrteile {
   roh(id: string): UrteilEintrag | null { return this.lade()[id] ?? null; }
 
   setze(id: string, klang: string, urteil: Urteil, notiz: string): UrteilEintrag {
-    if (!PRESET_ID.test(id)) throw new PresetFehler(400, 'preset_id_ungueltig');
+    if (!BANK_ID.test(id)) throw new PresetFehler(400, 'preset_id_ungueltig');
     if (!istUrteil(urteil)) throw new PresetFehler(400, 'urteil_ungueltig');
     if (typeof notiz !== 'string' || notiz.length > NOTIZ_MAX) throw new PresetFehler(400, 'notiz_ungueltig');
     const e: UrteilEintrag = { urteil, notiz: notiz.trim(), wann: this.jetzt().toISOString(), klang_hash: klang };

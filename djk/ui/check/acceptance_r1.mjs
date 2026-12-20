@@ -19,10 +19,11 @@
 //   I08       Regress: eine armierte Audio-Spur, die in eine Gruppe geht, nimmt einen Strudel-Strom auf: Take frames > 0, luecken 0, Spitze der Datei > -40 dBFS; Negativ-Kontrolle: Stille liefert Spitze 0 und gilt als nicht bestanden
 //
 // Punkte Slice 2 (--teil 2; jeder Export wartet SETTLE_MS, Nachzug N8):
-//   AK17 live  Null-Test des Produktions-Exports gegen den Ring-Mitschnitt (Verfahren A7: cypherdj-mitschnitt, cypherdj-render --abgriff, cypherdj-nulltest aus --bau). Nachzug N7: erz/4 ist nur im Betrag
-//              neutral (der LR8-Isolator dreht die Phase), darum ist die Referenz des Produktions-Abgriffs der Abgriff durch den Isolator (--iso-ref, cypherdj::dsp::Isolator, Gains 1,0, frisch ab Renderbeginn):
-//              Rest < -90 dBFS, Selbstprüfung (um 1 Sample verschoben) rot, Phase live = Render; der Set-Export bestanden ohne Isolator. Gegenprobe: der Abgriff OHNE Isolator ist nie null (rot, Rest über -90).
-//   AK17 Fehlerfall  heißes Material (der Set-Limiter greift): der Set-Export bleibt bestanden, der Produktions-Export mit Isolator wird rot (Rest = Eingriff des Limiters), limiter_db_max > 0.
+//   AK17 live  Null-Test des Produktions-Exports gegen den Ring-Mitschnitt (Verfahren A7: cypherdj-mitschnitt, cypherdj-render --abgriff, cypherdj-nulltest aus --bau). follow-up N7: erz/4 was neutral
+//              in magnitude only (the LR8 isolator turned the phase). Since the isolator bypass in the channel strip (f1531d6f7, 50381c15f: with EQ neutral and kill 0 the output is the input, bit for bit) the reference
+//              of the production tap is the tap itself: residual < -90 dBFS, self-check (shifted by 1 sample) red, phase live = render; the set export likewise. Counter-check: the tap THROUGH the
+//              isolator (--iso-ref, cypherdj::dsp::Isolator, gains 1,0) is never null (red, residual above -90), because the ring master is no longer turned at neutral controls.
+//   AK17 failure case  hot material (the set limiter engages): the set export stays passed, the production export turns red (residual = the limiter's action), limiter_db_max > 0.
 //   AK18       Export mit abgriff: produktion liefert ueber_decke true und spitze_db > -1, set ueber_decke false und spitze_db <= -0,9 (Limiter hat eingegriffen: limiter_db_max > 0); ohne Angabe = produktion;
 //              ungültiger abgriff -> 400 argument_ungueltig; leises Material: ueber_decke false, limiter_db_max 0 (Negativ-Kontrolle). Reicht das Material die Decke nicht, ist der Punkt ungültig (nicht bestanden).
 //   AK19       Transport 3 s, SSE /strom: bei heißem Material mindestens ein /zustand/arr mit limiter_db < -0,5; bei leisem keines (und das Feld kommt an: Positivprobe)
@@ -510,9 +511,9 @@ async function nullLive(kz, bpm, beats, sekunden) {
     fs.writeFileSync(path.join(dir, `nulltest-${name}.json`), `${r.out}${r.err}rc=${r.rc}\n`);
     return { rc: r.rc, j: jsonZeile(r.out), err: r.err.trim() };
   };
-  const vPI = await vergleich('produktion-isolator', path.join(dir, 'w', 'p_iso.wav'), p.j);
+  const vPI = await vergleich('produktion-isolator', path.join(dir, 'w', 'p_iso.wav'), p.j);   // counter-check N7: the tap through the all-pass is never null since the bypass
   const vS = await vergleich('set', path.join(dir, 'w', 's.wav'), s.j);
-  const vPR = await vergleich('produktion-roh', path.join(dir, 'w', 'p.wav'), p.j);   // Gegenprobe N7: ohne Isolator nie null
+  const vPR = await vergleich('produktion-roh', path.join(dir, 'w', 'p.wav'), p.j);   // the tap itself: null at neutral controls (the strip bypasses the isolator)
   return { dir, nr, live, ursprung, p: p.j, s: s.j, vPI, vS, vPR, limiterMin, arrN: arrM.length };
 }
 
@@ -561,14 +562,14 @@ async function lauf2() {
     if (!leise || !ISO_REF) throw new Fehl('ohne Projekt oder Isolator-Referenz nicht ausgeführt');
     const sek = Math.ceil((16 * 60) / bpm) + 4;
     let a = await nullLive('ak17-live-leise', bpm, 16, sek);
-    for (let v = 2; v <= 3 && a.vPI?.j?.urteil === 'ungueltig'; v++) { info(`AK17 live: Versuch ${v - 1} ungültig (${a.vPI.j.ursache}), noch einmal`); a = await nullLive(`ak17-live-leise-v${v}`, bpm, 16, sek); }
+    for (let v = 2; v <= 3 && a.vPR?.j?.urteil === 'ungueltig'; v++) { info(`AK17 live: attempt ${v - 1} invalid (${a.vPR.j.ursache}), once more`); a = await nullLive(`ak17-live-leise-v${v}`, bpm, 16, sek); }
     if (a.ungueltig) throw new Fehl(`AK17 live ungültig, nicht bestanden: ${a.ungueltig}`);
-    notiere('AK17 live: Produktions-Export (durch den Isolator von erz/4, Nachzug N7) gegen den Ring-Mitschnitt: bestanden, Rest < -90 dBFS, Selbstprüfung rot, Phase live = Render',
-      a.vPI.j?.urteil === 'bestanden' && a.vPI.j.rest_db < -90 && a.vPI.j.verschoben_db > -90 && a.vPI.j.phase_live === a.vPI.j.phase_render && a.vPI.j.signal_db > -60, `${nl(a.vPI)}; Render ${a.p.abgriff}, Spitze ${fmt(a.p.spitze_db)} dBFS, Vorhalt ${a.p.vorhalt}`);
+    notiere('AK17 live: production export (the isolator of erz/4 is bypassed at neutral controls, follow-up N7) against the ring capture: passed, residual < -90 dBFS, self-check red, phase live = render',
+      a.vPR.j?.urteil === 'bestanden' && a.vPR.j.rest_db < -90 && a.vPR.j.verschoben_db > -90 && a.vPR.j.phase_live === a.vPR.j.phase_render && a.vPR.j.signal_db > -60, `${nl(a.vPR)}; Render ${a.p.abgriff}, Spitze ${fmt(a.p.spitze_db)} dBFS, Vorhalt ${a.p.vorhalt}`);
     notiere('AK17 live: Set-Export gegen den Ring-Mitschnitt: bestanden (Rest < -90 dBFS, Selbstprüfung rot)',
       a.vS.j?.urteil === 'bestanden' && a.vS.j.rest_db < -90 && a.vS.j.verschoben_db > -90 && a.vS.j.phase_live === a.vS.j.phase_render, `${nl(a.vS)}; Render ${a.s.abgriff}, Spitze ${fmt(a.s.spitze_db)} dBFS`);
-    notiere('AK17 live Gegenprobe (Nachzug N7): der Produktions-Abgriff OHNE Isolator ist nie null (rot, Rest über -90 dBFS)',
-      a.vPR.j?.urteil === 'rot' && a.vPR.j.rest_db > -90, nl(a.vPR));
+    notiere('AK17 live counter-check (follow-up N7): the production tap THROUGH the isolator is never null (red, residual above -90 dBFS), the ring master is not turned at neutral controls',
+      a.vPI.j?.urteil === 'rot' && a.vPI.j.rest_db > -90, nl(a.vPI));
     notiere('AK17 live: leises Material, der Set-Limiter greift nicht ein (limiter_db_max beider Renders <= 0,05, Strom ohne limiter_db < -0,5)',
       a.p.ueber_decke === false && a.s.ueber_decke === false && a.p.limiter_db_max <= 0.05 && a.s.limiter_db_max <= 0.05 && a.arrN > 0 && a.limiterMin > -0.5,
       `limiter_db_max produktion ${a.p.limiter_db_max}, set ${a.s.limiter_db_max}; ${a.arrN} /zustand/arr mit limiter_db im Mitschnitt-Strom, kleinster Wert ${a.limiterMin}`);
@@ -629,8 +630,8 @@ async function lauf2() {
     const a = await nullLive('ak17-fehlerfall-heiss', bpm, 8, Math.ceil((8 * 60) / bpm) + 5);
     if (a.ungueltig) throw new Fehl(`AK17 Fehlerfall ungültig, nicht bestanden: ${a.ungueltig}`);
     notiere('AK17 Fehlerfall (Set-Limiter greift): der Set-Export bleibt bestanden', a.vS.j?.urteil === 'bestanden' && a.vS.j.rest_db < -90 && a.vS.j.phase_live === a.vS.j.phase_render, `${nl(a.vS)}; limiter_db_max set ${a.s.limiter_db_max}`);
-    notiere('AK17 Fehlerfall (Set-Limiter greift): der Produktions-Export mit Isolator wird rot (Rest = Eingriff des Limiters), limiter_db_max > 0, ueber_decke true',
-      a.vPI.j?.urteil === 'rot' && a.vPI.j.rest_db > -90 && a.p.limiter_db_max > 0 && a.p.ueber_decke === true, `${nl(a.vPI)}; limiter_db_max produktion ${a.p.limiter_db_max}, ueber_decke ${a.p.ueber_decke}, Spitze ${fmt(a.p.spitze_db)} dBFS`);
+    notiere('AK17 failure case (set limiter engages): the production export turns red (residual = the limiter\'s action), limiter_db_max > 0, ueber_decke true',
+      a.vPR.j?.urteil === 'rot' && a.vPR.j.rest_db > -90 && a.p.limiter_db_max > 0 && a.p.ueber_decke === true, `${nl(a.vPR)}; limiter_db_max produktion ${a.p.limiter_db_max}, ueber_decke ${a.p.ueber_decke}, Spitze ${fmt(a.p.spitze_db)} dBFS`);
     notiere('AK19 im Mitschnitt-Lauf: der Kern meldete limiter_db < -0,5', a.limiterMin !== null && a.limiterMin < -0.5, `${a.arrN} /zustand/arr mit limiter_db, kleinster Wert ${a.limiterMin}`);
   });
   await abschnitt('AK19 heiß', async () => {

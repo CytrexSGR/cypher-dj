@@ -24,6 +24,7 @@
    "id": "chorussec",
    "title": "CHORUS",
    "cols": 3,
+   "schema": "fx-chor-drei.chorussec",
    "controls": [
     {
      "id": "mix",
@@ -75,6 +76,7 @@
    "id": "voicesec",
    "title": "VOICES",
    "cols": 3,
+   "schema": "fx-chor-drei.voicesec",
    "controls": [
     {
      "id": "dl",
@@ -112,6 +114,7 @@
    "id": "detunesec",
    "title": "DETUNE",
    "cols": 3,
+   "schema": "fx-chor-drei.detunesec",
    "controls": [
     {
      "id": "dmix",
@@ -157,6 +160,7 @@
    "id": "envsec",
    "title": "ENVELOPE",
    "cols": 2,
+   "schema": "fx-chor-drei.envsec",
    "controls": [
     {
      "id": "envmix",
@@ -184,6 +188,7 @@
    "id": "tonesec",
    "title": "TONE",
    "cols": 2,
+   "schema": "fx-chor-drei.tonesec",
    "controls": [
     {
      "id": "tone",

@@ -337,3 +337,22 @@ test('two machine writes without gruppe_id make two groups; the second name carr
   const namen = z.zugang.offen().projekt.gruppen.map((g) => g.name);
   assert.equal(new Set(namen).size, namen.length);
 });
+
+test('to deck with ersetzen: the machine of an occupied place goes in the same undo step (boxed with its patterns); without it platz_belegt', async (t) => {
+  const z = await aufbau(t);
+  const slug = z.modulDatei('Hats', { 1: vier(36) });
+  await z.neu(2);
+  await z.zelle(2, 1, 1);
+  const alt = z.bereich.stand().j[2].gruppe_id;
+  assert.equal(fehler(await z.bereich.modul({ slug, platz: 2 }, 'andreas')), 'platz_belegt');
+  assert.equal(fehler(await z.bereich.modul({ slug, platz: 2, ersetzen: 1 }, 'andreas')), 'argument_ungueltig');
+  const n0 = z.schritte();
+  const a = await z.bereich.modul({ slug, platz: 2, ersetzen: true }, 'andreas');
+  assert.equal(a.code, 200, JSON.stringify(a.j));
+  assert.equal(z.schritte(), n0 + 1, 'one undo step for the swap');
+  assert.notEqual(z.bereich.stand().j[2].gruppe_id, alt);
+  assert.ok(!z.projekt().gruppen.some((g) => g.id === alt), 'the old machine is removed, not parked');
+  assert.equal(z.bereich.boxen().j.boxen.filter((b) => /\(removed\)$/.test(b.name)).length, 1, 'its patterns are kept in a box');
+  assert.equal((await z.s.umkehr('undo', { rev: z.projekt().rev }, 'andreas')).code, 200);
+  assert.equal(z.bereich.stand().j[2].gruppe_id, alt, 'one undo brings the old machine back');
+});

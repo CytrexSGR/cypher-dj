@@ -23,3 +23,9 @@ export function rasterArg(x: unknown): MaschinenRaster {
   if (typeof x !== 'string' || !RASTER_NAMEN.includes(x)) return ungueltig(`raster: one of ${RASTER_NAMEN.join(' ')} expected`);
   return x as MaschinenRaster;
 }
+// `ersetzen`: the new machine takes the place of the one that sits there now, both in one undo step (absent = false)
+export function ersetzenArg(d: Record<string, unknown>): boolean {
+  if (d.ersetzen === undefined) return false;
+  if (typeof d.ersetzen !== 'boolean') return ungueltig('ersetzen: true or false expected');
+  return d.ersetzen;
+}

@@ -152,9 +152,9 @@ def test_the_fx_echo_description_says_what_each_element_is():
 def test_the_auditor_audits_every_panel_with_schemas_and_reports_the_others_as_info():
     f = ea.audit_generisch()
     mit = {x["voice"] for x in f if x["code"] == "SCHEMA_PANEL"}
-    assert "fx-echo" in mit and "rawline-stimme" not in mit, "the three voices have their own, stricter audit"
+    assert "fx-echo" in mit and "fx-delay-sync" in mit and "rawline-stimme" not in mit, "the three voices have their own, stricter audit"
     ohne = {x["voice"] for x in f if x["code"] == "NO_SCHEMA"}
-    assert "fx-delay-sync" in ohne and "fx-echo" not in ohne
+    assert "synth-mono" in ohne and "fx-echo" not in ohne and not [g for g in ohne if g.startswith("fx-")], "every effect panel is described (ADR 051)"
     assert all(x["klasse"] == "info" for x in f if x["code"] in ("NO_SCHEMA", "SCHEMA_PANEL"))
     assert [x for x in f if x["klasse"] == "contradiction"] == []
 

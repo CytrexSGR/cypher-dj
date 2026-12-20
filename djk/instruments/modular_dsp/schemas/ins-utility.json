@@ -1,0 +1,66 @@
+{
+ "machine": "ins-utility",
+ "schemas": {
+  "ins-utility.stereo": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "breite": {
+     "label": "Width",
+     "kind": "continuous",
+     "note": "Stereo width: 0 is mono, 1 leaves it as it is, above 1 widens it",
+     "role": "play",
+     "prio": 1,
+     "short": "Width"
+    },
+    "mono_unter": {
+     "label": "Mono below",
+     "kind": "continuous",
+     "note": "Frequency below which the sound is made mono; keeps the bass solid in the middle",
+     "role": "play",
+     "prio": 2,
+     "short": "Mono below"
+    },
+    "balance": {
+     "label": "Balance",
+     "kind": "continuous",
+     "note": "Shifts the level between left and right; centre leaves it alone",
+     "role": "play",
+     "prio": 3,
+     "short": "Balance"
+    }
+   }
+  },
+  "ins-utility.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    },
+    "gain": {
+     "label": "Gain",
+     "kind": "continuous",
+     "note": "Level change of the whole strip before the next stage; use it to match levels between stages",
+     "role": "play",
+     "prio": 4,
+     "short": "Gain"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "stereo": {
+   "schema": "ins-utility.stereo"
+  },
+  "out": {
+   "schema": "ins-utility.out"
+  }
+ }
+}

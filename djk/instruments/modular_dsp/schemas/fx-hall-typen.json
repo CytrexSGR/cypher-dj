@@ -1,0 +1,294 @@
+{
+ "machine": "fx-hall-typen",
+ "schemas": {
+  "fx-hall-typen.typ": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "fam": {
+     "label": "Type",
+     "kind": "stages",
+     "display": "select",
+     "steps": 5,
+     "role": "play",
+     "prio": 9,
+     "short": "TYPE",
+     "note": "Family of the room: Hall, Chamber, Room, Plate or Ambience; the first thing to choose"
+    },
+    "var": {
+     "label": "Variant",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Picks one of the two rooms of the family"
+    }
+   }
+  },
+  "fx-hall-typen.raum": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "decay": {
+     "label": "Decay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DECAY",
+     "note": "How long the tail rings out; short is a tight space, long is a wash"
+    },
+    "size": {
+     "label": "Room Size",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "ROOM SIZE",
+     "note": "Size of the simulated room; small is a booth, large is a hall"
+    },
+    "gl": {
+     "label": "Glide",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "GLIDE",
+     "note": "Glide time between two settings of the room, so changes do not click"
+    },
+    "pre": {
+     "label": "Predelay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "PREDELAY",
+     "note": "Gap between the dry sound and the start of the tail; a little keeps the source in front of the room"
+    },
+    "dif": {
+     "label": "Diffusion",
+     "kind": "continuous",
+     "note": "How smeared the early reflections are; high is a smooth cloud, low keeps single, audible echoes"
+    },
+    "egk": {
+     "label": "Early Level",
+     "kind": "continuous",
+     "note": "Level of the early reflections; raise it for a closer, more defined room"
+    },
+    "tgk": {
+     "label": "Tail Level",
+     "kind": "continuous",
+     "note": "Level of the reverb tail against the early reflections; raise it for a bigger space"
+    },
+    "pdon": {
+     "label": "Predelay On",
+     "kind": "switch",
+     "note": "Switches the pre-delay in; off starts the tail at once"
+    },
+    "dfon": {
+     "label": "Diffusion On",
+     "kind": "switch",
+     "note": "Switches the diffusion stage in; off keeps the reflections unsmoothed"
+    }
+   }
+  },
+  "fx-hall-typen.mod": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mdep": {
+     "label": "Mod Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "MOD DEPTH",
+     "note": "How far the room modulation moves the tail; adds slow, lush movement"
+    },
+    "mrate": {
+     "label": "Mod Rate",
+     "kind": "continuous",
+     "note": "Speed of the room modulation; slow is a gentle drift, fast a chorus-like shimmer"
+    },
+    "lofi": {
+     "label": "Lo-Fi",
+     "kind": "continuous",
+     "note": "Amount of lo-fi degradation of the tail; adds a grainy, dusty top and a dated character"
+    }
+   }
+  },
+  "fx-hall-typen.echo": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "dtl": {
+     "label": "Delay Left",
+     "kind": "continuous",
+     "note": "Delay time of the left repeat; set it apart from the right one for a wide, rhythmic spread"
+    },
+    "dtr": {
+     "label": "Delay Right",
+     "kind": "continuous",
+     "note": "Delay time of the right repeat; set it apart from the left one for a wide, rhythmic spread"
+    },
+    "dlv": {
+     "label": "Delay Level",
+     "kind": "continuous",
+     "note": "Level of the delay inside the room; the repeats sit in front of or inside the tail"
+    },
+    "dfb": {
+     "label": "Delay Feedback",
+     "kind": "continuous",
+     "note": "How much of the delay is fed back into itself; more feedback gives more repeats"
+    },
+    "dpos": {
+     "label": "Delay Position",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Where the delay sits: before the room, off, or after it"
+    }
+   }
+  },
+  "fx-hall-typen.komp": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cth": {
+     "label": "Comp Threshold",
+     "kind": "continuous",
+     "note": "Level above which the compressor works; lower it to catch more of the signal"
+    },
+    "crat": {
+     "label": "Comp Ratio",
+     "kind": "continuous",
+     "note": "How hard the compressor squeezes above its threshold; higher is firmer and flatter"
+    },
+    "cg": {
+     "label": "Comp Gain",
+     "kind": "continuous",
+     "note": "Make-up gain after the compressor; bring the level back after it has pulled the signal down"
+    },
+    "cat": {
+     "label": "Comp Attack",
+     "kind": "continuous",
+     "note": "How fast the compressor reacts to a peak; slower lets the transient through"
+    },
+    "crel": {
+     "label": "Comp Release",
+     "kind": "continuous",
+     "note": "How fast the compressor lets go after a peak; short is lively, long is smooth and glued"
+    },
+    "cpos": {
+     "label": "Comp Position",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Where the compressor sits: before the room, after it, or off"
+    }
+   }
+  },
+  "fx-hall-typen.ton": {
+   "extends": "eq",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "lg": {
+     "label": "EQ Low Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of the lows of the room; cut them to keep the bass clear"
+    },
+    "lf": {
+     "label": "EQ Low Freq",
+     "kind": "continuous",
+     "note": "Corner frequency of the low shelf of the room EQ"
+    },
+    "mq": {
+     "label": "EQ Mid Q",
+     "kind": "continuous",
+     "note": "Width of the mid band of the room EQ; high Q is narrow and surgical"
+    },
+    "mg": {
+     "label": "EQ Mid Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of the mids of the room; a dip clears space for the vocal"
+    },
+    "mf": {
+     "label": "EQ Mid Freq",
+     "kind": "continuous",
+     "note": "Centre frequency of the mid band of the room EQ"
+    },
+    "hg": {
+     "label": "EQ High Gain",
+     "kind": "continuous",
+     "note": "Boost or cut of the highs of the room; cut them for a darker space"
+    },
+    "hf": {
+     "label": "EQ High Freq",
+     "kind": "continuous",
+     "note": "Corner frequency of the high shelf of the room EQ"
+    }
+   }
+  },
+  "fx-hall-typen.pegel": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "inp": {
+     "label": "Input",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "INPUT",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "out": {
+     "label": "Output",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "OUTPUT",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "typ": {
+   "schema": "fx-hall-typen.typ"
+  },
+  "raum": {
+   "schema": "fx-hall-typen.raum"
+  },
+  "mod": {
+   "schema": "fx-hall-typen.mod"
+  },
+  "echo": {
+   "schema": "fx-hall-typen.echo"
+  },
+  "komp": {
+   "schema": "fx-hall-typen.komp"
+  },
+  "ton": {
+   "schema": "fx-hall-typen.ton"
+  },
+  "pegel": {
+   "schema": "fx-hall-typen.pegel"
+  }
+ }
+}

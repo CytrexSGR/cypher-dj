@@ -22,12 +22,15 @@ import { WERKZEUGE_PROJ_CLIPS } from './hand_proj_clips.ts';
 import { WERKZEUGE_SAMPLER } from './hand_sampler.ts';
 import { WERKZEUGE_VOX } from './hand_vox.ts';
 import { WERKZEUGE_WAVE } from './hand_wave.ts';
+import { WERKZEUGE_RISER } from './hand_riser.ts';
 import { WERKZEUGE_JAM } from './hand_jam.ts';
 import { WERKZEUGE_KOMMENTAR } from './hand_kommentar.ts';
 import { WERKZEUGE_MASCHINE } from './hand_machine.ts';
 import { WERKZEUGE_UEBERBLICK } from './hand_ueberblick.ts';
 import { WERKZEUGE_GEWISSEN } from './hand_gewissen.ts';
 import { WERKZEUGE_SCHRITTE } from './hand_schritte.ts';
+import { WERKZEUGE_SCHWARM } from './hand_schwarm.ts';
+import { WERKZEUGE_VERHALTEN } from './hand_verhalten.ts';
 import { WERKZEUGE_SPEKTRUM } from './hand_spectrum.ts';
 import { WERKZEUGE_SENDUNG } from './hand_sendung.ts';
 import { WERKZEUGE_EINSTELLUNGEN } from './hand_einstellungen.ts';
@@ -47,12 +50,15 @@ const W: Werkzeug[] = [
   ...WERKZEUGE_SAMPLER,
   ...WERKZEUGE_VOX,
   ...WERKZEUGE_WAVE,
+  ...WERKZEUGE_RISER,
   ...WERKZEUGE_JAM,
   ...WERKZEUGE_KOMMENTAR,
   ...WERKZEUGE_MASCHINE,
   ...WERKZEUGE_UEBERBLICK,
   ...WERKZEUGE_GEWISSEN,
   ...WERKZEUGE_SCHRITTE,
+  ...WERKZEUGE_SCHWARM,
+  ...WERKZEUGE_VERHALTEN,
   ...WERKZEUGE_SPEKTRUM,
   ...WERKZEUGE_SENDUNG,
   ...WERKZEUGE_EINSTELLUNGEN,

@@ -214,9 +214,9 @@ async function nullLive(kz, bpm, beats, sekunden) {
     fs.writeFileSync(path.join(dir, `nulltest-${name}.json`), `${r.out}${r.err}rc=${r.rc}\n`);
     return { rc: r.rc, j: jsonZeile(r.out), err: r.err.trim() };
   };
-  const vPI = await vergleich('produktion-isolator', path.join(dir, 'w', 'p_iso.wav'), p.j);
+  const vPI = await vergleich('produktion-isolator', path.join(dir, 'w', 'p_iso.wav'), p.j);   // negative control N7: the tap through the all-pass is never null since the bypass
   const vS = await vergleich('set', path.join(dir, 'w', 's.wav'), s.j);
-  const vPR = await vergleich('produktion-roh', path.join(dir, 'w', 'p.wav'), p.j);   // Gegenprobe N7: ohne Isolator nie null
+  const vPR = await vergleich('produktion-roh', path.join(dir, 'w', 'p.wav'), p.j);   // the tap itself: null at neutral controls (the strip bypasses the isolator)
   return { dir, nr, live, ursprung, p: p.j, s: s.j, vPI, vS, vPR, limiterMin, arrN: arrM.length };
 }
 
@@ -364,11 +364,11 @@ async function lauf3() {
     await warteGeladen();
     const sek = Math.ceil((16 * 60) / bpm) + 4;
     let a = await nullLive('null-a', bpm, 16, sek);
-    for (let v = 2; v <= 3 && a.vPI?.j?.urteil === 'ungueltig'; v++) { info(`null A: attempt ${v - 1} invalid (${a.vPI.j.ursache}), once more`); a = await nullLive(`null-a-v${v}`, bpm, 16, sek); }
+    for (let v = 2; v <= 3 && a.vPR?.j?.urteil === 'ungueltig'; v++) { info(`null A: attempt ${v - 1} invalid (${a.vPR.j.ursache}), once more`); a = await nullLive(`null-a-v${v}`, bpm, 16, sek); }
     if (a.ungueltig) throw new Fehl(`null A invalid, not passed: ${a.ungueltig}`);
-    notiere('Null test A (no Hall): the production export (through the isolator of erz/4) against the ring recording: passed, residual < -90 dBFS, self check red, phase live = render',
-      a.vPI.j?.urteil === 'bestanden' && a.vPI.j.rest_db < -90 && a.vPI.j.verschoben_db > -90 && a.vPI.j.phase_live === a.vPI.j.phase_render && a.vPI.j.signal_db > -60, `${nl(a.vPI)}; render ${a.p.abgriff}, peak ${fmt(a.p.spitze_db)} dBFS`);
-    notiere('Null test A negative control: the same without the isolator is never null (red, residual above -90 dBFS)', a.vPR.j?.urteil === 'rot' && a.vPR.j.rest_db > -90, nl(a.vPR));
+    notiere('Null test A (no Hall): the production export (the isolator of erz/4 is bypassed at neutral controls) against the ring recording: passed, residual < -90 dBFS, self check red, phase live = render',
+      a.vPR.j?.urteil === 'bestanden' && a.vPR.j.rest_db < -90 && a.vPR.j.verschoben_db > -90 && a.vPR.j.phase_live === a.vPR.j.phase_render && a.vPR.j.signal_db > -60, `${nl(a.vPR)}; render ${a.p.abgriff}, peak ${fmt(a.p.spitze_db)} dBFS`);
+    notiere('Null test A negative control: the same through the isolator all-pass is never null (red, residual above -90 dBFS)', a.vPI.j?.urteil === 'rot' && a.vPI.j.rest_db > -90, nl(a.vPI));
     // the muted-group case: only s4 (in the muted group g1, send -3 dB) is left sounding in the project: the export is silent (< -120 dBFS), as the ring is
     await aendern('R3 null muted group alone', ['s1', 's2', 's3'].map((id) => ({ befehl: 'spur_aendern', spur_id: id, mute: true })));
     const Estill = await exportiere(0, 8);

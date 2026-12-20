@@ -19,7 +19,7 @@ test('the header keys are master keys; REC MIX is the record role, Stop Cypher t
     assert.ok(klassen(tag(id)).includes('tb'), `${id} is a .tb`);
   }
   assert.ok(klassen(tag('mitschnitt-knopf')).includes('tb-rec'));
-  assert.ok(klassen(tag('t-annehmen')).includes('tb-play'));
+  assert.ok(klassen(tag('t-annehmen')).includes('tb-bestaetigen'));
   assert.ok(['tb-gefahr', 'tb-bereich'].every((k) => klassen(tag('t-stopp')).includes(k)));
   assert.doesNotMatch(html, /taste-c/);
   assert.doesNotMatch(css, /\.taste-c/);
@@ -116,4 +116,20 @@ test('in a real Chrome at 1366 px: the type chips stay inside the place head, K 
     assert.ok(p.breite <= 370, `the type chips are ${p.breite} px wide (they were 366 px before the masters)`);
   }
   assert.equal(w.killText, w.killDim);
+});
+
+test('the view switch, the bottom-panel tabs and the export lengths are master chips, no component look of their own', () => {
+  const gruppe = (klasse) => { const m = html.match(new RegExp(`<div class="${klasse}[^"]*"[^>]*>([\\s\\S]*?)</div>`)); assert.ok(m, klasse); return m; };
+  const ansicht = gruppe('ansicht chip-gruppe');
+  assert.ok((ansicht[1].match(/<button [^>]*>/g) ?? []).length >= 5);
+  assert.ok((ansicht[1].match(/<button [^>]*>/g) ?? []).every((b) => klassen(b).includes('chip')));
+  const bereich = gruppe('bereich chip-gruppe chip-reiter');
+  const reiter = bereich[1].match(/<button [^>]*>/g) ?? [];
+  assert.equal(reiter.length, 5);
+  assert.ok(reiter.every((b) => klassen(b).includes('chip') && klassen(b).includes('chip-tab')));
+  assert.doesNotMatch(css, /^\.(ansicht|bereich) button[^{]*\{/m);
+  assert.doesNotMatch(css, /\.kxlaengen button/);
+  assert.match(lies('channel_export_view.js'), /createElement\('button'\);\s*k\.className = 'chip chip-klein'/);
+  for (const id of ['bpm-minus', 'bpm-plus', 'schublade', 'gross']) assert.ok(klassen(tag(id)).includes('tb'), `${id} is a .tb`);
+  assert.doesNotMatch(css, /\.feld\.tempo button:not\(\.tb\)/);
 });

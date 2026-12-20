@@ -28,9 +28,9 @@ test('the suffix table is the generated one (pult.json alias_suffixe)', () => {
   assert.deepEqual([...ALIAS_SUFFIXE], [...PULT_ALIAS_SUFFIXE]);
 });
 
-test('row exists: fader, pan, mute, solo, filter, eq/<band> resolve to spur/<nr>/<suffix>', () => {
+test('row exists: fader, pan, mute, solo, filter, eq/<band>, fx/<unit> resolve to spur/<nr>/<suffix>', () => {
   const p = fixture();
-  for (const s of ['fader', 'pan', 'mute', 'solo', 'filter', 'eq/tief', 'eq/mitte', 'eq/hoch']) {
+  for (const s of ['fader', 'pan', 'mute', 'solo', 'filter', 'eq/tief', 'eq/mitte', 'eq/hoch', 'fx/1', 'fx/2', 'fx/3']) {
     assert.deepEqual(gib(p, `erz/2/${s}`), { art: 'zeile', pfad: `spur/${nr(p, 2)}/${s}`, strom: 2, spur_id: id(p, 2) }, s);
     assert.deepEqual(gib(p, `erz/5/${s}`), { art: 'zeile', pfad: `spur/${nr(p, 5)}/${s}`, strom: 5, spur_id: id(p, 5) }, s);
   }
@@ -119,7 +119,7 @@ test('erz/17/fader, erz/0/fader and paths that are no alias are keiner', () => {
 
 test('rueckAlias is the inverse of loeseAlias for every row class', () => {
   const p = fixture();
-  const zeilen = ['fader', 'pan', 'mute', 'solo', 'filter', 'eq/tief', 'eq/mitte', 'eq/hoch', 'send/1', 'send/2'];
+  const zeilen = ['fader', 'pan', 'mute', 'solo', 'filter', 'eq/tief', 'eq/mitte', 'eq/hoch', 'send/1', 'send/2', 'fx/1', 'fx/2', 'fx/3'];
   for (const n of [2, 5]) {
     for (const s of zeilen) {
       const r = gib(p, `erz/${n}/${s}`);
@@ -177,4 +177,23 @@ test('the hand vocabulary PFAD accepts erz/<n> for n 1..16 and the alias suffixe
   for (const p of ['erz/1/fader', 'erz/16/fader', 'erz/9/send/2', 'erz/2/pan', 'erz/2/mute', 'erz/10/solo', 'erz/12/komp/mix', 'erz/2/kill/tief', 'erz/2/xseite', 'erz/2/bk/64']) assert.ok(PFAD.test(p), p);
   for (const p of ['erz/0/fader', 'erz/17/fader', 'erz/01/fader', 'erz/2/pan/x', 'erz/17/pan', 'erz/4/bk/9', 'erz/2/nonsense']) assert.ok(!PFAD.test(p), p);
   for (const s of ALIAS_SUFFIXE) if (s !== 'bk/<k>') assert.ok(PFAD.test(`erz/2/${s}`), s);
+});
+
+test('fx/1..3 of a stream is a row of its strom track: it takes direct writes and follows into the project (beat FX on a stream)', () => {
+  const p = fixture();
+  for (const u of [1, 2, 3]) assert.ok(istStromZeile(p, `spur/${nr(p, 2)}/fx/${u}`), String(u));
+  assert.ok(!istStromZeile(p, `spur/${nr(p, 2)}/fx/4`));
+  assert.deepEqual(gib(p, 'erz/5/fx/2'), { art: 'zeile', pfad: `spur/${nr(p, 5)}/fx/2`, strom: 5, spur_id: id(p, 5) });
+  assert.deepEqual(gib(p, 'erz/5/fx/4').code, 'kein_alias_ziel');
+});
+
+test('bk/<k> without a graph resolves onto strom/<n>/bk/<k> when the slot has a host mapping (host learn), else it stays kein_graph', () => {
+  const p = fixture();
+  const host = (pfad) => pfad === 'erz/2/bk/3';
+  assert.deepEqual(loeseAlias(p, 'erz/2/bk/3', keinGraph, host), { art: 'zeile', pfad: 'strom/2/bk/3', strom: 2, spur_id: id(p, 2) });
+  assert.equal(loeseAlias(p, 'erz/2/bk/4', keinGraph, host).code, 'kein_graph', 'another slot of the same stream has no mapping');
+  assert.equal(loeseAlias(p, 'erz/5/bk/3', keinGraph, host).code, 'kein_graph');
+  assert.deepEqual(loeseAlias(p, 'erz/2/bk/3', () => 'instrument', () => false).art, 'zeile', 'an instrument graph resolves as before');
+  assert.equal(loeseAlias(p, 'erz/5/bk/3', () => 'effekt', () => true).art, 'insert', 'an effect graph on the bk insert keeps the insert');
+  assert.equal(loeseAlias(p, 'erz/2/bk/65', keinGraph, () => true).code, 'kein_alias_ziel');
 });

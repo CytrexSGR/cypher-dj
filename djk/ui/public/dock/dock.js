@@ -66,6 +66,7 @@ import { rackTeile, masterTeile } from './stages.js';
 import { baueReihen } from './blocks.js';
 import { synthKarte, gruppenKarte, fxKarte, masterKarte, neuKarte, neueGruppeKarte } from './karten.js';
 import { dockModell, dockGestalt } from './model.js';
+import { faerbeKarten } from './ctl_farben.js';
 import { montiereKarten } from './allgemein.js';
 import { parseZiel } from './target.js';
 
@@ -185,6 +186,7 @@ export function montiereDock(hostRoh) {
         dockEl.replaceChildren(...(karte ? [karte] : []));
       }
       frischAlle();
+      faerbeKarten(dockEl);   // the colours of the controller row in front (a no-op while nothing changed)
       return;
     }
     if (!tippt && (erzwingen || g !== gebaut)) {
@@ -207,6 +209,7 @@ export function montiereDock(hostRoh) {
       setzeVorn();
     }
     frischAlle();
+    faerbeKarten(dockEl);
     const wahl = host.wahl.lies();
     for (const k of reiheSynth.querySelectorAll('[data-w="karte-spur"]')) k.classList.toggle('aktiv', k.getAttribute('data-spur-id') === wahl);
     // PRODUCTION and SESSION: the card of the selected track scrolls into view

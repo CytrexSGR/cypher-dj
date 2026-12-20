@@ -23,6 +23,7 @@
    "id": "hall",
    "title": "HALL",
    "cols": 2,
+   "schema": "fx-hall-schimmer.hall",
    "controls": [
     {
      "id": "decay",
@@ -52,6 +53,7 @@
    "id": "pitch",
    "title": "PITCH",
    "cols": 2,
+   "schema": "fx-hall-schimmer.pitch",
    "controls": [
     {
      "id": "pitch_a",
@@ -113,6 +115,7 @@
    "id": "loop",
    "title": "LOOP",
    "cols": 3,
+   "schema": "fx-hall-schimmer.loop",
    "controls": [
     {
      "id": "feedback",
@@ -184,6 +187,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-hall-schimmer.outsec",
    "controls": [
     {
      "id": "mix",

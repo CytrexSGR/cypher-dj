@@ -27,6 +27,7 @@
    "id": "voice1",
    "title": "VOICE 1",
    "cols": 2,
+   "schema": "fx-diatonik-vier.voice",
    "controls": [
     {
      "id": "interval1",
@@ -100,6 +101,7 @@
    "id": "voice2",
    "title": "VOICE 2",
    "cols": 2,
+   "schema": "fx-diatonik-vier.voice",
    "controls": [
     {
      "id": "interval2",
@@ -173,6 +175,7 @@
    "id": "voice3",
    "title": "VOICE 3",
    "cols": 2,
+   "schema": "fx-diatonik-vier.voice",
    "controls": [
     {
      "id": "interval3",
@@ -246,6 +249,7 @@
    "id": "voice4",
    "title": "VOICE 4",
    "cols": 2,
+   "schema": "fx-diatonik-vier.voice",
    "controls": [
     {
      "id": "interval4",
@@ -319,6 +323,7 @@
    "id": "tonart",
    "title": "KEY AND SCALE",
    "cols": 3,
+   "schema": "fx-diatonik-vier.tonart",
    "controls": [
     {
      "id": "key",
@@ -411,6 +416,7 @@
    "id": "pitchsec",
    "title": "PITCH",
    "cols": 3,
+   "schema": "fx-diatonik-vier.pitchsec",
    "controls": [
     {
      "id": "glide",
@@ -448,6 +454,7 @@
    "id": "loop",
    "title": "LOOP",
    "cols": 3,
+   "schema": "fx-diatonik-vier.loop",
    "controls": [
     {
      "id": "loopdelay",
@@ -486,6 +493,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 3,
+   "schema": "fx-diatonik-vier.outsec",
    "controls": [
     {
      "id": "in",

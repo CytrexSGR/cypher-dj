@@ -154,6 +154,7 @@ export function reglerInfo(pfad, ctx = {}) {
     return s ? bau(s, `Return ${m[1]}`) : null;
   }
   if ((m = /^plug\/(\d+)\/k(\d+)$/.exec(pfad))) return bau(PCT(`Knob ${m[2]}`), `Plugin ${m[1]}`);
+  if ((m = /^plugi\/(\d+)\/k(\d+)$/.exec(pfad))) return bau(PCT(`Knob ${m[2]}`), `Plugin instrument ${m[1]}`);   // ADR 052
   return GLOBAL[pfad] ? bau(GLOBAL[pfad], null) : null;
 }
 

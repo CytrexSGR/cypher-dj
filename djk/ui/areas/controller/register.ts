@@ -14,6 +14,7 @@ import { KATALOG, usbGeraete, usbPasst } from './catalog.ts';
 import { echteGeraeteErlaubt } from '../devices/lock.ts';
 import { knopfName } from '../learn/beschriftung.ts';
 import { AKTIONS_PFADE, AUFNAHME_PFADE, BLEND_PFADE, aufnahmeText, blendName, zielArt } from '../learn/targets.ts';
+import { VERHALTEN_PFADE, verhaltenZiel } from '../../verhalten/targets.ts';
 import { FOKUS_DATEI } from './fokus_store.ts';
 import { AUFGELOEST } from './pult_map.ts';   // <device>.aufgeloest.json is a generated copy of the desk map, not a device
 
@@ -118,7 +119,13 @@ export function registerBereich(ctx: BereichKontext, opt: RegisterOptionen): Ber
           return { pfad: r.pfad, einheit: r.einheit, min: r.min, max: r.max, art: zielArt(r.pfad), ...(name ? { name } : {}) };
         });
         const blend = BLEND_PFADE.filter(passt).map((pfad) => ({ pfad, einheit: 'blend', min: 0, max: 1, art: 'regler' as const, name: blendName(pfad)! }));
-        const alle = [...aktionen, ...regler, ...blend];
+        const verhalten = VERHALTEN_PFADE.filter(passt).flatMap((pfad) => {   // the stream behaviour layer (switches only with a prefix, like the other switches)
+          const v = verhaltenZiel(pfad)!;
+          const art = v.art === 'absolut' ? 'regler' as const : 'schalter' as const;
+          if (vorn === null && art !== 'regler') return [];
+          return [{ pfad, einheit: 'verhalten', art, name: `Behaviour: ${v.strom === null ? 'all streams' : `stream ${v.strom}`} ${v.name}` }];
+        });
+        const alle = [...aktionen, ...regler, ...blend, ...verhalten];
         json(a, 200, { ziele: vorn === null ? alle.slice(0, limit) : alle, gesamt: alle.length });
       } },
       { methode: 'GET', pfad: '/register', schutz: 'offen', handler: (_q: http.IncomingMessage, a: http.ServerResponse) => {

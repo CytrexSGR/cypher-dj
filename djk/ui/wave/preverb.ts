@@ -14,12 +14,30 @@ const MIN_SEGMENT = 960;                                              // 20 ms o
 
 /** `d` through the hall, wet only (`hall_render nass=1`); same length as `d`. */
 export async function hallNass(d: Float32Array, hall: PreverbHall): Promise<Float32Array> {
-  const args = [String(SR), 'nass=1', `groesse_ms=${hall.groesse_ms}`, `decay_s=${hall.decay_s}`, ...(hall.highcut_hz !== undefined ? [`highcut_hz=${hall.highcut_hz}`] : [])];
+  const args = [String(SR), 'nass=1', `groesse_ms=${hall.groesse_ms}`, `decay_s=${hall.decay_s}`, ...(hall.highcut_hz !== undefined ? [`highcut_hz=${hall.highcut_hz}`] : []),
+    ...(hall.pre_ms !== undefined ? [`pre_ms=${hall.pre_ms}`] : [])];
   const roh = await lasse('hall_render', hallRenderPfad(), args, Buffer.from(d.buffer, d.byteOffset, d.byteLength));
   if (roh.length !== d.byteLength) throw new WaveFehler(500, 'programm_fehler', `hall_render answered ${roh.length} bytes for ${d.byteLength}`);
   const aus = new Float32Array(d.length);
   new Uint8Array(aus.buffer).set(roh);
   return aus;
+}
+
+/**
+ * The swell of a pre-verb without mix and fade: `segment` (the dry start of the word, interleaved stereo) reversed, `vorlauf` frames of silence behind it, the hall
+ * wet only, reversed again; the first `vorlauf` frames are the swell, interleaved stereo, `2 * vorlauf` values. Its loudest end is the word onset.
+ */
+export async function preverbSwell(segment: Float32Array, vorlauf: number, hall: PreverbHall): Promise<Float32Array> {
+  const seg = segment.length / 2;
+  const eingang = new Float32Array(2 * (seg + vorlauf));
+  eingang.set(umkehren(segment), 0);
+  const nass = await hallNass(eingang, hall);
+  const swell = new Float32Array(2 * vorlauf);
+  for (let i = 0; i < vorlauf; i++) {                                 // the first `vorlauf` frames of the reversed result = the reversed tail
+    const q = seg + vorlauf - 1 - i;
+    swell[2 * i] = nass[2 * q]; swell[2 * i + 1] = nass[2 * q + 1];
+  }
+  return swell;
 }
 
 /** The pre-verb. Returns the new buffer (longer by `preverbVorsatz` frames at the front when the swell starts before frame 0). */
@@ -28,14 +46,7 @@ export async function preverb(d: Float32Array, einsatz: number, vorlaufMs: numbe
   if (!Number.isInteger(einsatz) || einsatz < 0 || einsatz >= frames) throw new WaveFehler(422, 'bereich_ausserhalb', `einsatz ${einsatz} is not inside 0..${frames}`);
   const segment = Math.min(vorlauf, frames - einsatz);
   if (segment < MIN_SEGMENT) throw new WaveFehler(422, 'bereich_zu_kurz', `the pre-verb needs ${MIN_SEGMENT} frames of audio behind the onset, got ${segment}`);
-  const eingang = new Float32Array(2 * (segment + vorlauf));
-  eingang.set(umkehren(d.slice(2 * einsatz, 2 * (einsatz + segment))), 0);
-  const nass = await hallNass(eingang, hall);
-  const swell = new Float32Array(2 * vorlauf);
-  for (let i = 0; i < vorlauf; i++) {                                 // the first `vorlauf` frames of the reversed result = the reversed tail
-    const q = segment + vorlauf - 1 - i;
-    swell[2 * i] = nass[2 * q]; swell[2 * i + 1] = nass[2 * q + 1];
-  }
+  const swell = await preverbSwell(d.slice(2 * einsatz, 2 * (einsatz + segment)), vorlauf, hall);
   const ein = Math.min(PREVERB_EINBLENDE_FRAMES, vorlauf);
   for (let i = 0; i < vorlauf; i++) {
     const g = hall.mix * (i < ein ? kurvenWert('linear', i / ein) : 1);

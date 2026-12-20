@@ -99,3 +99,32 @@ test('normVonAnzeige inverts anzeigeWert over the punkte curve and the linear ra
   assert.equal(normVonAnzeige({ min: 0, max: 10 }, 5), 0.5);
   assert.equal(normVonAnzeige({ min: 3, max: 3 }, 3), 0);
 });
+
+test('the kern reports the stream row strom/<n>/bk/<k>: it moves the host parameter mapped on erz/<n>/bk/<k> (host mode without a graph)', async () => {
+  const x = aufbau({ antwort: async () => ({ ok: true }) });
+  x.w.merke('erz/2/bk/1', -20);
+  x.w.ereignis(...hand('strom/2/bk/1', 0.75));
+  x.w.ereignis(...hand('strom/3/bk/4', 0.3));
+  await still();
+  assert.equal(x.befehle.length, 2);
+  assert.equal(x.befehle[0][1].von, -20, 'the value remembered for the slot is the start of the ramp');
+  assert.equal(x.befehle[0][1].bis, anzeigeWert(CUTOFF, 0.75));
+  assert.deepEqual(x.befehle[1], ['melodie', { befehl: 'param', name: 'Cutoff', wert: 0.3 }]);
+});
+
+test('strom rows: no forwarding for unmapped slots, other streams, or while a graph is loaded on the channel', async () => {
+  const x = aufbau({ geladen: { 'erz/3': 'lead' }, antwort: async () => ({ ok: true }) });
+  x.w.ereignis(...hand('strom/2/bk/9', 0.5));   // not mapped
+  x.w.ereignis(...hand('strom/5/bk/1', 0.5));   // stream 5 is no host channel
+  x.w.ereignis(...hand('strom/3/bk/4', 0.5));   // graph on erz/3
+  x.w.ereignis(...hand('strom/2/komp/ratio', 0.5));
+  await still();
+  assert.deepEqual(x.befehle, []);
+});
+
+test('a burst on the strom row and on the erz row of the same slot shares one command in flight', async () => {
+  const x = aufbau();
+  x.w.ereignis(...hand('strom/2/bk/1', 0.1));
+  x.w.ereignis(...hand('erz/2/bk/1', 0.9));
+  assert.equal(x.befehle.length, 1);
+});

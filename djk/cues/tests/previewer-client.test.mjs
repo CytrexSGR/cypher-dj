@@ -113,3 +113,14 @@ test('Abo: der Klient erneuert sein /v/hallo regelmäßig (der Vorhörer hält n
   const vor = nachrichten.length; await new Promise((r) => setTimeout(r, 150));
   assert.equal(nachrichten.length, vor, 'nach dem Stoppen des Timers keine weiteren');
 });
+
+test('B5: playUm sends /v/play_um with the CLOCK_MONOTONIC ns as an int64 (exact at uptime magnitudes) and counts as playing', async (t) => {
+  const { k, nachrichten, warte } = await attrappe(t);
+  const ns = 3_456_789_012_345_678;   // 40 days of uptime, below 2^53
+  k.playUm(ns);
+  await warte();
+  assert.equal(k.spielt, true);
+  assert.equal(nachrichten.length, 1);
+  assert.equal(nachrichten[0].adr, '/v/play_um');
+  assert.equal(nachrichten[0].werte[0], ns);
+});

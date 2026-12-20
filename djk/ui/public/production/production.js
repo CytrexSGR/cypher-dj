@@ -271,7 +271,7 @@ export const FEHLER_TEXT = {
   kanal_offen: 'The channel of that live slot is open: close its fader first (PFL does not matter)',   // DJ view places task 7
   zu_gross: AUSGABE_FEHLER.zu_gross, server_fehler: 'The project server did not answer: showing the last state', netz: 'Page server unreachable', keine_antwort: 'No answer from the core',
   routing_zyklus: 'A group cannot feed itself or one of its own members', routing_grenze: 'There are at most 16 groups and 8 returns',
-  ziel_unbekannt: 'That output or target does not exist for this track', gruppe_unbekannt: 'That group no longer exists', return_unbekannt: 'That return no longer exists',
+  ziel_unbekannt: 'That output or target does not exist for this track', gruppe_unbekannt: 'That group no longer exists', nicht_verwaist: 'A place holds that group, or it is no top group: only leftovers of places can be cleaned up', verwaist_behalten: 'That leftover stays: a scene, a clip, a take, a send or its content still uses it', return_unbekannt: 'That return no longer exists',
   insert_unbekannt: 'That insert stage no longer exists', art_unbekannt: 'That insert kind is not available (compressor, EQ, saturator, limiter, utility, gate, multiband, transient shaper, imager and effect graph exist in this version)',
   mod_voll: 'The project already has 16 modulators: delete one first', mod_unbekannt: 'That modulator no longer exists',   // strand 6
   sidechain_spaet: 'That key source is computed after this stage: tracks can listen to tracks and DJ inputs, groups also to the pre of other groups',

@@ -488,7 +488,7 @@ class Arrangement {
   // computes its grid points, stufen_tauschen hands a new snapshot to the stages (before snap_ is replaced).
   // Task 5.2: maske = the scale mask of the harmony lane for this note (0 = the stage's skala_maske); lane_maske_bei is the mask at sample s for a live key or a
   // free arp step (the project beat of the sample while playing, start_beat_ otherwise; from the block noten_block works on); stufe_raster fills each grid point's.
-  void note_raus(int spur, ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske = 0) noexcept;
+  void note_raus(int spur, ArrSenke* se, int64_t ziel, uint8_t ton, uint8_t vel, bool an, uint64_t schluessel, uint16_t maske = 0, int64_t frueh = 0) noexcept;
   void stufen_lauf(const Karte& k, int64_t s0, int m) noexcept;
   // d = the role offset of the track (versatz, samples): the grid is walked on the logical axis [von - d, bis - d) and every point leaves d later, like the notes (noten_fenster) and the groove pairs
   void stufe_raster(const Karte& k, double rate, int64_t von, int64_t bis, MidiRaster& r, bool lane = false, int64_t d = 0) const noexcept;
@@ -723,7 +723,7 @@ class Arrangement {
   float col_param_ = 0.5f;
   double col_spb_ = 0.0;
   int8_t col_lage_[ARR_SPUREN] = {};   // the art this track's filter stage last ran under (0 FILTER): a change clears the states
-  // Loop lane strip K3: BeatFx instances (heap, constructor): [unit * ARR_FX_POOL + slot]. fx_slot_[track] is the slot of a launcher track (-1 none), fx_slot_kennung_[slot] the track identity that holds it.
+  // Loop lane strip K3: BeatFx instances (heap, constructor): [unit * ARR_FX_POOL + slot]. fx_slot_[track] is the slot of a launcher or strom track (-1 none), fx_slot_kennung_[slot] the track identity that holds it.
   std::unique_ptr<cdj::BeatFx[]> fx_pool_;
   int8_t fx_slot_[ARR_SPUREN];
   uint64_t fx_slot_kennung_[ARR_FX_POOL] = {};

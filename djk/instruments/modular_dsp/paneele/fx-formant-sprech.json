@@ -4,7 +4,7 @@
   "title": "Formant Filter",
   "akzent": "tuerkis",
   "sections": [
-    { "id": "vowel", "title": "VOWEL", "cols": 3, "controls": [
+    { "id": "vowel", "title": "VOWEL", "cols": 3, "schema": "fx-formant-sprech.vowel", "controls": [
       {"id": "vowel", "type": "knob", "label": "Vowel", "span": 3, "bind": {"param": "k1"}, "format": "raw", "einheitlos": true,"default": 0.5, "scale": {"labels": ["A", "E", "I", "O", "U"]}},
       {"id": "shift", "type": "knob", "label": "Shift", "bind": {"param": "k2"}, "format": "raw", "unit": "st", "default": 0.5, "scale": {"labels": ["-12", "off", "+12"]}},
       {"id": "sharp", "type": "knob", "label": "Sharpness", "bind": {"param": "k3"}, "format": "percent", "default": 0.5},

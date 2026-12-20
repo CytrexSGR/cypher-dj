@@ -95,6 +95,8 @@ export class VorhoererKlient extends EventEmitter {
 
   laden(pfadAbs: string): void { this.geladen = null; this.spielt = false; this.endeGemeldet = false; this.senden('/v/laden', 's', pfadAbs); }
   play(): void { this.spielt = true; this.endeGemeldet = false; this.senden('/v/play', ''); }
+  /** B5: start on a CLOCK_MONOTONIC time (ns); the previewer places the first sample inside its JACK cycle (/v/play_um). */
+  playUm(monoNs: number): void { this.spielt = true; this.endeGemeldet = false; this.senden('/v/play_um', 'h', monoNs); }
   pause(): void { this.spielt = false; this.senden('/v/pause', ''); }
   springe(s: number): void { this.senden('/v/springe', 'd', s); }
   loopAus(): void { this.senden('/v/loop_aus', ''); }

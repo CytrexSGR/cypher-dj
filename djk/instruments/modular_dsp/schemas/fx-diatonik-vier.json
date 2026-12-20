@@ -1,0 +1,260 @@
+{
+ "machine": "fx-diatonik-vier",
+ "schemas": {
+  "fx-diatonik-vier.voice": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "interval1": {
+     "label": "Interval",
+     "kind": "continuous",
+     "note": "Interval of this voice against the played note, in scale steps; thirds and fifths make chords"
+    },
+    "cents1": {
+     "label": "Cents",
+     "kind": "continuous",
+     "note": "Fine tuning of this voice in cents; a few cents of detune thickens, more sounds out of tune"
+    },
+    "level1": {
+     "label": "Level",
+     "kind": "continuous",
+     "note": "Loudness of this voice or stage in the blend; raise it to bring it forward"
+    },
+    "pan1": {
+     "label": "Pan",
+     "kind": "continuous",
+     "note": "Position of this voice in the stereo field; centre is mono, the sides are wide"
+    },
+    "delay1": {
+     "label": "Delay",
+     "kind": "continuous",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "feedback1": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  },
+  "fx-diatonik-vier.tonart": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "key": {
+     "label": "Key",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 12,
+     "role": "play",
+     "prio": 8,
+     "short": "KEY",
+     "note": "Root note of the scale the voices follow; set it to the key of the track"
+    },
+    "source": {
+     "label": "Source",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 12,
+     "note": "Where the harmony takes its notes from: the input pitch or the key set here"
+    },
+    "tune": {
+     "label": "Master Tune",
+     "kind": "continuous",
+     "note": "Tunes all voices together in cents; use it to match the track"
+    },
+    "scale": {
+     "label": "Scale",
+     "kind": "stages",
+     "display": "select",
+     "steps": 8,
+     "note": "Scale the voices follow; the intervals snap to its notes so the harmony stays in key"
+    }
+   }
+  },
+  "fx-diatonik-vier.pitchsec": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "glide": {
+     "label": "Glide",
+     "kind": "continuous",
+     "note": "Time the pitch takes to slide from one note to the next; zero jumps, longer glides"
+    },
+    "crossfade": {
+     "label": "Crossfade",
+     "kind": "continuous",
+     "note": "Smooths the jump between shifted notes; longer values glide, short values stay percussive"
+    },
+    "randomize": {
+     "label": "Randomize",
+     "kind": "continuous",
+     "note": "Randomises the intervals of the voices; use it to find a new chord, or leave it at zero"
+    }
+   }
+  },
+  "fx-diatonik-vier.loop": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "loopdelay": {
+     "label": "Loop Delay",
+     "kind": "continuous",
+     "note": "Delay time of the loop; short values add a doubling, longer ones separate echoes"
+    },
+    "loopfeedback": {
+     "label": "Loop Feedback",
+     "kind": "continuous",
+     "note": "How much of the loop is fed back; more feedback gives longer, building repeats"
+    },
+    "tempo": {
+     "label": "Tempo",
+     "kind": "continuous",
+     "note": "Tempo of the delays in BPM; set it to the tempo of the track"
+    }
+   }
+  },
+  "fx-diatonik-vier.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "in": {
+     "label": "Input",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "INPUT",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    },
+    "out": {
+     "label": "Output",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "OUTPUT",
+     "note": "Output level of the effect; trim it to match the level of the dry signal"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "voice1": {
+   "schema": "fx-diatonik-vier.voice",
+   "override": {
+    "delay1": {
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY 1"
+    }
+   }
+  },
+  "voice2": {
+   "schema": "fx-diatonik-vier.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval2"
+    },
+    "cents1": {
+     "knob": "cents2"
+    },
+    "level1": {
+     "knob": "level2"
+    },
+    "pan1": {
+     "knob": "pan2"
+    },
+    "delay1": {
+     "knob": "delay2",
+     "role": "play",
+     "prio": 2,
+     "short": "DELAY 2"
+    },
+    "feedback1": {
+     "knob": "feedback2"
+    }
+   }
+  },
+  "voice3": {
+   "schema": "fx-diatonik-vier.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval3"
+    },
+    "cents1": {
+     "knob": "cents3"
+    },
+    "level1": {
+     "knob": "level3"
+    },
+    "pan1": {
+     "knob": "pan3"
+    },
+    "delay1": {
+     "knob": "delay3",
+     "role": "play",
+     "prio": 3,
+     "short": "DELAY 3"
+    },
+    "feedback1": {
+     "knob": "feedback3"
+    }
+   }
+  },
+  "voice4": {
+   "schema": "fx-diatonik-vier.voice",
+   "override": {
+    "interval1": {
+     "knob": "interval4"
+    },
+    "cents1": {
+     "knob": "cents4"
+    },
+    "level1": {
+     "knob": "level4"
+    },
+    "pan1": {
+     "knob": "pan4"
+    },
+    "delay1": {
+     "knob": "delay4",
+     "role": "play",
+     "prio": 4,
+     "short": "DELAY 4"
+    },
+    "feedback1": {
+     "knob": "feedback4"
+    }
+   }
+  },
+  "tonart": {
+   "schema": "fx-diatonik-vier.tonart"
+  },
+  "pitchsec": {
+   "schema": "fx-diatonik-vier.pitchsec"
+  },
+  "loop": {
+   "schema": "fx-diatonik-vier.loop"
+  },
+  "outsec": {
+   "schema": "fx-diatonik-vier.outsec"
+  }
+ }
+}

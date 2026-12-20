@@ -27,6 +27,8 @@ function mitUndo(t, p, ...befehle) {
   assert.equal(ohne(u.projekt), ohne(p), `undo of ${befehle.map((b) => b.befehl)} restores the project`);
   return { vorher: p, nachher: r.projekt };
 }
+// a machine parked the way a project from before the fix holds it: the place is empty, the group and its tracks stay
+const parken = (p, platz) => { const q = kopie(p); q.plaetze[platz - 1] = { typ: 'leer' }; return q; };
 const maschine = (platz = 1, typ = 'rb338') => lauf(live(), { befehl: 'maschine_neu', platz, typ });
 const gruppeVon = (p) => p.gruppen.find((g) => g.maschine);
 const spuren = (p) => p.spuren.filter((s) => s.ausgang?.id === gruppeVon(p).id);
@@ -172,7 +174,7 @@ test('maschine_zelle_setzen: the S1 refusals come as argument_ungueltig with the
 test('platz_setzen handles maschine: a parked machine comes back by gruppe_id, names follow the place; bad cases', (t) => {
   const p = maschine(1);
   const gid = gruppeVon(p).id;
-  const geparkt = lauf(p, { befehl: 'platz_setzen', platz: 1, typ: 'leer' });
+  const geparkt = parken(p, 1);
   assert.deepEqual(geparkt.plaetze[0], { typ: 'leer' });
   assert.equal(gruppeVon(geparkt).id, gid);
   const { nachher } = mitUndo(t, geparkt, { befehl: 'platz_setzen', platz: 4, typ: 'maschine', gruppe_id: gid });
@@ -184,7 +186,7 @@ test('platz_setzen handles maschine: a parked machine comes back by gruppe_id, n
   assert.equal(fehler(s, { befehl: 'platz_setzen', platz: 1, typ: 'maschine', gruppe_id: s.gruppen[0].id }).grund, 'gruppe_unbekannt');
   assert.equal(fehler(p, { befehl: 'platz_setzen', platz: 2, typ: 'maschine', gruppe_id: gid }).grund, 'gruppe_vergeben');
   // a takt16 machine put back keeps its 16 names in order
-  const t16 = lauf(maschine(2, 'takt16'), { befehl: 'platz_setzen', platz: 2, typ: 'track' });
+  const t16 = parken(maschine(2, 'takt16'), 2);
   const zurueck = lauf(t16, { befehl: 'platz_setzen', platz: 3, typ: 'maschine', gruppe_id: gruppeVon(t16).id });
   assert.deepEqual(spuren(zurueck).map((x) => x.name), Array.from({ length: 16 }, (_, i) => `M3.${i + 1}`));
   valide(zurueck);

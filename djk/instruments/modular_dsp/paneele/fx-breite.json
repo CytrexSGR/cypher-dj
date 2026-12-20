@@ -18,6 +18,7 @@
    "id": "stereo",
    "title": "STEREO",
    "cols": 2,
+   "schema": "fx-breite.stereo",
    "controls": [
     {
      "id": "pan",

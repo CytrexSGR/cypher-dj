@@ -1,0 +1,28 @@
+{
+ "machine": "fx-polaritaet",
+ "schemas": {
+  "fx-polaritaet.pol": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "pol": {
+     "label": "Invert",
+     "kind": "stages",
+     "display": "select",
+     "steps": 4,
+     "role": "play",
+     "prio": 1,
+     "short": "INVERT",
+     "note": "Which channels get their polarity inverted; use it to fix phase problems between two sources"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "pol": {
+   "schema": "fx-polaritaet.pol"
+  }
+ }
+}

@@ -38,15 +38,17 @@ import type { Ausgang } from '../hoerbank_output.ts';
 import { Hoerbank, type BankRenderer } from './hoerbank.ts';
 import { HoerbankUrteile } from './hoerbank_urteile.ts';
 import { hoerbankRouten } from './hoerbank_routes.ts';
+import { EntwurfLager } from './hoerbank_entwuerfe.ts';
 
 /** renderer: the bench's own preview service (default: opt.vorhoerer.fuerBank()); kopfhoerer/lautsprecher: where a preview can sound; klingt: a live set runs through the master */
-export interface HoerbankAnschluss { kopfhoerer: Ausgang; lautsprecher: Ausgang | null; klingt: () => boolean; renderer?: BankRenderer; voraus?: number; wache_ms?: number }
+export interface HoerbankAnschluss { kopfhoerer: Ausgang; lautsprecher: Ausgang | null; klingt: () => boolean; renderer?: BankRenderer; voraus?: number; wache_ms?: number;
+  graphenOrdner?: string }   // graphenOrdner: where drafts find their graph (default the installed device folder; tests give the repo demos)
 
 // register: the committed factory register checked by /presets/register/pruefen (default presets/register.json)
 // projekt: the open project (1.16 rest, apply plan and von_ziel; absent = no project); graphen: the Baukasten graphs (default graphs.ts)
 export interface PresetOptionen extends SpeicherOptionen {
   port?: number | (() => number);   // the page server's port: the owner routes answer on a loopback Host only
-  vorhoerer?: PresetVorhoerer; spiele?: (e: Element, klick?: number) => Promise<void>; neuerKlick?: () => number;   // the preview service and the headphone previewer (austausch_routes.ts)
+  vorhoerer?: PresetVorhoerer; spiele?: (e: Element, klick?: number) => Promise<unknown>; neuerKlick?: () => number;   // the preview service and the headphone previewer (austausch_routes.ts)
   hoerbank?: HoerbankAnschluss;   // the listening bench: its outputs and the live-set guard (hoerbank.ts); absent = no bench routes (the discard hiding still applies)
   speicher?: PresetSpeicher; register?: string; projekt?: () => Projekt | null; graphVon?: (kanal: string) => string | undefined; graphen?: () => readonly (KatalogGraph & { latenz?: number })[];
 }
@@ -216,9 +218,12 @@ export function presetsBereich(ctx: Ctx, opt: PresetOptionen = {}): Bereich & { 
   };
 
   const route: Route = { methode: '*', pfad: istPresetPfad, schutz: 'fremdePost', handler };
-  const renderer = opt.hoerbank ? (opt.hoerbank.renderer ?? opt.vorhoerer?.fuerBank()) : undefined;
-  const bank = opt.hoerbank && renderer ? new Hoerbank({ speicher, urteile, renderer, kopfhoerer: opt.hoerbank.kopfhoerer, lautsprecher: opt.hoerbank.lautsprecher, klingt: opt.hoerbank.klingt,
+  // drafts of the bench (hoerbank_entwuerfe.ts): a hidden store beside the user presets; the bench's own preview service reads it too
+  let renderer: BankRenderer | undefined;
+  const lager = opt.hoerbank ? new EntwurfLager({ speicher, pruefe: (id) => renderer?.pruefe(id), ...(opt.hoerbank.graphenOrdner ? { graphenOrdner: opt.hoerbank.graphenOrdner } : {}) }) : undefined;
+  renderer = opt.hoerbank ? (opt.hoerbank.renderer ?? opt.vorhoerer?.fuerBank(undefined, lager?.speicher)) : undefined;
+  const bank = opt.hoerbank && renderer ? new Hoerbank({ speicher, urteile, renderer, entwuerfe: lager, kopfhoerer: opt.hoerbank.kopfhoerer, lautsprecher: opt.hoerbank.lautsprecher, klingt: opt.hoerbank.klingt,
     voraus: opt.hoerbank.voraus, wache_ms: opt.hoerbank.wache_ms, log: (z) => ctx.log(z) }) : null;
-  const bankRouten = bank ? hoerbankRouten(ctx, { bank, urteile, speicher, filterVon: listenFilter }) : [];   // before the catch-all, which would answer /presets/hoerbank/... with a 404
+  const bankRouten = bank ? hoerbankRouten(ctx, { bank, urteile, speicher, ...(lager ? { entwuerfe: lager } : {}), filterVon: listenFilter }) : [];   // before the catch-all, which would answer /presets/hoerbank/... with a 404
   return { name: 'presets', routen: () => [...bankRouten, ...austauschRouten(ctx, { ...opt, speicher }), route], speicher };
 }

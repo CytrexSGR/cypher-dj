@@ -207,3 +207,17 @@ test('a core echo of a strom row and the level of a strom track go to the page u
   const kanaele = raus.filter((n) => n.a === '/pegel').map((n) => n.f.kanal);
   assert.ok(kanaele.includes(`spur/${nr}`) && kanaele.includes('erz/2'), JSON.stringify(kanaele));
 });
+
+test('erz/2/bk/3 without a graph: kein_graph; with a host mapping on the slot (host learn) the /k/teil goes to strom/2/bk/3', async (t) => {
+  const s = await aufbau(t, 3);
+  const r0 = await regler(s, { pfad: 'erz/2/bk/3', nach: 0.5 });
+  assert.deepEqual([r0.code, r0.j.fehler], [409, 'kein_graph']);
+  assert.equal(teile(s).length, 0);
+  assert.equal(s.o.hostSlot('erz/2/bk/3'), false, 'no host mapping file in the test instance');
+  s.o.hostSlot = (z) => z === 'erz/2/bk/3';   // what HostSpeicher answers once the slot is learned onto a host parameter
+  const r1 = await regler(s, { pfad: 'erz/2/bk/3', nach: 0.5 });
+  assert.equal(r1.code, 200, JSON.stringify(r1.j));
+  assert.equal(teile(s).at(-1).felder.pfad, 'strom/2/bk/3');
+  const r2 = await regler(s, { pfad: 'erz/2/bk/4', nach: 0.5 });
+  assert.deepEqual([r2.code, r2.j.fehler], [409, 'kein_graph'], 'only the mapped slot');
+});

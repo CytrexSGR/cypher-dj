@@ -710,7 +710,7 @@ def test_schema_alias_gruppe():
 
 ALIAS_SUFFIXE_VOLL = ["fader", "trim", "pfl", "eq/tief", "eq/mitte", "eq/hoch", "kill/tief", "kill/mitte", "kill/hoch", "filter", "color/art",
                       "komp/an", "komp/schwelle", "komp/ratio", "komp/attack", "komp/release", "komp/makeup", "komp/mix", "komp/sc",
-                      "pan", "mute", "solo", "send/1", "send/2", "send/3", "send/4", "bk/<k>"]
+                      "pan", "mute", "solo", "send/1", "send/2", "send/3", "send/4", "fx/1", "fx/2", "fx/3", "bk/<k>"]
 
 
 def test_alias_suffixe_sind_der_volle_streifensatz():

@@ -79,6 +79,7 @@ import { sendungBereich } from '../sendung/area.ts';
 import { konfigOrdner, shmSendung } from '../../../sendung/paths_sendung.ts';
 import { liveBereich } from '../live/export.ts';
 import { loopdeckBereich } from '../live/loopdeck.ts';
+import { riserBereich } from '../riser/area.ts';
 import { maschinenBereich } from '../live/machine.ts';
 import { sessionBereich } from '../live/session.ts';
 import { loopsetsBereich } from '../live/loopsets.ts';
@@ -306,12 +307,16 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     loopOrdner: () => this.loopOrdner(), modulBasis: () => modulBasisVon(opt.modulOrdner, inst),
     katalogLoop: (sha) => this.katalogFuerDeck(sha), deckLoop: (deck) => this.deckLoopAusschnitt(deck) });
   this.router.melde(loopdeck);
+  const riser = riserBereich(this.bereichKontext(), this.proj.zugang);
+  this.router.melde(riser);   // riser sampler: /riser/laden, /riser/spielen (a loop deck in riser layout)
   let controllerAufnahme: () => void = () => {};   // set below: a take opened or ended, so the controller area holds or lets go of the keys and the pad map (S5)
   // groove machines S5: /maschine/*; the session gates of a new machine are the ones of a SEQ deck (a playing deck, an open channel)
   const maschine = maschinenBereich(this.bereichKontext(), this.proj.zugang, {
     deckLaeuft: (n) => { const st = this.deckStand(n); return st !== null && Number(st.z.status) >= 2; }, kanalOffen: (k) => this.kanalGeoeffnet(k),
     tastenSpur: () => tastenArm.spur(), beiAufnahme: () => controllerAufnahme(), geraeteVersatz: geraeteVersatzLeser(opt.geraete?.konfigPfad) });
   this.router.melde(maschine);
+  this.proj.sitzung.maschinenSichern = (alt, neu, q) => maschine.sichereEntfernte(alt, neu, q);   // a removed machine is kept as a box
+  this.proj.sitzung.maschinenSichernVerwerfen = (h) => maschine.verwirfBoxen(h);   // a refused change takes its backup boxes back
   this.proj.sitzung.maschinenLauf = () => maschine.modulLauf();   // the render plays what the machine runs now (spec R1)
   // session view M6: /session/*; the scene tempo uses the freeze lock like POST /tempo
   this.router.melde(sessionBereich(this.bereichKontext(), this.proj.zugang, loopdeck, { frames: zellFrames, transienten: (sha) => transientenLager.fuer(sha),
@@ -442,19 +447,20 @@ export function verdrahteBereiche(this: Oberflaeche, opt: ServerOptionen, python
     abbrechen: () => lernBereich.abbrechen(), loesche: (p) => lernBereich.loesche(p),
     gelernt: () => new Set(lernBereich.speicher.lies().zuordnungen.map((z) => z.pfad)) };   // strand 2 task 2.4: the knob learn route of a plugin stage
   // controller presets and follow: /controller/*; re-resolves on the kern event /e/graph, on every change of the open project and on a change of the devices file
-  const controller = controllerBereich(this.bereichKontext(), lernBereich, { geraeteKonfig: opt.lernen?.geraeteKonfig, werk: opt.lernen?.werkOrdner, nutzer: opt.lernen?.presetOrdner, zugang: this.proj.zugang, tasten: tastenArm, haltSpuren: () => maschine.offeneSpuren(), kitNoten: (kit) => { const n = gmNotenVon(opt.kits ?? kitsOrdnerVorgabe(), kit); return n === null ? null : [...n].sort((a, b) => a - b); },
+  const controller = controllerBereich(this.bereichKontext(), lernBereich, { geraeteKonfig: opt.lernen?.geraeteKonfig, werk: opt.lernen?.werkOrdner, nutzer: opt.lernen?.presetOrdner, zugang: this.proj.zugang, pluginSeiten: this.proj.zugang.pluginSeiten, tasten: tastenArm, haltSpuren: () => maschine.offeneSpuren(), kitNoten: (kit) => { const n = gmNotenVon(opt.kits ?? kitsOrdnerVorgabe(), kit); return n === null ? null : [...n].sort((a, b) => a - b); },
     rackNoten: (strom) => rackNotenVon(opt.kits ?? kitsOrdnerVorgabe(), (st) => this.musterOrdner(st), strom),
     fokusDatei: fokusDatei(lernBereich.speicher.ordner), projektSlug: () => this.proj.zugang.offen()?.slug ?? null });   // S3: the focus survives a restart
   this.router.melde(controller);
   // the desk map with erz/<n> resolved onto the strom tracks of the strudel module (pult_map.ts): loaded again whenever the project changes
-  const karte = pultKarte = new PultKarte(this.bereichKontext(), { ordner: lernBereich.speicher.ordner, pult: () => aktivesPult(inst), graphArt: (k) => this.graphArt(k) });
+  const karte = pultKarte = new PultKarte(this.bereichKontext(), { ordner: lernBereich.speicher.ordner, pult: () => aktivesPult(inst), graphArt: (k) => this.graphArt(k), hostSlot: (z) => this.hostSlot(z) });
   this.proj.zugang.beiStand(() => { void karte.abgleich(); });
   this.router.melde(pultBereich(this.bereichKontext(), { zugang: this.proj.zugang, pult: () => aktivesPult(inst), karte }));   // the APC20 in PRODUCTION: /controller/ansicht, /controller/pult (pult_production.ts)
   controllerAnstoss = () => { void lernBereich.faktorenAnwenden().catch((e) => opt.log?.({ typ: 'lernen_fehler', fehler: (e as Error)?.message ?? String(e) } as never)); void controller.anstoss(); };   // a place's encoder factor may have changed: the tables follow
   controllerAufnahme = () => { void controller.aufnahmeAnstoss(); };
   this.proj.zugang.beiStand(() => controllerAnstoss());
+  this.hostSlot = (z) => z in new HostSpeicher(lernBereich.speicher.ordner).lies().ziele;   // read when asked: only a bk row without a graph gets here
   this.router.melde(hostlernenBereich(this.bereichKontext(), lernBereich, { ordner: lernBereich.speicher.ordner }));   // host learn: /lernen/host, host_ziele.json next to lernen.json
-  seitenZiele = lernzieleBereich(this.bereichKontext(), { blend: () => live.blend, aufnahme: () => maschine, rack: () => rack.lernen });
+  seitenZiele = lernzieleBereich(this.bereichKontext(), { blend: () => live.blend, aufnahme: () => maschine, rack: () => rack.lernen, verhalten: () => ({ greife: (z: string, w: number) => this.verhaltenGreife(z, w) }), riser: () => riser });
   this.router.melde(seitenZiele);   // learn page targets (/e/seitenziel)
   this.router.melde(registerBereich(this.bereichKontext(), { ordner: lernBereich.speicher.ordner, aktiv: () => aktivesPult(inst), midiPort: () => lernBereich.midiPort(), host: () => new HostSpeicher(lernBereich.speicher.ordner).lies().ziele }));   // controller register: /register
   this.router.melde(presets);   // 1.16: /presets (presets/area.ts), built above so that the project command preset_anwenden reads its store

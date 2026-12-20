@@ -5,6 +5,7 @@ import { ausgangOptionen, ausgangWert, ausgangBefehl } from '../production/routi
 import { panText } from '../production/track_heads.js';
 import { neuerDrehknopf } from './drehknopf.js';
 import { mk, knopfEl } from './blocks.js';
+import { streifenPfad } from './ctl_farben.js';
 
 const AUTO_TITEL = 'AUTO: the lane plays the level';
 const istGruppe = (karte) => karte?.art === 'grp';
@@ -96,6 +97,8 @@ export function mischerZeile(host, karte, frisch) {
     },
     text: (k) => panText(k * 2 - 1), vorgabe: 0.5, mitte: 0.5,
   });
+  const pfad = streifenPfad(karte.art, karte.nr, 'pan');   // see ctl_farben.js: the strip in front paints the colour of its controller row
+  if (pfad) pan.setAttribute('data-ctl-pfad', pfad);
   frisch.push(pan.frisch);
 
   // LEVEL: class and title follow the lane (see `levelHaken`, ONE frame hook per dock); the refresh of the card sets them once.

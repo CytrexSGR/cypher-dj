@@ -28,9 +28,9 @@ DJK = HIER.parent
 sys.path.insert(0, str(HIER))
 from vfern import Vorhoerer  # noqa: E402
 
-INSTANZ = "h"
-PORT = 47740 + 8000
-SENKE = "cypherdj-pruef-h-vorhoerer"
+INSTANZ = os.environ.get("VORHOERER_INSTANZ", "h")   # Buchstabe der Prüfinstanz (ein Agent nimmt seinen eigenen)
+PORT = 47740 + 1000 * (ord(INSTANZ) - ord("a") + 1)
+SENKE = f"cypherdj-pruef-{INSTANZ}-vorhoerer"
 RATE = 48000
 def echtzeit_schloss():
     """Sperrdatei der Echtzeit-Läufe: CYPHERDJ_ECHTZEIT_SCHLOSS, sonst die Zeile in umgebung.env, sonst XDG_RUNTIME_DIR oder /tmp."""
@@ -49,7 +49,8 @@ def echtzeit_schloss():
 MATERIAL = Path(os.environ.get("VORHOERER_MATERIAL", str(Path(tempfile.gettempdir()) / "cypherdj-vorhoerer-material")))
 MP3 = os.path.join(os.environ.get("CYPHERDJ_MUSIK") or "/nicht/gesetzt/CYPHERDJ_MUSIK", "1002565_Freak_Original Mix.mp3")
 SCHLOSS = echtzeit_schloss()
-AUFNEHMER = DJK / "testbench/recorder/build/cypherdj-aufnehmer"
+AUFNEHMER = Path(os.environ.get("CYPHERDJ_AUFNEHMER") or DJK / "testbench/recorder/build/cypherdj-aufnehmer")
+LAST_MAX = float(os.environ.get("VORHOERER_LAST_MAX", "8"))   # Läufe über 4 gelten ohnehin als vorläufig
 
 
 # ---------------- Material ----------------
@@ -130,9 +131,9 @@ class Lauf:
         fcntl.flock(self.schloss, fcntl.LOCK_EX)
         self.warte_schloss_s = time.monotonic() - t0
         t0 = time.monotonic()
-        while last1() > 8.0:
+        while last1() > LAST_MAX:
             if time.monotonic() - t0 > 1800:
-                raise SystemExit("1-min-Last blieb 30 min über 8")
+                raise SystemExit(f"1-min-Last blieb 30 min über {LAST_MAX}")
             time.sleep(10)
         self.last_vor = last1()
         self.env = dict(os.environ, CYPHERDJ_INSTANZ=INSTANZ)
@@ -429,6 +430,46 @@ def lauf_latenz(o, n=20):
             "vorhoerer": vh_zaehler(o), "aufnehmer": meta}
 
 
+def lauf_um(o, n=8):
+    """/v/play_um: der Start fällt auf das Sample, das die Zielzeit trifft. Zähler-Datei, n Starts mit verschobener Zielzeit (Bruchteile eines
+    Zyklus). Je Start: Soll und Ist der Meldung /v/gestartet (Frame-Zeit), das erste Datei-Frame 0 in der Aufnahme (Ist am Ziel = Ist + Graph-Versatz)
+    und die Wanduhr (Ziel gegen die Ankunft im Aufnehmer, auf den Zyklus genau)."""
+    with Lauf("um", o, sekunden=n * 1.3 + 4) as L:
+        laden(L, str(MATERIAL / "zaehler.wav"))
+        L.v.sammle(0.5)
+        ziele = []
+        for j in range(n):
+            ziel = time.monotonic_ns() + 400_000_000 + j * 937_000   # 0,937 ms mehr je Start: läuft durch die Lage im 5,33-ms-Zyklus
+            L.v.play_um(ziel)
+            ziele.append(ziel)
+            L.v.sammle(0.9)
+            L.v.pause()
+            L.v.sammle(0.2)
+            L.v.springe(0)
+            L.v.sammle(0.2)
+        L.warte_ende()
+    x = lies_wav(Path(o) / "aufnahme.wav")
+    idx = dekodiere_zaehler(x)
+    meta = auf_meta(o)
+    gest = [m["w"] for m in osc(o) if m["r"] == "<" and m["adr"] == "/v/gestartet"]
+    # Anfang eines Abschnitts: Datei-Frame 0 (oder 1, falls eine Blende das erste Sample abschwächt: hier ohne Blende), davor Stille
+    anf = [int(k) for k in np.nonzero(idx == 0)[0]]
+    pos = pos_bericht(o, idx, meta)
+    d = pos["graph_versatz_samples"]
+    je = []
+    for (soll, ist), k, ziel in zip(gest, anf, ziele):
+        ist_aufn = (meta["erster_jack_frame"] + k - (d or 0)) % (1 << 32)
+        ankunft_ns = meta["erster_mono_ns"] + k // 256 * 256 * 1e9 / RATE
+        je.append({"verspaetung_frames": int((ist - soll + (1 << 31)) % (1 << 32)) - (1 << 31),
+                   "ist_gegen_aufnahme_frames": int((ist_aufn - ist + (1 << 31)) % (1 << 32)) - (1 << 31),
+                   "ziel_gegen_ankunft_ms": (ankunft_ns - ziel) / 1e6})
+    return {"starts": n, "gestartet_meldungen": len(gest), "abschnitte_in_aufnahme": len(anf), "je_start": je,
+            "verspaetung_frames": stat([j["verspaetung_frames"] for j in je]),
+            "ist_gegen_aufnahme_frames": stat([j["ist_gegen_aufnahme_frames"] for j in je]),
+            "ziel_gegen_ankunft_ms": stat([j["ziel_gegen_ankunft_ms"] for j in je]), "position": pos,
+            "vorhoerer": vh_zaehler(o), "aufnehmer": meta}
+
+
 def lauf_stumm(o):
     """Negativ-Kontrolle: laden, springen, Loop setzen, aber kein /v/play: am Ziel muss Stille liegen."""
     with Lauf("stumm", o, sekunden=6) as L:
@@ -486,7 +527,7 @@ def lauf_ruhe(o, sek=300):
 ARTEN = {
     "naht": lambda o: lauf_naht(o), "naht_mutante": lambda o: lauf_naht(o, True),
     "knack_ohne": lambda o: lauf_knack(o, False), "knack_blende": lambda o: lauf_knack(o, True),
-    "sprung": lauf_sprung, "sprung_mp3": lauf_sprung_mp3, "latenz": lauf_latenz, "stumm": lauf_stumm,
+    "sprung": lauf_sprung, "um": lauf_um, "sprung_mp3": lauf_sprung_mp3, "latenz": lauf_latenz, "stumm": lauf_stumm,
     "luecke_probe": lauf_luecke_probe, "ruhe": lauf_ruhe,
 }
 

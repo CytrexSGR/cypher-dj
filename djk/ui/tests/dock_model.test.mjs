@@ -68,6 +68,8 @@ test('returns in number order with sends per strip, main stage text and FROM (th
   assert.equal(m.effekte[1].pre, true);
   assert.deepEqual(m.spuren[0].sends.map((s) => [s.return_id, s.name, s.kurz, s.db]), [['r1', 'Echo', 'Echo', -12], ['r2', 'Spring reverb', 'Sprin…', -200]]);
   assert.equal(m.spuren[1].sends[0].db, -60);
+  assert.equal(m.spuren[0].nr, 1);   // the controller rows of a strip name the track number and the return number (ctl_farben.js)
+  assert.deepEqual(m.spuren[0].sends.map((x) => x.ret_nr), [1, 2]);
   assert.equal(m.gruppen[0].sends.length, 2);
 });
 

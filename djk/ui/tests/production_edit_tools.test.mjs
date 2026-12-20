@@ -75,8 +75,12 @@ async function seite(t, opt) {
   await s.oeffne(); await s.saat(projekt());
   return s;
 }
-// viewport position of (beat, track row) on the overlay canvas
-const punkt = (s, beat, zeile, dy = 32) => s.w(`(() => { const r = document.querySelector('[data-p="ueber"]').getBoundingClientRect(), a = window.djkProd.ansicht; return { x: r.left + (${beat} - a.beat0) * a.pxProBeat, y: r.top + ${zeile} * 64 + ${dy} }; })()`);
+// viewport position of (beat, track row) on the overlay canvas. The arrangement body (.p-koerper) scrolls vertically and in the 1280x900 test window it shows
+// only about 1.2 track rows (the page grid gives the rest to the dock and the CLIP editor), so the row is scrolled into the middle of the body first: a point
+// that sits on the edge of the visible body would land on the bar below it as soon as a bar changes by one pixel (the 16 px scrollbar master did exactly that).
+const punkt = (s, beat, zeile, dy = 32) => s.w(`(() => { const k = document.querySelector('[data-p="koerper"]'), a = window.djkProd.ansicht;
+  k.scrollTop = Math.max(0, ${zeile} * 64 + ${dy} - k.clientHeight / 2);
+  const r = document.querySelector('[data-p="ueber"]').getBoundingClientRect(); return { x: r.left + (${beat} - a.beat0) * a.pxProBeat, y: r.top + ${zeile} * 64 + ${dy} }; })()`);
 const klickAn2 = async (s, pt, modifiers) => {
   await s.b.maus('mouseMoved', pt.x, pt.y, { button: 'none', buttons: 0 });
   await s.b.maus('mousePressed', pt.x, pt.y, { modifiers });
@@ -144,6 +148,19 @@ test('page: the pointer shows ew-resize on the clip edges and nowhere else', KLE
   const mitte = await punkt(s, 8, 0);
   await s.b.maus('mouseMoved', mitte.x, mitte.y, { button: 'none', buttons: 0 });
   assert.ok(await s.bis(async () => (await cursor()) === ''), 'middle of the clip: default');
+});
+
+test('page: the arrangement scrollbar strip lies fully inside the arrangement box and every row point of the lanes is a hit on the overlay', KLEIN, async (t) => {
+  const s = await seite(t);
+  const m = await s.w(`(() => { const r = (sel) => document.querySelector(sel).getBoundingClientRect(), arr = r('.p-arr'), h = r('[data-p="hleiste"]'), k = r('[data-p="koerper"]');
+    return { hOben: h.top, hUnten: h.bottom, hoehe: h.height, arrUnten: arr.bottom, koerperUnten: k.bottom }; })()`);
+  assert.equal(m.hoehe, 16, 'the strip is as high as the master bar');
+  assert.ok(m.hUnten <= m.arrUnten - 1 + 0.01, `the 16 px strip is not cut by the 1 px border of the arrangement (strip bottom ${m.hUnten}, box bottom ${m.arrUnten})`);
+  assert.ok(Math.abs(m.hOben - m.koerperUnten) < 0.01, 'the strip sits directly under the body');
+  for (const zeile of [0, 1, 2]) {
+    const pt = await punkt(s, 8, zeile);
+    assert.equal(await s.w(`document.elementFromPoint(${pt.x}, ${pt.y}).dataset.p`), 'ueber', `lane ${zeile} is hit on the overlay`);
+  }
 });
 
 // ---------- task 2: copy, cut, paste on the page ----------

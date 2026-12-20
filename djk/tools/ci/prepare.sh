@@ -22,6 +22,10 @@ if command -v cargo > /dev/null; then
   (cd "${CDJCI_REPO_FIXED:-$REPO}/djk/instruments" && cargo build --release -q -p hall_dsp --bin hall_render) > djk/core/build/vorbereiten-hall.log 2>&1 \
     || { tail -20 djk/core/build/vorbereiten-hall.log; exit 1; }
   echo "vorbereiten: hall_render built"
+  # graph_render, the effect graph program of the riser sampler (character and tremolo): without it its colour tests skip
+  (cd "${CDJCI_REPO_FIXED:-$REPO}/djk/instruments" && cargo build --release -q -p baukasten_dsp --bin graph_render) > djk/core/build/vorbereiten-graph.log 2>&1 \
+    || { tail -20 djk/core/build/vorbereiten-graph.log; exit 1; }
+  echo "vorbereiten: graph_render built"
 fi
 # node_modules is reinstalled when it is missing or when the lockfile it was installed from has changed (a reused workdir keeps old packages).
 for p in conductor contract hand; do

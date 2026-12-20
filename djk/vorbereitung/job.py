@@ -368,6 +368,27 @@ class Auftrag:
             con.close()
         return n
 
+    def wieder_oeffnen(self, shas: Iterable[str]) -> int:
+        """Rows `fertig` among `shas` go back to `offen` (priority and path stay, no attempt is counted): a stage the run may take now is missing
+        (`vorbereitung nachholen`). Rows in any other state stay. Answers how many moved."""
+        shas = list(shas)
+        con = self._con()
+        try:
+            n = 0
+            con.execute("BEGIN IMMEDIATE")
+            try:
+                for i in range(0, len(shas), _BLOCK):
+                    block = shas[i:i + _BLOCK]
+                    n += con.execute(f"UPDATE posten SET zustand = 'offen', grund = NULL, pid = NULL, geaendert = ? WHERE zustand = 'fertig' "
+                                     f"AND sha IN ({','.join('?' * len(block))})", [jetzt(), *block]).rowcount
+                con.execute("COMMIT")
+            except BaseException:
+                con.execute("ROLLBACK")
+                raise
+        finally:
+            con.close()
+        return n
+
     def nimm(self, sha: str, pid: int | None = None, prioritaet=None) -> Posten | None:
         """Takes one named row for a runner (`laeuft`, the pid marks it), optionally with a better priority. Rows `offen`, `fehler`, `fertig` and
         `ohne_datei` can be taken (a second look at a failed or finished track is allowed); a row that runs, is excluded or does not exist answers None."""

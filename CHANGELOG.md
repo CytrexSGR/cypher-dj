@@ -3,6 +3,34 @@
 One entry per public update, newest first. Each entry names what changed for someone who plays, produces or
 builds cypher-dj.
 
+## 2026-12-20, sixty-fifth update (1.3.0)
+
+Release 1.3.0: a riser sampler for voice slices, beat effects and a compressor meter on the Strudel streams, controller pages for
+plugin instruments, a box description for every effect, and a layer that gives each Strudel stream a role.
+
+- **Riser sampler:** cut a vocal into up to 16 slices and each slice becomes a pad of a loop deck. Every pad gets a riser rendered from
+  its own word (reverb, echo, character, movement), and a press plays the riser so that it ends exactly on the word, on the grid of the
+  deck. A late press starts the riser part way in, still ending on the word. Settings sit in a RISER bar on the loop deck, on learnable
+  controller targets and in the hand tool `riser`; the wave editor renders the same riser for a range in production.
+- **Beat effects on the streams:** FX1, FX2 and FX3 can be put on each Strudel stream, not only on the decks.
+- **Compressor meter on the streams:** a stream with a running compressor shows its gain reduction like a deck does.
+- **Controller pages for plugin instruments:** select an instrument track that holds a plugin, and the Launch Control 3 and the Launchkey
+  turn its parameters.
+- **A box description for every effect:** the 81 effect graphs and the 10 built-in inserts (compressor, EQ, saturation, limiter, gate,
+  multiband and more) have the same box and knob description as the groove machines, with three new box families (dynamics, pitch,
+  stereo), so their controller pages and colours follow from it.
+- **Host learn on BASS and MELODY:** a controller knob can be learned on a stream that plays an instrument without a graph.
+- **Workbench:** NEW MACHINE puts the machine into the open module (and asks before it replaces one); an empty module starts with a START
+  panel instead of an empty note grid.
+- **Sound finder:** each graph carries a suitability profile, and drafts can be judged on the listening bench.
+- **More on the page:** several things only the agent could do so far have a control now, among them the BLEND knob per stem and the
+  NEXT TRACK window of a deck.
+- **Media library:** the first analysis stage also runs at night, and `python3 -m vorbereitung nachholen` reopens tracks with a missing
+  stage.
+- **Pattern swarm (`schwarm`):** a few voices drift around a leader stream, usually the human's drums, by three rules (do not strike where others strike, keep the distance to the leader hits that the home pattern has, stay near home), so a groove moves on its own and follows what the human plays. The tool starts, steers (`dichte`, `ferne`, `unruhe`), keeps what is liked (`heim`), goes back (`zurueck`) and stops; `stille` stops it too. The skills `djk-live` and `djk-craft` teach when to start one, why a melody keeps its rhythm frozen and wanders in tones only (`tonart` on the swarm, `tonweite` on the voice, one scale degree per generation, a bass keeps its root) and why a bass under a kick avoids the kick.
+- **Channel behaviour (`verhalten`):** a layer over the Strudel streams with a role per stream (anchor, follows, free), one knob `kopplung` for how tightly the followers lock to the anchors, a ride over bars for an intro or an outro, and a switch per stream and a main switch (off plays the original, settings kept). The unrest stays on the 16th grid, never free shifts. The skills `djk-live` and `djk-craft` teach it.
+- **Media browser, preview in time and swap:** a loop preview starts on the next bar line of the master clock (the play button blinks until then). A SWAP button on each loop row replaces the loop that plays in a loop deck track without a gap and carries on in the same place of the bar; in swap mode the arrow keys step through the list and swap each row in after a short pause. The hand tool `loopdeck` has the same swap.
+
 ## 2026-12-19, sixty-fourth update (1.2.0)
 
 Release 1.2.0: the hardware controllers on every groove machine, sounds to choose in each machine, and one description of every box and

@@ -1,0 +1,642 @@
+{
+ "plugin": {
+  "format": "lv2",
+  "pfad": "https://github.com/michaelwillis/dragonfly-reverb",
+  "name": "Dragonfly Hall Reverb"
+ },
+ "herkunft": "derived from the .ttl by plugin_ttl_fixture.py (Carla rules written down, not recorded)",
+ "parameter": [
+  {
+   "info": {
+    "name": "Dry Level",
+    "symbol": "dry_level",
+    "unit": "%",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 0,
+    "rindex": 6
+   },
+   "ranges": {
+    "def": 80.0,
+    "min": 0.0,
+    "max": 100.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "80"
+  },
+  {
+   "info": {
+    "name": "Early Level",
+    "symbol": "early_level",
+    "unit": "%",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 1,
+    "rindex": 7
+   },
+   "ranges": {
+    "def": 10.0,
+    "min": 0.0,
+    "max": 100.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "10"
+  },
+  {
+   "info": {
+    "name": "Late Level",
+    "symbol": "late_level",
+    "unit": "%",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 2,
+    "rindex": 8
+   },
+   "ranges": {
+    "def": 20.0,
+    "min": 0.0,
+    "max": 100.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "20"
+  },
+  {
+   "info": {
+    "name": "Size",
+    "symbol": "size",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 3,
+    "rindex": 9
+   },
+   "ranges": {
+    "def": 24.0,
+    "min": 10.0,
+    "max": 60.0,
+    "step": 0.5,
+    "stepSmall": 0.005,
+    "stepLarge": 5.0
+   },
+   "scalepoints": [],
+   "text": "24"
+  },
+  {
+   "info": {
+    "name": "Width",
+    "symbol": "width",
+    "unit": "%",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 4,
+    "rindex": 10
+   },
+   "ranges": {
+    "def": 100.0,
+    "min": 50.0,
+    "max": 150.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "100"
+  },
+  {
+   "info": {
+    "name": "Predelay",
+    "symbol": "delay",
+    "unit": "ms",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 5,
+    "rindex": 11
+   },
+   "ranges": {
+    "def": 4.0,
+    "min": 0.0,
+    "max": 100.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "4"
+  },
+  {
+   "info": {
+    "name": "Diffuse",
+    "symbol": "diffuse",
+    "unit": "%",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 6,
+    "rindex": 12
+   },
+   "ranges": {
+    "def": 90.0,
+    "min": 0.0,
+    "max": 100.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "90"
+  },
+  {
+   "info": {
+    "name": "Low Cut",
+    "symbol": "low_cut",
+    "unit": "Hz",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 7,
+    "rindex": 13
+   },
+   "ranges": {
+    "def": 4.0,
+    "min": 0.0,
+    "max": 200.0,
+    "step": 2.0,
+    "stepSmall": 0.02,
+    "stepLarge": 20.0
+   },
+   "scalepoints": [],
+   "text": "4"
+  },
+  {
+   "info": {
+    "name": "Low Cross",
+    "symbol": "low_xo",
+    "unit": "Hz",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 8,
+    "rindex": 14
+   },
+   "ranges": {
+    "def": 500.0,
+    "min": 200.0,
+    "max": 1200.0,
+    "step": 10.0,
+    "stepSmall": 0.1,
+    "stepLarge": 100.0
+   },
+   "scalepoints": [],
+   "text": "500"
+  },
+  {
+   "info": {
+    "name": "Low Mult",
+    "symbol": "low_mult",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 9,
+    "rindex": 15
+   },
+   "ranges": {
+    "def": 1.29999995232,
+    "min": 0.5,
+    "max": 2.5,
+    "step": 0.02,
+    "stepSmall": 0.0002,
+    "stepLarge": 0.2
+   },
+   "scalepoints": [],
+   "text": "1.3"
+  },
+  {
+   "info": {
+    "name": "High Cut",
+    "symbol": "high_cut",
+    "unit": "Hz",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 10,
+    "rindex": 16
+   },
+   "ranges": {
+    "def": 7600.0,
+    "min": 1000.0,
+    "max": 16000.0,
+    "step": 150.0,
+    "stepSmall": 1.5,
+    "stepLarge": 1500.0
+   },
+   "scalepoints": [],
+   "text": "7600"
+  },
+  {
+   "info": {
+    "name": "High Cross",
+    "symbol": "high_xo",
+    "unit": "Hz",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 11,
+    "rindex": 17
+   },
+   "ranges": {
+    "def": 5500.0,
+    "min": 1000.0,
+    "max": 16000.0,
+    "step": 150.0,
+    "stepSmall": 1.5,
+    "stepLarge": 1500.0
+   },
+   "scalepoints": [],
+   "text": "5500"
+  },
+  {
+   "info": {
+    "name": "High Mult",
+    "symbol": "high_mult",
+    "unit": "",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 12,
+    "rindex": 18
+   },
+   "ranges": {
+    "def": 0.5,
+    "min": 0.20000000298,
+    "max": 1.20000004768,
+    "step": 0.010000000447,
+    "stepSmall": 0.00010000000446999999,
+    "stepLarge": 0.10000000446999999
+   },
+   "scalepoints": [],
+   "text": "0.5"
+  },
+  {
+   "info": {
+    "name": "Spin",
+    "symbol": "spin",
+    "unit": "Hz",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 13,
+    "rindex": 19
+   },
+   "ranges": {
+    "def": 3.29999995232,
+    "min": 0.0,
+    "max": 10.0,
+    "step": 0.1,
+    "stepSmall": 0.001,
+    "stepLarge": 1.0
+   },
+   "scalepoints": [],
+   "text": "3.3"
+  },
+  {
+   "info": {
+    "name": "Wander",
+    "symbol": "wander",
+    "unit": "ms",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 14,
+    "rindex": 20
+   },
+   "ranges": {
+    "def": 15.0,
+    "min": 0.0,
+    "max": 40.0,
+    "step": 0.4,
+    "stepSmall": 0.004,
+    "stepLarge": 4.0
+   },
+   "scalepoints": [],
+   "text": "15"
+  },
+  {
+   "info": {
+    "name": "Decay",
+    "symbol": "decay",
+    "unit": "s",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 15,
+    "rindex": 21
+   },
+   "ranges": {
+    "def": 1.29999995232,
+    "min": 0.10000000149,
+    "max": 10.0,
+    "step": 0.09899999998509999,
+    "stepSmall": 0.000989999999851,
+    "stepLarge": 0.989999999851
+   },
+   "scalepoints": [],
+   "text": "1.3"
+  },
+  {
+   "info": {
+    "name": "Early Send",
+    "symbol": "early_send",
+    "unit": "%",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 16,
+    "rindex": 22
+   },
+   "ranges": {
+    "def": 20.0,
+    "min": 0.0,
+    "max": 100.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "20"
+  },
+  {
+   "info": {
+    "name": "Modulation",
+    "symbol": "modulation",
+    "unit": "%",
+    "comment": "",
+    "groupName": "",
+    "scalePointCount": 0
+   },
+   "data": {
+    "type": 1,
+    "hints": 32,
+    "index": 17,
+    "rindex": 23
+   },
+   "ranges": {
+    "def": 15.0,
+    "min": 0.0,
+    "max": 100.0,
+    "step": 1.0,
+    "stepSmall": 0.01,
+    "stepLarge": 10.0
+   },
+   "scalepoints": [],
+   "text": "15"
+  }
+ ],
+ "zeilen": [
+  {
+   "index": 0,
+   "symbol": "dry_level",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 1,
+   "symbol": "early_level",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 2,
+   "symbol": "late_level",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 3,
+   "symbol": "size",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 4,
+   "symbol": "width",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 5,
+   "symbol": "delay",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 6,
+   "symbol": "diffuse",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 7,
+   "symbol": "low_cut",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 8,
+   "symbol": "low_xo",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 9,
+   "symbol": "low_mult",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 10,
+   "symbol": "high_cut",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 11,
+   "symbol": "high_xo",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 12,
+   "symbol": "high_mult",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 13,
+   "symbol": "spin",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 14,
+   "symbol": "wander",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 15,
+   "symbol": "decay",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 16,
+   "symbol": "early_send",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  },
+  {
+   "index": 17,
+   "symbol": "modulation",
+   "typ": "eingang",
+   "hints": [
+    "automatable"
+   ],
+   "art": "stetig"
+  }
+ ]
+}

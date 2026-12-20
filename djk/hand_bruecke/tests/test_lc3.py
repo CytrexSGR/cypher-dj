@@ -93,6 +93,17 @@ def test_fixed_box_colour_wins_and_the_rank_rule_is_the_fallback():
     assert lc3.fixe_farbe({"farbe": [1, 2, 3]}) == (1, 2, 3) and lc3.fixe_farbe({}) is None and lc3.fixe_farbe({"farbe": [True, 0, 0]}) is None
 
 
+def test_the_rows_of_a_strip_in_front_are_lit_in_the_family_colours_not_white():
+    """ADR 050: GET /lernen gives grp/ret/spur/pm rows `box` and `farbe` (sends yellow, Hall blue, level teal); the LEDs show them, also an entry with `farbe` only."""
+    lernen = {"zuordnungen": [{"pfad": "grp/1/send/1", "kanal": 16, "nr": 13, "platz": 2, "name": "Send 1", "box": 0, "familie": "send", "farbe": [127, 127, 0]},
+                              {"pfad": "ret/2/hall/decay", "kanal": 16, "nr": 14, "platz": 2, "name": "Decay", "box": 1, "familie": "echo", "farbe": [0, 0, 127]},
+                              {"pfad": "grp/1/fader", "kanal": 16, "nr": 15, "platz": 2, "name": "Level", "box": 2, "familie": "output", "farbe": [0, 102, 127]},
+                              {"pfad": "pm/fader", "kanal": 16, "nr": 16, "platz": 2, "name": "Level", "familie": "output", "farbe": [0, 102, 127]}]}
+    s = lc3.soll(lernen, 2)
+    assert [s[n][0] for n in (13, 14, 15, 16)] == [(127, 127, 0), (0, 0, 127), (0, 102, 127), (0, 102, 127)]
+    assert all(s[n][0] != lc3.FARBE_SONST for n in (13, 14, 15, 16)), "no strip row stays white"
+
+
 def test_buttons_take_the_fixed_colour_too():
     lernen = {"zuordnungen": [{"pfad": "erz/5/bk/3", "kanal": 1, "nr": 37, "platz": 2, "name": "x", "box": 6, "farbe": [0, 127, 51]}]}
     assert lc3.soll(lernen, 2)[37] == ((0, 127, 51), None)

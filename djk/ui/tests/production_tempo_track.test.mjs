@@ -257,7 +257,7 @@ test('page wiring: the lane is in the skeleton above the marker strip, its binde
   const css = readFileSync(new URL('../public/production/production.css', import.meta.url), 'utf8');
   assert.match(css, /\.p-tempo-leiste\s*\{[^}]*grid-row:\s*1;[^}]*height:\s*16px/);
   assert.match(css, /\.p-marker-leiste\s*\{[^}]*grid-row:\s*2;/);
-  assert.match(css, /\.p-arr \{[^}]*grid-template-rows: 16px 16px auto 28px minmax\(0, 1fr\) 14px/);
+  assert.match(css, /\.p-arr \{[^}]*grid-template-rows: 16px 16px auto 28px minmax\(0, 1fr\) var\(--sb-dicke, 16px\)/);
 });
 
 // Tempo map 2: a loop recording refused across unequal loop ends answers 409 tempo_karte with its own text; the page must show that text, not the ramp sentence.

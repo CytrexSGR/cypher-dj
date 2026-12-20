@@ -37,8 +37,13 @@ import { bindeNeu } from './neu.js';
 import { neueHolen } from '../util.js';
 BINDER.push(bindeNeu);
 
+// TEXT (text.js): the section as text, GET and POST /tracker/text
+import { bindeText } from './text.js';
+BINDER.push(bindeText);
+
 const GERUEST = `
 <div class="t-kopf" data-t="kopf" role="toolbar" aria-label="Tracker bar"></div>
+<div class="t-text-fenster" data-t="text-fenster" hidden role="dialog" aria-label="Section as text"></div>
 <div class="t-regal" data-t="regal" hidden aria-label="Tracker modules"></div>
 <div class="t-lied" data-t="lied" aria-label="Song"></div>
 <div class="t-raster" data-t="raster" tabindex="0" role="grid" aria-label="Tracker grid"></div>

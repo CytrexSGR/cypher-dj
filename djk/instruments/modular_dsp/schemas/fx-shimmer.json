@@ -1,0 +1,69 @@
+{
+ "machine": "fx-shimmer",
+ "schemas": {
+  "fx-shimmer.shim": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "shift": {
+     "label": "Shift",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "SHIFT",
+     "note": "Pitch shift in semitones; whole steps make intervals, small values detune"
+    },
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    },
+    "window": {
+     "label": "Window",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "WINDOW",
+     "note": "Size of the grains the shifter works with; short is tight but grainy, long is smooth but smeared"
+    },
+    "damp": {
+     "label": "Damp",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "DAMP",
+     "note": "Rolls the highs off the tail as it decays; more damping sounds darker and softer"
+    }
+   }
+  },
+  "fx-shimmer.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "shim": {
+   "schema": "fx-shimmer.shim"
+  },
+  "outsec": {
+   "schema": "fx-shimmer.outsec"
+  }
+ }
+}

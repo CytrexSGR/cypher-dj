@@ -45,6 +45,14 @@
    ],
    "title": "Crush and drive"
   },
+  "dynamics": {
+   "colour": [
+    127,
+    64,
+    64
+   ],
+   "title": "Dynamics"
+  },
   "echo": {
    "colour": [
     0,
@@ -117,6 +125,14 @@
    ],
    "title": "Pan and steps"
   },
+  "pitch": {
+   "colour": [
+    64,
+    64,
+    127
+   ],
+   "title": "Pitch"
+  },
   "resonator": {
    "colour": [
     127,
@@ -124,6 +140,14 @@
     102
    ],
    "title": "Resonator"
+  },
+  "send": {
+   "colour": [
+    127,
+    127,
+    0
+   ],
+   "title": "Send"
   },
   "source": {
    "colour": [
@@ -133,6 +157,22 @@
    ],
    "title": "Sample source"
   },
+  "stereo": {
+   "colour": [
+    64,
+    127,
+    127
+   ],
+   "title": "Stereo"
+  },
+  "strudel_verhalten": {
+   "colour": [
+    127,
+    51,
+    127
+   ],
+   "title": "Stream behaviour"
+  },
   "unison": {
    "colour": [
     127,
@@ -140,6 +180,14 @@
     0
    ],
    "title": "Unison"
+  },
+  "vox_riser": {
+   "colour": [
+    124,
+    124,
+    64
+   ],
+   "title": "Voice riser"
   }
  },
  "schemas": {
@@ -148,15 +196,297 @@
   "base_width": "base_width",
   "character": "character",
   "crush": "crush",
+  "dynamics": "dynamics",
   "echo": "echo",
   "envelope": "envelope",
   "eq": "eq",
   "filter": "filter",
+  "fx-bandecho.echo": "echo",
+  "fx-breite.stereo": "stereo",
+  "fx-chor-drei.chorussec": "mod_lfo",
+  "fx-chor-drei.detunesec": "unison",
+  "fx-chor-drei.envsec": "envelope",
+  "fx-chor-drei.tonesec": "character",
+  "fx-chor-drei.voicesec": "unison",
+  "fx-chorus.outsec": "output",
+  "fx-chorus.ratesec": "mod_lfo",
+  "fx-chorus.voice": "unison",
+  "fx-crunch.band": "filter",
+  "fx-crunch.out": "output",
+  "fx-crunch.stage1": "crush",
+  "fx-crunch.stage2": "crush",
+  "fx-delay-sync.delay": "echo",
+  "fx-diatonik-acht.loop": "echo",
+  "fx-diatonik-acht.outsec": "output",
+  "fx-diatonik-acht.tonart": "pitch",
+  "fx-diatonik-acht.voice": "pitch",
+  "fx-diatonik-vier.loop": "echo",
+  "fx-diatonik-vier.outsec": "output",
+  "fx-diatonik-vier.pitchsec": "pitch",
+  "fx-diatonik-vier.tonart": "pitch",
+  "fx-diatonik-vier.voice": "pitch",
+  "fx-diode-acid.filter": "filter",
+  "fx-downlifter.out": "echo",
+  "fx-downlifter.sweep": "filter",
+  "fx-drei-mikro.komp": "dynamics",
+  "fx-drei-mikro.mic2": "stereo",
+  "fx-drei-mikro.mic3": "stereo",
+  "fx-drei-mikro.pegel": "output",
+  "fx-drei-mikro.raum": "echo",
+  "fx-drei-mikro.tor": "dynamics",
+  "fx-drive.bands": "band_drive",
+  "fx-drive.curve": "crush",
+  "fx-drive.drive": "crush",
+  "fx-drive.out": "output",
+  "fx-dynamik-wende.detektor": "dynamics",
+  "fx-dynamik-wende.eich": "output",
+  "fx-dynamik-wende.grenzen": "dynamics",
+  "fx-dynamik-wende.kurve": "dynamics",
+  "fx-dynamik-wende.zeit": "envelope",
+  "fx-echo-achtel.echo": "echo",
   "fx-echo.character": "character",
   "fx-echo.duck": "amp_envelope",
   "fx-echo.feedback": "echo",
   "fx-echo.out": "output",
   "fx-echo.time": "echo",
+  "fx-eq-kerb.b1": "eq",
+  "fx-eq-kerb.highcut": "filter",
+  "fx-eq-kerb.lowcut": "filter",
+  "fx-eq-para.highcut": "filter",
+  "fx-eq-para.io": "output",
+  "fx-eq-para.low": "eq",
+  "fx-eq-para.lowcut": "filter",
+  "fx-eq-pult.cut": "filter",
+  "fx-eq-pult.high": "eq",
+  "fx-eq-pult.low": "eq",
+  "fx-eq4.low": "eq",
+  "fx-fdn.outsec": "output",
+  "fx-fdn.raum": "echo",
+  "fx-feder-physik.damp": "filter",
+  "fx-feder-physik.outsec": "output",
+  "fx-feder-physik.tank": "echo",
+  "fx-feder-physik.trem": "mod_lfo",
+  "fx-federhall.spring": "echo",
+  "fx-federtank.spring": "echo",
+  "fx-federtank.tank": "echo",
+  "fx-feinpitch.delays": "echo",
+  "fx-feinpitch.loop": "echo",
+  "fx-feinpitch.modsec": "mod_lfo",
+  "fx-feinpitch.outsec": "output",
+  "fx-feinpitch.pitch": "pitch",
+  "fx-filter-chaos.chaos": "mod_lfo",
+  "fx-filter-chaos.filter": "filter",
+  "fx-filter-fahrt.ride": "filter",
+  "fx-filter-regler.pad": "filter",
+  "fx-filter-wobble.filter": "filter",
+  "fx-filter-wobble.sweep": "mod_lfo",
+  "fx-filterbox.aus": "output",
+  "fx-filterbox.filter": "filter",
+  "fx-filterbox.mod": "mod_lfo",
+  "fx-filterstimmen.feedback": "echo",
+  "fx-filterstimmen.global": "filter",
+  "fx-filterstimmen.outsec": "output",
+  "fx-filterstimmen.v1": "filter",
+  "fx-flanger-klassik.envsec": "envelope",
+  "fx-flanger-klassik.flangesec": "unison",
+  "fx-flanger-klassik.levelsec": "output",
+  "fx-flanger-klassik.oscsec": "mod_lfo",
+  "fx-flanger-klassik.sweepsec": "mod_lfo",
+  "fx-flanger-sync.outsec": "output",
+  "fx-flanger-sync.ratesec": "mod_lfo",
+  "fx-flanger-sync.sweep": "mod_lfo",
+  "fx-flanger-sync.tone": "unison",
+  "fx-flanger.flanger": "unison",
+  "fx-folger-filter.follow": "filter",
+  "fx-formant-sprech.vowel": "character",
+  "fx-hall-schimmer.hall": "echo",
+  "fx-hall-schimmer.loop": "echo",
+  "fx-hall-schimmer.outsec": "output",
+  "fx-hall-schimmer.pitch": "pitch",
+  "fx-hall-stereoraum.outsec": "output",
+  "fx-hall-stereoraum.pegel": "output",
+  "fx-hall-stereoraum.raum": "echo",
+  "fx-hall-stereoraum.ton": "eq",
+  "fx-hall-typen.echo": "echo",
+  "fx-hall-typen.komp": "dynamics",
+  "fx-hall-typen.mod": "mod_lfo",
+  "fx-hall-typen.pegel": "output",
+  "fx-hall-typen.raum": "echo",
+  "fx-hall-typen.ton": "eq",
+  "fx-hall-typen.typ": "echo",
+  "fx-hall-weit.fahne": "mod_lfo",
+  "fx-hall-weit.halt": "echo",
+  "fx-hall-weit.outsec": "output",
+  "fx-hall-weit.raum": "echo",
+  "fx-hall-weit.ton": "eq",
+  "fx-hall-zerr.hall": "echo",
+  "fx-hall-zerr.outsec": "output",
+  "fx-hall-zerr.ton": "eq",
+  "fx-hall-zerr.zerr": "crush",
+  "fx-harmonizer.interval": "pitch",
+  "fx-harmonizer.loop": "echo",
+  "fx-harmonizer.outsec": "output",
+  "fx-impact.body": "oscillator",
+  "fx-impact.out": "output",
+  "fx-kamm-metall.comb": "resonator",
+  "fx-kanalzug-gross.b1": "eq",
+  "fx-kanalzug-gross.comp": "dynamics",
+  "fx-kanalzug-gross.deess": "dynamics",
+  "fx-kanalzug-gross.delays": "echo",
+  "fx-kanalzug-gross.detune": "unison",
+  "fx-kanalzug-gross.dl": "echo",
+  "fx-kanalzug-gross.eq": "eq",
+  "fx-kanalzug-gross.gate": "dynamics",
+  "fx-kanalzug-gross.input": "output",
+  "fx-kanalzug-gross.out": "output",
+  "fx-kanalzug-gross.squash": "dynamics",
+  "fx-kanalzug.b1": "eq",
+  "fx-kanalzug.comp": "dynamics",
+  "fx-kanalzug.deess": "dynamics",
+  "fx-kanalzug.eq": "eq",
+  "fx-kanalzug.gate": "dynamics",
+  "fx-kanalzug.input": "output",
+  "fx-kanalzug.out": "output",
+  "fx-kennlinie.grenzen": "dynamics",
+  "fx-kennlinie.kurve": "dynamics",
+  "fx-kennlinie.zeit": "envelope",
+  "fx-labor.ch1": "filter",
+  "fx-labor.ch2": "filter",
+  "fx-labor.hinweis": "output",
+  "fx-labor.mod": "mod_lfo",
+  "fx-lofi-sp1200.lofi": "crush",
+  "fx-micropitch.outsec": "output",
+  "fx-micropitch.voice": "pitch",
+  "fx-ms20-schrei.filter": "filter",
+  "fx-multitap.outsec": "output",
+  "fx-multitap.shape": "echo",
+  "fx-multitap.taps": "echo",
+  "fx-noise.out": "echo",
+  "fx-noise.swell": "mod_lfo",
+  "fx-noise.tone": "source",
+  "fx-phaser-klassik.envsec": "envelope",
+  "fx-phaser-klassik.levelsec": "output",
+  "fx-phaser-klassik.oscsec": "mod_lfo",
+  "fx-phaser-klassik.srcsec": "mod_lfo",
+  "fx-phaser-klassik.tonesec": "unison",
+  "fx-phaser-sync.outsec": "output",
+  "fx-phaser-sync.ratesec": "mod_lfo",
+  "fx-phaser-sync.sweep": "mod_lfo",
+  "fx-phaser-sync.tone": "unison",
+  "fx-phaser.phaser": "unison",
+  "fx-pitch-glatt-dual.delaysa": "echo",
+  "fx-pitch-glatt-dual.fba": "echo",
+  "fx-pitch-glatt-dual.ina": "output",
+  "fx-pitch-glatt-dual.outa": "output",
+  "fx-pitch-glatt-dual.route": "stereo",
+  "fx-pitch-glatt-dual.shifta": "pitch",
+  "fx-pitch-glatt.delays": "echo",
+  "fx-pitch-glatt.fbsec": "echo",
+  "fx-pitch-glatt.inp": "output",
+  "fx-pitch-glatt.outsec": "output",
+  "fx-pitch-glatt.shift": "pitch",
+  "fx-pitch-roh-dual.outsec": "output",
+  "fx-pitch-roh-dual.route": "stereo",
+  "fx-pitch-roh-dual.unita": "pitch",
+  "fx-pitch-roh.inp": "output",
+  "fx-pitch-roh.loop": "echo",
+  "fx-pitch-roh.outsec": "output",
+  "fx-pitch-roh.shift": "pitch",
+  "fx-polaritaet.pol": "stereo",
+  "fx-remix.iso": "eq",
+  "fx-remix.out": "output",
+  "fx-remix.pad": "source",
+  "fx-remix.rel": "echo",
+  "fx-remix.scene": "mod_lfo",
+  "fx-resonator.res": "resonator",
+  "fx-riser.out": "echo",
+  "fx-riser.sweep": "filter",
+  "fx-roehre.tube": "crush",
+  "fx-rotor.cabsec": "eq",
+  "fx-rotor.modsec": "mod_lfo",
+  "fx-rotor.motionsec": "mod_lfo",
+  "fx-rotor.outsec": "output",
+  "fx-rotor.speedsec": "mod_lfo",
+  "fx-rueck-pitch.balsec": "stereo",
+  "fx-rueck-pitch.hall": "echo",
+  "fx-rueck-pitch.outsec": "output",
+  "fx-rueck-pitch.voice_a": "pitch",
+  "fx-rueckwaerts.outsec": "output",
+  "fx-rueckwaerts.umkehr": "echo",
+  "fx-sem-fahrt.filter": "filter",
+  "fx-sh-filter.sh": "filter",
+  "fx-shimmer.outsec": "output",
+  "fx-shimmer.shim": "pitch",
+  "fx-space.blend": "echo",
+  "fx-space.space": "echo",
+  "fx-space.ton": "eq",
+  "fx-takt-pump.pump": "dynamics",
+  "fx-taps.chop": "mod_lfo",
+  "fx-taps.color": "eq",
+  "fx-taps.outsec": "output",
+  "fx-taps.shape": "echo",
+  "fx-taps.taps": "echo",
+  "fx-texture.filter": "filter",
+  "fx-texture.fx": "echo",
+  "fx-tremolo-fm.delaysec": "echo",
+  "fx-tremolo-fm.modsec": "mod_lfo",
+  "fx-tremolo-fm.motionsec": "mod_lfo",
+  "fx-tremolo-fm.outsec": "output",
+  "fx-tremolo-fm.tremsec": "mod_lfo",
+  "fx-tremolo.outsec": "output",
+  "fx-tremolo.ratesec": "mod_lfo",
+  "fx-tremolo.shapesec": "mod_lfo",
+  "fx-vocoder-robot.voc": "character",
+  "fx-wahl-filter.filter": "filter",
+  "fx-werkbank.delay": "echo",
+  "fx-werkbank.filter1": "filter",
+  "fx-werkbank.filter2": "filter",
+  "fx-werkbank.mod": "mod_lfo",
+  "fx-werkbank.outsec": "output",
+  "fx-werkbank.pitch": "pitch",
+  "fx-werkbank.route": "filter",
+  "fx-zeitausgleich.adjust": "stereo",
+  "fx-zeitausgleich.entry": "stereo",
+  "fx-zeitausgleich.polar": "stereo",
+  "fx-zerrstufe.kern": "crush",
+  "fx-zerrstufe.pegel": "output",
+  "fx-zerrstufe.ton": "eq",
+  "fx-zerrstufe.tor": "dynamics",
+  "fx-zerrstufe.zufuhr": "crush",
+  "ins-bild.crossover": "filter",
+  "ins-bild.out": "output",
+  "ins-bild.widths": "stereo",
+  "ins-eq.band1": "eq",
+  "ins-eq.band2": "eq",
+  "ins-eq.band3": "eq",
+  "ins-eq.band4": "eq",
+  "ins-eq.band5": "eq",
+  "ins-eq.band6": "eq",
+  "ins-eq.band7": "eq",
+  "ins-eq.band8": "eq",
+  "ins-eq.dynamics": "dynamics",
+  "ins-eq.out": "output",
+  "ins-gate.gate": "dynamics",
+  "ins-gate.out": "output",
+  "ins-gate.timing": "envelope",
+  "ins-host.out": "output",
+  "ins-komp.curve": "dynamics",
+  "ins-komp.out": "output",
+  "ins-komp.sidechain": "filter",
+  "ins-komp.timing": "envelope",
+  "ins-lim.limiter": "dynamics",
+  "ins-lim.out": "output",
+  "ins-mb.crossover": "filter",
+  "ins-mb.high": "dynamics",
+  "ins-mb.low": "dynamics",
+  "ins-mb.mid": "dynamics",
+  "ins-mb.out": "output",
+  "ins-saett.drive": "crush",
+  "ins-saett.out": "output",
+  "ins-trans.out": "output",
+  "ins-trans.shaper": "dynamics",
+  "ins-utility.out": "output",
+  "ins-utility.stereo": "stereo",
   "layer": "layer",
   "lowline.amp": "amp_envelope",
   "lowline.character": "character",
@@ -167,6 +497,10 @@
   "oscillator": "oscillator",
   "output": "output",
   "pan_steps": "pan_steps",
+  "pitch": "pitch",
+  "plugin-ace-delay.feedback": "echo",
+  "plugin-ace-delay.out": "output",
+  "plugin-ace-delay.time": "echo",
   "rawline.amp": "amp_envelope",
   "rawline.echo": "echo",
   "rawline.envelope": "envelope",
@@ -177,7 +511,15 @@
   "rawline.tone": "oscillator",
   "rawline.unison": "unison",
   "resonator": "resonator",
+  "send": "send",
   "source": "source",
+  "stereo": "stereo",
+  "strip.eq": "eq",
+  "strip.filter": "filter",
+  "strip.hall": "echo",
+  "strip.level": "output",
+  "strip.sends": "send",
+  "strudel_verhalten": "strudel_verhalten",
   "takt.amp": "amp_envelope",
   "takt.base_width": "base_width",
   "takt.crush": "crush",
@@ -185,9 +527,244 @@
   "takt.filter": "filter",
   "takt.lfo": "mod_lfo",
   "takt.source": "source",
-  "unison": "unison"
+  "unison": "unison",
+  "vox_riser": "vox_riser"
  },
  "machines": {
+  "fx-bandecho": {
+   "echo": {
+    "schema": "fx-bandecho.echo",
+    "family": "echo"
+   }
+  },
+  "fx-breite": {
+   "stereo": {
+    "schema": "fx-breite.stereo",
+    "family": "stereo"
+   }
+  },
+  "fx-chor-drei": {
+   "chorussec": {
+    "schema": "fx-chor-drei.chorussec",
+    "family": "mod_lfo"
+   },
+   "voicesec": {
+    "schema": "fx-chor-drei.voicesec",
+    "family": "unison"
+   },
+   "detunesec": {
+    "schema": "fx-chor-drei.detunesec",
+    "family": "unison"
+   },
+   "envsec": {
+    "schema": "fx-chor-drei.envsec",
+    "family": "envelope"
+   },
+   "tonesec": {
+    "schema": "fx-chor-drei.tonesec",
+    "family": "character"
+   }
+  },
+  "fx-chorus": {
+   "ratesec": {
+    "schema": "fx-chorus.ratesec",
+    "family": "mod_lfo"
+   },
+   "voice": {
+    "schema": "fx-chorus.voice",
+    "family": "unison"
+   },
+   "outsec": {
+    "schema": "fx-chorus.outsec",
+    "family": "output"
+   }
+  },
+  "fx-crunch": {
+   "band": {
+    "schema": "fx-crunch.band",
+    "family": "filter"
+   },
+   "stage1": {
+    "schema": "fx-crunch.stage1",
+    "family": "crush"
+   },
+   "stage2": {
+    "schema": "fx-crunch.stage2",
+    "family": "crush"
+   },
+   "out": {
+    "schema": "fx-crunch.out",
+    "family": "output"
+   }
+  },
+  "fx-delay-sync": {
+   "delay": {
+    "schema": "fx-delay-sync.delay",
+    "family": "echo"
+   }
+  },
+  "fx-diatonik-acht": {
+   "voice1": {
+    "schema": "fx-diatonik-acht.voice",
+    "family": "pitch"
+   },
+   "voice2": {
+    "schema": "fx-diatonik-acht.voice",
+    "family": "pitch"
+   },
+   "voice3": {
+    "schema": "fx-diatonik-acht.voice",
+    "family": "pitch"
+   },
+   "voice4": {
+    "schema": "fx-diatonik-acht.voice",
+    "family": "pitch"
+   },
+   "voice5": {
+    "schema": "fx-diatonik-acht.voice",
+    "family": "pitch"
+   },
+   "voice6": {
+    "schema": "fx-diatonik-acht.voice",
+    "family": "pitch"
+   },
+   "voice7": {
+    "schema": "fx-diatonik-acht.voice",
+    "family": "pitch"
+   },
+   "voice8": {
+    "schema": "fx-diatonik-acht.voice",
+    "family": "pitch"
+   },
+   "tonart": {
+    "schema": "fx-diatonik-acht.tonart",
+    "family": "pitch"
+   },
+   "loop": {
+    "schema": "fx-diatonik-acht.loop",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-diatonik-acht.outsec",
+    "family": "output"
+   }
+  },
+  "fx-diatonik-vier": {
+   "voice1": {
+    "schema": "fx-diatonik-vier.voice",
+    "family": "pitch"
+   },
+   "voice2": {
+    "schema": "fx-diatonik-vier.voice",
+    "family": "pitch"
+   },
+   "voice3": {
+    "schema": "fx-diatonik-vier.voice",
+    "family": "pitch"
+   },
+   "voice4": {
+    "schema": "fx-diatonik-vier.voice",
+    "family": "pitch"
+   },
+   "tonart": {
+    "schema": "fx-diatonik-vier.tonart",
+    "family": "pitch"
+   },
+   "pitchsec": {
+    "schema": "fx-diatonik-vier.pitchsec",
+    "family": "pitch"
+   },
+   "loop": {
+    "schema": "fx-diatonik-vier.loop",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-diatonik-vier.outsec",
+    "family": "output"
+   }
+  },
+  "fx-diode-acid": {
+   "filter": {
+    "schema": "fx-diode-acid.filter",
+    "family": "filter"
+   }
+  },
+  "fx-downlifter": {
+   "sweep": {
+    "schema": "fx-downlifter.sweep",
+    "family": "filter"
+   },
+   "out": {
+    "schema": "fx-downlifter.out",
+    "family": "echo"
+   }
+  },
+  "fx-drei-mikro": {
+   "mic2": {
+    "schema": "fx-drei-mikro.mic2",
+    "family": "stereo"
+   },
+   "mic3": {
+    "schema": "fx-drei-mikro.mic3",
+    "family": "stereo"
+   },
+   "tor": {
+    "schema": "fx-drei-mikro.tor",
+    "family": "dynamics"
+   },
+   "komp": {
+    "schema": "fx-drei-mikro.komp",
+    "family": "dynamics"
+   },
+   "raum": {
+    "schema": "fx-drei-mikro.raum",
+    "family": "echo"
+   },
+   "pegel": {
+    "schema": "fx-drei-mikro.pegel",
+    "family": "output"
+   }
+  },
+  "fx-drive": {
+   "curve": {
+    "schema": "fx-drive.curve",
+    "family": "crush"
+   },
+   "drive": {
+    "schema": "fx-drive.drive",
+    "family": "crush"
+   },
+   "out": {
+    "schema": "fx-drive.out",
+    "family": "output"
+   },
+   "bands": {
+    "schema": "fx-drive.bands",
+    "family": "band_drive"
+   }
+  },
+  "fx-dynamik-wende": {
+   "kurve": {
+    "schema": "fx-dynamik-wende.kurve",
+    "family": "dynamics"
+   },
+   "zeit": {
+    "schema": "fx-dynamik-wende.zeit",
+    "family": "envelope"
+   },
+   "grenzen": {
+    "schema": "fx-dynamik-wende.grenzen",
+    "family": "dynamics"
+   },
+   "eich": {
+    "schema": "fx-dynamik-wende.eich",
+    "family": "output"
+   },
+   "detektor": {
+    "schema": "fx-dynamik-wende.detektor",
+    "family": "dynamics"
+   }
+  },
   "fx-echo": {
    "time": {
     "schema": "fx-echo.time",
@@ -207,6 +784,1228 @@
    },
    "out": {
     "schema": "fx-echo.out",
+    "family": "output"
+   }
+  },
+  "fx-echo-achtel": {
+   "echo": {
+    "schema": "fx-echo-achtel.echo",
+    "family": "echo"
+   }
+  },
+  "fx-eq-kerb": {
+   "lowcut": {
+    "schema": "fx-eq-kerb.lowcut",
+    "family": "filter"
+   },
+   "b1": {
+    "schema": "fx-eq-kerb.b1",
+    "family": "eq"
+   },
+   "b2": {
+    "schema": "fx-eq-kerb.b1",
+    "family": "eq"
+   },
+   "highcut": {
+    "schema": "fx-eq-kerb.highcut",
+    "family": "filter"
+   }
+  },
+  "fx-eq-para": {
+   "lowcut": {
+    "schema": "fx-eq-para.lowcut",
+    "family": "filter"
+   },
+   "low": {
+    "schema": "fx-eq-para.low",
+    "family": "eq"
+   },
+   "mid": {
+    "schema": "fx-eq-para.low",
+    "family": "eq"
+   },
+   "high": {
+    "schema": "fx-eq-para.low",
+    "family": "eq"
+   },
+   "multi": {
+    "schema": "fx-eq-para.low",
+    "family": "eq"
+   },
+   "highcut": {
+    "schema": "fx-eq-para.highcut",
+    "family": "filter"
+   },
+   "io": {
+    "schema": "fx-eq-para.io",
+    "family": "output"
+   }
+  },
+  "fx-eq-pult": {
+   "low": {
+    "schema": "fx-eq-pult.low",
+    "family": "eq"
+   },
+   "high": {
+    "schema": "fx-eq-pult.high",
+    "family": "eq"
+   },
+   "cut": {
+    "schema": "fx-eq-pult.cut",
+    "family": "filter"
+   }
+  },
+  "fx-eq4": {
+   "low": {
+    "schema": "fx-eq4.low",
+    "family": "eq"
+   },
+   "lowmid": {
+    "schema": "fx-eq4.low",
+    "family": "eq"
+   },
+   "highmid": {
+    "schema": "fx-eq4.low",
+    "family": "eq"
+   },
+   "high": {
+    "schema": "fx-eq4.low",
+    "family": "eq"
+   }
+  },
+  "fx-fdn": {
+   "raum": {
+    "schema": "fx-fdn.raum",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-fdn.outsec",
+    "family": "output"
+   }
+  },
+  "fx-feder-physik": {
+   "tank": {
+    "schema": "fx-feder-physik.tank",
+    "family": "echo"
+   },
+   "damp": {
+    "schema": "fx-feder-physik.damp",
+    "family": "filter"
+   },
+   "trem": {
+    "schema": "fx-feder-physik.trem",
+    "family": "mod_lfo"
+   },
+   "outsec": {
+    "schema": "fx-feder-physik.outsec",
+    "family": "output"
+   }
+  },
+  "fx-federhall": {
+   "spring": {
+    "schema": "fx-federhall.spring",
+    "family": "echo"
+   }
+  },
+  "fx-federtank": {
+   "tank": {
+    "schema": "fx-federtank.tank",
+    "family": "echo"
+   },
+   "spring": {
+    "schema": "fx-federtank.spring",
+    "family": "echo"
+   }
+  },
+  "fx-feinpitch": {
+   "pitch": {
+    "schema": "fx-feinpitch.pitch",
+    "family": "pitch"
+   },
+   "delays": {
+    "schema": "fx-feinpitch.delays",
+    "family": "echo"
+   },
+   "modsec": {
+    "schema": "fx-feinpitch.modsec",
+    "family": "mod_lfo"
+   },
+   "loop": {
+    "schema": "fx-feinpitch.loop",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-feinpitch.outsec",
+    "family": "output"
+   }
+  },
+  "fx-filter-chaos": {
+   "filter": {
+    "schema": "fx-filter-chaos.filter",
+    "family": "filter"
+   },
+   "chaos": {
+    "schema": "fx-filter-chaos.chaos",
+    "family": "mod_lfo"
+   }
+  },
+  "fx-filter-fahrt": {
+   "ride": {
+    "schema": "fx-filter-fahrt.ride",
+    "family": "filter"
+   }
+  },
+  "fx-filter-regler": {
+   "pad": {
+    "schema": "fx-filter-regler.pad",
+    "family": "filter"
+   }
+  },
+  "fx-filter-wobble": {
+   "filter": {
+    "schema": "fx-filter-wobble.filter",
+    "family": "filter"
+   },
+   "sweep": {
+    "schema": "fx-filter-wobble.sweep",
+    "family": "mod_lfo"
+   }
+  },
+  "fx-filterbox": {
+   "filter": {
+    "schema": "fx-filterbox.filter",
+    "family": "filter"
+   },
+   "mod": {
+    "schema": "fx-filterbox.mod",
+    "family": "mod_lfo"
+   },
+   "aus": {
+    "schema": "fx-filterbox.aus",
+    "family": "output"
+   }
+  },
+  "fx-filterstimmen": {
+   "v1": {
+    "schema": "fx-filterstimmen.v1",
+    "family": "filter"
+   },
+   "v2": {
+    "schema": "fx-filterstimmen.v1",
+    "family": "filter"
+   },
+   "v3": {
+    "schema": "fx-filterstimmen.v1",
+    "family": "filter"
+   },
+   "v4": {
+    "schema": "fx-filterstimmen.v1",
+    "family": "filter"
+   },
+   "global": {
+    "schema": "fx-filterstimmen.global",
+    "family": "filter"
+   },
+   "feedback": {
+    "schema": "fx-filterstimmen.feedback",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-filterstimmen.outsec",
+    "family": "output"
+   }
+  },
+  "fx-flanger": {
+   "flanger": {
+    "schema": "fx-flanger.flanger",
+    "family": "unison"
+   }
+  },
+  "fx-flanger-klassik": {
+   "sweepsec": {
+    "schema": "fx-flanger-klassik.sweepsec",
+    "family": "mod_lfo"
+   },
+   "oscsec": {
+    "schema": "fx-flanger-klassik.oscsec",
+    "family": "mod_lfo"
+   },
+   "envsec": {
+    "schema": "fx-flanger-klassik.envsec",
+    "family": "envelope"
+   },
+   "flangesec": {
+    "schema": "fx-flanger-klassik.flangesec",
+    "family": "unison"
+   },
+   "levelsec": {
+    "schema": "fx-flanger-klassik.levelsec",
+    "family": "output"
+   }
+  },
+  "fx-flanger-sync": {
+   "ratesec": {
+    "schema": "fx-flanger-sync.ratesec",
+    "family": "mod_lfo"
+   },
+   "sweep": {
+    "schema": "fx-flanger-sync.sweep",
+    "family": "mod_lfo"
+   },
+   "tone": {
+    "schema": "fx-flanger-sync.tone",
+    "family": "unison"
+   },
+   "outsec": {
+    "schema": "fx-flanger-sync.outsec",
+    "family": "output"
+   }
+  },
+  "fx-folger-filter": {
+   "follow": {
+    "schema": "fx-folger-filter.follow",
+    "family": "filter"
+   }
+  },
+  "fx-formant-sprech": {
+   "vowel": {
+    "schema": "fx-formant-sprech.vowel",
+    "family": "character"
+   }
+  },
+  "fx-hall-schimmer": {
+   "hall": {
+    "schema": "fx-hall-schimmer.hall",
+    "family": "echo"
+   },
+   "pitch": {
+    "schema": "fx-hall-schimmer.pitch",
+    "family": "pitch"
+   },
+   "loop": {
+    "schema": "fx-hall-schimmer.loop",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-hall-schimmer.outsec",
+    "family": "output"
+   }
+  },
+  "fx-hall-stereoraum": {
+   "raum": {
+    "schema": "fx-hall-stereoraum.raum",
+    "family": "echo"
+   },
+   "ton": {
+    "schema": "fx-hall-stereoraum.ton",
+    "family": "eq"
+   },
+   "pegel": {
+    "schema": "fx-hall-stereoraum.pegel",
+    "family": "output"
+   },
+   "outsec": {
+    "schema": "fx-hall-stereoraum.outsec",
+    "family": "output"
+   }
+  },
+  "fx-hall-typen": {
+   "typ": {
+    "schema": "fx-hall-typen.typ",
+    "family": "echo"
+   },
+   "raum": {
+    "schema": "fx-hall-typen.raum",
+    "family": "echo"
+   },
+   "mod": {
+    "schema": "fx-hall-typen.mod",
+    "family": "mod_lfo"
+   },
+   "echo": {
+    "schema": "fx-hall-typen.echo",
+    "family": "echo"
+   },
+   "komp": {
+    "schema": "fx-hall-typen.komp",
+    "family": "dynamics"
+   },
+   "ton": {
+    "schema": "fx-hall-typen.ton",
+    "family": "eq"
+   },
+   "pegel": {
+    "schema": "fx-hall-typen.pegel",
+    "family": "output"
+   }
+  },
+  "fx-hall-weit": {
+   "raum": {
+    "schema": "fx-hall-weit.raum",
+    "family": "echo"
+   },
+   "ton": {
+    "schema": "fx-hall-weit.ton",
+    "family": "eq"
+   },
+   "fahne": {
+    "schema": "fx-hall-weit.fahne",
+    "family": "mod_lfo"
+   },
+   "halt": {
+    "schema": "fx-hall-weit.halt",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-hall-weit.outsec",
+    "family": "output"
+   }
+  },
+  "fx-hall-zerr": {
+   "hall": {
+    "schema": "fx-hall-zerr.hall",
+    "family": "echo"
+   },
+   "ton": {
+    "schema": "fx-hall-zerr.ton",
+    "family": "eq"
+   },
+   "zerr": {
+    "schema": "fx-hall-zerr.zerr",
+    "family": "crush"
+   },
+   "outsec": {
+    "schema": "fx-hall-zerr.outsec",
+    "family": "output"
+   }
+  },
+  "fx-harmonizer": {
+   "interval": {
+    "schema": "fx-harmonizer.interval",
+    "family": "pitch"
+   },
+   "loop": {
+    "schema": "fx-harmonizer.loop",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-harmonizer.outsec",
+    "family": "output"
+   }
+  },
+  "fx-impact": {
+   "body": {
+    "schema": "fx-impact.body",
+    "family": "oscillator"
+   },
+   "out": {
+    "schema": "fx-impact.out",
+    "family": "output"
+   }
+  },
+  "fx-kamm-metall": {
+   "comb": {
+    "schema": "fx-kamm-metall.comb",
+    "family": "resonator"
+   }
+  },
+  "fx-kanalzug": {
+   "input": {
+    "schema": "fx-kanalzug.input",
+    "family": "output"
+   },
+   "gate": {
+    "schema": "fx-kanalzug.gate",
+    "family": "dynamics"
+   },
+   "comp": {
+    "schema": "fx-kanalzug.comp",
+    "family": "dynamics"
+   },
+   "deess": {
+    "schema": "fx-kanalzug.deess",
+    "family": "dynamics"
+   },
+   "eq": {
+    "schema": "fx-kanalzug.eq",
+    "family": "eq"
+   },
+   "b1": {
+    "schema": "fx-kanalzug.b1",
+    "family": "eq"
+   },
+   "b2": {
+    "schema": "fx-kanalzug.b1",
+    "family": "eq"
+   },
+   "b3": {
+    "schema": "fx-kanalzug.b1",
+    "family": "eq"
+   },
+   "b4": {
+    "schema": "fx-kanalzug.b1",
+    "family": "eq"
+   },
+   "b5": {
+    "schema": "fx-kanalzug.b1",
+    "family": "eq"
+   },
+   "out": {
+    "schema": "fx-kanalzug.out",
+    "family": "output"
+   }
+  },
+  "fx-kanalzug-gross": {
+   "input": {
+    "schema": "fx-kanalzug-gross.input",
+    "family": "output"
+   },
+   "gate": {
+    "schema": "fx-kanalzug-gross.gate",
+    "family": "dynamics"
+   },
+   "comp": {
+    "schema": "fx-kanalzug-gross.comp",
+    "family": "dynamics"
+   },
+   "deess": {
+    "schema": "fx-kanalzug-gross.deess",
+    "family": "dynamics"
+   },
+   "squash": {
+    "schema": "fx-kanalzug-gross.squash",
+    "family": "dynamics"
+   },
+   "eq": {
+    "schema": "fx-kanalzug-gross.eq",
+    "family": "eq"
+   },
+   "b1": {
+    "schema": "fx-kanalzug-gross.b1",
+    "family": "eq"
+   },
+   "b2": {
+    "schema": "fx-kanalzug-gross.b1",
+    "family": "eq"
+   },
+   "b3": {
+    "schema": "fx-kanalzug-gross.b1",
+    "family": "eq"
+   },
+   "b4": {
+    "schema": "fx-kanalzug-gross.b1",
+    "family": "eq"
+   },
+   "b5": {
+    "schema": "fx-kanalzug-gross.b1",
+    "family": "eq"
+   },
+   "detune": {
+    "schema": "fx-kanalzug-gross.detune",
+    "family": "unison"
+   },
+   "delays": {
+    "schema": "fx-kanalzug-gross.delays",
+    "family": "echo"
+   },
+   "dl": {
+    "schema": "fx-kanalzug-gross.dl",
+    "family": "echo"
+   },
+   "dr": {
+    "schema": "fx-kanalzug-gross.dl",
+    "family": "echo"
+   },
+   "out": {
+    "schema": "fx-kanalzug-gross.out",
+    "family": "output"
+   }
+  },
+  "fx-kennlinie": {
+   "kurve": {
+    "schema": "fx-kennlinie.kurve",
+    "family": "dynamics"
+   },
+   "zeit": {
+    "schema": "fx-kennlinie.zeit",
+    "family": "envelope"
+   },
+   "grenzen": {
+    "schema": "fx-kennlinie.grenzen",
+    "family": "dynamics"
+   }
+  },
+  "fx-labor": {
+   "ch1": {
+    "schema": "fx-labor.ch1",
+    "family": "filter"
+   },
+   "mod": {
+    "schema": "fx-labor.mod",
+    "family": "mod_lfo"
+   },
+   "ch2": {
+    "schema": "fx-labor.ch2",
+    "family": "filter"
+   },
+   "hinweis": {
+    "schema": "fx-labor.hinweis",
+    "family": "output"
+   }
+  },
+  "fx-lofi-sp1200": {
+   "lofi": {
+    "schema": "fx-lofi-sp1200.lofi",
+    "family": "crush"
+   }
+  },
+  "fx-micropitch": {
+   "voice": {
+    "schema": "fx-micropitch.voice",
+    "family": "pitch"
+   },
+   "outsec": {
+    "schema": "fx-micropitch.outsec",
+    "family": "output"
+   }
+  },
+  "fx-ms20-schrei": {
+   "filter": {
+    "schema": "fx-ms20-schrei.filter",
+    "family": "filter"
+   }
+  },
+  "fx-multitap": {
+   "taps": {
+    "schema": "fx-multitap.taps",
+    "family": "echo"
+   },
+   "shape": {
+    "schema": "fx-multitap.shape",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-multitap.outsec",
+    "family": "output"
+   }
+  },
+  "fx-noise": {
+   "tone": {
+    "schema": "fx-noise.tone",
+    "family": "source"
+   },
+   "swell": {
+    "schema": "fx-noise.swell",
+    "family": "mod_lfo"
+   },
+   "out": {
+    "schema": "fx-noise.out",
+    "family": "echo"
+   }
+  },
+  "fx-phaser": {
+   "phaser": {
+    "schema": "fx-phaser.phaser",
+    "family": "unison"
+   }
+  },
+  "fx-phaser-klassik": {
+   "srcsec": {
+    "schema": "fx-phaser-klassik.srcsec",
+    "family": "mod_lfo"
+   },
+   "oscsec": {
+    "schema": "fx-phaser-klassik.oscsec",
+    "family": "mod_lfo"
+   },
+   "envsec": {
+    "schema": "fx-phaser-klassik.envsec",
+    "family": "envelope"
+   },
+   "tonesec": {
+    "schema": "fx-phaser-klassik.tonesec",
+    "family": "unison"
+   },
+   "levelsec": {
+    "schema": "fx-phaser-klassik.levelsec",
+    "family": "output"
+   }
+  },
+  "fx-phaser-sync": {
+   "ratesec": {
+    "schema": "fx-phaser-sync.ratesec",
+    "family": "mod_lfo"
+   },
+   "sweep": {
+    "schema": "fx-phaser-sync.sweep",
+    "family": "mod_lfo"
+   },
+   "tone": {
+    "schema": "fx-phaser-sync.tone",
+    "family": "unison"
+   },
+   "outsec": {
+    "schema": "fx-phaser-sync.outsec",
+    "family": "output"
+   }
+  },
+  "fx-pitch-glatt": {
+   "inp": {
+    "schema": "fx-pitch-glatt.inp",
+    "family": "output"
+   },
+   "shift": {
+    "schema": "fx-pitch-glatt.shift",
+    "family": "pitch"
+   },
+   "delays": {
+    "schema": "fx-pitch-glatt.delays",
+    "family": "echo"
+   },
+   "fbsec": {
+    "schema": "fx-pitch-glatt.fbsec",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-pitch-glatt.outsec",
+    "family": "output"
+   }
+  },
+  "fx-pitch-glatt-dual": {
+   "ina": {
+    "schema": "fx-pitch-glatt-dual.ina",
+    "family": "output"
+   },
+   "shifta": {
+    "schema": "fx-pitch-glatt-dual.shifta",
+    "family": "pitch"
+   },
+   "delaysa": {
+    "schema": "fx-pitch-glatt-dual.delaysa",
+    "family": "echo"
+   },
+   "fba": {
+    "schema": "fx-pitch-glatt-dual.fba",
+    "family": "echo"
+   },
+   "outa": {
+    "schema": "fx-pitch-glatt-dual.outa",
+    "family": "output"
+   },
+   "inb": {
+    "schema": "fx-pitch-glatt-dual.ina",
+    "family": "output"
+   },
+   "shiftb": {
+    "schema": "fx-pitch-glatt-dual.shifta",
+    "family": "pitch"
+   },
+   "delaysb": {
+    "schema": "fx-pitch-glatt-dual.delaysa",
+    "family": "echo"
+   },
+   "fbb": {
+    "schema": "fx-pitch-glatt-dual.fba",
+    "family": "echo"
+   },
+   "outb": {
+    "schema": "fx-pitch-glatt-dual.outa",
+    "family": "output"
+   },
+   "route": {
+    "schema": "fx-pitch-glatt-dual.route",
+    "family": "stereo"
+   }
+  },
+  "fx-pitch-roh": {
+   "inp": {
+    "schema": "fx-pitch-roh.inp",
+    "family": "output"
+   },
+   "shift": {
+    "schema": "fx-pitch-roh.shift",
+    "family": "pitch"
+   },
+   "loop": {
+    "schema": "fx-pitch-roh.loop",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-pitch-roh.outsec",
+    "family": "output"
+   }
+  },
+  "fx-pitch-roh-dual": {
+   "unita": {
+    "schema": "fx-pitch-roh-dual.unita",
+    "family": "pitch"
+   },
+   "unitb": {
+    "schema": "fx-pitch-roh-dual.unita",
+    "family": "pitch"
+   },
+   "route": {
+    "schema": "fx-pitch-roh-dual.route",
+    "family": "stereo"
+   },
+   "outsec": {
+    "schema": "fx-pitch-roh-dual.outsec",
+    "family": "output"
+   }
+  },
+  "fx-polaritaet": {
+   "pol": {
+    "schema": "fx-polaritaet.pol",
+    "family": "stereo"
+   }
+  },
+  "fx-remix": {
+   "scene": {
+    "schema": "fx-remix.scene",
+    "family": "mod_lfo"
+   },
+   "iso": {
+    "schema": "fx-remix.iso",
+    "family": "eq"
+   },
+   "pad": {
+    "schema": "fx-remix.pad",
+    "family": "source"
+   },
+   "rel": {
+    "schema": "fx-remix.rel",
+    "family": "echo"
+   },
+   "out": {
+    "schema": "fx-remix.out",
+    "family": "output"
+   }
+  },
+  "fx-resonator": {
+   "res": {
+    "schema": "fx-resonator.res",
+    "family": "resonator"
+   }
+  },
+  "fx-riser": {
+   "sweep": {
+    "schema": "fx-riser.sweep",
+    "family": "filter"
+   },
+   "out": {
+    "schema": "fx-riser.out",
+    "family": "echo"
+   }
+  },
+  "fx-roehre": {
+   "tube": {
+    "schema": "fx-roehre.tube",
+    "family": "crush"
+   }
+  },
+  "fx-rotor": {
+   "speedsec": {
+    "schema": "fx-rotor.speedsec",
+    "family": "mod_lfo"
+   },
+   "cabsec": {
+    "schema": "fx-rotor.cabsec",
+    "family": "eq"
+   },
+   "modsec": {
+    "schema": "fx-rotor.modsec",
+    "family": "mod_lfo"
+   },
+   "motionsec": {
+    "schema": "fx-rotor.motionsec",
+    "family": "mod_lfo"
+   },
+   "outsec": {
+    "schema": "fx-rotor.outsec",
+    "family": "output"
+   }
+  },
+  "fx-rueck-pitch": {
+   "voice_a": {
+    "schema": "fx-rueck-pitch.voice_a",
+    "family": "pitch"
+   },
+   "voice_b": {
+    "schema": "fx-rueck-pitch.voice_a",
+    "family": "pitch"
+   },
+   "balsec": {
+    "schema": "fx-rueck-pitch.balsec",
+    "family": "stereo"
+   },
+   "hall": {
+    "schema": "fx-rueck-pitch.hall",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-rueck-pitch.outsec",
+    "family": "output"
+   }
+  },
+  "fx-rueckwaerts": {
+   "umkehr": {
+    "schema": "fx-rueckwaerts.umkehr",
+    "family": "echo"
+   },
+   "outsec": {
+    "schema": "fx-rueckwaerts.outsec",
+    "family": "output"
+   }
+  },
+  "fx-sem-fahrt": {
+   "filter": {
+    "schema": "fx-sem-fahrt.filter",
+    "family": "filter"
+   }
+  },
+  "fx-sh-filter": {
+   "sh": {
+    "schema": "fx-sh-filter.sh",
+    "family": "filter"
+   }
+  },
+  "fx-shimmer": {
+   "shim": {
+    "schema": "fx-shimmer.shim",
+    "family": "pitch"
+   },
+   "outsec": {
+    "schema": "fx-shimmer.outsec",
+    "family": "output"
+   }
+  },
+  "fx-space": {
+   "space": {
+    "schema": "fx-space.space",
+    "family": "echo"
+   },
+   "ton": {
+    "schema": "fx-space.ton",
+    "family": "eq"
+   },
+   "blend": {
+    "schema": "fx-space.blend",
+    "family": "echo"
+   }
+  },
+  "fx-takt-pump": {
+   "pump": {
+    "schema": "fx-takt-pump.pump",
+    "family": "dynamics"
+   }
+  },
+  "fx-taps": {
+   "taps": {
+    "schema": "fx-taps.taps",
+    "family": "echo"
+   },
+   "shape": {
+    "schema": "fx-taps.shape",
+    "family": "echo"
+   },
+   "color": {
+    "schema": "fx-taps.color",
+    "family": "eq"
+   },
+   "chop": {
+    "schema": "fx-taps.chop",
+    "family": "mod_lfo"
+   },
+   "outsec": {
+    "schema": "fx-taps.outsec",
+    "family": "output"
+   }
+  },
+  "fx-texture": {
+   "filter": {
+    "schema": "fx-texture.filter",
+    "family": "filter"
+   },
+   "fx": {
+    "schema": "fx-texture.fx",
+    "family": "echo"
+   }
+  },
+  "fx-tremolo": {
+   "ratesec": {
+    "schema": "fx-tremolo.ratesec",
+    "family": "mod_lfo"
+   },
+   "shapesec": {
+    "schema": "fx-tremolo.shapesec",
+    "family": "mod_lfo"
+   },
+   "outsec": {
+    "schema": "fx-tremolo.outsec",
+    "family": "output"
+   }
+  },
+  "fx-tremolo-fm": {
+   "tremsec": {
+    "schema": "fx-tremolo-fm.tremsec",
+    "family": "mod_lfo"
+   },
+   "modsec": {
+    "schema": "fx-tremolo-fm.modsec",
+    "family": "mod_lfo"
+   },
+   "delaysec": {
+    "schema": "fx-tremolo-fm.delaysec",
+    "family": "echo"
+   },
+   "motionsec": {
+    "schema": "fx-tremolo-fm.motionsec",
+    "family": "mod_lfo"
+   },
+   "outsec": {
+    "schema": "fx-tremolo-fm.outsec",
+    "family": "output"
+   }
+  },
+  "fx-vocoder-robot": {
+   "voc": {
+    "schema": "fx-vocoder-robot.voc",
+    "family": "character"
+   }
+  },
+  "fx-wahl-filter": {
+   "filter": {
+    "schema": "fx-wahl-filter.filter",
+    "family": "filter"
+   }
+  },
+  "fx-werkbank": {
+   "delay1": {
+    "schema": "fx-werkbank.delay",
+    "family": "echo"
+   },
+   "delay2": {
+    "schema": "fx-werkbank.delay",
+    "family": "echo"
+   },
+   "pitch1": {
+    "schema": "fx-werkbank.pitch",
+    "family": "pitch"
+   },
+   "pitch2": {
+    "schema": "fx-werkbank.pitch",
+    "family": "pitch"
+   },
+   "filter1": {
+    "schema": "fx-werkbank.filter1",
+    "family": "filter"
+   },
+   "filter2": {
+    "schema": "fx-werkbank.filter2",
+    "family": "filter"
+   },
+   "route": {
+    "schema": "fx-werkbank.route",
+    "family": "filter"
+   },
+   "mod": {
+    "schema": "fx-werkbank.mod",
+    "family": "mod_lfo"
+   },
+   "outsec": {
+    "schema": "fx-werkbank.outsec",
+    "family": "output"
+   }
+  },
+  "fx-zeitausgleich": {
+   "adjust": {
+    "schema": "fx-zeitausgleich.adjust",
+    "family": "stereo"
+   },
+   "entry": {
+    "schema": "fx-zeitausgleich.entry",
+    "family": "stereo"
+   },
+   "polar": {
+    "schema": "fx-zeitausgleich.polar",
+    "family": "stereo"
+   }
+  },
+  "fx-zerrstufe": {
+   "kern": {
+    "schema": "fx-zerrstufe.kern",
+    "family": "crush"
+   },
+   "zufuhr": {
+    "schema": "fx-zerrstufe.zufuhr",
+    "family": "crush"
+   },
+   "ton": {
+    "schema": "fx-zerrstufe.ton",
+    "family": "eq"
+   },
+   "tor": {
+    "schema": "fx-zerrstufe.tor",
+    "family": "dynamics"
+   },
+   "pegel": {
+    "schema": "fx-zerrstufe.pegel",
+    "family": "output"
+   }
+  },
+  "ins-bild": {
+   "crossover": {
+    "schema": "ins-bild.crossover",
+    "family": "filter"
+   },
+   "widths": {
+    "schema": "ins-bild.widths",
+    "family": "stereo"
+   },
+   "out": {
+    "schema": "ins-bild.out",
+    "family": "output"
+   }
+  },
+  "ins-eq": {
+   "band1": {
+    "schema": "ins-eq.band1",
+    "family": "eq"
+   },
+   "band2": {
+    "schema": "ins-eq.band2",
+    "family": "eq"
+   },
+   "band3": {
+    "schema": "ins-eq.band3",
+    "family": "eq"
+   },
+   "band4": {
+    "schema": "ins-eq.band4",
+    "family": "eq"
+   },
+   "band5": {
+    "schema": "ins-eq.band5",
+    "family": "eq"
+   },
+   "band6": {
+    "schema": "ins-eq.band6",
+    "family": "eq"
+   },
+   "band7": {
+    "schema": "ins-eq.band7",
+    "family": "eq"
+   },
+   "band8": {
+    "schema": "ins-eq.band8",
+    "family": "eq"
+   },
+   "dynamics": {
+    "schema": "ins-eq.dynamics",
+    "family": "dynamics"
+   },
+   "out": {
+    "schema": "ins-eq.out",
+    "family": "output"
+   }
+  },
+  "ins-gate": {
+   "gate": {
+    "schema": "ins-gate.gate",
+    "family": "dynamics"
+   },
+   "timing": {
+    "schema": "ins-gate.timing",
+    "family": "envelope"
+   },
+   "out": {
+    "schema": "ins-gate.out",
+    "family": "output"
+   }
+  },
+  "ins-host": {
+   "out": {
+    "schema": "ins-host.out",
+    "family": "output"
+   }
+  },
+  "ins-komp": {
+   "curve": {
+    "schema": "ins-komp.curve",
+    "family": "dynamics"
+   },
+   "timing": {
+    "schema": "ins-komp.timing",
+    "family": "envelope"
+   },
+   "sidechain": {
+    "schema": "ins-komp.sidechain",
+    "family": "filter"
+   },
+   "out": {
+    "schema": "ins-komp.out",
+    "family": "output"
+   }
+  },
+  "ins-lim": {
+   "limiter": {
+    "schema": "ins-lim.limiter",
+    "family": "dynamics"
+   },
+   "out": {
+    "schema": "ins-lim.out",
+    "family": "output"
+   }
+  },
+  "ins-mb": {
+   "crossover": {
+    "schema": "ins-mb.crossover",
+    "family": "filter"
+   },
+   "low": {
+    "schema": "ins-mb.low",
+    "family": "dynamics"
+   },
+   "mid": {
+    "schema": "ins-mb.mid",
+    "family": "dynamics"
+   },
+   "high": {
+    "schema": "ins-mb.high",
+    "family": "dynamics"
+   },
+   "out": {
+    "schema": "ins-mb.out",
+    "family": "output"
+   }
+  },
+  "ins-saett": {
+   "drive": {
+    "schema": "ins-saett.drive",
+    "family": "crush"
+   },
+   "out": {
+    "schema": "ins-saett.out",
+    "family": "output"
+   }
+  },
+  "ins-trans": {
+   "shaper": {
+    "schema": "ins-trans.shaper",
+    "family": "dynamics"
+   },
+   "out": {
+    "schema": "ins-trans.out",
+    "family": "output"
+   }
+  },
+  "ins-utility": {
+   "stereo": {
+    "schema": "ins-utility.stereo",
+    "family": "stereo"
+   },
+   "out": {
+    "schema": "ins-utility.out",
     "family": "output"
    }
   },
@@ -230,6 +2029,20 @@
    "amp": {
     "schema": "lowline.amp",
     "family": "amp_envelope"
+   }
+  },
+  "plugin-ace-delay": {
+   "time": {
+    "schema": "plugin-ace-delay.time",
+    "family": "echo"
+   },
+   "feedback": {
+    "schema": "plugin-ace-delay.feedback",
+    "family": "echo"
+   },
+   "out": {
+    "schema": "plugin-ace-delay.out",
+    "family": "output"
    }
   },
   "rawline": {
@@ -296,6 +2109,28 @@
    "high": {
     "schema": "band_drive",
     "family": "band_drive"
+   }
+  },
+  "strip": {
+   "sends": {
+    "schema": "strip.sends",
+    "family": "send"
+   },
+   "hall": {
+    "schema": "strip.hall",
+    "family": "echo"
+   },
+   "level": {
+    "schema": "strip.level",
+    "family": "output"
+   },
+   "filter": {
+    "schema": "strip.filter",
+    "family": "filter"
+   },
+   "eq": {
+    "schema": "strip.eq",
+    "family": "eq"
    }
   },
   "takt": {

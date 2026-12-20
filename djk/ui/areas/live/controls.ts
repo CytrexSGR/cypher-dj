@@ -179,12 +179,12 @@ export async function regler(this: Oberflaeche, d: Record<string, unknown>, a: h
     if (st !== null && !leseMusterStand(this.musterOrdner(st)).autonom) return this.json(a, 409, { fehler: 'auto_aus', strom: st, text: autoAusText(st) });
   }
   if (this.quelle() === 'cypher' && this.rampePflicht(pfad, nach, takte)) return this.json(a, 409, { fehler: 'nur_rampe', pfad, text: GRUND_TEXT.nur_rampe });
-  let alias = loeseAlias(projekt, pfad, (k) => this.graphArt(k));
+  let alias = loeseAlias(projekt, pfad, (k) => this.graphArt(k), (z) => this.hostSlot(z));
   const aliasStrom = Number(/^erz\/(\d+)\//.exec(pfad)?.[1]);
   if (alias.art === 'fehler' && alias.code === 'keine_strom_spur' && (PULT_ALIAS_STROEME as readonly number[]).includes(aliasStrom)) {
     // R9: the module is placed but stream n has no track yet: the alias creates it (the way POST /strudel does), then writes
     try { await this.sorgeFuerStromSpur(aliasStrom, this.quelle()); } catch (e) { const r = alsAntwort(e, this.bereichKontext()); return this.json(a, r.code, r.j); }
-    alias = loeseAlias(this.proj.zugang.offen()?.projekt ?? null, pfad, (k) => this.graphArt(k));
+    alias = loeseAlias(this.proj.zugang.offen()?.projekt ?? null, pfad, (k) => this.graphArt(k), (z) => this.hostSlot(z));
   }
   if (alias.art === 'fehler') {
     const strom = aliasStrom;

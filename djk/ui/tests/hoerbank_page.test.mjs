@@ -8,8 +8,8 @@ import { Router } from '../http/router.ts';
 import { json, postAbgewiesen } from '../http/transport.ts';
 import { presetsBereich } from '../presets/area.ts';
 import { element } from './support/dom_mock.mjs';
-import { speicherMit, rendererAttrappe, ausgangAttrappe, WARTE } from './support/hoerbank_attrappen.mjs';
-import { tasteAktion, notizTaste, notizUrteil, karteHtml, ausgangHtml, startKoerper, urteilText } from '../public/browser/hoerbank_logic.js';
+import { speicherMit, rendererAttrappe, ausgangAttrappe, entwurf, WARTE, DEMO_GRAPHEN } from './support/hoerbank_attrappen.mjs';
+import { tasteAktion, notizTaste, notizUrteil, karteHtml, ausgangHtml, startKoerper, urteilText, befoerdertText, entwurfIds } from '../public/browser/hoerbank_logic.js';
 import { oeffneHoerbank } from '../public/browser/hoerbank.js';
 import { bauePresetsAbschnitt, presetZusatzHtml } from '../public/browser/sektion_presets.js';
 
@@ -94,7 +94,7 @@ async function bench(t, o = {}) {
   const s = speicherMit(t);
   const kopf = ausgangAttrappe('kopfhoerer'), laut = ausgangAttrappe('lautsprecher');
   const router = new Router();
-  router.melde(presetsBereich({ log: () => {}, quelle: () => 'cypher' }, { werk: path.join(s.d, 'werk'), nutzer: path.join(s.d, 'nutzer'), hoerbank: { kopfhoerer: kopf, lautsprecher: laut, klingt: () => false, renderer: rendererAttrappe(), wache_ms: 20 } }));
+  router.melde(presetsBereich({ log: () => {}, quelle: () => 'cypher' }, { werk: path.join(s.d, 'werk'), nutzer: path.join(s.d, 'nutzer'), hoerbank: { kopfhoerer: kopf, lautsprecher: laut, klingt: () => false, renderer: rendererAttrappe(), wache_ms: 20, graphenOrdner: DEMO_GRAPHEN } }));
   let port = 0;
   const server = http.createServer(async (q, a) => {
     const url = new URL(q.url ?? '/', 'http://127.0.0.1');
@@ -112,6 +112,7 @@ async function bench(t, o = {}) {
     senden: async (p, d) => { const r = await fetch(basis + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d ?? {}) }); return { code: r.status, j: await r.json() }; },
   };
   const doc = fakeDokument();
+  if (o.vorher) { await o.vorher(host); delete o.vorher; }
   const b = oeffneHoerbank(host, { ids: s.ids, doc, pollMs: 30, ...o });
   t.after(() => b.schliesse());
   for (let i = 0; i < 100 && !b.stand(); i++) await WARTE(10);
@@ -242,4 +243,30 @@ test('the page section: the row shows DISCARDED for a discarded preset', () => {
   assert.match(presetZusatzHtml({ verworfen_bank: true }, 'nutzer:rb338/x'), /preset-verworfen/);
   assert.ok(!presetZusatzHtml({}, 'nutzer:rb338/x').includes('preset-verworfen'));
   assert.equal(typeof bauePresetsAbschnitt, 'function');
+});
+
+test('card: a draft carries the DRAFT badge, a library preset does not; the line after a kept draft names the new preset', () => {
+  const d = karteHtml({ ...STAND, aktuell: { ...STAND.aktuell, herkunft: 'entwurf', id: 'entwurf:baukasten/x' } });
+  assert.match(d, /<span class="hb-entwurf"[^>]*>DRAFT<\/span>/);
+  assert.ok(!karteHtml({ ...STAND, aktuell: { ...STAND.aktuell, herkunft: 'nutzer' } }).includes('hb-entwurf'));
+  assert.match(karteHtml(STAND, { hinweis: 'Kept: <b>' }), /hb-gut[^>]*>Kept: &lt;b&gt;/);
+  assert.equal(befoerdertText({ befoerdert: { von: 'entwurf:baukasten/x', nach: 'nutzer:baukasten/x-2' } }), 'Kept: the draft is now the preset x-2 in your library.');
+  assert.equal(befoerdertText({ ok: true }), '');
+  assert.deepEqual(entwurfIds({ entwuerfe: [{ id: 'entwurf:baukasten/a', urteil: null }, { id: 'entwurf:baukasten/b', urteil: { urteil: 'verwerfen' } }] }), ['entwurf:baukasten/a']);
+  assert.deepEqual(entwurfIds({}), []);
+});
+
+test('controller: a bench the hand already started with drafts is joined as it is; keeping a draft shows where it went', async (t) => {
+  const vorher = async (host) => { const r = await host.senden('/presets/hoerbank/entwurf', { entwuerfe: [entwurf('Joined Draft')] }); assert.equal(r.j.ok, true); };
+  const { b, doc, host } = await bench(t, { vorher, anhaengen: true, ids: [] });
+  assert.equal(b.stand().anzahl, 1, 'the running queue was not replaced');
+  assert.equal(b.stand().aktuell.herkunft, 'entwurf');
+  await doc.druecke({ key: '1' });
+  assert.match(b.zustand.hinweis, /x?joined-draft/);
+  assert.equal((await host.holen('/presets/hoerbank/entwuerfe')).j.anzahl, 0);
+});
+
+test('controller: without a running bench the attach mode starts it with the given ids', async (t) => {
+  const { b } = await bench(t, { anhaengen: true });
+  assert.equal(b.stand().anzahl, 5);
 });

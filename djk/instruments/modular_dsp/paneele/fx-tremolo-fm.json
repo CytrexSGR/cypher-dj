@@ -24,6 +24,7 @@
    "id": "tremsec",
    "title": "TREMOLO",
    "cols": 3,
+   "schema": "fx-tremolo-fm.tremsec",
    "controls": [
     {
      "id": "depth",
@@ -75,6 +76,7 @@
    "id": "modsec",
    "title": "MODULATION",
    "cols": 3,
+   "schema": "fx-tremolo-fm.modsec",
    "controls": [
     {
      "id": "moddepth",
@@ -137,6 +139,7 @@
    "id": "delaysec",
    "title": "DELAYS",
    "cols": 2,
+   "schema": "fx-tremolo-fm.delaysec",
    "controls": [
     {
      "id": "feedback",
@@ -165,6 +168,7 @@
    "id": "motionsec",
    "title": "MOTION",
    "cols": 2,
+   "schema": "fx-tremolo-fm.motionsec",
    "controls": [
     {
      "id": "slow",
@@ -198,6 +202,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-tremolo-fm.outsec",
    "controls": [
     {
      "id": "mix",

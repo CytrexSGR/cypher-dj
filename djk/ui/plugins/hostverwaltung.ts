@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { alleInserts, MAX_HOST, type HostPlugin, type Projekt } from '../project/model.ts';
 import { ZustandPlan, zustandDa, zustandDatei, zustandNeu, zustandOrdner, zustandUebernehmen, zustandVerwerfen, type SicherGrund } from './state.ts';
+import { parameterZeilen } from './parameter_lines.ts';
 
 export type HostLageStatus = 'startet' | 'bereit' | 'fehlt' | 'ausfall';
 export interface HostLage {
@@ -471,16 +472,18 @@ export class HostVerwaltung {
   }
 
   // --- parameters ---------------------------------------------------------------------------------------------------------------------
-  async param(insertId: string, werte: Record<string, number>): Promise<{ ok: true; werte: Record<string, number> } | { ok: false; fehler: string }> {
+  /** `abbildung: 1`: the positions are those of the described mapping (stage lists, integer steps, log curves: ADR 049, what a panel or a controller page sends); without it the
+   *  older mapping, which every stored lane, modulator, learned knob and agent call means. */
+  async param(insertId: string, werte: Record<string, number>, abbildung: 0 | 1 = 0): Promise<{ ok: true; werte: Record<string, number> } | { ok: false; fehler: string }> {
     const host = [...this.hosts.values()].find((x) => x.insertId === insertId);
     if (!host || host.status !== 'bereit') return { ok: false, fehler: 'host_fehlt' };
     const klemmt: Record<string, number> = {};
     for (const [k, v] of Object.entries(werte)) klemmt[k] = Math.min(1, Math.max(0, v));
     let r: Record<string, unknown>;
-    try { r = await this.rufe(host, 'params_setzen', { werte: klemmt }); } catch {
+    try { r = await this.rufe(host, 'params_setzen', { werte: klemmt, ...(abbildung === 1 ? { abbildung: 1 } : {}) }); } catch {
       const st = await this.status(host.h);
       if (!(st?.bereit === 'geladen' && st.pid === host.ladePid)) return { ok: false, fehler: 'host_fehlt' };
-      try { r = await this.rufe(host, 'params_setzen', { werte: klemmt }); } catch { return { ok: false, fehler: 'host_fehlt' }; }
+      try { r = await this.rufe(host, 'params_setzen', { werte: klemmt, ...(abbildung === 1 ? { abbildung: 1 } : {}) }); } catch { return { ok: false, fehler: 'host_fehlt' }; }
     }
     if (!r.ok) return { ok: false, fehler: r.fehler === 'param_unbekannt' ? 'param_unbekannt' : r.fehler === 'wert_ungueltig' ? 'wert_ungueltig' : 'host_fehlt' };
     this.plan.param();
@@ -530,6 +533,8 @@ export class HostVerwaltung {
     } catch { /* the watchdog sees a hung host */ } finally { host.latenzFrage = false; }
   }
 
+  private beschrieben = new WeakMap<object, unknown>();
+
   /** the parameters of a plugin as the host lists them (info), each with its current value 0..1 (params) */
   async parameter(insertId: string): Promise<{ ok: true; parameter: Record<string, unknown>[] } | { ok: false; fehler: string }> {
     const host = [...this.hosts.values()].find((x) => x.insertId === insertId);
@@ -538,8 +543,14 @@ export class HostVerwaltung {
       const [info, werte] = [await this.rufe(host, 'info'), await this.rufe(host, 'params')];
       if (!info.ok || !werte.ok) return { ok: false, fehler: 'host_fehlt' };
       const w = (werte.werte ?? {}) as Record<string, number>;
-      const liste = Array.isArray(info.parameter) ? info.parameter as Record<string, unknown>[] : [];
-      return { ok: true, parameter: liste.map((x) => ({ ...x, wert: w[String(x.index)] ?? null })) };
+      let beschr = this.beschrieben.get(host);
+      if (beschr === undefined) {   // ADR 049: the kind of each parameter, asked once per host; an older host does not know the command
+        try { const b = await this.rufe(host, 'beschreibung'); beschr = b.ok ? b.parameter : null; } catch { beschr = null; }
+        this.beschrieben.set(host, beschr);
+      }
+      let pos: Record<string, number> | null = null;   // the positions of the described mapping, for the page's panel and the controller pages (an older host ignores the flag: same values)
+      if (beschr) { try { const q = await this.rufe(host, 'params', { abbildung: 1 }); if (q.ok) pos = (q.werte ?? {}) as Record<string, number>; } catch { pos = null; } }
+      return { ok: true, parameter: parameterZeilen(info.parameter, beschr, w, pos) };
     } catch { return { ok: false, fehler: 'host_fehlt' }; }
   }
 

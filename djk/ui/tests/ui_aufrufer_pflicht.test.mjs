@@ -5,23 +5,22 @@
 //
 // Verdicts. Always red: a malformed list or mark, a list line whose route is gone, a claim that names no route, a mark that duplicates a list line, a
 // prefix route without sub-route lines. Red as pin drift ("[pin]", djk/tools/pins_follow_up.sh strikes the line): a list line whose route now has a caller.
-// A route that has no caller, no mark and no list line is the guard's real finding. It is only REPORTED while SCHARF is off and fails when it is on.
+// A route that has no caller, no mark and no list line is the guard's real finding. It fails while SCHARF is on (the default); with SCHARF off it is only REPORTED.
 //
 // KNOWN HOLE: a `// ui-ruft: METHOD /path` claim is bound to an existing route, not to a real call. The test only checks that the claim names a route
 // (method and placeholders compared); it does not check that the code next to the comment makes the call. A stale, copied or only-to-silence-the-guard
 // claim passes and counts as a caller. Treat a claim as something to check in review (see djk/tools/ci/README.md, "UI caller guard").
-// REPORT: while SCHARF is off the `[ui-sperre]` lines are the only sign of a new route without caller; pins_follow_up.sh prints them (pre-push, CI stage 1).
+// REPORT: with SCHARF forced off the `[ui-sperre]` lines are the only sign of a new route without caller; pins_follow_up.sh prints them (pre-push, CI stage 1).
 //
-// SCHARF is off for now: the parallel Strudel machine (feat/rack) adds /rack/* routes whose UI caller comes one wave later. Switch it on when
-// "R1 done" is merged: set SCHARF_VORGABE below to true (or run with CYPHERDJ_UI_SPERRE_SCHARF=1, 0 forces it off), then commit; from then on a new route
-// without caller, mark or line makes pre-push (pins_follow_up.sh --pruefen) and CI red.
+// SCHARF is on (R1 of the Strudel machine is merged and every /rack/* route has a caller or a mark): a new route without caller, mark or line makes
+// pre-push (pins_follow_up.sh --pruefen) and CI red. CYPHERDJ_UI_SPERRE_SCHARF=0 forces report-only for a local experiment, 1 forces it on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pinsSchreiben, pinText } from './support/pins.mjs';
 import * as U from './support/ui_aufrufer.mjs';
 
-const SCHARF_VORGABE = false;
+const SCHARF_VORGABE = true;
 const SCHARF = process.env.CYPHERDJ_UI_SPERRE_SCHARF === '1' ? true : process.env.CYPHERDJ_UI_SPERRE_SCHARF === '0' ? false : SCHARF_VORGABE;
 
 const ui = (dateien) => {

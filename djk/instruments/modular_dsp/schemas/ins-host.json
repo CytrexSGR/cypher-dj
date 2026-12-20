@@ -1,0 +1,23 @@
+{
+ "machine": "ins-host",
+ "schemas": {
+  "ins-host.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "out": {
+   "schema": "ins-host.out"
+  }
+ }
+}

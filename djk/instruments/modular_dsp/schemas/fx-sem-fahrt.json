@@ -1,0 +1,44 @@
+{
+ "machine": "fx-sem-fahrt",
+ "schemas": {
+  "fx-sem-fahrt.filter": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cutoff": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Corner frequency of the filter; the main tone control, low is dark and closed, high is open"
+    },
+    "reso": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    },
+    "form": {
+     "label": "Mode",
+     "kind": "stages",
+     "display": "knob",
+     "steps": 3,
+     "role": "play",
+     "prio": 3,
+     "short": "MODE",
+     "note": "Morphs the SEM filter from low pass through notch to high pass"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "filter": {
+   "schema": "fx-sem-fahrt.filter"
+  }
+ }
+}

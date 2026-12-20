@@ -2,9 +2,9 @@
 /* THEME of the machine housings (RB-338, TAKT-16, LOWLINE, RAWLINE): one set of tokens, no hex per device. A style is another set of values (bedien/README.md rule 2).
    Keys are the master key (bedien/key.css), knobs and faders the master knob and fader; what is on takes --farbe of the place. */
 :root {
-  --ma-sektion-grund: var(--panel2, #1c1f27);   /* a section / row box of a housing */
-  --ma-sektion-rand: color-mix(in srgb, var(--line, #2a2d36) 70%, var(--dim, #8a8d98));
-  --ma-sektion-radius: 6px;
+  --ma-sektion-grund: var(--gruppe-grund);   /* a section / row box of a housing */
+  --ma-sektion-rand: var(--gruppe-rand);
+  --ma-sektion-radius: var(--gruppe-radius);
   --ma-tief: var(--panel, #16181e);              /* sunk fields: graph, form preview */
   --ma-licht: var(--warn, #ffb020);              /* the running light, the pass limit, an accent step */
   --ma-lock: var(--kill, #ff5a1f);               /* parameter lock mark */
@@ -128,9 +128,7 @@ select.tk-len { width: 5em; }
 .tk-hinweis { margin: 0; font-size: 12px; opacity: .75; }
 .tk-pknoepfe { display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: flex-start; }
 .tk-gruppen { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; min-width: 0; }
-.tk-sektion { display: flex; flex-direction: column; gap: 6px; padding: 7px 10px 8px; background: var(--ma-sektion-grund); border: 1px solid var(--ma-sektion-rand); border-radius: var(--ma-sektion-radius); min-width: 0; }
-.tk-sektion[hidden] { display: none; }
-.tk-sektion-name { font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--farbe, var(--a)); }
+.tk-sektion { gap: 6px; }   /* the box and its title are the group master (bedien/group.css) */
 .tk-gruppen .tk-hinweis { flex: 0 0 100%; }
 .tk-knopf-box.lock .knopf { box-shadow: 0 0 0 2px var(--ma-lock); border-radius: 50%; }
 .tk-knopf-box.nicht-lockbar { opacity: .75; }

@@ -91,7 +91,7 @@ export async function szene(this: Oberflaeche, d: Record<string, unknown>, a: ht
 }
 // The FX part of szene laden: what differs from the live state is sent back, as Cypher. Answers the list of what was restored.
 // nurPlan: nothing is sent, the answer lists what differs (the answer of laden; the parts go out at the anchor, B7)
-export function szeneFxLaden(this: Oberflaeche, s: Szene, ausgelassen: { ziel: string; grund: string }[], nurPlan = false): string[] {
+export async function szeneFxLaden(this: Oberflaeche, s: Szene, ausgelassen: { ziel: string; grund: string }[], nurPlan = false): Promise<string[]> {
   const fertig: string[] = [];
   const fang = (): { fang: ReturnType<Oberflaeche['innenAntwort']>; ok: () => boolean } => { const f = this.innenAntwort(); return { fang: f, ok: () => f.code === 200 }; };
   const riegel = this.innenAntwort();
@@ -113,9 +113,11 @@ export function szeneFxLaden(this: Oberflaeche, s: Szene, ausgelassen: { ziel: s
     for (const kanal of new Set([...Object.keys(soll), ...Object.keys(ist)])) {
       const an = soll[kanal] === true;
       if (an === (ist[kanal] === true)) continue;
+      // only what the core (or a stream row) accepts is sent: a channel of an old scene that no unit takes any more is left out, never sent to be refused
+      if (!this.fxKanalMoeglich(i + 1, kanal)) { ausgelassen.push({ ziel: `fx_zuweisung:${i + 1}:${kanal}`, grund: 'kanal_nicht_zuweisbar' }); continue; }
       if (nurPlan) { fertig.push(`zuweisung:${i + 1}:${kanal}`); continue; }
       const f = fang();
-      this.fxZuweisung({ einheit: i + 1, kanal, an }, f.fang as unknown as http.ServerResponse);
+      await this.fxZuweisung({ einheit: i + 1, kanal, an }, f.fang as unknown as http.ServerResponse);   // waits for the receipt
       if (f.ok()) fertig.push(`zuweisung:${i + 1}:${kanal}`); else ausgelassen.push({ ziel: `fx_zuweisung:${i + 1}:${kanal}`, grund: String(f.fang.j().fehler ?? `http_${f.fang.code}`) });
     }
   }
@@ -271,7 +273,7 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
     klang.push(g);
   }
   // B7: the FX at the anchor: a timer on the core beat like the pattern timer; Stop Cypher is checked again when it fires
-  const fx = this.szeneFxLaden(s, ausgelassen, true);
+  const fx = await this.szeneFxLaden(s, ausgelassen, true);
   if (fx.length && lauf) {
     const meiner = lauf;
     const zeit = setInterval(() => {
@@ -281,8 +283,7 @@ export async function szeneLaden(this: Oberflaeche, name: string, s: Szene, takt
       clearInterval(zeit);
       if (this.kiGestoppt) { this.opt.log?.({ typ: 'szene_fx', name, fx: [], ausgelassen: [{ ziel: 'fx', grund: 'ki_gestoppt' }] }); return; }
       const weg: { ziel: string; grund: string }[] = [];
-      const fertig = this.qs.run('cypher', () => this.szeneFxLaden(s, weg));
-      this.opt.log?.({ typ: 'szene_fx', name, fx: fertig, ausgelassen: weg });
+      void this.qs.run('cypher', () => this.szeneFxLaden(s, weg)).then((fertig) => this.opt.log?.({ typ: 'szene_fx', name, fx: fertig, ausgelassen: weg }));
     }, 50);
     zeit.unref();
     meiner.timer.push(zeit);

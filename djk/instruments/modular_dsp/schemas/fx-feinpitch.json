@@ -1,0 +1,151 @@
+{
+ "machine": "fx-feinpitch",
+ "schemas": {
+  "fx-feinpitch.pitch": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "pitcha": {
+     "label": "Pitch A",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "PITCH A",
+     "note": "Pitch shift of voice A in semitones; set an interval against the other voice"
+    },
+    "pitchb": {
+     "label": "Pitch B",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "PITCH B",
+     "note": "Pitch shift of voice B in semitones; set an interval against the other voice"
+    },
+    "pmix": {
+     "label": "Pitch Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "PITCH MIX",
+     "note": "Level of the shifted voices against the dry signal"
+    },
+    "flex": {
+     "label": "Flex",
+     "kind": "switch",
+     "note": "Lets the pitch follow the second voice with a little give so the two shifts breathe"
+    }
+   }
+  },
+  "fx-feinpitch.delays": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "delaya": {
+     "label": "Delay A",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY A",
+     "note": "Delay time of voice A; short values thicken, longer ones become distinct repeats"
+    },
+    "delayb": {
+     "label": "Delay B",
+     "kind": "continuous",
+     "note": "Delay time of voice B; short values thicken, longer ones become distinct repeats"
+    },
+    "sync": {
+     "label": "Tempo Sync",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "role": "play",
+     "prio": 9,
+     "short": "TEMPO SYNC",
+     "note": "Locks the delay or the modulation to the tempo, or lets it run free"
+    }
+   }
+  },
+  "fx-feinpitch.modsec": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Mod Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "MOD DEPTH",
+     "note": "How far the modulation moves the tail or the delay time; adds slow, lush movement"
+    },
+    "rate": {
+     "label": "Mod Rate",
+     "kind": "continuous",
+     "note": "Speed of the modulation of the tail; slow is a gentle drift, fast is a chorus-like shimmer"
+    }
+   }
+  },
+  "fx-feinpitch.loop": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    },
+    "tone": {
+     "label": "Tone",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "TONE",
+     "note": "Tone of the effect, from dark to bright; trims how much high end the result keeps"
+    }
+   }
+  },
+  "fx-feinpitch.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "pitch": {
+   "schema": "fx-feinpitch.pitch"
+  },
+  "delays": {
+   "schema": "fx-feinpitch.delays"
+  },
+  "modsec": {
+   "schema": "fx-feinpitch.modsec"
+  },
+  "loop": {
+   "schema": "fx-feinpitch.loop"
+  },
+  "outsec": {
+   "schema": "fx-feinpitch.outsec"
+  }
+ }
+}

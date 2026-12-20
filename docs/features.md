@@ -111,6 +111,8 @@ listed in [Labs](#labs) at the end of this page.
 - A media library browser for tracks, loops and one-shot samples: folder tree, full-text search, filters
   for key (with harmonic neighbours), BPM and energy, a waveform per item, headphone preview, and loops
   straight into a loop deck cell
+- Loop previews start on the next bar line of the running master clock, so you hear a loop in time before you load it
+- A swap button on every loop row replaces the audio of the loop that plays in a loop deck track, without a gap, and the new loop continues in the same place of the bar; the swap mode keeps it going while you step through the list with the arrow keys
   ![The library panel with the LIBRARY HEALTH report: groups of duplicate files and the counts of versions, broken files, missing details and excluded items](screens/library-health.png)
 - Key and energy analysis for the whole library, with BPM filled in where it was missing
 
@@ -294,6 +296,12 @@ listed in [Labs](#labs) at the end of this page.
   routing) may be turned by the agent; a raise of the master, a bus fader or a loops or stems container fader by more
   than 6 dB has to be a ramp of at least one bar
 - Any move by hand overrides the agent, and a stop control halts it
+- Pattern swarm (`schwarm`): up to eight voices on one to four streams drift around a leader stream, usually the human's drums. Every
+  few bars each voice makes at most one small move by three rules: do not strike where others strike, keep the distance to the leader
+  hits that its home pattern has, stay near home (as far as `ferne` allows). The human's word steers it (`dichte`, `ferne`, `unruhe`;
+  `heim` keeps what plays, `zurueck` goes back up to 32 generations); it never writes over a stream someone else wrote to, and
+  `stille` or a stop control ends it. The rhythm wanders; with `tonart` and a voice `tonweite` the tones wander too, independent of the rhythm (a melody keeps `unruhe: 0` and wanders in tones only, a bass keeps its root on the first hit)
+- Channel behaviour (`verhalten`): a layer over the Strudel streams. Each stream gets a role (`anker`, `folgt`, `frei`, `aus`), and one knob, `kopplung`, says how tightly the followers lock to the anchors (the kick stream); a ride moves the knob over 1 to 64 bars, to lock in over an intro or fall apart over an outro. The pattern of a stream stays the base and comes back when the stream or the whole layer is switched off (a switch per stream and a main switch, settings kept). The unrest stays on the 16th grid, never free shifts. Page, hand tool and learned controller knobs drive it; `stille` and a stop control end it
 - Live scenes (`szene`): a snapshot of the live sound (patterns with their phase, stream labels, controls, graphs, FX,
   Surge states, running loop tracks) that comes back from the next bar, with the state before saved as `_vor_laden` so a
   restore can be undone. Stored setups (`aufbau`) add the tempo, the four container faders and the graphs of the Cypher
@@ -593,7 +601,7 @@ The lists above are the headline. Also in there:
 - **Extra pattern streams**: five more channels (erz/5 to erz/7, erz/9 and erz/10) can each carry a Cypher
   Modular graph, started with `djk-start --strudel --bk-stroeme` (`cypher-dj start` does it by default, see the autostart settings); they can be recorded onto production tracks. The
   graph knobs can be learned onto a MIDI controller, and a project remembers which graph sits on which channel
-- **The agent's side**: 155 tools in the MCP server. Besides playing it can measure a deck behind its
+- **The agent's side**: 158 tools in the MCP server. Besides playing it can measure a deck behind its
   closed fader, read the levels of the last seconds, wait on the master clock for a number of bars, run
   automation tracks and ramps over bars, and cancel everything it started. `maschine` plays and edits the groove machines, and `weiter` makes one move of a prepared set by voice: it picks the next unplayed set track that fits the running deck, loads it on a free closed deck, starts it on the next bar, listens for four bars and sets the trim. The MCP tools have no proposal call: a plan
   is offered as a proposal through the conductor (`djk-spiel plan`), and the human accepts or rejects it with one key.

@@ -58,6 +58,17 @@ export function notizTaste(ev, text) {
   return null;
 }
 
+/** The line after a kept draft: where it went (the answer's `befoerdert` {von, nach}); '' for any other answer. */
+export function befoerdertText(j) {
+  const b = j?.befoerdert;
+  return b?.nach ? `Kept: the draft is now the preset ${String(b.nach).replace(/^.*\//, '')} in your library.` : '';
+}
+
+/** The ids of the drafts a DRAFTS key puts on the bench: those without a verdict (a rated draft stays a draft until it is rated again by hand). */
+export function entwurfIds(j) {
+  return (j?.entwuerfe ?? []).filter((e) => !e.urteil).map((e) => e.id);
+}
+
 /** The body of POST /presets/hoerbank/start for the list on the page. */
 export function startKoerper(ids, nurUngehoert) {
   return { ids, ...(nurUngehoert ? { nur_ungehoert: true } : {}) };
@@ -102,10 +113,12 @@ export function karteHtml(s, ui = {}) {
   const phrase = [a.bpm ? `${Math.round(a.bpm)} bpm` : '', a.takte ? `${a.takte} bars` : '', a.phrase_genre ? esc(wort(a.phrase_genre)) : '',
     typeof a.lufs_i === 'number' ? `${a.lufs_i.toFixed(1)} LUFS` : ''].filter((x) => x).join(' · ');
   const status = s.spielt ? `▶ playing on ${s.ausgang === 'lautsprecher' ? 'speakers' : 'headphones'}` : a.bereit ? '■ stopped (Space plays)' : 'Rendering…';
+  const hinweis = ui.hinweis ? `<div class="hb-hinweis hb-gut" role="status">${esc(ui.hinweis)}</div>` : '';
   const grund = s.grund && GRUND_TEXT[s.grund] ? `<div class="hb-hinweis hb-warn" role="alert">${esc(GRUND_TEXT[s.grund])}</div>` : '';
   const u = urteilText(a.urteil);
+  const entwurf = a.herkunft === 'entwurf' ? '<span class="hb-entwurf" title="Built on request, not in the library yet: KEEP saves it as a preset, REWORK and DISCARD leave it a draft">DRAFT</span> ' : '';
   const tasten = ['behalten', 'ueberarbeiten', 'verwerfen'].map((v, i) => `<button type="button" class="hb-urteil hb-${v}${a.urteil?.aktuell && a.urteil.urteil === v ? ' hat' : ''}${ui.gewaehlt === v ? ' gewaehlt' : ''}" data-hb-urteil="${v}"${ui.busy ? ' disabled' : ''}><kbd>${i + 1}</kbd> ${URTEIL_TEXT[v]}</button>`).join('');
-  return `${kopf}${skip}${grund}<div class="hb-name">${esc(a.name)}</div><div class="hb-meta">${meta}</div>`
+  return `${kopf}${skip}${grund}${hinweis}<div class="hb-name">${entwurf}${esc(a.name)}</div><div class="hb-meta">${meta}</div>`
     + `${(a.charakter ?? []).length ? `<div class="hb-meta">${esc(a.charakter.map(wort).join(', '))}</div>` : ''}`
     + `${a.text ? `<p class="hb-text">${esc(a.text)}</p>` : ''}<div class="hb-status">${esc(status)}${phrase ? ` <span class="hb-phrase">${phrase}</span>` : ''}</div>`
     + `<div class="hb-urteile">${tasten}</div>`

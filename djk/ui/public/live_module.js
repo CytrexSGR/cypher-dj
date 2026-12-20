@@ -27,11 +27,17 @@ export function tonartAnsicht(st) {
   if (a === 0) return { abstand: 0, aus: true, text: 'KEY 0', titel: `In key with the deck on the master${st?.deck_tonart ? ` (${st.deck_tonart})` : ''}` };
   return { abstand: a, aus: false, text: `KEY ${a > 0 ? '+' : '−'}${Math.abs(a)}`, titel: `Transpose this module by ${a > 0 ? '+' : ''}${a} semitones to the deck on the master` };
 }
-// The page's copy of GET /modul/stand after an SSE event {a:'modul', f}: `f.stand` carries the slots, `f.leeren` the fade-out state of single slots. `leeren` and `blend`
-// of the page (they come with GET /modul/stand) stay when the slots come, and the slots stay when a fade-out state comes.
+// The page's copy of GET /modul/stand after an SSE event {a:'modul', f}: `f.stand` carries the slots, `f.leeren` the fade-out state of single slots, `f.blend` the
+// blend state of single stems. `leeren` and `blend` of the page (they come with GET /modul/stand) stay when the slots come, and the slots stay when a fade-out or
+// blend state comes.
 export function modulStandNach(alt, f) {
   const leeren = f?.leeren ? { ...alt?.leeren, ...f.leeren } : alt?.leeren;
-  return { ...(f?.stand ?? alt), ...(leeren ? { leeren } : {}), ...(alt?.blend ? { blend: alt.blend } : {}) };
+  let blend = alt?.blend;
+  if (f?.blend) {
+    blend = { ...alt?.blend };
+    for (const [slot, stems] of Object.entries(f.blend)) blend[slot] = { ...blend[slot], ...stems };
+  }
+  return { ...(f?.stand ?? alt), ...(leeren ? { leeren } : {}), ...(blend ? { blend } : {}) };
 }
 // The channel state of a module place A..D (container core): the module of place X plays on the strip of container X (CONTAINER). This view only reads that
 // channel state. `regler` is the row table of the page (zustand.regler). Open = trim plus fader above -26 dB, the rule of kanalOffen in

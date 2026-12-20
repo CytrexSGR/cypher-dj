@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { autoPanelAusListe, parameterAusListe, pluginAdapter, PANEL_MAX_REGLER } from '../public/production/plugin_panel.js';
 import { oeffnePluginGeraet } from '../public/production/plugin_device.js';
+import { zeigePluginPanel } from '../public/production/plugin_panel_view.js';
 import { baueFrontplatte, steuerungen } from '../public/panel.js';
 import { pruefePanel } from '../graphs.ts';
 import { alsListe } from '../public/production/plugin_parameter.js';
@@ -88,6 +89,7 @@ test('a knob drag sends once at pointerup through the list route with the list i
   assert.equal(gesendet.length, 1);
   assert.equal(gesendet[0][0], '/proj/spur/s1/geraet/param');
   assert.deepEqual(Object.keys(gesendet[0][1].werte), ['13']);
+  assert.equal(gesendet[0][1].abbildung, 1, 'the panel sends the positions of the described mapping');
   const v = gesendet[0][1].werte['13'];
   assert.ok(v > 0.25 && v <= 1, `got ${v}`);
 });
@@ -107,7 +109,8 @@ test('the adapter throttles set() at a fixed 30 ms into one POST and shows the a
 
 test('List toggle: panel by default, "List" shows the list with the same routes, "Panel" returns', async () => {
   const gebaut = [];
-  const ctx = { holeGet: async () => ({ status: 200, j: { parameter: liste100.slice(0, 3) } }), holeJson: async () => ({ status: 200, j: {} }), melde() {}, antwortText: () => '' };
+  const posts = [];
+  const ctx = { holeGet: async () => ({ status: 200, j: { parameter: liste100.slice(0, 3) } }), holeJson: async (p, b) => { posts.push([p, b]); return { status: 200, j: {} }; }, melde() {}, antwortText: () => '' };
   const bau = { liste: (h, o) => gebaut.push(['liste', o]), platte: (h, o) => { gebaut.push(['platte', o]); return {}; } };
   const el = oeffnePluginGeraet(ctx, { id: 's2', name: 'Pad' }, wurzelNeu(), bau);
   await warte();
@@ -120,6 +123,8 @@ test('List toggle: panel by default, "List" shows the list with the same routes,
   assert.deepEqual(gebaut.map((g) => g[0]), ['platte', 'liste']);
   const l = await gebaut[1][1].holeListe();
   assert.equal(l.j.length, 3, 'the list gets the unwrapped array');
+  await gebaut[1][1].sende({ 1: 0.5 });
+  assert.deepEqual(posts.at(-1), ['/proj/spur/s2/geraet/param', { werte: { 1: 0.5 } }], 'the list keeps the older mapping: no flag');
   knopf.feuere('click');
   await warte();
   assert.deepEqual(gebaut.map((g) => g[0]), ['platte', 'liste', 'platte']);
@@ -193,4 +198,20 @@ test('plugin panel: fixed overlay rule, close button and Esc', async () => {
   assert.notEqual(el2, el); assert.equal(alle.size, 1);
   tasten[0]({ key: 'Escape' });
   assert.equal(alle.size, 0);
+});
+
+test('zeigePluginPanel draws the panel of the answer (else the automatic one of the rows), hands the adapter the caller\'s send, and tells a failed answer', async () => {
+  const rows = liste100.slice(0, 3);
+  const gebaut = [], gemeldet = [];
+  const bau = (ziel, o) => { gebaut.push(o); return { zerstoere() { gebaut.push('weg'); } }; };
+  const eigenes = { format: 'cypherdj-panel/2', title: 'T', sections: [{ id: 'a', title: 'A', controls: [] }] };
+  const a = await zeigePluginPanel({}, { holeListe: async () => ({ status: 200, j: { parameter: rows, panel: eigenes } }), sende: async () => ({ status: 200, j: {} }), fehler: (r) => gemeldet.push(r), titel: 'X', bau });
+  assert.equal(gebaut[0].panel, eigenes, 'the panel the server built');
+  const b = await zeigePluginPanel({}, { holeListe: async () => ({ status: 200, j: rows }), sende: async () => ({ status: 200, j: {} }), fehler: () => {}, titel: 'X', bau });
+  assert.ok(Array.isArray(gebaut[1].panel.sections) && gebaut[1].panel.sections.length > 0, 'no panel in the answer: built from the rows');
+  a.zerstoere(); b.zerstoere();
+  assert.deepEqual(gebaut.filter((g) => g === 'weg').length, 2);
+  const c = await zeigePluginPanel({}, { holeListe: async () => ({ status: 409, j: { fehler: 'x' } }), sende: async () => ({}), fehler: (r) => gemeldet.push(r.status), titel: 'X', bau });
+  assert.equal(c, null);
+  assert.deepEqual(gemeldet.filter((x) => x === 409), [409]);
 });

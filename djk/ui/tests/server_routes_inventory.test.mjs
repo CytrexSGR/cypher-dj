@@ -678,7 +678,7 @@ test('/welle?material= (Review F7): Deck-Weg liefert die Welle der Fassung, unbe
 test('/strudel (Plan 2): lesen, schreiben mit von andreas, Fehler mit Zeile, AUTO-Schalter', { skip: OHNE_STRUDEL }, async (t) => {
   const d = fs.mkdtempSync(path.join(TMP, 'djk-muster-'));
   const { url } = await stapel(t, [], { musterOrdner: d, live: true });
-  assert.deepEqual(await (await fetch(`${url}/strudel`)).json(), { text: '', von: null, zeit: null, bezeichnung: null, status: null, autonom: true, ziel: null });
+  assert.deepEqual(await (await fetch(`${url}/strudel`)).json(), { text: '', von: null, zeit: null, bezeichnung: null, schreiber: null, status: null, autonom: true, ziel: null });
   const ok = await postJson(url, '/strudel', { text: 's("bd*4")' });
   assert.equal(ok.code, 200, JSON.stringify(ok.j));
   const st = await (await fetch(`${url}/strudel`)).json();
@@ -892,38 +892,38 @@ test('/fx/zuweisung: gültig → /k/fx/zuweisung, falsche Werte 400', async (t) 
   assert.equal(r.code, 200, JSON.stringify(r.j));
   const f = log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/fx/zuweisung').slice(n0);
   assert.deepEqual({ ...f[0].felder, id: 0 }, { id: 0, quelle: 'andreas', einheit: 1, kanal: 'deck/1', an: 1 });
-  for (const falsch of [{ einheit: 0 }, { einheit: 4 }, { kanal: 'erz/5' }, { kanal: 'bus/1' }, { an: 1 }]) {
+  for (const falsch of [{ einheit: 0 }, { einheit: 4 }, { kanal: 'erz/4' }, { kanal: 'bus/1' }, { an: 1 }]) {   // erz/4 is outside the alias set of streams
     const x = await postJson(url, '/fx/zuweisung', { einheit: 2, kanal: 'pad/1', an: false, ...falsch });
     assert.equal(x.code, 400, JSON.stringify(falsch));
   }
   assert.equal((await postJson(url, '/fx/zuweisung', { einheit: 2, kanal: 'master', an: true })).code, 200);   // Master hat eigene Tasten
-  assert.equal((await postJson(url, '/fx/zuweisung', { einheit: 2, kanal: 'deck/3', an: true })).code, 200);   // deck/3 and deck/4 take FX1 and FX2
-  assert.equal((await postJson(url, '/fx/zuweisung', { einheit: 1, kanal: 'deck/4', an: true })).code, 200);
+  for (const [einheit, kanal] of [[2, 'deck/3'], [1, 'deck/4']]) assert.equal((await postJson(url, '/fx/zuweisung', { einheit, kanal, an: true })).code, 400, kanal);   // no core channel
+  assert.equal((await postJson(url, '/fx/zuweisung', { einheit: 1, kanal: 'erz/2', an: true })).code, 409, 'a stream is a row of its strom track: needs a live project');
 });
 
-test('/fx/zuweisung unit 3 (FX3, insert on fx/3): every source channel, never master; the core report lands in the third slot of the state', async (t) => {
+test('/fx/zuweisung unit 3 (FX3, insert on fx/3): the core channels, never master; the core report lands in the third slot of the state', async (t) => {
   const { o, url, log } = await stapel(t);
   const n0 = log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/fx/zuweisung').length;
-  for (const kanal of ['deck/1', 'deck/4', 'erz/1', 'erz/8', 'pad/2']) {
+  for (const kanal of ['deck/1', 'deck/2', 'pad/2']) {
     const r = await postJson(url, '/fx/zuweisung', { einheit: 3, kanal, an: true });
     assert.equal(r.code, 200, `${kanal} ${JSON.stringify(r.j)}`);
   }
   const f = log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/fx/zuweisung').slice(n0);
-  assert.deepEqual({ ...f[1].felder, id: 0 }, { id: 0, quelle: 'andreas', einheit: 3, kanal: 'deck/4', an: 1 });
-  for (const falsch of [{ kanal: 'master' }, { kanal: 'bus/1' }, { kanal: 'erz/9' }, { an: 1 }]) {
+  assert.deepEqual({ ...f[1].felder, id: 0 }, { id: 0, quelle: 'andreas', einheit: 3, kanal: 'deck/2', an: 1 });
+  for (const falsch of [{ kanal: 'master' }, { kanal: 'bus/1' }, { kanal: 'deck/4' }, { kanal: 'erz/17' }, { an: 1 }]) {
     const x = await postJson(url, '/fx/zuweisung', { einheit: 3, kanal: 'deck/1', an: false, ...falsch });
     assert.equal(x.code, 400, JSON.stringify(falsch));
   }
-  assert.equal(log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/fx/zuweisung').length, n0 + 5, 'rejections send nothing');
+  assert.equal(log.filter((z) => z.typ === 'an_kern' && z.adresse === '/k/fx/zuweisung').length, n0 + 3, 'rejections send nothing');
   const lies = async () => (await fetch(`${url}/fx/zuweisung`)).json();
   let g = await lies();
   for (let i = 0; i < 60 && g[2]['pad/2'] !== true; i++) { await warte(20); g = await lies(); }   // the fake core reports each assignment back
   assert.equal(g.length, 3);
-  assert.deepEqual(g[2], { 'deck/1': true, 'pad/2': true }, 'the core keeps the container sources only (deck/4, erz/1 and erz/8 are forwarded and not reported back)');
+  assert.deepEqual(g[2], { 'deck/1': true, 'deck/2': true, 'pad/2': true });
   assert.deepEqual([g[0], g[1]], [{}, {}], 'FX1 and FX2 untouched');
-  o.vomKern({ adresse: '/e/fx/zuweisung', felder: { einheit: 3, kanal: 'deck/4', an: 0 } });
+  o.vomKern({ adresse: '/e/fx/zuweisung', felder: { einheit: 3, kanal: 'deck/2', an: 0 } });
   g = await lies();
-  assert.equal(g[2]['deck/4'], false);
+  assert.equal(g[2]['deck/2'], false);
   o.vomKern({ adresse: '/e/neustart', felder: { generation: 99, sample: 0 } });
   assert.deepEqual(await (await fetch(`${url}/fx/zuweisung`)).json(), [{}, {}, {}], 'a new kern starts with every unit off');
 });

@@ -58,7 +58,7 @@ test('trailing nulls are trimmed but at least one entry stays; a middle null sta
 
 test('a parked machine leaves no track in the playback and no mzellen anywhere', () => {
   const p = rb(Z());
-  const geparkt = lauf(p, { befehl: 'platz_setzen', platz: 1, typ: 'leer' });
+  const geparkt = JSON.parse(JSON.stringify(p)); geparkt.plaetze[0] = { typ: 'leer' };   // parked as a project from before the fix holds it
   const w = uebersetze(geparkt, opt());
   assert.deepEqual(w.spuren, []);
   assert.ok(!JSON.stringify(w).includes('mzellen'));

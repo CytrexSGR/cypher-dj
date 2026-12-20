@@ -1,18 +1,20 @@
 // The generic group view of a `stems` place (container core, lane U, U4): one row per track of the place's group with a fader and a mute, nothing else.
 // There is no LOAD here: the tracks come with the group. The four nodes section.stemsplatz[data-stems="N"] are built once; slots_view.js shows the
 // node of the place that holds a stems group and hides the others. Writes go through POST /proj/aendern (spur_aendern), the rows follow the live project.
-// A place that holds a live module also carries its controls (stems_steuerung.js): KEY, FADE OUT with its bars, SAVE AS MODULE and, at an error status, SEPARATE AGAIN.
+// A place that holds a live module also carries its controls (stems_steuerung.js): KEY, FADE OUT with its bars, SAVE AS MODULE, at an error status SEPARATE AGAIN,
+// and a BLEND slider per stem that has a new instrument path.
 import { $, $$, el, melde, zustand } from './page_state.js';
 import { live, holeJson, pruefeLiveSpaeter, leseModulStand } from './live_view.js';
 import { gruppeVon } from './slots.js';
 import { chipGruppe } from './bedien/chip.js';
-import { stemsSteuerung, passeTonartAn, blendeAus, sichereModul, trenneNeu, FADE_TAKTE, FADE_VORGABE } from './stems_steuerung.js';
+import { stemsSteuerung, passeTonartAn, blendeAus, sichereModul, trenneNeu, setzeBlend, FADE_TAKTE, FADE_VORGABE, BLEND_TAKTE } from './stems_steuerung.js';
 
 const PLAETZE = [1, 2, 3, 4];
 const FARBE = { 1: 'var(--a)', 2: 'var(--b)', 3: 'var(--d3)', 4: 'var(--d3)' };
 const FADER_MIN = -60, FADER_MAX = 6;
 const knoten = new Map();
 const fadeTakte = new Map();   // place -> the bars the FADE OUT chips are on
+const blendTakte = new Map();   // place -> the bars the BLEND chips are on (0: at once)
 const dbText = (db) => (db <= FADER_MIN ? '−∞' : `${db > 0 ? '+' : ''}${db.toFixed(1)}`.replace('-', '−'));
 
 /** The tracks of the group `id` in track order: the tracks that play into it. */
@@ -88,6 +90,50 @@ function baueSteuerung(n) {
   w.append(key, fade, sichern, neu);
   return w;
 }
+// BLEND: the section under the keys, one slider per stem that has a new instrument path (the left end is the original, the right end the new path).
+function baueBlend(n) {
+  const w = el('div', 'st-blend');
+  w.hidden = true;
+  const takte = chipGruppe(BLEND_TAKTE.map((t) => ({ wert: t, text: String(t), titel: t === 0 ? 'Blend at once' : `Ramp the blend over ${t} bar${t === 1 ? '' : 's'}` })),
+    { wert: 0, klein: true, datenName: 'stBlendTakte', beschriftung: 'Blend ramp length in bars', beiWahl: (t) => blendTakte.set(n, t) });
+  const kopf = el('div', 'st-blend-kopf');
+  kopf.append(el('span', 'st-einheit', 'BLEND'), takte.knoten, el('span', 'st-einheit', 'BARS'));
+  w.append(kopf, el('div', 'st-blend-liste'));
+  return w;
+}
+function baueBlendZeile(n, b) {
+  const z = el('div', 'st-blend-zeile');
+  z.dataset.stem = b.stem;
+  const regler = el('input', 'st-blend-regler');
+  regler.type = 'range'; regler.min = '0'; regler.max = '100'; regler.step = '1';
+  regler.dataset.st = 'blend'; regler.dataset.stem = b.stem;
+  regler.setAttribute('aria-label', `Blend ${b.name}: original to new instrument`);
+  regler.title = 'Left: the original stem. Right: the new instrument path';
+  const wert = el('output', 'st-blend-wert');
+  regler.addEventListener('input', () => { wert.textContent = `${regler.value}%`; });
+  regler.addEventListener('change', () => {
+    const s = steuerung(n);
+    if (s) fuehreAus(regler, () => setzeBlend(holeJson, s.slot, b.stem, Number(regler.value) / 100, blendTakte.get(n) ?? 0));
+  });
+  z.append(el('span', 'st-name', b.name), el('span', 'st-einheit', 'ORIG'), regler, el('span', 'st-einheit', 'NEW'), wert);
+  return z;
+}
+function zeichneBlend(k, n, s) {
+  const w = $('.st-blend', k), liste = $('.st-blend-liste', w), zeilen = s?.blend ?? [];
+  w.hidden = zeilen.length === 0;
+  const da = $$('.st-blend-zeile', liste);
+  if (da.length !== zeilen.length || da.some((z, i) => z.dataset.stem !== zeilen[i].stem)) {
+    liste.textContent = '';
+    for (const b of zeilen) liste.append(baueBlendZeile(n, b));
+  }
+  $$('.st-blend-zeile', liste).forEach((z, i) => {
+    const b = zeilen[i], regler = $('.st-blend-regler', z);
+    if (document.activeElement !== regler) regler.value = String(Math.round(b.wert * 100));
+    $('.st-blend-wert', z).textContent = `${regler.value}%`;
+    regler.disabled = b.laeuft;
+    regler.title = b.laeuft ? 'A blend ramp is running' : 'Left: the original stem. Right: the new instrument path';
+  });
+}
 function zeichneSteuerung(k, s) {
   const w = $('.st-steuer', k);
   w.hidden = !s;
@@ -114,6 +160,7 @@ function zeichnePlatz(n) {
   $$('.st-zeile', liste).forEach((z, i) => zeigeZeile(z, spuren[i]));
   const s = steuerung(n);
   zeichneSteuerung(k, s);
+  zeichneBlend(k, n, s);
   $('.st-leer', k).hidden = spuren.length > 0 || !!s;
 }
 
@@ -133,7 +180,7 @@ function bauePlatz(n) {
   leer.hidden = true;
   const status = el('div', 'st-status');
   status.hidden = true;
-  k.append(kopf, baueSteuerung(n), status, el('div', 'st-liste'), leer);
+  k.append(kopf, baueSteuerung(n), status, baueBlend(n), el('div', 'st-liste'), leer);
   $('#pult').append(k);
   knoten.set(n, k);
 }

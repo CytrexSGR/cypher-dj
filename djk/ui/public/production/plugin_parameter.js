@@ -62,7 +62,7 @@ export const paramListeHtml = (liste, lanen = null, max = 16, midi = null, mods 
 
 // Builds the popover content into `el`. holeListe(): Promise<{status, j}> of GET .../parameter; sende(werte): Promise of the POST. Returns {zeige, neu}.
 /** The parameter routes answer {..., parameter: [...]}; a bare array is accepted too. Returns the answer with `j` as the array when it is one. */
-export const alsListe = (r) => (r && r.status === 200 && !Array.isArray(r.j) && Array.isArray(r.j?.parameter) ? { ...r, j: r.j.parameter } : r);
+export const alsListe = (r) => (r && r.status === 200 && !Array.isArray(r.j) && Array.isArray(r.j?.parameter) ? { ...r, j: r.j.parameter, ...(r.j.panel && typeof r.j.panel === 'object' ? { panel: r.j.panel } : {}) } : r);
 // lane (optional, effect stages only): {insertId, anlegen(index, wert): Promise<boolean>}; the rows then carry a "Lane" button.
 // midi (optional, effect stages only): {lernen(index): Promise<{status}>, loeschen(index): Promise<{status}>}; a click on a row's "MIDI" button arms the learn
 // flow (the row waits until the parameter list reports `gelernt`), a click on an assigned row asks "Forget Kn" and a second click forgets it.

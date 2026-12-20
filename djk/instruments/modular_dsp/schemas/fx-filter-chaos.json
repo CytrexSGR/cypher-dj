@@ -1,0 +1,77 @@
+{
+ "machine": "fx-filter-chaos",
+ "schemas": {
+  "fx-filter-chaos.filter": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cutoff": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Corner frequency of the filter; the main tone control, low is dark and closed, high is open"
+    },
+    "reso": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  },
+  "fx-filter-chaos.chaos": {
+   "extends": "mod_lfo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "rate": {
+     "label": "Rate",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "RATE",
+     "note": "Speed of the chaotic movement of the cutoff"
+    },
+    "depth": {
+     "label": "Depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "DEPTH",
+     "note": "How far the chaotic movement drives the cutoff"
+    },
+    "stereo": {
+     "label": "Stereo",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "STEREO",
+     "note": "How far the chaos moves left and right apart; zero is mono, high values widen the image"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "filter": {
+   "schema": "fx-filter-chaos.filter"
+  },
+  "chaos": {
+   "schema": "fx-filter-chaos.chaos"
+  }
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "machine": "fx-riser",
+ "schemas": {
+  "fx-riser.sweep": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cutoff": {
+     "label": "Cutoff",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "CUTOFF",
+     "note": "Cutoff the riser sweeps up to; the main tone of the build"
+    },
+    "time": {
+     "label": "Rise time",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "RISE TIME",
+     "note": "How long the sweep takes to rise; longer is a slower, more dramatic build"
+    },
+    "env": {
+     "label": "Env amount",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "ENV AMOUNT",
+     "note": "How far the envelope opens the filter; zero is a static cutoff, high is a long sweep"
+    }
+   }
+  },
+  "fx-riser.out": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "hall": {
+     "label": "Hall mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "HALL MIX",
+     "note": "Level of the reverb that is added to the effect; adds space behind the sound"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "sweep": {
+   "schema": "fx-riser.sweep"
+  },
+  "out": {
+   "schema": "fx-riser.out"
+  }
+ }
+}

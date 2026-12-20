@@ -79,7 +79,9 @@ import {
 import { TYP_WORT } from '../../project/machine_arrangement.ts';
 import { artenVon } from '../../project/machine_kind.ts';
 import type { StartLauf } from '../../project/machine_render.ts';
-import { maschineAlsModul, maschineInsLive, type BefehlsKontext } from '../../project/machine_module.ts';
+import { maschineInsLive, type BefehlsKontext } from '../../project/machine_module.ts';
+import { maschineAlsBox, sichereEntfernte, verwirfBoxen, type SichernHost } from './machine_sichern.ts';
+import type { Hinweis } from '../proj/session_helpers.ts';
 import { aendereStand, StandFehler } from '../../project/state.ts';
 import { BefehlFehler } from '../../project/commands.ts';
 import { findeGraph } from '../../graphs.ts';
@@ -97,7 +99,7 @@ import { MaschinenAufnahme, type AufStand, type StartArt } from './machine_recor
 import { KERN_RATE, type EinspielEinstellung } from '../../project/einspiel.ts';
 import { einheitPass, maschineAm, passLaenge, zellSicht, type ZellenSicht } from './machine_am.ts';
 import { ketteArg, MaschinenKetten, type KettenStand } from './machine_chain.ts';
-import { ganz, nurFelder, platzVon, rasterArg, ungueltig, type PlatzNr } from './machine_arg.ts';
+import { ersetzenArg, ganz, nurFelder, platzVon, rasterArg, ungueltig, type PlatzNr } from './machine_arg.ts';
 import { schrittRoute } from './machine_schritt.ts';
 import { pruefeSpurBefehl } from './machine_device_bleibt.ts';
 import { aufnahmeRoute, nachquantRoute, noteRoute, notenRoute, quantRoute, zurueckRoute, type AufnahmeHost, type NotenHost } from './machine_notes.ts';
@@ -133,6 +135,7 @@ export interface MaschinenOptionen {
   geraeteVersatz?(): number;              // midi.versatz_samples of the keyboard device (samples, 0 = none); absent = 0
   startwerte?(graph: string): number[] | null;   // where a graph starts its knobs (index 0 = knob 1); absent = graph_startwerte.ts (panel default, graph value, 0.5)
   werkOrdner?: string;                    // the factory preset folder POST /maschine/werkboxen reads; absent = presets/factory
+  boxGrenze?: number;                     // how many "(removed)" backup boxes may exist (machine_sichern.ts); absent = MAX_ENTFERNT_BOXEN
 }
 
 const PLAETZE = [1, 2, 3, 4] as const;
@@ -567,8 +570,9 @@ export class MaschinenBereich {
   // --- writes (project commands) -------------------------------------------------------------------------------------------------------------
 
   async neu(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['platz', 'typ', 'spuren']);   // spuren: the track list of a free box (typ frei), checked by maschine_neu
+    nurFelder(d, ['platz', 'typ', 'spuren', 'ersetzen']);   // spuren: the track list of a free box (typ frei), checked by maschine_neu
     const platz = platzVon(d);
+    const ersetzen = ersetzenArg(d);
     if (d.typ !== 'rb338' && d.typ !== 'takt16' && d.typ !== 'lowline' && d.typ !== 'rawline' && d.typ !== 'frei') ungueltig("typ: 'rb338', 'takt16', 'lowline', 'rawline' or 'frei' expected");
     this.ki(quelle);
     const imModul = !this.brauchLive().projekt.live;
@@ -582,7 +586,9 @@ export class MaschinenBereich {
         { platz, kanal, text: `the channel ${kanal} of place ${platz} is open; close it before a machine is created there` });
     }
     const a = await this.schreibe(platz, quelle, `Machine ${platz}: new ${String(d.typ)}`,
-      () => [{ befehl: 'maschine_neu', platz, typ: d.typ, spuren: d.spuren }]);
+      // ersetzen: the swap is ONE undo step; a module has no places, so its machine is cleared with maschine_leeren (platz_setzen is live-only)
+      (p) => [...(ersetzen && maschineAm(p, platz) ? [imModul ? { befehl: 'maschine_leeren', platz } : { befehl: 'platz_setzen', platz, typ: 'leer' }] : []),
+        { befehl: 'maschine_neu', platz, typ: d.typ, spuren: d.spuren }]);
     // a full pool never stops the machine: what did not fit (a stage, the DELAY return) is listed, the strip makes it on demand
     const neu = (a.j as { projekt?: Projekt }).projekt, m = maschineAm(neu, platz);
     if (a.code === 200 && d.typ === 'rb338' && neu && m) {
@@ -760,8 +766,9 @@ export class MaschinenBereich {
   // copy of
   // the open project first, then stored as ONE undo step (all or nothing). The gates of maschine_neu apply (a playing deck, an open channel of the place).
   async modul(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
-    nurFelder(d, ['slug', 'platz']);
+    nurFelder(d, ['slug', 'platz', 'ersetzen']);
     const platz = platzVon(d);
+    const ersetzen = ersetzenArg(d);
     if (typeof d.slug !== 'string' || d.slug === '') ungueltig('slug: the slug of a workbench module expected');
     const slug = d.slug as string;
     this.ki(quelle);
@@ -779,7 +786,9 @@ export class MaschinenBereich {
         { platz, kanal, text: `the channel ${kanal} of place ${platz} is open; close it before a machine is created there` });
       }
       try {
-        const r = maschineInsLive(o.projekt, modul, platz, { kontext: this.kontext(), quelle });
+        const frei = ersetzen && maschineAm(o.projekt, platz) !== undefined;   // ersetzen: the machine of the place goes in the same undo step
+        const r = maschineInsLive(o.projekt, modul, platz, { kontext: this.kontext(), quelle, ...(frei ? { vorher: [{ befehl: 'platz_setzen', platz, typ: 'leer' }] } : {}) });
+        if (frei) this.sichereEntfernte(o.projekt, r.projekt, quelle);   // the removed machine keeps its patterns in a box, as every other removal
         const meta = { quelle, label: `Machine ${platz}: from module ${modul.name}`.slice(0, 80) };
         const w = aendereStand(o.verlauf, o.projekt, r.projekt, meta, this.zugang.haken());
         await this.zugang.uebernimm(w, meta);
@@ -798,7 +807,7 @@ export class MaschinenBereich {
   }
 
   // TO STUDIO: a NEW workbench module with a copy of the placed machine and the live tempo; the place is not touched and plays on. The module is not opened.
-  // The commands run on a stand-in module first, so a refusal leaves no folder behind.
+  // The commands run on a stand-in module first, so a refusal leaves no folder behind (machine_sichern.ts).
   async insStudio(d: Record<string, unknown>, quelle: Quelle): Promise<Antwort> {
     nurFelder(d, ['platz', 'name']);
     const platz = platzVon(d);
@@ -810,36 +819,23 @@ export class MaschinenBereich {
     const e = this.maschineDa(p, platz);
     const name = typeof d.name === 'string' ? d.name.trim() : `Machine ${platz} ${TYP_WORT[e.m.typ] ?? e.m.typ}`;
     try {
-      const kontext = this.kontext();
-      const attrappe = neuesProjekt(name);
-      attrappe.werkbank = { schema: 1 }; attrappe.loop = { an: true, von_beat: 0, bis_beat: 16 };
-      const quell = this.mitLiveWerten(this.zugang.offen()!.slug, p, e.spuren);   // a copy: the knobs as they stand now, also those only turned live
-      maschineAlsModul(attrappe, quell, platz, { kontext, quelle });
-      const { slug, projekt: leer } = this.zugang.legeModul(name);
-      try { this.zugang.speichereProjekt(slug, maschineAlsModul(leer, quell, platz, { kontext, quelle })); } catch (x) {
-        // the folder was just made empty by legeModul: a failed save leaves no half module behind
-        try { fs.rmSync(this.zugang.projektOrdner(slug), { recursive: true, force: true }); } catch { /* the original failure is the one to report */ }
-        throw x;
-      }
-      return { code: 200, j: { ok: true, slug, name } };
+      const r = maschineAlsBox(this.sichernHost(), this.zugang.offen()!.slug, p, e.g.id, name, quelle);   // a copy: the knobs as they stand now, also those only turned live
+      return { code: 200, j: { ok: true, slug: r.slug, name: r.name } };
     } catch (x) {
       if (x instanceof BefehlFehler) throw new ProjFehler(409, x.grund, { detail: x.detail });
       throw x;
     }
   }
 
-  // A copy of `p` in which the valid live knob values of `spuren` are device values (the live map is not part of the project, so SAVE BOX would lose them)
-  private mitLiveWerten(bereich: string, p: Projekt, spuren: Spur[]): Projekt {
-    const q = structuredClone(p);
-    for (const s of spuren) {
-      const live = this.werte.nurLive(bereich, s);
-      const t = q.spuren.find((x) => x.id === s.id);
-      const g = t?.geraet as { parameter?: Record<string, number> } | undefined;
-      if (!g || Object.keys(live).length === 0) continue;
-      g.parameter = { ...(g.parameter ?? {}), ...live };
-    }
-    return q;
+  private sichernHost(): SichernHost {
+    return { kontext: () => this.kontext(), zugang: this.zugang, grenze: this.o.boxGrenze, nurLive: (b, s) => this.werte.nurLive(b, s), log: (o) => this.ctx.log(o) };
   }
+
+  // The hook of the session: a box for every machine a project change takes away (ProjSitzung.maschinenSichern)
+  sichereEntfernte(alt: Projekt, neu: Projekt, quelle: Quelle): Hinweis[] {
+    return sichereEntfernte(this.sichernHost(), this.zugang.offen()?.slug ?? '', alt, neu, quelle);
+  }
+  verwirfBoxen(hinweise: Hinweis[]): void { verwirfBoxen(this.sichernHost(), hinweise); }
 
   // BOXES: the workbench modules that hold a machine (a module that cannot be read is left out), newest first
   boxen(): Antwort {
@@ -979,7 +975,9 @@ export class MaschinenBereich {
       { ...post('/maschine/schritt_aendern', (d, q) => this.schrittAendern(d, q)), nurAgent: 'Brücke: the Launchpad grid and the Launchkey keys change one step of a RAWLINE or LOWLINE pattern, as the housing does' },
       { methode: 'GET', pfad: '/maschine/schritte_lesen', schutz: 'offen', nurAgent: 'Brücke: the Launchpad grid reads the steps of a RAWLINE or LOWLINE pattern', handler: async (_q, r, url) => antworte(r, () => this.schritteLesen(url)) },
       { methode: 'GET', pfad: '/maschine/vorn', schutz: 'offen', nurAgent: 'Brücke: the Launchkey and Launchpad bridges read the machine unit in front and its pattern slots', handler: async (_q, r) => antworte(r, () => this.vorn()) },
-      { methode: 'GET', pfad: '/maschine/schritt_tasten', schutz: 'offen', handler: async (_q, r) => antworte(r, () => this.stasten.lesen()) },
+      { methode: 'GET', pfad: '/maschine/schritt_tasten', schutz: 'offen',
+        nurAgent: 'Lesedoppel: the page reads the STEP KEYS switch from the stand event, the agent and the bridges read it here',
+        handler: async (_q, r) => antworte(r, () => this.stasten.lesen()) },
       post('/maschine/schritt_tasten', (d) => this.stasten.schreiben(d)),
       post('/maschine/befehle', (d, q) => this.befehle(d, q)),
       post('/maschine/live', (d, q) => this.live(d, q)),

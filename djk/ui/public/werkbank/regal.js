@@ -133,11 +133,12 @@ export function bindeRegal(ctx) {
       k.addEventListener('click', () => aktion(() => ctx.neuesModul({ name: frei(), vorlage: v.id })));
       return k;
     });
-    // NEW MACHINE: a new module with an empty machine of the type (ctx.neueMaschine, werkbank/machine.js); the name of the module is the type word
+    // NEW MACHINE: an empty machine of the type in the open module, or in a new module when none is open (ctx.neueMaschine, werkbank/machine.js); the name of that new module is the type word
     const maschinen = MASCHINEN_TYPEN.map((typ) => {
-      const k = karteBau('vorlage', MASCHINE_TEXT.neu(typ), '', 'machine');
+      const offen = st.projekt ?? null;   // a module is open: the machine goes into it
+      const k = karteBau('vorlage', MASCHINE_TEXT.neu(typ), MASCHINE_TEXT.neuZeile(offen?.name), 'machine');
       k.setAttribute('data-w', 'neue-maschine'); k.setAttribute('data-typ', typ);
-      k.setAttribute('title', MASCHINE_TEXT.neuTitel(typ));
+      k.setAttribute('title', MASCHINE_TEXT.neuTitel(typ, !!offen));
       const wort = TYP_WORT[typ];
       const frei = () => { const da = new Set(e.module.map((m) => String(m.name).toLowerCase())); for (let n = 1; ; n++) { const z = n === 1 ? `${wort} Machine` : `${wort} Machine ${n}`; if (!da.has(z.toLowerCase())) return z; } };
       k.addEventListener('click', () => aktion(() => ctx.neueMaschine({ name: frei(), typ })));
@@ -409,6 +410,7 @@ export function bindeRegal(ctx) {
     else if (stand.liste || stand.vorlagen) zeichneKarten(regalEintraege(stand.liste, stand.vorlagen, st.slug));
     else kartenHost.replaceChildren();
   }
+  ctx.regalTab = setzeTab;
   tabModule.addEventListener('click', () => setzeTab('module'));
   tabLoops.addEventListener('click', () => setzeTab('loops'));
   tabCuts.addEventListener('click', () => setzeTab('cuts'));
@@ -435,8 +437,10 @@ export function bindeRegalSchublade(ctx) {
   knopf.type = 'button'; knopf.setAttribute('data-w', 'regal-auf'); knopf.title = 'Open or close the shelf of modules, loops and cuts';
   $('kopf').append(knopf);
   const gemerkt = () => ctx.lies('djk-wb-regal-auf', '0') === '1';
+  // opened for the moment by a button of the page (the first step of an empty module): not the remembered choice, and over with the next module
+  let zeitweise = false;
   const zeige = () => {
-    const auf = !st.projekt || gemerkt();
+    const auf = !st.projekt || gemerkt() || zeitweise;
     regal.hidden = !auf;
     knopf.setAttribute('aria-pressed', String(auf)); knopf.classList.toggle('an', auf);
     knopf.textContent = auf ? 'SHELF ▴' : 'SHELF ▾';
@@ -453,7 +457,8 @@ export function bindeRegalSchublade(ctx) {
   };
   // next frame: messe changes the grid, which must not resize an observed box in the same pass (else "ResizeObserver loop" errors)
   if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => requestAnimationFrame(messe)); ro.observe(regal); if (spuren) ro.observe(spuren); }
-  knopf.addEventListener('click', () => { ctx.merke('djk-wb-regal-auf', st.projekt && gemerkt() ? '0' : '1'); zeige(); });
-  ctx.beimProjekt.push(() => zeige());
+  knopf.addEventListener('click', () => { ctx.merke('djk-wb-regal-auf', st.projekt && !regal.hidden ? '0' : '1'); zeitweise = false; zeige(); });
+  ctx.regalOeffnen = (tab) => { if (tab) ctx.regalTab?.(tab); zeitweise = true; zeige(); };
+  ctx.beimProjekt.push((p, wechsel) => { if (wechsel) zeitweise = false; zeige(); });
   zeige();
 }

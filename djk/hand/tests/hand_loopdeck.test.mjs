@@ -33,6 +33,7 @@ const FAELLE = [
   [{ aktion: 'stopp', deck: 2 }, 'POST', '/loopdeck/stopp', { deck: 2 }],
   [{ aktion: 'szene', deck: 1, zeile: 5 }, 'POST', '/loopdeck/szene', { deck: 1, zeile: 5 }],
   [{ aktion: 'sprung', deck: 1, spur: 4, slice: 8 }, 'POST', '/loopdeck/sprung', { deck: 1, spur: 4, slice: 8 }],
+  [{ aktion: 'tausch', deck: 1, spur: 3, quelle: { sha: 'ab12' }, raster: 'takt' }, 'POST', '/loopdeck/tausch', { deck: 1, spur: 3, quelle: { sha: 'ab12' }, raster: 'takt' }],
   [{ aktion: 'raster', deck: 2, raster: '4takte' }, 'POST', '/loopdeck/raster', { deck: 2, raster: '4takte' }],
   [{ aktion: 'zelle', deck: 1, spur: 1, zelle: 2, name: 'hat', farbe: 7, art: 'einmal', gain_db: -3, beats: 2 }, 'POST', '/loopdeck/zelle', { deck: 1, spur: 1, zelle: 2, name: 'hat', farbe: 7, art: 'einmal', gain_db: -3, beats: 2 }],
   [{ aktion: 'zelle', deck: 1, spur: 1, zelle: 2, leeren: true }, 'POST', '/loopdeck/zelle', { deck: 1, spur: 1, zelle: 2, leeren: true }],

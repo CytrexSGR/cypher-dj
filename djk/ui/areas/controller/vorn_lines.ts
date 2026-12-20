@@ -1,10 +1,12 @@
 // The rows a controller drives for a card in front (the pure part): from the open project and a target text (`ins:<stage id>`, public/dock/target.js) to the
 // ordered list of core rows knob 1, 2, 3 ... drive, a name for the display and the key of a saved mapping. Nothing here touches a file or the core.
 // Stage 3: effect stages (`ins:`), groups (`grp:`), returns (`ret:`) and the project master (`master`); other targets answer `keine_zeilen`.
+// A project track without instrument pages has the same strip as a group (`spurStreifenZeilen`, told as a track id, not as a target).
 import type { Projekt } from '../../project/model_types.ts';
 import { alleInserts, makroVon } from '../../project/model_ids.ts';
 import { parseZiel } from '../../public/dock/target.js';
-import { insertWertParameter, type InsertPoolArt } from '../../project/model.ts';
+import { insertWertParameter, gruppeGeparkt, type InsertPoolArt } from '../../project/model.ts';
+import { returnEigner, spitze } from '../../project/playback.ts';
 
 /** `zeilen`: the front rows (at most 8, free ones). `alle`: every row of the kind in a fixed order, so a saved knob n is row n of any stage of that kind.
  *  `frei`: the rows of `alle` a controller may drive now (not a rack macro, not a lane). `etikett`: the name of the kind (a saved mapping's name). */
@@ -64,6 +66,50 @@ function streifenSchluessel(art: string, strang: MitStufen, anzahl: number): str
   return st ? `${art}:${st.graph ?? '-'}:${anzahl}` : `${art}:${anzahl}`;
 }
 
+/** The returns a strip may send into, the rule of the playback: in a live project a return belongs to a module (its top group) and a send into another module is
+ *  refused (`send_ausser_modul`); the returns of a parked module are not in the playback at all. A strip without a top group is not checked, but the parked ones
+ *  are still left out. A production project has no modules: every return. `eignerId`: the group the strip sits in (a group: itself; a track: its output). */
+function sendReturns(p: Projekt, eignerId: string | undefined): NonNullable<Projekt['returns']> {
+  const alle = p.returns ?? [];
+  if (p.live !== true) return alle;
+  const top = spitze(p, eignerId);
+  return alle.filter((r) => {
+    const e = returnEigner(p, r);
+    return e === undefined || (top === undefined ? !gruppeGeparkt(p, e) : e === top);
+  });
+}
+
+/** The mixer strip of a group or a project track (one rule for both): a send per return it may send into in card order (at most 7), then the level right behind the
+ *  last send (on knob 8 only with seven sends). `kind` is the core row family (`grp/<nr>/`, `spur/<nr>/`), `nr` the number of the strip (the track NUMBER, not its
+ *  Baukasten slot). */
+function mixerStreifen(p: Projekt, ziel: string, kind: 'grp' | 'spur', nr: number, name: string, etikett: string, eignerId: string | undefined): ZielZeilen {
+  const basis = `${kind}/${nr}/`;
+  const sends = [...sendReturns(p, eignerId)].sort((a, b) => a.nr - b.nr).map((r) => `${basis}send/${r.nr}`);
+  const zeilen = [...sends.slice(0, MAX_ZEILEN - 1), `${basis}fader`];
+  return { ziel, name, basis, schluessel: `strip:${kind}:${zeilen.length}`, zeilen, alle: zeilen, frei: zeilen, etikett };
+}
+
+/** A project track without instrument pages (an audio, stream, groove machine, kit, plugin or sampler track, a Baukasten track without a graph or a slot): the same strip
+ *  as a group, on the rows spur/<nr>/send/<r> and spur/<nr>/fader. The focus stays a track id (no target), so the keys, the ring, the pad map and the CTL mark go on as
+ *  before. `ziel_weg` for an id the project does not have. */
+export function spurStreifenZeilen(p: Projekt | null, spurId: string): ZielZeilen | ZielGrund {
+  const s = p?.spuren.find((x) => x.id === spurId);
+  if (!p || !s) return { grund: 'ziel_weg' };
+  return mixerStreifen(p, `spur:${s.id}`, 'spur', s.nr, `Track ${s.name}`, 'Track', s.ausgang?.id);
+}
+
+/** ADR 052: a project track whose instrument is a plugin with generated pages (plugin_pages.ts): the rows `plugi/<slot>/k1..16` of its instrument host. The focus stays a
+ *  track id (like `spurStreifenZeilen`). `karte` gives the key, slot and name of the plugin; null (no pages yet, not a plugin instrument): the track has its strip. */
+export type PluginSpurKarte = (spurId: string) => { schluessel: string; slot: number; name: string } | null;
+export function pluginSpurZeilen(p: Projekt | null, spurId: string, karte: PluginSpurKarte): ZielZeilen | null {
+  const s = p?.spuren.find((x) => x.id === spurId);
+  const k = s ? karte(spurId) : null;
+  if (!s || !k) return null;
+  const basis = `plugi/${k.slot}/k`;
+  const alle = Array.from({ length: PLUG_ZEILEN }, (_, i) => `${basis}${i + 1}`);
+  return { ziel: `spur:${s.id}`, name: `${k.name} · Track ${s.name}`, basis, schluessel: k.schluessel, zeilen: alle.slice(0, MAX_ZEILEN), alle, frei: alle, etikett: k.name };
+}
+
 /** Group, return and master cards: the strip's own front, its sends or stage knobs, then its level. */
 function streifenZeilen(p: Projekt | null, ziel: string, art: 'grp' | 'ret' | 'master', id: string, panel: PanelLader): ZielZeilen | ZielGrund {
   if (!p) return { grund: 'ziel_weg' };
@@ -75,10 +121,7 @@ function streifenZeilen(p: Projekt | null, ziel: string, art: 'grp' | 'ret' | 'm
   if (art === 'grp') {
     const g = (p.gruppen ?? []).find((x) => x.id === id);
     if (!g) return { grund: 'ziel_weg' };
-    const basis = `grp/${g.nr}/`;
-    const sends = [...(p.returns ?? [])].sort((a, b) => a.nr - b.nr).map((r) => `${basis}send/${r.nr}`);
-    const zeilen = [...sends.slice(0, MAX_ZEILEN - 1), `${basis}fader`];
-    return { ziel, name: `Group ${g.name}`, basis, schluessel: `strip:grp:${zeilen.length}`, zeilen, alle: zeilen, frei: zeilen, etikett: 'Group' };
+    return mixerStreifen(p, ziel, 'grp', g.nr, `Group ${g.name}`, 'Group', g.id);
   }
   const r = (p.returns ?? []).find((x) => x.id === id);
   if (!r) return { grund: 'ziel_weg' };
@@ -89,7 +132,11 @@ function streifenZeilen(p: Projekt | null, ziel: string, art: 'grp' | 'ret' | 'm
   return { ziel, name: `Return ${r.name}`, basis, schluessel, zeilen, alle: zeilen, frei: zeilen, etikett: 'Return' };
 }
 
-export function zeilenVonZiel(p: Projekt | null, ziel: string, panel: PanelLader): ZielZeilen | ZielGrund {
+/** A host stage whose plugin has generated pages (plugin_pages.ts): its key, the slot of its knob rows and the name; null: no pages (the card has no rows). */
+export type PluginKarte = (insertId: string) => { schluessel: string; slot: number; name: string } | null;
+const PLUG_ZEILEN = 16;   // the rows plug/<slot>/k1..16 every host stage has
+
+export function zeilenVonZiel(p: Projekt | null, ziel: string, panel: PanelLader, plugin?: PluginKarte): ZielZeilen | ZielGrund {
   const z = parseZiel(ziel);
   if (z?.art === 'master') return streifenZeilen(p, ziel, 'master', 'master', panel);
   if (z?.art === 'grp' || z?.art === 'ret') return streifenZeilen(p, ziel, z.art, z.id, panel);
@@ -100,7 +147,13 @@ export function zeilenVonZiel(p: Projekt | null, ziel: string, panel: PanelLader
   const { strang, insert } = st;
   const art = insert.art as string;
   const streifen = (strang as { name?: string }).name ?? (st.strangId === 'master' ? 'Master' : st.strangId);
-  if (art === 'host') return { grund: 'keine_zeilen' };
+  if (art === 'host') {   // ADR 049: a plugin stage has the rows plug/<slot>/k1..16; what they drive is the page assignment of its generated pages
+    const k = plugin?.(id);
+    if (!k) return { grund: 'keine_zeilen' };
+    const basis = `plug/${k.slot}/k`;
+    const alle = Array.from({ length: PLUG_ZEILEN }, (_, i) => `${basis}${i + 1}`);
+    return { ziel, name: `${k.name} · ${streifen}`, basis, schluessel: k.schluessel, zeilen: alle.slice(0, MAX_ZEILEN), alle, frei: alle, etikett: k.name };
+  }
   if (art === 'bk') {
     const nr = insert.graph ? knopfNummern(panel(insert.graph)) : [];
     const k = (nr.length > 0 ? nr : [1, 2, 3, 4, 5, 6, 7, 8]).slice(0, MAX_ZEILEN);

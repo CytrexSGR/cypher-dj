@@ -7,8 +7,9 @@
  * und dem Callback lock-frei übergeben (ein Zeiger, atomar getauscht; Freigabe der alten Spur im Hauptfaden).
  * Im Callback keine Allokation, keine Sperre, kein Systemaufruf: Befehle kommen über einen SPSC-Ring.
  * Steuerung OSC/UDP auf 127.0.0.1:47740 (+1000·k je Prüfinstanz, instance.h): /v/laden s · /v/play · /v/pause ·
- * /v/springe d · /v/loop d d · /v/loop_aus · /v/blende i · /v/hallo [i Port]. Meldungen an die Abonnenten:
- * /v/position ,dh (Dateisekunde des ersten Samples im laufenden Zyklus, JACK-Frame-Zeit dieses Zyklusanfangs) mit 30 Hz,
+ * /v/springe d · /v/loop d d · /v/loop_aus · /v/blende i · /v/hallo [i Port] · /v/play_um h (Start auf die CLOCK_MONOTONIC-Zeit h in ns,
+ * sample-genau im Zyklus, siehe unten). Meldungen an die Abonnenten:
+ * /v/gestartet ,hh (Soll- und Ist-Frame-Zeit des ersten Samples nach /v/play_um; Ist - Soll > 0: zu spät gekommen), /v/position ,dh (Dateisekunde des ersten Samples im laufenden Zyklus, JACK-Frame-Zeit dieses Zyklusanfangs) mit 30 Hz,
  * /v/geladen ,sd, /v/fehler ,s. Loop sample-genau im Callback (Rücksprung genau am Sample B, 64 Samples Überblendung,
  * abschaltbar mit --ohne-blende oder /v/blende 0). Ausgang nur an --ausgang <präfix> hinter dem Riegel (latch.h);
  * ohne --ausgang verbindet er nichts. Kein Ton ohne /v/play; nach /v/laden steht er.
@@ -54,7 +55,7 @@ extern char** environ;
 #define ABOS 4
 
 typedef struct { float* d; uint64_t n; double dauer; char pfad[1024]; } spur;
-enum { B_PLAY = 1, B_PAUSE, B_SPRINGE, B_LOOP, B_LOOP_AUS, B_BLENDE };
+enum { B_PLAY = 1, B_PAUSE, B_SPRINGE, B_LOOP, B_LOOP_AUS, B_BLENDE, B_PLAY_UM };
 typedef struct { int typ; int64_t a, b; } befehl;
 
 static jack_client_t* cl;
@@ -71,11 +72,14 @@ static _Atomic uint32_t r_kopf, r_schwanz;
 static _Atomic uint32_t seq;
 static _Atomic uint64_t pub_pos, pub_frame, pub_spielt;
 static _Atomic uint64_t n_zyklen, n_xruns, n_rueck, n_verworfen;
+/* Meldung „gestartet“ Callback → Hauptfaden: erst soll/ist, dann die Nummer (release) */
+static _Atomic uint64_t pub_gest_soll, pub_gest_ist, pub_gest_nr;
 
 /* Zustand, nur im Callback */
 static spur* akt;
 static uint64_t pos, la, lb, bq, merk;
 static int spielt, loop_an, ohne_blende, b_rest, ein_rest, aus_rest;
+static int64_t um_us = -1; /* wartender Start auf JACK-Zeit (µs, jack_get_time), -1 keiner */
 
 static void on_sig(int s) { (void)s; stop = 1; }
 static int on_xrun(void* a) { (void)a; atomic_fetch_add_explicit(&n_xruns, 1, memory_order_relaxed); return 0; }
@@ -92,9 +96,14 @@ static void ausfuehren(const befehl* b) {
   const uint64_t n = akt ? akt->n : 0;
   switch (b->typ) {
     case B_PLAY:
+      um_us = -1;
       if (akt && !spielt && pos < n) { spielt = 1; ein_rest = ohne_blende ? 0 : BLENDE; aus_rest = 0; }
       break;
+    case B_PLAY_UM:
+      if (akt && !spielt && pos < n) um_us = b->a;
+      break;
     case B_PAUSE:
+      um_us = -1;
       if (spielt && !aus_rest) {
         if (ohne_blende) spielt = 0;
         else { aus_rest = BLENDE; merk = pos; }
@@ -123,7 +132,7 @@ static int process(jack_nframes_t nf, void* arg) {
     spur* p = atomic_exchange_explicit(&wartend, NULL, memory_order_acq_rel);
     if (p) {
       atomic_store_explicit(&alt, akt, memory_order_release);
-      akt = p; pos = 0; spielt = 0; loop_an = 0; b_rest = ein_rest = aus_rest = 0;
+      akt = p; pos = 0; spielt = 0; loop_an = 0; b_rest = ein_rest = aus_rest = 0; um_us = -1;
     }
   }
   uint32_t s = atomic_load_explicit(&r_schwanz, memory_order_relaxed);
@@ -145,8 +154,26 @@ static int process(jack_nframes_t nf, void* arg) {
 #endif
   const float* d = akt ? akt->d : NULL;
   const uint64_t n = akt ? akt->n : 0;
+  /* /v/play_um: fällt die Zielzeit in diesen Zyklus (oder liegt sie schon hinter dessen Anfang), beginnt das Abspielen am Sample
+   * (Ziel - Zyklusanfang) · Rate; zu spät kommt es mit Sample 0. Fällt sie hinter den Zyklus, wartet sie auf den nächsten. */
+  int64_t start_i = -1;
+  uint64_t gest_soll = 0, gest_ist = 0;
+  if (um_us >= 0 && akt && !spielt) {
+    jack_nframes_t cf = 0;
+    jack_time_t cu = 0, nu = 0;
+    float per = 0.0f;
+    if (jack_get_cycle_times(cl, &cf, &cu, &nu, &per) != 0) { start_i = 0; gest_soll = gest_ist = jack_last_frame_time(cl); um_us = -1; }
+    else if (um_us < (int64_t)nu) {
+      const int64_t o = llround((double)(um_us - (int64_t)cu) * rate / 1e6);
+      start_i = o < 0 ? 0 : (o >= (int64_t)nf ? (int64_t)nf - 1 : o);
+      gest_soll = (uint64_t)((int64_t)cf + o);
+      gest_ist = (uint64_t)cf + (uint64_t)start_i;
+      um_us = -1;
+    }
+  }
   for (jack_nframes_t i = 0; i < nf; i++) {
     float l = 0.0f, r = 0.0f;
+    if ((int64_t)i == start_i && akt && !spielt && pos < n) { spielt = 1; ein_rest = ohne_blende ? 0 : BLENDE; aus_rest = 0; }
     if (spielt && pos >= n) spielt = 0;
     if (spielt) {
       l = d[2 * pos]; r = d[2 * pos + 1];
@@ -170,6 +197,11 @@ static int process(jack_nframes_t nf, void* arg) {
       }
     }
     o[0][i] = l; o[1][i] = r;
+  }
+  if (start_i >= 0) {
+    atomic_store_explicit(&pub_gest_soll, gest_soll, memory_order_relaxed);
+    atomic_store_explicit(&pub_gest_ist, gest_ist, memory_order_relaxed);
+    atomic_store_explicit(&pub_gest_nr, atomic_load_explicit(&pub_gest_nr, memory_order_relaxed) + 1, memory_order_release);
   }
   return 0;
 }
@@ -295,6 +327,7 @@ static void fehler_melden(int fd, const char* t) {
   fprintf(stderr, "fehler: %s\n", t);
 }
 
+static int64_t mono_ns(void);
 static int64_t frames_aus(double s) { return (int64_t)llround(s * rate); }
 
 static void empfangen(int fd, const unsigned char* b, int n, const struct sockaddr_in* von) {
@@ -332,6 +365,12 @@ static void empfangen(int fd, const unsigned char* b, int n, const struct sockad
     if (fa < 0 || fb <= fa) { fehler_melden(fd, "/v/loop: A < B verlangt"); return; }
     senden(B_LOOP, fa, fb);
   } else if (!strcmp(a, "/v/blende") && m.n == 1 && zahlen) senden(B_BLENDE, m.w[0].i != 0, 0);
+  else if (!strcmp(a, "/v/play_um") && m.n == 1 && m.w[0].t == 'h') {
+    /* Ziel in CLOCK_MONOTONIC-ns → JACK-Zeit (µs): beide Uhren laufen gleich schnell, der Versatz wird jetzt gemessen */
+    const int64_t ziel = m.w[0].i, jetzt = mono_ns();
+    if (ziel <= 0 || ziel - jetzt > 10000000000LL) { fehler_melden(fd, "/v/play_um: Ziel nicht in den nächsten 10 s"); return; }
+    senden(B_PLAY_UM, (int64_t)jack_get_time() + (ziel - jetzt) / 1000, 0);
+  }
   else {
     char t[200];
     snprintf(t, sizeof t, "unbekannt oder falsche Argumente: %.120s ,%.20s", a, m.typen);
@@ -471,6 +510,7 @@ int main(int argc, char** argv) {
    * Neustart), endet der Vorhörer; die Seite startet ihn bei Bedarf neu und prüft dann wieder. */
   const char* wache = (ausgang && vorhoer_eingang(ausgang, inst)) ? faehig : NULL;
   int64_t naechst_wache = mono_ns() + 500000000;
+  uint64_t gest_nr = 0;
   while (!stop) {
     if (wache && mono_ns() >= naechst_wache) {
       naechst_wache = mono_ns() + 500000000;
@@ -485,6 +525,15 @@ int main(int argc, char** argv) {
       if (n > 0) empfangen(fd, b, (int)n, &von);
     }
     spur_frei(atomic_exchange_explicit(&alt, NULL, memory_order_acq_rel));
+    const uint64_t gn = atomic_load_explicit(&pub_gest_nr, memory_order_acquire);
+    if (gn != gest_nr) {
+      gest_nr = gn;
+      v_osc_puffer g;
+      v_osc_neu(&g, "/v/gestartet", ",hh");
+      v_anh_h(&g, (int64_t)(uint32_t)atomic_load_explicit(&pub_gest_soll, memory_order_relaxed));
+      v_anh_h(&g, (int64_t)(uint32_t)atomic_load_explicit(&pub_gest_ist, memory_order_relaxed));
+      an_alle(fd, &g);
+    }
     pthread_mutex_lock(&mx);
     for (int i = 0; i < n_meldung; i++) {
       v_osc_puffer p;

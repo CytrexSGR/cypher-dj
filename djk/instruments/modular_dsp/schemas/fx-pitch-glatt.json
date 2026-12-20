@@ -1,0 +1,170 @@
+{
+ "machine": "fx-pitch-glatt",
+ "schemas": {
+  "fx-pitch-glatt.inp": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "input": {
+     "label": "Input",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 7,
+     "short": "INPUT",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "repeat": {
+     "label": "Repeat",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Repeats the shifted signal back into the shifter for a rising or falling stack of notes"
+    }
+   }
+  },
+  "fx-pitch-glatt.shift": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "mode": {
+     "label": "Mode",
+     "kind": "stages",
+     "display": "select",
+     "steps": 7,
+     "role": "play",
+     "prio": 9,
+     "short": "MODE",
+     "note": "Operating mode of this stage; each setting changes the character of the effect"
+    },
+    "pitch": {
+     "label": "Pitch",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "PITCH",
+     "note": "Pitch shift of the effect in semitones; zero is unchanged, whole steps make intervals"
+    },
+    "algorithm": {
+     "label": "Algorithm",
+     "kind": "stages",
+     "display": "select",
+     "steps": 2,
+     "note": "Pitch-shift method: Simple is the raw, grainy shift, Smooth is the cleaner overlapped one"
+    }
+   }
+  },
+  "fx-pitch-glatt.delays": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "delay": {
+     "label": "Delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "tapdelay": {
+     "label": "Tap Delay",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "TAP DELAY",
+     "note": "Delay time of the tap; sets where the extra repeat falls against the main delay"
+    },
+    "outdelay": {
+     "label": "Out Delay",
+     "kind": "continuous",
+     "note": "Delay time at the output of the shifter; short values thicken, longer ones separate into repeats"
+    }
+   }
+  },
+  "fx-pitch-glatt.fbsec": {
+   "extends": "echo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "feedback": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "FEEDBACK",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    },
+    "tapfeedback": {
+     "label": "Tap Feedback",
+     "kind": "continuous",
+     "note": "How much of the tap is fed back; more feedback gives more repeats"
+    },
+    "fblow": {
+     "label": "FB Low",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 5,
+     "short": "FB LOW",
+     "note": "Rolls the lows off the feedback path so the repeats get thinner"
+    },
+    "fbhigh": {
+     "label": "FB High",
+     "kind": "continuous",
+     "note": "Rolls the highs off the feedback path so the repeats get darker"
+    }
+   }
+  },
+  "fx-pitch-glatt.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "taplevel": {
+     "label": "Tap Level",
+     "kind": "continuous",
+     "note": "Level of the tap repeat against the main output"
+    },
+    "level": {
+     "label": "Level",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 6,
+     "short": "LEVEL",
+     "note": "Loudness of this voice or stage in the blend; raise it to bring it forward"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "inp": {
+   "schema": "fx-pitch-glatt.inp"
+  },
+  "shift": {
+   "schema": "fx-pitch-glatt.shift"
+  },
+  "delays": {
+   "schema": "fx-pitch-glatt.delays"
+  },
+  "fbsec": {
+   "schema": "fx-pitch-glatt.fbsec"
+  },
+  "outsec": {
+   "schema": "fx-pitch-glatt.outsec"
+  }
+ }
+}

@@ -3,7 +3,7 @@
 //      after the wrap reaches back over the seam, so no note is lost or doubled, for every block size and sink lead
 //   B  the same with a groove stage (swing 66, Humanise 10 ms): the shifted pairs keep the offset a constant shift
 //   C  an early offset (d < 0) is unchanged: the first hit of the transport entry is clamped to the entry sample (no stage) and is never lost
-//   D  the first hit under swing is not lost either; it plays at the entry sample or after it (the stage moves it by its groove), never before
+//   D  the first hit under swing is not lost either; a note on a pair start plays exactly at the entry sample (the stage works on its place before the clamp)
 //   E  the callback of a late and an early track with a groove stage over four loop passes: no allocation, free, lock or sleep (the extra pass step of the window)
 // Reference of A and B: the run with d = 0. Every ON of it must appear exactly once at ziel0 + d (a note that would fall before the entry plays at the entry sample).
 // 128 BPM, 48 kHz: one beat = 22500 samples, the loop is 90000 samples long.
@@ -173,7 +173,7 @@ int main() {
   std::printf("B: %d runs, %d differences\n", lauefe_b, bad_b);
   PRUEF(bad_b == 0);
 
-  // C / D  first hit of the entry with an early offset: exactly on the entry sample without a stage, never lost and never before the entry under swing
+  // C / D  first hit of the entry with an early offset: exactly on the entry sample without a stage and under swing (a note on a pair start)
   for (int d : {-144, -2400}) {
     Cfg c;
     c.d = d;
@@ -193,7 +193,7 @@ int main() {
     for (auto& e : rg.on)
       if (e.ton == 50) zg = e.ziel;
     std::printf("D swing 66, d=%+d: first hit at %lld, entry %lld\n", d, (long long)zg, (long long)rg.start_s);
-    PRUEF(zg >= rg.start_s && zg < rg.start_s + 2000);
+    PRUEF(zg == rg.start_s);   // the swing warp works on the place before the clamp (frueh): a note on the pair start is not stretched behind the entry
   }
 
   // E  realtime: a late and an early track, groove stage, loop, 256-sample blocks

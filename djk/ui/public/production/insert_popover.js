@@ -9,6 +9,7 @@ import {
   gemapptVon, rackWerte, makroWert, merkeGraphKnoepfe,
 } from './inserts.js';
 import { baueParameterListe } from './plugin_parameter.js';
+import { zeigePluginPanel } from './plugin_panel_view.js';
 import { PLUGIN_ZIEL } from './lanes.js';
 import { baueModFeld, insertModZiel, pluginModZiel, pluginModIndizes, modKnopfZustand } from './mod_line.js';
 import { knopfAnBereich } from '../bedien/button_field.js';
@@ -68,7 +69,8 @@ export function baueStufenPopover(ctx, strang, i0) {
   const el = document.createElement('div');
   el.className = `p-ins-popover p-ins-${i.art}`; el.dataset.insert = i.id;
   let weg = false;
-  const zerstoere = () => { weg = true; el.remove(); };
+  let platteWeg = () => {};   // a plugin stage: the panel drawn into the popover is torn down with it
+  const zerstoere = () => { weg = true; platteWeg(); el.remove(); };
   // strand 6 task 4.4: the modulator controls of the target the last "Mod" button chose (a row button creates the modulator, a second click hides the controls)
   const modFeld = baueModFeld({ aendere: (...a) => ctx.aendere(...a), projekt: () => ctx.st.projekt, strangId: strang.id, art: strang.art });
   if (i.art === 'host') {   // the generic parameter list of a plugin: its own module, the values live in the plugin
@@ -86,10 +88,28 @@ export function baueStufenPopover(ctx, strang, i0) {
     // ui-ruft: POST /proj/insert/:insert/param
     // ui-ruft: POST /proj/insert/:insert/lernen
     // ui-ruft: POST /proj/insert/:insert/lernen/loeschen
-    const pl = baueParameterListe(el, { holeListe: () => ctx.holeGet(`${pfad}/parameter`), sende: (w) => ctx.holeJson(`${pfad}/param`, { werte: w }),
+    // the list and, on a toggle, the front panel of the plugin (ADR 049) sit in two children of the popover: the list keeps the older mapping, the panel sends `abbildung: 1`
+    const listeEl = document.createElement('div'), platteEl = document.createElement('div'), wechsel = document.createElement('button');
+    listeEl.className = 'p-hp-wurzel'; platteEl.className = 'p-geraet-inhalt'; platteEl.hidden = true;
+    wechsel.type = 'button'; wechsel.className = 'p-ins-liste p-ins-platte'; wechsel.textContent = 'Panel';
+    wechsel.setAttribute('aria-label', `Show the front panel of the plugin on ${s.name}`);
+    let platte = null, wechselt = 0;
+    platteWeg = () => { platte?.zerstoere?.(); platte = null; };
+    const platteZu = () => { platte?.zerstoere?.(); platte = null; platteEl.replaceChildren(); platteEl.hidden = true; listeEl.hidden = false; wechsel.textContent = 'Panel'; };
+    wechsel.addEventListener('click', async () => {
+      if (platte || !platteEl.hidden) { wechselt++; platteZu(); return; }
+      const mein = ++wechselt;
+      const p = await zeigePluginPanel(platteEl, { holeListe: () => ctx.holeGet(`${pfad}/parameter`), sende: (w) => ctx.holeJson(`${pfad}/param`, { werte: w, abbildung: 1 }),
+        fehler: (r) => ctx.melde(ctx.antwortText(r), true), titel: i.plugin?.name ?? s.name });
+      if (mein !== wechselt || weg) { p?.zerstoere(); return; }
+      if (!p) return;
+      platte = p; platteEl.hidden = false; listeEl.hidden = true; wechsel.textContent = 'List';
+    });
+    const pl = baueParameterListe(listeEl, { holeListe: () => ctx.holeGet(`${pfad}/parameter`), sende: (w) => ctx.holeJson(`${pfad}/param`, { werte: w }),
       fehler: (r) => ctx.melde(ctx.antwortText(r), true), lane: { insertId: i.id, anlegen },
       mod: { zustand: (index) => modKnopfZustand(ctx.st.projekt, s.id, pluginModZiel(i.id, index)), knopf: (index) => modFeld.knopf(pluginModZiel(i.id, index)) },
       midi: { lernen: (index) => ctx.holeJson(`${pfad}/lernen`, { index }), loeschen: (index) => ctx.holeJson(`${pfad}/lernen/loeschen`, { index }) } });
+    el.append(wechsel, listeEl, platteEl);
     // strand 2 task 3.5: the key row of a host stage; the plugin's index entry (GET /plugins) says whether it has a key input (4 or more audio inputs)
     el.prepend(modFeld.el);
     const zeile = document.createElement('label'); zeile.className = 'p-ins-zeile p-ins-hostkey';

@@ -330,7 +330,7 @@ body.tablet .fp-m-leiste .fp-option { min-height: 44px; min-width: 52px; }
 .fp-mod-zeile select, .fp-mod-zeile input[type="number"] { max-width: 190px; }
 .fp-mod-zahl { width: 56px; }
 .fp-mod-tiefe { display: inline-flex; align-items: center; gap: 4px; }
-.fp-mod-tiefe input[type="range"] { width: 110px; accent-color: var(--fp-akzent, var(--a)); }
+.fp-mod-tiefe input[type="range"] { width: 110px; }
 .fp-mod-bypass { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: var(--dim); cursor: pointer; }
 .fp-mod-loeschen { margin-left: auto; font-size: 14px; line-height: 1; padding: 1px 8px; }
 .fp-mod-fehler { flex-basis: 100%; margin: 0 0 0 24px; padding: 3px 8px; border-radius: 5px; font-size: 11px; color: #ffd0d0; background: rgba(255, 90, 90, .15); border: 1px solid rgba(255, 90, 90, .45); }

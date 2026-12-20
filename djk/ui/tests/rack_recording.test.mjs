@@ -12,10 +12,11 @@ import { leseText } from '../project/rack_take.ts';
 const PADS = [{ note: 36, name: 'bd', variante: 0 }, { note: 38, name: 'sd', variante: 0 }, { note: 42, name: 'hh', variante: 0 }, { note: 43, name: 'hh', variante: 1 }];
 
 function bau(o = {}) {
-  const w = { text: o.text ?? '', schreibt: [], klicks: [], latenz: o.latenz ?? null, ms: 1000, ablehnen: null, log: [] };
+  const w = { text: (o.text ?? '').replace(/\n$/, ''), schreibt: [], klicks: [], latenz: o.latenz ?? null, ms: 1000, ablehnen: null, log: [] };
+  // like the real host: the pattern file is `text.trim() + "\n"` (generator/src/pattern_storage.mjs) and the reader takes one closing newline off (pattern_state.mjs)
   const host = {
     lese: () => w.text,
-    schreibe: async (strom, text, quelle) => { if (w.ablehnen) return { ok: false, fehler: w.ablehnen }; w.schreibt.push({ strom, text, quelle }); w.text = text; return { ok: true }; },
+    schreibe: async (strom, text, quelle) => { if (w.ablehnen) return { ok: false, fehler: w.ablehnen }; w.schreibt.push({ strom, text, quelle }); w.text = text.trim(); return { ok: true }; },
     pads: () => PADS, proTakt: () => o.proTakt ?? 4, latenz: () => w.latenz, klick: (a, q) => w.klicks.push({ ...a, quelle: q }),
     jetzt: () => w.ms, log: (z) => w.log.push(z),
   };
@@ -80,7 +81,7 @@ test('(3) UNDO PASS puts the block of before back byte for byte, the code in fro
   await r.zurueck(1);
   assert.equal(w.text, t1);
   await r.zurueck(1);
-  assert.equal(w.text, 's("sd*2")\n');
+  assert.equal(w.text, 's("sd*2")');
   await assert.rejects(() => r.zurueck(1), (e) => e.grund === 'nichts_zurueck');
 });
 
@@ -163,7 +164,7 @@ test('(10) code before the block that ends in ";" is reported, nothing is writte
   const { r, w, uhr, treffer } = bau({ text: 's("bd*4");\n' });
   await r.schalte(1, true, { takte: 1 });
   uhr(0); treffer(0.0); uhr(3.1); await r.ruhe();
-  assert.equal(w.text, 's("bd*4");\n');
+  assert.equal(w.text, 's("bd*4");');
   assert.match(r.stand(1).fehler, /";"/);
 });
 
@@ -281,7 +282,7 @@ test('(17) review fix: UNDO and QUANT LAST leave a block alone that was changed 
   // edits above the block do not count, the undo still works
   w.text = geschrieben.replace('s("sd*2")', 's("sd*4")');
   await r.zurueck(1);
-  assert.equal(w.text, 's("sd*4")\n');
+  assert.equal(w.text, 's("sd*4")');
 });
 
 test('(18) review fix: hits of a stream without a kit pad are dropped and the status line says why', async () => {
@@ -305,5 +306,82 @@ test('(19) review fix: a start the clock refuses changes neither the arming nor 
   await assert.rejects(() => r.schalte(1, true, { start: 'loop', klick: true }), (e) => e.grund === 'keine_uhr');
   assert.equal(r.stand(1).an, false);
   assert.equal(r.stand(1).klick, false);
-  assert.deepEqual(w.klicks.map((k) => k.an), [1, 0], 'the click that was switched on for the call is switched off again');
+  assert.deepEqual(w.klicks, [], 'a refused start never reached the core: the click was not switched on for it');
+});
+
+test('(20) the host strips the closing newline of the block: QUANT LAST and UNDO PASS still find the block unchanged (false alarm block_veraendert, 2026-12-17)', async () => {
+  const { r, w, uhr, treffer } = bau();
+  await r.schalte(1, true, { takte: 1, raster: '1/8' });
+  uhr(0); treffer(0.1); treffer(1.1, 38); uhr(3.2); await r.ruhe();
+  assert.ok(w.schreibt[0].text.endsWith('// rack-take end\n'), 'the rack writes the block with its closing newline');
+  assert.ok(!w.text.endsWith('\n'), 'the host reads it back without');
+  await r.einstellen(1, { raster: '1/16' });
+  await r.nachquant(1);
+  await r.nachquant(1);   // twice: the block the rack wrote last is still the block
+  assert.equal(r.stand(1).fehler, null);
+  await r.zurueck(1);
+  assert.equal(w.text, '');
+});
+
+test('(21) a write that changes nothing is no write and no undo level, also when the host strips the closing newline', async () => {
+  const { r, w, uhr, treffer } = bau();
+  await r.schalte(1, true, { takte: 1 });
+  uhr(0); treffer(0.0); uhr(3.2); await r.ruhe();
+  assert.equal(w.schreibt.length, 1);
+  uhr(4); treffer(4.0); uhr(7.2); await r.ruhe();   // the same hit again: the grid does not change
+  assert.equal(w.schreibt.length, 1);
+  assert.equal(r.stand(1).schritte, 1);
+});
+
+test('(22) the CLICK setting sounds while a stream is armed, not before and not after the take (the click kept running after a take, 2026-12-17)', async () => {
+  const { r, w, uhr } = bau();
+  uhr(0);
+  const an = () => w.klicks.map((k) => `${k.an}/${k.takte}`);
+  r.einstellen(1, { klick: true });
+  assert.equal(r.stand(1).klick, true, 'the chip shows the setting');
+  assert.deepEqual(an(), [], 'nothing sounds while no stream is armed');
+  await r.schalte(1, true, { takte: 1 });
+  assert.deepEqual(an(), ['1/0'], 'REC on: the continuous click starts');
+  await r.schalte(1, false);
+  assert.deepEqual(an(), ['1/0', '0/0'], 'REC off: the click stops with the take');
+  assert.equal(r.stand(1).klick, true, 'the setting is kept for the next take');
+  await r.schalte(1, true);
+  assert.deepEqual(an(), ['1/0', '0/0', '1/0']);
+  r.einstellen(1, { klick: false });
+  assert.deepEqual(an(), ['1/0', '0/0', '1/0', '0/0'], 'switched off while armed: stops at once');
+  await r.schalte(1, false);
+  assert.equal(w.klicks.length, 4, 'a click that is off stays unsent');
+});
+
+test('(23) two armed streams share the one click: it stops with the last of them', async () => {
+  const { r, w, uhr } = bau();
+  uhr(0);
+  await r.schalte(1, true, { klick: true }); await r.schalte(2, true);
+  assert.deepEqual(w.klicks.map((k) => k.an), [1], 'one start for both');
+  await r.schalte(1, false);
+  assert.deepEqual(w.klicks.map((k) => k.an), [1], 'stream 2 still records');
+  await r.schalte(2, false);
+  assert.deepEqual(w.klicks.map((k) => k.an), [1, 0]);
+});
+
+test('(24) a new core generation forgets the click: the next REC sends it again', async () => {
+  const { r, w, uhr } = bau();
+  uhr(0);
+  await r.schalte(1, true, { klick: true });
+  r.vergiss();
+  await r.schalte(1, false); await r.schalte(1, true);
+  assert.deepEqual(w.klicks.map((k) => k.an), [1, 1]);
+});
+
+test('(25) a take armed by Cypher is written as the player: AUTO off refuses the agent, not the hands that play (2026-12-17); UNDO and QUANT LAST are the caller\'s writes', async () => {
+  const { r, w, uhr, treffer } = bau();
+  await r.schalte(1, true, { takte: 1 }, 'cypher');
+  uhr(0); treffer(0.0); uhr(3.2); await r.ruhe();
+  assert.deepEqual(w.schreibt.map((x) => x.quelle), ['andreas'], 'the flush is the human play-in');
+  await r.nachquant(1, 'cypher');
+  await r.zurueck(1, 'cypher');
+  assert.deepEqual(w.schreibt.map((x) => x.quelle), ['andreas', 'cypher', 'cypher'], 'an agent call is an agent write (AUTO decides there)');
+  uhr(4); treffer(4.0); uhr(7.2); await r.ruhe();
+  await r.zurueck(1);
+  assert.equal(w.schreibt.at(-1).quelle, 'andreas', 'no source given: the player');
 });

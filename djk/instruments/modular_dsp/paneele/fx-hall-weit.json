@@ -22,6 +22,7 @@
    "id": "raum",
    "title": "ROOM",
    "cols": 3,
+   "schema": "fx-hall-weit.raum",
    "controls": [
     {
      "id": "decay",
@@ -63,6 +64,7 @@
    "id": "ton",
    "title": "TONE",
    "cols": 3,
+   "schema": "fx-hall-weit.ton",
    "controls": [
     {
      "id": "low",
@@ -101,6 +103,7 @@
    "id": "fahne",
    "title": "TAIL",
    "cols": 3,
+   "schema": "fx-hall-weit.fahne",
    "controls": [
     {
      "id": "depth",
@@ -139,6 +142,7 @@
    "id": "halt",
    "title": "HOLD",
    "cols": 1,
+   "schema": "fx-hall-weit.halt",
    "controls": [
     {
      "id": "freeze",
@@ -164,6 +168,7 @@
    "id": "outsec",
    "title": "OUT",
    "cols": 1,
+   "schema": "fx-hall-weit.outsec",
    "controls": [
     {
      "id": "mix",

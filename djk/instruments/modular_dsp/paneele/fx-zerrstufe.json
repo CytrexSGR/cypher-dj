@@ -24,6 +24,7 @@
    "id": "kern",
    "title": "DRIVE",
    "cols": 3,
+   "schema": "fx-zerrstufe.kern",
    "controls": [
     {
      "id": "drive",
@@ -62,6 +63,7 @@
    "id": "zufuhr",
    "title": "FEED",
    "cols": 3,
+   "schema": "fx-zerrstufe.zufuhr",
    "controls": [
     {
      "id": "odn",
@@ -99,6 +101,7 @@
    "id": "ton",
    "title": "TONE",
    "cols": 4,
+   "schema": "fx-zerrstufe.ton",
    "controls": [
     {
      "id": "bass",
@@ -146,6 +149,7 @@
    "id": "tor",
    "title": "GATE",
    "cols": 3,
+   "schema": "fx-zerrstufe.tor",
    "controls": [
     {
      "id": "gate",
@@ -185,6 +189,7 @@
    "id": "pegel",
    "title": "LEVEL",
    "cols": 3,
+   "schema": "fx-zerrstufe.pegel",
    "controls": [
     {
      "id": "ein",

@@ -8,12 +8,17 @@ import { bestaetige } from './dock/bestaetigen.js';
 import { zeigePlaetzeSpaeter } from './slots_view.js';
 import { merkeBenutzt } from './usage.js';
 import { zaehlText } from './format_text.js';
+import { initSwap } from './swap_view.js';
+import { ladeKarte } from './klaenge_map.js';
 export function bindeLibrary() {
+  initSwap();
   for (const b of $$('[data-typ]')) b.addEventListener('click', () => {
     for (const x of $$('[data-typ]')) { x.classList.toggle('an', x === b); x.setAttribute('aria-selected', String(x === b)); }
     Object.assign(stz, { typ: b.dataset.typ, sort: null, ab: false, vorrang: true, seite: 0, ordner: null, feld: null, wert: null, facetteOffen: {}, liste: null, listeArt: null });
     markiereTyp(); stoebernLaden(); ladeBaum();
+    ladeKarte($$('[data-typ]'));
   });
+  ladeKarte($$('[data-typ]'));   // counts on the LOOPS and SAMPLES chips (GET /klaenge/karte); a failure leaves the chips plain
   // Filterleiste (S3): Enter im Textfeld, sofort bei Haken und Auswahl; Fehler (400) zeigt stoebernLaden als „Library: …"
   // low window: key, BPM and energy sit behind the FILTER key (CSS); the key is marked while one of them filters
   const zeigeMehr = () => $('#lib-mehr').classList.toggle('an', !!($('#lib-key').value || $('#lib-bpm').value || $('#lib-energie').value || $('#lib-nachbarn').checked));

@@ -1,7 +1,7 @@
 // The rows a controller knob drives for an effect stage in front (areas/controller/vorn_lines.ts): pure, the project and the panel loader are passed in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { zeilenVonZiel, liveMasterZeilen } from '../areas/controller/vorn_lines.ts';
+import { zeilenVonZiel, liveMasterZeilen, spurStreifenZeilen } from '../areas/controller/vorn_lines.ts';
 
 const stufe = (id, art, slot, extra = {}) => ({ id, art, slot, an: true, werte: {}, ...extra });
 const projekt = (inserts, extra = {}) => ({ spuren: [{ id: 's1', nr: 1, name: 'Lead', art: 'instrument', inserts, ...extra }], gruppen: [], returns: [] });
@@ -138,4 +138,59 @@ test('strip keys carry what shapes the row list, so knob n is the same row under
   assert.notEqual(liveMasterZeilen(null, keinPanel).schluessel, liveMasterZeilen('fx-x', () => panel).schluessel);
   const a = zeilenVonZiel(streifen(), 'ret:r1', keinPanel), b = zeilenVonZiel(streifen({ returns: [...streifen().returns.reverse()] }), 'ret:r1', keinPanel);
   assert.deepEqual([a.schluessel, a.alle.length], [b.schluessel, b.alle.length]);
+});
+
+// ---- a project track without instrument pages: its mixer strip (same rule as a group: a send per return, then the level) ----
+const mitSpuren = (extra = {}) => streifen({ spuren: [
+  { id: 'a1', nr: 21, name: 'Vocals', art: 'audio', clips: [] },
+  { id: 'k1', nr: 3, name: 'Kit', art: 'instrument', geraet: { art: 'intern', name: 'kit', kit: 'k' } },
+], ...extra });
+
+test('track strip: a send per return in card order, then the fader; named by the track, keyed by its length, rows of Spur.nr', () => {
+  const r = spurStreifenZeilen(mitSpuren(), 'a1');
+  assert.deepEqual(r.zeilen, ['spur/21/send/1', 'spur/21/send/2', 'spur/21/fader']);
+  assert.deepEqual([r.name, r.basis, r.schluessel, r.etikett], ['Track Vocals', 'spur/21/', 'strip:spur:3', 'Track']);
+  assert.deepEqual([r.alle, r.frei], [r.zeilen, r.zeilen]);
+  assert.deepEqual(spurStreifenZeilen(mitSpuren(), 'k1').zeilen, ['spur/3/send/1', 'spur/3/send/2', 'spur/3/fader'], 'the number of the track, not its place in the list');
+});
+
+test('track strip: the same rule as the group strip (rows, order, cap), only the base differs', () => {
+  const p = mitSpuren();
+  const g = zeilenVonZiel(p, 'grp:g1', keinPanel), t = spurStreifenZeilen(p, 'a1');
+  assert.deepEqual(t.zeilen.map((z) => z.replace('spur/21/', 'X/')), g.zeilen.map((z) => z.replace('grp/2/', 'X/')));
+  const acht = mitSpuren({ returns: Array.from({ length: 8 }, (_, i) => ({ id: `q${i}`, nr: i + 1, name: 'x', hall: { an: true } })) });
+  const z = spurStreifenZeilen(acht, 'a1').zeilen;
+  assert.equal(z.length, 8);
+  assert.deepEqual([z[0], z[6], z[7]], ['spur/21/send/1', 'spur/21/send/7', 'spur/21/fader'], 'the level stays on the last knob, the eighth send is cut');
+  assert.deepEqual(spurStreifenZeilen(mitSpuren({ returns: [] }), 'a1').zeilen, ['spur/21/fader'], 'no return: the level only');
+});
+
+// a live project: a return belongs to a module (its top group); the playback refuses a send into another module's return (send_ausser_modul) and leaves out
+// the returns of a parked module, so the strip must not offer a knob for either
+const liveProjekt = () => ({
+  live: true, master: {}, plaetze: [{ gruppe: 'gA' }, { gruppe: 'gB' }, { typ: 'leer' }, { typ: 'leer' }],
+  gruppen: [{ id: 'gA', nr: 1, name: 'A' }, { id: 'gB', nr: 2, name: 'B' }, { id: 'gP', nr: 3, name: 'Parked' }, { id: 'gA2', nr: 4, name: 'A sub', ausgang: { id: 'gA' } }],
+  returns: [{ id: 'r1', nr: 1, name: 'RevA', gruppe: 'gA', hall: { an: true } }, { id: 'r2', nr: 2, name: 'RevB', gruppe: 'gB', hall: { an: true } },
+    { id: 'r3', nr: 3, name: 'Shared', hall: { an: true } }, { id: 'r4', nr: 4, name: 'RevP', gruppe: 'gP', hall: { an: true } }],
+  spuren: [{ id: 'a1', nr: 7, name: 'In A', art: 'audio', ausgang: { id: 'gA' } }, { id: 'a2', nr: 8, name: 'In sub', art: 'audio', ausgang: { id: 'gA2' } },
+    { id: 'a3', nr: 9, name: 'Loose', art: 'audio' }],
+});
+
+test('track strip, live project: sends only into the returns of its own module and the unowned ones, never a parked module or another module', () => {
+  const p = liveProjekt();
+  assert.deepEqual(spurStreifenZeilen(p, 'a1').zeilen, ['spur/7/send/1', 'spur/7/send/3', 'spur/7/fader'], 'module A: its return and the shared one, not B and not the parked one');
+  assert.deepEqual(spurStreifenZeilen(p, 'a2').zeilen, ['spur/8/send/1', 'spur/8/send/3', 'spur/8/fader'], 'a nested group walks up to its top group');
+  assert.deepEqual(spurStreifenZeilen(p, 'a3').zeilen, ['spur/9/send/1', 'spur/9/send/2', 'spur/9/send/3', 'spur/9/fader'], 'a track without a group is not checked, only the parked module is left out');
+});
+
+test('group strip, live project: the same rule as the track strip', () => {
+  const p = liveProjekt();
+  assert.deepEqual(zeilenVonZiel(p, 'grp:gA', keinPanel).zeilen, ['grp/1/send/1', 'grp/1/send/3', 'grp/1/fader']);
+  assert.deepEqual(zeilenVonZiel(p, 'grp:gA2', keinPanel).zeilen, ['grp/4/send/1', 'grp/4/send/3', 'grp/4/fader']);
+  assert.deepEqual(zeilenVonZiel({ ...p, live: false }, 'grp:gA', keinPanel).zeilen, ['grp/1/send/1', 'grp/1/send/2', 'grp/1/send/3', 'grp/1/send/4', 'grp/1/fader'], 'a production project has no modules');
+});
+
+test('track strip: no track of that id is ziel_weg', () => {
+  assert.deepEqual(spurStreifenZeilen(mitSpuren(), 'nope'), { grund: 'ziel_weg' });
+  assert.deepEqual(spurStreifenZeilen(null, 'a1'), { grund: 'ziel_weg' });
 });

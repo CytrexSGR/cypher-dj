@@ -13,7 +13,8 @@ import { baueMenue } from './menue.js';
 import { baueSetMenue } from './sets.js';
 import { schreibeZelle } from './drag.js';
 import { baueEffektFach, ladeEffekte, zuruecksetzenEffekte } from './effect.js';
-import { RASTER, SPUREN, ZELLEN, beatJetzt, deckAnsicht, laufEreignis, neueUhr, uhrMelde } from './model.js';
+import { PADS, baueRiserLeiste } from './riser.js';
+import { RASTER, SPUREN, ZELLEN, beatJetzt, deckAnsicht, laufEreignis, neueUhr, tauschZiel, uhrMelde } from './model.js';
 
 const jetzt = () => performance.now();
 const stand = { decks: { 1: null, 2: null }, geladen: false };
@@ -89,6 +90,7 @@ export async function ladeStand() {
       zeichneAlle();
       anlegenFallsNoetig();
       meldeExport();
+      for (const [nr, a] of ansichten) if (stand.decks[nr]) a.riser.aktualisiere();   // the RISER bar shows when the deck holds riser pads
     } while (nochmal);
   } finally { ladend = false; }
 }
@@ -257,8 +259,10 @@ function baueDeck(wurzel, nr) {
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(markiereSchnitt).observe(rumpf);
   const zellmenue = baueMenue((koerper) => { const m = zellmenue.ctx; if (m) zelleAendern(nr, m, koerper); });
   zellmenue.ctx = null;
-  wurzel.append(kopf, menue, rumpf, zellmenue.knoten);
-  return { wurzel, name, rasterKnoepfe, neu, hinweis, menue, zellmenue, spuren, ziel: null, neuVersucht: false };
+  // the RISER bar (riser.js): the word cell of pad p is row ((p - 1) mod 8) + 1 of track ceil(p / 8); the bar marks it with the state of its riser
+  const riser = baueRiserLeiste(nr, { senden, zelle: (pad) => (pad >= 1 && pad <= PADS ? spuren[Math.ceil(pad / 8) - 1]?.spur.querySelector(`.zelle[data-zelle="${((pad - 1) % 8) + 1}"]`) ?? null : null) });
+  wurzel.append(kopf, menue, riser.knoten, rumpf, zellmenue.knoten);
+  return { wurzel, name, rasterKnoepfe, neu, hinweis, menue, zellmenue, spuren, riser, ziel: null, neuVersucht: false };
 }
 
 // ---------- actions ----------
@@ -361,6 +365,16 @@ export async function ladeInDeck(nr, quelle) {
   if (!r.ok) return false;
   const a = ansichten.get(nr); if (a) a.ziel = null;
   melde(`Loaded into LOOP ${nr}, track ${r.j.spur ?? '?'}, cell ${r.j.zelle ?? '?'}`);
+  await ladeStand();
+  return true;
+}
+
+// B5 hot swap: the track a swap from the library hits (selected cell of a playing track, else the only playing track), and the swap itself.
+// POST /loopdeck/tausch loads `quelle` into the cell that plays and restarts it on the grid at the phase the old audio has, without a gap.
+export async function tauschZielJetzt() { await ladeStand(); return tauschZiel(stand.decks, { 1: zielVon(1), 2: zielVon(2) }, letztesDeck); }
+export async function tauscheSpur(ziel, quelle) {
+  const r = await senden('/loopdeck/tausch', { deck: ziel.deck, spur: ziel.spur, quelle });
+  if (!r.ok) return false;
   await ladeStand();
   return true;
 }
@@ -505,6 +519,7 @@ export function zeigeLoopdecks() {
 // The page's event stream (stream.js): the run state of one track, the project, the beat clock.
 export function loopdeckEreignis(a, f) {
   if (a === '/uhr') { uhrMelde(uhr, zahl(f.beat), zahl(f.bpm), jetzt()); return; }
+  if (a === 'riser') { ansichten.get(Number(f?.deck))?.riser.ereignis(f); return; }   // a render state of the riser pads changed
   if (a === 'loopdeck') { if (laufEreignis({ decks: stand.decks }, f)) zeichneDeck(Number(f.deck)); return; }
   if (a === 'proj' || a === 'stand') {   // 'stand': the stream (re)connected, run states may have changed unseen
     if ([...ansichten.values()].some((x) => sichtbar(x.wurzel))) ladeStand(); else veraltet = true;

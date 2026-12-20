@@ -146,5 +146,15 @@ int main() {
       PRUEF(f - base == ms * 48);
     }
   }
+  // H  a hit that an early offset pulls in front of the transport entry is clamped to the entry; under swing it still sounds AT the entry, exactly as without the offset
+  //    (the swing warp must not stretch the clamped distance into a late hit). Notes on the first beat, from beat 0 and from beat 2, -3 ms and -50 ms.
+  for (double von : {0.0, 2.0}) {
+    const long base = static_cast<long>(erstes_signal(render_ab(spur1(von, gr), "test_render_versatz_h0", von)));
+    for (int ms : {-3, -50}) {
+      const long f = static_cast<long>(erstes_signal(render_ab(spur1(von, gr + ",\"versatz_ms\":" + std::to_string(ms)), "test_render_versatz_h1", von)));
+      std::printf("swing 66, first note at the entry (beat %.0f), %+d ms: first signal %ld, without the offset %ld\n", von, ms, f, base);
+      PRUEF(f == base);
+    }
+  }
   PRUEF_ENDE();
 }

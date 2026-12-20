@@ -1,0 +1,26 @@
+{
+ "machine": "fx-takt-pump",
+ "schemas": {
+  "fx-takt-pump.pump": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "depth": {
+     "label": "Pump depth",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "PUMP DEPTH",
+     "note": "How far the level ducks on every beat; zero is static, high is a strong sidechain pump"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "pump": {
+   "schema": "fx-takt-pump.pump"
+  }
+ }
+}

@@ -100,3 +100,22 @@ test('the clock extrapolates between events', () => {
   assert.equal(beatJetzt(u, 3000), 36);   // 2 s at 120 bpm = 4 beats
   assert.equal(beatJetzt(u, 500), 32);    // never backwards
 });
+
+// B5: which track a hot swap from the library hits
+const spurMit = (zelle, wartend = null) => ({ lauf: { zelle, verwaist: false, ab_beat: 0, versatz_beats: 0, wartend, zuletzt: zelle } });
+const deckMit = (...laeufe) => ({ spuren: [0, 1, 2, 3].map((k) => laeufe[k] ?? spurMit(null)) });
+test('tauschZiel: the selected cell of a playing track wins; the deck selected last first', async () => {
+  const { tauschZiel } = await import('../public/loopdeck/model.js');
+  const decks = { 1: deckMit(spurMit(2), spurMit(1)), 2: deckMit(spurMit(null), spurMit(3)) };
+  assert.deepEqual(tauschZiel(decks, { 1: { spur: 2, zelle: 5 }, 2: { spur: 2, zelle: 1 } }, 1), { deck: 1, spur: 2 });
+  assert.deepEqual(tauschZiel(decks, { 1: { spur: 2, zelle: 5 }, 2: { spur: 2, zelle: 1 } }, 2), { deck: 2, spur: 2 });
+  assert.deepEqual(tauschZiel(decks, { 1: { spur: 3, zelle: 1 } }, 1), null, 'a selected cell on a silent track does not count and four tracks play');
+});
+test('tauschZiel: no selection: the only playing track of both decks; none or several: null; a pending stop is not playing', async () => {
+  const { tauschZiel } = await import('../public/loopdeck/model.js');
+  assert.deepEqual(tauschZiel({ 1: deckMit(spurMit(null), spurMit(null), spurMit(4)), 2: deckMit() }, {}, null), { deck: 1, spur: 3 });
+  assert.deepEqual(tauschZiel({ 1: deckMit(spurMit(1)), 2: deckMit(spurMit(null), spurMit(2)) }, {}, null), null, 'two tracks play: ask');
+  assert.deepEqual(tauschZiel({ 1: deckMit(), 2: null }, {}, null), null, 'nothing plays');
+  assert.deepEqual(tauschZiel({ 1: deckMit(spurMit(1, { zelle: null, ab_beat: 8 })), 2: null }, {}, null), null, 'the stop is pending');
+  assert.deepEqual(tauschZiel({ 1: null, 2: null }, {}, null), null, 'no decks');
+});

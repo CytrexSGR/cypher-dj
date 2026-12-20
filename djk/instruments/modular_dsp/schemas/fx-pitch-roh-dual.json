@@ -1,0 +1,141 @@
+{
+ "machine": "fx-pitch-roh-dual",
+ "schemas": {
+  "fx-pitch-roh-dual.unita": {
+   "extends": "pitch",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "inputa": {
+     "label": "Input",
+     "kind": "continuous",
+     "note": "Input level into the effect; keep it high enough to drive the effect, low enough not to clip"
+    },
+    "pitcha": {
+     "label": "Pitch",
+     "kind": "continuous",
+     "note": "Pitch shift of the effect in semitones; zero is unchanged, whole steps make intervals"
+    },
+    "sweepa": {
+     "label": "Sweep",
+     "kind": "continuous",
+     "note": "How far and how quickly the pitch or the filter sweeps; larger values travel further"
+    },
+    "delaya": {
+     "label": "Delay",
+     "kind": "continuous",
+     "note": "Delay time of this stage; short values thicken the sound, longer ones separate into repeats"
+    },
+    "feedbacka": {
+     "label": "Feedback",
+     "kind": "continuous",
+     "note": "How much of the output is fed back in; more feedback gives more repeats, ringing or resonance"
+    }
+   }
+  },
+  "fx-pitch-roh-dual.route": {
+   "extends": "stereo",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "cross": {
+     "label": "Cross",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "How the two units share the stereo image: both mono, both stereo, or one on each side"
+    },
+    "link": {
+     "label": "Link",
+     "kind": "stages",
+     "display": "select",
+     "steps": 3,
+     "note": "Ties the two shifters together: reversed, independent or linked"
+    }
+   }
+  },
+  "fx-pitch-roh-dual.outsec": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "width": {
+     "label": "Width",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 8,
+     "short": "WIDTH",
+     "note": "Stereo width of the effect; zero is mono, high values are wide"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "MIX",
+     "note": "Balance between the dry and the processed signal; zero is dry, full is all effect"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "unita": {
+   "schema": "fx-pitch-roh-dual.unita",
+   "override": {
+    "pitcha": {
+     "role": "play",
+     "prio": 4,
+     "short": "PITCH A"
+    },
+    "delaya": {
+     "role": "play",
+     "prio": 1,
+     "short": "DELAY A"
+    },
+    "feedbacka": {
+     "role": "play",
+     "prio": 6,
+     "short": "FEEDBACK A"
+    }
+   }
+  },
+  "unitb": {
+   "schema": "fx-pitch-roh-dual.unita",
+   "override": {
+    "inputa": {
+     "knob": "inputb"
+    },
+    "pitcha": {
+     "knob": "pitchb",
+     "role": "play",
+     "prio": 5,
+     "short": "PITCH B"
+    },
+    "sweepa": {
+     "knob": "sweepb"
+    },
+    "delaya": {
+     "knob": "delayb",
+     "role": "play",
+     "prio": 2,
+     "short": "DELAY B"
+    },
+    "feedbacka": {
+     "knob": "feedbackb",
+     "role": "play",
+     "prio": 7,
+     "short": "FEEDBACK B"
+    }
+   }
+  },
+  "route": {
+   "schema": "fx-pitch-roh-dual.route"
+  },
+  "outsec": {
+   "schema": "fx-pitch-roh-dual.outsec"
+  }
+ }
+}

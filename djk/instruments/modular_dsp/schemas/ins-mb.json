@@ -1,0 +1,249 @@
+{
+ "machine": "ins-mb",
+ "schemas": {
+  "ins-mb.crossover": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "grenze_tief": {
+     "label": "Low / Mid crossover",
+     "kind": "continuous",
+     "note": "Frequency where the low band ends and the mid band starts",
+     "role": "play",
+     "prio": 1,
+     "short": "Low split"
+    },
+    "grenze_hoch": {
+     "label": "Mid / High crossover",
+     "kind": "continuous",
+     "note": "Frequency where the mid band ends and the high band starts",
+     "role": "play",
+     "prio": 2,
+     "short": "High split"
+    }
+   }
+  },
+  "ins-mb.low": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b1/schwelle": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "note": "Level above which the low band is turned down",
+     "role": "play",
+     "prio": 3,
+     "short": "Low thr"
+    },
+    "b1/ratio": {
+     "label": "Ratio",
+     "kind": "continuous",
+     "note": "How hard the low band is turned down above its threshold"
+    },
+    "b1/attack": {
+     "label": "Attack",
+     "kind": "continuous",
+     "note": "How fast the low band reacts; slow lets its transients through"
+    },
+    "b1/release": {
+     "label": "Release",
+     "kind": "continuous",
+     "note": "How fast the low band recovers after a peak"
+    },
+    "b1/knie": {
+     "label": "Knee",
+     "kind": "continuous",
+     "note": "How softly the compression of the low band sets in"
+    },
+    "b1/makeup": {
+     "label": "Makeup",
+     "kind": "continuous",
+     "note": "Gain added to the low band after compression"
+    },
+    "b1/umgehen": {
+     "label": "Bypass",
+     "kind": "switch",
+     "note": "Switch: takes the low band out of the compression and passes it through"
+    },
+    "u1/schwelle": {
+     "label": "Upward threshold",
+     "kind": "continuous",
+     "note": "Level below which the low band is lifted instead of turned down"
+    },
+    "u1/ratio": {
+     "label": "Upward ratio",
+     "kind": "continuous",
+     "note": "How strongly quiet parts of the low band are lifted"
+    },
+    "u1/bereich": {
+     "label": "Upward range",
+     "kind": "continuous",
+     "note": "Largest lift the low band may get; keeps the noise floor from coming up"
+    }
+   }
+  },
+  "ins-mb.mid": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b2/schwelle": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "note": "Level above which the mid band is turned down",
+     "role": "play",
+     "prio": 4,
+     "short": "Mid thr"
+    },
+    "b2/ratio": {
+     "label": "Ratio",
+     "kind": "continuous",
+     "note": "How hard the mid band is turned down above its threshold"
+    },
+    "b2/attack": {
+     "label": "Attack",
+     "kind": "continuous",
+     "note": "How fast the mid band reacts; slow lets its transients through"
+    },
+    "b2/release": {
+     "label": "Release",
+     "kind": "continuous",
+     "note": "How fast the mid band recovers after a peak"
+    },
+    "b2/knie": {
+     "label": "Knee",
+     "kind": "continuous",
+     "note": "How softly the compression of the mid band sets in"
+    },
+    "b2/makeup": {
+     "label": "Makeup",
+     "kind": "continuous",
+     "note": "Gain added to the mid band after compression"
+    },
+    "b2/umgehen": {
+     "label": "Bypass",
+     "kind": "switch",
+     "note": "Switch: takes the mid band out of the compression and passes it through"
+    },
+    "u2/schwelle": {
+     "label": "Upward threshold",
+     "kind": "continuous",
+     "note": "Level below which the mid band is lifted instead of turned down"
+    },
+    "u2/ratio": {
+     "label": "Upward ratio",
+     "kind": "continuous",
+     "note": "How strongly quiet parts of the mid band are lifted"
+    },
+    "u2/bereich": {
+     "label": "Upward range",
+     "kind": "continuous",
+     "note": "Largest lift the mid band may get; keeps the noise floor from coming up"
+    }
+   }
+  },
+  "ins-mb.high": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "b3/schwelle": {
+     "label": "Threshold",
+     "kind": "continuous",
+     "note": "Level above which the high band is turned down",
+     "role": "play",
+     "prio": 5,
+     "short": "High thr"
+    },
+    "b3/ratio": {
+     "label": "Ratio",
+     "kind": "continuous",
+     "note": "How hard the high band is turned down above its threshold"
+    },
+    "b3/attack": {
+     "label": "Attack",
+     "kind": "continuous",
+     "note": "How fast the high band reacts; slow lets its transients through"
+    },
+    "b3/release": {
+     "label": "Release",
+     "kind": "continuous",
+     "note": "How fast the high band recovers after a peak"
+    },
+    "b3/knie": {
+     "label": "Knee",
+     "kind": "continuous",
+     "note": "How softly the compression of the high band sets in"
+    },
+    "b3/makeup": {
+     "label": "Makeup",
+     "kind": "continuous",
+     "note": "Gain added to the high band after compression"
+    },
+    "b3/umgehen": {
+     "label": "Bypass",
+     "kind": "switch",
+     "note": "Switch: takes the high band out of the compression and passes it through"
+    },
+    "u3/schwelle": {
+     "label": "Upward threshold",
+     "kind": "continuous",
+     "note": "Level below which the high band is lifted instead of turned down"
+    },
+    "u3/ratio": {
+     "label": "Upward ratio",
+     "kind": "continuous",
+     "note": "How strongly quiet parts of the high band are lifted"
+    },
+    "u3/bereich": {
+     "label": "Upward range",
+     "kind": "continuous",
+     "note": "Largest lift the high band may get; keeps the noise floor from coming up"
+    }
+   }
+  },
+  "ins-mb.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    },
+    "sc": {
+     "label": "Key source",
+     "kind": "stages",
+     "display": "select",
+     "steps": 129,
+     "note": "Which signal all three bands listens to: 0 is the strip itself, 1 to 128 is the input of that track, for ducking against a kick"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "crossover": {
+   "schema": "ins-mb.crossover"
+  },
+  "low": {
+   "schema": "ins-mb.low"
+  },
+  "mid": {
+   "schema": "ins-mb.mid"
+  },
+  "high": {
+   "schema": "ins-mb.high"
+  },
+  "out": {
+   "schema": "ins-mb.out"
+  }
+ }
+}

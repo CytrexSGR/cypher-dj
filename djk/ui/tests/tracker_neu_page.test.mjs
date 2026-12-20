@@ -24,7 +24,7 @@ const $t = (n, i = 0) => wurzel.querySelectorAll(`[data-t="${n}"]`)[i];
 beforeEach(() => aufbau());
 
 test('the binder is appended by its own block; the pure body of a request', () => {
-  assert.equal(BINDER.at(-1), bindeNeu);
+  assert.ok(BINDER.includes(bindeNeu));
   assert.deepEqual(NEU_EINTRAEGE.map((e) => e.vorlage), [null, '8bit-4kanal', 'chip']);
   assert.deepEqual(neuKoerper(NEU_EINTRAEGE[1]), { name: '8-BIT · 4 CHANNELS', tracker: true, vorlage: '8bit-4kanal' });
   assert.deepEqual(neuKoerper(NEU_EINTRAEGE[2], '  My Chip '), { name: 'My Chip', tracker: true, vorlage: 'chip' });

@@ -24,6 +24,7 @@ import { startRampenHinweise } from '../live/path_hints.ts';
 import { bogenHoechsterHinweise } from '../live/hoechster_fader.ts';
 import { filterRittFahrten } from '../live/filter_ritt.ts';
 import { schreibeAtomar } from '../../atomar.ts';
+import { warteSchritt } from '../live/verhalten.ts';
 
 const NACH_AB = /^nach:([a-z0-9_-]{1,32})$/;
 
@@ -322,6 +323,9 @@ export async function spurAbbrechen(this: Oberflaeche, name: string, lauf: SpurL
 }
 // Alle Spuren mit Quelle cypher beenden (Cyphers /abbruch und Stop Cypher); Andreas' Spuren bleiben
 export async function cypherSpurenAbbrechen(this: Oberflaeche): Promise<void> {
+  await warteSchritt(this.verhalten);
+  await this.verhaltenStopp('abbruch', true);   // the behaviour layer: /abbruch and Stop Cypher end it and write the bases back (under the base writer's source, so Stop Cypher does not refuse it)
+  await this.schwarmStopp('abbruch');   // the pattern swarm is Cypher's too: /abbruch and Stop Cypher end it (its streams keep their last pattern)
   this.spurenAufraeumen();
   await Promise.all([...this.spuren].filter(([, l]) => l.quelle === 'cypher').map(([name, l]) => this.spurAbbrechen(name, l, 'cypher')));
   // Task 3: Cyphers Klang-Fahrten (POST /klang fahre) tragen die Spur klang-<gruppe> und stehen in keiner Tabelle; ein fehlender Wirt ist kein Fehler

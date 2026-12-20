@@ -41,9 +41,9 @@ Every route of the page server needs a caller in the browser UI. `djk/ui/tests/u
 new against the merge base with origin/main (the commit that creates the file is exempt). The sub-routes of the prefix routes (a handler that dispatches itself)
 are listed in `djk/tools/ui_unterrouten.txt`.
 
-**Report-only for now.** The test prints a route without caller, mark and line (`[ui-sperre]` lines) and does not fail on it, because the rack routes of the parallel
-Strudel machine get their UI caller one wave after the route. Every other rule (a malformed mark or line, a line whose route is gone, a `ui-ruft` that names no
-route) is always red. To switch the guard on, set `SCHARF_VORGABE = true` in the test (or run with `CYPHERDJ_UI_SPERRE_SCHARF=1`; `0` forces report-only) and commit.
+**On.** A route without caller, mark and line fails the test (SCHARF_VORGABE is true in the test). `CYPHERDJ_UI_SPERRE_SCHARF=0` forces report-only (the
+`[ui-sperre]` lines are printed, nothing fails), `1` forces it on. Every other rule (a malformed mark or line, a line whose route is gone, a `ui-ruft` that
+names no route) is always red.
 Counts: `ui_luecken` and `routen_nur_agent` in `djk/tests/zaehlstaende.json`.
 
 `pins_follow_up.sh` (so pre-push and CI stage 1) prints the `[ui-sperre]` block of a passing test run: the routes without caller, mark or line and the ways out. Read it

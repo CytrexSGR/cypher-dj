@@ -77,14 +77,14 @@ def test_dependencies_only_point_backwards():
 def test_a_stage_may_run_only_after_its_dependencies_are_done(ctx):
     assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=True)] == ["analyse", "welle_cue", "welle_seite"]
     _material(ctx)
-    assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=True)] == ["inhalt", "welle_cue", "welle_seite", "abschnitte"]
+    assert [s.name for s in stufen.bereit(SHA, PFAD, ctx, nacht=True)] == ["eins", "inhalt", "welle_cue", "welle_seite", "abschnitte"]
 
 
-def test_render_and_eins_are_never_nightly_but_abschnitte_is():
-    erwartet = ["pruefen", "analyse", "inhalt", "welle_cue", "welle_seite", "abschnitte"]
+def test_render_is_never_nightly_but_eins_and_abschnitte_are():
+    erwartet = ["pruefen", "analyse", "eins", "inhalt", "welle_cue", "welle_seite", "abschnitte"]
     assert [s.name for s in stufen.STUFEN if s.nacht] == erwartet
     nacht = stufen.nacht_stufen()
-    assert {"render", "eins"}.isdisjoint(s.name for s in nacht)
+    assert "render" not in [s.name for s in nacht]
     assert [s.name for s in nacht] == erwartet
 
 
@@ -143,6 +143,19 @@ def test_eins_is_done_only_with_the_marker_of_the_rule(ctx):
     assert _stufe("eins").fertig(SHA, PFAD, ctx) is True
 
 
+def test_eins_of_a_hand_corrected_source_is_done_by_the_log_line_not_the_marker(ctx):
+    """`lauf_eins_ablage --nur` leaves a hand-corrected source alone (no marker) and logs `handkorrektur`: that ends the stage."""
+    _material(ctx)
+    log = ctx.sicherung / f"{SHA[:16]}.jsonl"
+    log.parent.mkdir(parents=True)
+    log.write_text(json.dumps({"sha16": SHA[:16], "status": "fehler"}) + "\n\nkein json\n", encoding="utf-8")
+    assert _stufe("eins").fertig(SHA, PFAD, ctx) is False        # a failed measurement is not final
+    log.write_text(log.read_text(encoding="utf-8") + json.dumps({"sha16": SHA[:16], "status": "handkorrektur", "grund": "x"}) + "\n",
+                   encoding="utf-8")
+    assert _stufe("eins").fertig(SHA, PFAD, ctx) is True
+    assert _stufe("eins").befehl(SHA, PFAD, ctx)[-1] == str(log)  # the command writes the very file the check reads
+
+
 def test_inhalt_is_done_with_all_seven_kinds(ctx):
     assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is False
     _alle_schichten(ctx)
@@ -182,6 +195,37 @@ def test_a_damaged_layer_file_is_not_done(ctx):
     _alle_schichten(ctx)
     (ctx.inhalt / SHA[:2] / SHA / "lautheit.json").write_text("{kaputt", encoding="utf-8")
     assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is False
+
+
+def _takte_mit_eins(ctx, eins, erzeuger="werkstatt.chain"):
+    Z.schreibe_erkannt(Z.umschlag("takte", SHA, erzeuger, "1", [{"zaehler": 4, "nenner": 4, "s": 1.5, "viertel": float(eins)}]), ctx.inhalt)
+
+
+def test_inhalt_is_not_done_when_the_bar_line_layer_holds_another_bar_one_than_the_material(ctx):
+    """The stage `eins` rewrites the bar one of the material; the layers `beats` and `takte` (and what is derived from them: loudness per bar,
+    chords) were made from the old one. They count as not done, and all seven kinds are asked for again."""
+    _material(ctx)                                    # erste_eins_quell_beat 3
+    _alle_schichten(ctx)
+    _takte_mit_eins(ctx, 3)
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is True
+    _material(ctx, raster={"erste_eins_quell_beat": 1, "erste_eins_stimmen": [0.0, 1.0]})
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is False
+    b = _stufe("inhalt").befehl(SHA, PFAD, ctx)
+    assert b[b.index("--arten") + 1] == ",".join(ARTEN)
+
+
+def test_a_bar_line_layer_of_another_producer_or_without_entries_is_not_compared(ctx):
+    _material(ctx, raster={"erste_eins_quell_beat": 1})
+    _alle_schichten(ctx)                              # takte without entries: the producer found no bar line
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is True
+    _takte_mit_eins(ctx, 3, erzeuger="import.traktor")
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is True
+
+
+def test_without_a_material_the_bar_line_layer_is_not_compared(ctx):
+    _alle_schichten(ctx)
+    _takte_mit_eins(ctx, 3)
+    assert _stufe("inhalt").fertig(SHA, PFAD, ctx) is True
 
 
 def test_welle_cue_needs_a_valid_header_of_the_current_version(ctx):

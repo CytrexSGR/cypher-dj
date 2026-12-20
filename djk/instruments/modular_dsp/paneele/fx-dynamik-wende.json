@@ -24,6 +24,7 @@
    "id": "kurve",
    "title": "CURVE",
    "cols": 2,
+   "schema": "fx-dynamik-wende.kurve",
    "controls": [
     {
      "id": "funktion",
@@ -52,6 +53,7 @@
    "id": "zeit",
    "title": "TIME",
    "cols": 2,
+   "schema": "fx-dynamik-wende.zeit",
    "controls": [
     {
      "id": "attack",
@@ -79,6 +81,7 @@
    "id": "grenzen",
    "title": "LIMITS",
    "cols": 2,
+   "schema": "fx-dynamik-wende.grenzen",
    "controls": [
     {
      "id": "daempf_max",
@@ -106,6 +109,7 @@
    "id": "eich",
    "title": "LEVEL",
    "cols": 2,
+   "schema": "fx-dynamik-wende.eich",
    "controls": [
     {
      "id": "incal",
@@ -143,6 +147,7 @@
    "id": "detektor",
    "title": "DETECTOR",
    "cols": 1,
+   "schema": "fx-dynamik-wende.detektor",
    "controls": [
     {
      "id": "basscut",

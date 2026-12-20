@@ -431,17 +431,19 @@ fn kosten_diode() {
 /// Zone sampler (A11): a generated pack of 12 key groups x 3 velocity layers x 2 takes of main zones plus 12 release zones, and a
 /// 16-voice graph shaped like the one `ui/sampler/instrument.ts` builds (sampler, 2-pole filter and envelope per side, release
 /// samples summed in). Notes 40..55 at velocity 0.8: with the cross-fades on, the voices at the key seams (44, 48, 52) play two cells.
-fn zonen_pack() -> (std::path::PathBuf, String) {
-    const LEN: usize = 24_000;
+fn zonen_pack() -> (std::path::PathBuf, String) { zonen_pack_mit(24_000, &std::env::temp_dir()) }
+
+/// The same pack with zones of `len` frames, written under `basis` (a folder of the disk to be measured).
+fn zonen_pack_mit(len: usize, basis: &std::path::Path) -> (std::path::PathBuf, String) {
     let mut daten: Vec<f32> = Vec::new();
     let mut zeilen: Vec<f64> = Vec::new();
     let mut zone = |daten: &mut Vec<f32>, lo: u8, hi: u8, vlo: u8, vhi: u8, art: u8, hz: f64| {
         let a = daten.len() / 2;
-        for i in 0..LEN {
-            let v = (0.2 * (2.0 * std::f64::consts::PI * hz * i as f64 / 48_000.0).sin()) as f32 * (1.0 - i as f32 / LEN as f32);
+        for i in 0..len {
+            let v = (0.2 * (2.0 * std::f64::consts::PI * hz * i as f64 / 48_000.0).sin()) as f32 * (1.0 - i as f32 / len as f32);
             daten.extend([v, v]);
         }
-        zeilen.extend([a as f64, (a + LEN) as f64, 60.0, lo as f64, hi as f64, vlo as f64, vhi as f64, 1.0, 0.0, 0.0, 0.0, art as f64]);
+        zeilen.extend([a as f64, (a + len) as f64, 60.0, lo as f64, hi as f64, vlo as f64, vhi as f64, 1.0, 0.0, 0.0, 0.0, art as f64]);
     };
     for g in 0..12u8 {
         let (lo, hi) = (28 + 4 * g, if g == 11 { 127 } else { 31 + 4 * g });
@@ -452,7 +454,7 @@ fn zonen_pack() -> (std::path::PathBuf, String) {
         }
         zone(&mut daten, if g == 0 { 0 } else { lo }, hi, 1, 127, 1, 3000.0);
     }
-    let w = std::env::temp_dir().join(format!("bk-a11-kosten-{}", std::process::id()));
+    let w = basis.join(format!("bk-a11-kosten-{}", std::process::id()));
     std::fs::create_dir_all(&w).unwrap();
     std::fs::write(w.join("zonen.f32"), baukasten_dsp::proben::bytes(&daten)).unwrap();
     (w, zeilen.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(","))
@@ -500,6 +502,95 @@ fn kosten_sampler_zonen() {
         for block in [64, 128, 256] {
             miss_n(&g, block, Some(&w), 14_400);
         }
+    }
+    let _ = std::fs::remove_dir_all(&w);
+}
+
+
+/// Share of the pages of `datei` that are in the page cache (mincore on a fresh mapping).
+fn seiten_im_cache(datei: &std::path::Path) -> f64 {
+    use std::os::unix::io::AsRawFd;
+    let f = std::fs::File::open(datei).unwrap();
+    let bytes = f.metadata().unwrap().len() as usize;
+    let p = unsafe { libc::mmap(std::ptr::null_mut(), bytes, libc::PROT_READ, libc::MAP_SHARED, f.as_raw_fd(), 0) };
+    assert_ne!(p, libc::MAP_FAILED);
+    let seite = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+    let n = bytes.div_ceil(seite);
+    let mut v = vec![0u8; n];
+    unsafe { libc::mincore(p, bytes, v.as_mut_ptr()) };
+    unsafe { libc::munmap(p, bytes) };
+    v.iter().filter(|b| **b & 1 == 1).count() as f64 / n as f64
+}
+
+/// Evicts the file from the page cache (written pages are flushed first); needs no privilege for a file of the user.
+fn aus_dem_cache(datei: &std::path::Path) {
+    use std::os::unix::io::AsRawFd;
+    let f = std::fs::File::open(datei).unwrap();
+    f.sync_all().unwrap();
+    unsafe { libc::posix_fadvise(f.as_raw_fd(), 0, 0, libc::POSIX_FADV_DONTNEED) };
+}
+
+/// First note after a cold page cache (A12): the pack is mapped, not read (`karte_datei`, only `MADV_WILLNEED`), so the first note of a zone
+/// takes its page faults inside the block. 84 zones of 2.5 s (a grand-piano-sized sample, 77 MiB), 16 voices (notes 40..55, velocity 0.8), blocks of
+/// 128 frames; the time of each of the first 40 blocks after the note on is printed (a JSON line per case). The folder comes from
+/// KOSTEN_KALT_ORDNER (the disk to measure, default the temp folder); each case 5 rounds. Cases: `warm` (cache full), `kalt_sofort` (evicted, note
+/// right after the load: the read-ahead of the load is still running), `kalt_spaeter` (evicted, loaded, note after 2 s). Nothing plays; no core.
+#[test]
+#[ignore]
+fn kosten_sampler_kalt() {
+    let basis = std::env::var("KOSTEN_KALT_ORDNER").map(std::path::PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
+    let (w, zonen) = zonen_pack_mit(120_000, &basis);
+    let g = zonen_graph(&zonen, "", "sampler-zonen-16-kalt");
+    let datei = w.join("zonen.f32");
+    for fall in ["warm", "kalt_sofort", "kalt_spaeter"] {
+        for runde in 0..5 {
+            if fall != "warm" { aus_dem_cache(&datei); }
+            let vorher = seiten_im_cache(&datei);
+            let t0 = Instant::now();
+            let mut p = uebersetze_mit_wurzel(&g, 48_000.0, Some(&w)).unwrap();
+            let laden_ms = t0.elapsed().as_secs_f64() * 1e3;
+            if fall == "kalt_spaeter" { std::thread::sleep(std::time::Duration::from_secs(2)); }
+            for n in 0..16 { p.note_an(40 + n as u8, 0.8); }
+            let mut bloecke = Vec::new();
+            let mut senke = 0.0f32;
+            for _ in 0..40 {
+                let t = Instant::now();
+                for _ in 0..128 { senke += p.sample(); }
+                bloecke.push(t.elapsed().as_secs_f64() * 1e6);
+            }
+            let max = bloecke.iter().cloned().fold(0.0, f64::max);
+            let erste = bloecke[0];
+            let ueber: usize = bloecke.iter().filter(|b| **b > 2_667.0).count();
+            println!(
+                "{{\"fall\":\"{fall}\",\"runde\":{runde},\"im_cache_vorher\":{vorher:.3},\"laden_ms\":{laden_ms:.1},\"block1_us\":{erste:.0},\"max_us\":{max:.0},\"bloecke_ueber_periode\":{ueber},\"senke\":{}}}",
+                senke.is_finite()
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(&w);
+}
+
+/// Offline render of the 16-voice zone instrument: the sample loop of `examples/render.rs` without the WAV write, 20 s of audio, the 16 notes
+/// re-struck every 14 400 frames (as `kosten_sampler_zonen`). Prints the wall time and the factor against real time, hard edges and with the
+/// cross-fades, the pack warm and (second pair) evicted from the page cache first (`aus_dem_cache`, in KOSTEN_KALT_ORDNER). Not gated.
+#[test]
+#[ignore]
+fn kosten_sampler_offline() {
+    let basis = std::env::var("KOSTEN_KALT_ORDNER").map(std::path::PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
+    let (w, zonen) = zonen_pack_mit(120_000, &basis);
+    let datei = w.join("zonen.f32");
+    const FRAMES: usize = 48_000 * 20;
+    for (kalt, blenden, name) in [(false, "", "hart"), (false, r#","taste_blende":4,"vel_blende":8,"frei_halte":2"#, "blende"), (true, "", "hart"), (true, r#","taste_blende":4,"vel_blende":8,"frei_halte":2"#, "blende")] {
+        if kalt { aus_dem_cache(&datei); }
+        let t0 = Instant::now();
+        let mut p = uebersetze_mit_wurzel(&zonen_graph(&zonen, blenden, "sampler-zonen-16-offline"), 48_000.0, Some(&w)).unwrap();
+        let mut senke = 0.0f32;
+        for i in 0..FRAMES {
+            if i % 14_400 == 0 { for n in 0..16 { p.note_an(40 + n as u8, 0.8); } }
+            senke += p.sample();
+        }
+        let s = t0.elapsed().as_secs_f64();
+        println!("{{\"offline\":\"{name}\",\"kalt\":{kalt},\"audio_s\":20,\"wand_s\":{s:.3},\"faktor_echtzeit\":{:.1},\"senke\":{}}}", 20.0 / s, senke.is_finite());
     }
     let _ = std::fs::remove_dir_all(&w);
 }

@@ -4,7 +4,7 @@
   "title": "Tempo Pump",
   "akzent": "tuerkis",
   "sections": [
-    { "id": "pump", "title": "PUMP", "cols": 1, "controls": [
+    { "id": "pump", "title": "PUMP", "cols": 1, "schema": "fx-takt-pump.pump", "controls": [
       {"id": "depth", "type": "knob", "label": "Pump depth", "bind": {"param": "k1"}, "format": "percent", "default": 0.5},
       {"id": "l1", "type": "label", "text": "Ducks on every beat, follows tempo"}
     ]}

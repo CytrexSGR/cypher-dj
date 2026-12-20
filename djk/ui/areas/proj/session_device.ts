@@ -5,6 +5,8 @@ import { alleInserts, sucheSpur, MAX_PLUGIN_REGLER, MAX_PLUGIN_INDEX, type Inser
 import { LernFehler } from '../learn/store.ts';
 import type { HostVerwaltung } from '../../plugins/hostverwaltung.ts';
 import type { InstrumentWirte } from '../../plugins/instrumentwirte.ts';
+import { pluginPanel } from '../../plugins/plugin_panel_build.ts';
+import type { HostPlugin } from '../../project/model.ts';
 import { surgeBereich, type SurgeSpiegel } from './surge.ts';
 
 // The part of ProjSitzung that the plugin and device parameter calls of a session reach (the rest stays with the session).
@@ -57,7 +59,8 @@ export class SitzungGeraet {
       }
       werte[k] = v;
     }
-    const r = await this.h.hosts.param(insertId, werte);
+    // ADR 049: `abbildung: 1` = the positions of the panel's described mapping
+    const r = await this.h.hosts.param(insertId, werte, d.abbildung === 1 ? 1 : 0);
     if (!r.ok) {
       if (r.fehler === 'wert_ungueltig') throw new ProjFehler(400, 'argument_ungueltig', { text: 'werte: a value the plugin host refused' });
       throw new ProjFehler(r.fehler === 'param_unbekannt' ? 404 : 409, r.fehler);
@@ -78,8 +81,49 @@ export class SitzungGeraet {
       const m = regler.indexOf(Number(q.index));
       return m < 0 ? q : { ...q, knopf: m + 1, gelernt: gelernt.has(knopfPfad(t.insert, m + 1)) };
     });
-    return { code: 200, j: { insert_id: insertId, parameter } };
+    const { panel } = pluginPanel(parameter, t.insert.plugin ?? null, t.insert.plugin?.name ?? 'Plugin');   // ADR 049: the panel the page shows
+    return { code: 200, j: { insert_id: insertId, parameter, panel } };
   }
+  /** ADR 049, for the controller pages: the plugin on a host stage from the project (no host call). */
+  insertKennung(insertId: string): { schluessel: string; slot: number; name: string } | null {
+    const o = this.h.brauchOffen();
+    const t = alleInserts(o.projekt).find((x) => x.insert.id === insertId);
+    if (!t || t.insert.art !== 'host') return null;
+    const pl = t.insert.plugin ?? null;
+    return { schluessel: `plugin:${pl?.format ?? '-'}:${pl?.uid || pl?.pfad || insertId}`, slot: t.insert.slot, name: pl?.name ?? 'Plugin' };
+  }
+  /** ADR 049, for the controller pages: the panel of the plugin on a host stage; null while the host is not ready (nothing is started here). */
+  async insertSeitenPanel(insertId: string): Promise<Record<string, unknown> | null> {
+    const k = this.insertKennung(insertId);
+    if (!k) return null;
+    const t = alleInserts(this.h.brauchOffen().projekt).find((x) => x.insert.id === insertId);
+    const r = await this.h.hosts.parameter(insertId);
+    if (!r.ok) return null;
+    this.seitenZeilen.set(insertId, r.parameter);
+    return pluginPanel(r.parameter, t?.insert.plugin ?? null, k.name).panel;
+  }
+  /** ADR 052, for the controller pages: the plugin instrument of a track (a `wirt`/`plugin` device with a plugin), from the project (no host call). */
+  spurKennung(spurId: string): { schluessel: string; slot: number; name: string } | null {
+    const g = sucheSpur(this.h.brauchOffen().projekt, spurId)?.geraet;
+    if (!g || g.art !== 'wirt' || g.name !== 'plugin' || !g.plugin) return null;
+    const pl = g.plugin;
+    return { schluessel: `plugin:${pl.format ?? '-'}:${pl.uid || pl.pfad || spurId}`, slot: g.slot, name: pl.name ?? 'Plugin' };
+  }
+  /** ADR 052: the panel of the plugin instrument of a track; null while its host is not ready or not running (`InstrumentWirte.parameter` starts nothing). */
+  async spurSeitenPanel(spurId: string): Promise<Record<string, unknown> | null> {
+    const k = this.spurKennung(spurId);
+    if (!k) return null;
+    const r = await this.h.instrumente.parameter(spurId);
+    if (!r.ok) return null;
+    this.seitenZeilenSpur.set(spurId, r.parameter);
+    const g = sucheSpur(this.h.brauchOffen().projekt, spurId)?.geraet;
+    return pluginPanel(r.parameter, g && g.art === 'wirt' ? g.plugin ?? null : null, k.name).panel;
+  }
+  private readonly seitenZeilenSpur = new Map<string, readonly Record<string, unknown>[]>();
+  spurSeitenZeilen(spurId: string): readonly Record<string, unknown>[] | null { return this.seitenZeilenSpur.get(spurId) ?? null; }
+  private readonly seitenZeilen = new Map<string, readonly Record<string, unknown>[]>();
+  /** the rows the last insertSeitenPanel of that stage read (for the printed value of a knob row) */
+  insertSeitenZeilen(insertId: string): readonly Record<string, unknown>[] | null { return this.seitenZeilen.get(insertId) ?? null; }
   // POST /proj/insert/<insert_id>/lernen {index} (strand 2 task 2.4): the parameter gets the knob it already has or the lowest free one (one history
   // step "Controller"), the knob row takes the plugin's current value, then the learn flow waits for a controller. Andreas' hand only.
   async insertLernen(insertId: string, d: Koerper, quelle: Quelle): Promise<Antwort> {
@@ -148,10 +192,11 @@ export class SitzungGeraet {
     return { code: 200, j: { ok: true, fenster: r.fenster } };
   }
   // plan 1.11 task 17: parameters and window of the plugin instrument of a track (GET .../geraet/parameter, POST .../geraet/param, POST .../geraet/fenster)
-  private pluginSpur(spurId: string): void {
+  private pluginSpur(spurId: string): { plugin?: HostPlugin } {
     const o = this.h.brauchOffen();
     const g = sucheSpur(o.projekt, spurId)?.geraet;
     if (!g || g.art !== 'wirt' || g.name !== 'plugin') throw new ProjFehler(404, 'spur_unbekannt');
+    return g;
   }
   async geraetParam(spurId: string, d: Koerper, quelle: Quelle): Promise<Antwort> {
     this.h.riegel(quelle);
@@ -167,7 +212,7 @@ export class SitzungGeraet {
       }
       werte[k] = v;
     }
-    const r = await this.h.instrumente.param(spurId, werte);
+    const r = await this.h.instrumente.param(spurId, werte, d.abbildung === 1 ? 1 : 0);
     if (!r.ok) {
       if (r.fehler === 'wert_ungueltig') throw new ProjFehler(400, 'argument_ungueltig', { text: 'werte: a value the plugin host refused' });
       throw new ProjFehler(r.fehler === 'param_unbekannt' ? 404 : 409, r.fehler);
@@ -187,10 +232,11 @@ export class SitzungGeraet {
     return { code: 200, j: { spur_id: spurId, werte: w } };
   }
   async geraetParameter(spurId: string): Promise<Antwort> {
-    this.pluginSpur(spurId);
+    const g = this.pluginSpur(spurId);
     const r = await this.h.instrumente.parameter(spurId);
     if (!r.ok) throw new ProjFehler(409, r.fehler);
-    return { code: 200, j: { spur_id: spurId, parameter: r.parameter } };
+    const { panel } = pluginPanel(r.parameter, g.plugin ?? null, g.plugin?.name ?? 'Plugin');   // ADR 049: the panel the page shows
+    return { code: 200, j: { spur_id: spurId, parameter: r.parameter, panel } };
   }
   async geraetFenster(spurId: string, d: Koerper, quelle: Quelle): Promise<Antwort> {
     if (quelle !== 'andreas') throw new ProjFehler(403, 'nur_andreas');

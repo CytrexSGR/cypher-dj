@@ -1,0 +1,74 @@
+{
+ "machine": "ins-trans",
+ "schemas": {
+  "ins-trans.shaper": {
+   "extends": "dynamics",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "angriff": {
+     "label": "Attack",
+     "kind": "continuous",
+     "note": "Boosts or cuts the first hit of each sound; up makes drums snap, down softens them",
+     "role": "play",
+     "prio": 1,
+     "short": "Attack"
+    },
+    "halten": {
+     "label": "Sustain",
+     "kind": "continuous",
+     "note": "Boosts or cuts what rings on after the hit; up gives body, down tightens the tail",
+     "role": "play",
+     "prio": 2,
+     "short": "Sustain"
+    },
+    "tempo": {
+     "label": "Speed",
+     "kind": "continuous",
+     "note": "How fast the shaper follows the signal; short is tight, long works on whole phrases",
+     "role": "play",
+     "prio": 3,
+     "short": "Speed"
+    }
+   }
+  },
+  "ins-trans.out": {
+   "extends": "output",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "an": {
+     "label": "On",
+     "kind": "switch",
+     "note": "Switch: runs this stage on its strip; off passes the strip through untouched, so you can compare before and after"
+    },
+    "out": {
+     "label": "Output",
+     "kind": "continuous",
+     "note": "Level after the shaper; compensate here if the boost made it louder",
+     "role": "play",
+     "prio": 4,
+     "short": "Out"
+    },
+    "mix": {
+     "label": "Mix",
+     "kind": "continuous",
+     "note": "Blend of shaped and dry signal; below full is a lighter touch",
+     "role": "play",
+     "prio": 5,
+     "short": "Mix"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "shaper": {
+   "schema": "ins-trans.shaper"
+  },
+  "out": {
+   "schema": "ins-trans.out"
+  }
+ }
+}

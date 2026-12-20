@@ -35,6 +35,25 @@ export async function ladeBox(host, box, platz) {
   return { status: 'ok' };
 }
 
+/** The words for the answer of POST /maschine/werkboxen: how many boxes were made and how many were there already. */
+export function werkboxenText(j) {
+  const neu = j?.angelegt?.length ?? 0, da = j?.vorhanden?.length ?? 0;
+  if (neu === 0 && da === 0) return 'No factory boxes found for RAWLINE';
+  if (neu === 0) return `All ${da} factory boxes are there already`;
+  return `Made ${neu} factory box${neu === 1 ? '' : 'es'}${da ? `, ${da} were there already` : ''}`;
+}
+// FACTORY BOXES: one box per factory preset of the RAWLINE voice (sound and patterns); a box that is there is never written again
+export async function legeWerkboxen(host, typ = 'rawline') {
+  const r = await host.holeJson('/maschine/werkboxen', { typ });
+  if (r.status < 200 || r.status >= 300) {
+    const text = FEHLER(r);
+    host.melde(text, true);
+    return { status: 'fehler', text };
+  }
+  host.melde(werkboxenText(r.j), false);
+  return { status: 'ok', angelegt: r.j?.angelegt?.length ?? 0 };
+}
+
 const el = (tag, klasse, text) => {
   const e = document.createElement(tag);
   if (klasse) e.className = klasse;
@@ -50,6 +69,12 @@ export function baueBoxenAbschnitt(host) {
     if (x.status !== 'ok') return a.setze(x.status === 'nicht_da' ? 'nicht_da' : 'fehler', x.text);
     a.setze('inhalt');
     a.rumpf.textContent = '';
+    const kopf = el('div', 'b-zeile');
+    const werk = el('button', 'b-taste tb tb-klein', 'FACTORY BOXES');
+    werk.type = 'button'; werk.dataset.werkboxen = 'rawline'; werk.title = 'Make one box per factory preset of the RAWLINE voice (sound and patterns); boxes that are there stay as they are';
+    werk.addEventListener('click', async () => { werk.disabled = true; const w = await legeWerkboxen(host); werk.disabled = false; if (w.angelegt) laden(); });
+    kopf.append(werk);
+    a.rumpf.append(kopf);
     if (x.zeilen.length === 0) { a.rumpf.append(el('div', 'b-zeile b-leer', 'No boxes yet: SAVE BOX in a machine pop-up')); return; }
     for (const b of x.zeilen) {
       const r = el('div', 'b-zeile b-box');

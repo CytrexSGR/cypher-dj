@@ -5,6 +5,8 @@
 //  (d) sc = 2: stream 1 follows the RAW buffer of stream 2 (a loud key compresses a quiet stream 1, an own key does not)
 //  (e) the table rows exist with the defaults of the container rows and sit in the mixer map (field and stream)
 //  (f) a non-finite compressor output is replaced by the dry signal and the stage fades back in from dry (no hard return)
+//  (h) the stage levels (strom_komp_ein_db / strom_komp_aus_db) of stream 1: the input peak reads the 0 dBFS sine, the output peak about 15 dB lower, a second reading without
+//      a block in between is silence (read AND RESET), a stream that never ran reads -200 on both
 //  (g) a ramp on schwelle (verlauf + verarbeite) moves the compression
 #include <cmath>
 #include <cstdio>
@@ -91,6 +93,16 @@ int main() {
     PRUEF(a.m->strom_komp_gr_db(0) > 10.0f);
     PRUEF(std::memcmp(a.l[1], a.ein_l[1], sizeof(float) * N) == 0);
     PRUEF(a.m->strom_komp_lief(0));
+    // (h) the peaks hold everything since the last reading (the attack of the first block included): read once to reset, then one settled block
+    a.m->strom_komp_ein_db(0);
+    a.m->strom_komp_aus_db(0);
+    a.block(laut);
+    const float ein = a.m->strom_komp_ein_db(0), aus = a.m->strom_komp_aus_db(0);
+    std::printf("stage levels: in %.2f dBFS, out %.2f dBFS\n", ein, aus);
+    PRUEF(ein > -1.0f && ein < 1.0f);
+    PRUEF(aus < ein - 10.0f && aus > ein - 20.0f);
+    PRUEF(a.m->strom_komp_ein_db(0) == -200.0f && a.m->strom_komp_aus_db(0) == -200.0f);
+    PRUEF(a.m->strom_komp_ein_db(2) == -200.0f && a.m->strom_komp_aus_db(2) == -200.0f);
   }
   // (c) no click: the largest step of the output while switching on and off stays within the step of the input signal (a sine of 250 Hz: 2 pi f / fs = 0.033)
   {

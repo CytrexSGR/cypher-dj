@@ -236,6 +236,29 @@ int main() {
     PRUEF_NAH(x.at(s0 + 200), erwartet(s0 + 200, cdj::ARR_NAHT), 1e-2);
     for (int64_t i = s0 + 1; i < s0 + cdj::ARR_NAHT; ++i) PRUEF(x.at(i) > x.at(i - 1) * 0.0f);   // sounds from the first fade-in sample on
   }
+  {  // 9b: late one-shot (the riser of the riser sampler): a launch whose ab_beat lies one beat in the past enters mid-way at the matching frame,
+     // fades in over ARR_NAHT and still ends on the sample of ab_beat + its length (constant tempo)
+    constexpr int64_t N = 30000;   // 1.33 beats of ramp, the cell frame f carries the value f
+    auto ein = Audio::rampe(N);
+    Lauf x;
+    x.t.laden(bauen({zelle(*ein, EINMAL, 0.0)}));
+    x.bis(2 * SPB);
+    const int64_t s0 = x.t.s;
+    const int64_t t0 = static_cast<int64_t>(std::llround(x.t.k.sample_at(1.0)));
+    PRUEF(t0 == SPB && s0 - t0 > 20000 && s0 - t0 < N - 1000);
+    PRUEF(x.t.arr.launch_start(ID, 1, 1.0, 0.0, 6, false) == LaunchGrund::ok);
+    x.bis(t0 + N + 3000);
+    const auto m = meldungen(x.t.arr);
+    PRUEF(m.size() == 1 && m[0].id == 6 && m[0].status == 5 && m[0].sample == s0);
+    const auto erwartet = [&](int64_t t) { return static_cast<double>(t - t0) * std::min(1.0, static_cast<double>(t - s0) / cdj::ARR_NAHT); };
+    PRUEF(x.at(s0 - 1) == 0.0f);
+    PRUEF_NAH(x.at(s0 + 50), erwartet(s0 + 50), 1e-2);
+    PRUEF_NAH(x.at(s0 + 200), erwartet(s0 + 200), 1e-2);
+    PRUEF_NAH(x.at(s0 + cdj::ARR_NAHT + 10), static_cast<double>(s0 + cdj::ARR_NAHT + 10 - t0), 1e-2);   // after the fade: the frame (t - t0)
+    PRUEF_NAH(x.at(t0 + N - 1), static_cast<double>(N - 1), 1e-2);   // the last frame sits on the sample of ab_beat + length
+    for (int64_t i = t0 + N; i < t0 + N + 3000; ++i) PRUEF(x.at(i) == 0.0f);
+    PRUEF(stand(x.t.arr).zelle == 0 && x.t.arr.launch_ruhig());
+  }
   {  // 10: refusals change nothing; a valid start is the positive control
     Lauf x;
     PRUEF(x.t.arr.launch_start(ID, 1, 4.0, 0.0, 1, false) == LaunchGrund::nicht_geladen);

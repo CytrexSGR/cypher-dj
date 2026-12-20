@@ -24,12 +24,14 @@
 #   importable, as on the runner (measured in the CI container: the only new skip, CI 517/518).
 # instruments 57 -> 58: ecke_kurve_drucken (tests/rawline_stimme.rs) only prints the raw corner curve for the correction table;
 #   it is #[ignore]d on purpose and runs with --ignored (CI 596).
+# py-carla 49 -> 50: test_parameter_description_instrument_host.py (ADR 049, host commands of EffektSteuerung) skips as a module where carla_backend
+#   is not importable, as on the runner; the description tests themselves moved to test_parameter_description.py and run there (CI 728).
 cdj 14
 core 1
 cues 3
 hand 1
 instruments 58
-py-carla 49
+py-carla 50
 py-generator 1
 py-inhalt 2
 py-key_energy 1

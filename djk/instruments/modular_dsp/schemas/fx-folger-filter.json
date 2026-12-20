@@ -1,0 +1,50 @@
+{
+ "machine": "fx-folger-filter",
+ "schemas": {
+  "fx-folger-filter.follow": {
+   "extends": "filter",
+   "hide": [
+    "*"
+   ],
+   "add": {
+    "sens": {
+     "label": "Sensitivity",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 2,
+     "short": "SENSITIVITY",
+     "note": "How strongly the playing level opens the filter; raise it for a bigger response to soft notes"
+    },
+    "reso": {
+     "label": "Resonance",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 1,
+     "short": "RESONANCE",
+     "note": "Resonance of the filter; high values emphasise the cutoff and can ring or self-oscillate"
+    },
+    "attack": {
+     "label": "Attack",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 3,
+     "short": "ATTACK",
+     "note": "How fast the filter opens after a note starts; short is snappy, long is a slow bloom"
+    },
+    "release": {
+     "label": "Release",
+     "kind": "continuous",
+     "role": "play",
+     "prio": 4,
+     "short": "RELEASE",
+     "note": "How fast the filter closes after the note falls; short is tight, long is smooth"
+    }
+   }
+  }
+ },
+ "boxes": {
+  "follow": {
+   "schema": "fx-folger-filter.follow"
+  }
+ }
+}
